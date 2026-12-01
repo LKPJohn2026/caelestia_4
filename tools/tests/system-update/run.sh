@@ -86,7 +86,8 @@ stub pgrep 'exit 1'
 stub systemctl '
 case "$*" in
   "show -p LoadState --value caelestia4-aur-update.service") [[ -n ${STUB_AUR_SERVICE:-} ]] && echo loaded ;;
-  "show -p ExecMainStatus --value caelestia4-aur-update.service") [[ ${STUB_AUR_SERVICE:-} == partial ]] && echo 2 || echo 0 ;;
+  "show -p ExecMainStatus --value caelestia4-aur-update.service")
+    case ${STUB_AUR_SERVICE:-} in partial) echo 2 ;; unusable) echo 78 ;; fail) echo 1 ;; *) echo 0 ;; esac ;;
   "start --wait --no-ask-password caelestia4-aur-update.service")
     echo "AURSERVICE" >>"$STUB_LOG"
     case $STUB_AUR_SERVICE in
@@ -122,7 +123,7 @@ update() {
   rm -f "$STUB_STATE/password-given"
   echo "6.9" >"$STUB_STATE/qt"
   rc=0
-  env STUB_SUDO_MODE="$mode" "$@" bash "$script" </dev/null >"$tmp/out.$name" 2>&1 || rc=$?
+  env STUB_SUDO_MODE="$mode" C4_AUR_SCRIPT="$tmp/aur-update" "$@" bash "$script" </dev/null >"$tmp/out.$name" 2>&1 || rc=$?
 }
 count() { grep -c -- "$1" "$STUB_LOG" || true; }
 # line of the first log entry matching, 0 if none
@@ -226,6 +227,9 @@ update full split STUB_DF=1024
 expect "no free space: exit 1" code 1
 expect "no free space: nothing run" none "ROOT:"
 
+# (The service's script, as tools/aur-update-service.sh installs it: there from here on)
+: >"$tmp/aur-update"
+
 # 13. split, the AUR service on (tools/aur-update-service.sh): AUR updates with no password, no helper
 update aursvc split STUB_AUR_PENDING=1 STUB_AUR_SERVICE=ok
 expect "AUR service: exit 0" code 0
@@ -244,6 +248,11 @@ update aursvc-partial split STUB_AUR_PENDING=1 STUB_AUR_SERVICE=partial
 expect "AUR service, some left: exit 0" code 0
 expect "AUR service, some left: the notification says so" bash -c "grep -q 'NOTIFY: .*AUR packages left for next time' '$STUB_LOG'"
 expect "AUR service, some left: no helper" none "YAY:"
+
+# 14c. the service can't run here (78: a tool or its account missing): the helper, as without it
+update aursvc-unusable split STUB_AUR_PENDING=1 STUB_AUR_SERVICE=unusable
+expect "AUR service unusable: exit 0" code 0
+expect "AUR service unusable: the helper runs" once "YAY: -Sua"
 
 # 15. the service fails: a failure, no helper behind its back
 update aursvc-fail split STUB_AUR_PENDING=1 STUB_AUR_SERVICE=fail

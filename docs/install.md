@@ -165,7 +165,8 @@ The rule names two commands exactly, with no wildcards: `pacman -Syu --noconfirm
 when installed), each also as `systemd-run --scope --quiet --collect /usr/bin/pacman …`, which is how the update runs
 them. These install only signed packages from the repos in `/etc/pacman.conf`, so nothing under your account can
 become root through the rule. Everything else still asks: the update asks for the password right before the AUR step
-(yay, paru) or a rebuild of this repo's Qt packages, and only when that step has something to do. Refused, the AUR
+(yay, paru; not with the AUR update service below on) or a rebuild of this repo's Qt packages, and only when that step
+has something to do. Refused, the AUR
 packages are left for next time, a rebuild that couldn't install is reported like a failed one, and that run doesn't ask
 again.
 
@@ -207,9 +208,10 @@ closing the terminal stops it. A build that hangs fails after 2 hours, the whole
 package that isn't installed, or a newer version of an installed repo package, is left for next time (or `yay` by
 hand): the log and the notification say so. If polkit says no, the update falls back to the AUR helper and the
 password, as before.
-Build scripts are still not reviewed. `tools/aur-update-service.sh status` says `on`, `off`, or `outdated` when the
-installed script isn't this clone's: run `enable` again after updating the repo (or turn the *AUR updates without a
-password* switch in Nexus > Updates off and on). Rebuilding this repo's own Qt packages still asks for the password:
+Build scripts are still not reviewed. `tools/aur-update-service.sh status` says `on`, `off`, `other` when another
+account turned it on (polkit lets only that one start it), or `outdated` when it was installed from another version of
+this clone: run `enable` again after updating the repo, or press *Update the AUR service* in Nexus > Updates (turning
+the switch off and on works too, but removes the build account and its clones first). Rebuilding this repo's own Qt packages still asks for the password:
 they are built from a folder your account can write.
 
 Some things still stop the update for you to look at, like a package conflict that would need removing something.
@@ -223,7 +225,8 @@ git pull --recurse-submodules
 ```
 
 It rebuilds the Caelestia plugin when its source changed and updates the session's env and units (log out and in for
-those). XDG autostart was masked for this session by earlier versions, and stays so until you run
+those). With the AUR update service on, it says when the service was installed from an older version: run
+`sudo tools/aur-update-service.sh enable` then. XDG autostart was masked for this session by earlier versions, and stays so until you run
 `systemctl --user unmask wayland-session-xdg-autostart@hyprland.desktop.target`.
 
 If `git pull` says the histories diverged, one of two things happened:
@@ -505,7 +508,9 @@ creates when missing, or sets a few keys in, aren't copied there.
   `/usr/local/lib/caelestia4/aur-update`, `/etc/systemd/system/caelestia4-aur-update.service`, the polkit rule
   `/etc/polkit-1/rules.d/50-caelestia4-aur-update.rules` and, once it ran, `/var/log/caelestia4/aur-update.log`
   (details under [Updating](#updating)). Undo: `sudo tools/aur-update-service.sh disable`, or the same switch, which
-  removes all of them and the account.
+  removes all of them and the account. Turn it off before deleting the clone: the tool is in it. Without the clone:
+  `sudo systemctl stop caelestia4-aur-update`, then remove the files above, `sudo systemctl daemon-reload` and
+  `sudo userdel caelestia4-aur`.
 - Brave's frame colour ([step 3](#3-one-time-choices-after-the-first-login)): you create
   `/etc/brave/policies/managed`, then `apptheme.py` writes `caelestia.json` in it. Undo:
   `sudo rm /etc/brave/policies/managed/caelestia.json && sudo rmdir /etc/brave/policies/managed` (`rmdir` keeps a

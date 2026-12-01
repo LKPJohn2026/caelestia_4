@@ -23,17 +23,20 @@ Singleton {
     property bool passwordlessChecked
     // The repo upgrade runs with no password (the rule of tools/update-sudo-rule.sh, or another); with the wide one any
     // pacman command does (that tool's older rule, or one from another sudoers file, passwordlessEntry, which that tool
-    // can't change), else AUR updates and rebuilds still ask. Unknown: sudo doesn't say (taken as off)
+    // can't change), else AUR updates (unless aurService, below) and rebuilds still ask. Unknown: sudo doesn't say (taken
+    // as off)
     property bool passwordlessUpdates
     property bool passwordlessWide
     property bool passwordlessWideOther
     property bool passwordlessUnknown
     property string passwordlessEntry
     // tools/aur-update-service.sh status: AUR updates through caelestia4-aur-update.service (no password, no root for
-    // this account). Outdated: on, but the installed script isn't this clone's (enable again)
+    // this account). Outdated: on, but installed from another version of this clone (enable again). Other: on for another
+    // account, which polkit alone allows (aurService stays false: this account's updates ask)
     property bool aurServiceChecked
     property bool aurService
     property bool aurServiceOutdated
+    property bool aurServiceOther
     readonly property string checked: data.checked ?? ""
     readonly property var repoPackages: data.repo?.packages ?? []
     readonly property var aurPackages: data.aur?.packages ?? []
@@ -207,6 +210,7 @@ Singleton {
             const state = code === 0 ? aurServiceOut.text.trim() : "off";
             root.aurService = state === "on" || state === "outdated";
             root.aurServiceOutdated = state === "outdated";
+            root.aurServiceOther = state === "other";
             root.aurServiceChecked = true;
         }
     }

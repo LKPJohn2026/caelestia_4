@@ -5007,8 +5007,8 @@ msgstr "Tắt AI"
 msgid "AI on"
 msgstr "Bật AI"
 
-msgid "Adds a sudoers rule for the repo upgrade and its signing keys alone, signed packages only: nothing under this account can become root through it. AUR updates and shell rebuilds still ask for the password"
-msgstr "Thêm quy tắc sudoers chỉ cho việc nâng cấp gói từ kho và khóa ký của chúng, chỉ gồm gói đã ký: không gì dưới tài khoản này có thể thành root qua nó. Cập nhật AUR và biên dịch lại shell vẫn hỏi mật khẩu"
+msgid "Adds a sudoers rule for the repo upgrade and its signing keys alone, signed packages only: nothing under this account can become root through it. Shell rebuilds still ask for the password, and AUR updates too unless AUR updates without a password is on"
+msgstr "Thêm quy tắc sudoers chỉ cho việc nâng cấp gói từ kho và khóa ký của chúng, chỉ gồm gói đã ký: không gì dưới tài khoản này có thể thành root qua nó. Biên dịch lại shell vẫn hỏi mật khẩu, cập nhật AUR cũng vậy trừ khi bật Cập nhật AUR không cần mật khẩu"
 
 msgid "After a rebuild"
 msgstr "Sau khi build lại"
@@ -11403,8 +11403,8 @@ msgstr "Không có gì mới để cài"
 msgid "Downloads the new version and reinstalls it, in a terminal"
 msgstr "Tải phiên bản mới và cài lại, trong cửa sổ dòng lệnh"
 
-msgid "This adds a system rule that lets this account upgrade the packages from your repos, and their signing keys, with no password. Those are signed packages only, so nothing running under this account can become root through the rule. AUR updates and shell rebuilds still ask for the password.\n\nA terminal asks for your password once. To undo it, turn this off here."
-msgstr "Việc này thêm một quy tắc hệ thống cho phép tài khoản này nâng cấp các gói từ kho của bạn, cùng khóa ký của chúng, mà không cần mật khẩu. Đó chỉ là các gói đã được ký, nên không chương trình nào chạy dưới tài khoản này có thể thành root qua quy tắc này. Cập nhật AUR và biên dịch lại shell vẫn hỏi mật khẩu.\n\nCửa sổ dòng lệnh sẽ hỏi mật khẩu của bạn một lần. Để hoàn tác, hãy tắt mục này ở đây."
+msgid "This adds a system rule that lets this account upgrade the packages from your repos, and their signing keys, with no password. Those are signed packages only, so nothing running under this account can become root through the rule. Shell rebuilds still ask for the password, and AUR updates too unless AUR updates without a password is on.\n\nA terminal asks for your password once. To undo it, turn this off here."
+msgstr "Việc này thêm một quy tắc hệ thống cho phép tài khoản này nâng cấp các gói từ kho của bạn, cùng khóa ký của chúng, mà không cần mật khẩu. Đó chỉ là các gói đã được ký, nên không chương trình nào chạy dưới tài khoản này có thể thành root qua quy tắc này. Biên dịch lại shell vẫn hỏi mật khẩu, cập nhật AUR cũng vậy trừ khi bật Cập nhật AUR không cần mật khẩu.\n\nCửa sổ dòng lệnh sẽ hỏi mật khẩu của bạn một lần. Để hoàn tác, hãy tắt mục này ở đây."
 
 msgid "Qt version it was built with is unknown. Rebuild once to record it"
 msgstr "Không rõ phiên bản Qt đã dùng để biên dịch. Biên dịch lại một lần để ghi lại"
@@ -12277,8 +12277,8 @@ msgstr "Bật, với bản script cũ: tắt rồi bật lại để cập nhậ
 msgid "On: AUR updates are built by a service of their own and install with no password"
 msgstr "Bật: cập nhật AUR được một dịch vụ riêng build và cài không cần mật khẩu"
 
-msgid "This adds a system service that builds AUR updates under an account of its own and installs them, and lets this account start it with no password. It can't be given a package or a file, so nothing running under this account can become root through it. AUR build scripts still aren't reviewed, as before. A package that needs another AUR package that isn't installed is left for the AUR helper.\n\nA terminal asks for your password once. To undo it, turn this off here."
-msgstr "Việc này thêm một dịch vụ hệ thống build bản cập nhật AUR bằng tài khoản riêng rồi cài chúng, và cho tài khoản này khởi động nó không cần mật khẩu. Không thể đưa cho nó một gói hay một file, nên không gì chạy dưới tài khoản này có thể lên root qua nó. Script build của AUR vẫn không được xem xét, như trước. Gói nào cần một gói AUR khác chưa cài sẽ để cho trình hỗ trợ AUR.\n\nMột terminal sẽ hỏi mật khẩu một lần. Để hoàn tác, tắt mục này ở đây."
+msgid "This adds a system service that builds AUR updates under an account of its own and installs them, and lets this account start it with no password. It can't be given a package or a file, so nothing running under this account can become root through it. AUR build scripts still aren't reviewed, as before. A package that needs an AUR package that isn't installed, or a newer repo package, is left for next time (or the AUR helper, by hand).\n\nA terminal asks for your password once. To undo it, turn this off here."
+msgstr "Việc này thêm một dịch vụ hệ thống build bản cập nhật AUR bằng tài khoản riêng rồi cài chúng, và cho tài khoản này khởi động nó không cần mật khẩu. Không thể đưa cho nó một gói hay một file, nên không gì chạy dưới tài khoản này có thể lên root qua nó. Script build của AUR vẫn không được xem xét, như trước. Gói nào cần một gói AUR chưa cài, hoặc một gói kho mới hơn, sẽ để lại lần sau (hoặc dùng trình hỗ trợ AUR bằng tay).\n\nMột terminal sẽ hỏi mật khẩu một lần. Để hoàn tác, tắt mục này ở đây."
 
 msgid "Update AUR packages without a password?"
 msgstr "Cập nhật gói AUR không cần mật khẩu?"
@@ -12288,3 +12288,21 @@ msgstr "polkit"
 
 msgid "yay"
 msgstr "yay"
+
+msgid "Off: the AUR helper installs them, with no password through the pacman-wide sudo rule"
+msgstr "Tắt: trình hỗ trợ AUR cài chúng, không cần mật khẩu nhờ quy tắc sudo cho toàn bộ pacman"
+
+msgid "Off: the AUR helper installs them, with the password asked at the start"
+msgstr "Tắt: trình hỗ trợ AUR cài chúng, mật khẩu được hỏi lúc bắt đầu"
+
+msgid "On for another account: polkit lets only that one start it. Turn it off and on here to have it for this account"
+msgstr "Bật cho tài khoản khác: polkit chỉ cho tài khoản đó khởi động nó. Tắt rồi bật lại ở đây để dùng cho tài khoản này"
+
+msgid "On, installed from an older version of caelestia_4: update it below"
+msgstr "Bật, cài từ phiên bản caelestia_4 cũ hơn: cập nhật ở bên dưới"
+
+msgid "On: repo upgrades ask nothing; shell rebuilds ask for the password"
+msgstr "Bật: nâng cấp từ kho không hỏi gì; biên dịch lại shell hỏi mật khẩu"
+
+msgid "Update the AUR service"
+msgstr "Cập nhật dịch vụ AUR"

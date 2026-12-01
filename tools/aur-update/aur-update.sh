@@ -14,7 +14,8 @@
 # (and the build-only ones are removed again); bases needing each other are built in an order that works; a package
 # needing an AUR package that isn't installed, or a newer repo package than the one installed, is left for yay, by hand.
 # Exit 0: everything that needed it was updated; 2: nothing failed, but something was left for next time (the AUR
-# unreachable, or left for yay); 1: something failed; 75: another run holds the lock.
+# unreachable, or left for yay); 1: something failed; 75: another run holds the lock; 78: it can't run here (a tool or
+# the build account missing).
 set -uo pipefail
 umask 022
 
@@ -53,7 +54,11 @@ rm -f "$log"
 exec >"$log" 2>&1
 
 [[ $(id -u) -eq 0 || -n ${C4_AUR_TEST:-} ]] || { say "Run by caelestia4-aur-update.service (as root)."; exit 1; }
-id -u "$builder" >/dev/null 2>&1 || { say "The build account $builder is missing: run tools/aur-update-service.sh enable."; exit 1; }
+# 78: this service can't run here at all (the update then uses the AUR helper, as without it)
+for t in vercmp pacman pacman-conf setpriv flock python3 timeout git makepkg; do
+  command -v "$t" >/dev/null || { say "$t is missing."; exit 78; }
+done
+id -u "$builder" >/dev/null 2>&1 || { say "The build account $builder is missing: run tools/aur-update-service.sh enable."; exit 78; }
 
 # The build account starts every run with nothing of the last one but the clones: no makepkg.conf, git or gpg settings
 # a build script could have left for the next run to read (the keys are fetched again as needed)
@@ -97,7 +102,8 @@ for i in range(0, len(names), 100):
 declare -A base_pkgs=()
 while read -r n b v; do
   [[ $n =~ $name_re && $b =~ $name_re && -n ${local_ver[$n]:-} ]] || continue
-  (($(vercmp "$v" "${local_ver[$n]}") > 0)) || continue
+  cmp=$(vercmp "$v" "${local_ver[$n]}") && [[ $cmp =~ ^-?[0-9]+$ ]] || { warn "Can't compare the versions of $n."; continue; }
+  ((cmp > 0)) || continue
   base_pkgs[$b]="${base_pkgs[$b]:+${base_pkgs[$b]} }$n"
   say "$n ${local_ver[$n]} -> $v"
 done <<<"$aur_info"

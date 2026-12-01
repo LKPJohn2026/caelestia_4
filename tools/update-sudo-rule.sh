@@ -121,7 +121,7 @@ case "${1:-}" in
     account_state "$account"
     case $c4_state in
       split)
-        echo "On: $account upgrades repo packages with no password; AUR updates and rebuilds ask. To undo: sudo $0 disable"
+        echo "On: $account upgrades repo packages with no password; rebuilds ask, and AUR updates unless tools/aur-update-service.sh is on. To undo: sudo $0 disable"
         ;;
       wide)
         echo "The rule is in place, but another sudoers rule (${c4_entry:-read after it}) still lets $account run any pacman command with no password." >&2

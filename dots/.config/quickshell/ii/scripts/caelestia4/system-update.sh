@@ -136,19 +136,21 @@ root_pacman -Syu --noconfirm || finish_failed "$(tr_ "pacman stopped: read why a
 # the same name on the AUR would otherwise be built and installed by nobody's choice
 aur_failed=""
 aur_skipped=""
+aur_partial="" # (the service updated what it could, some left for next time)
 helper=""
 for h in yay paru; do
   command -v "$h" >/dev/null && { helper=$h; break; }
 done
 aur_service=caelestia4-aur-update.service
 aur_log=/var/log/caelestia4/aur-update.log
-# The service's run, its log shown as it goes (made anew at its start: tail -F follows it from there). Closing the
-# terminal stops it (its polkit rule allows that too). 0 done; 2 something left for next time (its exit code, which the
-# unit counts as a success); 3 polkit said no (the rule is gone, or it's another account's), so the helper does it;
-# else failed
+aur_script=${C4_AUR_SCRIPT:-/usr/local/lib/caelestia4/aur-update} # (tests: their own)
+# The service's run, its log shown as it goes (made anew at its start: tail -F follows the new file from its start).
+# Closing the terminal stops it (its polkit rule allows that too). 0 done; 2 something left for next time (its exit
+# code, which the unit counts as a success); 3 the service can't do it (polkit said no: the rule is gone or another
+# account's; or it can't run here, 78, or its script is gone, 203), so the helper does; 1 failed
 run_aur_service() {
   local tpid out rc
-  tail -n0 -F "$aur_log" 2>/dev/null {lock_fd}>&- &
+  tail -s 0.2 -n0 -F "$aur_log" 2>/dev/null {lock_fd}>&- &
   tpid=$!
   trap 'systemctl stop --no-ask-password "$aur_service" 2>/dev/null; kill "$tpid" 2>/dev/null; exit 1' INT TERM HUP
   out=$(systemctl start --wait --no-ask-password "$aur_service" 2>&1 {lock_fd}>&-)
@@ -160,12 +162,15 @@ run_aur_service() {
   if ((rc != 0)) && grep -qiE 'access denied|authenticat|not authorized|interactive' <<<"$out"; then
     return 3
   fi
+  local status
+  status=$(systemctl show -p ExecMainStatus --value "$aur_service" 2>/dev/null)
   if ((rc == 0)); then
-    [[ $(systemctl show -p ExecMainStatus --value "$aur_service" 2>/dev/null) == 2 ]] && return 2
+    [[ $status == 2 ]] && return 2
     return 0
   fi
+  [[ $status == 78 || $status == 203 ]] && return 3
   printf '%s\n' "$out" >&2
-  return "$rc"
+  return 1
 }
 aur_with_helper() {
   if [[ -n $(pacman -Qqm 2>/dev/null) ]]; then
@@ -201,17 +206,19 @@ aur_with_helper() {
     fi
   fi
 }
-if [[ -n $(pacman -Qqm 2>/dev/null) && $(systemctl show -p LoadState --value "$aur_service" 2>/dev/null) == loaded ]]; then
+# (On: the unit loaded and its script there, as tools/aur-update-service.sh status reads it)
+if [[ -n $(pacman -Qqm 2>/dev/null) && -f $aur_script &&
+  $(systemctl show -p LoadState --value "$aur_service" 2>/dev/null) == loaded ]]; then
   heading "$(tr_ "AUR packages (no password)")"
   run_aur_service
   case $? in
     0) ;;
     2)
-      aur_skipped=1
-      warn "$(tr_ "Some AUR packages are left for next time: read why above.")"
+      aur_partial=1
+      warn "$(tr_ "Some AUR packages are left for next time: see %1." "$aur_log")"
       ;;
     3)
-      warn "$(tr_ "The AUR service isn't allowed for this account: the AUR helper does it.")"
+      warn "$(tr_ "The AUR service can't do it for this account: the AUR helper does it.")"
       aur_with_helper
       ;;
     *) aur_failed=$(tr_ "The AUR update stopped: read why above (%1)." "$aur_log") ;;
@@ -287,6 +294,10 @@ fi
 [[ -d /usr/lib/modules/$(uname -r) ]] || note "$(tr_ "A new kernel is installed: restart when you can.")"
 title=$(tr_ "Everything is up to date")
 [[ -z $aur_skipped ]] || title=$(tr_ "Repo packages updated; AUR packages left for next time")
+if [[ -n $aur_partial ]]; then
+  title=$(tr_ "Updated; some AUR packages left for next time")
+  note "$(tr_ "Why: %1" "$aur_log")"
+fi
 
 heading "$(tr_ "Done")"
 

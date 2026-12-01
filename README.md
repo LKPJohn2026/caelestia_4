@@ -62,7 +62,8 @@ and Bluetooth turned on, fonts in `/usr/local/share/fonts/caelestia4`, and with 
 `/etc/greetd` and `/etc/pam.d/greetd`. In your account: the configs, `caelestia4-*` systemd user units, the portal
 config, and the key store of your browsers and Electron apps (flags files, `argv.json`, desktop entries), which other
 desktops on the account see too, as they see the GTK theme set in dconf. A sudo rule that lets repo upgrades run with no
-password is there only if you turn it on.
+password, and a service that installs AUR updates with no password (a build account of its own, a systemd unit, a
+polkit rule and a log in `/var/log/caelestia4`), are there only if you turn them on.
 
 ## Documentation
 

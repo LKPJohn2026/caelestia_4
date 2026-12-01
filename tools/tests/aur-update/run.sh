@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Tests for tools/aur-update/aur-update.sh (run as root by caelestia4-aur-update.service) and tools/aur-update-service.sh
-# (which installs it), in a temporary directory: stub pacman, pacman-conf, makepkg, git, gpg and runuser on PATH log
+# (which installs it), in a temporary directory: stub pacman, pacman-conf, vercmp, makepkg, git, gpg and setpriv on PATH log
 # what would run, a local HTTP server answers as the AUR's RPC, and the service tool writes under C4_AUR_ROOT. Nothing
 # is installed, built, fetched or run as root. Checked:
 #   - what is updated comes from pacman and the AUR alone: ours (caelestia4-*, illogical-impulse-*), IgnorePkg and
@@ -10,8 +10,9 @@
 #     AUR has, or a newer version of an installed repo package, leaves that base for next time (exit 2); a base needing
 #     another one of the same run comes after it; only the installed packages of a split base are installed, from
 #     root's copy, never a -debug one or a file outside the build folder (exit 1);
-#   - the service tool: the polkit rule names the account, the unit and "start" only; a name that isn't a plain account
-#     is refused; status says on, outdated and off; disable removes everything.
+#   - the service tool (run as it is, so it must be executable): the polkit rule names the account, the unit, "start"
+#     and "stop" only; a name that isn't a plain account is refused; status says on, outdated (the script or the tool
+#     changed), other (another account's) and off; disable removes everything.
 # Usage: tools/tests/aur-update/run.sh
 set -euo pipefail
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
@@ -61,6 +62,12 @@ echo "setpriv ${1#--reuid=}" >>"$STUB_LOG"
 while [[ $1 != -- ]]; do shift; done
 shift
 exec "$@"
+SH
+# vercmp (pacman's; not on CI's Ubuntu): enough of it for these versions
+cat >"$bin/vercmp" <<'SH'
+#!/usr/bin/env bash
+[[ $1 == "$2" ]] && { echo 0; exit; }
+[[ $(printf '%s\n' "$1" "$2" | sort -V | head -1) == "$1" ]] && echo -1 || echo 1
 SH
 cat >"$bin/gpgconf" <<'SH'
 #!/usr/bin/env bash
@@ -186,11 +193,12 @@ run STUB_FOREIGN="foo 1.0-1" STUB_IGNORE="" STUB_REPO=""
 # ---- 4. the service tool, under C4_AUR_ROOT
 r=$tmp/root
 tool=$repo/tools/aur-update-service.sh
-[[ $(C4_AUR_ROOT=$r bash "$tool" status) == off ]] && ok "status: off" || bad "status isn't off before enable"
-if SUDO_USER='x"); evil("' C4_AUR_ROOT=$r bash "$tool" enable >/dev/null 2>&1; then bad "an odd account name was taken"
+[[ -x $tool ]] && ok "the tool is executable (sudo runs it as it is)" || bad "tools/aur-update-service.sh isn't executable"
+[[ $(C4_AUR_ROOT=$r "$tool" status) == off ]] && ok "status: off" || bad "status isn't off before enable"
+if SUDO_USER='x"); evil("' C4_AUR_ROOT=$r "$tool" enable >/dev/null 2>&1; then bad "an odd account name was taken"
 else ok "an account name that isn't plain is refused"; fi
 [[ ! -e $r/etc/polkit-1/rules.d/50-caelestia4-aur-update.rules ]] && ok "and nothing was written" || bad "files written for a refused name"
-SUDO_USER=alice C4_AUR_ROOT=$r bash "$tool" enable >/dev/null
+SUDO_USER=alice C4_AUR_ROOT=$r "$tool" enable >/dev/null
 rule=$r/etc/polkit-1/rules.d/50-caelestia4-aur-update.rules
 grep -q 'subject.user == "alice" && subject.local && subject.active' "$rule" &&
   grep -q 'action.lookup("unit") == "caelestia4-aur-update.service"' "$rule" &&
@@ -201,13 +209,18 @@ cmp -s "$r/usr/local/lib/caelestia4/aur-update" "$repo/tools/aur-update/aur-upda
 grep -q '^ExecStart=/usr/local/lib/caelestia4/aur-update$' "$r/etc/systemd/system/caelestia4-aur-update.service" &&
   grep -q '^ProtectHome=yes$' "$r/etc/systemd/system/caelestia4-aur-update.service" &&
   grep -q '^SuccessExitStatus=2$' "$r/etc/systemd/system/caelestia4-aur-update.service" && ok "the unit runs the copy, homes hidden, 2 a success" || bad "unit"
-[[ $(C4_AUR_ROOT=$r bash "$tool" status) == on ]] && ok "status: on" || bad "status isn't on"
+[[ $(C4_AUR_ROOT=$r "$tool" status) == other ]] && ok "status: other (alice's, not this account's)" || bad "status isn't other"
+SUDO_USER=$(id -un) C4_AUR_ROOT=$r "$tool" enable >/dev/null
+[[ $(C4_AUR_ROOT=$r "$tool" status) == on ]] && ok "status: on" || bad "status isn't on"
 echo "# changed" >>"$r/usr/local/lib/caelestia4/aur-update"
-[[ $(C4_AUR_ROOT=$r bash "$tool" status) == outdated ]] && ok "status: outdated when the copy differs" || bad "status isn't outdated"
-C4_AUR_ROOT=$r bash "$tool" disable >/dev/null
+[[ $(C4_AUR_ROOT=$r "$tool" status) == outdated ]] && ok "status: outdated when the copy differs" || bad "status isn't outdated"
+SUDO_USER=$(id -un) C4_AUR_ROOT=$r "$tool" enable >/dev/null
+sed -i '1s/^[0-9a-f]*/0000/' "$r/usr/local/lib/caelestia4/aur-update.stamp"
+[[ $(C4_AUR_ROOT=$r "$tool" status) == outdated ]] && ok "status: outdated when the tool (unit, rule) changed" || bad "stamp not compared"
+C4_AUR_ROOT=$r "$tool" disable >/dev/null
 left=$(find "$r" -type f | sed "s|^$r||")
 [[ -z $left ]] && ok "disable removes every file" || bad "left after disable: $left"
-[[ $(C4_AUR_ROOT=$r bash "$tool" status) == off ]] && ok "status: off again" || bad "status after disable"
+[[ $(C4_AUR_ROOT=$r "$tool" status) == off ]] && ok "status: off again" || bad "status after disable"
 
 ((fails == 0)) || { echo "aur-update tests: $fails FAILED"; exit 1; }
 echo "aur-update tests: OK"

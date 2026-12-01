@@ -49,9 +49,46 @@ def repo_updates():
     return {"available": True, "packages": [], "error": "checkupdates failed (offline?)"}
 
 
+AUR_SERVICE_SCRIPT = "/usr/local/lib/caelestia4/aur-update"  # tools/aur-update-service.sh
+OWN = re.compile(r"^(caelestia4-|illogical-impulse-)")
+
+
+def aur_service_updates():
+    """With the AUR update service and no helper: what the service would update, worked out as it does (pacman -Qm less
+    ours and IgnorePkg, the AUR's versions, vercmp)."""
+    import fnmatch, urllib.parse, urllib.request
+    code, out = run(["pacman", "-Qm"])
+    _, ign = run(["pacman-conf", "IgnorePkg"])
+    ignored = ign.split()
+    local = {}
+    for line in out.splitlines():
+        parts = line.split()
+        if len(parts) == 2 and not OWN.match(parts[0]) and not any(fnmatch.fnmatch(parts[0], i) for i in ignored):
+            local[parts[0]] = parts[1]
+    pkgs = []
+    try:
+        names = list(local)
+        for i in range(0, len(names), 100):
+            q = urllib.parse.urlencode([("arg[]", n) for n in names[i:i + 100]])
+            req = urllib.request.Request(f"https://aur.archlinux.org/rpc/v5/info?{q}", headers={"User-Agent": "caelestia4-update"})
+            with urllib.request.urlopen(req, timeout=30) as r:
+                for p in json.load(r).get("results", []):
+                    n, v = p["Name"], p["Version"]
+                    if n not in local:
+                        continue
+                    c, cmp = run(["vercmp", v, local[n]])
+                    if c == 0 and cmp.strip().lstrip("-").isdigit() and int(cmp) > 0:
+                        pkgs.append({"name": n, "from": local[n], "to": v})
+    except (OSError, ValueError, KeyError):
+        return {"available": True, "helper": "service", "packages": [], "error": "service -Qua failed (offline?)"}
+    return {"available": True, "helper": "service", "packages": pkgs, "error": ""}
+
+
 def aur_updates():
     helper = next((h for h in ("yay", "paru") if shutil.which(h)), None)
     if not helper:
+        if os.path.isfile(AUR_SERVICE_SCRIPT):
+            return aur_service_updates()
         return {"available": False, "helper": "", "packages": [], "error": ""}
     code, out = run([helper, "-Qua"], timeout=120)
     # exit 1 with no output = nothing to update

@@ -166,7 +166,7 @@ PageBase {
 
             setting: "x:updates.passwordless"
             // caelestia4: the rule's script is in the caelestia_4 folder; say why the switch is off-limits
-            subtext: root.c4Loaded && !root.c4.path ? Tr.tr("Needs the caelestia_4 source folder, which wasn't found") : SystemUpdates.terminalOpen ? Tr.tr("Running in a terminal…") : SystemUpdates.passwordlessWideOther ? Tr.tr("On through another sudoers rule (%1) that lets any program under this account run pacman as root, or more. This switch can't change it").arg(SystemUpdates.passwordlessEntry || Tr.tr("file unknown")) : SystemUpdates.passwordlessWide ? Tr.tr("On, with an older rule that lets any program under this account run pacman as root. Turn this off and on again to narrow it") : SystemUpdates.passwordlessUnknown ? Tr.tr("Can't tell: this sudo doesn't say whether updates need the password, so they ask for it at the start") : SystemUpdates.passwordlessUpdates ? Tr.tr("On: repo upgrades ask nothing; AUR updates and shell rebuilds ask for the password") : Tr.tr("Off: updates ask for the password once, at the start")
+            subtext: root.c4Loaded && !root.c4.path ? Tr.tr("Needs the caelestia_4 source folder, which wasn't found") : SystemUpdates.terminalOpen ? Tr.tr("Running in a terminal…") : SystemUpdates.passwordlessWideOther ? Tr.tr("On through another sudoers rule (%1) that lets any program under this account run pacman as root, or more. This switch can't change it").arg(SystemUpdates.passwordlessEntry || Tr.tr("file unknown")) : SystemUpdates.passwordlessWide ? Tr.tr("On, with an older rule that lets any program under this account run pacman as root. Turn this off and on again to narrow it") : SystemUpdates.passwordlessUnknown ? Tr.tr("Can't tell: this sudo doesn't say whether updates need the password, so they ask for it at the start") : SystemUpdates.passwordlessUpdates && SystemUpdates.aurService ? Tr.tr("On: repo upgrades ask nothing; shell rebuilds ask for the password") : SystemUpdates.passwordlessUpdates ? Tr.tr("On: repo upgrades ask nothing; AUR updates and shell rebuilds ask for the password") : Tr.tr("Off: updates ask for the password once, at the start")
             // (A rule from another sudoers file stays whatever this does: off would flip back on)
             disabled: !root.c4.path || SystemUpdates.terminalOpen || SystemUpdates.passwordlessWideOther
             link.s.customValue: SystemUpdates.passwordlessUpdates || passwordlessRow.asking
@@ -211,7 +211,7 @@ PageBase {
 
             title: Tr.tr("Upgrade repo packages without a password?")
             // caelestia4: no file names or commands here; docs/install.md has them
-            text: Tr.tr("This adds a system rule that lets this account upgrade the packages from your repos, and their signing keys, with no password. Those are signed packages only, so nothing running under this account can become root through the rule. AUR updates and shell rebuilds still ask for the password.\n\nA terminal asks for your password once. To undo it, turn this off here.")
+            text: Tr.tr("This adds a system rule that lets this account upgrade the packages from your repos, and their signing keys, with no password. Those are signed packages only, so nothing running under this account can become root through the rule. Shell rebuilds still ask for the password, and AUR updates too unless AUR updates without a password is on.\n\nA terminal asks for your password once. To undo it, turn this off here.")
             confirmText: Tr.trCtx("Turn on", "button")
             onAccepted: {
                 const go = !!root.c4.path && !SystemUpdates.terminalOpen && !SystemUpdates.passwordlessUpdates;
@@ -243,14 +243,14 @@ PageBase {
             }
 
             setting: "x:updates.aurService"
-            subtext: root.c4Loaded && !root.c4.path ? Tr.tr("Needs the caelestia_4 source folder, which wasn't found") : SystemUpdates.terminalOpen ? Tr.tr("Running in a terminal…") : SystemUpdates.aurServiceOutdated ? Tr.tr("On, with an older copy of its script: turn this off and on again to update it") : SystemUpdates.aurService ? Tr.tr("On: AUR updates are built by a service of their own and install with no password") : Tr.tr("Off: AUR updates ask for the password")
+            subtext: root.c4Loaded && !root.c4.path ? Tr.tr("Needs the caelestia_4 source folder, which wasn't found") : SystemUpdates.terminalOpen ? Tr.tr("Running in a terminal…") : SystemUpdates.aurServiceOther ? Tr.tr("On for another account: polkit lets only that one start it. Turn it off and on here to have it for this account") : SystemUpdates.aurServiceOutdated ? Tr.tr("On, installed from an older version of caelestia_4: update it below") : SystemUpdates.aurService ? Tr.tr("On: AUR updates are built by a service of their own and install with no password") : SystemUpdates.passwordlessWide ? Tr.tr("Off: the AUR helper installs them, with no password through the pacman-wide sudo rule") : SystemUpdates.passwordlessUpdates ? Tr.tr("Off: AUR updates ask for the password") : Tr.tr("Off: the AUR helper installs them, with the password asked at the start")
             disabled: !root.c4.path || SystemUpdates.terminalOpen
-            link.s.customValue: SystemUpdates.aurService || aurServiceRow.asking
+            link.s.customValue: SystemUpdates.aurService || SystemUpdates.aurServiceOther || aurServiceRow.asking
             link.s.customDefault: false
 
             Connections {
                 function onCustomSet(v: var): void {
-                    if (!!v === SystemUpdates.aurService) {
+                    if (!!v === (SystemUpdates.aurService || SystemUpdates.aurServiceOther)) {
                         if (aurServiceRow.asking) {
                             aurServiceConfirm.close();
                             aurServiceRow.endAsk(false);
@@ -271,7 +271,7 @@ PageBase {
                 }
 
                 function onCustomReset(): void {
-                    if (SystemUpdates.aurService)
+                    if (SystemUpdates.aurService || SystemUpdates.aurServiceOther)
                         SystemUpdates.setAurService(false);
                 }
 
@@ -279,12 +279,23 @@ PageBase {
             }
         }
 
+        // caelestia4: enable again, which installs this clone's version and keeps the build account and its clones (off and
+        // on would remove them)
+        RowButton {
+            visible: SystemUpdates.aurServiceOutdated
+            icon: "upgrade"
+            text: Tr.tr("Update the AUR service")
+            subtext: Tr.tr("In a terminal; asks for the password")
+            disabled: !root.c4.path || SystemUpdates.terminalOpen
+            onClicked: SystemUpdates.setAurService(true)
+        }
+
         ConfirmDialog {
             id: aurServiceConfirm
 
             title: Tr.tr("Update AUR packages without a password?")
             // caelestia4: no file names or commands here; docs/install.md has them
-            text: Tr.tr("This adds a system service that builds AUR updates under an account of its own and installs them, and lets this account start it with no password. It can't be given a package or a file, so nothing running under this account can become root through it. AUR build scripts still aren't reviewed, as before. A package that needs another AUR package that isn't installed is left for the AUR helper.\n\nA terminal asks for your password once. To undo it, turn this off here.")
+            text: Tr.tr("This adds a system service that builds AUR updates under an account of its own and installs them, and lets this account start it with no password. It can't be given a package or a file, so nothing running under this account can become root through it. AUR build scripts still aren't reviewed, as before. A package that needs an AUR package that isn't installed, or a newer repo package, is left for next time (or the AUR helper, by hand).\n\nA terminal asks for your password once. To undo it, turn this off here.")
             confirmText: Tr.trCtx("Turn on", "button")
             onAccepted: {
                 const go = !!root.c4.path && !SystemUpdates.terminalOpen && !SystemUpdates.aurService;

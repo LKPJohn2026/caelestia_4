@@ -227,6 +227,9 @@ rsync -a --delete "$DOTS/matugen/" "$CFG/matugen/"
 # every user by tools/fonts-install.sh, which needs sudo (the shell loads its bundled Google Sans Flex itself)
 [[ -d /usr/local/share/fonts/caelestia4/caveat ]] ||
     warn "fonts not installed: run tools/fonts-install.sh (asks for sudo)"
+# caelestia4: the AUR update service runs root's copy of its script, made by enable: one from another version of this repo
+[[ $("$REPO/tools/aur-update-service.sh" status 2>/dev/null) == outdated ]] &&
+    warn "the AUR update service was installed from an older version: sudo tools/aur-update-service.sh enable"
 python3 - "$CFG/matugen/config.toml" <<'PY'
 import re, sys, pathlib
 p = pathlib.Path(sys.argv[1]); s = p.read_text()

@@ -18,6 +18,8 @@ shouldn't. For example:
 - command injection through data the shell reads: wallpaper and file names, media metadata and cover-art URLs,
   notifications, clipboard contents, network names, AI chat replies;
 - the scripts that run `sudo`: `tools/update-sudo-rule.sh` (and the sudoers rule it installs),
+  `tools/aur-update-service.sh` (and the `caelestia4-aur` build account, the `caelestia4-aur-update.service` unit and
+  the polkit rule it installs) with `tools/aur-update/aur-update.sh`, which that unit runs as root,
   `tools/greetd-setup.sh`, `tools/fonts-install.sh` and the update script (`scripts/caelestia4/system-update.sh`,
   with `scripts/caelestia4/update-sudo-state.sh`, which names the rule's commands);
   and the installers that change your session (`tools/install-main.sh`, `tools/uwsm-setup.sh`,

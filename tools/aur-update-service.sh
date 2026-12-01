@@ -13,7 +13,9 @@
 #
 #   sudo tools/aur-update-service.sh enable    (again after an update of the repo: status says when)
 #   sudo tools/aur-update-service.sh disable   (also removes the build account and its folder)
-#   tools/aur-update-service.sh status         on, outdated (the installed script isn't this repo's) or off
+#   tools/aur-update-service.sh status         on; outdated (installed from another version of this repo: enable again,
+#                                              which keeps the account and its clones); other (another account turned
+#                                              it on: polkit allows only that one); off
 set -euo pipefail
 
 here=$(dirname -- "$(readlink -f -- "${BASH_SOURCE[0]}")")
@@ -27,6 +29,10 @@ unit_file=$root/etc/systemd/system/$unit
 rule_file=$root/etc/polkit-1/rules.d/50-caelestia4-aur-update.rules
 sysusers_file=$root/etc/sysusers.d/caelestia4-aur.conf
 home=$root/var/lib/caelestia4-aur
+logdir=$root/var/log/caelestia4
+# What was installed, and for whom (readable by everyone, unlike the polkit folder): this tool's and the script's hash,
+# then the account. Status compares it with this clone
+stamp_file=$lib/aur-update.stamp
 
 usage() {
   echo "Usage: sudo $0 enable|disable, or $0 status" >&2
@@ -37,11 +43,20 @@ require_root() {
   [[ $(id -u) -eq 0 || -n $root ]] || { echo "Run this with sudo: sudo $0 $1" >&2; exit 1; }
 }
 
-# Readable by everyone (no secrets): the unit and the script; the polkit folder isn't, so status reads only these
+# This clone's version of everything enable installs: the script, and this tool, which writes the unit and the rule
+stamp() { cat "$src" "${BASH_SOURCE[0]}" | sha256sum | cut -d' ' -f1; }
+
+# Readable by everyone (no secrets): the unit, the script and the stamp; the polkit folder isn't, so status reads these
 status() {
+  local hash account
   if [[ ! -f $unit_file || ! -f $script ]]; then
     echo "off"
-  elif ! cmp -s "$src" "$script"; then
+    return
+  fi
+  read -r hash account <"$stamp_file" 2>/dev/null || true
+  if [[ -n ${account:-} && $account != "$(id -un)" && -z ${SUDO_USER:-} ]]; then
+    echo "other"
+  elif [[ ${hash:-} != "$(stamp)" ]] || ! cmp -s "$src" "$script"; then
     echo "outdated"
   else
     echo "on"
@@ -70,6 +85,12 @@ EOF
     install -d -m 0755 "$lib"
     install -m 0755 "$src" "$script.new"
     mv -f "$script.new" "$script"
+    printf '%s %s\n' "$(stamp)" "$account" >"$stamp_file.new"
+    chmod 0644 "$stamp_file.new"
+    mv -f "$stamp_file.new" "$stamp_file"
+    # The log's folder and file, there before the first run (the update follows the file from its start)
+    install -d -m 0755 "$logdir"
+    [[ -e $logdir/aur-update.log ]] || install -m 0644 /dev/null "$logdir/aur-update.log"
 
     install -Dm644 /dev/stdin "$unit_file" <<EOF
 # Made by caelestia_4's tools/aur-update-service.sh: AUR updates, started by scripts/caelestia4/system-update.sh
@@ -115,7 +136,7 @@ EOF
     require_root disable
     # (Stopped first: a run in progress, or what its builds left running as the account, would keep userdel from it)
     [[ -n $root ]] || systemctl stop "$unit" 2>/dev/null || true
-    rm -f "$rule_file" "$unit_file" "$script" "$sysusers_file"
+    rm -f "$rule_file" "$unit_file" "$script" "$stamp_file" "$sysusers_file"
     rmdir "$lib" 2>/dev/null || true
     left=""
     if [[ -z $root ]]; then
@@ -130,8 +151,8 @@ EOF
       fi
     fi
     rm -rf "${home:?}"
-    rm -f "$root/var/log/caelestia4/aur-update.log"
-    rmdir "$root/var/log/caelestia4" 2>/dev/null || true
+    rm -f "$logdir/aur-update.log"
+    rmdir "$logdir" 2>/dev/null || true
     if [[ -n $left ]]; then
       echo "Off, but $left is still there: remove it by hand." >&2
       exit 1
