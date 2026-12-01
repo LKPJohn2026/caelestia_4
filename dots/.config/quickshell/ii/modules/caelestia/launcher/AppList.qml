@@ -161,6 +161,10 @@ StyledListView {
     }
 
     Component.onCompleted: displayText = search.text
+    // caelestia4: the launcher closed on an end-4 prefix (the clipboard view: ";") leaves that query in LauncherSearch,
+    // since a Binding destroyed while active restores nothing. Its results would then be built again, for the whole
+    // clipboard history, at every copy, with nothing showing them
+    Component.onDestruction: E4.LauncherSearch.query = ""
 
     states: [
         State {

@@ -18,6 +18,11 @@ Type=exec
 # so XOpenDisplay never returns and the shell hangs at start (only the dock shows). So Qt is given one that doesn't get
 # there: CUDA, which only NVIDIA's driver has, otherwise VA-API (FFmpeg opens a DRM render node before it tries X).
 ExecStart=/bin/sh -c 'export QT_FFMPEG_DECODING_HW_DEVICE_TYPES=vaapi QT_FFMPEG_ENCODING_HW_DEVICE_TYPES=vaapi; [ -d /sys/module/nvidia ] && export QT_FFMPEG_DECODING_HW_DEVICE_TYPES=cuda QT_FFMPEG_ENCODING_HW_DEVICE_TYPES=cuda; exec /usr/bin/qs -c ii'
+# No transparent huge pages for the shell (systemd 260+; older ones ignore the line). Where the system has them on for
+# everything (Arch's default), the kernel keeps turning the shell's heap, mostly small objects with holes between
+# them, into 2 MB pages that count in full: measured in a VM (tools/vm/vm.sh memtest), 840 MiB at idle and rising by
+# 20 MB a minute with them, 400 MiB and flat without. What the shell starts inherits it; apps are uwsm's units
+MemoryTHP=disable
 Restart=on-failure
 RestartSec=1
 Slice=session-graphical.slice
