@@ -82,7 +82,20 @@ stub systemd-inhibit 'exit 1'
 stub pacdiff 'exit 0'
 stub hyprctl 'echo "[]"'
 stub pgrep 'exit 1'
-stub systemctl 'echo "SYSTEMCTL: $*" >>"$STUB_LOG"'
+# systemctl: STUB_AUR_SERVICE=ok|fail|denied makes caelestia4-aur-update.service loaded, and its start that
+stub systemctl '
+case "$*" in
+  "show -p LoadState --value caelestia4-aur-update.service") [[ -n ${STUB_AUR_SERVICE:-} ]] && echo loaded ;;
+  "show -p ExecMainStatus --value caelestia4-aur-update.service") [[ ${STUB_AUR_SERVICE:-} == partial ]] && echo 2 || echo 0 ;;
+  "start --wait --no-ask-password caelestia4-aur-update.service")
+    echo "AURSERVICE" >>"$STUB_LOG"
+    case $STUB_AUR_SERVICE in
+      ok|partial) exit 0 ;;
+      denied) echo "Failed to start caelestia4-aur-update.service: Access denied" >&2; exit 4 ;;
+      *) echo "Job for caelestia4-aur-update.service failed" >&2; exit 1 ;;
+    esac ;;
+  *) echo "SYSTEMCTL: $*" >>"$STUB_LOG" ;;
+esac'
 
 export PATH="$bin:/usr/bin:/bin" STUB_LOG="$tmp/log" STUB_STATE="$tmp/state" STUB_REPO="$fake_repo"
 export HOME="$tmp/home" XDG_CONFIG_HOME="$tmp/home/.config" XDG_STATE_HOME="$tmp/home/.local/state" XDG_RUNTIME_DIR="$tmp/run"
@@ -212,6 +225,30 @@ expect "repo upgrade failed: no password asked" none "ASK"
 update full split STUB_DF=1024
 expect "no free space: exit 1" code 1
 expect "no free space: nothing run" none "ROOT:"
+
+# 13. split, the AUR service on (tools/aur-update-service.sh): AUR updates with no password, no helper
+update aursvc split STUB_AUR_PENDING=1 STUB_AUR_SERVICE=ok
+expect "AUR service: exit 0" code 0
+expect "AUR service: never asked" none "ASK"
+expect "AUR service: started once, after the repo upgrade" before "ROOT: .*-Syu --noconfirm" "AURSERVICE"
+expect "AUR service: no helper" none "YAY:"
+
+# 14. polkit says no (the rule is gone): the helper, as without the service, with the password
+update aursvc-denied split STUB_AUR_PENDING=1 STUB_AUR_SERVICE=denied
+expect "AUR service denied: exit 0" code 0
+expect "AUR service denied: the helper runs" once "YAY: -Sua"
+expect "AUR service denied: asked once, before it" before "^ASK" "YAY: -Sua"
+
+# 14b. the service left something for next time (exit 2, a success for the unit): said, not a failure
+update aursvc-partial split STUB_AUR_PENDING=1 STUB_AUR_SERVICE=partial
+expect "AUR service, some left: exit 0" code 0
+expect "AUR service, some left: the notification says so" bash -c "grep -q 'NOTIFY: .*AUR packages left for next time' '$STUB_LOG'"
+expect "AUR service, some left: no helper" none "YAY:"
+
+# 15. the service fails: a failure, no helper behind its back
+update aursvc-fail split STUB_AUR_PENDING=1 STUB_AUR_SERVICE=fail
+expect "AUR service failed: exit 1" code 1
+expect "AUR service failed: no helper" none "YAY:"
 
 if ((fails)); then
   echo "system-update tests: $fails FAILED"

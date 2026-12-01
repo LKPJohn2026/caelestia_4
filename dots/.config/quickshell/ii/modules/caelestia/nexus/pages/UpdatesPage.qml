@@ -97,7 +97,12 @@ PageBase {
 
     title: Tr.tr("Updates")
 
-    Component.onCompleted: SystemUpdates.checkPasswordless()
+    Component.onCompleted: {
+        SystemUpdates.checkPasswordless();
+        SystemUpdates.checkAurService();
+    }
+    // (the clone's folder, where tools/aur-update-service.sh is, comes with the first check)
+    onC4Changed: if (c4.path && !SystemUpdates.aurServiceChecked) SystemUpdates.checkAurService()
 
     // caelestia4: RowGroup sets the rows' first/last, the Repeaters' rows too
     RowGroup {
@@ -135,7 +140,7 @@ PageBase {
         RowButton {
             icon: "download"
             text: Tr.tr("Update everything")
-            subtext: SystemUpdates.terminalOpen ? Tr.tr("Running in a terminal…") : SystemUpdates.passwordlessWide ? Tr.tr("No questions; AUR build scripts aren't reviewed") : SystemUpdates.passwordlessUpdates ? Tr.tr("Repo packages with no password; AUR updates and rebuilds ask for it. AUR build scripts aren't reviewed") : Tr.tr("The password once, then no questions; AUR build scripts aren't reviewed")
+            subtext: SystemUpdates.terminalOpen ? Tr.tr("Running in a terminal…") : SystemUpdates.passwordlessWide ? Tr.tr("No questions; AUR build scripts aren't reviewed") : SystemUpdates.passwordlessUpdates && SystemUpdates.aurService ? Tr.tr("No password; only shell rebuilds ask for it. AUR build scripts aren't reviewed") : SystemUpdates.passwordlessUpdates ? Tr.tr("Repo packages with no password; AUR updates and rebuilds ask for it. AUR build scripts aren't reviewed") : Tr.tr("The password once, then no questions; AUR build scripts aren't reviewed")
             disabled: root.checking || root.total === 0 || SystemUpdates.terminalOpen
             onClicked: SystemUpdates.updatePackages()
         }
@@ -218,6 +223,79 @@ PageBase {
             onRejected: {
                 passwordlessRow.endAsk(false);
                 passwordlessRow.rebind();
+            }
+        }
+
+        // caelestia4: a system service, not a config option (x:updates.aurService): the row shows whether AUR updates run
+        // through caelestia4-aur-update.service and turns it on or off in a terminal (tools/aur-update-service.sh).
+        // Turning it on asks first; turning it off doesn't. As the row above, which it follows
+        ToggleRow {
+            id: aurServiceRow
+
+            property bool asking
+            property var askStep: null
+
+            function endAsk(keepStep: bool): void {
+                if (!keepStep && askStep)
+                    NexusActions.steps = NexusActions.steps.filter(s => s !== askStep);
+                askStep = null;
+                asking = false;
+            }
+
+            setting: "x:updates.aurService"
+            subtext: root.c4Loaded && !root.c4.path ? Tr.tr("Needs the caelestia_4 source folder, which wasn't found") : SystemUpdates.terminalOpen ? Tr.tr("Running in a terminal…") : SystemUpdates.aurServiceOutdated ? Tr.tr("On, with an older copy of its script: turn this off and on again to update it") : SystemUpdates.aurService ? Tr.tr("On: AUR updates are built by a service of their own and install with no password") : Tr.tr("Off: AUR updates ask for the password")
+            disabled: !root.c4.path || SystemUpdates.terminalOpen
+            link.s.customValue: SystemUpdates.aurService || aurServiceRow.asking
+            link.s.customDefault: false
+
+            Connections {
+                function onCustomSet(v: var): void {
+                    if (!!v === SystemUpdates.aurService) {
+                        if (aurServiceRow.asking) {
+                            aurServiceConfirm.close();
+                            aurServiceRow.endAsk(false);
+                        }
+                        return;
+                    }
+                    if (v) {
+                        const last = NexusActions.steps[NexusActions.steps.length - 1];
+                        Qt.callLater(() => {
+                            const top = NexusActions.steps[NexusActions.steps.length - 1];
+                            aurServiceRow.askStep = top !== last ? top : null;
+                        });
+                        aurServiceRow.asking = true;
+                        aurServiceConfirm.open();
+                    } else {
+                        SystemUpdates.setAurService(false);
+                    }
+                }
+
+                function onCustomReset(): void {
+                    if (SystemUpdates.aurService)
+                        SystemUpdates.setAurService(false);
+                }
+
+                target: aurServiceRow.link.s
+            }
+        }
+
+        ConfirmDialog {
+            id: aurServiceConfirm
+
+            title: Tr.tr("Update AUR packages without a password?")
+            // caelestia4: no file names or commands here; docs/install.md has them
+            text: Tr.tr("This adds a system service that builds AUR updates under an account of its own and installs them, and lets this account start it with no password. It can't be given a package or a file, so nothing running under this account can become root through it. AUR build scripts still aren't reviewed, as before. A package that needs another AUR package that isn't installed is left for the AUR helper.\n\nA terminal asks for your password once. To undo it, turn this off here.")
+            confirmText: Tr.trCtx("Turn on", "button")
+            onAccepted: {
+                const go = !!root.c4.path && !SystemUpdates.terminalOpen && !SystemUpdates.aurService;
+                if (go)
+                    SystemUpdates.setAurService(true);
+                aurServiceRow.endAsk(go);
+                aurServiceRow.rebind();
+            }
+            onRejected: {
+                aurServiceRow.endAsk(false);
+                aurServiceRow.rebind();
             }
         }
 

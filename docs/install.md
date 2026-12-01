@@ -181,6 +181,37 @@ again.
 > sudo 1.9's format, such as sudo-rs), status says `can't tell (…)` and the update asks for the password at the start;
 > `sudo tools/update-sudo-rule.sh status` also says whether the rule file is there, and whether it is the older one.
 
+For AUR updates with no password too, once:
+
+```bash
+sudo tools/aur-update-service.sh enable
+```
+
+A sudo rule can't do this safely: yay installs what it built with `sudo pacman -U`, and a rule for that lets any program
+under your account install a package it made itself, and so become root. Instead the tool adds:
+- `caelestia4-aur`, a system account with no login, no password and no sudo, which builds the AUR updates in
+  `/var/lib/caelestia4-aur` (through `setpriv`, so a build stays in the unit and stops with it; nothing but its clones
+  is kept from one run to the next);
+- `caelestia4-aur-update.service`, which runs `/usr/local/lib/caelestia4/aur-update` (a root-owned copy of
+  `tools/aur-update/aur-update.sh`) as root: it works out what to update from pacman (foreign packages, less this
+  repo's and `IgnorePkg`) and the AUR alone, has it built by that account (bases needing each other in an order that
+  works) and installs the installed packages of each build from its own copy of the files (never a `-debug` one). It
+  puts missing build dependencies in from the repos and takes the build-only ones out again, but never upgrades an
+  installed repo package for a build;
+- a polkit rule (`/etc/polkit-1/rules.d/50-caelestia4-aur-update.rules`) letting your account *start* and *stop* that
+  unit, from your local, active session, with no password. Nothing else: not edit it, and a unit takes no arguments,
+  so it can't be given a package or a file.
+
+The update starts the unit for its AUR step and shows its log (`/var/log/caelestia4/aur-update.log`) as it goes;
+closing the terminal stops it. A build that hangs fails after 2 hours, the whole run after 6. A package needing an AUR
+package that isn't installed, or a newer version of an installed repo package, is left for next time (or `yay` by
+hand): the log and the notification say so. If polkit says no, the update falls back to the AUR helper and the
+password, as before.
+Build scripts are still not reviewed. `tools/aur-update-service.sh status` says `on`, `off`, or `outdated` when the
+installed script isn't this clone's: run `enable` again after updating the repo (or turn the *AUR updates without a
+password* switch in Nexus > Updates off and on). Rebuilding this repo's own Qt packages still asks for the password:
+they are built from a folder your account can write.
+
 Some things still stop the update for you to look at, like a package conflict that would need removing something.
 
 **caelestia_4 itself:**
@@ -302,7 +333,7 @@ named here):
 Outside your home, `./install.sh` installs packages (and, after asking, `yay-bin` and the packages that replace
 conflicting ones such as PulseAudio), enables and starts NetworkManager and Bluetooth, puts fonts in
 `/usr/local/share/fonts/caelestia4` and, if you agree, sets up greetd; the sudo rule for updates (the repo upgrade and its keyrings,
-nothing else) is only made by `tools/update-sudo-rule.sh`. The full list is under [System-wide (sudo)](#system-wide-sudo).
+nothing else) is only made by `tools/update-sudo-rule.sh`, and the AUR update service by `tools/aur-update-service.sh`. The full list is under [System-wide (sudo)](#system-wide-sudo).
 
 ### Settings kept in both files
 
@@ -469,6 +500,12 @@ creates when missing, or sets a few keys in, aren't copied there.
   are under [Updating](#updating)). Running it again replaces the file, an older pacman-wide one too. Undo:
   `sudo tools/update-sudo-rule.sh disable`, or the same switch; `tools/update-sudo-rule.sh status` then says `off`,
   unless another sudoers rule still allows it.
+- `sudo tools/aur-update-service.sh enable` (or the *AUR updates without a password* switch in Nexus > Updates):
+  the `caelestia4-aur` system account (`/etc/sysusers.d/caelestia4-aur.conf`, home `/var/lib/caelestia4-aur`),
+  `/usr/local/lib/caelestia4/aur-update`, `/etc/systemd/system/caelestia4-aur-update.service`, the polkit rule
+  `/etc/polkit-1/rules.d/50-caelestia4-aur-update.rules` and, once it ran, `/var/log/caelestia4/aur-update.log`
+  (details under [Updating](#updating)). Undo: `sudo tools/aur-update-service.sh disable`, or the same switch, which
+  removes all of them and the account.
 - Brave's frame colour ([step 3](#3-one-time-choices-after-the-first-login)): you create
   `/etc/brave/policies/managed`, then `apptheme.py` writes `caelestia.json` in it. Undo:
   `sudo rm /etc/brave/policies/managed/caelestia.json && sudo rmdir /etc/brave/policies/managed` (`rmdir` keeps a

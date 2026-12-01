@@ -15,6 +15,17 @@ QtObject {
                 type: "bool",
                 default: false
             },
+            // A system service, not a config option: the page gives the value (SystemUpdates.aurService) and turns it on or
+            // off with tools/aur-update-service.sh
+            "x:updates.aurService": {
+                route: "updates",
+                section: Tr.mark("System"),
+                title: Tr.mark("AUR updates without a password"),
+                desc: Tr.mark("A system service builds AUR updates under an account of its own and installs them, started with no password: nothing under this account can become root through it. AUR build scripts aren't reviewed"),
+                keywords: [Tr.mark("aur"), Tr.mark("yay"), Tr.mark("password"), Tr.mark("polkit"), Tr.mark("root"), Tr.mark("passwordless"), Tr.mark("updates")],
+                type: "bool",
+                default: false
+            },
             // caelestia4: end-4's update check settings, used by SystemUpdates (the bar icon, its popout, this page)
             "e4:updates.enableCheck": {
                 route: "updates",

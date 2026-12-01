@@ -12258,3 +12258,33 @@ msgstr "Vùng…"
 
 msgid "Share"
 msgstr "Chia sẻ"
+
+msgid "A system service builds AUR updates under an account of its own and installs them, started with no password: nothing under this account can become root through it. AUR build scripts aren't reviewed"
+msgstr "Một dịch vụ hệ thống build bản cập nhật AUR bằng tài khoản riêng rồi cài chúng, được khởi động không cần mật khẩu: không gì chạy dưới tài khoản này có thể lên root qua nó. Script build của AUR không được xem xét"
+
+msgid "AUR updates without a password"
+msgstr "Cập nhật AUR không cần mật khẩu"
+
+msgid "No password; only shell rebuilds ask for it. AUR build scripts aren't reviewed"
+msgstr "Không cần mật khẩu; chỉ việc build lại shell mới hỏi. Script build của AUR không được xem xét"
+
+msgid "Off: AUR updates ask for the password"
+msgstr "Tắt: cập nhật AUR hỏi mật khẩu"
+
+msgid "On, with an older copy of its script: turn this off and on again to update it"
+msgstr "Bật, với bản script cũ: tắt rồi bật lại để cập nhật"
+
+msgid "On: AUR updates are built by a service of their own and install with no password"
+msgstr "Bật: cập nhật AUR được một dịch vụ riêng build và cài không cần mật khẩu"
+
+msgid "This adds a system service that builds AUR updates under an account of its own and installs them, and lets this account start it with no password. It can't be given a package or a file, so nothing running under this account can become root through it. AUR build scripts still aren't reviewed, as before. A package that needs another AUR package that isn't installed is left for the AUR helper.\n\nA terminal asks for your password once. To undo it, turn this off here."
+msgstr "Việc này thêm một dịch vụ hệ thống build bản cập nhật AUR bằng tài khoản riêng rồi cài chúng, và cho tài khoản này khởi động nó không cần mật khẩu. Không thể đưa cho nó một gói hay một file, nên không gì chạy dưới tài khoản này có thể lên root qua nó. Script build của AUR vẫn không được xem xét, như trước. Gói nào cần một gói AUR khác chưa cài sẽ để cho trình hỗ trợ AUR.\n\nMột terminal sẽ hỏi mật khẩu một lần. Để hoàn tác, tắt mục này ở đây."
+
+msgid "Update AUR packages without a password?"
+msgstr "Cập nhật gói AUR không cần mật khẩu?"
+
+msgid "polkit"
+msgstr "polkit"
+
+msgid "yay"
+msgstr "yay"

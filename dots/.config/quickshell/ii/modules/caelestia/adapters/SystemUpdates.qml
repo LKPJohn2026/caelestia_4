@@ -29,6 +29,11 @@ Singleton {
     property bool passwordlessWideOther
     property bool passwordlessUnknown
     property string passwordlessEntry
+    // tools/aur-update-service.sh status: AUR updates through caelestia4-aur-update.service (no password, no root for
+    // this account). Outdated: on, but the installed script isn't this clone's (enable again)
+    property bool aurServiceChecked
+    property bool aurService
+    property bool aurServiceOutdated
     readonly property string checked: data.checked ?? ""
     readonly property var repoPackages: data.repo?.packages ?? []
     readonly property var aurPackages: data.aur?.packages ?? []
@@ -88,6 +93,19 @@ Singleton {
     function setPasswordlessUpdates(on: bool): void {
         if (caelestia4.path)
             runInTerminal(`sudo '${caelestia4.path}/tools/update-sudo-rule.sh' ${on ? "enable" : "disable"}`);
+    }
+
+    // tools/aur-update-service.sh, in a terminal (sudo asks for the password)
+    function setAurService(on: bool): void {
+        if (caelestia4.path)
+            runInTerminal(`sudo '${caelestia4.path}/tools/aur-update-service.sh' ${on ? "enable" : "disable"}`);
+    }
+
+    function checkAurService(): void {
+        if (caelestia4.path) {
+            aurServiceProc.command = ["bash", `${caelestia4.path}/tools/aur-update-service.sh`, "status"];
+            aurServiceProc.running = true;
+        }
     }
 
     function updateCaelestia4(): void {
@@ -151,6 +169,8 @@ Singleton {
             root.refresh();
             if (root.passwordlessChecked)
                 root.checkPasswordless();
+            if (root.aurServiceChecked)
+                root.checkAurService();
         }
     }
 
@@ -173,6 +193,21 @@ Singleton {
             root.passwordlessUnknown = state === "unknown";
             root.passwordlessEntry = (lines[1] ?? "").trim();
             root.passwordlessChecked = true;
+        }
+    }
+
+    Process {
+        id: aurServiceProc
+
+        stdout: StdioCollector {
+            id: aurServiceOut
+        }
+        stderr: StdioCollector {}
+        onExited: code => {
+            const state = code === 0 ? aurServiceOut.text.trim() : "off";
+            root.aurService = state === "on" || state === "outdated";
+            root.aurServiceOutdated = state === "outdated";
+            root.aurServiceChecked = true;
         }
     }
 

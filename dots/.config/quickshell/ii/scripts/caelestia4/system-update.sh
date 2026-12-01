@@ -5,7 +5,7 @@
 #
 # Shaped after Omarchy's update (one run at a time, free space, no sleeping, pacman in a PID 1 scope). With the rule of
 # tools/update-sudo-rule.sh the keyrings and the repo upgrade need no password, and sudo asks only right before the AUR
-# step or a rebuild, when that step has something to do; with that tool's older rule (pacman with any arguments) nothing
+# step (none with tools/aur-update-service.sh on) or a rebuild, when that step has something to do; with that tool's older rule (pacman with any arguments) nothing
 # asks; without a rule sudo asks at the start. What can't be answered safely still stops the update: --noconfirm says
 # no to removing a conflicting package, and that is for a person to look at.
 # shellcheck disable=SC2154 # (the c4_ variables are set by update-sudo-state.sh, sourced below)
@@ -131,7 +131,8 @@ fi
 heading "$(tr_ "Repo packages")"
 root_pacman -Syu --noconfirm || finish_failed "$(tr_ "pacman stopped: read why above. Nothing from the AUR was touched.")"
 
-# ---- AUR packages. Reviewing them is what gets skipped here. This fork's own packages are built from its repo: one with
+# ---- AUR packages. With tools/aur-update-service.sh on, caelestia4-aur-update.service builds and installs them (started
+# with no password through its polkit rule, without giving this account root); else the helper here does. Reviewing them is what gets skipped here. This fork's own packages are built from its repo: one with
 # the same name on the AUR would otherwise be built and installed by nobody's choice
 aur_failed=""
 aur_skipped=""
@@ -139,37 +140,84 @@ helper=""
 for h in yay paru; do
   command -v "$h" >/dev/null && { helper=$h; break; }
 done
-if [[ -n $(pacman -Qqm 2>/dev/null) ]]; then
-  if [[ -z $helper ]]; then
-    aur_skipped=1
-  elif curl -sf --connect-timeout 30 --retry 2 -A "caelestia4-update" -o /dev/null "https://aur.archlinux.org/rpc/?v=5&type=info&arg=base"; then
-    heading "$(tr_ "AUR packages (%1)" "$helper")"
-    own=$(pacman -Qqm | grep -E '^(caelestia4-|illogical-impulse-)' | paste -sd, -)
-    aur_args=(-Sua --noconfirm --cleanafter)
-    [[ -n $own ]] && aur_args+=(--ignore "$own")
-    # (A sudo loop in the helper's config runs sudo -v, which the rule doesn't cover)
-    if [[ $helper == yay ]]; then
-      aur_args+=(--answerclean None --answerdiff None --answeredit None --removemake --sudoloop=false)
-    else
-      aur_args+=(--skipreview --removemake --nosudoloop)
-    fi
-    # (A language's own toolchain settings would build with the wrong Go)
-    run_helper() { env -u GOROOT -u GOBIN "$helper" "$@" {lock_fd}>&-; }
-    # Whether the helper has an update to install, ours left out as above (a failed check counts as none: sudo then
-    # asks by itself if it has to)
-    aur_pending() { { run_helper -Qua 2>/dev/null || true; } | awk '$1 !~ /^(caelestia4-|illogical-impulse-)/ { n++ } END { exit !n }'; }
-    # With the split rule the helper's pacman asks for the password: asked here, only when there is an update to install
-    if [[ $c4_state == split && -z $password_given ]] && aur_pending \
-      && ! ask_password "$(tr_ "AUR updates install with the password: sudo asks now.")"; then
-      aur_skipped=1
-      warn "$(tr_ "No password: AUR packages are left for next time.")"
-    else
-      run_helper "${aur_args[@]}" || aur_failed=$(tr_ "%1 stopped: read why above." "$helper")
-    fi
-  else
-    aur_skipped=1
-    warn "$(tr_ "The AUR can't be reached: its packages are left for next time.")"
+aur_service=caelestia4-aur-update.service
+aur_log=/var/log/caelestia4/aur-update.log
+# The service's run, its log shown as it goes (made anew at its start: tail -F follows it from there). Closing the
+# terminal stops it (its polkit rule allows that too). 0 done; 2 something left for next time (its exit code, which the
+# unit counts as a success); 3 polkit said no (the rule is gone, or it's another account's), so the helper does it;
+# else failed
+run_aur_service() {
+  local tpid out rc
+  tail -n0 -F "$aur_log" 2>/dev/null {lock_fd}>&- &
+  tpid=$!
+  trap 'systemctl stop --no-ask-password "$aur_service" 2>/dev/null; kill "$tpid" 2>/dev/null; exit 1' INT TERM HUP
+  out=$(systemctl start --wait --no-ask-password "$aur_service" 2>&1 {lock_fd}>&-)
+  rc=$?
+  trap - INT TERM HUP
+  sleep 0.5
+  kill "$tpid" 2>/dev/null
+  wait "$tpid" 2>/dev/null
+  if ((rc != 0)) && grep -qiE 'access denied|authenticat|not authorized|interactive' <<<"$out"; then
+    return 3
   fi
+  if ((rc == 0)); then
+    [[ $(systemctl show -p ExecMainStatus --value "$aur_service" 2>/dev/null) == 2 ]] && return 2
+    return 0
+  fi
+  printf '%s\n' "$out" >&2
+  return "$rc"
+}
+aur_with_helper() {
+  if [[ -n $(pacman -Qqm 2>/dev/null) ]]; then
+    if [[ -z $helper ]]; then
+      aur_skipped=1
+    elif curl -sf --connect-timeout 30 --retry 2 -A "caelestia4-update" -o /dev/null "https://aur.archlinux.org/rpc/?v=5&type=info&arg=base"; then
+      heading "$(tr_ "AUR packages (%1)" "$helper")"
+      own=$(pacman -Qqm | grep -E '^(caelestia4-|illogical-impulse-)' | paste -sd, -)
+      aur_args=(-Sua --noconfirm --cleanafter)
+      [[ -n $own ]] && aur_args+=(--ignore "$own")
+      # (A sudo loop in the helper's config runs sudo -v, which the rule doesn't cover)
+      if [[ $helper == yay ]]; then
+        aur_args+=(--answerclean None --answerdiff None --answeredit None --removemake --sudoloop=false)
+      else
+        aur_args+=(--skipreview --removemake --nosudoloop)
+      fi
+      # (A language's own toolchain settings would build with the wrong Go)
+      run_helper() { env -u GOROOT -u GOBIN "$helper" "$@" {lock_fd}>&-; }
+      # Whether the helper has an update to install, ours left out as above (a failed check counts as none: sudo then
+      # asks by itself if it has to)
+      aur_pending() { { run_helper -Qua 2>/dev/null || true; } | awk '$1 !~ /^(caelestia4-|illogical-impulse-)/ { n++ } END { exit !n }'; }
+      # With the split rule the helper's pacman asks for the password: asked here, only when there is an update to install
+      if [[ $c4_state == split && -z $password_given ]] && aur_pending \
+        && ! ask_password "$(tr_ "AUR updates install with the password: sudo asks now.")"; then
+        aur_skipped=1
+        warn "$(tr_ "No password: AUR packages are left for next time.")"
+      else
+        run_helper "${aur_args[@]}" || aur_failed=$(tr_ "%1 stopped: read why above." "$helper")
+      fi
+    else
+      aur_skipped=1
+      warn "$(tr_ "The AUR can't be reached: its packages are left for next time.")"
+    fi
+  fi
+}
+if [[ -n $(pacman -Qqm 2>/dev/null) && $(systemctl show -p LoadState --value "$aur_service" 2>/dev/null) == loaded ]]; then
+  heading "$(tr_ "AUR packages (no password)")"
+  run_aur_service
+  case $? in
+    0) ;;
+    2)
+      aur_skipped=1
+      warn "$(tr_ "Some AUR packages are left for next time: read why above.")"
+      ;;
+    3)
+      warn "$(tr_ "The AUR service isn't allowed for this account: the AUR helper does it.")"
+      aur_with_helper
+      ;;
+    *) aur_failed=$(tr_ "The AUR update stopped: read why above (%1)." "$aur_log") ;;
+  esac
+else
+  aur_with_helper
 fi
 
 # ---- everything of ours linking Qt's private API needs a rebuild on any new Qt minor. Also asked of the check Nexus shows,
