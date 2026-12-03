@@ -511,6 +511,18 @@ creates when missing, or sets a few keys in, aren't copied there.
   removes all of them and the account. Turn it off before deleting the clone: the tool is in it. Without the clone:
   `sudo systemctl stop caelestia4-aur-update`, then remove the files above, `sudo systemctl daemon-reload` and
   `sudo userdel caelestia4-aur`.
+- `~/.config/quickshell/ii/scripts/caelestia4/agent-setup.py enable` ([agents.md](agents.md)), for coding agents: the
+  links `~/.agents/skills/caelestia4` and, when `~/.claude` exists, `~/.claude/skills/caelestia4` to the skill in
+  `~/.config/quickshell/ii/agents/skills/caelestia4`, and a block between `<!-- caelestia4:begin … -->` and
+  `<!-- caelestia4:end -->` at the end of `~/.agents/AGENTS.md`, `~/.claude/CLAUDE.md` and `~/.codex/AGENTS.md` (the
+  last two only when their folder exists). No sudo. Each existing file is copied to
+  `~/.local/state/caelestia4/backup-*` before its first change, and something else already at a link's path is left
+  alone. Undo: `~/.config/quickshell/ii/scripts/caelestia4/agent-setup.py disable`, which takes out the block, a
+  file this leaves empty, its own links, and `~/.agents/skills`, `~/.claude/skills` and `~/.agents` when it took
+  something out of them and they are left empty; `status` then says `off`. `disable` makes a backup folder of its
+  own first, and the backup folders are kept: delete `~/.local/state/caelestia4/backup-*` yourself. The tool is in
+  the installed shell, so it works without the clone. With the shell's folder gone too: delete the two links and,
+  in the three files, the lines from the begin to the end comment.
 - Brave's frame colour ([step 3](#3-one-time-choices-after-the-first-login)): you create
   `/etc/brave/policies/managed`, then `apptheme.py` writes `caelestia.json` in it. Undo:
   `sudo rm /etc/brave/policies/managed/caelestia.json && sudo rmdir /etc/brave/policies/managed` (`rmdir` keeps a

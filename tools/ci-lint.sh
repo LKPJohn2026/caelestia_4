@@ -8,7 +8,8 @@
 #   5. shellcheck (warnings and errors) on this fork's own shell scripts; the ones from end-4 aren't checked
 #   6. Nexus coverage: every end-4 and Caelestia option has a Nexus row or an ignored.json reason, and
 #      registry/E4Defaults.js matches modules/common/Config.qml, and every setting kept in both shell.json and
-#      config.json is synced from its Caelestia key (tools/nexus-coverage.py; reads files only)
+#      config.json is synced from its Caelestia key, and scripts/caelestia4/settings-catalogue.json (what
+#      settings.py reads) matches the registry (tools/nexus-coverage.py; reads files only)
 #   7. no monitor data: connector names, monitor descriptions, modes and scales are read at run time, never written
 #      in (tools/lint-monitors.sh; generic patterns, Caelestia's vendored shell included, see that file)
 #   8. a warning (not a failure) when core.hooksPath points into a working tree (tools/git-hooks/install.sh fixes it)
@@ -78,7 +79,7 @@ fi
 echo "== Nexus coverage"
 if ! command -v python3 >/dev/null; then missing python3
 else
-  python3 -I tools/nexus-coverage.py --strict --check-defaults --check-mirrors || fail=1
+  python3 -I tools/nexus-coverage.py --strict --check-defaults --check-mirrors --check-catalogue || fail=1
 fi
 
 echo "== Monitor data"

@@ -52,7 +52,11 @@ const PROTECTED_KEYS = [
     "search",                       // engine URLs and the launcher's prefixes (search.prefix.shellCommand runs a shell)
     "networking",                   // the user agent of every request
     "overlay.floatingImage",        // imageSource: a URL fetched at start-up
-    "lock.security",                // keyring unlock, a password to power off
+    "lock",                         // the lock screen: keyring unlock, a password to power off, lock at start-up
+    "caelestia.idle",               // auto-lock, lock before sleep (hypridle takes a change at once; 0 = never)
+    "battery.automaticSuspend",     // suspend before the battery runs out,
+    "battery.suspend",              // and the level it happens at
+    "audio.protection",             // the limit on sudden and loud volume
     "profile",                      // avatar paths
     "language.translator",          // the engine and languages passed to trans
     "caelestia.randomWallpaper",    // the site wallpapers are downloaded from
