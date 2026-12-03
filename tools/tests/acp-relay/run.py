@@ -584,7 +584,7 @@ def stub_protocol(env):
     check(any(m.get("method") == "_auth/status_update" and FAKE_EMAIL in json.dumps(m) for m in msgs),
           "an _auth/status_update with a fake email")
     texts = "".join(u["content"]["text"] for u in updates(msgs, "agent_message_chunk"))
-    check(res and "-32601,-32601,-32601" in texts, "the stub records the three answers", texts)
+    check(res and "-32601,-32601,-32601" in texts, "the stub records the three answers", f"{res} {texts}")
 
     for text, code in (("login", -32000), ("fail", -32603)):
         rid = prompt(r, sid, text)

@@ -78,6 +78,7 @@ SESSION_ID = re.compile(r"[A-Za-z0-9._-]{1,128}\Z")
 out_lock = threading.Lock()
 log_lock = threading.Lock()
 state_lock = threading.Lock()
+save_lock = threading.Lock()
 sessions = {}             # sessionId -> dict
 waiting = {}              # agent request id -> {"event", "msg"}
 next_request = [0]        # the adapter's first request id is 0
@@ -167,13 +168,23 @@ def store_path(sid):
 
 
 def save(s):
+    """Stores the session for a later load. Serialised: a cancelled turn's thread still saving while the next turn's
+    saves too shared one .tmp file, and the loser's os.replace raised, so its turn never sent its result. A failure
+    is logged, never raised: the turn's answer must not depend on the store."""
     path = store_path(s["id"])
-    if path and s["prompted"]:
-        data = {k: s[k] for k in ("id", "cwd", "mode", "model", "effort", "history")}
-        tmp = path + ".tmp"
-        with open(tmp, "w", encoding="utf-8") as f:
-            json.dump(data, f)
-        os.replace(tmp, path)
+    if not (path and s["prompted"]):
+        return
+    with save_lock:
+        try:
+            data = {k: s[k] for k in ("id", "cwd", "mode", "model", "effort")}
+            data["history"] = list(s["history"])
+            tmp = path + ".tmp"
+            with open(tmp, "w", encoding="utf-8") as f:
+                json.dump(data, f)
+            os.replace(tmp, path)
+        except (OSError, ValueError, RuntimeError) as e:
+            log({"_stub": "save-error", "error": repr(e)})
+            print(f"stub: saving the session failed: {e!r}", file=sys.stderr)
 
 
 def find_session(sid):
