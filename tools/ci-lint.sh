@@ -106,7 +106,8 @@ else echo "core.hooksPath unset (.git/hooks)"; fi
 # Every offline test: tools/tests/<name>/run.sh or run.py, run from the repo root, exit 0 when it passes. Skipped
 # here, each with a file in its folder giving the reason: QML (it needs this fork's Quickshell build; tools/ci-qml.sh
 # runs it, and CI's QML job) and MANUAL (it needs a desktop or a display). On success only the test's last line is
-# shown, on a failure all of its output
+# shown, on a failure all of its output. Each has 10 minutes: one that hangs fails by name (code 124) instead of using
+# up the whole CI job (`timeout` ends the test's process group)
 echo "== tests (tools/tests)"
 for dir in tools/tests/*/; do
   name=$(basename "$dir")
@@ -117,7 +118,7 @@ for dir in tools/tests/*/; do
     command -v python3 >/dev/null || { missing python3; continue; }
     cmd=(python3 -I "$dir/run.py")
   else continue; fi
-  if out=$("${cmd[@]}" 2>&1); then echo "${out##*$'\n'}"
+  if out=$(timeout -k 10 600 "${cmd[@]}" 2>&1); then echo "${out##*$'\n'}"
   else printf '%s\n' "$out" | grep -v -e '^ok: ' -e '^  ok'; echo "FAIL: tools/tests/$name"; fail=1; fi
 done
 

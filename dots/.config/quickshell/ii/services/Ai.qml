@@ -905,9 +905,10 @@ Singleton {
             const shellScriptPath = CF.FileUtils.trimFileProtocol(root.requestScriptFilePath)
             requesterScriptFile.path = Qt.resolvedUrl(shellScriptPath)
             requesterScriptFile.setText(scriptContent)
-            // caelestia4: through `timeout` with no time limit: it gives the script its own process group and passes
-            // a TERM on to all of it, so Stop ends curl too
-            requester.command = ["timeout", "--kill-after=2", "0"].concat(baseCommand, [shellScriptPath]);
+            // caelestia4: through `timeout`: it gives the script its own process group and passes a TERM on to all of
+            // it, so Stop ends curl too. The limit is never reached (365d, not 0: uutils' timeout before 0.13 holds
+            // back every signal when the limit is 0, so the TERM would never arrive)
+            requester.command = ["timeout", "--kill-after=2", "365d"].concat(baseCommand, [shellScriptPath]);
             requester.running = true
         }
 
@@ -1166,7 +1167,7 @@ Singleton {
         property bool stoppedByUser: false
         property bool outputCut: false
         property real outputBytes: 0 // what the command printed, in bytes (Safety.utf8Length)
-        // caelestia4: through `timeout` with no time limit of its own (commandTimeout below has it) and a reaper
+        // caelestia4: through `timeout`, whose limit is never reached (commandTimeout below has it) and a reaper
         // (Safety.cappedArgv): a TERM from Stop or the time limit ends what the command started too, also a child it
         // put in a session of its own. Its stdout and stderr reach the shell through a byte cap: a line with no line
         // break would otherwise be kept whole in the shell's memory

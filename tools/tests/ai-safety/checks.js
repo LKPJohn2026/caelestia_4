@@ -988,7 +988,7 @@ const U = loadJs("modules/common/functions/untrusted.js", ["isWebUrl", "markdown
         // (a time limit of its own: a cap that failed to end the command must fail here, not hang)
         const capped = c => spawnSync("/bin/bash", ["-c", 'exec "$@"', "run", ...C.cappedArgv(["bash", "-c", c])], { maxBuffer: 1 << 26, timeout: 20000, killSignal: "SIGTERM" });
         assert.deepStrictEqual(C.cappedArgv(["bash", "-c", "id"]).slice(0, 7).concat(C.cappedArgv(["bash", "-c", "id"]).slice(-3)),
-                               ["timeout", "--kill-after=3", "0", "python3", "-I", "-S", "-c", "bash", "-c", "id"]);
+                               ["timeout", "--kill-after=3", "365d", "python3", "-I", "-S", "-c", "bash", "-c", "id"]);
         const t0 = Date.now(), forever = capped("yes abcdefgh | tr -d '\\n'");
         assert.ok(forever.stdout.length === C.outputByteCap() && forever.stdout.length === 1048576 && Date.now() - t0 < 5000);
         assert.strictEqual(forever.stderr.toString(), C.outputCutMark() + "\n");
@@ -1043,6 +1043,19 @@ const U = loadJs("modules/common/functions/untrusted.js", ["isWebUrl", "markdown
     assert.strictEqual(C.safeAppId("\u00E9".repeat(100) + "b".repeat(70)), "b".repeat(64));
     for (const none of ["", undefined, null, 5, {}, ["kitty"], "\u4E2D\u6587", "   "]) assert.strictEqual(C.safeAppId(none), "");
     ok("app id for the prompt");
+
+    // No `timeout` with a limit of 0 in the shell's code: uutils' timeout before 0.13 (Ubuntu 26.04's coreutils) blocks
+    // every signal then, so the TERM that Stop sends never reaches the command and nothing ends
+    {
+        const zero = /\["timeout"(?:,\s*"-[^"]*")*,\s*"0"|\btimeout(?:\s+-{1,2}[\w-]+(?:=\S+|\s+\d+\w*)?)*\s+0\s/;
+        const files = spawnSync("git", ["ls-files", "-z", "--", "dots/.config/quickshell"], { encoding: "utf8" }).stdout
+            .split("\0").filter(f => /\.(qml|js|sh|py)$/.test(f));
+        assert.ok(files.length > 50, String(files.length));
+        const found = files.filter(f => zero.test(fs.readFileSync(f, "utf8")));
+        assert.deepStrictEqual(found, [], "timeout with a limit of 0");
+        assert.ok(zero.test('["timeout", "--kill-after=3", "0", "x"]') && zero.test("timeout -k 2 0 curl") && !zero.test('["timeout", "--kill-after=3", "365d"]'));
+    }
+    ok("no timeout with a limit of 0");
 }
 
 // ---- 2. LatexRenderer
@@ -1311,7 +1324,7 @@ const U = loadJs("modules/common/functions/untrusted.js", ["isWebUrl", "markdown
         assert.ok(idle.root.turn.stopped === "" && idle.notes.length === 0);
         // the reply and the command go through `timeout`, which passes the TERM on to everything they started
         assert.ok(/command: Safety\.cappedArgv\(sandboxCommand \?\? \["bash", "-c", shellCommand\]\)/.test(src));
-        assert.ok(/requester\.command = \["timeout", "--kill-after=2", "0"\]\.concat\(baseCommand, \[shellScriptPath\]\)/.test(src));
+        assert.ok(/requester\.command = \["timeout", "--kill-after=2", "365d"\]\.concat\(baseCommand, \[shellScriptPath\]\)/.test(src));
         assert.ok(/if \(requester\.stopped\) return;[^\n]*\n\s*if \(requester\.message\.thinking\)/.test(src), "a stopped reply still writes into the chat");
         assert.ok(/const message = requester\.message;\n\s*if \(requester\.stopped\) return;/.test(src), "a stopped reply still runs its function call");
         // a call found while the reply streams is kept until curl has exited

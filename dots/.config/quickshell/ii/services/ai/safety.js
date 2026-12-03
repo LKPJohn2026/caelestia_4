@@ -1702,7 +1702,7 @@ const REAPER_SCRIPT = [
     "code = os.waitstatus_to_exitcode(status)",
     "sys.exit(128 - code if code < 0 else code)"
 ].join("\n");
-// The argv a command runs as: under `timeout` with no time limit of its own (it gives the command its own process
+// The argv a command runs as: under `timeout` with a limit it never reaches (it gives the command its own process
 // group and passes a TERM on to all of it), the reaper, the byte cap. inner: the command's own argv (bash -c, or
 // bubblewrap's)
 function outputCutMark() {
@@ -1726,8 +1726,10 @@ function utf8Length(text) {
     return n;
 }
 
+// (`timeout` with a limit never reached, 365d: the shell's own timer sends the TERM. Not 0: uutils' timeout before
+// 0.13, the one in Ubuntu 26.04, holds back every signal when the limit is 0, and Stop would end nothing)
 function cappedArgv(inner) {
-    return ["timeout", "--kill-after=3", "0", "python3", "-I", "-S", "-c", REAPER_SCRIPT,
+    return ["timeout", "--kill-after=3", "365d", "python3", "-I", "-S", "-c", REAPER_SCRIPT,
             "bash", "-c", OUTPUT_CAP_SCRIPT, "cap", String(OUTPUT_BYTE_CAP)].concat(inner);
 }
 
