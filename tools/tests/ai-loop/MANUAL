@@ -1,0 +1,1 @@
+Needs this fork's Quickshell (qs), curl and python3; runs offscreen with a made-up home, no desktop: tools/tests/ai-loop/run.sh

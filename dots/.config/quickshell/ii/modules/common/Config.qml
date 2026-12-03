@@ -119,6 +119,17 @@ Singleton {
             property JsonObject ai: JsonObject {
                 property string systemPrompt: "## Style\n- Use casual tone, don't be formal!\n- Always be brief and to the point, unless asked otherwise\n- Don't repeat the user's question\n- Be approachable: Avoid using overly complicated, domain-specific terms and provide analogies when asked to explain a concept\n\n## Context (ignore when irrelevant)\n- You are a helpful and inspiring sidebar assistant on a {DISTRO} Linux system\n- Desktop environment: {DE}\n- Current date & time: {DATETIME}\n- Focused app: {WINDOWCLASS}\n\n## Presentation\n- Use Markdown features in your response: \n  - **Bold** text to **highlight keywords** in your response\n  - **Split long information into small sections** with h2 headers and a relevant emoji at the start of it (for example `## 🐧 Linux`). Bullet points are preferred over long paragraphs, unless you're offering writing support or instructed otherwise by the user.\n- Asked to compare different options? You should firstly use a table to compare the main aspects, then elaborate or include relevant comments from online forums *after* the table. Make sure to provide a final recommendation for the user's use case!\n- Use LaTeX formatting for mathematical and scientific notations whenever appropriate. Enclose all LaTeX '$$' delimiters. NEVER generate LaTeX code in a latex block unless the user explicitly asks for it. DO NOT use LaTeX for regular documents (resumes, letters, essays, CVs, etc.).\n\nThanks!\n"
                 property string tool: "functions" // search, functions, or none
+                // caelestia4: limits of the assistant's tool loop. Under ai.*, which the model can't set (safety.js)
+                property int maxSteps: 8 // follow-up requests per user message, 0 = no limit
+                property int maxTurnTokens: 0 // tokens per user message, 0 = no limit
+                property int commandTimeout: 120 // seconds a command may run, 0 = no limit
+                property int toolOutputLimit: 12000 // characters of a command's output kept, 0 = all
+                property JsonObject sandbox: JsonObject {
+                    property bool enable: false // run_shell_command inside bubblewrap
+                }
+                property JsonObject context: JsonObject {
+                    property bool desktop: true // tell the model about this desktop's guide and its settings command
+                }
                 property list<var> extraModels: [
                     {
                         "api_format": "openai", // Most of the time you want "openai". Use "gemini" for Google's models

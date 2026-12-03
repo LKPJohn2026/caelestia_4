@@ -1,8 +1,10 @@
 #!/usr/bin/env bash
 # caelestia4: what the AI chat shows, runs and sends. Offline, in a temporary directory with an isolated HOME and stub
 # commands (curl, secret-tool, notify-send only log); never the network, the keyring or the desktop.
-#   1. checks.js (node): the approval box, set_shell_config and run_shell_command approval, LaTeX to MicroTeX as one
-#      argument (stub binary), the Markdown sanitiser and link schemes, /key get kept out of saved chats, static checks
+#   1. checks.js (node): the approval box, set_shell_config, run_shell_command and save_note approval, a command's
+#      tier, the user's command rules, the turn's caps, the output cap and the sandbox's command line, LaTeX to MicroTeX
+#      as one argument (stub binary), the Markdown sanitiser and link schemes, /key get kept out of saved chats, static
+#      checks. (Ai.qml itself, run in Quickshell: tools/tests/ai-loop, by hand)
 #   2. the header option the AI strategies write into request.sh, run by bash against a stub curl: the key reaches curl
 #      as a header, never in its arguments
 #   3. scripts/ai/gemini-translate.sh against stubs: the same, and no request without a key

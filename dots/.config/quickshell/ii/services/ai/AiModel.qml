@@ -14,6 +14,8 @@ import QtQuick;
  * - api_format: The API format of the model. Can be "openai", "mistral", "gemini" (generateContent, legacy) or
  *   "gemini-interactions" (Interactions API, caelestia4). Default is "openai".
  * - extraParams: Extra parameters to be passed to the model. This is a JSON object.
+ * - is_ollama, capabilities (caelestia4): set for the local Ollama models; capabilities is what the server lists for
+ *   the model (e.g. "tools"), or null when it doesn't say
  */
 
 QtObject {
@@ -30,4 +32,6 @@ QtObject {
     property string api_format: "openai"
     property var tools
     property var extraParams: ({})
+    property bool is_ollama: false
+    property var capabilities: null
 }

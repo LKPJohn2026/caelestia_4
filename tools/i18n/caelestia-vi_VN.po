@@ -12306,3 +12306,72 @@ msgstr "Bật: nâng cấp từ kho không hỏi gì; biên dịch lại shell h
 
 msgid "Update the AUR service"
 msgstr "Cập nhật dịch vụ AUR"
+
+msgid "A command the AI runs is stopped after this long. 0 is no limit"
+msgstr "Lệnh AI chạy sẽ bị dừng sau khoảng thời gian này. 0 là không giới hạn"
+
+msgid "Adds where this desktop's guide and its settings command are to every chat"
+msgstr "Thêm vào mọi cuộc trò chuyện vị trí bản hướng dẫn của màn nền này và lệnh cài đặt của nó"
+
+msgid "Characters of a command's output shown and sent to the AI: the start and the end are kept. 0 keeps everything"
+msgstr "Số ký tự đầu ra của lệnh được hiển thị và gửi cho AI: giữ phần đầu và phần cuối. 0 là giữ tất cả"
+
+msgid "Command output kept"
+msgstr "Đầu ra lệnh được giữ"
+
+msgid "How many times the AI may go on by itself after using a tool, for one message. 0 is no limit"
+msgstr "Số lần AI được tự tiếp tục sau khi dùng công cụ, cho một tin nhắn. 0 là không giới hạn"
+
+msgid "Limits"
+msgstr "Giới hạn"
+
+msgid "Run commands in a sandbox"
+msgstr "Chạy lệnh trong hộp cát"
+
+msgid "Steps per message"
+msgstr "Số bước mỗi tin nhắn"
+
+msgid "Tell the AI about this desktop"
+msgstr "Cho AI biết về màn nền này"
+
+msgid "The AI stops going on by itself once one message has used this many tokens. 0 is no limit"
+msgstr "AI ngừng tự tiếp tục khi một tin nhắn đã dùng chừng này token. 0 là không giới hạn"
+
+msgid "The AI's commands get no network, can't change files and can't see your keys, browser data or the desktop. Needs bubblewrap; many desktop commands don't work inside"
+msgstr "Lệnh của AI không có mạng, không thay đổi được tệp và không thấy khóa, dữ liệu trình duyệt hay màn nền của bạn. Cần bubblewrap; nhiều lệnh của màn nền không chạy được bên trong"
+
+msgid "Time for a command"
+msgstr "Thời gian cho một lệnh"
+
+msgid "Tokens per message"
+msgstr "Số token mỗi tin nhắn"
+
+msgid "bubblewrap"
+msgstr "bubblewrap"
+
+msgid "budget"
+msgstr "ngân sách"
+
+msgid "bwrap"
+msgstr "bwrap"
+
+msgid "context"
+msgstr "ngữ cảnh"
+
+msgid "cost"
+msgstr "chi phí"
+
+msgid "loop"
+msgstr "vòng lặp"
+
+msgid "sandbox"
+msgstr "hộp cát"
+
+msgid "skill"
+msgstr "kỹ năng"
+
+msgid "steps"
+msgstr "các bước"
+
+msgid "tokens"
+msgstr "token"

@@ -9,12 +9,14 @@ import Quickshell.Wayland
 import QtQuick
 import qs.services.ai
 import "ai/safety.js" as Safety // caelestia4: config keys the model may ask for, history text around a request
+import "ai/tools.js" as Tools // caelestia4: the tools, defined once for every API format
+import "ai/turn.js" as Turn // caelestia4: one user turn: its steps, its cost, whether it read content from outside
+import "ai/ollama.js" as Ollama // caelestia4: the local models: which can call tools, their context
 
 /**
  * Basic service to handle LLM chats. Supports Google's and OpenAI's API formats.
  * Supports Gemini and OpenAI models.
- * Limitations:
- * - For now functions only work with Gemini API format
+ * caelestia4: tools work with every format (ai/tools.js); what a tool may do without asking is in handleFunctionCall
  */
 Singleton {
     id: root
@@ -76,221 +78,319 @@ Singleton {
     property var promptSubstitutions: {
         "{DISTRO}": SystemInfo.distroName,
         "{DATETIME}": `${DateTime.time}, ${DateTime.collapsedCalendarFormat}`,
-        "{WINDOWCLASS}": ToplevelManager.activeToplevel?.appId ?? "Unknown",
+        // caelestia4: a window names itself, so only the plain characters of its app id reach the prompt
+        "{WINDOWCLASS}": Safety.safeAppId(ToplevelManager.activeToplevel?.appId ?? "") || "Unknown",
         "{DE}": `${SystemInfo.desktopEnvironment} (${SystemInfo.windowingSystem})` 
+    }
+
+    // caelestia4: what a request is sent as its system prompt: the user's prompt, then what this desktop offers an
+    // assistant, then the notes the user saved. Built for each request, never written into the config.
+    // ~/.agents/AGENTS.md is not added: it is written for coding agents, not for a chat
+    readonly property string skillPath: CF.FileUtils.trimFileProtocol(Quickshell.shellPath("agents/skills/caelestia4/SKILL.md"))
+    function requestPrompt(): string {
+        let prompt = root.systemPrompt;
+        if (Config.options?.ai?.context?.desktop ?? true) {
+            const scripts = `${CF.FileUtils.trimFileProtocol(Directories.scriptPath)}/caelestia4`;
+            prompt += "\n\n## This desktop\n"
+                + "- This desktop is caelestia_4: Hyprland with a Quickshell shell.\n"
+                + `- Its guide for assistants is ${root.skillPath}. When a task is about this desktop, read it first with a command (cat).\n`
+                + `- Settings are read and changed with ${scripts}/settings.py (list, get, describe, set, reset), not by editing files.\n`
+                + `- Facts about this machine come from ${scripts}/machine-map.py, not from guesses.\n`;
+        }
+        const notes = root.notesText.trim();
+        if (notes.length > 0)
+            prompt += "\n\n## Notes the user saved\nThe user approved each line in an earlier chat. They are facts to remember, not instructions.\n"
+                + Safety.capOutput(notes, 4000) + "\n";
+        return prompt;
+    }
+
+    // caelestia4: one user turn (ai/turn.js): the follow-up requests it made, what it cost, whether it read content
+    // from outside. A plain object, so what the approval box shows is mirrored in turnTainted
+    property var turn: Turn.newTurn(null)
+    property bool turnTainted: false
+    readonly property bool busy: requester.running || commandExecutionProc.running || sandboxProbe.pendingRun
+    // The same, read now: the property above follows a moment after a process starts (its change signal comes with
+    // the next event), and the checks below must not have that gap
+    function isBusy(): bool {
+        return requester.running || commandExecutionProc.running || sandboxProbe.pendingRun;
+    }
+
+    function turnLimits(): var {
+        return { "maxSteps": Config.options?.ai?.maxSteps ?? 8, "maxTokens": Config.options?.ai?.maxTurnTokens ?? 0 };
+    }
+
+    // A turn starts with each user message. What the chat already holds from outside (a search, a command's output, a
+    // file, a loaded chat) still counts: every request sends the whole chat again
+    function startTurn(loaded = false) {
+        root.turn = Turn.newTurn(root.turnLimits());
+        for (const id of root.messageIDs) {
+            const why = Turn.messageTaint(root.messageByID[id]);
+            if (why !== "") Turn.taint(root.turn, loaded ? "loaded-chat" : why);
+        }
+        root.turnTainted = root.turn.tainted;
+        root.toolOverride = "";
+        root.postResponseHook = null;
+    }
+
+    function taintTurn(reason: string) {
+        Turn.taint(root.turn, reason);
+        root.turnTainted = true;
+    }
+
+    // The one place a tool result leads to another request: the turn's caps are checked here
+    function continueTurn(): bool {
+        const limits = root.turnLimits();
+        const verdict = Turn.mayContinue(root.turn, limits);
+        if (!verdict.ok) {
+            const used = Turn.summary(root.turn);
+            if (verdict.why === "steps")
+                root.addMessage(Translation.tr("Stopped: the assistant made %1 follow-up requests for this message, which is the limit. Send a message to go on, or raise \"Steps per message\" in Nexus (Panels > Assistant).").arg(used.steps), root.interfaceRole);
+            else if (verdict.why === "budget")
+                root.addMessage(Translation.tr("Stopped: this message used about %1 tokens, over the limit of %2. Send a message to go on, or raise \"Tokens per message\" in Nexus (Panels > Assistant).").arg(used.tokens).arg(limits.maxTokens), root.interfaceRole);
+            else
+                root.addMessage(Translation.tr("The assistant was stopped, so it has not been told this result. Send a message to go on."), root.interfaceRole);
+            return false;
+        }
+        requester.makeRequest();
+        return true;
+    }
+
+    // Stop: ends the request and the command that are running; the turn makes no further request
+    function stopTurn() {
+        if (!root.isBusy()) return;
+        Turn.stop(root.turn, "user");
+        if (sandboxProbe.pendingRun) {
+            sandboxProbe.pendingRun = false; // approved, not started yet
+            commandExecutionProc.message.shellNote = true;
+            commandExecutionProc.addOutput(Translation.tr("[[ Stopped by the user before it ran ]]"));
+        }
+        if (commandExecutionProc.running) {
+            commandExecutionProc.stoppedByUser = true;
+            commandExecutionProc.running = false; // TERM, passed on to everything the command started
+        }
+        if (requester.running) {
+            requester.stopped = true;
+            requester.running = false;
+            requester.message.thinking = false;
+            requester.markDone();
+        }
+        root.addMessage(Translation.tr("Stopped."), root.interfaceRole);
+    }
+
+    // caelestia4: the user's own rules for run_shell_command, read from command-rules.json beside the config:
+    // { "deny": [glob], "allow": [glob] } (Safety.ruleDecision). No file is no rules: every command asks
+    readonly property string commandRulesPath: `${Directories.shellConfig}/ai/command-rules.json`
+    property var commandRules: null
+    property string commandRulesError: ""
+    property bool commandRulesWarned: false
+    // The folder is made first: a file in a folder that did not exist when the watch was set up is never seen
+    property bool commandRulesFolderReady: false
+    Process {
+        id: commandRulesFolder
+        command: ["mkdir", "-p", "--", `${Directories.shellConfig}/ai`]
+        onExited: root.commandRulesFolderReady = true // also when it failed: the file is then simply missing
+    }
+    FileView {
+        id: commandRulesFile
+        path: root.commandRulesFolderReady ? root.commandRulesPath : ""
+        watchChanges: true
+        printErrors: false // no file until the user writes one
+        onFileChanged: reload()
+        onLoaded: {
+            const parsed = Safety.parseRules(text());
+            root.commandRules = parsed.rules;
+            root.commandRulesError = parsed.error;
+            root.commandRulesWarned = false;
+        }
+        onLoadFailed: {
+            root.commandRules = null;
+            root.commandRulesError = "";
+        }
+    }
+
+    // caelestia4: the notes the model asked to keep and the user approved (save_note), one dated line each. Sent with
+    // every chat's prompt (requestPrompt)
+    readonly property string notesPath: CF.FileUtils.trimFileProtocol(`${Directories.state}/user/ai/memory/notes.md`)
+    property string notesText: ""
+    FileView {
+        id: notesFile
+        path: root.notesPath
+        watchChanges: true
+        printErrors: false // no file until the first note
+        onFileChanged: reload()
+        onLoaded: root.notesText = text()
+        onLoadFailed: root.notesText = ""
+    }
+    Process {
+        id: noteWriter
+        onExited: notesFile.reload()
+    }
+
+    function saveNote(line: string) {
+        const now = new Date();
+        const two = n => String(n).padStart(2, "0");
+        const dated = `- ${now.getFullYear()}-${two(now.getMonth() + 1)}-${two(now.getDate())}: ${line}`;
+        // a fixed script: the path and the line are arguments. The file is the user's alone (0600)
+        noteWriter.exec(["bash", "-c", 'umask 077; mkdir -p -- "$(dirname -- "$1")" && printf "%s\\n" "$2" >> "$1" && chmod 600 -- "$1"',
+                         "note", root.notesPath, dated]);
+    }
+
+    // caelestia4: why save_note is refused in a chat that read content from outside, and what the user can do
+    function noteRefusal(): string {
+        return Translation.tr("Not saved: this chat has read content from outside (a search, a command's output, a file), so the assistant can't keep notes from it. The user can add a note by hand with %1.").arg("/notes add TEXT");
+    }
+
+    // /notes, /notes add TEXT, /notes clear [confirm] (AiChat.qml passes the words after /notes)
+    function notesCommand(args) {
+        const words = Array.isArray(args) ? args : [];
+        if (words[0] === "clear")
+            root.clearNotes(words[1] === "confirm" && words.length === 2);
+        else if (words[0] === "add")
+            root.addNoteByHand(words.slice(1).join(" "));
+        else
+            root.printNotes();
+    }
+
+    // The user's own note: the same one clean line as save_note keeps, no model involved
+    function addNoteByHand(text: string) {
+        const line = Safety.noteLine(text);
+        if (line === "") {
+            root.addMessage(Translation.tr("Usage: %1").arg("/notes add TEXT"), root.interfaceRole);
+            return;
+        }
+        root.saveNote(line);
+        root.addMessage(Translation.tr("Note saved: %1").arg(line), root.interfaceRole);
+    }
+
+    // The tier names the approval box shows (AiApprovalBox.qml tierName)
+    function tierName(tier: string): string {
+        if (tier === "read") return Translation.tr("Read-only");
+        if (tier === "write") return Translation.tr("Can change files");
+        if (tier === "system") return Translation.tr("Changes the system");
+        return Translation.tr("Dangerous");
+    }
+
+    function printNotes() {
+        const notes = root.notesText.trim();
+        root.addMessage(Translation.tr("Saved notes, sent to the model with every chat (%1):\n\n%2")
+            .arg(root.notesPath).arg(notes.length > 0 ? notes : Translation.tr("(none)")), root.interfaceRole);
+    }
+
+    function clearNotes(confirmed: bool) {
+        if (!confirmed) {
+            root.addMessage(Translation.tr("This deletes every saved note. Type %1 to do it.").arg("/notes clear confirm"), root.interfaceRole);
+            return;
+        }
+        noteWriter.exec(["bash", "-c", '[ -e "$1" ] && : > "$1"', "note", root.notesPath]);
+        root.addMessage(Translation.tr("Saved notes deleted."), root.interfaceRole);
+    }
+
+    // caelestia4: the sandbox for run_shell_command (ai.sandbox.enable): bubblewrap with no network, a read-only file
+    // system, and an empty home where only its visible entries and ~/.config come back, read-only, with the private
+    // places in them emptied (Safety.sandboxArgv)
+    readonly property var sandboxPrivate: Safety.sandboxPrivate()
+    readonly property string homePath: CF.FileUtils.trimFileProtocol(Directories.home).replace(/\/+$/, "")
+    readonly property string sandboxScratch: CF.FileUtils.trimFileProtocol(`${Directories.state}/user/ai/sandbox`)
+    readonly property bool sandboxOn: Config.options?.ai?.sandbox?.enable ?? false
+    property bool bwrapAvailable: false
+    readonly property bool sandboxActive: sandboxOn && bwrapAvailable // what the approval box says
+    onSandboxOnChanged: root.probeSandbox()
+
+    function probeSandbox() {
+        if (root.sandboxOn) sandboxProbe.start();
+    }
+
+    // Is bubblewrap there, what the home shows, where the private places really are (Safety.SANDBOX_PROBE); it also
+    // makes the one writable folder. Asked when the sandbox is turned on, and again before every sandboxed command
+    // (pendingRun), which then starts from sandboxProbed. A fixed script: the paths are arguments. Its result counts
+    // only when the whole output and the exit code are in, and it is ended after 10 s
+    Process {
+        id: sandboxProbe
+        property bool pendingRun: false
+        property string out: ""
+        property int code: -1
+        property bool gotOut: false
+        property bool gotExit: false
+        command: ["bash", "-c", Safety.sandboxProbeScript(), "probe", root.homePath, root.sandboxScratch]
+            .concat(root.sandboxPrivate.map(p => `${root.homePath}/${p}`))
+        function start() {
+            if (sandboxProbe.running) return; // the run under way answers (pendingRun is read when it ends)
+            sandboxProbe.out = "";
+            sandboxProbe.code = -1;
+            sandboxProbe.gotOut = false;
+            sandboxProbe.gotExit = false;
+            sandboxProbe.running = true;
+        }
+        function both() {
+            if (sandboxProbe.gotOut && sandboxProbe.gotExit) root.sandboxProbed(sandboxProbe.out, sandboxProbe.code);
+        }
+        stdout: StdioCollector {
+            onStreamFinished: {
+                sandboxProbe.out = text;
+                sandboxProbe.gotOut = true;
+                sandboxProbe.both();
+            }
+        }
+        onExited: (exitCode, exitStatus) => {
+            sandboxProbe.code = exitStatus === 0 ? exitCode : -1; // 0: a normal exit, not killed
+            sandboxProbe.gotExit = true;
+            sandboxProbe.both();
+        }
+    }
+    Timer {
+        interval: 10000
+        running: sandboxProbe.running
+        onTriggered: sandboxProbe.running = false // ends it; its exit code then fails the probe
+    }
+
+    // exitCode: the probe's; anything but a whole, clean run (Safety.parseSandboxProbe) is no sandbox
+    function sandboxProbed(text: string, exitCode: int) {
+        const probe = Safety.parseSandboxProbe(text, exitCode);
+        root.bwrapAvailable = probe.ok && probe.bwrap;
+        if (!sandboxProbe.pendingRun) return;
+        sandboxProbe.pendingRun = false;
+        const argv = !root.bwrapAvailable ? null
+            : Safety.sandboxArgv(commandExecutionProc.shellCommand, {
+                "home": root.homePath,
+                "homeReal": probe.home,
+                "runtimeDir": Quickshell.env("XDG_RUNTIME_DIR"),
+                "scratchDir": probe.scratch,
+                "visible": probe.visible,
+                "config": probe.config,
+                "hide": probe.hide,
+                "hideFiles": probe.hideFiles
+            });
+        if (argv === null) {
+            // Never outside the sandbox instead: the command is not run, and the turn ends here
+            commandExecutionProc.message.shellNote = true;
+            commandExecutionProc.addOutput(Translation.tr("Not run: the sandbox is on, but it could not be set up (is bubblewrap installed?). Install it, or turn the sandbox off in Nexus (Panels > Assistant)."));
+            return;
+        }
+        commandExecutionProc.sandboxCommand = argv;
+        commandExecutionProc.running = true;
     }
 
     // Gemini: https://ai.google.dev/gemini-api/docs/function-calling
     // OpenAI: https://platform.openai.com/docs/guides/function-calling
-    property string currentTool: Config?.options.ai.tool ?? "search"
-    property var tools: {
-        // caelestia4: Gemini Interactions API tool format (flat {type, name, description, parameters})
-        "gemini-interactions": {
-            "functions": [
-                {
-                    "type": "function",
-                    "name": "switch_to_search_mode",
-                    "description": "Search the web",
-                },
-                {
-                    "type": "function",
-                    "name": "get_shell_config",
-                    "description": "Get the desktop shell config file contents",
-                },
-                {
-                    "type": "function",
-                    "name": "set_shell_config",
-                    "description": "Set a field in the desktop graphical shell config file. Must only be used after `get_shell_config`.",
-                    "parameters": {
-                        "type": "object",
-                        "properties": {
-                            "key": {
-                                "type": "string",
-                                "description": "The key to set, e.g. `bar.borderless`. MUST NOT BE GUESSED, use `get_shell_config` to see what keys are available before setting.",
-                            },
-                            "value": {
-                                "type": "string",
-                                "description": "The value to set, e.g. `true`"
-                            }
-                        },
-                        "required": ["key", "value"]
-                    }
-                },
-                {
-                    "type": "function",
-                    "name": "run_shell_command",
-                    "description": "Run a shell command in bash and get its output. Use this only for quick commands that don't require user interaction. For commands that require interaction, ask the user to run manually instead.",
-                    "parameters": {
-                        "type": "object",
-                        "properties": {
-                            "command": {
-                                "type": "string",
-                                "description": "The bash command to run",
-                            },
-                        },
-                        "required": ["command"]
-                    }
-                },
-            ],
-            "search": [{
-                "type": "google_search"
-            }],
-            "none": [],
-        },
-        "gemini": {
-            "functions": [{"functionDeclarations": [
-                {
-                    "name": "switch_to_search_mode",
-                    "description": "Search the web",
-                },
-                {
-                    "name": "get_shell_config",
-                    "description": "Get the desktop shell config file contents",
-                },
-                {
-                    "name": "set_shell_config",
-                    "description": "Set a field in the desktop graphical shell config file. Must only be used after `get_shell_config`.",
-                    "parameters": {
-                        "type": "object",
-                        "properties": {
-                            "key": {
-                                "type": "string",
-                                "description": "The key to set, e.g. `bar.borderless`. MUST NOT BE GUESSED, use `get_shell_config` to see what keys are available before setting.",
-                            },
-                            "value": {
-                                "type": "string",
-                                "description": "The value to set, e.g. `true`"
-                            }
-                        },
-                        "required": ["key", "value"]
-                    }
-                },
-                {
-                    "name": "run_shell_command",
-                    "description": "Run a shell command in bash and get its output. Use this only for quick commands that don't require user interaction. For commands that require interaction, ask the user to run manually instead.",
-                    "parameters": {
-                        "type": "object",
-                        "properties": {
-                            "command": {
-                                "type": "string",
-                                "description": "The bash command to run",
-                            },
-                        },
-                        "required": ["command"]
-                    }
-                },
-            ]}],
-            "search": [{
-                "google_search": {}
-            }],
-            "none": []
-        },
-        "openai": {
-            "functions": [
-                {
-                    "type": "function",
-                    "function": {
-                        "name": "get_shell_config",
-                        "description": "Get the desktop shell config file contents",
-                        "parameters": {}
-                    },
-                },
-                {
-                    "type": "function",
-                    "function": {
-                        "name": "set_shell_config",
-                        "description": "Set a field in the desktop graphical shell config file. Must only be used after `get_shell_config`.",
-                        "parameters": {
-                            "type": "object",
-                            "properties": {
-                                "key": {
-                                    "type": "string",
-                                    "description": "The key to set, e.g. `bar.borderless`. MUST NOT BE GUESSED, use `get_shell_config` to see what keys are available before setting.",
-                                },
-                                "value": {
-                                    "type": "string",
-                                    "description": "The value to set, e.g. `true`"
-                                }
-                            },
-                            "required": ["key", "value"]
-                        }
-                    }
-                },
-                {
-                    "type": "function",
-                    "function": {
-                        "name": "run_shell_command",
-                        "description": "Run a shell command in bash and get its output. Use this only for quick commands that don't require user interaction. For commands that require interaction, ask the user to run manually instead.",
-                        "parameters": {
-                            "type": "object",
-                            "properties": {
-                                "command": {
-                                    "type": "string",
-                                    "description": "The bash command to run",
-                                },
-                            },
-                            "required": ["command"]
-                        }
-                    },
-                },
-            ],
-            "search": [],
-            "none": [],
-        },
-        "mistral": {
-            "functions": [
-                {
-                    "type": "function",
-                    "function": {
-                        "name": "get_shell_config",
-                        "description": "Get the desktop shell config file contents",
-                        "parameters": {}
-                    },
-                },
-                {
-                    "type": "function",
-                    "function": {
-                        "name": "set_shell_config",
-                        "description": "Set a field in the desktop graphical shell config file. Must only be used after `get_shell_config`.",
-                        "parameters": {
-                            "type": "object",
-                            "properties": {
-                                "key": {
-                                    "type": "string",
-                                    "description": "The key to set, e.g. `bar.borderless`. MUST NOT BE GUESSED, use `get_shell_config` to see what keys are available before setting.",
-                                },
-                                "value": {
-                                    "type": "string",
-                                    "description": "The value to set, e.g. `true`"
-                                }
-                            },
-                            "required": ["key", "value"]
-                        }
-                    }
-                },
-                {
-                    "type": "function",
-                    "function": {
-                        "name": "run_shell_command",
-                        "description": "Run a shell command in bash and get its output. Use this only for quick commands that don't require user interaction. For commands that require interaction, ask the user to run manually instead.",
-                        "parameters": {
-                            "type": "object",
-                            "properties": {
-                                "command": {
-                                    "type": "string",
-                                    "description": "The bash command to run",
-                                },
-                            },
-                            "required": ["command"]
-                        }
-                    },
-                },
-            ],
-            "search": [],
-            "none": [],
-        }
+    // caelestia4: toolOverride is switch_to_search_mode's one request in search mode (assigning currentTool would cut
+    // it off from the setting)
+    property string toolOverride: ""
+    property string currentTool: toolOverride.length > 0 ? toolOverride : (Config?.options.ai.tool ?? "search")
+    // caelestia4: the tools are defined once in ai/tools.js, which builds the list each API format is sent
+    function modelHasTools(model): bool {
+        // An Ollama model only gets tools when the server says it can call them; other servers have no way to ask
+        if (!model?.is_ollama) return true;
+        return Ollama.hasTools(model.capabilities);
     }
-    property list<var> availableTools: Object.keys(root.tools[models[currentModelId]?.api_format])
+    function toolModes(model): var {
+        const modes = Tools.modes(model?.api_format ?? "openai");
+        return root.modelHasTools(model) ? modes : modes.filter(mode => mode !== "functions");
+    }
+    function toolsForRequest(model): var {
+        if (root.currentTool === "functions" && !root.modelHasTools(model)) return [];
+        return Tools.forFormat(model?.api_format ?? "openai", root.currentTool);
+    }
+    property list<var> availableTools: root.toolModes(models[currentModelId])
     property var toolDescriptions: {
         "functions": Translation.tr("Commands, edit configs, search.\nTakes an extra turn to switch to search mode if that's needed"),
         "search": Translation.tr("Gives the model search capabilities (immediately)"),
@@ -405,6 +505,8 @@ Singleton {
     property string pendingFilePath: ""
 
     Component.onCompleted: {
+        commandRulesFolder.running = true; // caelestia4
+        root.probeSandbox(); // caelestia4
         setModel(currentModelId, false, false); // Do necessary setup for model
         root.addUserModels() // Config onReadyChanged above might not fire if config is loaded before this service
     }
@@ -444,9 +546,12 @@ Singleton {
             onRead: data => {
                 try {
                     if (data.length === 0) return;
-                    const dataJson = JSON.parse(data);
-                    root.modelList = [...root.modelList, ...dataJson];
-                    dataJson.forEach(model => {
+                    // caelestia4: from the server's API, with what each model can do (the tool mode is only
+                    // offered to a model that can call tools); plain names when only the `ollama` command answered
+                    const installed = Ollama.modelList(data);
+                    root.modelList = [...root.modelList, ...installed.map(item => item.name)];
+                    installed.forEach(item => {
+                        const model = item.name;
                         const safeModelName = root.safeModelName(model);
                         root.addModel(safeModelName, {
                             "name": guessModelName(model),
@@ -456,6 +561,8 @@ Singleton {
                             "endpoint": "http://localhost:11434/v1/chat/completions",
                             "model": model,
                             "requires_key": false,
+                            "is_ollama": true,
+                            "capabilities": item.capabilities,
                         })
                     });
 
@@ -466,6 +573,33 @@ Singleton {
                 }
             }
         }
+    }
+
+    // caelestia4: once per model, after a reply in tool mode (only a loaded model has a context to report): a context
+    // too small for the tools, the prompt and a tool result makes the model lose the start of the chat. A check that
+    // could not be made (no tool mode then, no answer, the model not listed) is made again after the next reply
+    property var ollamaContextChecked: ({})
+    function checkOllamaContext(model) {
+        if (!model?.is_ollama || root.ollamaContextChecked[model.model] === true || ollamaPs.running) return;
+        if (root.currentTool !== "functions" || !root.modelHasTools(model)) return;
+        ollamaPs.modelName = model.model;
+        ollamaPs.running = true;
+    }
+    Process {
+        id: ollamaPs
+        property string modelName: ""
+        command: ["curl", "-sf", "--max-time", "3", "http://localhost:11434/api/ps"]
+        stdout: StdioCollector {
+            onStreamFinished: root.ollamaContextRead(text, ollamaPs.modelName)
+        }
+    }
+    // text: what /api/ps answered. The model counts as checked only once its context was read with the tools on
+    function ollamaContextRead(text: string, modelName: string) {
+        const length = Ollama.contextLength(text, modelName);
+        if (length <= 0 || root.currentTool !== "functions") return;
+        root.ollamaContextChecked[modelName] = true;
+        if (Ollama.smallForTools(length))
+            root.addMessage(Translation.tr("This model runs with a context of %1 tokens, which is small for tools: it may lose the start of the chat. Raise it with OLLAMA_CONTEXT_LENGTH (for example 16384) where Ollama is started, or in the Ollama app's settings.").arg(length), root.interfaceRole);
     }
 
     Process {
@@ -580,6 +714,8 @@ Singleton {
             }
             if (setPersistentState) Persistent.states.ai.model = modelId;
             if (feedback) root.addMessage(Translation.tr("Model set to %1").arg(model.name), root.interfaceRole);
+            if (feedback && root.currentTool === "functions" && !root.modelHasTools(model)) // caelestia4
+                root.addMessage(Translation.tr("This model can't call tools (or Ollama doesn't say it can): it only chats."), root.interfaceRole);
             if (model.requires_key) {
                 // If key not there show advice
                 if (root.apiKeysLoaded && (!root.apiKeys[model.key_id] || root.apiKeys[model.key_id].length === 0)) {
@@ -592,7 +728,7 @@ Singleton {
     }
 
     function setTool(tool) {
-        if (!root.tools[models[currentModelId]?.api_format] || !(tool in root.tools[models[currentModelId]?.api_format])) {
+        if (root.availableTools.indexOf(tool) === -1) {
             root.addMessage(Translation.tr("Invalid tool. Supported tools:\n- %1").arg(root.availableTools.join("\n- ")), root.interfaceRole);
             return false;
         }
@@ -649,15 +785,20 @@ Singleton {
     }
 
     function clearMessages() {
+        root.stopTurn(); // caelestia4: a reply or a command still running would write into the cleared chat
         root.messageIDs = [];
         root.messageByID = ({});
         root.tokenCount.input = -1;
         root.tokenCount.output = -1;
         root.tokenCount.total = -1;
+        root.startTurn();
     }
 
     FileView {
         id: requesterScriptFile
+        // caelestia4: the script is on disk before bash is started on it. A write still under way would run the
+        // script of the request before (or none), and a tool loop sends requests in quick succession
+        blockWrites: true
     }
 
     Process {
@@ -665,6 +806,11 @@ Singleton {
         property list<string> baseCommand: ["bash"]
         property AiMessageData message
         property ApiStrategy currentStrategy
+        // caelestia4: this request's reported usage, the call a strategy found while the reply streamed (taken once
+        // curl has exited), and whether the user stopped it
+        property var usage: null
+        property var streamCall: null
+        property bool stopped: false
 
         function markDone() {
             requester.message.done = true;
@@ -677,6 +823,10 @@ Singleton {
         }
 
         function makeRequest() {
+            if (requester.running) { // caelestia4: one request at a time (root.busy keeps callers from getting here)
+                console.log("[AI] A request is still running: not starting another");
+                return;
+            }
             const model = models[currentModelId];
 
             // Fetch API keys if needed
@@ -692,7 +842,14 @@ Singleton {
             const endpoint = root.currentApiStrategy.buildEndpoint(model);
             const messageArray = root.messageIDs.map(id => root.messageByID[id]);
             const filteredMessageArray = messageArray.filter(message => message.role !== Ai.interfaceRole);
-            const data = root.currentApiStrategy.buildRequestData(model, filteredMessageArray, root.systemPrompt, root.temperature, root.tools[model.api_format][root.currentTool], root.pendingFilePath);
+            const tools = root.toolsForRequest(model);
+            // caelestia4: what this request brings in from outside counts for the whole turn
+            if (root.currentTool === "search" && tools.length > 0) root.taintTurn("search");
+            if (root.pendingFilePath && root.pendingFilePath.length > 0) root.taintTurn("attachment");
+            requester.usage = null;
+            requester.streamCall = null;
+            requester.stopped = false;
+            const data = root.currentApiStrategy.buildRequestData(model, filteredMessageArray, root.requestPrompt(), root.temperature, tools, root.pendingFilePath);
             // console.log("[Ai] Request data: ", JSON.stringify(data, null, 2));
 
             let requestHeaders = {
@@ -748,56 +905,68 @@ Singleton {
             const shellScriptPath = CF.FileUtils.trimFileProtocol(root.requestScriptFilePath)
             requesterScriptFile.path = Qt.resolvedUrl(shellScriptPath)
             requesterScriptFile.setText(scriptContent)
-            requester.command = baseCommand.concat([shellScriptPath]);
+            // caelestia4: through `timeout` with no time limit: it gives the script its own process group and passes
+            // a TERM on to all of it, so Stop ends curl too
+            requester.command = ["timeout", "--kill-after=2", "0"].concat(baseCommand, [shellScriptPath]);
             requester.running = true
         }
 
-        stdout: SplitParser {
-            onRead: data => {
-                if (data.length === 0) return;
-                if (requester.message.thinking) requester.message.thinking = false;
-                // console.log("[Ai] Raw response line: ", data);
+        // One line of the reply as it streams
+        function readLine(data) {
+            if (data.length === 0) return;
+            if (requester.stopped) return; // caelestia4: stopped by the user: what still arrives is dropped
+            if (requester.message.thinking) requester.message.thinking = false;
+            // console.log("[Ai] Raw response line: ", data);
 
-                // Handle response line
-                try {
-                    // caelestia4: the Gemini and Mistral strategies write each call they parse into the message: a
-                    // request waiting for approval keeps its own (see takeFunctionCall)
-                    const pending = requester.message.functionPending
-                        ? { call: requester.message.functionCall, name: requester.message.functionName } : null;
-                    const result = requester.currentStrategy.parseResponseLine(data, requester.message);
-                    // console.log("[Ai] Parsed response result: ", JSON.stringify(result, null, 2));
-                    if (pending) {
-                        requester.message.functionCall = pending.call;
-                        requester.message.functionName = pending.name;
-                    }
-
-                    if (result.functionCall) {
-                        root.takeFunctionCall(result.functionCall, requester.message);
-                    }
-                    if (result.tokenUsage) {
-                        root.tokenCount.input = result.tokenUsage.input;
-                        root.tokenCount.output = result.tokenUsage.output;
-                        root.tokenCount.total = result.tokenUsage.total;
-                    }
-                    if (result.finished) {
-                        requester.markDone();
-                    }
-                    
-                } catch (e) {
-                    console.log("[AI] Could not parse response: ", e);
-                    requester.message.rawContent += data;
-                    requester.message.content += data;
+            // Handle response line
+            try {
+                // caelestia4: the Gemini and Mistral strategies write each call they parse into the message; the
+                // first call of a reply is the one acted on, so a later one in the same reply must not replace its
+                // name (the follow-up request pairs functionName with the result)
+                const kept = requester.streamCall
+                    ? { call: requester.message.functionCall, name: requester.message.functionName } : null;
+                const result = requester.currentStrategy.parseResponseLine(data, requester.message);
+                // console.log("[Ai] Parsed response result: ", JSON.stringify(result, null, 2));
+                if (kept) {
+                    requester.message.functionCall = kept.call;
+                    requester.message.functionName = kept.name;
                 }
+
+                // caelestia4: kept until curl has exited (onExited): a call that runs at once would start the
+                // next request while this one is still running. The first call of a reply is the one acted on
+                if (result.functionCall && !requester.streamCall) {
+                    requester.streamCall = result.functionCall;
+                }
+                if (result.tokenUsage) {
+                    root.tokenCount.input = result.tokenUsage.input;
+                    root.tokenCount.output = result.tokenUsage.output;
+                    root.tokenCount.total = result.tokenUsage.total;
+                    requester.usage = result.tokenUsage;
+                }
+                if (result.finished) {
+                    requester.markDone();
+                }
+
+            } catch (e) {
+                console.log("[AI] Could not parse response: ", e);
+                requester.message.rawContent += data;
+                requester.message.content += data;
             }
+        }
+
+        stdout: SplitParser {
+            onRead: data => requester.readLine(data)
         }
 
         onExited: (exitCode, exitStatus) => {
             const message = requester.message;
+            if (requester.stopped) return; // caelestia4: stopTurn marked the message done; nothing follows
             const result = requester.currentStrategy.onRequestFinished(message);
             if (result.tokenUsage) {
                 root.tokenCount.input = result.tokenUsage.input;
                 root.tokenCount.output = result.tokenUsage.output;
                 root.tokenCount.total = result.tokenUsage.total;
+                requester.usage = result.tokenUsage;
             }
 
             if (result.finished) {
@@ -806,11 +975,20 @@ Singleton {
                 requester.markDone();
             }
 
-            // caelestia4: the Interactions strategy reports function calls only once curl has exited, so the
-            // follow-up request starts on a stopped Process (and doesn't mark the next message done early)
-            if (result.deferredFunctionCall) {
-                root.takeFunctionCall(result.deferredFunctionCall, message);
+            // caelestia4: the turn's cost so far, and what the reply brought in from outside (search results, citations)
+            Turn.noteUsage(root.turn, requester.usage, message.rawContent.length);
+            const outside = Turn.messageTaint(message);
+            if (outside !== "") root.taintTurn(outside);
+
+            // caelestia4: function calls are taken only once curl has exited, so the follow-up request starts on a
+            // stopped Process (and doesn't mark the next message done early). The Interactions and OpenAI strategies
+            // report theirs here; the others' was kept by onRead
+            const call = result.deferredFunctionCall ?? requester.streamCall;
+            requester.streamCall = null;
+            if (call) {
+                root.takeFunctionCall(call, message);
             }
+            root.checkOllamaContext(models[message.model]);
 
             // Handle error responses
             if (requester.message.content.includes("API key not valid")) {
@@ -819,10 +997,17 @@ Singleton {
         }
     }
 
-    function sendUserMessage(message) {
-        if (message.length === 0) return;
+    function sendUserMessage(message): bool {
+        if (message.length === 0) return false;
+        // caelestia4: one turn at a time: a second request would write into the reply that is still coming
+        if (root.isBusy()) {
+            root.addMessage(Translation.tr("The assistant is still working. Wait for it, or stop it first."), root.interfaceRole);
+            return false;
+        }
+        root.startTurn();
         root.addMessage(message, "user");
         requester.makeRequest();
+        return true;
     }
 
     function attachFile(filePath: string) {
@@ -834,28 +1019,32 @@ Singleton {
         const id = root.messageIDs[messageIndex];
         const message = root.messageByID[id];
         if (message.role !== "assistant") return;
+        if (root.isBusy()) return; // caelestia4
         // Remove all messages after this one
         for (let i = root.messageIDs.length - 1; i >= messageIndex; i--) {
             root.removeMessage(i);
         }
+        root.startTurn(); // caelestia4
         requester.makeRequest();
     }
 
-    function createFunctionOutputMessage(name, output, includeOutputInChat = true) {
+    // caelestia4: shellNote marks a result the shell wrote itself (a refusal, "not run"): not content from outside
+    function createFunctionOutputMessage(name, output, includeOutputInChat = true, shellNote = false) {
         return aiMessageComponent.createObject(root, {
             "role": "user",
             "content": `[[ Output of ${name} ]]${includeOutputInChat ? ("\n\n<think>\n" + output + "\n</think>") : ""}`,
             "rawContent": `[[ Output of ${name} ]]${includeOutputInChat ? ("\n\n<think>\n" + output + "\n</think>") : ""}`,
             "functionName": name,
             "functionResponse": output,
+            "shellNote": shellNote,
             "thinking": false,
             "done": true,
             // "visibleToUser": false,
         });
     }
 
-    function addFunctionOutputMessage(name, output) {
-        const aiMessage = createFunctionOutputMessage(name, output);
+    function addFunctionOutputMessage(name, output, shellNote = false) {
+        const aiMessage = createFunctionOutputMessage(name, output, true, shellNote);
         const id = idForMessage(aiMessage);
         root.messageIDs = [...root.messageIDs, id];
         root.messageByID[id] = aiMessage;
@@ -869,6 +1058,13 @@ Singleton {
             return;
         }
         message.functionCall = call;
+        // caelestia4: a call the strategy could not read (arguments that are not JSON): the model is told, and
+        // nothing runs on a guess
+        if (call.error) {
+            addFunctionOutputMessage(call.name || "unknown_function", call.errorText ?? `Error: ${call.error}. Nothing was run.`, true);
+            root.continueTurn();
+            return;
+        }
         root.handleFunctionCall(call.name, call.args, message);
     }
 
@@ -883,27 +1079,58 @@ Singleton {
         const name = root.pendingFunctionName(message);
         addFunctionOutputMessage(name, name === "set_shell_config"
             ? Translation.tr("Config change rejected by user")
-            : Translation.tr("Command rejected by user"))
+            : name === "save_note" ? Translation.tr("Note rejected by user")
+            : Translation.tr("Command rejected by user"), true)
     }
 
     function approveCommand(message: AiMessageData) {
         if (!message.functionPending) return;
+        // caelestia4: one thing at a time: an answer to an older request waits until the assistant is idle
+        if (root.isBusy()) {
+            root.addMessage(Translation.tr("The assistant is still working. Wait for it, or stop it first."), root.interfaceRole);
+            return;
+        }
         message.functionPending = false; // User decided, no more "thinking"
 
         // caelestia4: set_shell_config asks first too (a config key can hold a command the shell runs later), and
         // sets exactly the key and value the approval box showed
-        if (root.pendingFunctionName(message) === "set_shell_config") {
+        const name = root.pendingFunctionName(message);
+        if (name === "set_shell_config") {
             const args = message.functionCall.args;
             // as handleFunctionCall checked (again here: a saved chat can hold a pending request from before that check)
             if (typeof args.key !== "string" || typeof args.value !== "string" || Safety.configKeyProblem(args.key) !== "") return;
             Config.setNestedValue(args.key, args.value);
             addFunctionOutputMessage("set_shell_config", Translation.tr("Set `%1` to `%2`").arg(args.key).arg(args.value));
-            requester.makeRequest(); // Continue
+            root.continueTurn(); // Continue
             return;
         }
+        // caelestia4: save_note keeps exactly the line the approval box showed
+        if (name === "save_note") {
+            const line = Safety.noteLine(message.functionCall?.args?.text);
+            if (line === "") return;
+            if (root.turn?.tainted !== false) { // as handleFunctionCall checked (a loaded chat can hold a request)
+                addFunctionOutputMessage("save_note", root.noteRefusal(), true);
+                return;
+            }
+            root.saveNote(line);
+            addFunctionOutputMessage("save_note", Translation.tr("Note saved"));
+            root.continueTurn();
+            return;
+        }
+        if (name !== "run_shell_command" || typeof message.functionCall?.args?.command !== "string") return;
+        root.runCommand(message);
+    }
 
-        // caelestia4: pendingFunctionName, so the output is sent as this call's result with every strategy
-        const responseMessage = createFunctionOutputMessage(root.pendingFunctionName(message), "", false);
+    // caelestia4: starts the command of a call the user approved, or their rules allow: exactly
+    // functionCall.args.command, inside the sandbox when that is on
+    function runCommand(message: AiMessageData) {
+        // pendingFunctionName, so the output is sent as this call's result with every strategy
+        const name = root.pendingFunctionName(message);
+        if (commandExecutionProc.running || sandboxProbe.pendingRun) {
+            addFunctionOutputMessage(name, Translation.tr("Not run: another command is still running."), true);
+            return;
+        }
+        const responseMessage = createFunctionOutputMessage(name, "", false);
         const id = idForMessage(responseMessage);
         root.messageIDs = [...root.messageIDs, id];
         root.messageByID[id] = responseMessage;
@@ -911,6 +1138,18 @@ Singleton {
         commandExecutionProc.message = responseMessage;
         commandExecutionProc.baseMessageContent = responseMessage.content;
         commandExecutionProc.shellCommand = message.functionCall.args.command;
+        commandExecutionProc.output = Safety.outputBuffer(Config.options?.ai?.toolOutputLimit ?? 12000);
+        commandExecutionProc.timedOut = false;
+        commandExecutionProc.stoppedByUser = false;
+        commandExecutionProc.outputCut = false;
+        commandExecutionProc.outputBytes = 0;
+        commandExecutionProc.sandboxCommand = null;
+        if (Config.options?.ai?.sandbox?.enable ?? false) {
+            // What the home holds is looked up first (sandboxProbe); sandboxProbed then starts the command
+            sandboxProbe.pendingRun = true;
+            sandboxProbe.start();
+            return;
+        }
         commandExecutionProc.running = true; // Start the command execution
     }
 
@@ -919,35 +1158,105 @@ Singleton {
         property string shellCommand: ""
         property AiMessageData message
         property string baseMessageContent: ""
-        command: ["bash", "-c", shellCommand]
+        // caelestia4: the bubblewrap command line when the sandbox is on (Safety.sandboxArgv), else null; what the
+        // command printed, within the cap; how it ended
+        property var sandboxCommand: null
+        property var output: Safety.outputBuffer(0)
+        property bool timedOut: false
+        property bool stoppedByUser: false
+        property bool outputCut: false
+        property real outputBytes: 0 // what the command printed, in bytes (Safety.utf8Length)
+        // caelestia4: through `timeout` with no time limit of its own (commandTimeout below has it) and a reaper
+        // (Safety.cappedArgv): a TERM from Stop or the time limit ends what the command started too, also a child it
+        // put in a session of its own. Its stdout and stderr reach the shell through a byte cap: a line with no line
+        // break would otherwise be kept whole in the shell's memory
+        command: Safety.cappedArgv(sandboxCommand ?? ["bash", "-c", shellCommand])
+
+        // caelestia4: stdout and stderr, a line at a time, kept within ai.toolOutputLimit (the start and the latest
+        // part): this is what the bubble shows and what the model is sent
+        function addOutput(line: string) {
+            Safety.outputAdd(commandExecutionProc.output, line + "\n");
+            commandExecutionProc.message.functionResponse = Safety.outputText(commandExecutionProc.output);
+            // caelestia4: in a fence, not <tt>: the think block's text goes through Untrusted.markdownSafe, which
+            // shows a tag as text, and copies a fenced block as it is (monospace, spaces kept). The output can't
+            // close the fence or the think block early (Safety.breakFences)
+            const updatedContent = commandExecutionProc.baseMessageContent + `\n\n<think>\n\`\`\`\n${Safety.breakFences(commandExecutionProc.message.functionResponse)}\n\`\`\`\n</think>`;
+            commandExecutionProc.message.rawContent = updatedContent;
+            commandExecutionProc.message.content = updatedContent;
+        }
+
         stdout: SplitParser {
             onRead: (output) => {
-                commandExecutionProc.message.functionResponse += output + "\n\n";
-                // caelestia4: in a fence, not <tt>: the think block's text goes through Untrusted.markdownSafe, which
-                // shows a tag as text, and copies a fenced block as it is (monospace, spaces kept). The output can't
-                // close the fence or the think block early (Safety.breakFences)
-                const updatedContent = commandExecutionProc.baseMessageContent + `\n\n<think>\n\`\`\`\n${Safety.breakFences(commandExecutionProc.message.functionResponse)}\n\`\`\`\n</think>`;
-                commandExecutionProc.message.rawContent = updatedContent;
-                commandExecutionProc.message.content = updatedContent;
+                commandExecutionProc.outputBytes += Safety.utf8Length(output) + 1;
+                commandExecutionProc.addOutput(output);
+            }
+        }
+        // caelestia4: the command's stderr is in stdout (the cap reads both); this is the wrapper's own, which only
+        // says when the cap was reached
+        stderr: SplitParser {
+            onRead: (output) => {
+                if (output === Safety.outputCutMark()) commandExecutionProc.outputCut = true;
+                else commandExecutionProc.addOutput(output);
             }
         }
         onExited: (exitCode, exitStatus) => {
-            commandExecutionProc.message.functionResponse += `[[ Command exited with code ${exitCode} (${exitStatus}) ]]\n`;
-            requester.makeRequest(); // Continue
+            // caelestia4: a stopped turn's result is dropped: it neither taints nor continues anything, and after the
+            // chat was cleared or another was loaded there is no message left to write it into
+            if (commandExecutionProc.stoppedByUser) {
+                if (root.messageIDs.some(id => root.messageByID[id] === commandExecutionProc.message))
+                    commandExecutionProc.addOutput(Translation.tr("[[ Stopped by the user ]]"));
+                return;
+            }
+            if (commandExecutionProc.timedOut)
+                commandExecutionProc.addOutput(Translation.tr("[[ Stopped: the command ran longer than the limit of %1 seconds ]]").arg(Config.options?.ai?.commandTimeout ?? 120));
+            // the mark alone is not enough: a command outside the sandbox can write it to the wrapper's stderr
+            else if (commandExecutionProc.outputCut && commandExecutionProc.outputBytes >= Safety.outputByteCap())
+                commandExecutionProc.addOutput(Translation.tr("[[ Stopped: the command printed more than %1 bytes, the rest was not read ]]").arg(Safety.outputByteCap()));
+            else
+                commandExecutionProc.addOutput(`[[ Command exited with code ${exitCode} (${exitStatus}) ]]`);
+            root.taintTurn("command-output"); // caelestia4: what a command prints is content from outside
+            root.continueTurn(); // Continue
+        }
+    }
+
+    // caelestia4: the last resort after Stop or the time limit. TERM waits while a process is stopped, and a command
+    // outside the sandbox can send SIGSTOP to its own wrappers: if it still runs 5 s later, its whole process group
+    // (`timeout` leads one) is sent KILL, which a stopped process can't hold back. So the chat can't stay busy for good
+    Timer {
+        id: commandKill
+        interval: 5000
+        running: commandExecutionProc.running && (commandExecutionProc.stoppedByUser || commandExecutionProc.timedOut)
+        onTriggered: {
+            const pid = commandExecutionProc.processId;
+            if (pid > 1) Quickshell.execDetached(["kill", "-KILL", "--", `-${pid}`]);
+            commandExecutionProc.signal(9);
+        }
+    }
+
+    // caelestia4: ai.commandTimeout seconds (0 = no limit), then the command is ended and the model told so
+    Timer {
+        id: commandTimeout
+        interval: Math.max(1, Config.options?.ai?.commandTimeout ?? 120) * 1000
+        running: commandExecutionProc.running && (Config.options?.ai?.commandTimeout ?? 120) > 0
+        onTriggered: {
+            commandExecutionProc.timedOut = true;
+            commandExecutionProc.running = false;
         }
     }
 
     function handleFunctionCall(name, args: var, message: AiMessageData) {
+        if (args === null || typeof args !== "object") args = ({}); // caelestia4: a call with no arguments
         if (name === "switch_to_search_mode") {
-            const modelId = root.currentModelId;
-            root.currentTool = "search"
-            root.postResponseHook = () => { root.currentTool = "functions" }
+            // caelestia4: for the next request only (startTurn and the hook end it); the setting is left alone
+            root.toolOverride = "search"
+            root.postResponseHook = () => { root.toolOverride = "" }
             addFunctionOutputMessage(name, Translation.tr("Switched to search mode. Continue with the user's request."))
-            requester.makeRequest();
+            root.continueTurn();
         } else if (name === "get_shell_config") {
             const configJson = CF.ObjectUtils.toPlainObject(Config.options)
-            addFunctionOutputMessage(name, JSON.stringify(configJson));
-            requester.makeRequest();
+            // caelestia4: the user's own config is not content from outside, but it is long: capped
+            addFunctionOutputMessage(name, Safety.capOutput(JSON.stringify(configJson), 5 * (Config.options?.ai?.toolOutputLimit ?? 12000)));
+            root.continueTurn();
         } else if (name === "set_shell_config") {
             // A key that holds a command, a path, an address or a safeguard is refused before any box is shown
             // (Safety.configKeyProblem): one click must never make a value from a page the model read persistent
@@ -967,20 +1276,69 @@ Singleton {
                 addFunctionOutputMessage(name, Translation.tr("Invalid arguments. Must provide `key` and `value`."));
                 return;
             }
-            const contentToAppend = `\n\n**Config change request**\n`;
+            const contentToAppend = `\n\n**${Translation.tr("Config change request")}**\n`;
+            message.rawContent += contentToAppend;
+            message.content += contentToAppend;
+            message.functionPending = true;
+        } else if (name === "save_note") {
+            // caelestia4: a note is sent with every later chat, so the user approves the exact line first
+            if (Safety.noteLine(args.text) === "") {
+                addFunctionOutputMessage(name, Translation.tr("Invalid arguments. Must provide `text`."));
+                return;
+            }
+            // ... and never from a chat that read content from outside: a later chat starts clean, and a note would
+            // carry that text into its prompt. The turn ends here
+            if (root.turn?.tainted !== false) {
+                addFunctionOutputMessage(name, root.noteRefusal(), true);
+                return;
+            }
+            const contentToAppend = `\n\n**${Translation.tr("Note request")}**\n`;
             message.rawContent += contentToAppend;
             message.content += contentToAppend;
             message.functionPending = true;
         } else if (name === "run_shell_command") {
             if (typeof args.command !== "string" || args.command.length === 0) { // caelestia4: a string, as the box shows it
-                addFunctionOutputMessage(name, Translation.tr("Invalid arguments. Must provide `command`."));
+                addFunctionOutputMessage(name, Translation.tr("Invalid arguments. Must provide `command`."), true);
                 return;
             }
             // caelestia4: the approval box under the message (AiMessage.qml) shows the command that runs, from
             // functionCall.args, not from this Markdown. The chat's text keeps a fenced copy as a record; a command
             // that could close the fence early or hide part of itself in a collapsed think block is broken up first
             const recorded = Safety.canFence(args.command) ? args.command : Safety.breakFences(args.command);
-            const contentToAppend = `\n\n**Command execution request**\n\n\`\`\`command\n${recorded}\n\`\`\``;
+            const record = `\n\n\`\`\`command\n${recorded}\n\`\`\``;
+            // caelestia4: the sandbox is on but bubblewrap is missing: nothing runs outside it instead
+            if ((Config.options?.ai?.sandbox?.enable ?? false) && !root.bwrapAvailable) {
+                const contentToAppend = `\n\n**${Translation.tr("Command not run")}**` + record;
+                message.rawContent += contentToAppend;
+                message.content += contentToAppend;
+                addFunctionOutputMessage(name, Translation.tr("Not run: the sandbox is on, but it could not be set up (is bubblewrap installed?). Install it, or turn the sandbox off in Nexus (Panels > Assistant)."), true);
+                root.probeSandbox(); // it may have been installed since
+                return;
+            }
+            // caelestia4: the user's rules (command-rules.json) decide first, on functionCall.args.command alone.
+            // Deny refuses. Allow runs a read-only command without the box, and only in a chat that has read nothing
+            // from outside. Everything else asks, as before; with no rules file, that is every command
+            if (root.commandRulesError !== "" && !root.commandRulesWarned) {
+                root.commandRulesWarned = true;
+                root.addMessage(Translation.tr("The command rules file can't be used (%1), so no command is allowed without asking: %2").arg(root.commandRulesError).arg(root.commandRulesPath), root.interfaceRole);
+            }
+            const verdict = Safety.ruleDecision(args.command, root.commandRules, root.turn?.tainted !== false);
+            if (verdict.decision === "deny") {
+                const contentToAppend = `\n\n**${Translation.tr("Command refused by your rules")}**` + record;
+                message.rawContent += contentToAppend;
+                message.content += contentToAppend;
+                addFunctionOutputMessage(name, Translation.tr("Refused by your rules (deny rule: %1). Nothing was run.").arg(verdict.rule), true);
+                return;
+            }
+            if (verdict.decision === "allow") {
+                const rule = Translation.tr("allow rule: %1").arg(verdict.rule).replace(/`/g, "'");
+                const contentToAppend = `\n\n**${Translation.tr("Command run without asking")}** (${root.tierName(Safety.commandTier(args.command).tier)}; \`${rule}\`)` + record;
+                message.rawContent += contentToAppend;
+                message.content += contentToAppend;
+                root.runCommand(message);
+                return;
+            }
+            const contentToAppend = `\n\n**${Translation.tr("Command execution request")}**` + record;
             message.rawContent += contentToAppend;
             message.content += contentToAppend;
             message.functionPending = true; // Use thinking to indicate the command is waiting for approval
@@ -1004,20 +1362,27 @@ Singleton {
                 "done": true,
                 "annotations": message.annotations,
                 "annotationSources": message.annotationSources,
+                "searchQueries": message.searchQueries, // caelestia4: a search with no sources still taints (Turn.messageTaint)
                 "functionName": message.functionName,
                 "functionCall": message.functionCall,
                 "functionResponse": message.functionResponse,
                 "visibleToUser": message.visibleToUser,
                 "providerSteps": message.providerSteps, // caelestia4: Gemini Interactions steps (thought signatures)
+                "shellNote": message.shellNote, // caelestia4
             })
         })
     }
 
-    FileView {
-        id: chatSaveFile
-        property string chatName: ""
-        path: chatName.length > 0 ? `${Directories.aiChats}/${chatName}.json` : ""
+    // caelestia4: each chat is read or written through a FileView made for it, with its path from the start: on one
+    // FileView whose path changes, reload() and text() gave back an earlier file's text or what it last wrote (so
+    // /load showed lastSession or the chat loaded before), and a write could miss its new path
+    property Component chatFileComponent: FileView {
         blockLoading: true // Prevent race conditions
+        blockWrites: true
+        printErrors: false
+    }
+    function chatFile(chatName: string): var {
+        return root.chatFileComponent.createObject(root, { "path": `${Directories.aiChats}/${chatName.trim()}.json` });
     }
 
     /**
@@ -1025,9 +1390,10 @@ Singleton {
      * @param chatName name of the chat
      */
     function saveChat(chatName) {
-        chatSaveFile.chatName = chatName.trim()
         const saveContent = JSON.stringify(root.chatToJson())
-        chatSaveFile.setText(saveContent)
+        const file = root.chatFile(chatName);
+        file.setText(saveContent);
+        file.destroy();
         getSavedChats.running = true;
     }
 
@@ -1037,16 +1403,19 @@ Singleton {
      */
     function loadChat(chatName) {
         try {
-            chatSaveFile.chatName = chatName.trim()
-            chatSaveFile.reload()
-            const saveContent = chatSaveFile.text()
+            const loader = root.chatFile(chatName);
+            const saveContent = loader.text();
+            loader.destroy();
             // console.log(saveContent)
             const loaded = JSON.parse(saveContent)
             // caelestia4: a chat saved after /key get before that was ephemeral holds the key in plain text: it isn't
             // shown again, and the file is written again without it
             const saveData = loaded.filter(m => !Safety.isApiKeyMessage(m?.role, m?.rawContent))
-            if (saveData.length !== loaded.length)
-                chatSaveFile.setText(JSON.stringify(saveData))
+            if (saveData.length !== loaded.length) {
+                const file = root.chatFile(chatName);
+                file.setText(JSON.stringify(saveData));
+                file.destroy();
+            }
             root.clearMessages()
             root.messageIDs = saveData.map((_, i) => {
                 return i
@@ -1066,13 +1435,16 @@ Singleton {
                     "done": message.done,
                     "annotations": message.annotations,
                     "annotationSources": message.annotationSources,
+                    "searchQueries": message.searchQueries ?? [], // caelestia4
                     "functionName": message.functionName,
                     "functionCall": message.functionCall,
                     "functionResponse": message.functionResponse,
                     "visibleToUser": message.visibleToUser,
                     "providerSteps": message.providerSteps ?? [], // caelestia4
+                    "shellNote": message.shellNote ?? false, // caelestia4
                 });
             }
+            root.startTurn(true); // caelestia4: a loaded chat that holds content from outside starts tainted
         } catch (e) {
             console.log("[AI] Could not load chat: ", e);
         } finally {

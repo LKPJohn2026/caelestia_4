@@ -1,0 +1,13 @@
+: Recorded from Ollama 0.40.19, POST /v1/chat/completions, model qwen3.5:2b, stream with stream_options.include_usage and
+: reasoning_effort none, one tool (get_weather: city), asked for two cities in one reply. Complete, as sent.
+
+data: {"id":"chatcmpl-377","object":"chat.completion.chunk","created":1796292679,"model":"qwen3.5:2b","system_fingerprint":"fp_ollama","choices":[{"index":0,"delta":{"role":"assistant","content":"","tool_calls":[{"id":"call_6rue7c6k","index":0,"type":"function","function":{"name":"get_weather","arguments":"{\"city\":\"Paris\"}"}}]},"finish_reason":null}]}
+
+data: {"id":"chatcmpl-377","object":"chat.completion.chunk","created":1796292679,"model":"qwen3.5:2b","system_fingerprint":"fp_ollama","choices":[{"index":0,"delta":{"content":"","tool_calls":[{"id":"call_m8l7bs66","index":1,"type":"function","function":{"name":"get_weather","arguments":"{\"city\":\"Tokyo\"}"}}]},"finish_reason":null}]}
+
+data: {"id":"chatcmpl-377","object":"chat.completion.chunk","created":1796292679,"model":"qwen3.5:2b","system_fingerprint":"fp_ollama","choices":[{"index":0,"delta":{},"finish_reason":"tool_calls"}]}
+
+data: {"id":"chatcmpl-377","object":"chat.completion.chunk","created":1796292679,"model":"qwen3.5:2b","system_fingerprint":"fp_ollama","choices":[],"usage":{"prompt_tokens":299,"prompt_tokens_details":{"cached_tokens":0},"completion_tokens":53,"total_tokens":352},"timings":{"prompt_n":299,"prompt_ms":19,"prompt_per_token_ms":0.06354515050167224,"prompt_per_second":15736.842105263158,"predicted_n":53,"predicted_ms":187,"predicted_per_token_ms":3.5283018867924527,"predicted_per_second":283.42245989304814}}
+
+data: [DONE]
+

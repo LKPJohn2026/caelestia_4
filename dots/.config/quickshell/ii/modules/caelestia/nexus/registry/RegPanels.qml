@@ -1463,6 +1463,71 @@ QtObject {
                     }
                 ]
             },
+            "e4:ai.sandbox.enable": {
+                route: "panels/assistant",
+                section: Tr.mark("AI assistant"),
+                title: Tr.mark("Run commands in a sandbox"),
+                desc: Tr.mark("The AI's commands get no network, can't change files and can't see your keys, browser data or the desktop. Needs bubblewrap; many desktop commands don't work inside"),
+                keywords: [Tr.mark("ai"), Tr.mark("sandbox"), Tr.mark("bubblewrap"), Tr.mark("bwrap"), Tr.mark("commands"), Tr.mark("security")],
+                type: "bool"
+            },
+            "e4:ai.context.desktop": {
+                route: "panels/assistant",
+                section: Tr.mark("AI assistant"),
+                title: Tr.mark("Tell the AI about this desktop"),
+                desc: Tr.mark("Adds where this desktop's guide and its settings command are to every chat"),
+                keywords: [Tr.mark("ai"), Tr.mark("prompt"), Tr.mark("context"), Tr.mark("skill"), Tr.mark("desktop")],
+                type: "bool"
+            },
+            "e4:ai.maxSteps": {
+                route: "panels/assistant",
+                section: Tr.mark("Limits"),
+                title: Tr.mark("Steps per message"),
+                desc: Tr.mark("How many times the AI may go on by itself after using a tool, for one message. 0 is no limit"),
+                keywords: [Tr.mark("ai"), Tr.mark("tools"), Tr.mark("steps"), Tr.mark("loop"), Tr.mark("limit")],
+                type: "int",
+                min: 0,
+                max: 50,
+                step: 1,
+                advanced: true
+            },
+            "e4:ai.maxTurnTokens": {
+                route: "panels/assistant",
+                section: Tr.mark("Limits"),
+                title: Tr.mark("Tokens per message"),
+                desc: Tr.mark("The AI stops going on by itself once one message has used this many tokens. 0 is no limit"),
+                keywords: [Tr.mark("ai"), Tr.mark("tokens"), Tr.mark("budget"), Tr.mark("cost"), Tr.mark("limit")],
+                type: "int",
+                min: 0,
+                max: 2000000,
+                step: 10000,
+                advanced: true
+            },
+            "e4:ai.commandTimeout": {
+                route: "panels/assistant",
+                section: Tr.mark("Limits"),
+                title: Tr.mark("Time for a command"),
+                desc: Tr.mark("A command the AI runs is stopped after this long. 0 is no limit"),
+                keywords: [Tr.mark("ai"), Tr.mark("commands"), Tr.mark("timeout"), Tr.mark("limit")],
+                type: "int",
+                unit: "s",
+                min: 0,
+                max: 3600,
+                step: 10,
+                advanced: true
+            },
+            "e4:ai.toolOutputLimit": {
+                route: "panels/assistant",
+                section: Tr.mark("Limits"),
+                title: Tr.mark("Command output kept"),
+                desc: Tr.mark("Characters of a command's output shown and sent to the AI: the start and the end are kept. 0 keeps everything"),
+                keywords: [Tr.mark("ai"), Tr.mark("commands"), Tr.mark("output"), Tr.mark("limit")],
+                type: "int",
+                min: 0,
+                max: 200000,
+                step: 1000,
+                advanced: true
+            },
             "e4:ai.systemPrompt": {
                 route: "panels/assistant",
                 section: Tr.mark("Prompt and models"),

@@ -187,6 +187,247 @@ and in `~/.agents/AGENTS.md`, `~/.claude/CLAUDE.md` and `~/.codex/AGENTS.md` del
 `<!-- caelestia4:begin` to `<!-- caelestia4:end -->` and the blank line above them. The first backup folder that
 `enable` made in `~/.local/state/caelestia4/backup-*` holds the files as they were.
 
+## The built-in assistant
+
+The sidebar chat (`services/Ai.qml`) is separate from the coding agents above: it is a small chat with five tools,
+for a cloud model or a local one. This section is what it may do by itself, and what stands between it and your
+files. With no rules file and the defaults below, it asks before every command, every settings change and every
+note, as before.
+
+### Tools
+
+One definition for every API format, in `services/ai/tools.js`:
+
+| Tool | Runs |
+|---|---|
+| `get_shell_config` | at once; the result is your own config, cut to five times the output limit |
+| `switch_to_search_mode` (Gemini only) | at once; the next request has web search and no other tool |
+| `set_shell_config` | after Approve, exactly the key and value the box showed; protected keys are refused before any box |
+| `run_shell_command` | after Approve, or by your rules (below) |
+| `save_note` | after Approve, exactly the one line the box showed; refused in a chat with content from outside |
+
+One tool call per reply is acted on: the first. Calls from OpenAI-format servers (Ollama, OpenRouter, LM Studio)
+are read from the stream and answered with role `tool` and the call's id; a second call in the same reply is
+answered "not run". A call whose arguments are not valid JSON is reported back to the model and nothing runs.
+
+### One message, a limited number of steps
+
+Each tool result leads to another request to the model. That loop is counted per message you send:
+
+- **Steps per message** (`ai.maxSteps`, default 8; 0 is no limit): follow-up requests after the first.
+- **Tokens per message** (`ai.maxTurnTokens`, default 0, off): the tokens the provider reported for the requests
+  of this message; for a server that reports none, an estimate of one token per four characters.
+
+When a limit is reached the chat says so and stops; your next message starts a new count. A refusal, a rejection
+or an invalid call ends the turn too. While a reply or a command runs, a second message is not sent (the text stays
+in the input), and the send button is a **Stop** button (`/stop` does the same): it ends the request and the
+command, with every process the command started, also one it put in a session of its own (`setsid`) or left behind
+with a double fork. Not ended: a program the command had another process start (`systemd-run`, `hyprctl dispatch
+exec`, a D-Bus service), which is not below the command. The time limit ends the same processes. A command that ends
+by itself leaves what it started in the background running, as it would from a terminal. What a stopped command
+printed is not sent anywhere, and a command still running when you clear the chat or load another leaves nothing in
+the new one.
+
+### What a command can do: the badge
+
+The approval box shows a badge, computed from the command that would run and from nothing else (not from the
+model's text):
+
+- **Read-only**: the program is on a fixed list of commands that only look (`ls`, `cat`, `grep`, `systemctl
+  status`, `pacman -Q`, `journalctl`, this desktop's `settings.py list` ...) **and every option on the line is one
+  that list names for it**, wherever it stands. An option it doesn't know, a shortened long option (`--rev` for
+  `--reverse`) or a value that looks like an option makes it "Can change files" ("uses an option that is not known to
+  be read-only").
+- **Can change files**: writes, any output redirection, interpreters, downloads, and every command the list doesn't
+  know. Some that only look are here on purpose:
+  - every `git` command (git can run programs named in a repository's own settings, so `git status` in a folder
+    someone else prepared runs their code), `sed`, `awk`, `tar`, `zcat`/`zstdcat` and the other decompressors and
+    archivers, `less`, `env` with arguments, `xargs`, `yay`/`paru` in any form, and a `jq` program that uses
+    `import` or `include` (they load files);
+  - network tools: `curl`, `wget`, `ssh`, `nc`, `ping`, `dig`, `getent`, `checkupdates`, and `systemctl`,
+    `journalctl` and their kin with `-H`/`--host`/`-M`/`--machine` (another machine);
+  - a line with `cd`, `pushd` or `popd` ("changes folder, so paths cannot be judged");
+  - reads that walk through folders (`ls -R`, `grep -r`, `rg`, `find`, `du`, `tree`, `diff`, a glob through
+    folders like `cat ~/*/*`) when they start in your home, the current folder, `/`, `/home`, `/proc`, `/run` and
+    the like, or any folder that holds one of the private places below ("reads through a folder that holds keys,
+    saved passwords or private files"): `rg foo` and `find . -name x` ask, `rg foo ~/src` and `find /etc -name x` don't.
+- **Changes the system**: packages, services, mounts, `hyprctl dispatch`, `qs ipc call`.
+- **Dangerous**: root, recursive deletes at the top of `/` or `~`, disks, power, a download piped to a shell,
+  `hyprctl ... dispatch exec` (also inside `--batch`) and Hyprland's `eval`, anything to or from `/dev/tcp`, keys
+  and password stores, and **private places**: `~/.ssh`, `~/.gnupg`, keyrings, password managers, browser and mail
+  profiles (`~/.mozilla`, `~/.config/mozilla`, Chromium, Chrome, Brave, Vivaldi, Edge, Zen, Thunderbird), `~/.var/app`,
+  tokens (`~/.config/gh`, `~/.git-credentials`, `~/.netrc`, `~/.npmrc`, `~/.aws`, `~/.kube`, `~/.docker`, rclone,
+  gcloud, Azure), shell histories, other assistants' folders (`~/.codex`, `~/.claude`), this shell's private files
+  (the assistant's own rules, notes and chats among them); a process's open files, folders and environment in
+  `/proc` (`/proc/<pid>/fd`, `cwd`, `root`, `environ`, `mem`, also with a `..` step anywhere after `/proc`);
+  `~/.claude` named in a way that can't be followed to the home (`..`, `~+`, `$PWD`, `/$HOME`, `~user`); a secret
+  place reached through a `..` step (`~/.config/hypr/../gh`: any path with `..` and `.config`, `.local`, `.cargo` or
+  `.var` in it counts, as a `..` after a link goes somewhere the text does not say); and **anything the reader cannot follow**: `$( )`,
+  backticks, here-documents, `eval`, `bash -c`, groups.
+
+The reasons are listed next to it. The badge is a label to read before you click, not a guarantee: a "read-only"
+command can still print a file you would not want the model to see, and what it prints goes to the model.
+
+### Your rules: `command-rules.json`
+
+`~/.config/illogical-impulse/ai/command-rules.json`, written by you (there is no editor for it, and the shell
+never writes it). The shell makes the folder when the assistant starts; the file is read when it appears and again
+whenever it changes, with no restart:
+
+```json
+{
+  "deny": ["rm *", "git push*", "*~/Documents/private*"],
+  "allow": ["ls", "ls **", "uname **", "pacman -Q*", "pacman -Q* *", "cat ~/notes/*", "journalctl **"]
+}
+```
+
+- A command line is split at `;`, `&&`, `||`, `|`, `&` and line ends.
+- **allow** globs are matched **word by word** against each part's words (a `VAR=value` before the command is
+  dropped, quotes removed): `*` and `?` stay inside one word, and `**` as a word is the rest of the line. The number
+  of words must match unless the glob ends in `**`. An option is only covered when the glob writes it, or by a glob
+  word that starts with `-` itself (`-Q*`), or by `**`: with the file above, `ls /etc` and `ls -la /etc` run
+  unasked (`ls **`), `uname -r` does, `pacman -Qi` and `pacman -Qi hyprland` do, `cat ~/notes/todo` does, while
+  `cat ~/notes/../todo` and `cat ~/notes/a ~/notes/b` ask (a `..` step is only covered when written
+  out, and the glob has two words). A file read through `<` needs a glob word that starts with `<`.
+- **allow** runs the command without the box only when all of these hold: the line was read fully, **every** part
+  matches an allow glob, the badge is **Read-only**, and the chat holds nothing from outside (next section). The
+  chat says which rule let it run. So even `"**"` never runs anything that is not Read-only, and a rule for `git`
+  never runs anything (git is never Read-only).
+- **deny** globs are tried on each part as written, on the part without `VAR=value` in front, on a tidied form
+  (quotes and backslashes removed, `$HOME` and `/home/<you>` written as `~`, the program without its folder,
+  `command`, `env`, `nohup`, `time` and the like taken off) and on the whole line: `"rm *"` also refuses `\rm x`,
+  `/usr/bin/rm x`, `command rm x` and `FOO=1 rm x`. A match is refused, with no box. Deny wins over allow.
+- **Deny rules are a convenience, not a boundary.** A glob in a path (`~/Documents/priv*`), a script, `git -C .
+  push` or a loop can still get past one. What a deny rule misses still asks, unless an allow rule covers it.
+- Everything else asks. There are no built-in rules: without the file, or with an empty one, every command asks.
+- A file that is not valid (not JSON, a key other than `deny` and `allow`, a list with something that is not text)
+  gives no allow rules; the chat says so once, at the next command.
+
+### Content from outside
+
+A chat counts as holding content from outside once it has any of: a request in search mode, a reply with sources
+or citations (Gemini's search, an OpenAI-format model that searches by itself, Perplexity, OpenRouter's `:online`
+models), the output of a command, an attached file, or a loaded chat that holds one of these (search queries are
+saved with the chat for this). From then on:
+
+- your allow rules do not apply in that chat: every command asks, and the approval box says why;
+- `save_note` is refused, and the chat says so: a note goes into every later chat's prompt, where the chat starts
+  clean, so it must not carry text the model read. Add a note yourself with `/notes add TEXT`.
+
+This is on purpose: text the model read may be steering it, and a command that runs unasked could send your data
+out. `/clear` starts a clean chat. The output of `get_shell_config`, a refusal and your own messages don't count.
+
+### Output and time
+
+A command's standard output and standard error are read together through a cap of 1 MiB before the shell keeps any
+of it: a command that prints without end (`cat /dev/zero`, `yes`), with or without line breaks, is ended there and
+the result says "printed more than 1048576 bytes, the rest was not read". Of what was read, up to
+`ai.toolOutputLimit` characters (default 12000; 0 is everything) are shown and sent back: the first 60% and the last
+40%, with a line between that says how much was left out. A command is stopped after `ai.commandTimeout` seconds
+(default 120; 0 is no limit) and the model is told.
+
+Without the sandbox, the cap and Stop are a guard against mistakes, not against a command written to get around
+them: the command runs with all your rights, so it can write straight into the shell's own pipes through `/proc`
+(past the cap, into the shell's memory), or end the shell. "Printed more than 1048576 bytes" is only said when that
+much output was really read. If the command is still running 5 seconds after Stop or the time limit (a command can
+pause its own wrappers with `SIGSTOP`, and a paused process holds back the normal stop signal), its process group is
+killed outright, so the chat is never left busy; a child the command moved out of that group may then live on. In the
+sandbox the command can't see the shell's processes.
+
+### The sandbox
+
+Off by default (`ai.sandbox.enable`, Nexus > Panels > Assistant > "Run commands in a sandbox"). On, every
+`run_shell_command` runs inside [bubblewrap](https://github.com/containers/bubblewrap), and the approval box says
+"Sandboxed: no network, read-only". Before each command a small script looks at your home (it resolves links,
+because a link must be hidden where it points); if bubblewrap is missing, or that look fails, takes longer than 10
+seconds or answers anything unexpected, the command is refused. It is never run outside the sandbox instead.
+
+Inside it, a command sees:
+
+- no network, and no other process;
+- the file system read-only, except three places, all in memory and with a size: its own folder,
+  `~/.local/state/quickshell/user/ai/sandbox`, where it starts (256 MiB, empty for every command: nothing written
+  there reaches the disk or the next command), `/tmp` (256 MiB, empty too) and `/dev/shm` (64 MiB);
+- an empty `/tmp`, `/run` and runtime directory: no Wayland, D-Bus, Hyprland or Quickshell socket;
+- **an empty home**, with only these back in it, read-only:
+  - each entry of your home whose name does not start with a dot (`Documents`, `Downloads`, `src`, ...). A link
+    among them is followed only to a folder or file inside your home that is not under a dot folder; one that
+    points out of the home, or into a dot folder, is left out;
+  - `~/.config`, with these children empty: browser profiles (`mozilla`, `zen`, `chromium`, `google-chrome`,
+    `BraveSoftware`, `thorium`, `vivaldi`, `microsoft-edge`, `opera`), `caelestia4`, `illogical-impulse/ai`, `gh`,
+    `hub`, `git/credentials`, `yay`, `paru`, `rclone`, `gcloud`, `Code`, `VSCodium`, `Cursor`, `discord`, `vesktop`,
+    `Slack`, `Signal`, `Element`, `keepassxc`, `Bitwarden`, `1Password`, `op`, keys and secrets (`sops`, `age`,
+    `borg`, `rbw`, `gopass`, `keybase`), mail (`aerc`, `himalaya`, `msmtp`, `neomutt`, `mutt`, `evolution`, `geary`,
+    `goa-1.0`), pairing and sync (`kdeconnect`, `syncthing`, `Nextcloud`), stream keys (`obs-studio`), registry and
+    cloud logins (`containers`, `hcloud`, `doctl`, `glab-cli`, `tea`, `configstore`), saved connections (`remmina`,
+    `filezilla`, `transmission`, `qBittorrent`), `JetBrains`, `Postman`, `Insomnia`, `Claude`. Any other child of
+    `~/.config` can be read: a token an app keeps there under another name is readable;
+- every other dot entry is simply not there: `~/.ssh`, `~/.gnupg`, `~/.local` (keyrings, shell history, the
+  assistant's chats and notes), `~/.cache`, `~/.mozilla`, `~/.codex`, `~/.claude`, and the sockets in them;
+- a private place that is a link into a visible folder (dotfile managers link `~/.ssh` or `~/.netrc` that way) is
+  emptied where the link points;
+- a clean environment (`PATH`, `HOME`, `LANG`, `TERM` only), and bubblewrap itself starts with none (its process
+  is PID 1 inside, and `/proc/1/environ` can be read there).
+
+What that means in practice:
+
+- `hyprctl`, `qs ipc`, `systemctl --user`, `settings.py set` and anything else that talks to the desktop or
+  writes outside that folder **do not work** inside. Reading your documents, `~/.config`, `pacman -Q`,
+  `journalctl` and the like do.
+- Any Unix socket file the sandbox can see can still be connected to: one in a visible folder (a program made it in
+  `~/Documents` or a project folder, say), one in `~/.config` (outside its emptied children), and one anywhere
+  outside the home but `/tmp` and `/run` (`/var/tmp`, `/var/lib`, `/srv`, ...). A read-only mount does not stop that,
+  and the program behind it answers from outside the sandbox. The sockets of the desktop, D-Bus, `~/.codex`,
+  `~/.local/share` and the runtime directory are gone.
+- What a command prints still goes to the model. With a cloud model, "no network" does not keep a file's content on
+  this machine: your documents and the rest of `~/.config` are readable. Read the command before you approve it.
+- It is the kernel's namespaces, not a virtual machine, and it does nothing for `set_shell_config` or `save_note`.
+
+### Notes
+
+`save_note` lets the model ask to keep a short fact for later chats ("the user's editor is Helix"). You approve
+the exact line; it is appended, with the date, to `~/.local/state/quickshell/user/ai/memory/notes.md` (readable by
+you only; one line, at most 500 characters, control characters removed). It is refused in a chat that holds content
+from outside. The notes, up to 4000 characters, are sent with every chat, under a heading that says they are facts
+you saved, not instructions. `/notes` shows the file and its path, `/notes add TEXT` adds a line of your own (the
+same cleaning, no model involved), `/notes clear` and then `/notes clear confirm` empty it; you can also edit it by
+hand.
+
+### What the model is told
+
+The request's system prompt is built each time and never saved into your config: your prompt (Nexus > Panels >
+Assistant), with `{WINDOWCLASS}` reduced to letters, digits, `.`, `_` and `-`; then, when "Tell the AI about this
+desktop" (`ai.context.desktop`) is on, four lines that say this desktop is caelestia_4, where the skill above is,
+and that `settings.py` and `machine-map.py` are the way to read and change it; then your saved notes.
+`~/.agents/AGENTS.md` is not sent.
+
+### Ollama
+
+- The installed models come from the server's HTTP API (`/api/tags` on `localhost:11434`), or from the `ollama`
+  command when the server does not answer.
+- The tool mode is offered for a local model only when the server lists the `tools` capability for it (from
+  `/api/tags`, or `/api/show` on an older server). A model without it, or one listed by the `ollama` command
+  alone, only chats.
+- After a reply with the tools on, the chat asks `/api/ps` for the context the model runs with, once per model.
+  Under 8192 tokens it says so: the tool definitions, the prompt and one tool result fill a small context, and the
+  model then loses the start of the chat. Raise it with `OLLAMA_CONTEXT_LENGTH` (for example `16384`) where Ollama is
+  started, or in the Ollama app's settings. A reply with the tools off, or one after which the server did not
+  answer or did not list the model, does not count: it is asked again after the next one.
+
+### Settings
+
+All under `ai.` in `config.json`, on Nexus > Panels > Assistant. The assistant cannot change them itself: the whole
+`ai` section is protected.
+
+| Option | Default | |
+|---|---|---|
+| `ai.sandbox.enable` | off | run commands inside bubblewrap |
+| `ai.context.desktop` | on | tell the model about the skill and the settings command |
+| `ai.maxSteps` | 8 | follow-up requests per message, 0 = no limit |
+| `ai.maxTurnTokens` | 0 | tokens per message, 0 = no limit |
+| `ai.commandTimeout` | 120 | seconds a command may run, 0 = no limit |
+| `ai.toolOutputLimit` | 12000 | characters of output kept, 0 = all |
+
 ## What this does and doesn't protect
 
 - **The settings command is a guard rail.** It refuses the options that hold a command the shell runs, a path or a
@@ -208,10 +449,11 @@ and in `~/.agents/AGENTS.md`, `~/.claude/CLAUDE.md` and `~/.codex/AGENTS.md` del
   account name out of home paths and version strings (a unit, package or screen that is named after the account is
   printed as it is); `settings.py` hides values that look like tokens or passwords. Still look at what an agent
   sends elsewhere.
-- The shell's built-in assistant (the sidebar chat) doesn't read this skill. It has its own tools, each behind an
-  approval box, and its own list of keys it may not set, which the settings command shares. That list holds the
-  lock screen, idle, suspend on low battery and volume protection keys too: the assistant refuses them before any
-  approval box, and says to change them in Nexus.
+- The shell's built-in assistant (the sidebar chat) is told where this skill is, and can read it with a command
+  you approve ([The built-in assistant](#the-built-in-assistant)). It has its own tools, behind an approval box
+  unless a rule of yours allows a read-only command, and its own list of keys it may not set, which the settings
+  command shares. That list holds the lock screen, idle, suspend on low battery and volume protection keys too: the
+  assistant refuses them before any approval box, and says to change them in Nexus.
 
 ## For contributors
 
@@ -221,3 +463,18 @@ and in `~/.agents/AGENTS.md`, `~/.claude/CLAUDE.md` and `~/.codex/AGENTS.md` del
 - Tests: `tools/tests/agent-skill` (the skill's format, links, and that the commands it names exist),
   `tools/tests/settings-cli`, `tools/tests/machine-map`, `tools/tests/agent-setup`. All run in `tools/ci-lint.sh`
   with a made-up home folder.
+- The built-in assistant's decisions are plain JavaScript files in `dots/.config/quickshell/ii/services/ai/`
+  (`safety.js`: the badge, the rules, the output limit, the sandbox's command line; `tools.js`; `turn.js`: the
+  limits and content from outside; `openaiTools.js`; `ollama.js`), so node can test them:
+  `tools/tests/ai-safety`, `tools/tests/ai-tools`, `tools/tests/ai-turn`. `ai-safety` also cuts the functions that
+  use them out of `Ai.qml` and runs them. A new reason for a badge needs its text in `AiApprovalBox.qml` (the test
+  compares the two lists).
+- `tools/tests/ai-loop/run.sh` runs `Ai.qml` itself in Quickshell, with no desktop: offscreen, a made-up home, a
+  stand-in model server on `127.0.0.1` (OpenAI format, and the legacy Gemini format under `/gemini`). It goes
+  through a whole tool loop (request, tool call, approval, command, result, reply), Stop (also of children in a
+  session of their own), the time limit, the byte cap on a command that prints without end (with the shell's memory
+  measured) and a cut mark a command wrote itself, the step limit, the rules file written after the start, what
+  taints a chat (search mode, citations, Perplexity's `search_results`, an attached file) and what doesn't (a
+  command stopped by clearing the chat), notes, loaded chats, a local model's small context, the sandbox for real
+  (with live sockets in a dot folder and in a visible one), and builds the approval box. It needs this fork's Quickshell, so `ci-lint.sh` only lists it (`manual: ai-loop`): run
+  it by hand after a change to `Ai.qml`, a strategy or the approval box.

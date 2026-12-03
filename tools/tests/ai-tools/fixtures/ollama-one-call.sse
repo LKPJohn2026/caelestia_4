@@ -1,0 +1,17 @@
+: Recorded from Ollama 0.40.19, POST /v1/chat/completions, model qwen3.5:2b, stream with stream_options.include_usage,
+: one tool (get_weather: city, unit). Of the 47 reasoning chunks only the first three are kept; the rest is as sent.
+
+data: {"id":"chatcmpl-302","object":"chat.completion.chunk","created":1796292673,"model":"qwen3.5:2b","system_fingerprint":"fp_ollama","choices":[{"index":0,"delta":{"role":"assistant","content":"","reasoning":"The"},"finish_reason":null}]}
+
+data: {"id":"chatcmpl-302","object":"chat.completion.chunk","created":1796292673,"model":"qwen3.5:2b","system_fingerprint":"fp_ollama","choices":[{"index":0,"delta":{"content":"","reasoning":" user"},"finish_reason":null}]}
+
+data: {"id":"chatcmpl-302","object":"chat.completion.chunk","created":1796292673,"model":"qwen3.5:2b","system_fingerprint":"fp_ollama","choices":[{"index":0,"delta":{"content":"","reasoning":" is"},"finish_reason":null}]}
+
+data: {"id":"chatcmpl-302","object":"chat.completion.chunk","created":1796292673,"model":"qwen3.5:2b","system_fingerprint":"fp_ollama","choices":[{"index":0,"delta":{"content":"","tool_calls":[{"id":"call_ljunc1ff","index":0,"type":"function","function":{"name":"get_weather","arguments":"{\"city\":\"Paris\",\"unit\":\"celsius\"}"}}]},"finish_reason":null}]}
+
+data: {"id":"chatcmpl-302","object":"chat.completion.chunk","created":1796292673,"model":"qwen3.5:2b","system_fingerprint":"fp_ollama","choices":[{"index":0,"delta":{},"finish_reason":"tool_calls"}]}
+
+data: {"id":"chatcmpl-302","object":"chat.completion.chunk","created":1796292673,"model":"qwen3.5:2b","system_fingerprint":"fp_ollama","choices":[],"usage":{"prompt_tokens":309,"prompt_tokens_details":{"cached_tokens":0},"completion_tokens":92,"total_tokens":401},"timings":{"prompt_n":309,"prompt_ms":49,"prompt_per_token_ms":0.15857605177993528,"prompt_per_second":6306.122448979592,"predicted_n":92,"predicted_ms":260,"predicted_per_token_ms":2.8260869565217392,"predicted_per_second":353.84615384615387}}
+
+data: [DONE]
+

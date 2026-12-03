@@ -8,8 +8,8 @@ import qs.modules.caelestia.nexus.common
 import qs.modules.common as E4C // caelestia4: keep (end-4 settings)
 import "../../registry/E4Defaults.js" as E4Defaults
 
-// caelestia4: Panels > Assistant (the drawer that hosts end-4's AI chat, translator and anime tabs): AI policy and
-// tools, the translator, the anime tab, then the prompt, models and image sources in Advanced (work safety is on
+// caelestia4: Panels > Assistant (the drawer that hosts end-4's AI chat, translator and anime tabs): AI policy,
+// tools and safeguards, the translator, the anime tab, then the AI's limits, the prompt, models and image sources in Advanced (work safety is on
 // the Launcher page: only its clipboard search reads it). The same
 // keys as end-4's Settings app (Apps & services). The menus come from the registry entries' options (registry/RegPanels.qml)
 PageBase {
@@ -33,6 +33,15 @@ PageBase {
 
         SelectRow {
             setting: "e4:ai.tool"
+        }
+
+        // caelestia4: the built-in assistant's safeguards (services/Ai.qml)
+        ToggleRow {
+            setting: "e4:ai.sandbox.enable"
+        }
+
+        ToggleRow {
+            setting: "e4:ai.context.desktop"
         }
 
         // caelestia4: the Translator tab (assistant/Translator.qml)
@@ -74,6 +83,26 @@ PageBase {
         // caelestia4: one Advanced section, last: the AI's prompt, models and reply animation, and the Anime tab's
         // sources (registry `advanced`)
         AdvancedSection {
+            SectionHeader {
+                text: Tr.tr("Limits")
+            }
+
+            StepperRow {
+                setting: "e4:ai.maxSteps"
+            }
+
+            StepperRow {
+                setting: "e4:ai.maxTurnTokens"
+            }
+
+            StepperRow {
+                setting: "e4:ai.commandTimeout"
+            }
+
+            StepperRow {
+                setting: "e4:ai.toolOutputLimit"
+            }
+
             SectionHeader {
                 text: Tr.tr("Prompt and models")
             }

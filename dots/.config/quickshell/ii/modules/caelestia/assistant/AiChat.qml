@@ -130,6 +130,20 @@ Item {
                 Ai.clearMessages();
             }
         },
+        { // caelestia4: the notes the model saved with the user's approval (save_note)
+            name: "notes",
+            description: Translation.tr("Show the notes the AI saved. Add one with %1notes add TEXT, delete them with %1notes clear").arg(root.commandPrefix),
+            execute: args => {
+                Ai.notesCommand(args);
+            }
+        },
+        { // caelestia4
+            name: "stop",
+            description: Translation.tr("Stop the reply and the command that are running"),
+            execute: () => {
+                Ai.stopTurn();
+            }
+        },
         {
             name: "temp",
             description: Translation.tr("Set temperature (randomness) of the model. Values range between 0 to 2 for Gemini, 0 to 1 for other models. Default is 0.5."),
@@ -201,7 +215,9 @@ Inline w/ backslash and round brackets \\(e^{i\\pi} + 1 = 0\\)
         },
     ]
 
-    function handleInput(inputText) {
+    // caelestia4: false when the message was not taken (the assistant is still working): the caller keeps the text
+    function handleInput(inputText): bool {
+        let taken = true;
         if (inputText.startsWith(root.commandPrefix)) {
             // Handle special commands
             const command = inputText.split(" ")[0].substring(1);
@@ -213,11 +229,12 @@ Inline w/ backslash and round brackets \\(e^{i\\pi} + 1 = 0\\)
                 Ai.addMessage(Translation.tr("Unknown command: ") + command, Ai.interfaceRole);
             }
         } else {
-            Ai.sendUserMessage(inputText);
+            taken = Ai.sendUserMessage(inputText);
         }
 
         // Always scroll to bottom when user sends a message
         messageListView.positionViewAtEnd();
+        return taken;
     }
 
     Process {
@@ -635,8 +652,8 @@ Inline w/ backslash and round brackets \\(e^{i\\pi} + 1 = 0\\)
                         }
 
                         function accept() {
-                            root.handleInput(text);
-                            text = "";
+                            if (root.handleInput(text))
+                                text = "";
                         }
 
                         Keys.onPressed: event => {
@@ -658,7 +675,8 @@ Inline w/ backslash and round brackets \\(e^{i\\pi} + 1 = 0\\)
                                     // Accept text
                                     const inputText = messageInputField.text;
                                     messageInputField.clear();
-                                    root.handleInput(inputText);
+                                    if (!root.handleInput(inputText))
+                                        messageInputField.text = inputText; // caelestia4: not sent: kept
                                     event.accepted = true;
                                 }
                             } else if ((event.modifiers & Qt.ControlModifier) && event.key === Qt.Key_V) {
@@ -703,12 +721,17 @@ Inline w/ backslash and round brackets \\(e^{i\\pi} + 1 = 0\\)
                     Layout.rightMargin: CC.Tokens.padding.small
                     Layout.bottomMargin: CC.Tokens.padding.extraSmall
                     isRound: true
-                    icon: "arrow_upward"
-                    disabled: messageInputField.text.length === 0
+                    // caelestia4: while a reply or a command runs, this is the Stop button
+                    icon: Ai.busy ? "stop" : "arrow_upward"
+                    disabled: !Ai.busy && messageInputField.text.length === 0
                     onClicked: {
+                        if (Ai.busy) {
+                            Ai.stopTurn();
+                            return;
+                        }
                         const inputText = messageInputField.text;
-                        root.handleInput(inputText);
-                        messageInputField.clear();
+                        if (root.handleInput(inputText))
+                            messageInputField.clear();
                     }
                 }
             }

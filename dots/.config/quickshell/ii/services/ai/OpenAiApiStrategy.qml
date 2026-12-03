@@ -1,7 +1,11 @@
 import QtQuick
+import "openaiTools.js" as OpenAiTools
 
+// caelestia4: tool calls are read from the stream and sent back in the format's own shape (openaiTools.js): the
+// assistant's tool_calls, then one role "tool" message per call id. Usage is asked for with the stream.
 ApiStrategy {
     property bool isReasoning: false
+    property var toolCalls: OpenAiTools.newAccumulator() // caelestia4: this reply's tool calls, as they come in
     
     function buildEndpoint(model: AiModel): string {
         // console.log("[AI] Endpoint: " + model.endpoint);
@@ -13,14 +17,10 @@ ApiStrategy {
             "model": model.model,
             "messages": [
                 {role: "system", content: systemPrompt},
-                ...messages.map(message => {
-                    return {
-                        "role": message.role,
-                        "content": message.rawContent,
-                    }
-                }),
+                ...OpenAiTools.historyMessages(messages), // caelestia4: calls and their results by call id
             ],
             "stream": true,
+            "stream_options": { "include_usage": true }, // caelestia4: without it most servers report no usage in a stream
             "temperature": temperature,
         };
         // Strict OpenAI-compatible providers reject an empty tools array (end-4 PR #3713)
@@ -59,10 +59,32 @@ ApiStrategy {
                 return { finished: true };
             }
 
+            // caelestia4: the sources the reply cites (a model that searches by itself): shown under the reply, and
+            // they make the chat count as holding content from outside
+            const cited = OpenAiTools.citations(dataJson);
+            if (cited.length > 0) {
+                const known = message.annotationSources ?? [], merged = [], seen = {};
+                for (let i = 0; i < known.length; i++) {
+                    merged.push(known[i]);
+                    seen[known[i]?.url] = true;
+                }
+                for (const c of cited) {
+                    if (seen[c.url] === true) continue;
+                    seen[c.url] = true;
+                    merged.push(c);
+                }
+                message.annotationSources = merged;
+            }
+
             let newContent = "";
 
-            const responseContent = dataJson.choices[0]?.delta?.content || dataJson.message?.content;
-            const responseReasoning = dataJson.choices[0]?.delta?.reasoning || dataJson.choices[0]?.delta?.reasoning_content;
+            // caelestia4: the usage chunk has an empty choices list
+            const delta = dataJson.choices?.[0]?.delta;
+            const responseContent = delta?.content || dataJson.message?.content;
+            const responseReasoning = delta?.reasoning || delta?.reasoning_content;
+            // caelestia4: pieces of tool calls are only collected here; the call is reported once the reply is whole
+            // (onRequestFinished), so nothing acts on half of its arguments
+            OpenAiTools.feed(toolCalls, delta ?? dataJson.message);
 
             if (responseContent && responseContent.length > 0) {
                 if (isReasoning) {
@@ -110,12 +132,24 @@ ApiStrategy {
     }
     
     function onRequestFinished(message) {
-        // OpenAI format doesn't need special finish handling
-        return {};
+        // caelestia4: the reply's first tool call is the one acted on. One that can't be read (arguments that are not
+        // JSON) is passed on with its error, so the model is told and nothing runs
+        const calls = OpenAiTools.finish(toolCalls);
+        const call = OpenAiTools.toFunctionCall(calls);
+        if (!call) return {};
+        if (isReasoning) {
+            isReasoning = false;
+            const endBlock = "\n\n</think>\n\n";
+            message.content += endBlock;
+            message.rawContent += endBlock;
+        }
+        if (call.error) call.errorText = OpenAiTools.errorText(calls[0]);
+        return { deferredFunctionCall: call };
     }
     
     function reset() {
         isReasoning = false;
+        toolCalls = OpenAiTools.newAccumulator();
     }
 
 }

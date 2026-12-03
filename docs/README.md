@@ -2,7 +2,8 @@
 
 - [install.md](install.md): install, first-login choices, update, undo, sharing an account with KDE Plasma
 - [uwsm.md](uwsm.md): the uwsm-managed session (systemd units, environment, app launching)
-- [agents.md](agents.md): coding agents on this desktop (the skill, its commands, turning it on and off)
+- [agents.md](agents.md): coding agents on this desktop (the skill, its commands, turning it on and off), and what the
+  built-in assistant may do by itself (limits, command rules, the sandbox, notes)
 - [feature-comparison.md](feature-comparison.md): every Caelestia and end-4 feature and where it stands here
 - [dev/](dev/): development notes (plan, phase logs, parity notes, install log)
 

@@ -23,4 +23,5 @@ QtObject {
     property bool visibleToUser: true
     property bool ephemeral: false // caelestia4: shown, never saved with the chat (the API key from /key get)
     property var providerSteps: [] // caelestia4: raw model steps from the Gemini Interactions API, resent unchanged
+    property bool shellNote: false // caelestia4: a tool result the shell wrote itself (a refusal, "not run"), not a command's output
 }
