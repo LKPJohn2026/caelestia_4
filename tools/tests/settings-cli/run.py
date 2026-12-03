@@ -460,7 +460,6 @@ def main():
         for raw, needle, what in (
                 (b'{"time": {"secondPrecision": false}, "bar": {"persistent": false}, "x": "\xff"}', "not UTF-8",
                  "that is not UTF-8"),
-                (b"[" * 100000 + b"]" * 100000, "nested too deeply", "nested too deeply"),
                 (b'{"time": {"secondPrecision": NaN}, "bar": {"persistent": Infinity}}', "not a JSON value",
                  "that holds NaN")):
             for path, sid in ((h.config, "e4:time.secondPrecision"), (h.shell, "c:bar.persistent")):
@@ -470,6 +469,15 @@ def main():
                             what=f"{args[0]} with a {path.name} {what} is one refusal")
                 check(path.read_bytes() == raw, "and the file is left as it was")
                 path.write_bytes(shell_was if path == h.shell else b"{}")
+        # Nesting past what this Python's parser takes. Where it does parse (the limit differs between versions),
+        # the file is a list and not an object: one refusal either way, never a traceback
+        deep = b"[" * 100000 + b"]" * 100000
+        for path, sid in ((h.config, "e4:time.secondPrecision"), (h.shell, "c:bar.persistent")):
+            path.write_bytes(deep)
+            for args in (["get", sid], ["set", sid, "true"], ["list", "--changed"]):
+                refused(args, "fix the file first", what=f"{args[0]} with a {path.name} nested too deeply is one refusal")
+            check(path.read_bytes() == deep, "and the file is left as it was")
+            path.write_bytes(shell_was if path == h.shell else b"{}")
         for path, sid in ((h.config, "e4:time.secondPrecision"), (h.shell, "c:bar.persistent")):
             path.write_bytes(surrogate)
             rc, out, err = h.run("get", sid)
