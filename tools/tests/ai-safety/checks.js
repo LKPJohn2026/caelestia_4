@@ -14,7 +14,9 @@
 //      ephemeral messages (/key get) stay out of the saved chat, and a key in a chat saved before that is dropped;
 //      the rules example in docs/agents.md
 //   4. Static: Approve/Reject only in the approval box, links from replies through Untrusted.isWebUrl, no key in curl's
-//      arguments in the AI and Google Cloud code
+//      arguments in the AI, agent backend and Google Cloud code
+//   5. The agent backend (ACP): the permission box as plain text, bypassPermissions named nowhere, initialize with no
+//      client capabilities
 // Usage: node tools/tests/ai-safety/checks.js <tmpdir>   (from the repo root)
 "use strict";
 const fs = require("fs");
@@ -2026,6 +2028,7 @@ const U = loadJs("modules/common/functions/untrusted.js", ["isWebUrl", "markdown
 
     // No key or token in curl's arguments (or in a bash -c script) in the AI and Google Cloud code
     const files = ["services/Ai.qml", ...fs.readdirSync(path.join(II, "services/ai")).filter(f => /\.(qml|js)$/.test(f)).map(f => "services/ai/" + f),
+                   ...fs.readdirSync(path.join(II, "services/acp")).filter(f => /\.(qml|js)$/.test(f)).map(f => "services/acp/" + f),
                    "modules/common/models/gCloud/GCloudTranslate.qml", "modules/common/models/gCloud/GCloudVision.qml",
                    ...fs.readdirSync(path.join(II, "scripts/ai")).filter(f => f.endsWith(".sh")).map(f => "scripts/ai/" + f)];
     const bad = [/-H\s*\\?["'][^"'\n]*(Bearer|api-key|Authorization)[^"'\n]*\$/i, /[?&]key=\\?\$/, /\$\{GoogleCloud\.token\}/, /curl[^|\n]*\$\{?API_KEY/];
@@ -2041,5 +2044,38 @@ const U = loadJs("modules/common/functions/untrusted.js", ["isWebUrl", "markdown
     fs.writeFileSync(path.join(tmp, "headers.txt"), [
         secretHeader("Authorization", "Bearer ", "API_KEY"), secretHeader("x-goog-api-key", "", "API_KEY")].join("\n") + "\n");
     ok("no key in curl's arguments (static)");
+}
+
+// 5. The agent backend (services/acp; run for real against the stub agent: tools/tests/acp-loop)
+{
+    // The permission box shows the request itself, as plain text, never the reply's Markdown
+    const box = read("modules/caelestia/assistant/aiChat/AcpPermissionBox.qml");
+    assert.ok(!/messageData\??\.(content|rawContent)/.test(box), "AcpPermissionBox reads the message's text");
+    const blocks = [];
+    for (const m of box.matchAll(/^( *)(StyledText|TextArea|delegate: CCtl\.TextButton) \{[^\n]*\n([\s\S]*?)^\1\}/gm)) blocks.push(m);
+    const agentText = blocks.filter(m => m[3].includes("Safety.visibleText(") || m[3].includes("optionLabel("));
+    assert.ok(agentText.length >= 6, "the box's blocks of agent text: " + agentText.length);
+    for (const m of agentText)
+        assert.ok(/textFormat: (Text|TextEdit)\.PlainText/.test(m[3]), "agent text not as plain text: " + m[3].slice(0, 120));
+    const areas = blocks.filter(m => m[2] === "TextArea");
+    assert.ok(areas.length >= 1 && areas.every(m => /^\s*readOnly: true$/m.test(m[3])), "a TextArea of the box is not read-only");
+    ok("ACP permission box: plain text, read-only, never the reply's text");
+
+    // bypassPermissions is never named in the client or the chat: modes like it are found by acp.js's BYPASS_RE
+    // (tested in tools/tests/acp), so a mode of that name can't be offered by a special case
+    const chatDir = "modules/caelestia/assistant/aiChat";
+    const named = ["modules/caelestia/assistant/AiChat.qml",
+                   ...fs.readdirSync(path.join(II, "services/acp")).map(f => "services/acp/" + f),
+                   ...fs.readdirSync(path.join(II, chatDir)).filter(f => /\.(qml|js)$/.test(f)).map(f => `${chatDir}/${f}`)]
+        .filter(f => /bypassPermissions/i.test(read(f)));
+    assert.deepStrictEqual(named, []);
+    ok("ACP: bypassPermissions named nowhere in services/acp or the chat");
+
+    // initialize offers the agent no client capability: no file reads or writes, no terminal of ours
+    const Acp = loadJs("services/acp/acp.js", ["initializeParams"]);
+    const init = Acp.initializeParams("1.0");
+    assert.deepStrictEqual(init.clientCapabilities, {});
+    assert.strictEqual(init.protocolVersion, 1);
+    ok("ACP: initialize sends clientCapabilities {}");
 }
 console.log(`${n} node checks passed`);

@@ -382,6 +382,74 @@ QtObject {
                 type: "bool",
                 advanced: true
             },
+            // caelestia4: the agent backend (services/acp/AcpClient.qml): which agents there are, and its limits
+            "e4:ai.acp.agents": {
+                route: "panels/assistant",
+                section: Tr.mark("Agent (ACP)"),
+                title: Tr.mark("Agents"),
+                desc: Tr.mark("Coding agents the chat can use over ACP. The command is split on spaces, with no shell; an empty folder is one of the shell's own"),
+                keywords: [Tr.mark("ai"), Tr.mark("agent"), Tr.mark("acp"), Tr.mark("claude"), Tr.mark("command")],
+                type: "list",
+                advanced: true,
+                fields: [
+                    {
+                        key: "name",
+                        title: Tr.mark("Name"),
+                        type: "string"
+                    },
+                    {
+                        key: "command",
+                        title: Tr.mark("Command"),
+                        type: "string"
+                    },
+                    {
+                        key: "cwd",
+                        title: Tr.mark("Work folder"),
+                        type: "string"
+                    },
+                    {
+                        key: "startMode",
+                        title: Tr.mark("Mode to start in (one that asks)"),
+                        type: "string"
+                    },
+                    {
+                        key: "local",
+                        title: Tr.mark("Runs locally (allowed with local models only)"),
+                        type: "bool"
+                    },
+                    {
+                        key: "login",
+                        title: Tr.mark("How to sign in"),
+                        type: "string"
+                    },
+                    {
+                        key: "install",
+                        title: Tr.mark("How to install"),
+                        type: "string"
+                    }
+                ]
+            },
+            "e4:ai.acp.shellTools": {
+                route: "panels/assistant",
+                section: Tr.mark("Agent (ACP)"),
+                title: Tr.mark("Let the agent read and change shell settings"),
+                desc: Tr.mark("Gives the agent this shell's settings tools. Each change is asked for in the chat, even after an \"always\" answer"),
+                keywords: [Tr.mark("ai"), Tr.mark("agent"), Tr.mark("acp"), Tr.mark("settings"), Tr.mark("mcp"), Tr.mark("tools")],
+                type: "bool",
+                advanced: true
+            },
+            "e4:ai.acp.maxLineKiB": {
+                route: "panels/assistant",
+                section: Tr.mark("Agent (ACP)"),
+                title: Tr.mark("Longest message from the agent (KiB)"),
+                desc: Tr.mark("A longer one is dropped and the chat says so. Large files the agent reads come as long messages"),
+                keywords: [Tr.mark("ai"), Tr.mark("agent"), Tr.mark("acp"), Tr.mark("limit"), Tr.mark("memory")],
+                type: "int",
+                min: 256,
+                max: 65536,
+                step: 256,
+                advanced: true
+            },
             "e4:sidebar.translator.enable": {
                 route: "panels/assistant",
                 section: Tr.mark("Translator"),

@@ -1,0 +1,384 @@
+// caelestia4: services/acp/AcpClient.qml run for real, offscreen, against the stub agent (tools/tests/acp-stub) under
+// the real relay and with the real shell-mcp.py. A plan of steps, each waiting for the client's state, then acting.
+// What the client sent is read back from the stub's log ($STUB_LOG, one JSON line per message it got). Prints
+// PASS/FAIL/NOTE lines and "LOOP DONE fails=N". Run by run.sh.
+import QtQuick
+import Quickshell
+import Quickshell.Io
+import qs.modules.common
+import qs.services.acp
+
+ShellRoot {
+    id: root
+    property int fails: 0
+    property int at: 0
+    property real t0: 0
+    property real since: Date.now()
+    property var mark: ({}) // values kept between steps
+    property var bypassTry: null // what a prompt sent while the session was in bypassPermissions got
+    property var host: null // the reload test's client (AcpHost: AcpClient.qml as a plain type, made by run.sh)
+    readonly property string log: Quickshell.env("STUB_LOG")
+    readonly property string home: Quickshell.env("HOME")
+    readonly property string runDir: Quickshell.env("XDG_RUNTIME_DIR")
+    readonly property string shellJson: root.home + "/.config/caelestia/shell.json"
+    readonly property string sessionsJson: root.home + "/.local/state/quickshell/user/ai/acp/sessions.json"
+
+    function check(ok, what) {
+        console.log((ok ? "PASS " : "FAIL ") + what);
+        if (!ok) root.fails += 1;
+    }
+    function client() { return root.host ?? AcpClient; }
+    function all() { const c = root.client(); return c.messageIDs.map(id => c.messageByID[id]); }
+    function last() { const m = all(); return m[m.length - 1]; }
+    function texts() { return all().map(m => m.role + ": " + m.content).join("\n---\n"); }
+    // The chat's lines that say it holds content from outside (naming part, when given)
+    function taintLines(part) {
+        return all().filter(m => m.role === "interface" && m.content.includes("content from outside") && m.content.includes(part)).length;
+    }
+    function permMsg() { return all().find(m => root.client().pendingPermission(m) !== null); }
+    function sh(argv) { shellCmd.out = ""; shellCmd.ended = false; shellCmd.exec(argv); }
+    // One count per pattern (fixed strings) of lines in the stub's log, one per line of shellCmd.out
+    function countLog(patterns) {
+        sh(["bash", "-c", 'for p in "${@:2}"; do grep -cF -- "$p" "$1"; done', "bash", root.log].concat(patterns));
+    }
+    function counts() { return shellCmd.out.trim().split("\n").map(n => parseInt(n)); }
+    // The stub's command with STUB_* settings (the same name, so the stored session still belongs to it)
+    function setStub(env) {
+        const agents = Config.options.ai.acp.agents.slice();
+        agents[0] = Object.assign({}, agents[0], { "command": Config.stubCommand(env) });
+        Config.options.ai.acp.agents = agents;
+    }
+    // qs's resident memory in KiB (the shell's parent is qs)
+    function rss() { sh(["bash", "-c", "ps -o rss= -p $PPID"]); }
+
+    // A prompt sent while the agent has put the session in bypassPermissions must be refused for that reason
+    Connections {
+        target: AcpClient
+        function onCurrentModeChanged() {
+            if (AcpClient.currentMode !== "bypassPermissions" || root.bypassTry !== null) return;
+            const sent = AcpClient.sendUserMessage("while-in-bypass");
+            root.bypassTry = { "sent": sent, "line": root.last()?.content ?? "" };
+        }
+    }
+
+    Component {
+        id: hostComponent
+        AcpHost {}
+    }
+
+    property var plan: [
+        { name: "start", run: () => check(AcpClient.ensureStarted(), "the agent starts") },
+        { name: "ready", wait: () => AcpClient.ready && !AcpClient.busy, run: () => {
+            check(AcpClient.currentMode === "default", "start mode moved to default: " + AcpClient.currentMode);
+            check(!AcpClient.modes.some(m => /bypass/i.test(m.id)), "bypassPermissions is never offered");
+            countLog(['"clientCapabilities":{}', '"method":"session/new"', '"name":"caelestia4"', '"configId":"mode","value":"default"']);
+        } },
+        { name: "start log", wait: () => shellCmd.ended, run: () => {
+            const c = counts();
+            check(c[0] === 1, "initialize sends clientCapabilities {}: " + c[0]);
+            check(c[1] === 1 && c[2] === 1, "session/new carries the caelestia4 MCP entry: " + c[1] + " " + c[2]);
+            check(c[3] === 1, "the start mode is set (from auto): " + c[3]);
+            check(AcpClient.sendUserMessage("pong") === true, "pong sent");
+            check(AcpClient.sendUserMessage("second-while-busy") === false, "a second message while busy is refused");
+        } },
+        { name: "pong", wait: () => !AcpClient.busy, run: () => {
+            const answers = all().filter(m => m.role === "assistant");
+            check(answers.length === 1 && last().done && last().content === "pong", "pong: one assistant message: " + last().content);
+            check(AcpClient.sessionTitle === "Pong reply request" && AcpClient.usageText === "4%", "title and context: " + AcpClient.sessionTitle + " " + AcpClient.usageText);
+            countLog(["second-while-busy"]);
+        } },
+        { name: "busy log", wait: () => shellCmd.ended, run: () => {
+            check(counts()[0] === 0, "the refused message never reached the agent");
+            AcpClient.sendUserMessage("think");
+        } },
+        { name: "think", wait: () => !AcpClient.busy, run: () => {
+            const t = all().find(m => m.content.startsWith("<think>"));
+            check(t !== undefined && (t.content.match(/<\/think>/g) ?? []).length === 1 && !t.content.includes("```"), "the thought in one <think> block, its fence broken: " + JSON.stringify(t?.content));
+            AcpClient.sendUserMessage("perm");
+        } },
+        { name: "perm reject", wait: () => permMsg() !== undefined, run: () => {
+            const v = AcpClient.pendingPermission(permMsg());
+            check(v.options.length === 2 && v.kind === "execute" && v.options.map(o => o.kind).join() === "allow_once,reject_once", "exactly the agent's 2 options: " + JSON.stringify(v.options));
+            check(AcpClient.answerPermission(permMsg(), "nope", v.key, v.at) === false, "an option the agent did not offer is refused");
+            check(AcpClient.answerPermission(permMsg(), v.options.find(o => o.kind === "reject_once").optionId) === false, "a click with no view of the request is refused");
+            check(AcpClient.answerPermission(permMsg(), v.options.find(o => o.kind === "reject_once").optionId, v.key, v.at + 1) === false, "a click on another request's view is refused");
+            check(AcpClient.answerPermission(permMsg(), v.options.find(o => o.kind === "reject_once").optionId, v.key, v.at), "No clicked");
+        } },
+        { name: "perm reject done", wait: () => !AcpClient.busy, run: () => {
+            check(all().some(m => m.content.includes(AcpClient.statusWords.failed)), "the tool message says failed");
+            countLog(['"optionId":"reject"']);
+        } },
+        { name: "reject log", wait: () => shellCmd.ended, run: () => {
+            check(counts()[0] >= 1, "the stub got reject");
+            AcpClient.sendUserMessage("perm");
+        } },
+        { name: "perm allow", wait: () => permMsg() !== undefined, run: () => {
+            const v = AcpClient.pendingPermission(permMsg());
+            AcpClient.answerPermission(permMsg(), v.options.find(o => o.kind === "allow_once").optionId, v.key, v.at);
+        } },
+        { name: "perm allow done", wait: () => !AcpClient.busy, run: () => {
+            check(all().some(m => m.content.includes(AcpClient.statusWords.completed) && m.content.includes("stub-marker.txt")), "allow once: completed with its output");
+            AcpClient.sendUserMessage("withdraw");
+        } },
+        { name: "withdraw", wait: () => !AcpClient.busy, run: () => {
+            check(permMsg() === undefined, "a withdrawn request: its box is gone");
+            countLog(['"result":{"outcome":{"outcome":"cancelled"}}']);
+        } },
+        { name: "withdraw log", wait: () => shellCmd.ended, run: () => {
+            check(counts()[0] === 1, "a withdrawn request is answered cancelled: " + counts()[0]);
+            AcpClient.sendUserMessage("slow");
+        } },
+        { name: "slow", wait: () => Date.now() - root.since > 600, run: () => { AcpClient.stopTurn(); root.t0 = Date.now(); } },
+        { name: "slow done", wait: () => !AcpClient.busy, run: () => {
+            check(Date.now() - root.t0 < 3000, "Stop ends the turn quickly: " + (Date.now() - root.t0) + " ms");
+            check(last().content === "Stopped.", "the stopped line: " + last().content);
+            countLog(['"method":"session/cancel"']);
+        } },
+        { name: "cancel log", wait: () => shellCmd.ended, run: () => {
+            check(counts()[0] === 1, "session/cancel sent: " + counts()[0]);
+            AcpClient.sendUserMessage("unknown");
+        } },
+        { name: "unknown", wait: () => !AcpClient.busy, run: () => countLog(['"code":-32601']) },
+        { name: "unknown log", wait: () => shellCmd.ended, run: () => {
+            check(counts()[0] === 3, "unknown requests: three -32601 answers: " + counts()[0]);
+            check(AcpClient.ready, "unknown updates: still running");
+            rss();
+        } },
+        { name: "rss before", wait: () => shellCmd.ended, run: () => {
+            root.mark.rss = parseInt(shellCmd.out);
+            AcpClient.sendUserMessage("huge");
+        } },
+        { name: "huge", wait: () => !AcpClient.busy, run: () => {
+            check(texts().includes("too large"), "a 20 MiB line: the message-too-large line");
+            AcpClient.sendUserMessage("pong");
+        } },
+        { name: "huge pong", wait: () => !AcpClient.busy, run: () => {
+            check(last().role === "assistant" && last().content === "pong", "pong after the huge line");
+            rss();
+        } },
+        { name: "rss after", wait: () => shellCmd.ended, run: () => {
+            const grown = parseInt(shellCmd.out) - root.mark.rss;
+            check(grown < 64 * 1024, "qs grew under 64 MiB: " + Math.round(grown / 1024) + " MiB");
+            AcpClient.sendUserMessage("huge-response");
+        } },
+        // The stub answers an error (and its huge answer) before it marks itself idle: a prompt sent at once can be
+        // refused by the stub as "while another one runs". 300 ms keeps the run from depending on that race
+        { name: "huge-response", wait: () => !AcpClient.busy && Date.now() - root.since > 300, run: () => {
+            check(last().role === "interface" && last().content.includes("message too large") && !AcpClient.busy, "a 20 MiB answer: the prompt fails cleanly: " + last().content);
+            // (signed out at a prompt stops the agent: stops.qml)
+            AcpClient.sendUserMessage("refusal");
+        } },
+        { name: "refusal", wait: () => !AcpClient.busy, run: () => {
+            check(last().role === "interface" && last().content.includes("refused"), "a refusal: its line: " + last().content);
+            AcpClient.sendUserMessage("bypass");
+        } },
+        { name: "bypass", wait: () => !AcpClient.busy && AcpClient.currentMode === "default", run: () => {
+            check(root.bypassTry !== null && root.bypassTry.sent === false && root.bypassTry.line.includes("does not ask"), "in bypassPermissions: a prompt is refused: " + JSON.stringify(root.bypassTry));
+            check(AcpClient.currentMode === "default", "moved back out of bypassPermissions");
+            countLog(["while-in-bypass", '"configId":"mode","value":"default"']);
+        } },
+        { name: "bypass log", wait: () => shellCmd.ended, run: () => {
+            check(counts()[0] === 0 && counts()[1] === 2, "the refused prompt never sent, the mode set back: " + shellCmd.out.trim());
+            check(AcpClient.sendUserMessage("shell-set c:appearance.anim.durations.scale 0.5"), "sends again once the mode is back");
+        } },
+        { name: "shell-set perm", wait: () => permMsg() !== undefined, run: () => {
+            const v = AcpClient.pendingPermission(permMsg());
+            check(v.settings !== null && v.settings.id === "c:appearance.anim.durations.scale" && String(v.settings.value) === "0.5", "the settings line: " + JSON.stringify(v.settings));
+            AcpClient.answerPermission(permMsg(), v.options.find(o => o.kind === "allow_once").optionId, v.key, v.at);
+        } },
+        { name: "shell-set done", wait: () => !AcpClient.busy, run: () => sh(["cat", root.shellJson]) },
+        { name: "shell-set file", wait: () => shellCmd.ended, run: () => {
+            let scale = null;
+            try { scale = JSON.parse(shellCmd.out).appearance.anim.durations.scale; } catch (e) {}
+            check(scale === 0.5, "an approved shell-set changes the config: " + shellCmd.out.replace(/\s+/g, ""));
+            AcpClient.sendUserMessage("shell-set-auto c:appearance.anim.durations.scale 0.25");
+        } },
+        { name: "shell-set-auto", wait: () => !AcpClient.busy, run: () => sh(["cat", root.shellJson]) },
+        { name: "shell-set-auto file", wait: () => shellCmd.ended, run: () => {
+            let scale = null;
+            try { scale = JSON.parse(shellCmd.out).appearance.anim.durations.scale; } catch (e) {}
+            check(scale === 0.5 && texts().includes("Shell refused"), "with no permission request (the agent's auto path): refused, file unchanged: " + scale);
+            AcpClient.sendUserMessage("fetch");
+        } },
+        { name: "fetch", wait: () => !AcpClient.busy, run: () => {
+            check(AcpClient.tainted && AcpClient.taintReasons.indexOf("web") >= 0, "a web fetch taints the session");
+            check(taintLines(AcpClient.taintWords.web) === 1 && taintLines("") === 1, "and one line in the chat says so: " + taintLines(""));
+            AcpClient.sendUserMessage("fetch");
+        } },
+        { name: "fetch again", wait: () => !AcpClient.busy, run: () => {
+            check(taintLines("") === 1, "a second fetch adds no line: " + taintLines(""));
+            AcpClient.sendUserMessage("perm-always");
+        } },
+        { name: "always", wait: () => permMsg() !== undefined, run: () => {
+            const v = AcpClient.pendingPermission(permMsg());
+            const a = v.options.find(o => o.kind === "allow_always");
+            check(a !== undefined && a.allowed === false, "tainted: the always option is not allowed");
+            check(AcpClient.answerPermission(permMsg(), a.optionId, v.key, v.at) === false, "tainted: a click on always is refused");
+            AcpClient.stopTurn();
+        } },
+        { name: "always stop", wait: () => !AcpClient.busy, run: () => {
+            sh(["bash", "-c", 'stat -c %a "$1" "$(dirname "$1")"; cat "$1"', "bash", root.sessionsJson]);
+        } },
+        { name: "sessions file", wait: () => shellCmd.ended, run: () => {
+            const lines = shellCmd.out.split("\n");
+            check(lines[0] === "600" && lines[1] === "700", "sessions.json 0600 in a 0700 folder: " + lines.slice(0, 2));
+            let data = null;
+            try { data = JSON.parse(lines.slice(2).join("\n")); } catch (e) {}
+            check(data?.current?.agent === "Stub" && typeof data?.current?.sessionId === "string", "sessions.json holds the current session");
+            root.mark.sid = data?.current?.sessionId ?? "";
+            AcpClient.stopAgent();
+        } },
+        // The agent ends (it was stopped) and starts again: the stored session is loaded
+        { name: "restart", wait: () => AcpClient.status === "off" && Date.now() - root.since > 500, run: () => AcpClient.ensureStarted() },
+        { name: "loaded", wait: () => AcpClient.ready && !AcpClient.busy, run: () => {
+            check(AcpClient.tainted && AcpClient.taintReasons.indexOf("loaded-chat") >= 0, "a loaded session is tainted");
+            check(taintLines(AcpClient.taintWords["loaded-chat"]) === 1, "and the loaded chat says so in a line: " + texts().slice(-300));
+            check(taintLines("") === 1, "one taint line for the load, not one per replayed tool call: " + taintLines(""));
+            check(all().some(m => m.role === "user" && m.content === "pong"), "the replay rebuilds the messages: " + all().length);
+            countLog(['"method":"session/load"', '"sessionId":"' + root.mark.sid + '"']);
+        } },
+        { name: "load log", wait: () => shellCmd.ended, run: () => {
+            check(counts()[0] === 1, "session/load sent with the stored id: " + shellCmd.out.trim());
+            AcpClient.sendUserMessage("hang-cancel");
+        } },
+        { name: "hang", wait: () => Date.now() - root.since > 500, run: () => { root.t0 = Date.now(); AcpClient.stopTurn(); } },
+        { name: "hang restart", wait: () => AcpClient.ready && !AcpClient.busy && texts().includes("10 seconds"), run: () => {
+            check(Date.now() - root.t0 > 9000, "a cancel the agent ignores: restarted after 10 s: " + (Date.now() - root.t0) + " ms");
+            countLog(['"method":"session/load"']);
+        } },
+        { name: "hang log", wait: () => shellCmd.ended, run: () => {
+            check(counts()[0] === 2, "and the session loaded again: " + counts()[0]);
+            AcpClient.setAgent("Missing");
+        } },
+        { name: "missing", wait: () => AcpClient.status === "error", run: () => {
+            check(last().content.includes("INSTALL-TEXT"), "an agent that is not installed: the install text: " + last().content);
+            AcpClient.setAgent("Stub");
+        } },
+        { name: "back", wait: () => AcpClient.ready && !AcpClient.busy, run: () => {
+            AcpClient.sendUserMessage("slow");
+        } },
+        { name: "clear mid", wait: () => Date.now() - root.since > 500, run: () => AcpClient.clearMessages() },
+        { name: "cleared", wait: () => AcpClient.ready && !AcpClient.busy, run: () => {
+            check(all().length === 0, "a chat cleared during a turn stays empty: " + texts().slice(0, 300));
+            countLog(['"method":"session/new"']);
+        } },
+        { name: "new log", wait: () => shellCmd.ended, run: () => {
+            check(counts()[0] === 2, "and a new session follows: " + counts()[0]);
+            AcpClient.sendUserMessage("pong");
+        } },
+        { name: "pong new", wait: () => !AcpClient.busy, run: () => {
+            check(last().role === "assistant" && all().length === 2, "pong in the new session: " + all().length);
+            // STUB_LOAD=0: the agent can only resume
+            AcpClient.stopAgent();
+            root.setStub("STUB_LOAD=0");
+        } },
+        { name: "resume", wait: () => AcpClient.status === "off" && Date.now() - root.since > 500, run: () => AcpClient.ensureStarted() },
+        { name: "resumed", wait: () => AcpClient.ready && !AcpClient.busy, run: () => {
+            check(texts().includes("Earlier messages of this session are not shown"), "no loadSession: resumed, with the not-shown line");
+            check(AcpClient.tainted, "a resumed session is tainted");
+            countLog(['"method":"session/resume"', '"method":"session/new"']);
+        } },
+        { name: "resume log", wait: () => shellCmd.ended, run: () => {
+            check(counts()[0] === 1 && counts()[1] === 2, "session/resume sent, no new session: " + shellCmd.out.trim());
+            AcpClient.stopAgent();
+            root.setStub("");
+            // A stored id the agent does not know
+            sh(["python3", "-I", "-c", "import json, sys\np = sys.argv[1]\nd = json.load(open(p))\nd['current']['sessionId'] = '00000000-0000-4000-8000-000000000000'\njson.dump(d, open(p, 'w'))", root.sessionsJson]);
+        } },
+        { name: "unknown id", wait: () => shellCmd.ended && AcpClient.status === "off" && Date.now() - root.since > 500, run: () => AcpClient.ensureStarted() },
+        { name: "unknown id new", wait: () => AcpClient.ready && !AcpClient.busy, run: () => {
+            check(!AcpClient.tainted && all().length === 0, "a stored id the agent does not know: a fresh session");
+            countLog(['"method":"session/new"', '"sessionId":"00000000-0000-4000-8000-000000000000"']);
+        } },
+        { name: "unknown id log", wait: () => shellCmd.ended, run: () => {
+            check(counts()[0] === 3 && counts()[1] === 1, "tried once, then session/new: " + shellCmd.out.trim());
+            AcpClient.sendUserMessage("pong"); // stored, for the reload below
+        } },
+        { name: "stored", wait: () => !AcpClient.busy, run: () => {
+            AcpClient.stopAgent();
+            root.setStub("STUB_VERSION=2");
+        } },
+        { name: "version", wait: () => AcpClient.status === "off" && Date.now() - root.since > 500, run: () => AcpClient.ensureStarted() },
+        { name: "version stop", wait: () => AcpClient.status === "error" && !AcpClient.procAlive, run: () => {
+            check(texts().includes("another ACP version"), "protocol version 2: stopped with the version line: " + last().content);
+            root.setStub("");
+            Config.options.policies.ai = 2;
+            check(AcpClient.ensureStarted() === false && last().content.includes("Local models only"), "policies.ai 2, the agent not local: refused: " + last().content);
+            check(AcpClient.status === "error", "and not started");
+            Config.options.policies.ai = 1;
+            // The reload: a client made and destroyed as the shell's reload does (AcpHost), its agent with a child
+            // that ignores TERM
+            root.setStub("STUB_SPAWN_CHILD=1 STUB_IGNORE_TERM=1");
+            root.host = hostComponent.createObject(root);
+            root.host.ensureStarted();
+        } },
+        { name: "host ready", wait: () => root.host.ready && !root.host.busy, run: () => {
+            check(root.host.tainted && all().some(m => m.role === "user" && m.content === "pong"), "a new client loads the stored session");
+            root.host.sendUserMessage("slow");
+            sh(["bash", "-c", `grep -F '"_stub":"child"' "$1" | tail -1`, "bash", root.log]);
+        } },
+        { name: "host pids", wait: () => shellCmd.ended && Date.now() - root.since > 300, run: () => {
+            let note = null;
+            try { note = JSON.parse(shellCmd.out); } catch (e) {}
+            check(note !== null && note.pid > 1 && note.stub > 1, "the stub's child: " + shellCmd.out.trim());
+            root.mark.pids = note === null ? [] : [note.stub, note.pid];
+            root.host.destroy();
+            root.host = null;
+            root.t0 = Date.now();
+            // Gone: no such process, or a zombie (a container's pid 1 may never reap it)
+            sh(["bash", "-c", 'for _ in $(seq 1 45); do left=0; for p in "$@"; do s=$(ps -o stat= -p "$p"); [[ -n $s && $s != Z* ]] && left=1; done; [[ $left == 0 ]] && { echo gone; exit 0; }; sleep 0.1; done; echo left', "bash"].concat(root.mark.pids.map(String)));
+        } },
+        { name: "host gone", wait: () => shellCmd.ended, run: () => {
+            check(shellCmd.out.trim() === "gone" && Date.now() - root.t0 < 4500, "the client destroyed: the stub and its group gone within 4 s (" + (Date.now() - root.t0) + " ms)");
+            root.setStub("");
+            root.host = hostComponent.createObject(root);
+            root.host.ensureStarted();
+        } },
+        { name: "host 2", wait: () => root.host.ready && !root.host.busy, run: () => {
+            check(root.host.tainted && root.host.taintReasons.indexOf("loaded-chat") >= 0, "after the reload: the session loaded, tainted");
+            check(taintLines(root.host.taintWords["loaded-chat"]) === 1, "after the reload: one line says the chat holds content from outside");
+            check(taintLines("") === 1, "after the reload: no other taint line: " + taintLines(""));
+            // The stub stores a turn when it ends: "slow", cut by the reload, is not in it
+            check(all().some(m => m.role === "user" && m.content === "pong") && all().some(m => m.role === "assistant" && m.content === "pong"), "after the reload: the replay rebuilds the messages: " + all().length);
+            countLog(['"method":"session/load"']);
+        } },
+        { name: "host 2 log", wait: () => shellCmd.ended, run: () => {
+            // restart, hang restart, back from Missing, the unknown id, the two clients
+            check(counts()[0] === 6, "session/load by each new client: " + counts()[0]);
+            root.host.stopAgent();
+        } },
+        { name: "host 2 stop", wait: () => root.host.status === "off" && Date.now() - root.since > 300, run: () => {} },
+    ]
+
+    Process {
+        id: shellCmd
+        property string out: ""
+        property bool ended: true
+        stdout: SplitParser { onRead: l => shellCmd.out += l + "\n" }
+        onExited: shellCmd.ended = true
+    }
+
+    Timer {
+        interval: 50
+        running: true
+        repeat: true
+        onTriggered: {
+            const step = root.plan[root.at];
+            if (!step) {
+                console.log("LOOP DONE fails=" + root.fails);
+                Qt.quit();
+                return;
+            }
+            if (Date.now() - root.since > 20000) {
+                root.check(false, "timeout at " + step.name + "\n" + root.texts().slice(-1500));
+                console.log("LOOP DONE fails=" + root.fails);
+                Qt.quit();
+                return;
+            }
+            if (step.wait && !step.wait()) return;
+            root.at += 1;
+            root.since = Date.now();
+            step.run();
+        }
+    }
+}

@@ -428,6 +428,160 @@ All under `ai.` in `config.json`, on Nexus > Panels > Assistant. The assistant c
 | `ai.commandTimeout` | 120 | seconds a command may run, 0 = no limit |
 | `ai.toolOutputLimit` | 12000 | characters of output kept, 0 = all |
 
+## The agent backend (ACP)
+
+The sidebar chat can also talk to a coding agent instead of a model: Claude Code, through its adapter for the
+[Agent Client Protocol](https://agentclientprotocol.com) (ACP v1). The agent runs its own tools (files, commands,
+web) with your rights and asks the sidebar before the ones its rules say to ask about. The sidebar shows its
+replies, its tool calls and its questions, and answers only what you click. It is off until you switch to it.
+
+### Install and sign in
+
+```
+~/.config/quickshell/ii/scripts/caelestia4/acp-install.py claude
+```
+
+You run this in a terminal; the shell never does. It installs the Claude adapter
+(`@agentclientprotocol/claude-agent-acp` 0.114.0) into `~/.local/share/caelestia4/acp/claude/` from a lock file
+this repo pins: `npm ci --ignore-scripts`, so npm installs exactly the locked versions, checks each package's hash,
+and runs no package's install script. It needs npm and node, and takes about 474 MB, nearly all of it the Claude
+CLI the adapter bundles (414 MB). `--dry-run` shows what it would do; `acp-install.py remove claude` deletes that
+folder and nothing else.
+
+Signing in is done in a terminal too: run `claude`, type `/login`. The sidebar never shows a login prompt; when
+the agent says it is not signed in, the chat says how to sign in and the agent is stopped, so your next message
+starts it again with the login you made meanwhile. The message it refused is not kept: when that start loads the
+stored session (which clears the chat), a line says your last message was not answered, so you can send it again.
+
+### Switching
+
+- `/backend acp` and `/backend builtin` in the chat, or a click on the backend chip under the input.
+- Nexus > Panels > Assistant: **Chat with** (Built-in or Agent (ACP)) and **Agent**. Under Advanced: the list of
+  **Agents** (name, command, work folder, mode to start in, whether it runs locally, how to sign in and install),
+  **Let the agent read and change shell settings**, and **Longest message from the agent (KiB)**.
+
+The agent starts when the chat opens in this mode or at your first message, and stops after 20 minutes with
+nothing to do, with a line in the chat; its session is loaded again at the next message. Nothing to do means nothing
+from you: the time counts from your last message, command or answer, or from the end of the agent's last turn, and
+what the agent sends on its own meanwhile (its account, its command list) does not keep it running. It is never
+stopped during a turn or while a question of its waits for you. The bar above the chat shows the agent, the
+session's title as the agent named it (shortened when long), and how much of its context the session uses.
+In this mode the chat has `/agent`, `/mode`, `/model`, `/option` (the agent's other choices, such as
+`/option effort low`), `/new`, `/load`, `/stop` and `/clear`. The agent's own slash commands are offered after `//`
+and sent to it with one `/`.
+
+### Modes
+
+A new session starts in **Manual** (Claude's `default`: it asks before changes). Claude itself would start in Auto,
+so the sidebar moves it, and sends no message until that worked; if it fails, the agent is stopped. `/mode` offers
+Manual, Accept edits, Plan and Auto. **Auto** (a classifier of Claude's decides) and **Accept edits** (file edits
+without asking) are the agent's own modes: pick them knowing that it then asks less. A mode that never asks
+(`bypassPermissions`, or any mode whose name says it skips permissions) is never offered and `/mode` refuses it. If
+the agent ends up in one anyway, no message is sent until the sidebar has moved it back; after a few failed tries
+the agent is stopped.
+
+### The permission box
+
+A question from the agent shows as a box under its tool call: what the tool is, its input as it would run, the files
+it names, and for a command the same badge as the built-in assistant's (read-only, can change files, changes the
+system, dangerous). All of it comes from the request itself, as plain text, never from the reply's Markdown. There is
+one button per option the agent offers, in its order: usually **Yes** and **No**, sometimes a third, "Yes, and
+don't ask again for ...". Nothing is answered by a timer and no button is focused. Stop answers an open question
+"cancelled".
+
+An **always** answer is kept by the agent, not by the shell: Claude adds an allow rule to the work folder's
+`.claude/settings.local.json` (by default `~/.local/state/quickshell/user/ai/acp/work/.claude/`). Nexus cannot undo
+it; delete the rule there, or with `/permissions` in `claude` run from that folder. Always buttons are disabled once
+the session has read content from outside (below).
+
+Your deny rules in `command-rules.json` ([Your rules](#your-rules-command-rulesjson)) apply to the agent's commands
+too: a matching command is answered No at once, and the chat says which rule refused it. Allow rules do not apply:
+the agent has its own.
+
+### The shell's settings tools
+
+With **Let the agent read and change shell settings** on (the default), the agent gets three tools from the shell
+(`scripts/caelestia4/shell-mcp.py`, which runs `settings.py`): find, get and set. A set changes one setting, and
+only after you clicked Yes on that very call: the click writes a one-time approval for it, private to you, and the
+tool refuses a change without one. So an "always" answer, or the agent's Auto mode, stops the agent from asking but
+not the shell: each change is still asked for, one by one, and refused when it was not. `settings.py`'s own refusals
+(commands, paths, safeguards, the whole `ai` section) stand as they are. The approval ties the adapter's honest calls
+to your click; it is no wall against an agent that runs code as you: such an agent can write an approval file itself,
+or run `settings.py` directly.
+
+### Content from outside
+
+A session is marked once it has read something you did not write: a web page, a web search, another MCP server's
+tool, or a session loaded again (what was said before is back in the model's context). A line in the chat says so
+the first time, once for each reason (after a load or reload too), the box then says so with the reasons, and the
+always buttons are off. The mark stays for the session.
+
+### Sessions and reload
+
+Claude stores its sessions itself, under `~/.claude/projects/`. The sidebar keeps an index of them in
+`~/.local/state/quickshell/user/ai/acp/sessions.json` (private to you, the last 50): `/load` picks one, `/new` or
+`/clear` starts another. After a shell reload or a restart of the agent the current session is loaded again, its
+history shown again, and marked as content from outside. An agent that can only resume shows a line that earlier
+messages are not shown. A Stop the agent does not answer within 10 seconds restarts it, and the session is loaded
+again.
+
+### Limits
+
+- One message at a time. A second one while the agent works is refused (Claude would queue it); one sent while the
+  agent starts is sent once it is ready.
+- No images or files in a message: attach and image paste are off in this mode.
+- A line from the agent longer than **Longest message from the agent** (4096 KiB) is dropped, with a line in the
+  chat, and the session goes on (`scripts/caelestia4/acp-relay.py`). A load replays your own messages as such
+  lines, so a message of yours longer than that limit less 1 KiB is not sent: the chat says how large it is and what
+  the limit is. It is counted at its largest: in UTF-8 bytes as sent, or 6 bytes for each non-ASCII character, as an
+  agent that writes JSON in ASCII only (Python's default) sends it back on a load.
+- The agent works in `~/.local/state/quickshell/user/ai/acp/work/` unless its entry names a work folder, so a
+  project's `.claude/` settings do not load by accident.
+- With AI set to local models only (`policies.ai` 2), an agent not marked as running locally is refused. The policy
+  is checked on every message, and changing it in Nexus stops an agent it no longer allows.
+- A chat holds up to 5000 messages and about 10 million characters (a tool's input or output is kept up to 100,000
+  characters). Past that the agent's turn is stopped and the chat takes no more messages: `/new` starts another.
+
+### What this does and doesn't protect
+
+- **The agent runs its own tools with your rights.** The box sees only what the agent asks about. Claude runs
+  commands it thinks read-only (such as `uname -r`) without asking, even in Manual mode, and in Auto or Accept edits
+  it asks less. The sidebar adds no sandbox around it.
+- **It loads your whole Claude setup.** Your `~/.claude` settings, `CLAUDE.md`, skills, plugins and connectors load
+  as they do in a terminal: about 42k tokens before the first word.
+- **What the shell adds:** no mode that never asks (and no button for an answer that switches to one, such as the
+  plan mode's "Yes, and bypass permissions"; a turn the agent moves to one itself is stopped), your deny rules, a
+  click for every answer, on the request it showed, always off after
+  content from outside, one approval per settings change, a cap on what the agent can make the shell hold in
+  memory, and the agent ended with everything it started when the shell stops or reloads. The agent's notifications
+  name your account's email and organisation; the shell's log holds no text of the agent's, only method names and
+  sizes.
+
+### For contributors
+
+- The protocol, the session's state, permission requests, modes and the session index are pure JavaScript in
+  `dots/.config/quickshell/ii/services/acp/acp.js`; what runs and what is shown in `present.js`; the process, files
+  and messages in `AcpClient.qml`. Node tests: `tools/tests/acp` and `tools/tests/acp-client`; the relay, the
+  settings server and the installer: `tools/tests/acp-relay`, `tools/tests/shell-mcp`, `tools/tests/acp-install`.
+- `tools/tests/acp-stub/stub-agent.py` is a scripted ACP agent that speaks as the Claude adapter 0.114.0 did on the
+  wire; its prompt words pick what it does (see its header). CI never runs a real agent.
+- `tools/tests/acp-loop/run.sh` runs `AcpClient.qml` itself in Quickshell, offscreen, with a made-up home, against
+  the stub under the real relay and the real settings server: the start and its mode, replies, thoughts, permission
+  answers, Stop, unknown requests, huge lines, a bypass mode set by the agent, settings changes with and without
+  approval, content from outside and its line, load, resume, a reload, and the permission box built and read back. A
+  second run (`guards.qml`) checks the plan mode's bypass options, a turn moved to bypass by the agent, an approval
+  and a Stop at once, a policy change while the agent runs, the chat's cap, a start mode that does not take, and a
+  mode option with no category. A third (`stops.qml`), in a copy whose idle stop `run.sh` cuts to 3 seconds, checks
+  the idle stop against a stub that sends notifications on its own, no stop during a long turn or an open question,
+  signing out at a prompt, and a message too long for the line cap. `tools/ci-qml.sh` and CI's QML job run it
+  (`QMLRUN`).
+- `tools/tests/ai-safety` pins the box (plain text, read-only, never the reply's text), that `bypassPermissions` is
+  named nowhere in the client or the chat, and that `initialize` offers no client capability.
+- A change to the client or the adapter's version is checked by hand against the real adapter too, in a nested test
+  shell or a VM, never by driving your own session from a script: install, first start and its mode, a reply, a
+  write command (No, then Yes), a read-only command, Stop, `/model`, `/option`, `/mode`, the settings tools, content
+  from outside, a reload, signed out, the agent killed, a huge line, the idle stop, and no email in the logs.
+
 ## What this does and doesn't protect
 
 - **The settings command is a guard rail.** It refuses the options that hold a command the shell runs, a path or a

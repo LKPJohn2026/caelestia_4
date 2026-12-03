@@ -3,6 +3,21 @@
 .pragma library
 
 var defaults = {
+    "ai.acp.agent": "Claude",
+    "ai.acp.agents": [
+        {
+            "name": "Claude",
+            "command": "~/.local/share/caelestia4/acp/claude/node_modules/.bin/claude-agent-acp",
+            "cwd": "",
+            "startMode": "default",
+            "local": false,
+            "login": "Run claude in a terminal, type /login, then send your message again",
+            "install": "~/.config/quickshell/ii/scripts/caelestia4/acp-install.py claude"
+        }
+    ],
+    "ai.acp.maxLineKiB": 4096,
+    "ai.acp.shellTools": true,
+    "ai.backend": "builtin",
     "ai.commandTimeout": 120,
     "ai.context.desktop": true,
     "ai.extraModels": [

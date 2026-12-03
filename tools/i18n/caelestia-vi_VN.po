@@ -12375,3 +12375,66 @@ msgstr "các bước"
 
 msgid "tokens"
 msgstr "token"
+
+msgid "A longer one is dropped and the chat says so. Large files the agent reads come as long messages"
+msgstr "Tin nhắn dài hơn sẽ bị bỏ và cuộc trò chuyện sẽ báo. Tệp lớn mà agent đọc sẽ đến dưới dạng tin nhắn dài"
+
+msgid "Agent"
+msgstr "Agent"
+
+msgid "Agent (ACP)"
+msgstr "Agent (ACP)"
+
+msgid "Agents"
+msgstr "Các agent"
+
+msgid "Built-in assistant"
+msgstr "Trợ lý tích hợp sẵn"
+
+msgid "Chat with"
+msgstr "Trò chuyện với"
+
+msgid "Coding agents the chat can use over ACP. The command is split on spaces, with no shell; an empty folder is one of the shell's own"
+msgstr "Các agent lập trình mà cuộc trò chuyện có thể dùng qua ACP. Lệnh được tách theo dấu cách, không qua shell; thư mục để trống là một thư mục riêng của shell"
+
+msgid "Gives the agent this shell's settings tools. Each change is asked for in the chat, even after an \"always\" answer"
+msgstr "Cho agent các công cụ cài đặt của shell này. Mỗi thay đổi đều được hỏi trong cuộc trò chuyện, kể cả sau khi đã trả lời \"luôn luôn\""
+
+msgid "How to install"
+msgstr "Cách cài đặt"
+
+msgid "How to sign in"
+msgstr "Cách đăng nhập"
+
+msgid "Let the agent read and change shell settings"
+msgstr "Cho agent đọc và đổi cài đặt của shell"
+
+msgid "Longest message from the agent (KiB)"
+msgstr "Tin nhắn dài nhất từ agent (KiB)"
+
+msgid "Mode to start in (one that asks)"
+msgstr "Chế độ khởi đầu (một chế độ có hỏi)"
+
+msgid "Runs locally (allowed with local models only)"
+msgstr "Chạy cục bộ (được phép khi chỉ dùng mô hình cục bộ)"
+
+msgid "The built-in assistant, or a coding agent such as Claude Code over ACP. The agent runs its own tools with your rights and asks in the chat before the ones that need permission"
+msgstr "Trợ lý tích hợp sẵn, hoặc một agent lập trình như Claude Code qua ACP. Agent chạy công cụ riêng của nó với quyền của bạn và hỏi trong cuộc trò chuyện trước những việc cần xin phép"
+
+msgid "The name of the agent to use, from the list in Advanced"
+msgstr "Tên agent sẽ dùng, lấy từ danh sách trong phần Nâng cao"
+
+msgid "Work folder"
+msgstr "Thư mục làm việc"
+
+msgid "acp"
+msgstr "acp"
+
+msgid "agent"
+msgstr "agent"
+
+msgid "claude"
+msgstr "claude"
+
+msgid "mcp"
+msgstr "mcp"

@@ -29,6 +29,14 @@ Singleton {
             property QtObject context: QtObject {
                 property bool desktop: true
             }
+            // The agent backend's keys (services/acp/AcpClient.qml reads them; Ai.qml does not)
+            property string backend: "builtin"
+            property QtObject acp: QtObject {
+                property string agent: "Claude"
+                property var agents: []
+                property bool shellTools: true
+                property int maxLineKiB: 4096
+            }
         }
         property QtObject bar: QtObject {
             property bool borderless: false

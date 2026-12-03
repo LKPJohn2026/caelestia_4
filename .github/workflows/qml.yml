@@ -1,7 +1,8 @@
 # tools/ci-qml.sh on every push to main, every pull request, once a week and by hand: this fork's Quickshell
-# (packaging/caelestia4-quickshell) and the Caelestia plugin are built in an Arch container, then plugin-smoke and
-# compile-check run as a normal user, compile-check in a private headless sway. The job has read-only access and no
-# secrets, so pull requests from forks run it the same way (no pull_request_target).
+# (packaging/caelestia4-quickshell) and the Caelestia plugin are built in an Arch container, then plugin-smoke, acp-loop
+# (the agent backend against the stub agent) and compile-check run as a normal user, compile-check in a private
+# headless sway. The job has read-only access and no secrets, so pull requests from forks run it the same way (no
+# pull_request_target).
 # Caches: the built Quickshell package, the installed plugin and the pinned libcava and M3Shapes builds, each keyed on
 # its sources (the build scripts and the CMake around the plugin too), on the Qt versions (the plugin uses Qt's private
 # API), on the versions of the other libraries it links (a soname bump there breaks a cached binary), and on the ISO

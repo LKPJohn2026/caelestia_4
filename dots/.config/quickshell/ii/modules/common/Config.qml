@@ -144,6 +144,29 @@ Singleton {
                         "requires_key": true
                     }
                 ]
+                // caelestia4: the sidebar's second backend, a coding agent over ACP (services/acp/AcpClient.qml). Under
+                // ai.*, so neither the built-in model nor the agent's settings tools can change the agent or its command
+                property string backend: "builtin" // caelestia4: "builtin" (services/Ai.qml) or "acp" (an agent)
+                property JsonObject acp: JsonObject { // caelestia4
+                    property string agent: "Claude" // caelestia4: the name of the entry of agents to use
+                    // caelestia4: command is split on spaces (no shell, ~/ is home); cwd "" is a folder of the shell's own;
+                    // startMode is the mode set on a new session (one that asks); local marks an agent allowed when
+                    // policies.ai is 2 (local models only); login and install are shown when it is not signed in or not
+                    // installed. No key or token here: the agent signs in on its own
+                    property list<var> agents: [
+                        {
+                            "name": "Claude",
+                            "command": "~/.local/share/caelestia4/acp/claude/node_modules/.bin/claude-agent-acp",
+                            "cwd": "",
+                            "startMode": "default",
+                            "local": false,
+                            "login": "Run claude in a terminal, type /login, then send your message again",
+                            "install": "~/.config/quickshell/ii/scripts/caelestia4/acp-install.py claude"
+                        }
+                    ]
+                    property bool shellTools: true // caelestia4: offer the shell's settings tools (scripts/caelestia4/shell-mcp.py)
+                    property int maxLineKiB: 4096 // caelestia4: a longer line from the agent is dropped (scripts/caelestia4/acp-relay.py)
+                }
             }
 
             property JsonObject appearance: JsonObject {

@@ -14,8 +14,8 @@
 #      in (tools/lint-monitors.sh; generic patterns, Caelestia's vendored shell included, see that file)
 #   8. a warning (not a failure) when core.hooksPath points into a working tree (tools/git-hooks/install.sh fixes it)
 #   9. every offline test in tools/tests/<name>/ (run.sh or run.py; throwaway repos, fake HOMEs and stub commands,
-#      never the real system). Only listed: a folder with a QML file, which needs this fork's Quickshell and is run by
-#      tools/ci-qml.sh (.github/workflows/qml.yml), and one with a MANUAL file, which needs a desktop
+#      never the real system). Only listed: a folder with a QML or QMLRUN file, which needs this fork's Quickshell and
+#      is run by tools/ci-qml.sh (.github/workflows/qml.yml), and one with a MANUAL file, which needs a desktop
 # Needs: bash, git, luac5.4 (or luac), jq, python3, shellcheck; the tests also node, visudo (sudo) and PyGObject.
 # Locally a missing tool is skipped with a note; in CI (CI=true) it fails.
 set -uo pipefail
@@ -104,14 +104,14 @@ if hp=$(git config --type=path --get core.hooksPath 2>/dev/null); then
 else echo "core.hooksPath unset (.git/hooks)"; fi
 
 # Every offline test: tools/tests/<name>/run.sh or run.py, run from the repo root, exit 0 when it passes. Skipped
-# here, each with a file in its folder giving the reason: QML (it needs this fork's Quickshell build; tools/ci-qml.sh
-# runs it, and CI's QML job) and MANUAL (it needs a desktop or a display). On success only the test's last line is
-# shown, on a failure all of its output. Each has 10 minutes: one that hangs fails by name (code 124) instead of using
-# up the whole CI job (`timeout` ends the test's process group)
+# here, each with a file in its folder giving the reason: QML or QMLRUN (it needs this fork's Quickshell build;
+# tools/ci-qml.sh runs it, and CI's QML job) and MANUAL (it needs a desktop or a display). On success only the test's
+# last line is shown, on a failure all of its output. Each has 10 minutes: one that hangs fails by name (code 124)
+# instead of using up the whole CI job (`timeout` ends the test's process group)
 echo "== tests (tools/tests)"
 for dir in tools/tests/*/; do
   name=$(basename "$dir")
-  [[ -e $dir/QML ]] && { echo "qml: $name (tools/ci-qml.sh)"; continue; }
+  [[ -e $dir/QML || -e $dir/QMLRUN ]] && { echo "qml: $name (tools/ci-qml.sh)"; continue; }
   [[ -e $dir/MANUAL ]] && { echo "manual: $name"; continue; }
   if [[ -x $dir/run.sh ]]; then cmd=("$dir/run.sh")
   elif [[ -f $dir/run.py ]]; then

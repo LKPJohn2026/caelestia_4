@@ -31,6 +31,15 @@ PageBase {
             setting: "e4:policies.ai"
         }
 
+        // caelestia4: the built-in assistant or a coding agent over ACP (services/acp/AcpClient.qml)
+        SelectRow {
+            setting: "e4:ai.backend"
+        }
+
+        TextFieldRow {
+            setting: "e4:ai.acp.agent"
+        }
+
         SelectRow {
             setting: "e4:ai.tool"
         }
@@ -117,6 +126,23 @@ PageBase {
 
             ToggleRow {
                 setting: "e4:sidebar.ai.textFadeIn"
+            }
+
+            // caelestia4: the agent backend: its agents and limits
+            SectionHeader {
+                text: Tr.tr("Agent (ACP)")
+            }
+
+            KeyValueListRow {
+                setting: "e4:ai.acp.agents"
+            }
+
+            ToggleRow {
+                setting: "e4:ai.acp.shellTools"
+            }
+
+            StepperRow {
+                setting: "e4:ai.acp.maxLineKiB"
             }
 
             SectionHeader {

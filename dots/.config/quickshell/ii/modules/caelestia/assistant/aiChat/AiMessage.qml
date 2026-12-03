@@ -1,6 +1,7 @@
 import Caelestia.Config as CC // caelestia4: Tokens as CC.Tokens (unaliased, Caelestia's Config would shadow end-4's)
 import qs.modules.caelestia.adapters // caelestia4: Colours (end-4 services below win shared names)
 import qs.services
+import qs.services.acp // caelestia4: the agent backend (AcpClient)
 import qs.modules.common
 import qs.modules.common.widgets
 import qs.modules.common.functions
@@ -15,6 +16,10 @@ Rectangle {
     property int messageIndex
     property var messageData
     property var messageInputField
+    // caelestia4: the backend this message belongs to (Ai, or AcpClient for an agent): its models name the header,
+    // and deleting goes to it. A model id it doesn't know shows as the id (no TypeError)
+    property var service: Ai
+    readonly property var modelEntry: root.service?.models?.[root.messageData?.model]
 
     property real messagePadding: 7
     property real contentSpacing: 3
@@ -119,10 +124,10 @@ Rectangle {
                             CustomIcon {
                                 id: modelIcon
                                 anchors.centerIn: parent
-                                visible: messageData?.role == 'assistant' && Ai.models[messageData?.model].icon
+                                visible: messageData?.role == 'assistant' && (root.modelEntry?.icon ?? "") !== ""
                                 width: Appearance.font.pixelSize.large
                                 height: Appearance.font.pixelSize.large
-                                source: messageData?.role == 'assistant' ? Ai.models[messageData?.model].icon :
+                                source: messageData?.role == 'assistant' ? (root.modelEntry?.icon ?? "") :
                                     messageData?.role == 'user' ? 'linux-symbolic' : 'desktop-symbolic'
 
                                 colorize: true
@@ -137,7 +142,7 @@ Rectangle {
                                 color: Colours.palette.m3onSecondaryContainer
                                 text: messageData?.role == 'user' ? 'person' : 
                                     messageData?.role == 'interface' ? 'settings' : 
-                                    messageData?.role == 'assistant' ? 'neurology' : 
+                                    messageData?.role == 'assistant' ? (root.modelEntry?.symbol ?? 'neurology') : 
                                     'computer'
                             }
                         }
@@ -149,7 +154,7 @@ Rectangle {
                             elide: Text.ElideRight
                             font.pixelSize: Appearance.font.pixelSize.normal
                             color: Colours.palette.m3onSecondaryContainer
-                            text: messageData?.role == 'assistant' ? Ai.models[messageData?.model].name :
+                            text: messageData?.role == 'assistant' ? (root.modelEntry?.name ?? messageData?.model ?? "") :
                                 (messageData?.role == 'user' && SystemInfo.username) ? SystemInfo.username :
                                 Translation.tr("Interface")
                         }
@@ -183,7 +188,7 @@ Rectangle {
                     AiMessageControlButton {
                         id: regenButton
                         buttonIcon: "refresh"
-                        visible: messageData?.role === 'assistant'
+                        visible: messageData?.role === 'assistant' && root.service === Ai // caelestia4: an agent keeps its own history
 
                         onClicked: {
                             Ai.regenerate(root.messageIndex)
@@ -248,7 +253,7 @@ Rectangle {
                         id: deleteButton
                         buttonIcon: "close"
                         onClicked: {
-                            Ai.removeMessage(root.messageIndex)
+                            root.service.removeMessage(root.messageIndex) // caelestia4: Ai or AcpClient
                         }
                         StyledToolTip {
                             text: Translation.tr("Delete")
@@ -332,6 +337,15 @@ Rectangle {
             active: root.messageData?.functionPending ?? false
             visible: active
             sourceComponent: AiApprovalBox {
+                messageData: root.messageData
+            }
+        }
+
+        Loader { // caelestia4: an agent's permission request for this tool call (AcpClient), waiting for one of its options
+            Layout.fillWidth: true
+            active: root.service !== Ai && AcpClient.pendingPermission(root.messageData) !== null
+            visible: active
+            sourceComponent: AcpPermissionBox {
                 messageData: root.messageData
             }
         }

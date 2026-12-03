@@ -1,0 +1,2 @@
+Needs this fork's Quickshell (qs) and python3; runs offscreen with a made-up home, no desktop. tools/ci-qml.sh runs it
+(run.sh, passing on its SMOKE OK line): tools/tests/acp-loop/run.sh

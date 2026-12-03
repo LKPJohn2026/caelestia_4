@@ -2,6 +2,7 @@ import Caelestia.Config as CC // caelestia4: Tokens as CC.Tokens (unaliased, Cae
 import qs.modules.caelestia.adapters // caelestia4: Colours (end-4 services below win shared names)
 import qs
 import qs.services
+import qs.services.acp // caelestia4: the agent backend (AcpClient)
 import qs.modules.common
 import qs.modules.common.widgets
 import qs.modules.common.functions
@@ -24,6 +25,131 @@ Item {
     property var suggestionQuery: ""
     property var suggestionList: []
 
+    // caelestia4: two backends. "builtin" is Ai.qml (models over HTTP, the shell's own tools); "acp" is a coding agent
+    // over the Agent Client Protocol (services/acp/AcpClient.qml). The list, the delegate, the empty page and /clear
+    // read root.chat; the built-in assistant's own controls stay on Ai
+    readonly property bool acpMode: Config.options.ai.backend === "acp"
+    readonly property var chat: acpMode ? AcpClient : Ai
+
+    onAcpModeChanged: {
+        if (root.acpMode)
+            AcpClient.ensureStarted();
+        else if (AcpClient.busy) // an agent's turn does not go on out of sight, its Stop button and box hidden
+            AcpClient.stopTurn();
+    }
+    Component.onCompleted: {
+        if (root.acpMode)
+            AcpClient.ensureStarted();
+    }
+
+    function setBackend(name) {
+        if (name !== "builtin" && name !== "acp") {
+            root.chat.addMessage(Translation.tr("Usage: %1backend builtin|acp").arg(root.commandPrefix), root.chat.interfaceRole);
+            return;
+        }
+        Config.options.ai.backend = name;
+    }
+
+    // A list the agent gave (modes, models, sessions) as an interface message: in a fence, which its text can't close
+    function acpList(title, lines) {
+        AcpClient.addMessage(title + "\n\n```\n" + lines.map(l => String(l).replace(/`/g, "'")).join("\n") + "\n```", AcpClient.interfaceRole);
+    }
+
+    // The commands with an agent. The built-in assistant's own ones say how to switch back
+    property var acpCommands: [
+        {
+            name: "backend",
+            description: Translation.tr("Switch between the built-in assistant and an agent: %1backend builtin|acp").arg(root.commandPrefix),
+            execute: args => {
+                root.setBackend(args[0] ?? "");
+            }
+        },
+        {
+            name: "agent",
+            description: Translation.tr("Pick the agent: %1agent NAME").arg(root.commandPrefix),
+            execute: args => {
+                if (args.length === 0 || args[0].length === 0) {
+                    const names = (Config.options.ai.acp.agents ?? []).map(a => a?.name ?? "").filter(n => n.length > 0);
+                    root.acpList(Translation.tr("Agents (now: %1)").arg(AcpClient.agentName), names);
+                    return;
+                }
+                AcpClient.setAgent(args.join(" "));
+            }
+        },
+        {
+            name: "mode",
+            description: Translation.tr("Set how the agent asks before acting: %1mode MODE").arg(root.commandPrefix),
+            execute: args => {
+                if (args.length === 0 || args[0].length === 0) {
+                    root.acpList(Translation.tr("Modes (now: %1)").arg(AcpClient.currentMode), AcpClient.modes.map(m => `${m.id}  ${m.name}`));
+                    return;
+                }
+                AcpClient.setMode(args[0]);
+            }
+        },
+        {
+            name: "model",
+            description: Translation.tr("Choose the agent's model: %1model MODEL").arg(root.commandPrefix),
+            execute: args => {
+                if (args.length === 0 || args[0].length === 0) {
+                    root.acpList(Translation.tr("Models"), AcpClient.selectOptions("model").map(o => `${o.current ? "*" : " "} ${o.value}  ${o.name}`));
+                    return;
+                }
+                AcpClient.setModel(args[0]);
+            }
+        },
+        {
+            name: "option",
+            description: Translation.tr("Set another of the agent's options: %1option ID VALUE").arg(root.commandPrefix),
+            execute: args => {
+                if (args.length < 2) {
+                    root.acpList(Translation.tr("Options"), AcpClient.otherOptions().map(o => `${o.id}: ` + AcpClient.selectOptions(o.id).map(c => (c.current ? "*" : "") + c.value).join(", ")));
+                    return;
+                }
+                AcpClient.setOption(args[0], args[1]);
+            }
+        },
+        {
+            name: "new",
+            description: Translation.tr("Start a new session with the agent"),
+            execute: () => {
+                AcpClient.newSession();
+            }
+        },
+        {
+            name: "load",
+            description: Translation.tr("Load a saved session of the agent: %1load SESSION").arg(root.commandPrefix),
+            execute: args => {
+                if (args.length === 0 || args[0].length === 0) {
+                    root.acpList(Translation.tr("Saved sessions"), AcpClient.savedSessions.map(e => `${e.sessionId}  ${e.title}`));
+                    return;
+                }
+                AcpClient.loadSession(args[0]);
+            }
+        },
+        {
+            name: "stop",
+            description: Translation.tr("Stop the agent's reply"),
+            execute: () => {
+                AcpClient.stopTurn();
+            }
+        },
+        {
+            name: "clear",
+            description: Translation.tr("Clear the chat and start a new session"),
+            execute: () => {
+                AcpClient.clearMessages();
+            }
+        }
+    ].concat(["attach", "key", "temp", "tool", "prompt", "save", "notes"].map(name => ({
+        name: name,
+        description: Translation.tr("Not with an agent; switch with %1backend builtin").arg(root.commandPrefix),
+        execute: () => {
+            AcpClient.addMessage(Translation.tr("Not with an agent; switch with %1backend builtin").arg(root.commandPrefix), AcpClient.interfaceRole);
+        }
+    })))
+    readonly property var commands: root.acpMode ? root.acpCommands : root.allCommands
+
     onFocusChanged: focus => {
         if (focus) {
             root.inputField.forceActiveFocus();
@@ -42,7 +168,7 @@ Item {
             }
         }
         if ((event.modifiers & Qt.ControlModifier) && (event.modifiers & Qt.ShiftModifier) && event.key === Qt.Key_O) {
-            Ai.clearMessages();
+            root.chat.clearMessages(); // caelestia4: either backend
         }
     }
 
@@ -144,6 +270,13 @@ Item {
                 Ai.stopTurn();
             }
         },
+        { // caelestia4: to the agent backend (AcpClient) and back
+            name: "backend",
+            description: Translation.tr("Switch between the built-in assistant and an agent: %1backend builtin|acp").arg(root.commandPrefix),
+            execute: args => {
+                root.setBackend(args[0] ?? "");
+            }
+        },
         {
             name: "temp",
             description: Translation.tr("Set temperature (randomness) of the model. Values range between 0 to 2 for Gemini, 0 to 1 for other models. Default is 0.5."),
@@ -215,19 +348,69 @@ Inline w/ backslash and round brackets \\(e^{i\\pi} + 1 = 0\\)
         },
     ]
 
+    // caelestia4: the suggestions with an agent: its own commands after //, then modes, models, options, agents and
+    // saved sessions for our commands, then the command names
+    function acpSuggestions(text) {
+        const parts = text.split(" ");
+        const one = text.trim().split(" ").length === 1;
+        const pick = (command, query, items, withCommand) => items
+            .filter(i => i.value.toLowerCase().includes(query.toLowerCase()) || (i.displayName ?? "").toLowerCase().includes(query.toLowerCase()))
+            .map(i => ({
+                name: (withCommand ? `${root.commandPrefix}${command} ` : "") + i.value,
+                displayName: i.displayName ?? i.value,
+                description: i.description ?? ""
+            }));
+        root.suggestionQuery = parts[1] ?? "";
+        const p = root.commandPrefix;
+        if (text.startsWith(p + p)) {
+            const query = text.substring(2 * p.length).split(" ")[0];
+            root.suggestionList = AcpClient.commands.filter(c => c.name.startsWith(query))
+                .map(c => ({ name: p + p + c.name, displayName: p + c.name, description: c.description }));
+        } else if (parts[0] === `${p}mode`) {
+            root.suggestionList = pick("mode", parts[1] ?? "", AcpClient.modes.map(m => ({ value: m.id, displayName: m.name, description: m.description })), one);
+        } else if (parts[0] === `${p}model`) {
+            root.suggestionList = pick("model", parts[1] ?? "", AcpClient.selectOptions("model").map(o => ({ value: o.value, displayName: o.name, description: o.description })), one);
+        } else if (parts[0] === `${p}agent`) {
+            const names = (Config.options.ai.acp.agents ?? []).map(a => a?.name ?? "").filter(n => n.length > 0);
+            root.suggestionList = pick("agent", parts[1] ?? "", names.map(n => ({ value: n })), one);
+        } else if (parts[0] === `${p}backend`) {
+            root.suggestionList = pick("backend", parts[1] ?? "", [{ value: "builtin", displayName: Translation.tr("Built-in") }, { value: "acp", displayName: Translation.tr("Agent") }], one);
+        } else if (parts[0] === `${p}load`) {
+            root.suggestionList = pick("load", parts[1] ?? "", AcpClient.savedSessions.map(e => ({ value: e.sessionId, displayName: e.title || e.sessionId, description: String(e.updatedAt) })), one);
+        } else if (parts[0] === `${p}option` && parts.length >= 3) {
+            root.suggestionList = pick("option", parts[2], AcpClient.selectOptions(parts[1]).map(o => ({ value: o.value, displayName: o.name, description: o.description })), false);
+        } else if (parts[0] === `${p}option`) {
+            root.suggestionList = pick("option", parts[1] ?? "", AcpClient.otherOptions().map(o => ({ value: o.id, displayName: o.name })), one);
+        } else if (text.startsWith(p)) {
+            root.suggestionList = root.acpCommands.filter(cmd => cmd.name.startsWith(text.substring(p.length)))
+                .map(cmd => ({ name: `${p}${cmd.name}`, description: `${cmd.description}` }));
+        } else {
+            root.suggestionList = [];
+        }
+    }
+
     // caelestia4: false when the message was not taken (the assistant is still working): the caller keeps the text
     function handleInput(inputText): bool {
         let taken = true;
-        if (inputText.startsWith(root.commandPrefix)) {
+        if (root.acpMode && inputText.startsWith(root.commandPrefix + root.commandPrefix)) {
+            // caelestia4: //cmd is the agent's own slash command, sent as the prompt /cmd
+            taken = AcpClient.sendUserMessage(inputText.substring(root.commandPrefix.length));
+        } else if (inputText.startsWith(root.commandPrefix)) {
             // Handle special commands
             const command = inputText.split(" ")[0].substring(1);
             const args = inputText.split(" ").slice(1);
-            const commandObj = root.allCommands.find(cmd => cmd.name === `${command}`);
+            // caelestia4: this backend's commands (spelled out, not root.commands: tools/tests/ai-safety runs this
+            // function with the built-in assistant's alone)
+            const commandObj = (root.acpMode ? root.acpCommands : root.allCommands).find(cmd => cmd.name === `${command}`);
             if (commandObj) {
                 commandObj.execute(args);
+            } else if (root.acpMode) {
+                AcpClient.addMessage(Translation.tr("Unknown command: ") + command, AcpClient.interfaceRole);
             } else {
                 Ai.addMessage(Translation.tr("Unknown command: ") + command, Ai.interfaceRole);
             }
+        } else if (root.acpMode) { // caelestia4: one message at a time (refused while the agent works: the text is kept)
+            taken = AcpClient.sendUserMessage(inputText);
         } else {
             taken = Ai.sendUserMessage(inputText);
         }
@@ -260,6 +443,7 @@ Inline w/ backslash and round brackets \\(e^{i\\pi} + 1 = 0\\)
         property string icon
         property string statusText
         property string description
+        property real textMaxWidth: Infinity // caelestia4: past it the text is elided (the agent's session title)
         hoverEnabled: true
         implicitHeight: statusItemRowLayout.implicitHeight
         implicitWidth: statusItemRowLayout.implicitWidth
@@ -273,6 +457,10 @@ Inline w/ backslash and round brackets \\(e^{i\\pi} + 1 = 0\\)
                 color: Colours.palette.m3outline
             }
             StyledText {
+                Layout.maximumWidth: statusItem.textMaxWidth // caelestia4
+                elide: Text.ElideRight // caelestia4
+                // caelestia4: already plain in Caelestia's StyledText; kept explicit for the agent's title
+                textFormat: Text.PlainText
                 font.pixelSize: Appearance.font.pixelSize.small
                 text: statusItem.statusText
                 color: Colours.palette.m3outline
@@ -344,22 +532,53 @@ Inline w/ backslash and round brackets \\(e^{i\\pi} + 1 = 0\\)
                     anchors.centerIn: parent
                     spacing: 10
 
+                    StatusItem { // caelestia4: the agent, and how much of its context the session uses
+                        visible: root.acpMode
+                        icon: "terminal"
+                        statusText: root.acpMode ? AcpClient.agentName : "" // root.acpMode first: AcpClient is made only when used
+                        description: !root.acpMode ? "" : AcpClient.ready ? Translation.tr("The agent is ready") : AcpClient.status === "starting" ? Translation.tr("The agent is starting")
+                            : AcpClient.status === "error" ? Translation.tr("The agent could not start: see the last message") : Translation.tr("The agent starts with your next message")
+                    }
+                    StatusSeparator { // caelestia4: the session's title, as the agent named it (plain text, elided)
+                        visible: root.acpMode && AcpClient.sessionTitle !== ""
+                    }
                     StatusItem {
+                        visible: root.acpMode && AcpClient.sessionTitle !== ""
+                        icon: "chat"
+                        statusText: root.acpMode ? AcpClient.sessionTitle : ""
+                        textMaxWidth: 160
+                        // Not the title itself: the tooltip reads markup
+                        description: Translation.tr("This session's title, as the agent named it")
+                    }
+                    StatusSeparator {
+                        visible: root.acpMode && AcpClient.usageText !== ""
+                    }
+                    StatusItem {
+                        visible: root.acpMode && AcpClient.usageText !== ""
+                        icon: "data_usage"
+                        statusText: root.acpMode ? AcpClient.usageText : ""
+                        description: Translation.tr("Context used by this session")
+                    }
+                    StatusItem {
+                        visible: !root.acpMode
                         icon: Ai.currentModelHasApiKey ? "key" : "key_off"
                         statusText: ""
                         description: Ai.currentModelHasApiKey ? Translation.tr("API key is set\nChange with /key YOUR_API_KEY") : Translation.tr("No API key\nSet it with /key YOUR_API_KEY")
                     }
-                    StatusSeparator {}
+                    StatusSeparator {
+                        visible: !root.acpMode
+                    }
                     StatusItem {
+                        visible: !root.acpMode
                         icon: "device_thermostat"
                         statusText: Ai.temperature.toFixed(1)
                         description: Translation.tr("Temperature\nChange with /temp VALUE")
                     }
                     StatusSeparator {
-                        visible: Ai.tokenCount.total > 0
+                        visible: !root.acpMode && Ai.tokenCount.total > 0
                     }
                     StatusItem {
-                        visible: Ai.tokenCount.total > 0
+                        visible: !root.acpMode && Ai.tokenCount.total > 0
                         icon: "token"
                         statusText: Ai.tokenCount.total
                         description: Translation.tr("Total token count\nInput: %1\nOutput: %2").arg(Ai.tokenCount.input).arg(Ai.tokenCount.output)
@@ -398,8 +617,8 @@ Inline w/ backslash and round brackets \\(e^{i\\pi} + 1 = 0\\)
                 add: null // Prevent function calls from being janky
 
                 model: ScriptModel {
-                    values: Ai.messageIDs.filter(id => {
-                        const message = Ai.messageByID[id];
+                    values: root.chat.messageIDs.filter(id => {
+                        const message = root.chat.messageByID[id];
                         return message?.visibleToUser ?? true;
                     })
                 }
@@ -408,18 +627,20 @@ Inline w/ backslash and round brackets \\(e^{i\\pi} + 1 = 0\\)
                     required property int index
                     messageIndex: index
                     messageData: {
-                        Ai.messageByID[modelData];
+                        root.chat.messageByID[modelData];
                     }
+                    service: root.chat // caelestia4: Ai or AcpClient
                     messageInputField: root.inputField
                 }
             }
 
             EmptyState { // caelestia4
                 z: 2
-                shown: Ai.messageIDs.length === 0
-                icon: "neurology"
-                title: Translation.tr("Large language models")
-                description: Translation.tr("Type /key to get started with online models\nCtrl+O to expand · Ctrl+D to detach")
+                shown: root.chat.messageIDs.length === 0
+                icon: root.acpMode ? "terminal" : "neurology"
+                title: root.acpMode ? Translation.tr("Coding agent") : Translation.tr("Large language models")
+                description: root.acpMode ? Translation.tr("Messages go to %1 over ACP. It runs its tools with your rights and asks here before the ones that need it\n/mode, /model, /new, /load · /backend builtin to switch back").arg(AcpClient.agentName)
+                    : Translation.tr("Type /key to get started with online models\nCtrl+O to expand · Ctrl+D to detach")
             }
 
             ScrollToBottomButton {
@@ -510,7 +731,7 @@ Inline w/ backslash and round brackets \\(e^{i\\pi} + 1 = 0\\)
                     right: parent.right
                     margins: visible ? 5 : 0
                 }
-                filePath: Ai.pendingFilePath
+                filePath: root.acpMode ? "" : Ai.pendingFilePath // caelestia4: no files with an agent (text prompts only)
                 onRemove: Ai.attachFile("")
             }
 
@@ -537,7 +758,8 @@ Inline w/ backslash and round brackets \\(e^{i\\pi} + 1 = 0\\)
                         wrapMode: TextArea.Wrap
                         padding: 10
                         color: activeFocus ? Colours.palette.m3onSurface : Colours.palette.m3onSurfaceVariant
-                        placeholderText: Translation.tr('Message the model... "%1" for commands').arg(root.commandPrefix)
+                        placeholderText: root.acpMode ? Translation.tr("Message the agent... \"%1\" for commands, \"%1%1\" for the agent's").arg(root.commandPrefix)
+                            : Translation.tr('Message the model... "%1" for commands').arg(root.commandPrefix)
 
                         background: null
 
@@ -547,6 +769,8 @@ Inline w/ backslash and round brackets \\(e^{i\\pi} + 1 = 0\\)
                                 root.suggestionQuery = "";
                                 root.suggestionList = [];
                                 return;
+                            } else if (root.acpMode) { // caelestia4: the agent's commands, modes, models and sessions
+                                root.acpSuggestions(messageInputField.text);
                             } else if (messageInputField.text.startsWith(`${root.commandPrefix}model`)) {
                                 root.suggestionQuery = messageInputField.text.split(" ")[1] ?? "";
                                 const modelResults = Fuzzy.go(root.suggestionQuery, Ai.modelList.map(model => {
@@ -642,7 +866,7 @@ Inline w/ backslash and round brackets \\(e^{i\\pi} + 1 = 0\\)
                                 });
                             } else if (messageInputField.text.startsWith(root.commandPrefix)) {
                                 root.suggestionQuery = messageInputField.text;
-                                root.suggestionList = root.allCommands.filter(cmd => cmd.name.startsWith(messageInputField.text.substring(1))).map(cmd => {
+                                root.suggestionList = root.commands.filter(cmd => cmd.name.startsWith(messageInputField.text.substring(1))).map(cmd => {
                                     return {
                                         name: `${root.commandPrefix}${cmd.name}`,
                                         description: `${cmd.description}`
@@ -687,6 +911,10 @@ Inline w/ backslash and round brackets \\(e^{i\\pi} + 1 = 0\\)
                                     event.accepted = true;
                                     return;
                                 }
+                                if (root.acpMode) { // caelestia4: an agent gets text only
+                                    event.accepted = false;
+                                    return;
+                                }
                                 // Try image paste first
                                 const currentClipboardEntry = Cliphist.entries[0];
                                 const cleanCliphistEntry = StringUtils.cleanCliphistEntry(currentClipboardEntry);
@@ -717,6 +945,7 @@ Inline w/ backslash and round brackets \\(e^{i\\pi} + 1 = 0\\)
                 }
                 IconButton { // Send button (caelestia4: Caelestia filled round button)
                     id: sendButton
+                    visible: !root.acpMode // caelestia4: the agent's button is the next one
                     Layout.alignment: Qt.AlignBottom
                     Layout.rightMargin: CC.Tokens.padding.small
                     Layout.bottomMargin: CC.Tokens.padding.extraSmall
@@ -727,6 +956,25 @@ Inline w/ backslash and round brackets \\(e^{i\\pi} + 1 = 0\\)
                     onClicked: {
                         if (Ai.busy) {
                             Ai.stopTurn();
+                            return;
+                        }
+                        const inputText = messageInputField.text;
+                        if (root.handleInput(inputText))
+                            messageInputField.clear();
+                    }
+                }
+                IconButton { // caelestia4: Send, and Stop while the agent works (AcpClient)
+                    id: acpSendButton
+                    visible: root.acpMode
+                    Layout.alignment: Qt.AlignBottom
+                    Layout.rightMargin: CC.Tokens.padding.small
+                    Layout.bottomMargin: CC.Tokens.padding.extraSmall
+                    isRound: true
+                    icon: root.acpMode && AcpClient.busy ? "stop" : "arrow_upward"
+                    disabled: !(root.acpMode && AcpClient.busy) && messageInputField.text.length === 0
+                    onClicked: {
+                        if (AcpClient.busy) {
+                            AcpClient.stopTurn();
                             return;
                         }
                         const inputText = messageInputField.text;
@@ -758,8 +1006,47 @@ Inline w/ backslash and round brackets \\(e^{i\\pi} + 1 = 0\\)
                     },
                 ]
 
+                ApiInputBoxIndicator { // caelestia4: the backend; a click switches it
+                    icon: root.acpMode ? "terminal" : "neurology"
+                    text: root.acpMode ? Translation.tr("Agent") : Translation.tr("Built-in")
+                    tooltipText: Translation.tr("Built-in assistant or a coding agent (ACP)\nClick to switch, or %1backend builtin|acp").arg(root.commandPrefix)
+                    MouseArea {
+                        anchors.fill: parent
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: root.setBackend(root.acpMode ? "builtin" : "acp")
+                    }
+                }
+
+                ApiInputBoxIndicator { // caelestia4: the agent, its mode and its model
+                    visible: root.acpMode
+                    Layout.fillWidth: true
+                    Layout.maximumWidth: implicitWidth
+                    icon: "smart_toy"
+                    text: root.acpMode ? AcpClient.agentName : ""
+                    tooltipText: Translation.tr("Agent\nPick it with %1agent NAME").arg(root.commandPrefix)
+                }
+
+                ApiInputBoxIndicator {
+                    visible: root.acpMode && AcpClient.currentModeName !== ""
+                    Layout.fillWidth: true
+                    Layout.maximumWidth: implicitWidth
+                    icon: "shield"
+                    text: root.acpMode ? AcpClient.currentModeName : ""
+                    tooltipText: Translation.tr("How the agent asks before acting\nChange it with %1mode MODE").arg(root.commandPrefix)
+                }
+
+                ApiInputBoxIndicator {
+                    visible: root.acpMode && AcpClient.currentModelName !== ""
+                    Layout.fillWidth: true
+                    Layout.maximumWidth: implicitWidth
+                    icon: "api"
+                    text: root.acpMode ? AcpClient.currentModelName : ""
+                    tooltipText: Translation.tr("The agent's model\nChange it with %1model MODEL").arg(root.commandPrefix)
+                }
+
                 ApiInputBoxIndicator {
                     // Model indicator
+                    visible: !root.acpMode // caelestia4
                     Layout.fillWidth: true // caelestia4: shrink + elide when the row is full
                     Layout.maximumWidth: implicitWidth
                     icon: "api"
@@ -769,6 +1056,7 @@ Inline w/ backslash and round brackets \\(e^{i\\pi} + 1 = 0\\)
 
                 ApiInputBoxIndicator {
                     // Tool indicator
+                    visible: !root.acpMode // caelestia4
                     icon: "service_toolbox"
                     text: Ai.currentTool.charAt(0).toUpperCase() + Ai.currentTool.slice(1)
                     tooltipText: Translation.tr("Current tool: %1\nSet it with %2tool TOOL").arg(Ai.currentTool).arg(root.commandPrefix)

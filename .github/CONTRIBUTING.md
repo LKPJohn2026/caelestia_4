@@ -24,10 +24,10 @@ first: it says what the fork covers and when to ask before writing code.
 - **Test it on your machine**, and say in the pull request what you tested and what you couldn't. For shell changes:
   - `tools/ci-lint.sh`: what CI's Lint job runs (Lua, JSON and Python syntax, shellcheck, `tools/lint-caelestia.sh`,
     Nexus coverage, no monitor data, and the offline tests in `tools/tests/`)
-  - `tools/ci-qml.sh`: what CI's QML job runs. It loads the Caelestia plugin offscreen (`tools/tests/plugin-smoke`)
-    and compiles the shell's QML in a sandbox with a private headless `sway`, without running it
-    (`tools/compile-check.sh`). It needs this fork's Quickshell, the plugin (`tools/build-caelestia-plugin.sh`),
-    `sway`, `dbus-run-session` and `rsync`. Without `sway` it skips the compile step and exits 2, so it never uses
+  - `tools/ci-qml.sh`: what CI's QML job runs. It loads the Caelestia plugin offscreen (`tools/tests/plugin-smoke`),
+    runs the agent backend against a stub agent offscreen (`tools/tests/acp-loop`), and compiles the shell's QML in a
+    sandbox with a private headless `sway`, without running it (`tools/compile-check.sh`). It needs this fork's
+    Quickshell, the plugin (`tools/build-caelestia-plugin.sh`), `sway`, `dbus-run-session`, `rsync` and `python3`. Without `sway` it skips the compile step and exits 2, so it never uses
     your running session.
   - restart the shell and check its log:
     `systemctl --user restart caelestia4-shell.service`, then

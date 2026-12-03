@@ -1441,6 +1441,37 @@ QtObject {
                     }
                 ]
             },
+            // caelestia4: the second backend, a coding agent over ACP (services/acp/AcpClient.qml)
+            "e4:ai.backend": {
+                route: "panels/assistant",
+                section: Tr.mark("AI assistant"),
+                title: Tr.mark("Chat with"),
+                desc: Tr.mark("The built-in assistant, or a coding agent such as Claude Code over ACP. The agent runs its own tools with your rights and asks in the chat before the ones that need permission"),
+                keywords: [Tr.mark("ai"), Tr.mark("agent"), Tr.mark("acp"), Tr.mark("claude"), Tr.mark("backend")],
+                type: "enum",
+                options: [
+                    {
+                        value: "builtin",
+                        label: Tr.mark("Built-in assistant")
+                    },
+                    {
+                        value: "acp",
+                        label: Tr.mark("Agent (ACP)")
+                    }
+                ]
+            },
+            "e4:ai.acp.agent": {
+                route: "panels/assistant",
+                section: Tr.mark("AI assistant"),
+                title: Tr.mark("Agent"),
+                desc: Tr.mark("The name of the agent to use, from the list in Advanced"),
+                keywords: [Tr.mark("ai"), Tr.mark("agent"), Tr.mark("acp"), Tr.mark("claude")],
+                type: "string",
+                requires: {
+                    id: "e4:ai.backend",
+                    value: "acp"
+                }
+            },
             "e4:ai.tool": {
                 route: "panels/assistant",
                 section: Tr.mark("AI assistant"),

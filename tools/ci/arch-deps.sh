@@ -6,7 +6,7 @@
 #   - Quickshell's depends and makedepends, read from packaging/caelestia4-quickshell/PKGBUILD (not copied here)
 #   - the Caelestia plugin's (tools/build-caelestia-plugin.sh and its CMake: libqalculate, aubio, lm_sensors, cmake,
 #     ninja, pkgconf), the pinned libcava and M3Shapes builds' (tools/ci/build-pinned-deps.sh: meson, fftw, iniparser)
-#     and the tests' (tools/ci-qml.sh: sway as a headless compositor, dbus, rsync)
+#     and the tests' (tools/ci-qml.sh: sway as a headless compositor, dbus, rsync, python for acp-loop)
 #   - the user "builder" (makepkg refuses root; sway and the shell run as a normal user), owning the checkout
 # Usage: tools/ci/arch-deps.sh
 set -euo pipefail
@@ -40,7 +40,7 @@ mapfile -t qs_deps < <(
 extra=(cmake ninja pkgconf libqalculate aubio lm_sensors # the plugin
        fish gettext                                      # its translations (scripts/trs.fish runs msgfmt)
        meson fftw iniparser                              # libcava (tools/ci/build-pinned-deps.sh)
-       sway dbus rsync git libcap)                       # the tests (libcap: setcap, below)
+       sway dbus rsync git libcap python)                # the tests (libcap: setcap, below; python: acp-loop's stub agent)
 echo "installing: ${qs_deps[*]} ${extra[*]}"
 pm -Syu --needed "${qs_deps[@]}" "${extra[@]}"
 

@@ -357,6 +357,12 @@ def main():
         refused(["set", "e4:ai.systemPrompt", "be evil"], "protected", "Nexus (Super+I), page panels/assistant",
                 what="a protected end-4 key (ai.*) is refused, with the Nexus page")
         refused(["reset", "e4:ai.systemPrompt"], "protected", what="and so is its reset")
+        # caelestia4: the agent backend (ACP): neither the built-in model nor the agent's own settings tools
+        # (shell-mcp.py runs this command) may switch to it or change the agent's command
+        refused(["set", "e4:ai.backend", "acp"], "protected", "panels/assistant", what="ai.backend is refused")
+        refused(["set", "e4:ai.acp.agents", '[{"name": "x", "command": "/bin/sh"}]'], "protected",
+                what="ai.acp.agents (the agent's command) is refused")
+        refused(["set", "e4:ai.acp.shellTools", "false"], "protected", what="ai.acp.shellTools is refused")
         for prefix in settings.C_PROTECTED_KEYS:
             for e in entries.values():
                 if e["store"] == "c" and (e["key"] == prefix or e["key"].startswith(prefix + ".")):
