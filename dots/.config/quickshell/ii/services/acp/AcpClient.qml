@@ -1990,10 +1990,13 @@ Singleton {
     }
 
     // pgrep: 0 found, 1 none (still up within 10 s of the shell starting Hyprlock: it takes a moment to start);
-    // anything else (pgrep missing or failing) changes nothing
+    // anything else (pgrep missing or failing) changes nothing. Only a live process counts (-r): a hyprlock that ended
+    // stays a zombie, still named hyprlock, until its parent reaps it, which a parent that never does would make last.
+    // A pgrep without -r (exit 2) is asked again without it
     Process {
         id: lockProbe
-        command: ["sh", "-c", 'exec pgrep -u "$(id -u)" -x -- "$1"', "sh", root.lockProgram]
+        command: ["sh", "-c", 'pgrep -r R,S,D,T,t,W,P,I -u "$(id -u)" -x -- "$1"; s=$?; [ "$s" -ne 2 ] && exit "$s"; '
+            + 'exec pgrep -u "$(id -u)" -x -- "$1"', "sh", root.lockProgram]
         stdout: SplitParser { // the pids: only the exit code is read
             onRead: line => {}
         }

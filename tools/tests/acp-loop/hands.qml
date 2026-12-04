@@ -104,6 +104,19 @@ ShellRoot {
             return null;
         }
     }
+    // Runs the program given and never reaps it: once it ends it stays a zombie until this parent exits, 6 s later
+    readonly property string zombieParent: "import subprocess, sys, time\n"
+        + "p = subprocess.Popen([sys.argv[1]])\n"
+        + "while True:\n"
+        + "    try:\n"
+        + "        st = open('/proc/%d/stat' % p.pid).read().rsplit(')', 1)[1].split()[0]\n"
+        + "    except OSError:\n"
+        + "        break\n"
+        + "    if st == 'Z':\n"
+        + "        break\n"
+        + "    time.sleep(0.2)\n"
+        + "time.sleep(6)\n"
+
     // The word in two halves: pgrep must not find this bash's own command line
     function pgrep(word) {
         return ["bash", "-c", 'pgrep -f -- "$1$2" >/dev/null && echo alive || echo gone', "bash", word.slice(0, 4),
@@ -207,7 +220,9 @@ ShellRoot {
         } },
         { name: "outside box", wait: () => root.view() !== null, run: () => {
             check(root.view().refusedWhy === "", "the box is held");
-            Quickshell.execDetached([Quickshell.env("FAKE_LOCK")]);
+            // Started by a parent that does not reap it when it ends (CI's container init doesn't either): a zombie
+            // named like the lock is left for 6 s, which must not count as a lock
+            Quickshell.execDetached(["python3", "-I", "-c", root.zombieParent, Quickshell.env("FAKE_LOCK")]);
             root.mark.lockAt = Date.now();
         } },
         { name: "outside lock", wait: () => root.view() === null, run: () => {
@@ -221,8 +236,11 @@ ShellRoot {
             check(JSON.stringify(root.outcomes(out).slice(5)) === '["reject","reject"]',
                 "while it runs a new request is refused too: " + root.outcomes(out));
             Quickshell.execDetached(["pkill", "-x", "--", Quickshell.env("FAKE_LOCK").replace(/.*\//, "")]);
+            root.mark.unlockAt = Date.now();
         } },
         { name: "outside unlocked", wait: () => !AcpClient.screenLocked, run: () => {
+            const t = Date.now() - root.mark.unlockAt;
+            check(t < 4000, "it ended and is a zombie until its parent goes: unlocked in " + t + " ms, not after 6 s");
             check(root.view() === null && root.permMsg() === undefined
                 && root.lines("Refused: the screen is locked") === 6,
                 "it ended: nothing refused comes back, nothing new is refused");

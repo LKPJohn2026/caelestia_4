@@ -235,8 +235,9 @@ assert.ok(/readonly property bool screenLocked: GlobalStates\.screenLocked \|\| 
     assert.ok(/running: root\.lockWatch\n/.test(client), "polled only while watched: never with no agent");
     assert.ok(/onLockWatchChanged: if \(!root\.lockWatch\) root\.hyprlockUp = false\n/.test(client),
         "nothing kept while not watched");
-    assert.ok(client.includes(`command: ["sh", "-c", 'exec pgrep -u "$(id -u)" -x -- "$1"', "sh", `
-        + "root.lockProgram]"), "this user's process by its exact name");
+    assert.ok(client.includes(`command: ["sh", "-c", 'pgrep -r R,S,D,T,t,W,P,I -u "$(id -u)" -x -- "$1"; s=$?; `
+        + `[ "$s" -ne 2 ] && exit "$s"; '\n            + 'exec pgrep -u "$(id -u)" -x -- "$1"', "sh", root.lockProgram]`),
+        "this user's live process by its exact name (a zombie is not a lock), plain pgrep when -r is unknown");
     assert.ok(/function onHyprlockAtChanged\(\) \{\n\s*if \(root\.lockWatch\) root\.hyprlockUp = true;/
         .test(client));
     assert.ok(/root\.handsBoxHeld = s !== null && Acp\.handsHeld\(s\);/.test(client));
