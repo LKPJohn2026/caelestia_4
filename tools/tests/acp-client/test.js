@@ -209,11 +209,35 @@ assert.ok(/Acp\.textPrompt\(root\.sess\.id, text\)/.test(client), "prompts are t
 // rule's reject_once (acp.js denyMatch)
 assert.ok(!/approveCommand|rejectCommand/.test(client + box), "names the built-in approval box's checks would catch");
 const answers = strip(client).match(/Acp\.answerPermission\(/g) ?? [];
-assert.strictEqual(answers.length, 2, "answerPermission: the click, and a deny rule's refusal");
+assert.strictEqual(answers.length, 3, "answerPermission: the click, a deny rule's refusal, a computer-use refusal");
+// The computer-use refusal answers only the reject_once option acp.js handsRefusal names (never an allow)
+assert.ok(/const r = Acp\.handsRefusal\(s, key, root\.screenLocked\);\n\s*if \(r === null\) continue;\n[^\n]*\n\s*const line = Acp\.answerPermission\(s, key, r\.optionId, s\.permissions\[key\]\.at, false, root\.screenLocked\);/.test(client));
 assert.ok(/const match = Acp\.denyMatch\(view, root\.commandRules, Safety\.ruleDecision\);[\s\S]{0,200}Acp\.answerPermission\(root\.sess, out\.key, match\.optionId, view\.at\)/.test(client));
 assert.ok(!/Timer \{[^}]*answerPermission/.test(client), "no timer answers a request");
 // The approval token before the answer, only from acp.js approvalFor (our settings tool, an allow click)
-assert.ok(/const approval = Acp\.approvalFor\(root\.sess, key, optionId\);\n\s*const line = Acp\.answerPermission\(root\.sess, key, optionId, at, approval !== null\);/.test(client));
+assert.ok(/const approval = Acp\.approvalFor\(root\.sess, key, optionId\);\n\s*const line = Acp\.answerPermission\(root\.sess, key, optionId, at, approval !== null, root\.screenLocked\);/.test(client));
+// The locked screen reaches the box's view and the click (acp.js refuses a computer-use allow while locked)
+assert.ok(/readonly property bool screenLocked: GlobalStates\.screenLocked\n/.test(client));
+assert.ok(/Acp\.permissionView\(root\.sess, key, undefined, root\.screenLocked\)/.test(client));
+// A breach stops the agent and blocks the hands servers; the panic is one per 3 s, and runs agent-panic.py only when
+// asked (the bind's exec twin runs it itself), by argv under python3 -I
+assert.ok(/\} else if \(e\.op === "breach"\) \{\n\s*root\.onBreach\(e\.toolCallId\);\n\s*return;/.test(client));
+{
+    const i = client.indexOf("    function onBreach(");
+    const body = client.slice(i, client.indexOf("\n    }\n", i));
+    assert.ok(/root\.cancelTurn\(\);\n\s*root\.stopAgent\(\);\n\s*root\.handsBlocked = true;/.test(body), "a breach stops and blocks");
+    assert.ok(/execDetached\(\["notify-send", "-a", "caelestia4", "-u", "critical"/.test(body), "a breach notifies");
+}
+{
+    const i = client.indexOf("    function panic(runScript: bool): bool {");
+    const body = client.slice(i, client.indexOf("\n    }\n", i));
+    assert.ok(i > 0 && /if \(now - root\.panicAt < 3000\) return false;/.test(body), "one panic per 3 s");
+    assert.ok(/root\.cancelTurn\(\);\n\s*root\.stopAgent\(\);\n\s*Ai\.stopTurn\(\);/.test(body), "the panic stops both");
+    assert.ok(/root\.handsBlocked = true;/.test(body));
+    assert.ok(/if \(runScript\) Quickshell\.execDetached\(\["\/usr\/bin\/env", "python3", "-I", root\.panicScriptPath\]\);/.test(body));
+    assert.ok(!/answerPermission|allow/.test(body.replace(/allow them again/, "")), "the panic answers nothing but cancelled");
+}
+assert.strictEqual((strip(client).match(/panicScriptPath\]/g) ?? []).length, 1, "agent-panic.py is run in one place");
 assert.ok(/const path = `\$\{root\.approvalsDir\}\/\$\{approval\.toolCallId\}\.json`;\n\s*root\.writePrivate\(path, Present\.approvalText\(approval, Date\.now\(\)\), "",/.test(client));
 // A click names the request the box showed (key, at); the held allow goes only while that request is still held
 assert.ok(/function answerPermission\(message, optionId: string, key, at\): bool \{\n\s*if \(root\.sess === null \|\| typeof key !== "string" \|\| key === "" \|\| root\.permissionKeyOf\(message\) !== key\) return false;\n\s*if \(root\.sess\.permissions\[key\]\.at !== at\) return false;/.test(client));

@@ -38,8 +38,9 @@ const MESSAGES_MAX = 5000;
 // A tool call's input, output or content, as JSON, is kept up to this long (its message shows less)
 const TOOL_FIELD_CAP = 100000;
 
-// A command that reads from the network: what it prints enters the model's context as a web page does
-const NET_COMMAND_RE = /[a-z][a-z0-9+.-]*:\/\/|\b(curl|wget|xh|https?|aria2c|lynx|w3m|links|elinks|yt-dlp|ftp|sftp|scp|rsync|ssh|nc|ncat|netcat|socat|telnet)\b|\bgit\s+(clone|fetch|pull|ls-remote|submodule)\b|\bgh\s+(api|issue|pr|repo|release|gist|search|run)\b/i;
+// A command that reads from the network: what it prints enters the model's context as a web page does. The scheme is
+// at most 32 characters: an open-ended one made each long command (up to TOOL_FIELD_CAP) take seconds
+const NET_COMMAND_RE = /[a-z][a-z0-9+.-]{0,31}:\/\/|\b(curl|wget|xh|https?|aria2c|lynx|w3m|links|elinks|yt-dlp|ftp|sftp|scp|rsync|ssh|nc|ncat|netcat|socat|telnet)\b|\bgit\s+(clone|fetch|pull|ls-remote|submodule)\b|\bgh\s+(api|issue|pr|repo|release|gist|search|run)\b/i;
 
 // Mode ids, names and descriptions that mean "no questions asked". Such a mode is never offered, never set, and a
 // session found in one is moved out of it before any prompt. The same test runs on every select option's values and on
@@ -61,7 +62,57 @@ const TOOL_KINDS = ["read", "edit", "delete", "move", "search", "execute", "thin
 const TOOL_STATUSES = ["pending", "in_progress", "completed", "failed"];
 const OPTION_KINDS = ["allow_once", "allow_always", "reject_once", "reject_always"];
 const STOP_REASONS = ["end_turn", "max_tokens", "max_turn_requests", "refusal", "cancelled"];
-const TAINT_REASONS = ["web", "search", "mcp", "loaded-chat"];
+// "hands": a tool of a listed computer-use server ran (it may have read the screen). Unlike the others it does not
+// refuse the next hands request, or computer use could never be approved at all. "notification", "crash-log" and
+// "clipboard": the user sent outside text the shell handed to the chat
+const TAINT_REASONS = ["web", "search", "mcp", "loaded-chat", "notification", "crash-log", "clipboard", "hands"];
+
+// While computer use is on, a mode (or a plan option) that lets a model classifier approve calls is refused like a
+// bypass-like one: whether an ask rule still prompts there is not known
+const AUTO_RE = /^auto$|(^|-)auto$/i;
+
+// Ask rules sent with every Claude session: programs that type, click or drive the compositor or the shell. A speed
+// bump, not a boundary (a path, env or sh -c spelling gets past a prefix rule); the boundary is the per-call box
+const HANDS_BASH_ASK = ["Bash(ydotool *)", "Bash(wtype *)", "Bash(dotool *)", "Bash(dotoolc *)", "Bash(wlrctl *)",
+    "Bash(xdotool *)", "Bash(hyprctl dispatch *)", "Bash(hyprctl --batch *)", "Bash(hyprctl eval *)",
+    "Bash(hyprctl repl *)", "Bash(hyprctl keyword *)", "Bash(hyprctl plugin *)", "Bash(hyprctl -*)", "Bash(qs *)",
+    "Bash(quickshell *)"];
+
+// A computer-use server's name as config may list it. Never our own server: a deny on it would end the settings tools
+const HANDS_SERVER_RE = /^[A-Za-z0-9_-]{1,64}$/;
+const HANDS_SERVERS_MAX = 32;
+
+// Programs that make input on their own: a command running one of them is an "input-command" hands call
+const INPUT_PROGRAMS = ["ydotool", "wtype", "dotool", "dotoolc", "wlrctl", "xdotool"];
+// hyprctl subcommands that dispatch (eval and repl run Lua, which can dispatch anything)
+const HYPRCTL_INPUT = ["dispatch", "--batch", "eval", "repl"];
+// Words that run the next word as the program (shell keywords too: then ydotool..., { ydotool...; })
+const WRAPPER_PROGRAMS = ["env", "nohup", "setsid", "exec", "command", "builtin", "sudo", "doas", "run0", "time",
+    "nice", "stdbuf", "timeout", "ionice", "xargs", "watch", "flock", "chrt", "taskset", "busybox", "unbuffer", "if", "then",
+    "elif", "else", "do", "while", "until", "{", "!"];
+// A wrapper's options that take the next word as their value (sudo -u me ydotool: "me" is not the program)
+const WRAPPER_VALUED = {
+    sudo: ["-u", "-g", "-C", "-D", "-h", "-p", "-r", "-t", "-U", "-T", "--user", "--group", "--chdir", "--host",
+        "--prompt", "--role", "--type", "--other-user", "--close-from", "--command-timeout"],
+    doas: ["-u", "-C"], run0: ["-u", "-g", "-D", "--user", "--group", "--chdir", "--property", "--setenv"],
+    env: ["-u", "-C", "--unset", "--chdir"], timeout: ["-s", "-k", "--signal", "--kill-after"],
+    nice: ["-n", "--adjustment"], ionice: ["-c", "-n", "-p", "-P", "-u"],
+    stdbuf: ["-i", "-o", "-e"], watch: ["-n", "-d", "--interval", "--differences"],
+    xargs: ["-a", "-d", "-E", "-I", "-L", "-n", "-P", "-s", "--arg-file", "--delimiter", "--max-args", "--max-procs"],
+    flock: ["-w", "-E", "--timeout", "--conflict-exit-code"]
+};
+// A wrapper's words before the program that are no option (flock <file> cmd, taskset <mask> cmd)
+const WRAPPER_POSITIONAL = { flock: 1, taskset: 1 };
+const SHELL_PROGRAMS = ["sh", "bash", "zsh", "dash", "ksh", "fish", "ash", "mksh", "yash"];
+// An MCP tool whose tool part reads like this may drive the pointer or keyboard: a warning, never a gate (a name is
+// untrusted text)
+const HANDS_WORD_RE =
+    /pointer|click|mouse|keyboard|type_?text|press_?key|key_?press|drag|scroll|sendshortcut|launch|screenshot/i;
+const HANDS_RANK = { possible: 1, "input-command": 2, listed: 3 };
+
+// rateLimit windows: a reset time is kept only this near to now (seconds)
+const RESET_PAST_S = 86400;
+const RESET_FUTURE_S = 40 * 86400;
 
 // What Claude sends as the user's line when a turn was stopped; shown as a "Stopped" line on a replay
 const INTERRUPTED_TEXT = "[Request interrupted by user]";
@@ -260,17 +311,72 @@ function mcpServerEntry(name, command, args) {
     return { name: name, command: command, args: list.slice(), env: [] };
 }
 
-// session/new (no sessionId), session/load and session/resume params. cwd must be absolute
-function sessionParams(cwd, mcpServers, sessionId) {
+// session/new (no sessionId), session/load and session/resume params. cwd must be absolute. meta (sessionMetaOptions),
+// when an object, is sent as _meta; anything else is left out
+function sessionParams(cwd, mcpServers, sessionId, meta) {
     if (typeof cwd !== "string" || !cwd.startsWith("/")) return null;
     const p = {};
-    if (sessionId !== undefined) {
+    if (sessionId !== undefined && sessionId !== null) {
         if (typeof sessionId !== "string" || !SESSION_ID_RE.test(sessionId)) return null;
         p.sessionId = sessionId;
     }
     p.cwd = cwd;
     p.mcpServers = Array.isArray(mcpServers) ? mcpServers.filter(m => m !== null) : [];
+    if (isObject(meta)) p._meta = meta;
     return p;
+}
+
+// The configured computer-use server names -> { names, skipped }: a name that is not plain (HANDS_SERVER_RE), is our
+// own server, is listed twice or is past HANDS_SERVERS_MAX is skipped and counted. A QML list is array-like
+function handsServerList(list) {
+    const out = { names: [], skipped: 0 };
+    const arrayLike = list !== null && typeof list === "object" && typeof list.length === "number";
+    const items = Array.isArray(list) ? list : (arrayLike ? Array.prototype.slice.call(list) : []);
+    for (const n of items) {
+        if (typeof n !== "string" || !HANDS_SERVER_RE.test(n) || n === SHELL_SERVER || out.names.indexOf(n) >= 0
+                || out.names.length >= HANDS_SERVERS_MAX) {
+            out.skipped += 1;
+            continue;
+        }
+        out.names.push(n);
+    }
+    return out;
+}
+
+// The hands servers denied at session start: all of them while computer use is off or after a panic (handsBlocked)
+function deniedHandsServers(cfg) {
+    const c = isObject(cfg) ? cfg : {};
+    const names = handsServerList(c.handsServers).names;
+    return c.computerUse === true && c.handsBlocked !== true ? [] : names;
+}
+
+// The _meta of session/new, load and resume for the Claude adapter, which spreads claudeCode.options into its SDK
+// options: bypass turned off at the agent, and the ask and deny rules as the programmatic settings tier. Exactly these
+// keys: any other would reach the SDK as it is. cfg: { claudeMeta (must be true: other agents get no _meta, null),
+// computerUse, handsServers, handsBlocked }
+function sessionMetaOptions(cfg) {
+    if (!isObject(cfg) || cfg.claudeMeta !== true) return null;
+    const names = handsServerList(cfg.handsServers).names;
+    const denied = deniedHandsServers(cfg);
+    const ask = HANDS_BASH_ASK.slice();
+    if (cfg.computerUse === true && denied.length === 0) for (const n of names) ask.push("mcp__" + n);
+    return { claudeCode: { options: {
+        allowDangerouslySkipPermissions: false,
+        settings: { permissions: { ask: ask, deny: denied.map(n => "mcp__" + n) } }
+    } } };
+}
+
+// What the session must know of computer use (set at each session start, and when the options change): the listed
+// servers, which of them this session start denied (cfg.claudeMeta: only an agent sent the _meta got a deny rule),
+// whether computer use is on, and Safety.scanCommand (passed in, so this file keeps no import) to find the programs
+// of a command. A session in auto mode when computer use is turned on is blocked by the next guardMode
+function setHandsConfig(s, cfg) {
+    const c = isObject(cfg) ? cfg : {};
+    s.handsServers = handsServerList(c.handsServers).names;
+    // Denied only where a deny rule was sent: the Claude _meta (sessionMetaOptions). Another agent got none
+    s.handsDenied = c.claudeMeta === true ? deniedHandsServers(c) : [];
+    s.computerUse = c.computerUse === true;
+    s.scanCommand = typeof c.scanCommand === "function" ? c.scanCommand : null;
 }
 
 // The only prompt we send: one text block
@@ -337,8 +443,14 @@ function newSession(sessionId, startMode) {
         messages: {},
         order: [],
         modes: { current: "", available: [] }, configOptions: [], commands: [],
-        title: "", usage: { used: 0, size: 0 },
+        title: "", usage: { used: 0, size: 0, cost: null, limits: null, lastTurn: null },
         tainted: false, taintReasons: [], ignored: 0,
+        // Computer use (setHandsConfig): listed servers, those denied at this start, the switch, the command scanner.
+        // hands: whether a listed tool was seen, approved calls running, tool calls a request was made for, calls that
+        // ran with none (breached), and whether a hands call has finished (it may have read the screen)
+        handsServers: [], handsDenied: [], computerUse: false, scanCommand: null,
+        hands: { present: false, active: {}, asked: {}, answers: {}, breached: {}, breaches: 0, done: false },
+        freshContext: false, // a plan answer cleared the context: the agent's inner session id is no longer ours
         blocked: false,
         startMode: typeof startMode === "string" && startMode.length > 0 ? startMode : "default",
         modeFixes: 0,
@@ -435,10 +547,216 @@ function cleanLocations(list) {
     return out;
 }
 
+function claudeMetaOf(fields) {
+    return isObject(fields._meta) && isObject(fields._meta.claudeCode) ? fields._meta.claudeCode : {};
+}
+
 function mcpServerOf(fields) {
-    const meta = isObject(fields._meta) && isObject(fields._meta.claudeCode) ? fields._meta.claudeCode : {};
+    const meta = claudeMetaOf(fields);
     const server = isObject(meta.mcpServer) ? meta.mcpServer.name : undefined;
     return typeof server === "string" ? cutText(server, 64) : undefined;
+}
+
+// The server's source as the adapter tells it ("user", "project", "sdk"...): shown, never trusted
+function mcpSourceOf(fields) {
+    const meta = claudeMetaOf(fields);
+    const source = isObject(meta.mcpServer) ? meta.mcpServer.source : undefined;
+    return typeof source === "string" ? cutText(source, 32) : undefined;
+}
+
+// ---- Computer use ("hands")
+
+// The tool's name: name, else the adapter's _meta.claudeCode.toolName
+function toolNameOf(fields) {
+    if (typeof fields.name === "string" && fields.name.length > 0) return fields.name;
+    const t = claudeMetaOf(fields).toolName;
+    return typeof t === "string" ? t : "";
+}
+
+// The programs a command runs: per part of the command line, its first word past assignments and wrappers (env,
+// sudo -u x, nohup, then, {...), and the words after it; sh -c '...' and eval '...' are read too (two levels deep).
+// scan is Safety.scanCommand. Without it, or for a line it can't read, the line is split on operators and white
+// space: rougher, never fewer hits. Each program: { name, args, wrapped (it came after a wrapper), stdin (a shell
+// with no -c and no script: it runs what a pipe or a here-string feeds it) }
+function commandPrograms(command, scan, depth) {
+    const out = [];
+    if (typeof command !== "string" || command.length === 0) return out;
+    const d = typeof depth === "number" ? depth : 0;
+    let parts = null;
+    if (typeof scan === "function") {
+        let r = null;
+        try { r = scan(command); } catch (e) { r = null; }
+        if (isObject(r) && r.ok === true && Array.isArray(r.parts))
+            parts = r.parts.map(p => (isObject(p) && Array.isArray(p.words) ? p.words : [])
+                .map(w => isObject(w) && typeof w.v === "string" ? w.v : ""));
+    }
+    if (parts === null)
+        parts = command.split(/[;&|\n()`]+|\$\(/).map(p => p.trim().split(/\s+/)
+            .map(w => w.replace(/^['"]+|['"]+$/g, "")).filter(w => w.length > 0));
+    for (const words of parts) {
+        let i = 0, wrapper = "", positional = 0, wrapped = false;
+        while (i < words.length) {
+            const w = words[i];
+            const base = w.slice(w.lastIndexOf("/") + 1);
+            // An assignment, a wrapper, and a wrapper's options, their values and numbers (timeout 5, nice -n 5)
+            if (/^[A-Za-z_][A-Za-z0-9_]*=/.test(w) || WRAPPER_PROGRAMS.indexOf(base) >= 0) {
+                wrapper = WRAPPER_PROGRAMS.indexOf(base) >= 0 ? base : wrapper;
+                positional = WRAPPER_POSITIONAL[wrapper] ?? 0;
+                i += 1;
+                wrapped = true;
+                continue;
+            }
+            if (wrapped && w.startsWith("-")) {
+                const valued = WRAPPER_VALUED[wrapper] ?? [];
+                i += valued.indexOf(w) >= 0 ? 2 : 1;
+                continue;
+            }
+            if (wrapped && /^[0-9.]+[smhd]?$/.test(w)) { i += 1; continue; }
+            if (wrapped && positional > 0) { positional -= 1; i += 1; continue; }
+            break;
+        }
+        if (i >= words.length) continue;
+        const name = words[i].slice(words[i].lastIndexOf("/") + 1);
+        const args = words.slice(i + 1);
+        const p = { name: name, args: args, wrapped: wrapped, stdin: false };
+        out.push(p);
+        if (name === "eval" && d < 2) {
+            for (const q of commandPrograms(args.join(" "), scan, d + 1)) out.push(q);
+        } else if (SHELL_PROGRAMS.indexOf(name) >= 0) {
+            const c = args.findIndex(a => /^-[A-Za-z]*c[A-Za-z]*$/.test(a));
+            if (c >= 0 && c + 1 < args.length) {
+                if (d < 2) for (const q of commandPrograms(args[c + 1], scan, d + 1)) out.push(q);
+            } else if (c < 0 && !args.some(a => !a.startsWith("-"))) {
+                p.stdin = true;
+            }
+        }
+    }
+    return out;
+}
+
+// One program that makes input by itself: an input tool, or hyprctl dispatching (any of its words: an option's value
+// may come first, hyprctl -i 0 dispatch)
+function isInputProgram(p) {
+    if (INPUT_PROGRAMS.indexOf(p.name) >= 0) return true;
+    return p.name === "hyprctl" && p.args.some(a => HYPRCTL_INPUT.indexOf(a) >= 0);
+}
+
+// The fail-closed scan of a whole command line (or of a cut input): any word, split on white space, quotes and shell
+// operators (also with the quotes taken out, as the shell joins ydo''tool), whose last path part is an input program,
+// or hyprctl with a dispatching word anywhere after it
+function roughInputHit(text) {
+    if (typeof text !== "string" || text.length === 0) return false;
+    const plain = text.replace(/\\/g, "");
+    const hit = s => {
+        const words = s.split(/[\s'"`;&|()<>{}=,$]+/).filter(w => w.length > 0)
+            .map(w => w.slice(w.lastIndexOf("/") + 1));
+        if (words.some(w => INPUT_PROGRAMS.indexOf(w) >= 0)) return true;
+        const h = words.indexOf("hyprctl");
+        return h >= 0 && words.slice(h + 1).some(w => HYPRCTL_INPUT.indexOf(w) >= 0);
+    };
+    return hit(plain) || hit(plain.replace(/['"]/g, ""));
+}
+
+// A command -> "sure" (a program of a part makes input, or a shell reads its commands from a pipe or a here-string
+// and the line names an input program), "rough" (only the fail-closed word scan hits: a word may be an argument, as
+// in git commit -m "drop ydotool") or null
+function commandHands(command, scan) {
+    if (typeof command !== "string" || command.length === 0) return null;
+    const programs = commandPrograms(command, scan, 0);
+    const rough = roughInputHit(command);
+    if (programs.some(isInputProgram) || (rough && programs.some(p => p.stdin))) return "sure";
+    return rough ? "rough" : null;
+}
+
+// A tool call -> { kind, sure }. kind: "listed" (a tool of a server in cfg.handsServers), "input-command" (an execute
+// call that runs an input program, by commandHands; an input too long to keep, a cut string, by the word scan),
+// "possible" (another MCP tool whose name reads like pointer or keyboard work: a warning only) or null. sure: a
+// listed call, or an input-command the parse found (a rough hit narrows the box but never counts as a breach). cfg:
+// { handsServers, scanCommand }. The server comes from the tool's name (mcp__<server>__<tool>) only
+function handsCheck(toolCall, cfg) {
+    if (!isObject(toolCall)) return { kind: null, sure: false };
+    const c = isObject(cfg) ? cfg : {};
+    const servers = Array.isArray(c.handsServers) ? c.handsServers : [];
+    const name = toolNameOf(toolCall);
+    if (name.startsWith("mcp__")) {
+        const parts = name.split("__");
+        if (parts.length >= 3 && servers.indexOf(parts[1]) >= 0) return { kind: "listed", sure: true };
+    }
+    if (toolCall.kind === "execute") {
+        const raw = toolCall.rawInput;
+        let hit = null;
+        if (isObject(raw) && typeof raw.command === "string") hit = commandHands(raw.command, c.scanCommand);
+        else if (typeof raw === "string") hit = roughInputHit(raw) ? "rough" : null;
+        if (hit !== null) return { kind: "input-command", sure: hit === "sure" };
+    }
+    if (name.startsWith("mcp__")) {
+        const tool = name.split("__").slice(2).join("__");
+        if (HANDS_WORD_RE.test(tool)) return { kind: "possible", sure: false };
+    }
+    return { kind: null, sure: false };
+}
+
+function handsKind(toolCall, cfg) {
+    return handsCheck(toolCall, cfg).kind;
+}
+
+function isHandsGate(kind) {
+    return kind === "listed" || kind === "input-command";
+}
+
+// The server part of an mcp__ tool name, or ""
+function serverOfName(name) {
+    if (typeof name !== "string" || !name.startsWith("mcp__")) return "";
+    const parts = name.split("__");
+    return parts.length >= 3 ? parts[1] : "";
+}
+
+// After an update of a tool call: its hands kind (sticky, it only goes up: the command of a Bash call comes in a later
+// update), whether a listed tool was seen, the approved calls running, and the breach: a listed or sure input-command
+// call that runs or ran with no permission request for it, or against a no (a reject, or a request answered
+// "cancelled"). Not on a replay (a load replays old calls with no request); not when it failed with no request because
+// this session's start denied its server, or because the user stopped the turn (prevStatus is the status before this
+// update: a local "cancelled"). The kind is read from the update's own input when it has one (fields.rawInput, whole:
+// the kept copy may be cut or not taken at all near the session's cap). A breach is after the fact: the caller stops
+// the agent
+function handsAfterUpdate(s, entry, fields, effects, prevStatus) {
+    const input = isObject(fields.rawInput) ? fields.rawInput : entry.rawInput;
+    const check = handsCheck({ name: entry.name, kind: entry.kind, rawInput: input, _meta: fields._meta },
+        { handsServers: s.handsServers, scanCommand: s.scanCommand });
+    const kind = check.kind;
+    if (kind !== null && (entry.hands === undefined || HANDS_RANK[kind] > HANDS_RANK[entry.hands])) {
+        entry.hands = kind;
+        effects.push({ op: "state", what: "hands" });
+    }
+    if (check.sure && kind === entry.hands && entry.handsSure !== true) entry.handsSure = true;
+    const h = s.hands;
+    if (entry.hands === "listed" && !h.present) {
+        h.present = true;
+        effects.push({ op: "state", what: "hands" });
+    }
+    if (!isHandsGate(entry.hands)) return;
+    const id = entry.toolCallId;
+    const ended = entry.status === "completed" || entry.status === "failed" || entry.status === "cancelled";
+    if (entry.status === "completed" && s.phase !== "replaying") h.done = true;
+    if (ended && has(h.active, id)) {
+        delete h.active[id];
+        effects.push({ op: "state", what: "hands" });
+    }
+    if (s.phase === "replaying" || has(h.breached, id)) return;
+    if (entry.hands !== "listed" && entry.handsSure !== true) return;
+    const ran = entry.status === "in_progress" || entry.status === "completed";
+    let breach = ran;
+    if (has(h.asked, id)) {
+        breach = ran && h.answers[id] === "no";
+    } else if (entry.status === "failed") {
+        breach = !(entry.hands === "listed" && s.handsDenied.indexOf(serverOfName(entry.name)) >= 0)
+            && prevStatus !== "cancelled" && s.phase !== "cancelling";
+    }
+    if (!breach) return;
+    h.breached[id] = true;
+    h.breaches += 1;
+    effects.push({ op: "breach", toolCallId: id });
+    effects.push({ op: "state", what: "hands" });
 }
 
 // A tool call's input, output or content as kept -> { value, size }: whole up to TOOL_FIELD_CAP characters of JSON,
@@ -472,6 +790,8 @@ function upsertTool(s, fields) {
     if (typeof fields.kind === "string" && TOOL_KINDS.indexOf(fields.kind) >= 0) entry.kind = fields.kind;
     if (typeof fields.status === "string" && TOOL_STATUSES.indexOf(fields.status) >= 0) entry.status = fields.status;
     if (typeof fields.name === "string") entry.name = cutText(fields.name, 200);
+    else if (entry.name === "" && typeof claudeMetaOf(fields).toolName === "string")
+        entry.name = cutText(claudeMetaOf(fields).toolName, 200);
     const take = (name, value, asContent) => {
         const k = keptField(value, asContent);
         const grow = k.size - sizes[name];
@@ -487,6 +807,8 @@ function upsertTool(s, fields) {
     if (locations !== null) entry.locations = locations;
     const server = mcpServerOf(fields);
     if (server !== undefined) entry.mcpServer = server;
+    const source = mcpSourceOf(fields);
+    if (source !== undefined) entry.mcpSource = source;
     return { entry: entry, created: created };
 }
 
@@ -496,6 +818,8 @@ function applyTool(s, fields, effects) {
         s.ignored += 1;
         return null;
     }
+    const prev = s.toolCalls[fields.toolCallId];
+    const prevStatus = prev === undefined ? "" : prev.status;
     const r = upsertTool(s, fields);
     if (r === null) {
         s.ignored += 1;
@@ -506,6 +830,7 @@ function applyTool(s, fields, effects) {
         addMessage(s, key, { kind: "tool", text: "", messageId: "", toolCallId: r.entry.toolCallId }, effects);
     else
         effects.push({ op: "change", key: key });
+    handsAfterUpdate(s, r.entry, fields, effects, prevStatus);
     if (taintFromTool(s, r.entry).length > 0) effects.push({ op: "state", what: "taint" });
     return r.entry;
 }
@@ -591,8 +916,10 @@ function cleanConfigOptions(list) {
 // usage, modes, options, commands or taint, { op: "guard", request } / { op: "stop", why } when the session was put
 // in a bypass-like mode (send the request: it moves the session out; or stop the agent), { op: "full" } once when the
 // session reached its cap (SESSION_CHAR_CAP, MESSAGES_MAX), and { op: "cancel", lines } when either stopped the turn
-// that was running (send the lines: session/cancel and a "cancelled" for each held request)
-function applyUpdate(s, params) {
+// that was running (send the lines: session/cancel and a "cancelled" for each held request). A tool call of a hands
+// kind that ran with no request adds { op: "breach", toolCallId } (stop the agent). nowMs (the clock, passed in)
+// checks the reset times of a usage_update
+function applyUpdate(s, params, nowMs) {
     const effects = [];
     if (!isObject(params) || params.sessionId !== s.id || s.id === "" || !isObject(params.update)) {
         s.ignored += 1;
@@ -628,9 +955,7 @@ function applyUpdate(s, params) {
         if (typeof u.title === "string") { s.title = cutText(u.title.replace(/\s+/g, " ").trim(), 200); effects.push({ op: "state", what: "title" }); }
     }
     else if (kind === "usage_update") {
-        const n = v => typeof v === "number" && Number.isFinite(v) && v >= 0;
-        if (n(u.used)) s.usage.used = u.used;
-        if (n(u.size)) s.usage.size = u.size;
+        applyUsage(s, u, nowMs);
         effects.push({ op: "state", what: "usage" });
     }
     if (s.full && !wasFull) {
@@ -638,6 +963,43 @@ function applyUpdate(s, params) {
         cancelEffect(s, effects);
     }
     return effects;
+}
+
+function isCount(v) {
+    return typeof v === "number" && Number.isFinite(v) && v >= 0;
+}
+
+// One rate-limit window -> { utilization, resetsAt, status } or null (no utilization we can read). resetsAt (epoch
+// seconds) is null unless it is within a day before and 40 days after now
+function cleanWindow(w, nowMs) {
+    if (!isObject(w) || !isCount(w.utilization)) return null;
+    let resetsAt = null;
+    if (isCount(w.resetsAt) && typeof nowMs === "number" && Number.isFinite(nowMs)) {
+        const now = nowMs / 1000;
+        if (w.resetsAt >= now - RESET_PAST_S && w.resetsAt <= now + RESET_FUTURE_S) resetsAt = w.resetsAt;
+    }
+    return { utilization: w.utilization, resetsAt: resetsAt, status: str(w.status, 40) };
+}
+
+// usage_update: the context (used, size), the cost so far (cumulative; null clears it; a currency that is not three
+// capital letters drops it), and the Claude adapter's rate-limit windows, read at that one _meta key only. A field
+// left out keeps its value: the adapter's last update of a turn has the cost but no rate limits
+function applyUsage(s, u, nowMs) {
+    const usage = s.usage;
+    if (isCount(u.used)) usage.used = u.used;
+    if (isCount(u.size)) usage.size = u.size;
+    if (u.cost === null) usage.cost = null;
+    else if (u.cost !== undefined) {
+        const c = u.cost;
+        usage.cost = isObject(c) && isCount(c.amount) && typeof c.currency === "string" && /^[A-Z]{3}$/.test(c.currency)
+            ? { amount: c.amount, currency: c.currency } : null;
+    }
+    const meta = isObject(u._meta) ? u._meta["_claude/rateLimit"] : undefined;
+    if (isObject(meta) && isObject(meta.unifiedWindows)) {
+        const fiveHour = cleanWindow(meta.unifiedWindows.five_hour, nowMs);
+        const sevenDay = cleanWindow(meta.unifiedWindows.seven_day, nowMs);
+        usage.limits = fiveHour === null && sevenDay === null ? null : { fiveHour: fiveHour, sevenDay: sevenDay };
+    }
 }
 
 // The turn that is running is stopped (phaseOnCancel) -> one { op: "cancel", lines } effect, then its changes
@@ -660,8 +1022,9 @@ function guardEffect(s, guard, effects) {
 // A notification from the agent -> { effects, line }. session/update is applied, $/cancel_request withdraws a held
 // permission request (line = its "cancelled" answer). Everything else (auth/status_update with the account's email,
 // any _x) is counted and dropped without a look at its params
-function onNotification(s, msg) {
-    if (isObject(msg) && msg.method === "session/update") return { effects: applyUpdate(s, msg.params), line: "" };
+function onNotification(s, msg, nowMs) {
+    if (isObject(msg) && msg.method === "session/update")
+        return { effects: applyUpdate(s, msg.params, nowMs), line: "" };
     if (isObject(msg) && msg.method === "$/cancel_request" && isObject(msg.params) && isId(msg.params.requestId)) {
         const w = withdrawPermission(s, msg.params.requestId);
         if (w !== null) return { effects: [{ op: "state", what: "permissions" }, { op: "change", key: "tool:" + w.toolCallId }], line: w.line };
@@ -680,6 +1043,7 @@ function beginReplay(s) {
     s.held = 0;
     s.full = false;
     s.lastKey = "";
+    s.hands.active = {};
     s.phase = "replaying";
 }
 
@@ -726,6 +1090,14 @@ function phaseOnPromptResult(s, res) {
         const reason = isObject(res.result) ? res.result.stopReason : undefined;
         out.stopReason = typeof reason === "string" && STOP_REASONS.indexOf(reason) >= 0 ? reason : "unknown";
         out.notice = out.stopReason === "end_turn" || out.stopReason === "cancelled" ? "" : out.stopReason;
+        // The turn's tokens, kept only for a turn that used some (a cancel reports zeros)
+        const t = isObject(res.result) && isObject(res.result.usage) ? res.result.usage : null;
+        if (t !== null && isCount(t.totalTokens) && t.totalTokens > 0) {
+            const n = v => isCount(v) ? v : 0;
+            s.usage.lastTurn = { input: n(t.inputTokens), output: n(t.outputTokens), cachedRead: n(t.cachedReadTokens),
+                cachedWrite: n(t.cachedWriteTokens), total: t.totalTokens };
+            out.effects.push({ op: "state", what: "usage" });
+        }
     }
     out.lines = cancelHeld(s, out.effects);
     s.phase = "idle";
@@ -745,9 +1117,14 @@ function cancelHeld(s, effects) {
         const p = s.permissions[key];
         lines.push(cancelledAnswer(p.id));
         delete s.permissions[key];
+        s.hands.answers[p.toolCallId] = "no";
         // Its tool call will not run: a local status, so its message does not stay "waiting" after the turn
         const t = s.toolCalls[p.toolCallId];
         if (t !== undefined && (t.status === "pending" || t.status === "in_progress")) t.status = "cancelled";
+        if (has(s.hands.active, p.toolCallId)) {
+            delete s.hands.active[p.toolCallId];
+            effects.push({ op: "state", what: "hands" });
+        }
         effects.push({ op: "change", key: "tool:" + p.toolCallId });
     }
     if (lines.length > 0) effects.push({ op: "state", what: "permissions" });
@@ -772,6 +1149,10 @@ function phaseOnCancel(s) {
         if (t.status === "pending" || t.status === "in_progress") {
             t.status = "cancelled";
             out.effects.push({ op: "change", key: "tool:" + id });
+        }
+        if (has(s.hands.active, id)) {
+            delete s.hands.active[id];
+            out.effects.push({ op: "state", what: "hands" });
         }
     }
     s.phase = "cancelling";
@@ -801,8 +1182,19 @@ function addPermission(s, msg) {
     const refuse = note => { out.line = cancelledAnswer(msg.id); out.note = note; return out; };
     const p = isObject(msg.params) ? msg.params : {};
     if (p.sessionId !== s.id || s.id === "") return refuse("other-session");
-    if (s.phase !== "running" && s.phase !== "awaitingPermission") return refuse("no-turn");
-    if (s.full) return refuse("full");
+    // A request we answer "cancelled" ourselves: its tool call failing next is the agent taking that no, not a breach
+    // (running anyway is one). Never over a request already held for it
+    const tcId = isObject(p.toolCall) && typeof p.toolCall.toolCallId === "string" && p.toolCall.toolCallId.length > 0
+        && p.toolCall.toolCallId.length <= 200 ? p.toolCall.toolCallId : "";
+    const refuseNo = note => {
+        if (tcId !== "" && !has(s.hands.asked, tcId)) {
+            s.hands.asked[tcId] = true;
+            s.hands.answers[tcId] = "no";
+        }
+        return refuse(note);
+    };
+    if (s.phase !== "running" && s.phase !== "awaitingPermission") return refuseNo("no-turn");
+    if (s.full) return refuseNo("full");
     const options = cleanOptions(p.options);
     if (options.length === 0) return refuse("no-options");
     const tc = p.toolCall;
@@ -813,12 +1205,19 @@ function addPermission(s, msg) {
         // Two open requests under one id: neither can be answered safely
         const old = s.permissions[key];
         delete s.permissions[key];
+        s.hands.answers[old.toolCallId] = "no";
         out.effects.push({ op: "change", key: "tool:" + old.toolCallId });
         phaseOnPermission(s);
         return refuse("duplicate");
     }
     if (Object.keys(s.permissions).some(k => s.permissions[k].toolCallId === tc.toolCallId)) return refuse("same-tool");
-    if (applyTool(s, tc, out.effects) === null) return refuse("full");
+    // Asked: this tool call running later is no breach (whatever the answer, the user saw it)
+    const askedBefore = has(s.hands.asked, tc.toolCallId);
+    s.hands.asked[tc.toolCallId] = true;
+    if (applyTool(s, tc, out.effects) === null) {
+        if (!askedBefore) delete s.hands.asked[tc.toolCallId];
+        return refuseNo("full");
+    }
     s.seq += 1;
     s.permissions[key] = { id: msg.id, toolCallId: tc.toolCallId, options: options, toolCall: tc, at: s.seq };
     out.key = key;
@@ -841,20 +1240,26 @@ function holdsTool(s, toolCallId) {
 
 // The user's click -> the answer line, or null when the request is gone or already being answered, at (the box's
 // view.at, when given) is not the request's (the box showed another one), optionId is not one of its own options,
-// or that option is not allowed (optionAllowed). hold: the line is not sent yet (AcpClient first writes the approval
-// file): the request stays held, being answered, until releaseAnswer; a Stop or the turn's end before that answers it
-// "cancelled" instead
-function answerPermission(s, key, optionId, at, hold) {
+// or that option is not allowed (optionAllowed; locked: the screen is locked, see boxContext). hold: the line is not
+// sent yet (AcpClient first writes the approval file): the request stays held, being answered, until releaseAnswer; a
+// Stop or the turn's end before that answers it "cancelled" instead
+function answerPermission(s, key, optionId, at, hold, locked) {
     if (typeof key !== "string" || !has(s.permissions, key) || typeof optionId !== "string") return null;
     const p = s.permissions[key];
     if (p.answering !== undefined || (at !== undefined && at !== p.at)) return null;
     const option = p.options.find(o => o.optionId === optionId);
-    if (option === undefined || !optionAllowed(s, option)) return null;
+    if (option === undefined || !optionAllowed(s, option, boxContext(s, p, locked))) return null;
     const l = respond(p.id, { outcome: { outcome: "selected", optionId: option.optionId } });
+    // A plan answer that clears the context restarts the agent's inner session under another id
+    if (option.optionId.startsWith("exit-plan-clear")) s.freshContext = true;
+    const entry = s.toolCalls[p.toolCallId];
+    if (option.kind === "allow_once" && entry !== undefined && isHandsGate(entry.hands))
+        s.hands.active[p.toolCallId] = true;
     if (hold === true) {
         p.answering = l;
         return l;
     }
+    s.hands.answers[p.toolCallId] = answerWord(option.kind);
     delete s.permissions[key];
     phaseOnPermission(s);
     return l;
@@ -871,6 +1276,12 @@ function releaseAnswer(s, key, at) {
     return p.answering;
 }
 
+// The answer sent for a tool call, as the breach rule reads it: "no" for a reject, else "allow" (a kind we don't know
+// may mean either: not counted against the agent)
+function answerWord(kind) {
+    return typeof kind === "string" && kind.startsWith("reject") ? "no" : "allow";
+}
+
 // $/cancel_request from the agent -> { key, toolCallId, line } with the "cancelled" answer, or null
 function withdrawPermission(s, requestId) {
     if (!isId(requestId)) return null;
@@ -878,25 +1289,64 @@ function withdrawPermission(s, requestId) {
     if (!has(s.permissions, key)) return null;
     const p = s.permissions[key];
     delete s.permissions[key];
+    s.hands.answers[p.toolCallId] = "no";
     phaseOnPermission(s);
     return { key: key, toolCallId: p.toolCallId, line: cancelledAnswer(p.id) };
 }
 
+// What decides a request's box beyond its options: its hands kind, and why its allow options are refused ("locked":
+// the screen is locked; "tainted": the session holds outside content other than a hands tool's own output). Only a
+// listed or input-command request is ever refused so
+function boxContext(s, p, locked) {
+    const entry = s.toolCalls[p.toolCallId];
+    const hands = entry !== undefined && entry.hands !== undefined ? entry.hands : null;
+    let refusedWhy = "";
+    if (isHandsGate(hands)) {
+        if (locked === true) refusedWhy = "locked";
+        else if (s.taintReasons.some(r => r !== "hands")) refusedWhy = "tainted";
+    }
+    return { hands: hands, refusedWhy: refusedWhy, computerUse: s.computerUse === true };
+}
+
 // An option the user may click: never one whose id or name is bypass-like (it would switch the running session to a
-// mode that does not ask); "always" (and a kind we don't know, which might mean the same) not while tainted
-function optionAllowed(s, option) {
+// mode that does not ask), nor, while computer use is on, one that moves to auto mode; "always" (and a kind we don't
+// know, which might mean the same) not while tainted. ctx (boxContext): a listed or input-command request offers
+// "once" and "reject once" only, and no allow at all while refused
+function optionAllowed(s, option, ctx) {
     if (BYPASS_RE.test(option.optionId) || BYPASS_RE.test(option.name)) return false;
+    const c = isObject(ctx) ? ctx : {};
+    if (c.computerUse === true && AUTO_RE.test(option.optionId)) return false;
+    if (isHandsGate(c.hands)) {
+        if (option.kind === "reject_once") return true;
+        return option.kind === "allow_once" && c.refusedWhy === "";
+    }
     if (!s.tainted) return true;
     return option.kind === "allow_once" || option.kind === "reject_once" || option.kind === "reject_always";
 }
 
-// What the box shows, from the request only (never from replies or earlier updates). taint overrides s.tainted
-function permissionView(s, key, taint) {
+// A listed or input-command request that may not be allowed now (tainted, or the screen locked) -> { optionId, why }:
+// its reject_once option, which the client answers at once, and why for the chat line. null when it may be asked
+function handsRefusal(s, key, locked) {
+    if (typeof key !== "string" || !has(s.permissions, key)) return null;
+    const p = s.permissions[key];
+    if (p.answering !== undefined) return null;
+    const ctx = boxContext(s, p, locked);
+    if (ctx.refusedWhy === "") return null;
+    const reject = p.options.find(o => o.kind === "reject_once");
+    return reject === undefined ? null : { optionId: reject.optionId, why: ctx.refusedWhy };
+}
+
+// What the box shows, from the request only (never from replies or earlier updates), and its hands kind (from the tool
+// call's updates: a Bash command may come only in a later one). taint overrides s.tainted; locked: the screen is
+// locked. view.hands: the kind or null; view.server: { name, source } of a hands tool's server, to show (escaped);
+// view.refusedWhy: "" or why its allow options are refused; view.screenRead: a hands call has finished in this session
+function permissionView(s, key, taint, locked) {
     if (typeof key !== "string" || !has(s.permissions, key)) return null;
     const p = s.permissions[key];
     if (p.answering !== undefined) return null;
     const tc = p.toolCall;
     const tainted = typeof taint === "boolean" ? taint : s.tainted;
+    const ctx = boxContext(s, p, locked);
     let inputText = "";
     if (tc.rawInput !== undefined && tc.rawInput !== null) {
         let t;
@@ -920,13 +1370,23 @@ function permissionView(s, key, taint) {
         settings: null,
         tainted: tainted,
         taintReasons: s.taintReasons.slice(),
+        hands: ctx.hands,
+        server: null,
+        refusedWhy: ctx.refusedWhy,
+        screenRead: ctx.hands !== null && s.hands.done === true,
         options: p.options.map(o => ({
             optionId: o.optionId,
             name: o.name,
             kind: OPTION_KINDS.indexOf(o.kind) >= 0 ? o.kind : "",
-            allowed: optionAllowed({ tainted: tainted }, o)
+            allowed: optionAllowed({ tainted: tainted }, o, ctx)
         }))
     };
+    if (ctx.hands !== null) {
+        const entry = s.toolCalls[p.toolCallId];
+        const name = serverOfName(entry.name) || (typeof entry.mcpServer === "string" ? entry.mcpServer : "");
+        const source = typeof entry.mcpSource === "string" ? entry.mcpSource : "";
+        if (name !== "") view.server = { name: name, source: source };
+    }
     if (toolName === SHELL_SET_TOOL && typeof input.id === "string" && typeof input.value === "string")
         view.settings = { id: input.id, value: input.value };
     return view;
@@ -989,10 +1449,12 @@ function bypassValue(o, value) {
     return bypassChoice(o, value);
 }
 
-// Bypass-like by its id, or by the name or description either list gives it
+// Bypass-like by its id, or by the name or description either list gives it. While computer use is on, auto mode
+// (a classifier approves calls) is refused the same way
 function isBypassMode(s, id) {
     if (typeof id !== "string") return false;
     if (BYPASS_RE.test(id)) return true;
+    if (s.computerUse === true && AUTO_RE.test(id)) return true;
     const m = s.modes.available.find(x => x.id === id);
     if (m !== undefined && bypassLike(m)) return true;
     const o = modeOption(s);
@@ -1110,10 +1572,11 @@ function applyConfigOptions(s, list) {
 // A bypass-like choice (bypassValue) is never listed
 function selectOptions(s, category) {
     const out = [];
+    const mode = modeOption(s);
     for (const o of s.configOptions) {
         if (o.type !== "select" || (o.category !== category && o.id !== category)) continue;
         for (const c of o.options) {
-            if (bypassValue(o, c.value)) continue;
+            if (bypassValue(o, c.value) || (o === mode && isBypassMode(s, c.value))) continue;
             out.push({ configId: o.id, value: c.value, name: c.name, description: c.description, current: c.value === o.currentValue });
         }
     }
@@ -1150,7 +1613,7 @@ function addTaint(s, reason) {
 
 // -> the reasons this tool call added: "web" (fetch, WebFetch, WebSearch, or a command that reads from the network:
 // curl, wget, a URL, git clone...), "search" (a search with a URL in its input), "mcp" (a tool of an MCP server that
-// is not ours)
+// is not ours), "hands" in its place for a server listed for computer use (s.handsServers)
 function taintFromTool(s, entry) {
     const added = [];
     if (!isObject(entry)) return added;
@@ -1169,7 +1632,10 @@ function taintFromTool(s, entry) {
     }
     const parts = name.startsWith("mcp__") ? name.split("__") : null;
     const server = parts !== null ? parts[1] : entry.mcpServer;
-    if (typeof server === "string" && server !== SHELL_SERVER && addTaint(s, "mcp")) added.push("mcp");
+    if (typeof server === "string" && server !== SHELL_SERVER) {
+        const reason = Array.isArray(s.handsServers) && s.handsServers.indexOf(server) >= 0 ? "hands" : "mcp";
+        if (addTaint(s, reason)) added.push(reason);
+    }
     return added;
 }
 

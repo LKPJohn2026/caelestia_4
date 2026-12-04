@@ -83,6 +83,12 @@ Optional, enables the matching features:
 - `mpvpaper` — video wallpapers
 - `thunar thunar-volman tumbler gvfs` — a file manager to fall back on without Atlas
 - `spotify-launcher` + `spicetify-cli` (AUR) — Spotify with the Caelestia theme
+- `voxtype-bin` (AUR, MIT, [Voxtype](https://github.com/peteonrails/voxtype)) — dictation into the assistant
+  ([agents.md](agents.md#dictation)). Neither `install.sh` nor the shell installs, sets up or starts it: after
+  `yay -S voxtype-bin`, run `voxtype setup --download` once (its default speech model, Whisper base.en, is a 142 MB
+  download) and `systemctl --user enable --now voxtype`, then turn on Dictation in Nexus > Panels > Assistant. Undo:
+  `systemctl --user disable --now voxtype`, `yay -Rs voxtype-bin`, and delete `~/.config/voxtype/` and
+  `~/.local/share/voxtype/` (its config and its models), which the package leaves
 
 ### Install by hand
 

@@ -426,6 +426,17 @@ QtObject {
                         key: "install",
                         title: Tr.mark("How to install"),
                         type: "string"
+                    },
+                    // caelestia4: Phase 3: the terminal hand-off's command and Claude's session options
+                    {
+                        key: "terminal",
+                        title: Tr.mark("Terminal command ({session} is the session)"),
+                        type: "string"
+                    },
+                    {
+                        key: "claudeMeta",
+                        title: Tr.mark("Claude Code: send its permission rules"),
+                        type: "bool"
                     }
                 ]
             },
@@ -449,6 +460,240 @@ QtObject {
                 max: 65536,
                 step: 256,
                 advanced: true
+            },
+            // caelestia4: Phase 3: the agent's extras, computer use, hand-offs and dictation. All under ai.*, so
+            // neither the built-in model nor the agent's settings tools can change them (settings.py)
+            "e4:ai.acp.terminalHandoff": {
+                route: "panels/assistant",
+                section: Tr.mark("Agent"),
+                title: Tr.mark("Continue a session in a terminal"),
+                desc: Tr.mark("/terminal and Super+Ctrl+Shift+A stop the agent and open its session in a terminal, where your own permission settings apply"),
+                keywords: [Tr.mark("ai"), Tr.mark("agent"), Tr.mark("acp"), Tr.mark("terminal"), Tr.mark("hand off"), Tr.mark("resume")],
+                type: "bool"
+            },
+            "e4:ai.acp.barIndicator": {
+                route: "panels/assistant",
+                section: Tr.mark("Agent"),
+                title: Tr.mark("Show when the agent is working"),
+                desc: Tr.mark("An icon in the bar while the agent works. The computer-use icon shows anyway"),
+                keywords: [Tr.mark("ai"), Tr.mark("agent"), Tr.mark("bar"), Tr.mark("indicator"), Tr.mark("icon"), Tr.mark("busy")],
+                type: "bool"
+            },
+            "e4:ai.acp.usage.showLimits": {
+                route: "panels/assistant",
+                section: Tr.mark("Agent"),
+                title: Tr.mark("Show usage limits"),
+                desc: Tr.mark("The 5-hour and 7-day limits beside the agent's name, when the agent sends them (Claude does)"),
+                keywords: [Tr.mark("ai"), Tr.mark("agent"), Tr.mark("usage"), Tr.mark("limits"), Tr.mark("rate limit"), Tr.mark("tokens")],
+                type: "bool"
+            },
+            "e4:ai.acp.usage.showCost": {
+                route: "panels/assistant",
+                section: Tr.mark("Agent"),
+                title: Tr.mark("Show the cost"),
+                desc: Tr.mark("What the session would cost at API prices since the agent started. An equivalent, not a bill"),
+                keywords: [Tr.mark("ai"), Tr.mark("agent"), Tr.mark("usage"), Tr.mark("cost"), Tr.mark("price"), Tr.mark("money")],
+                type: "bool"
+            },
+            "e4:ai.acp.computerUse": {
+                route: "panels/assistant",
+                section: Tr.mark("Computer use"),
+                title: Tr.mark("Allow computer-use tools"),
+                desc: Tr.mark("Tools of the servers listed below may drive your mouse and keyboard. Each action asks you, and \"always\" is never offered. Off: the agent is told to refuse them"),
+                keywords: [Tr.mark("ai"), Tr.mark("agent"), Tr.mark("computer use"), Tr.mark("mouse"), Tr.mark("keyboard"), Tr.mark("mcp")],
+                type: "bool"
+            },
+            "e4:ai.acp.handsServers": {
+                route: "panels/assistant",
+                section: Tr.mark("Computer use"),
+                title: Tr.mark("Computer-use servers"),
+                desc: Tr.mark("MCP servers you added to your agent that drive the mouse or keyboard, such as hypruse or computer-use-linux. The stop command is split on spaces, with no shell; the panic key also ends processes whose command line holds the match text"),
+                keywords: [Tr.mark("ai"), Tr.mark("agent"), Tr.mark("computer use"), Tr.mark("mcp"), Tr.mark("servers"), Tr.mark("panic")],
+                type: "list",
+                fields: [
+                    {
+                        key: "name",
+                        title: Tr.mark("Server name (as in the agent's MCP settings)"),
+                        type: "string"
+                    },
+                    {
+                        key: "stop",
+                        title: Tr.mark("Stop command"),
+                        type: "string"
+                    },
+                    {
+                        key: "match",
+                        title: Tr.mark("Match text (6 characters or more)"),
+                        type: "string"
+                    }
+                ]
+            },
+            "e4:ai.acp.panicStopsYdotool": {
+                route: "panels/assistant",
+                section: Tr.mark("Computer use"),
+                title: Tr.mark("The panic key stops ydotool"),
+                desc: Tr.mark("Super+Shift+Esc also stops ydotool.service, which pasting from the clipboard history and the on-screen keyboard need. The chat offers to start it again"),
+                keywords: [Tr.mark("ai"), Tr.mark("agent"), Tr.mark("computer use"), Tr.mark("panic"), Tr.mark("ydotool"), Tr.mark("stop")],
+                type: "bool",
+                requires: {
+                    id: "e4:ai.acp.computerUse",
+                    value: true
+                }
+            },
+            "e4:ai.handoff.notifications": {
+                route: "panels/assistant",
+                section: Tr.mark("Hand-offs"),
+                title: Tr.mark("\"Ask the agent\" on notifications"),
+                desc: Tr.mark("Puts the notification in the assistant's input, marked as text from outside. Nothing is sent until you send it"),
+                keywords: [Tr.mark("ai"), Tr.mark("agent"), Tr.mark("notifications"), Tr.mark("ask"), Tr.mark("hand off")],
+                type: "bool"
+            },
+            "e4:ai.handoff.blockApps": {
+                route: "panels/assistant",
+                section: Tr.mark("Hand-offs"),
+                title: Tr.mark("Apps without the button"),
+                desc: Tr.mark("Notifications from these apps never get \"Ask the agent\", such as password managers"),
+                keywords: [Tr.mark("ai"), Tr.mark("agent"), Tr.mark("notifications"), Tr.mark("block"), Tr.mark("apps"), Tr.mark("password")],
+                type: "list",
+                requires: {
+                    id: "e4:ai.handoff.notifications",
+                    value: true
+                }
+            },
+            "e4:ai.handoff.crashes": {
+                route: "panels/assistant",
+                section: Tr.mark("Hand-offs"),
+                title: Tr.mark("Watch for crashes"),
+                desc: Tr.mark("Checks the shell's crash reports, your own core dumps and failed services, and offers to ask the agent about them. Monitor names, keys and addresses are removed first"),
+                keywords: [Tr.mark("ai"), Tr.mark("agent"), Tr.mark("crash"), Tr.mark("coredump"), Tr.mark("journal"), Tr.mark("logs")],
+                type: "bool"
+            },
+            "e4:ai.handoff.crashScope": {
+                route: "panels/assistant",
+                section: Tr.mark("Hand-offs"),
+                title: Tr.mark("Which crashes"),
+                desc: Tr.mark("The shell's own services are caelestia4-*. Other apps' crash logs can hold personal data"),
+                keywords: [Tr.mark("ai"), Tr.mark("agent"), Tr.mark("crash"), Tr.mark("scope"), Tr.mark("services")],
+                type: "enum",
+                options: [
+                    {
+                        value: "shell",
+                        label: Tr.mark("The shell")
+                    },
+                    {
+                        value: "units",
+                        label: Tr.mark("The shell and its services")
+                    },
+                    {
+                        value: "all",
+                        label: Tr.mark("Every app and service of yours")
+                    }
+                ],
+                requires: {
+                    id: "e4:ai.handoff.crashes",
+                    value: true
+                }
+            },
+            "e4:ai.handoff.crashPollMin": {
+                route: "panels/assistant",
+                section: Tr.mark("Hand-offs"),
+                title: Tr.mark("Check for crashes every"),
+                keywords: [Tr.mark("ai"), Tr.mark("agent"), Tr.mark("crash"), Tr.mark("interval"), Tr.mark("poll")],
+                type: "int",
+                unit: "min",
+                min: 2,
+                max: 120,
+                step: 1,
+                requires: {
+                    id: "e4:ai.handoff.crashes",
+                    value: true
+                }
+            },
+            "e4:ai.handoff.maxChars": {
+                route: "panels/assistant",
+                section: Tr.mark("Hand-offs"),
+                title: Tr.mark("Longest hand-off (characters)"),
+                desc: Tr.mark("A longer notification, crash log or clipboard text is cut, and says so"),
+                keywords: [Tr.mark("ai"), Tr.mark("agent"), Tr.mark("hand off"), Tr.mark("limit"), Tr.mark("characters")],
+                type: "int",
+                min: 1000,
+                max: 20000,
+                step: 500
+            },
+            "e4:ai.dictation.enabled": {
+                route: "panels/assistant",
+                section: Tr.mark("Dictation"),
+                title: Tr.mark("Dictation"),
+                desc: Tr.mark("A microphone button in the assistant and Super+Ctrl+D. Voxtype turns your speech into text in the input; nothing is typed into other windows and nothing is sent"),
+                keywords: [Tr.mark("ai"), Tr.mark("dictation"), Tr.mark("voice"), Tr.mark("speech"), Tr.mark("voxtype"), Tr.mark("microphone")],
+                type: "bool"
+            },
+            "e4:ai.dictation.command": {
+                route: "panels/assistant",
+                section: Tr.mark("Dictation"),
+                title: Tr.mark("Voxtype command"),
+                desc: Tr.mark("A program name or an absolute path, with no arguments"),
+                keywords: [Tr.mark("dictation"), Tr.mark("voxtype"), Tr.mark("command"), Tr.mark("path")],
+                type: "string",
+                validate: "^(?!-)(?:[A-Za-z0-9._-]+|/[A-Za-z0-9._/-]+)$",
+                requires: {
+                    id: "e4:ai.dictation.enabled",
+                    value: true
+                }
+            },
+            "e4:ai.dictation.timeoutSec": {
+                route: "panels/assistant",
+                section: Tr.mark("Dictation"),
+                title: Tr.mark("Longest recording"),
+                desc: Tr.mark("A recording still open after this is cancelled"),
+                keywords: [Tr.mark("dictation"), Tr.mark("voxtype"), Tr.mark("timeout"), Tr.mark("recording")],
+                type: "int",
+                unit: "s",
+                min: 30,
+                max: 600,
+                step: 10,
+                requires: {
+                    id: "e4:ai.dictation.enabled",
+                    value: true
+                }
+            },
+            "e4:ai.dictation.maxChars": {
+                route: "panels/assistant",
+                section: Tr.mark("Dictation"),
+                title: Tr.mark("Longest transcript (characters)"),
+                keywords: [Tr.mark("dictation"), Tr.mark("voxtype"), Tr.mark("limit"), Tr.mark("characters")],
+                type: "int",
+                min: 500,
+                max: 20000,
+                step: 500,
+                requires: {
+                    id: "e4:ai.dictation.enabled",
+                    value: true
+                }
+            },
+            "e4:ai.dictation.cancelOnClose": {
+                route: "panels/assistant",
+                section: Tr.mark("Dictation"),
+                title: Tr.mark("Cancel when the sidebar closes"),
+                desc: Tr.mark("No microphone left open out of sight"),
+                keywords: [Tr.mark("dictation"), Tr.mark("voxtype"), Tr.mark("cancel"), Tr.mark("sidebar"), Tr.mark("microphone")],
+                type: "bool",
+                requires: {
+                    id: "e4:ai.dictation.enabled",
+                    value: true
+                }
+            },
+            "e4:ai.dictation.holdToTalk": {
+                route: "panels/assistant",
+                section: Tr.mark("Dictation"),
+                title: Tr.mark("Hold to talk"),
+                desc: Tr.mark("Super+Ctrl+D records while held, instead of starting and stopping with each press"),
+                keywords: [Tr.mark("dictation"), Tr.mark("voxtype"), Tr.mark("hold"), Tr.mark("push to talk"), Tr.mark("shortcut")],
+                type: "bool",
+                requires: {
+                    id: "e4:ai.dictation.enabled",
+                    value: true
+                }
             },
             "e4:sidebar.translator.enable": {
                 route: "panels/assistant",

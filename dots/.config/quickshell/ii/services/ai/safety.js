@@ -147,6 +147,7 @@ const WHY = {
     option: "uses an option that is not known to be read-only",
     notListed: "not on the list of read-only commands",
     gitRuns: "git can run programs named in a repository's settings",
+    input: "drives the keyboard or mouse",
 };
 
 function tierReasons() {
@@ -778,6 +779,9 @@ const SYSTEM_TOOLS = ["umount", "modprobe", "rmmod", "insmod", "swapon", "swapof
                       "groupadd", "groupdel", "passwd", "chsh", "chpasswd", "ufw", "iptables", "nft", "localectl",
                       "grub-install", "grub-mkconfig", "bootctl", "efibootmgr", "pacman-key", "makepkg", "dkms",
                       "crontab", "systemd-run", "udevadm", "rfkill", "setcap"];
+// Programs that type, click or move the pointer in the running session (ydotoold has uinput access on this desktop,
+// so any of them can drive the user's own keyboard and mouse)
+const INPUT_TOOLS = ["ydotool", "wtype", "dotool", "dotoolc", "wlrctl", "xdotool"];
 
 const SYSTEMCTL_POWER = ["poweroff", "reboot", "suspend", "hibernate", "halt", "kexec", "hybrid-sleep",
                          "suspend-then-hibernate", "soft-reboot", "emergency", "rescue", "exit", "default", "isolate",
@@ -802,7 +806,8 @@ const BAD_NAMES = ["rm", "dd", "chmod", "chown", "systemctl", "loginctl", "hyprc
                    "killall5", "git", "pacman", "yay", "paru", "pamac", "pikaur", "mount", "sysctl", "timedatectl",
                    "hostnamectl", "hostname", "date", "nmcli", "ip", "bluetoothctl", "flatpak", "pip", "pip3", "pipx",
                    "npm", "pnpm", "yarn", "cargo", "gem", "go", "uv", "qs", "quickshell", "journalctl", "find", "tee"]
-    .concat(ROOT_TOOLS, SHELLS, DISK_TOOLS, SECRET_TOOLS, POWER_TOOLS, SYSTEM_TOOLS, Object.keys(WRAPPERS));
+    .concat(ROOT_TOOLS, SHELLS, DISK_TOOLS, SECRET_TOOLS, POWER_TOOLS, SYSTEM_TOOLS, INPUT_TOOLS,
+            Object.keys(WRAPPERS));
 const BAD_SET = {};
 for (const bad of BAD_NAMES) BAD_SET["=" + bad] = true;
 function canBeBad(name) {
@@ -1067,6 +1072,7 @@ function wordsTier(ws, scan, depth) {
     else if (name === "pacman" || name === "yay" || name === "paru" || name === "pamac" || name === "pikaur") r = pacmanTier(name, args);
     else if (name === "mount") r = args.length === 0 || args.every(a => a === "-l") ? result("read") : result("system", WHY.system);
     else if (SYSTEM_TOOLS.indexOf(name) >= 0) r = result("system", WHY.system);
+    else if (INPUT_TOOLS.indexOf(name) >= 0) r = result("system", WHY.input);
     else if (name === "sysctl") {
         if (/[wp]/.test(p.short) || hasLong(p, ["--write", "--load", "--system"]) || args.some(a => a.indexOf("=") >= 0)) r = result("system", WHY.system);
         else r = parseOpts(args, grammar("aAeNnX", "", "all names values")).ok ? result("read") : result("write", WHY.option);

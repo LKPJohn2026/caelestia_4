@@ -92,7 +92,8 @@ Rectangle {
         "reads through a folder that holds keys, saved passwords or private files": Translation.tr("reads through a folder that holds keys, saved passwords or private files"),
         "uses an option that is not known to be read-only": Translation.tr("uses an option that is not known to be read-only"),
         "not on the list of read-only commands": Translation.tr("not on the list of read-only commands"),
-        "git can run programs named in a repository's settings": Translation.tr("git can run programs named in a repository's settings")
+        "git can run programs named in a repository's settings": Translation.tr("git can run programs named in a repository's settings"),
+        "drives the keyboard or mouse": Translation.tr("drives the keyboard or mouse")
     })
 
     function currentValue(key) {

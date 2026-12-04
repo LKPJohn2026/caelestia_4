@@ -1,0 +1,52 @@
+#!/usr/bin/env python3
+"""Stub notify-send for the crash-watch test: logs its argv and its end to $CW_DIR/notify.log (JSON lines), prints a
+notification id as -p does, then prints each line of $CW_DIR/act-<id> when that file appears (the test's "click"),
+until a line "exit" ends it. TERM is logged too. Never talks to a notification server. Ends by itself after 120 s."""
+import json
+import os
+import signal
+import sys
+import time
+
+d = os.environ["CW_DIR"]
+
+
+def log(rec):
+    with open(os.path.join(d, "notify.log"), "a", encoding="utf-8") as f:
+        f.write(json.dumps(rec) + "\n")
+
+
+n = 1
+while True:
+    try:
+        fd = os.open(os.path.join(d, f"id-{n}"), os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600)
+        os.write(fd, str(os.getpid()).encode())
+        os.close(fd)
+        break
+    except FileExistsError:
+        n += 1
+nid = 1000 + n
+log({"ev": "start", "id": nid, "argv": sys.argv[1:]})
+
+
+def term(*_):
+    log({"ev": "end", "id": nid, "how": "term"})
+    sys.exit(0)
+
+
+signal.signal(signal.SIGTERM, term)
+print(nid, flush=True)
+act = os.path.join(d, f"act-{nid}")
+end = time.monotonic() + 120
+while time.monotonic() < end:
+    if os.path.exists(act):
+        with open(act, encoding="utf-8") as f:
+            lines = f.read().splitlines()
+        os.remove(act)
+        for line in lines:
+            if line == "exit":
+                log({"ev": "end", "id": nid, "how": "exit"})
+                sys.exit(0)
+            print(line, flush=True)
+    time.sleep(0.05)
+log({"ev": "end", "id": nid, "how": "timeout"})

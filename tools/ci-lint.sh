@@ -15,8 +15,12 @@
 #   8. a warning (not a failure) when core.hooksPath points into a working tree (tools/git-hooks/install.sh fixes it)
 #   9. every offline test in tools/tests/<name>/ (run.sh or run.py; throwaway repos, fake HOMEs and stub commands,
 #      never the real system). Only listed: a folder with a QML or QMLRUN file, which needs this fork's Quickshell and
-#      is run by tools/ci-qml.sh (.github/workflows/qml.yml), and one with a MANUAL file, which needs a desktop
-# Needs: bash, git, luac5.4 (or luac), jq, python3, shellcheck; the tests also node, visudo (sudo) and PyGObject.
+#      is run by tools/ci-qml.sh (.github/workflows/qml.yml), and one with a MANUAL file, which needs a desktop. A
+#      new folder is picked up by its run file alone; one with none is a helper (tools/tests/voxtype-stub, acp-stub).
+#      Phase 3's: acp, handoff, crash-report, agent-panic, nexus-redaction (with the shared vectors), settings-cli,
+#      assistant-options, agent-binds here; dictation-loop, notif-ask, crash-watch, agent-binds-loop and acp-loop in
+#      ci-qml.sh (tools/tests/ai-safety/checks.js pins that each stays wired)
+# Needs: bash, git, luac5.4 (or luac), jq, python3, shellcheck; the tests also node, lua, visudo (sudo) and PyGObject.
 # Locally a missing tool is skipped with a note; in CI (CI=true) it fails.
 set -uo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.." || exit 2

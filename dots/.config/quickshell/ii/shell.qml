@@ -38,6 +38,7 @@ ShellRoot {
         Wallpapers.load()
         Updates.load()
         WorkspacePresets.load()
+        CrashWatch.load() // caelestia4: the crash hand-off's watch (ai.handoff.crashes)
     }
 
 

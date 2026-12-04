@@ -1,0 +1,3 @@
+Needs this fork's Quickshell (qs) and python3; runs offscreen with a made-up home and the stub voxtype
+(tools/tests/voxtype-stub), no desktop and no real Voxtype. tools/ci-qml.sh runs it (run.sh, passing on its SMOKE OK
+line): tools/tests/dictation-loop/run.sh

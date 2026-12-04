@@ -1,0 +1,3 @@
+Needs this fork's Quickshell (qs); runs KeybindBridge.qml offscreen with a made-up home and stub services (no
+desktop, no agent, no Voxtype, no Hyprland). tools/ci-qml.sh runs it (run.sh, passing on its SMOKE OK line):
+tools/tests/agent-binds-loop/run.sh

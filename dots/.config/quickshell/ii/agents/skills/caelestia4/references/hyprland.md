@@ -83,6 +83,20 @@ shortcuts in `custom/keybinds.lua`. Check `list` first so the keys are free.
 
 Some shortcuts to know: Super+I opens Nexus, Ctrl+Super+R restarts the shell, Super+L locks.
 
+The assistant's shortcuts, in the defaults:
+
+| Keys | Does |
+|---|---|
+| Super+Ctrl+A | opens the assistant on the coding agent |
+| Super+Ctrl+Shift+A | continues the agent's session in a terminal |
+| Super+Ctrl+D | starts or stops dictation into the assistant (Voxtype) |
+| Super+Shift+Esc | the panic key: stops the agent and its computer-use tools, also on the lock screen and in every submap |
+
+The panic key is two binds on one key: a `global` for the shell and an `exec` of `agent-panic.py`, which works when
+the shell hangs. Never unbind, rebind or cover Super+Shift+Esc, not in `custom/keybinds.lua` either, and never trigger
+these binds or their globals yourself (no `hyprctl dispatch global quickshell:...`). Their keys are the user's to change
+in Nexus, which moves both panic binds together.
+
 ## Monitors
 
 Never write a monitor's name, description, mode or scale into any file. The layout is saved by Nexus > Display into

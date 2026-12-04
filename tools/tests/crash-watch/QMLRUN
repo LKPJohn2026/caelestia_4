@@ -1,0 +1,3 @@
+Needs this fork's Quickshell (qs) and python3; runs offscreen with a made-up home, stub notify-send, coredumpctl,
+systemctl, journalctl and hyprctl on PATH, no desktop and no notification server. tools/ci-qml.sh runs it (run.sh,
+passing on its SMOKE OK line): tools/tests/crash-watch/run.sh

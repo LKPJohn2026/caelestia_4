@@ -190,6 +190,13 @@ Status legend:
 | Screen translator | ✅ E→C | |
 | Session screen | 🔁 Equivalent | Caelestia session + end-4 extras |
 | Left sidebar: AI chat (Gemini Interactions API, OpenAI-compatible, Mistral, Ollama/LM Studio), tools, attachments, LaTeX, think blocks | ✅ E→C | Assistant drawer, detachable |
+| Assistant: a coding agent instead of a model (Claude Code over ACP) | ✅ added 2026-12 | not in either upstream; permission box with the agent's own options, no mode that never asks, sessions kept and loaded again (docs/agents.md, "The agent backend") |
+| Assistant: usage meter | ✅ added 2026-12 | the session's context, Claude's 5-hour and 7-day limits with their reset times, and the cost as an API-price equivalent, beside the agent's name |
+| Assistant: key binds | ✅ added 2026-12 | Super+Ctrl+A the agent, Super+Ctrl+Shift+A continue in a terminal, Super+Ctrl+D dictation, Super+Shift+Esc the panic key; in the defaults, remapped in Nexus; IPC target `assistant` (`agent`, `panic`) |
+| Assistant: continue a session in a terminal | ✅ added 2026-12 | `/terminal`: the sidebar's agent stops first, then `claude --resume` in the work folder; refused while another process holds the session |
+| Assistant: hand-offs from notifications, crashes and the clipboard | ✅ added 2026-12 | "Ask the agent" on notifications (not for password managers), a crash watch (on, the shell's own crashes, redacted report), `/clipboard`; pre-filled and fenced, never sent by the shell, the session marked as content from outside |
+| Assistant: dictation | ✅ added 2026-12 | through Voxtype (optional, `voxtype-bin`, off by default): the text lands in the input by Voxtype's file output, no typing into windows; mic icon in the bar |
+| Assistant: computer use | ✅ added 2026-12 | only MCP servers you add; each action asked (no "always"), refused when locked or after content from outside, a breach tripwire, an indicator in the chat and the bar, and a panic key that stops the agent, those servers and ydotool |
 | Left sidebar: translator, Anime (8 image boards) | ✅ E→C | |
 | Right sidebar: quick toggles, sliders, notifications, calendar, todo, timer, Wi-Fi/Bluetooth/volume/night-light dialogs | ✅ E→C | utilities drawer + dashboard + sidebar; dialogs open the Nexus pages |
 | Wallpaper selector (Ctrl+Super+T) | ✅ E→C | + videos listed |

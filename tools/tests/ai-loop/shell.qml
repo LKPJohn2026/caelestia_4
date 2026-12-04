@@ -154,6 +154,36 @@ ShellRoot {
             Ai.sendUserMessage("S10 loaded");
         } },
         { name: "S10 done", wait: () => idleWith("plain reply"), run: () => check(Ai.turnTainted, "S10: still tainted in the next turn") },
+        // S21: a hand-off's text sent (AiChat passes its reason: Ai.sendUserMessage(text, reason)): the turn is
+        // tainted before its first request, the message keeps the reason, the next turn is tainted too, and a saved
+        // chat keeps it
+        { name: "S21 send", run: () => {
+            Ai.clearMessages();
+            Ai.sendUserMessage("S6 uname", "notification");
+            check(Ai.turnTainted && Ai.turn.taintReasons.join() === "notification",
+                "S21: tainted 'notification' at once: " + Ai.turn.taintReasons.join());
+            check(all()[0].handoffTaint === "notification", "S21: the message keeps its reason");
+        } },
+        { name: "S21 asks", wait: () => !Ai.busy && pending() !== undefined, run: () => {
+            check(outputs().length === 0, "S21: the allowed command asks in that turn");
+            Ai.rejectCommand(pending());
+            Ai.sendUserMessage("S6 uname");
+        } },
+        { name: "S21 next", wait: () => !Ai.busy && pending() !== undefined, run: () => {
+            check(Ai.turn.taintReasons.includes("notification"), "S21: the next turn is still tainted 'notification': "
+                + Ai.turn.taintReasons.join());
+            Ai.rejectCommand(pending());
+            Ai.saveChat("handofftest");
+            root.saved.t = Date.now();
+        } },
+        { name: "S21 load", wait: () => Date.now() - root.saved.t > 700, run: () => {
+            Ai.clearMessages();
+            Ai.loadChat("handofftest");
+            check(all()[0].handoffTaint === "notification" && all()[2].handoffTaint === "",
+                "S21: saved and loaded with its reason, and only on that message");
+            Ai.clearMessages();
+        } },
+
 
         { name: "S6 deny", run: () => { Ai.clearMessages(); Ai.sendUserMessage("S6 rm"); } },
         { name: "S6 denied", wait: () => !Ai.busy && outputs().length === 1, run: () => {

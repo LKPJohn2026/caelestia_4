@@ -23,6 +23,33 @@ Singleton {
                     { "name": "Missing", "command": "/nonexistent/agent", "cwd": "", "install": "INSTALL-TEXT" }]
                 property bool shellTools: true
                 property int maxLineKiB: 256
+                // Phase 3 (the real ones are in Config.qml's ai.acp block)
+                property bool computerUse: false
+                property var handsServers: []
+                property bool panicStopsYdotool: true
+                property bool barIndicator: true
+                property bool terminalHandoff: true
+                property QtObject usage: QtObject {
+                    property bool showLimits: true
+                    property bool showCost: true
+                }
+            }
+            // Phase 3 (the real ones are in Config.qml's ai block)
+            property QtObject handoff: QtObject {
+                property bool notifications: true
+                property var blockApps: ["KeePassXC", "Bitwarden", "1Password", "Proton Pass", "KDE Connect"]
+                property bool crashes: false // on in Config.qml; off here, these tests run no crash watch
+                property string crashScope: "shell"
+                property int crashPollMin: 10
+                property int maxChars: 6000
+            }
+            property QtObject dictation: QtObject {
+                property bool enabled: false
+                property string command: "voxtype"
+                property int timeoutSec: 120
+                property int maxChars: 4000
+                property bool cancelOnClose: true
+                property bool holdToTalk: false
             }
         }
     }

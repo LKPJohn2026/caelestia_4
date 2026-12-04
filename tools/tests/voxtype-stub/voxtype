@@ -1,0 +1,185 @@
+#!/usr/bin/env python3
+"""caelestia4: a fake Voxtype CLI for the dictation tests (tools/tests/dictation-loop). Never the real one.
+
+Everything happens in $VOXSTUB_DIR. Each setting is read from the file $VOXSTUB_DIR/<NAME> when it exists (so a test
+can change it while the shell runs), else from the environment:
+  VOXSTUB_NOWAIT=1    `record stop --help` has no --wait (an old Voxtype)
+  VOXSTUB_DOWN=1      no daemon, as Voxtype 1.3.2 reports it: `status` prints class "stopped" and exits 0 (with
+                      --follow too, which then goes on and prints the last line again once it is cleared);
+                      `record start` fails
+  VOXSTUB_ONESHOT     the class `status` without --follow prints instead (a follow that lags behind the daemon)
+  VOXSTUB_RESULT      what `record stop` leaves: ok (T, then T.done), empty, error (T.done only), none (nothing),
+                      garbage (a T.done that is not JSON), huge (a valid T.done over 4 KiB, and T)
+  VOXSTUB_DELAY_MS    how long after `record stop` that is written (by a detached child, so it can land late)
+  VOXSTUB_TEXT        the transcript `ok` writes (read as is, control characters included)
+Files: argv.log (one JSON list of the arguments per call), status (the `{"class": ...}` lines `status` prints; `status
+--follow` prints the last one, then each new one), current (the --file of the open recording), follow.pid,
+output_mode_override (written by a `record start` to a busy daemon: Voxtype 1.3.2 exits 0 then, the start is ignored,
+and the override is left for the user's own recording to pick up).
+"""
+import json
+import os
+import sys
+import time
+
+D = os.environ.get("VOXSTUB_DIR", "")
+ERROR_MESSAGE = "VOXSTUB-ERROR-MESSAGE: the microphone said something private"
+
+
+def setting(name, default=""):
+    try:
+        with open(os.path.join(D, name), encoding="utf-8") as f:
+            value = f.read()
+    except FileNotFoundError:
+        value = os.environ.get(name, default)
+    return value if name == "VOXSTUB_TEXT" else value.strip()
+
+
+def write_atomic(path, text):
+    tmp = path + ".stubtmp"
+    with open(tmp, "w", encoding="utf-8") as f:
+        f.write(text)
+    os.replace(tmp, path)
+
+
+def append_status(cls):
+    with open(os.path.join(D, "status"), "a", encoding="utf-8") as f:
+        f.write(json.dumps({"text": "", "alt": cls, "class": cls, "tooltip": cls}) + "\n")
+
+
+def current(value=None):
+    p = os.path.join(D, "current")
+    if value is None:
+        try:
+            with open(p, encoding="utf-8") as f:
+                return f.read()
+        except FileNotFoundError:
+            return ""
+    write_atomic(p, value)
+    return value
+
+
+def status_lines():
+    try:
+        with open(os.path.join(D, "status"), encoding="utf-8") as f:
+            return f.read().splitlines()
+    except FileNotFoundError:
+        return []
+
+
+def status_line(cls):
+    return json.dumps({"text": "", "alt": cls, "class": cls, "tooltip": cls})
+
+
+def last_status():
+    lines = status_lines()
+    return lines[-1] if lines else status_line("idle")
+
+
+def status(follow):
+    down = setting("VOXSTUB_DOWN") == "1"
+    oneshot = setting("VOXSTUB_ONESHOT")
+    if down:
+        print(status_line("stopped"), flush=True)
+    elif oneshot and not follow:
+        print(status_line(oneshot), flush=True)
+    else:
+        print(last_status(), flush=True)
+    if not follow:
+        return 0
+    write_atomic(os.path.join(D, "follow.pid"), str(os.getpid()))
+    seen = len(status_lines())
+    while True:
+        time.sleep(0.05)
+        now_down = setting("VOXSTUB_DOWN") == "1"
+        if now_down != down:
+            down = now_down
+            print(status_line("stopped") if down else last_status(), flush=True)
+        lines = status_lines()
+        if not down:
+            for line in lines[seen:]:
+                print(line, flush=True)
+        seen = max(seen, len(lines))
+
+
+def finish_later(path, result, delay_ms, text):
+    """Writes the result from a detached child after the delay, as the daemon would"""
+    if os.fork() != 0:
+        return
+    os.setsid()
+    null = os.open(os.devnull, os.O_RDWR)
+    for fd in (0, 1, 2):
+        os.dup2(null, fd)
+    time.sleep(delay_ms / 1000)
+    done = path + ".done"
+    if result == "ok":
+        write_atomic(path, text)
+        write_atomic(done, json.dumps({"status": "ok", "chars": len(text)}))
+    elif result == "empty":
+        write_atomic(done, json.dumps({"status": "empty", "chars": 0}))
+    elif result == "error":
+        write_atomic(done, json.dumps({"status": "error", "chars": 0, "message": ERROR_MESSAGE}))
+    elif result == "garbage":
+        write_atomic(done, '{"status": "ok", "chars"')
+    elif result == "huge":
+        write_atomic(path, "HUGE-TRANSCRIPT")
+        write_atomic(done, json.dumps({"status": "ok", "chars": 15, "pad": "x" * 5000}))
+    append_status("idle")
+    os._exit(0)
+
+
+HELP = """Stop recording and transcribe
+
+Usage: voxtype record stop [OPTIONS]
+
+Options:
+{wait}      --json         Print the outcome as JSON
+  -h, --help             Print help
+"""
+
+
+def main(argv):
+    if not D:
+        print("voxtype stub: VOXSTUB_DIR is not set", file=sys.stderr)
+        return 2
+    with open(os.path.join(D, "argv.log"), "a", encoding="utf-8") as f:
+        f.write(json.dumps(argv) + "\n")
+    if argv[:2] == ["record", "stop"] and "--help" in argv:
+        wait = "" if setting("VOXSTUB_NOWAIT") == "1" else "      --wait         Wait for the transcript\n"
+        print(HELP.format(wait=wait), end="")
+        return 0
+    if argv[:1] == ["status"]:
+        return status("--follow" in argv)
+    if argv[:2] == ["record", "start"]:
+        if setting("VOXSTUB_DOWN") == "1":
+            return 1
+        files = [a[len("--file="):] for a in argv if a.startswith("--file=")]
+        try:
+            busy = json.loads(last_status()).get("class") in ("recording", "streaming", "transcribing")
+        except ValueError:
+            busy = False
+        if busy and not current():
+            write_atomic(os.path.join(D, "output_mode_override"), "file:" + (files[0] if files else ""))
+            return 0
+        current(files[0] if files else "")
+        append_status("recording")
+        return 0
+    if argv == ["record", "stop"]:
+        path = current()
+        if not path:
+            return 1
+        current("")
+        append_status("transcribing")
+        finish_later(path, setting("VOXSTUB_RESULT", "ok"), int(setting("VOXSTUB_DELAY_MS", "100") or 0),
+                     setting("VOXSTUB_TEXT", "hello"))
+        return 0
+    if argv == ["record", "cancel"]:
+        current("")
+        append_status("idle")
+        return 0
+    print("voxtype stub: unknown arguments", file=sys.stderr)
+    return 2
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

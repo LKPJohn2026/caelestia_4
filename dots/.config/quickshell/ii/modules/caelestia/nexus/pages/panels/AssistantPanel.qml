@@ -6,10 +6,12 @@ import Caelestia.Config
 import Caelestia.I18n
 import qs.modules.caelestia.nexus.common
 import qs.modules.common as E4C // caelestia4: keep (end-4 settings)
+import qs.services as E4 // caelestia4: keep (Dictation: Voxtype's state, for the dictation status line)
 import "../../registry/E4Defaults.js" as E4Defaults
 
 // caelestia4: Panels > Assistant (the drawer that hosts end-4's AI chat, translator and anime tabs): AI policy,
-// tools and safeguards, the translator, the anime tab, then the AI's limits, the prompt, models and image sources in Advanced (work safety is on
+// tools and safeguards, the agent's extras, computer use, hand-offs and dictation, the translator, the anime tab, then
+// the AI's limits, the prompt, models and image sources in Advanced (work safety is on
 // the Launcher page: only its clipboard search reads it). The same
 // keys as end-4's Settings app (Apps & services). The menus come from the registry entries' options (registry/RegPanels.qml)
 PageBase {
@@ -51,6 +53,120 @@ PageBase {
 
         ToggleRow {
             setting: "e4:ai.context.desktop"
+        }
+
+        // caelestia4: Phase 3: the agent's extras (services/acp/AcpClient.qml)
+        SectionHeader {
+            text: Tr.tr("Agent")
+        }
+
+        ToggleRow {
+            setting: "e4:ai.acp.terminalHandoff"
+        }
+
+        ToggleRow {
+            setting: "e4:ai.acp.barIndicator"
+        }
+
+        ToggleRow {
+            setting: "e4:ai.acp.usage.showLimits"
+        }
+
+        ToggleRow {
+            setting: "e4:ai.acp.usage.showCost"
+        }
+
+        // caelestia4: computer-use MCP servers the user added to the agent: asked for each call, denied when off, and
+        // stopped by the panic key (scripts/caelestia4/agent-panic.py)
+        SectionHeader {
+            text: Tr.tr("Computer use")
+        }
+
+        InfoRow {
+            icon: "pan_tool"
+            label: Tr.tr("Only servers you add to your agent. Each action asks you; the panic key Super+Shift+Esc stops them")
+        }
+
+        ToggleRow {
+            setting: "e4:ai.acp.computerUse"
+        }
+
+        KeyValueListRow {
+            setting: "e4:ai.acp.handsServers"
+        }
+
+        ToggleRow {
+            setting: "e4:ai.acp.panicStopsYdotool"
+        }
+
+        // caelestia4: notifications, crash logs and the clipboard into the input, fenced and never sent
+        // (services/ai/handoff.js, services/CrashWatch.qml)
+        SectionHeader {
+            text: Tr.tr("Hand-offs")
+        }
+
+        ToggleRow {
+            setting: "e4:ai.handoff.notifications"
+        }
+
+        KeyValueListRow {
+            setting: "e4:ai.handoff.blockApps"
+        }
+
+        ToggleRow {
+            setting: "e4:ai.handoff.crashes"
+        }
+
+        SelectRow {
+            setting: "e4:ai.handoff.crashScope"
+        }
+
+        StepperRow {
+            setting: "e4:ai.handoff.crashPollMin"
+        }
+
+        StepperRow {
+            setting: "e4:ai.handoff.maxChars"
+        }
+
+        // caelestia4: Voxtype (services/Dictation.qml). The shell never installs, sets up or configures it
+        SectionHeader {
+            text: Tr.tr("Dictation")
+        }
+
+        ToggleRow {
+            setting: "e4:ai.dictation.enabled"
+        }
+
+        InfoRow {
+            visible: dictationStatus.shown
+            icon: dictationStatus.icon
+            label: dictationStatus.text
+        }
+
+        InfoRow {
+            icon: "info"
+            label: Tr.tr("Install voxtype-bin (AUR), run voxtype setup --download once, then systemctl --user enable --now voxtype. Optional: voxtype config set osd.enabled false and tray.enabled false")
+        }
+
+        TextFieldRow {
+            setting: "e4:ai.dictation.command"
+        }
+
+        StepperRow {
+            setting: "e4:ai.dictation.timeoutSec"
+        }
+
+        StepperRow {
+            setting: "e4:ai.dictation.maxChars"
+        }
+
+        ToggleRow {
+            setting: "e4:ai.dictation.cancelOnClose"
+        }
+
+        ToggleRow {
+            setting: "e4:ai.dictation.holdToTalk"
         }
 
         // caelestia4: the Translator tab (assistant/Translator.qml)
@@ -207,6 +323,25 @@ PageBase {
 
                 target: zerochanRow.link.s
             }
+        }
+
+        // Not an item: the dictation status line, from Dictation.why (shown while dictation is on)
+        QtObject {
+            id: dictationStatus
+
+            readonly property string why: E4.Dictation.why
+            readonly property bool shown: E4C.Config.options?.ai?.dictation?.enabled ?? false
+            readonly property string icon: why === "" ? "check_circle" : why === "probing" ? "sync" : "error"
+            // One line per why key (as AiChat's dictationWords)
+            readonly property var words: ({
+                "": Tr.tr("Voxtype is ready"),
+                "probing": Tr.tr("Checking Voxtype…"),
+                "not-installed": Tr.tr("Voxtype is not installed"),
+                "daemon-down": Tr.tr("Voxtype is not running: systemctl --user enable --now voxtype"),
+                "too-old": Tr.tr("This Voxtype is too old: it has no record stop --wait"),
+                "bad-command": Tr.tr("The command is not a program name or an absolute path")
+            })
+            readonly property string text: words[why] ?? ""
         }
 
         AutoLanguage {

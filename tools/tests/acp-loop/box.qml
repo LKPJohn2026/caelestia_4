@@ -6,6 +6,7 @@
 import QtQuick
 import Quickshell
 import qs.services.acp
+import qs.modules.common
 import qs.modules.caelestia.assistant.aiChat
 
 ShellRoot {
@@ -104,8 +105,46 @@ ShellRoot {
         } },
         { name: "setting stop", wait: () => !AcpClient.busy, run: () => {
             root.check(root.buttons(box).length === 0, "Stop: the box has no buttons left");
-            AcpClient.stopAgent();
+            // Phase 3: a computer-use request (the server listed), in a new session without outside text
+            Config.options.ai.acp.handsServers = [{ "name": "handsy", "stop": "", "match": "" }];
+            AcpClient.newSession();
         } },
+        { name: "hands new", wait: () => AcpClient.ready && !AcpClient.busy && AcpClient.taintReasons.length === 0,
+            run: () => AcpClient.sendUserMessage("hands") },
+        { name: "hands", wait: () => root.permMsg() !== undefined, run: () => {
+            root.msg = root.permMsg();
+            const t = root.texts(box);
+            const b = root.buttons(box);
+            console.log("TEXTS5 " + JSON.stringify(t));
+            root.check(t.includes("Drives your mouse or keyboard") && t.includes("Server: handsy (dynamic)"),
+                "computer use: the header line and its server");
+            root.check(!t.some(x => x.includes("may have read your screen")) && !t.some(x => x.startsWith("Refused")),
+                "no screen line before a call has run, no refusal");
+            root.check(b.length === 3 && b[0].enabled && !b[1].enabled && b[1].text.endsWith("always") && b[2].enabled,
+                "only once and no can be clicked: " + b.map(x => x.text + "=" + x.enabled));
+        } },
+        { name: "hands click", wait: () => Date.now() - root.since > 600, run: () => root.buttons(box)[0].clicked() },
+        { name: "hands ran", wait: () => !AcpClient.busy, run: () => AcpClient.sendUserMessage("hands") },
+        { name: "hands 2", wait: () => root.permMsg() !== undefined && root.permMsg() !== root.msg, run: () => {
+            root.msg = root.permMsg();
+            const t = root.texts(box);
+            root.check(t.includes("The agent may have read your screen; check what it will do"),
+                "after a computer-use call ran: the screen line");
+        } },
+        { name: "hands 2 no", wait: () => Date.now() - root.since > 600, run: () => root.buttons(box)[2].clicked() },
+        { name: "hands 2 done", wait: () => !AcpClient.busy, run: () => AcpClient.sendUserMessage("bash-input") },
+        { name: "input command", wait: () => root.permMsg() !== undefined && root.permMsg() !== root.msg
+            && (AcpClient.pendingPermission(root.permMsg())?.hands ?? "") !== "", run: () => {
+            root.msg = root.permMsg();
+            const t = root.texts(box);
+            const b = root.buttons(box);
+            root.check(t.includes("Drives your mouse or keyboard") && !t.some(x => x.startsWith("Server:")),
+                "an input command: the header line, no server");
+            root.check(b.filter(x => x.text.endsWith("always")).every(x => !x.enabled),
+                "its always option is disabled");
+            AcpClient.stopTurn();
+        } },
+        { name: "input command stop", wait: () => !AcpClient.busy, run: () => AcpClient.stopAgent() },
         { name: "stopped", wait: () => !AcpClient.procAlive, run: () => {} },
     ]
 

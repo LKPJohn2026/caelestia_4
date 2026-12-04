@@ -73,6 +73,12 @@ qs -c ii ipc call drawers list
 Do not call the `lock` target, and do not call functions that clear, cancel or record (for example `notifs clear`,
 the `region` target) unless the user asked for exactly that.
 
+The `assistant` target has two functions only: `agent` opens the assistant on the coding agent, and `panic` stops the
+agent, its computer-use tools and the built-in assistant's turn (the panic key, Super+Shift+Esc). Never call
+`assistant panic` unless the user asked for exactly that: if you are that agent, it ends you mid-task. Dictation and
+the terminal hand-off have no IPC call on purpose; do not look for another way to start them. When the user's agent is
+Claude in the sidebar, a `qs` or `quickshell` command asks the user first.
+
 There is no IPC target for settings. Settings go through `settings.py` (see [settings.md](settings.md)).
 
 ## Logs

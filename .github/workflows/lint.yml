@@ -25,7 +25,8 @@ jobs:
           persist-credentials: false
       - name: Tools
         # What ci-lint.sh and its tests (tools/tests/*/run.*) need, and only what the runner image lacks (it usually
-        # has python3, node, jq, shellcheck, visudo and PyGObject, not luac). Ubuntu's mirrors fail now and then (DNS,
+        # has python3, node, jq, shellcheck, visudo and PyGObject, not luac or lua: tools/tests/agent-binds runs
+        # nexus-keybinds.py, which needs lua). Ubuntu's mirrors fail now and then (DNS,
         # a mirror down): apt retries each download, each apt-get is cut off after 3 minutes, and the step is tried 3
         # times a minute apart before the job fails. ci-lint.sh and the tests fail on anything still missing (CI=true)
         run: |
@@ -33,7 +34,8 @@ jobs:
           need=()
           command -v python3 >/dev/null || need+=(python3)
           command -v node >/dev/null || need+=(nodejs)
-          command -v luac5.4 >/dev/null || command -v luac >/dev/null || need+=(lua5.4)
+          { command -v luac5.4 >/dev/null || command -v luac >/dev/null; } &&
+            { command -v lua5.4 >/dev/null || command -v lua >/dev/null; } || need+=(lua5.4)
           command -v jq >/dev/null || need+=(jq)
           command -v shellcheck >/dev/null || need+=(shellcheck)
           PATH="$PATH:/usr/sbin:/sbin" command -v visudo >/dev/null || need+=(sudo)

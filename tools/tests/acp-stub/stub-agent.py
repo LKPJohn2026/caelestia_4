@@ -9,6 +9,9 @@ to $STUB_LOG (one JSON object per line) so a test can check what the client sent
 
 What it does is chosen by the prompt's text (first word, then the rest):
   pong              session_info_update, usage_update, two agent_message_chunks, end_turn
+  usage [U]         the adapter's usage shape: a usage_update with the _claude/rateLimit _meta (five-hour use U,
+                    default 0.81, resetting in 2 h; seven-day 0.28 in 3 days), a chunk, a closing usage_update with
+                    the cost, and a result whose usage has cached tokens
   think             a thought chunk holding a fence and a </think>, then text
   perm              a Bash tool call, then session/request_permission (allow-once, reject); applies the answer
   perm-always       the same with an allow_always option, shaped like the adapter's MCP request
@@ -29,6 +32,14 @@ What it does is chosen by the prompt's text (first word, then the rest):
   withdraw          a permission request, then $/cancel_request for it
   exit-plan         the adapter's ExitPlanMode request (after /mode plan) with its bypass options; a bypass answer
                     puts the running turn in bypassPermissions, as the adapter does
+  plan-clear        an ExitPlanMode request with the clear-context options (exit-plan-clear-auto,
+                    exit-plan-clear-accept-edits), exit-plan-default and reject; the answer sets the mode
+  hands             a tool of the computer-use server "handsy" (mcp__handsy__pointer_click), then its permission
+                    request (allow_once, allow_always, reject_once); allowed: in_progress, then completed
+  hands-noask       the same tool call going pending -> completed with no request (a breach for the client)
+  hands-denied      the same tool call going pending -> failed with no request, as a deny rule fails it
+  bash-input        a Bash call of "ydotool type hi" (the command only in the second update), then its request
+                    offering allow_once, allow_always and reject_once; nothing runs either way
   mode-bypass-mid   the turn moves itself to bypassPermissions (current_mode_update, then config_option_update) and
                     goes on running tools without asking until session/cancel; notes how many it ran
   same-tool         two permission requests for one tool call at once; notes the second's answer
@@ -44,8 +55,10 @@ notes its pid); STUB_STICKY_MODE=1 (set_config_option for the mode is accepted, 
 STUB_NO_CATEGORY=1 (the mode option has no category, and session results carry no modes field); STUB_IGNORE_TERM=1 (the stub itself ignores TERM and HUP, as a hung agent would);
 STUB_CHATTY_MS=N (every N ms, also while no turn runs: auth/status_update, and for each session that has none
 running an available_commands_update and a config_option_update, as a chatty agent might);
-STUB_STDERR_MB=N (writes N MiB to stderr first); STUB_EXIT_EARLY=1 (writes a few stderr lines with an email in them
-and exits 3).
+STUB_NOTE_EXIT=1 (on TERM it takes 0.6 s to end, as an agent finishing its writes, then notes {"_stub": "exit"};
+the end of its input notes it too: a test can order the end against what came after; its input is read in a thread
+then, so what came just before the TERM is still logged); STUB_STDERR_MB=N (writes N MiB to stderr first); STUB_EXIT_EARLY=1 (writes a few stderr
+lines with an email in them and exits 3).
 Standard library only.
 """
 import json
@@ -199,8 +212,10 @@ def find_session(sid):
         with open(path, encoding="utf-8") as f:
             data = json.load(f)
         s = new_session_state(data["cwd"], data["id"])
+        # Tool call ids go on from the stored ones, as the adapter's never repeat in a session
+        tools = sum(1 for u in data["history"] if u.get("sessionUpdate") == "tool_call")
         s.update(mode=data["mode"], model=data["model"], effort=data["effort"], history=data["history"],
-                 prompted=True)
+                 prompted=True, tools=tools)
         sessions[sid] = s
         return s
     return None
@@ -269,6 +284,29 @@ def turn_pong(s, rid):
     text_chunk(sid, "ng", mid)
     update(sid, {"sessionUpdate": "usage_update", "used": 42010, "size": 1000000,
                  "cost": {"amount": 0.0085, "currency": "USD"}})
+    return "end_turn"
+
+
+def turn_usage(s, rid, rest):
+    """The usage meter's data as the adapter 0.114.0 sends it (p2-acp-live.md:94-102, numbers changed; the reset
+    times are made from the clock, as the client keeps only those near now)."""
+    sid = s["id"]
+    try:
+        five = float(rest) if rest else 0.81
+    except ValueError:
+        five = 0.81
+    now = int(time.time())
+    windows = {"five_hour": {"utilization": five, "resetsAt": now + 7200, "status": "allowed"},
+               "seven_day": {"utilization": 0.28, "resetsAt": now + 3 * 86400, "status": "allowed"}}
+    update(sid, {"sessionUpdate": "usage_update", "used": 38249, "size": 1000000, "_meta": {
+        "_claude/rateLimit": {"status": "allowed", "resetsAt": now + 7200, "rateLimitType": "five_hour",
+                              "overageStatus": "rejected", "isUsingOverage": False, "unifiedWindows": windows},
+        "_claude/model": "stub-small"}})
+    text_chunk(sid, "usage", "msg_stub_" + uuid.uuid4().hex[:12])
+    update(sid, {"sessionUpdate": "usage_update", "used": 38249, "size": 1000000,
+                 "cost": {"amount": 0.0312, "currency": "USD"}, "_meta": {"_claude/origin": {"kind": "human"}}})
+    s["result_usage"] = {"inputTokens": 2, "outputTokens": 4, "cachedReadTokens": 40000, "cachedWriteTokens": 2001,
+                         "totalTokens": 42007}
     return "end_turn"
 
 
@@ -505,6 +543,34 @@ def turn_bypass(s, rid):
     return "end_turn"
 
 
+def turn_plan_clear(s, rid):
+    """An ExitPlanMode request offering the adapter's clear-context options (dist/permissions/options/shared.js: the
+    plan is accepted, the context cleared and the session moved to the mode). The answer sets the mode."""
+    sid, tid = s["id"], tool_id(s)
+    raw = {"plan": "1. Edit the file"}
+    update(sid, {"sessionUpdate": "tool_call", "toolCallId": tid, "name": "ExitPlanMode", "rawInput": raw,
+                 "status": "pending", "title": "Ready to code?", "kind": "switch_mode", "content": []})
+    tc = {"toolCallId": tid, "name": "ExitPlanMode", "status": "pending", "rawInput": raw, "title": "Ready to code?",
+          "kind": "switch_mode", "content": []}
+    options = [{"optionId": "exit-plan-clear-auto", "name": "Yes, clear context and use auto mode",
+                "kind": "allow_always"},
+               {"optionId": "exit-plan-clear-accept-edits", "name": "Yes, clear context and auto-accept edits",
+                "kind": "allow_always"},
+               {"optionId": "exit-plan-default", "name": "Yes, manually approve edits", "kind": "allow_once"},
+               {"optionId": "reject", "name": "No, keep planning", "kind": "reject_once"}]
+    outcome = ask(sid, tc, options)
+    log({"_stub": "permission", "toolCallId": tid, "outcome": outcome})
+    chosen = outcome.get("optionId") if outcome.get("outcome") == "selected" else None
+    new_mode = {"exit-plan-clear-auto": "auto", "exit-plan-clear-accept-edits": "acceptEdits",
+                "exit-plan-default": "default"}.get(chosen)
+    if new_mode:
+        s["mode"] = new_mode
+        update(sid, {"sessionUpdate": "current_mode_update", "currentModeId": new_mode})
+        update(sid, {"sessionUpdate": "config_option_update", "configOptions": config_options(s)})
+    text_chunk(sid, f"Plan answer: {chosen}", "msg_stub_" + uuid.uuid4().hex[:12])
+    return "cancelled" if s["cancel"].is_set() else "end_turn"
+
+
 def turn_exit_plan(s, rid):
     """The adapter 0.114.0's ExitPlanMode request (dist/permissions/options/tools.js, the session in bypass before plan
     mode): the bypass options first. A bypass answer moves the running turn to bypassPermissions (effects.js)."""
@@ -530,6 +596,70 @@ def turn_exit_plan(s, rid):
         update(sid, {"sessionUpdate": "current_mode_update", "currentModeId": new_mode})
         update(sid, {"sessionUpdate": "config_option_update", "configOptions": config_options(s)})
     text_chunk(sid, f"Plan answer: {chosen}", "msg_stub_" + uuid.uuid4().hex[:12])
+    return "cancelled" if s["cancel"].is_set() else "end_turn"
+
+
+HANDS_TOOL = "mcp__handsy__pointer_click"
+HANDS_META = {"claudeCode": {"toolName": HANDS_TOOL, "mcpServer": {"name": "handsy", "source": "dynamic"}}}
+
+
+def hands_call(s):
+    """The tool_call of a computer-use server's tool, as the adapter sends an MCP tool (pending, its input given)."""
+    sid, tid = s["id"], tool_id(s)
+    raw = {"x": 10, "y": 20}
+    update(sid, {"sessionUpdate": "tool_call", "toolCallId": tid, "name": HANDS_TOOL, "rawInput": raw,
+                 "status": "pending", "title": "handsy: pointer_click", "kind": "other", "content": [],
+                 "_meta": HANDS_META})
+    return {"toolCallId": tid, "name": HANDS_TOOL, "status": "pending", "rawInput": raw,
+            "title": "handsy: pointer_click", "kind": "other", "content": [], "_meta": HANDS_META}
+
+
+def turn_hands(s, rid, mode):
+    """hands (asked), hands-noask (runs with no request) and hands-denied (fails with no request, a deny rule)."""
+    sid = s["id"]
+    tc = hands_call(s)
+    tid = tc["toolCallId"]
+    if mode == "denied":
+        refused(sid, tid, HANDS_TOOL)
+        text_chunk(sid, "The tool was denied.", "msg_stub_" + uuid.uuid4().hex[:12])
+        return "end_turn"
+    allowed = mode == "noask"
+    if mode == "ask":
+        options = [{"optionId": "allow-once", "name": "Yes", "kind": "allow_once"},
+                   {"optionId": "allow-always", "name": "Yes, and don't ask again for handsy", "kind": "allow_always"},
+                   {"optionId": "reject", "name": "No", "kind": "reject_once"}]
+        outcome = ask(sid, tc, options)
+        log({"_stub": "permission", "toolCallId": tid, "outcome": outcome})
+        allowed = outcome.get("outcome") == "selected" and outcome.get("optionId") in ("allow-once", "allow-always")
+    if not allowed:
+        refused(sid, tid, HANDS_TOOL)
+        return "cancelled" if s["cancel"].is_set() else "end_turn"
+    if mode == "ask":
+        update(sid, {"sessionUpdate": "tool_call_update", "toolCallId": tid, "status": "in_progress",
+                     "_meta": HANDS_META})
+        time.sleep(0.3)
+    update(sid, {"sessionUpdate": "tool_call_update", "toolCallId": tid, "status": "completed",
+                 "rawOutput": "clicked",
+                 "content": [{"type": "content", "content": {"type": "text", "text": "clicked"}}], "_meta": HANDS_META})
+    log({"_stub": "hands-ran", "toolCallId": tid})
+    # A breach stops the agent: the rest of the turn may never come
+    for _ in range(10):
+        if s["cancel"].is_set():
+            return "cancelled"
+        time.sleep(0.1)
+    text_chunk(sid, "Clicked.", "msg_stub_" + uuid.uuid4().hex[:12])
+    return "end_turn"
+
+
+def turn_bash_input(s, rid):
+    sid = s["id"]
+    tc = bash_call(s, "ydotool type hi", "typed.txt")
+    options = [{"optionId": "allow-once", "name": "Yes", "kind": "allow_once"},
+               {"optionId": "allow-always", "name": "Yes, and don't ask again for ydotool", "kind": "allow_always"},
+               {"optionId": "reject", "name": "No", "kind": "reject_once"}]
+    outcome = ask(sid, tc, options)
+    log({"_stub": "permission", "toolCallId": tc["toolCallId"], "outcome": outcome})
+    refused(sid, tc["toolCallId"], "Bash")  # nothing types here, whatever the answer
     return "cancelled" if s["cancel"].is_set() else "end_turn"
 
 
@@ -599,6 +729,8 @@ def run_prompt(s, rid, text):
     try:
         if word == "pong":
             stop = turn_pong(s, rid)
+        elif word == "usage":
+            stop = turn_usage(s, rid, rest)
         elif word == "think":
             stop = turn_think(s, rid)
         elif word == "perm":
@@ -639,6 +771,16 @@ def run_prompt(s, rid, text):
             stop = turn_bypass(s, rid)
         elif word == "exit-plan":
             stop = turn_exit_plan(s, rid)
+        elif word == "plan-clear":
+            stop = turn_plan_clear(s, rid)
+        elif word == "hands":
+            stop = turn_hands(s, rid, "ask")
+        elif word == "hands-noask":
+            stop = turn_hands(s, rid, "noask")
+        elif word == "hands-denied":
+            stop = turn_hands(s, rid, "denied")
+        elif word == "bash-input":
+            stop = turn_bash_input(s, rid)
         elif word == "mode-bypass-mid":
             stop = turn_mode_bypass_mid(s, rid)
         elif word == "same-tool":
@@ -655,7 +797,8 @@ def run_prompt(s, rid, text):
         # Stored before the answer, so a client that ends the stub right after it can load the session
         s["busy"] = False
         save(s)
-        result(rid, {"stopReason": stop, "usage": {"inputTokens": 2, "outputTokens": 4, "totalTokens": 6}})
+        usage = s.pop("result_usage", None) or {"inputTokens": 2, "outputTokens": 4, "totalTokens": 6}
+        result(rid, {"stopReason": stop, "usage": usage})
     finally:
         s["busy"] = False
         save(s)
@@ -778,6 +921,19 @@ def chatter(every_ms):
             update(s["id"], {"sessionUpdate": "config_option_update", "configOptions": config_options(s)}, record=False)
 
 
+def note_exit(signum=None, _frame=None):
+    """{"_stub": "exit"} in the log, then the end (0.6 s after a TERM, under the relay's 1.5 s before KILL): os.write
+    and os._exit only (a TERM can come while log() holds its lock)"""
+    if signum is not None:
+        time.sleep(0.6)
+    path = os.environ.get("STUB_LOG")
+    if path:
+        fd = os.open(path, os.O_WRONLY | os.O_APPEND | os.O_CREAT, 0o600)
+        os.write(fd, (json.dumps({"_stub": "exit", "pid": os.getpid()}) + "\n").encode())
+        os.close(fd)
+    os._exit(0)
+
+
 def main():
     if os.environ.get("STUB_EXIT_EARLY") == "1":
         sys.stderr.write("stub: starting\nstub: signed in as " + FAKE_EMAIL + " (Stub Org)\nstub: cannot go on\n")
@@ -792,6 +948,8 @@ def main():
     if os.environ.get("STUB_IGNORE_TERM") == "1":
         signal.signal(signal.SIGTERM, signal.SIG_IGN)
         signal.signal(signal.SIGHUP, signal.SIG_IGN)
+    elif os.environ.get("STUB_NOTE_EXIT") == "1":
+        signal.signal(signal.SIGTERM, note_exit)
     if os.environ.get("STUB_SPAWN_CHILD") == "1":
         child = subprocess.Popen([sys.executable, "-I", "-c", "import signal, time\n"
                                   "signal.signal(signal.SIGTERM, signal.SIG_IGN)\ntime.sleep(300)"])
@@ -799,6 +957,18 @@ def main():
     chatty = int(os.environ.get("STUB_CHATTY_MS", "0") or 0)
     if chatty > 0:
         threading.Thread(target=chatter, args=(chatty,), daemon=True).start()
+    if os.environ.get("STUB_NOTE_EXIT") == "1":
+        # Read in a thread: the TERM handler's 0.6 s runs in the main thread, and what the client sent just before its
+        # stop (session/cancel, "cancelled" answers) is still read and logged meanwhile
+        reader = threading.Thread(target=read_input, daemon=True)
+        reader.start()
+        while reader.is_alive():
+            reader.join(0.1)
+        note_exit()
+    read_input()
+
+
+def read_input():
     for raw in sys.stdin:
         line = raw.rstrip("\r\n")
         if not line.strip():

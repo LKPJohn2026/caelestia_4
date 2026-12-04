@@ -9,6 +9,8 @@
 //   Super+V / Super+.  overviewClipboardToggle / overviewEmojiToggle -> launcher pre-filled with ";" / ":"
 //   Super+A/B/O      sidebarLeftToggle(+Open/Close/ToggleDetach) -> Assistant drawer (end-4 AI / translator)
 //   Super+J          barToggle -> hide/show the bar (ScreenState.barHidden)
+//   Super+Ctrl+A / Super+Ctrl+Shift+A / Super+Ctrl+D / Super+Shift+Esc  assistantAgent / assistantTerminal /
+//                    assistantDictate / agentPanic -> the agent, its terminal hand-off, dictation, the panic key
 // Alt+Tab (workspaces) is overview/Overview.qml, Super+Tab (windows) windowSwitcher/WindowSwitcher.qml. Cheatsheet, region tools, left sidebar, lock… are the
 // end-4 modules the family loads as-is.
 import QtQuick
@@ -17,6 +19,8 @@ import Quickshell.Io
 import Quickshell.Hyprland
 import qs // caelestia4: keep
 import qs.modules.common as E4C // caelestia4: keep
+import qs.services as E4S // caelestia4: keep (Ai, Dictation, AssistantHandoff, Translation)
+import qs.services.acp as E4Acp // caelestia4: keep (AcpClient)
 import qs.modules.caelestia.adapters
 
 Scope {
@@ -243,6 +247,141 @@ Scope {
 
         target: ShellState.forActive()
         ignoreUnknownSignals: true
+    }
+
+    // ---- The agent (Phase 3) ----
+    // caelestia4: Super+Ctrl+A opens the assistant on the agent backend, and keeps it there (ai.backend, as /backend
+    // acp does; AiChat starts the agent when its backend becomes acp). The input gets the focus
+    function openAgent(): void {
+        if (E4C.Config.options.ai.backend !== "acp")
+            E4C.Config.options.ai.backend = "acp";
+        root.assistant(true);
+        focusTimer.tries = 0;
+        focusTimer.restart();
+    }
+
+    // The input exists once the drawer has opened (AiChat's messageInputField, objectName "assistantChatInput"). A
+    // drawer that was closed focuses it on its own (Wrapper.qml), so a miss only matters when it was open already
+    Timer {
+        id: focusTimer
+
+        property int tries
+
+        interval: 25
+        repeat: true
+        onTriggered: {
+            const field = ShellState.componentsForActive()?.find("assistantChatInput");
+            if (field) {
+                field.forceActiveFocus();
+                stop();
+            } else if (++tries > 40) {
+                stop();
+            }
+        }
+    }
+
+    // A line in the assistant's chat, on the backend it shows
+    function chatLine(text: string): void {
+        const chat = E4C.Config.options.ai.backend === "acp" ? E4Acp.AcpClient : E4S.Ai;
+        chat.addMessage(text, chat.interfaceRole);
+    }
+
+    // Super+Ctrl+Shift+A: the agent's session goes on in a terminal (AcpClient.handOffToTerminal). Every refusal, and
+    // the confirm step for a chat holding outside text, is a line in the chat: the sidebar opens so it is seen. The
+    // bind never confirms that step (true): /terminal in the chat does
+    function terminalHandoff(): void {
+        if (!E4Acp.AcpClient.handOffToTerminal(true))
+            root.assistant(true);
+    }
+
+    // Super+Ctrl+D: dictation into the assistant's input (services/Dictation.qml; the sidebar puts the text in the
+    // input, never sends it). Off in Nexus: nothing runs, and the sidebar says so. Toggle on each press, or with
+    // ai.dictation.holdToTalk: start on the press, stop on the release
+    function dictatePressed(): void {
+        root.assistant(true);
+        if (!E4S.Dictation.enabled) {
+            root.chatLine(E4S.Translation.tr("Dictation is off: Nexus › Assistant"));
+            return;
+        }
+        if (E4C.Config.options.ai.dictation?.holdToTalk ?? false)
+            E4S.Dictation.start();
+        else
+            E4S.Dictation.toggle();
+    }
+
+    function dictateReleased(): void {
+        if (E4S.Dictation.enabled && (E4C.Config.options.ai.dictation?.holdToTalk ?? false))
+            E4S.Dictation.stop();
+    }
+
+    // The four shortcuts above, by name (tools/tests/agent-binds-loop fires them as Hyprland does)
+    readonly property var agentShortcuts: ({
+            "assistantAgent": agentShortcut,
+            "assistantTerminal": terminalShortcut,
+            "assistantDictate": dictateShortcut,
+            "agentPanic": panicShortcut
+        })
+
+    // Super+Shift+Esc: works with the sidebar closed. false: the bind's exec twin runs agent-panic.py itself (two runs
+    // would race and send two notifications)
+    function panicKey(): void {
+        E4Acp.AcpClient.panic(false);
+    }
+
+    GlobalShortcut {
+        id: agentShortcut
+
+        name: "assistantAgent"
+        description: "Opens the assistant on the agent"
+        onPressed: root.openAgent()
+    }
+
+    GlobalShortcut {
+        id: terminalShortcut
+
+        name: "assistantTerminal"
+        description: "Continues the agent's session in a terminal"
+        onPressed: root.terminalHandoff()
+    }
+
+    GlobalShortcut {
+        id: dictateShortcut
+
+        name: "assistantDictate"
+        description: "Dictates into the assistant"
+        onPressed: root.dictatePressed()
+        onReleased: root.dictateReleased()
+    }
+
+    GlobalShortcut {
+        id: panicShortcut
+
+        name: "agentPanic"
+        description: "Stops the agent and its computer-use tools"
+        onPressed: root.panicKey()
+    }
+
+    // A hand-off staged by a notification, a crash or /clipboard opens the sidebar, where it is pre-filled
+    Connections {
+        function onOpenRequested(): void {
+            root.assistant(true);
+        }
+
+        target: E4S.AssistantHandoff
+    }
+
+    // `qs ipc call assistant agent|panic`. Only these two: any process of the user can call IPC, the agent's own Bash
+    // included, so nothing here turns on the microphone or moves a session out of the sidebar's rules (no dictate or
+    // terminal). panic() also runs agent-panic.py: no exec twin comes with an IPC call
+    IpcHandler {
+        target: "assistant"
+
+        function agent(): void {
+            root.openAgent();
+        }
+        function panic(): void {
+            E4Acp.AcpClient.panic(true);
+        }
     }
 
     // ---------------------------------------------------------------- end-4 aliases (manual use / scripts)

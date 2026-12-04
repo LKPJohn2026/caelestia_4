@@ -19,7 +19,10 @@ const names = ["parseLine", "newConn", "request", "notify", "respond", "respondE
     "applyConfigOptions", "selectOptions", "optionRequest", "addTaint", "taintFromTool", "indexAdd", "indexFind",
     "indexForget", "BYPASS_RE", "MESSAGE_CHAR_CAP", "INPUT_TEXT_CAP", "DROPPED_METHOD", "SHELL_SET_TOOL",
     "releaseAnswer", "holdsTool", "guardAnswered", "confirmed", "otherOptions", "SESSION_CHAR_CAP", "MESSAGES_MAX",
-    "TOOL_FIELD_CAP", "MODE_FIX_MAX", "utf8Bytes", "promptLineBytes", "jsonEscapedBytes"];
+    "TOOL_FIELD_CAP", "MODE_FIX_MAX", "utf8Bytes", "promptLineBytes", "jsonEscapedBytes",
+    // Phase 3
+    "sessionMetaOptions", "handsServerList", "setHandsConfig", "handsKind", "commandPrograms", "handsRefusal",
+    "HANDS_BASH_ASK", "TAINT_REASONS", "handsCheck"];
 const A = new Function(text.replace(/^\.pragma library\s*/, "") + `\nreturn { ${names.join(", ")} };`)();
 const safetySrc = fs.readFileSync(path.join(II, "services/ai/safety.js"), "utf8").replace(/^\.pragma library\s*/, "");
 const Safety = new Function(safetySrc + "\nreturn { ruleDecision };")();
@@ -53,7 +56,7 @@ function drive(conn, s, rows, hooks) {
         const p = A.parseLine(JSON.stringify(row.msg) + "\r", conn);
         if (p.kind === "notification") {
             out.notifications += 1;
-            const r = A.onNotification(s, p.msg);
+            const r = A.onNotification(s, p.msg, hooks && hooks.now);
             out.effects.push(...r.effects);
             if (r.line) out.sent.push(r.line);
             for (const e of r.effects) if (e.op === "guard") out.sent.push(A.request(conn, e.request.method, e.request.params).line);
@@ -291,13 +294,19 @@ function newClaudeSession() {
     assert.strictEqual(A.isBusy(s), true);
     assert.deepStrictEqual(A.canPrompt(s), { ok: false, why: "busy" }, "one message at a time");
     let end = null;
-    const o2 = drive(conn, s, rowsP, { response: r => { end = A.phaseOnPromptResult(s, r); } });
+    const nowP = Date.UTC(2026, 11, 3, 18, 38, 10);
+    const o2 = drive(conn, s, rowsP, { response: r => { end = A.phaseOnPromptResult(s, r); }, now: nowP });
     assert.strictEqual(s.title, "Pong reply request");
-    assert.deepStrictEqual(s.usage, { used: 42007, size: 1000000 });
+    assert.deepStrictEqual(s.usage, { used: 42007, size: 1000000, cost: { amount: 0.0085272, currency: "USD" },
+        limits: { fiveHour: { utilization: 0.29, resetsAt: 1796332200, status: "allowed" },
+            sevenDay: { utilization: 0.28, resetsAt: 1796428800, status: "allowed" } },
+        lastTurn: { input: 2, output: 4, cachedRead: 0, cachedWrite: 42001, total: 42007 } },
+        "the closing update's cost kept the first update's limits; the result gave the last turn");
     const agent = s.order.map(k => s.messages[k]).filter(m => m.kind === "agent");
     assert.strictEqual(agent.length, 1);
     assert.strictEqual(agent[0].text, "pong");
-    assert.deepStrictEqual(end, { stopReason: "end_turn", error: null, notice: "", lines: [], effects: [] });
+    assert.deepStrictEqual(end, { stopReason: "end_turn", error: null, notice: "", lines: [],
+        effects: [{ op: "state", what: "usage" }] });
     assert.strictEqual(A.isBusy(s), false);
     assert.ok(o2.effects.some(e => e.op === "add") && o2.effects.some(e => e.op === "state" && e.what === "title"));
     ok("fixture prompt-plain: title, usage, one reply, end_turn");
@@ -620,7 +629,7 @@ function sidOf(rows) {
     // title and usage
     up({ sessionUpdate: "session_info_update", title: "  a\n\nb  " });
     up({ sessionUpdate: "usage_update", used: 5, size: "big" });
-    assert.deepStrictEqual([s.title, s.usage], ["a b", { used: 5, size: 0 }]);
+    assert.deepStrictEqual([s.title, s.usage.used, s.usage.size], ["a b", 5, 0]);
     ok("tool calls upsert (omitted and null kept, content replaced), plan, commands, title, usage");
 }
 
@@ -1160,6 +1169,652 @@ function planSession() {
         toolCall: { toolCallId: "q" }, options: [{ optionId: "y", kind: "allow_once" }] } });
     assert.strictEqual(p.note, "no-turn");
     ok("the session's cap: messages, text and tool output; past it nothing more, the turn stopped, no prompt");
+}
+
+// ---- Phase 3: usage, the session's _meta, computer use ("hands"), new taint reasons, the clear-context flag
+
+const presentSrc = fs.readFileSync(path.join(II, "services/acp/present.js"), "utf8");
+const P = new Function(presentSrc.replace(/^\.pragma library\s*/, "")
+    + "\nreturn { usageView, handsView, terminalArgv, claudeMetaFor, usageText };")();
+const Scan = new Function(safetySrc + "\nreturn { scanCommand };")().scanCommand;
+const NOW = Date.UTC(2026, 11, 3, 18, 38, 10);   // the probe's day: the fixture's reset times are hours ahead
+const promptRows = fixture("prompt-plain");
+const rateLimitUpdate = promptRows[4].msg.params.update;   // the real usage_update with _claude/rateLimit
+assert.ok(rateLimitUpdate._meta["_claude/rateLimit"], "fixture row 4 is the rate-limit update");
+
+// A session in a turn, set up for computer use
+function handsSession(cfg) {
+    const s = A.newSession(SID);
+    A.setHandsConfig(s, Object.assign({ handsServers: ["handsy"], computerUse: true, scanCommand: Scan, claudeMeta: true },
+        cfg || {}));
+    A.phaseOnPromptSent(s, "c:9");
+    return s;
+}
+const upd = (s, u) => A.applyUpdate(s, { sessionId: s.id, update: u }, NOW);
+const breaches = effects => effects.filter(e => e.op === "breach").map(e => e.toolCallId);
+let reqId = 100;
+function ask(s, toolCall, options) {
+    reqId += 1;
+    return A.addPermission(s, { jsonrpc: "2.0", id: reqId, method: "session/request_permission",
+        params: { sessionId: s.id, toolCall: toolCall, options: options || [
+            { optionId: "allow-once", name: "Allow", kind: "allow_once" },
+            { optionId: "allow-always", name: "Always allow", kind: "allow_always" },
+            { optionId: "reject-once", name: "Reject", kind: "reject_once" },
+            { optionId: "reject-always", name: "Never", kind: "reject_always" }] } });
+}
+const click = { sessionUpdate: "tool_call", toolCallId: "toolu_H1", name: "mcp__handsy__pointer_click", kind: "other",
+    status: "pending", rawInput: { x: 1, y: 2 }, title: "click",
+    _meta: { claudeCode: { toolName: "mcp__handsy__pointer_click",
+        mcpServer: { name: "handsy", source: "user" } } } };
+
+// usage: cost, its clearing, bad currencies, the real rate-limit line, absent _meta, reset range, last turn
+{
+    const s = A.newSession(SID);
+    const usage = u => upd(s, Object.assign({ sessionUpdate: "usage_update" }, u));
+    assert.deepStrictEqual(s.usage, { used: 0, size: 0, cost: null, limits: null, lastTurn: null });
+    usage(rateLimitUpdate);
+    assert.deepStrictEqual(s.usage.limits, { fiveHour: { utilization: 0.29, resetsAt: 1796332200, status: "allowed" },
+        sevenDay: { utilization: 0.28, resetsAt: 1796428800, status: "allowed" } }, "the windows of the real line");
+    assert.strictEqual(s.usage.cost, null);
+    usage({ used: 5, size: 10, cost: { amount: 0.03, currency: "USD" },
+        _meta: { "_claude/origin": { kind: "human" } } });
+    assert.deepStrictEqual(s.usage.cost, { amount: 0.03, currency: "USD" }, "cost kept");
+    assert.strictEqual(s.usage.limits.fiveHour.utilization, 0.29, "an update with no rate limits keeps the old ones");
+    usage({ used: 6 });
+    assert.deepStrictEqual(s.usage.cost, { amount: 0.03, currency: "USD" }, "an absent cost keeps it");
+    usage({ cost: null });
+    assert.strictEqual(s.usage.cost, null, "null clears the cost");
+    for (const bad of [{ amount: 1, currency: "usd" }, { amount: 1, currency: "US" }, { amount: -1, currency: "USD" },
+        { amount: Infinity, currency: "USD" }, { amount: "1", currency: "USD" }, "1 USD"]) {
+        usage({ cost: { amount: 2, currency: "EUR" } });
+        usage({ cost: bad });
+        assert.strictEqual(s.usage.cost, null, "dropped: " + JSON.stringify(bad));
+    }
+    // reset times: kept within [now - 1 day, now + 40 days]
+    const win = (resetsAt, utilization) => ({ _meta: { "_claude/rateLimit": { unifiedWindows: {
+        five_hour: { utilization: utilization ?? 0.5, resetsAt: resetsAt, status: "x".repeat(60) } } } } });
+    const nowS = NOW / 1000;
+    usage(win(nowS + 39 * 86400));
+    assert.strictEqual(s.usage.limits.fiveHour.resetsAt, nowS + 39 * 86400);
+    assert.strictEqual(s.usage.limits.fiveHour.status.length, 40, "status cut to 40");
+    assert.strictEqual(s.usage.limits.sevenDay, null);
+    usage(win(nowS + 41 * 86400));
+    assert.strictEqual(s.usage.limits.fiveHour.resetsAt, null, "too far ahead: dropped");
+    usage(win(nowS - 2 * 86400));
+    assert.strictEqual(s.usage.limits.fiveHour.resetsAt, null, "too far back: dropped");
+    usage(win(nowS - 3600));
+    assert.strictEqual(s.usage.limits.fiveHour.resetsAt, nowS - 3600);
+    A.applyUpdate(s, { sessionId: s.id, update: Object.assign({ sessionUpdate: "usage_update" }, win(nowS)) });
+    assert.strictEqual(s.usage.limits.fiveHour.resetsAt, null, "no clock passed in: no reset time");
+    usage(win(nowS, -0.1));
+    assert.strictEqual(s.usage.limits, null, "a window with no valid utilization is dropped");
+    // only that one _meta key is read
+    usage({ _meta: { "_claude/rateLimits": rateLimitUpdate._meta["_claude/rateLimit"], unifiedWindows: {} } });
+    usage({ unifiedWindows: rateLimitUpdate._meta["_claude/rateLimit"].unifiedWindows });
+    assert.strictEqual(s.usage.limits, null, "other keys are ignored");
+    // the last turn: from the result, not from a zero-usage cancel
+    A.phaseOnPromptSent(s, "c:1");
+    A.phaseOnPromptResult(s, { key: "c:1", result: promptRows[7].msg.result });
+    assert.deepStrictEqual(s.usage.lastTurn, { input: 2, output: 4, cachedRead: 0, cachedWrite: 42001, total: 42007 });
+    A.phaseOnPromptSent(s, "c:2");
+    const r = A.phaseOnPromptResult(s, { key: "c:2", result: { stopReason: "cancelled", usage: { inputTokens: 0,
+        outputTokens: 0, cachedReadTokens: 0, cachedWriteTokens: 0, totalTokens: 0 } } });
+    assert.deepStrictEqual(r.effects, []);
+    assert.strictEqual(s.usage.lastTurn.total, 42007, "a cancel's zeros keep the last turn");
+    ok("usage: cost kept, cleared by null, bad currency dropped; rate limits from the real line, kept when absent, "
+        + "reset times in range only; last turn not from a cancel");
+}
+
+// usageView: the pill, the level, the tooltip lines (times left to QML)
+{
+    const words = { context: "Context: %1 of %2 tokens", fiveHour: "5-hour limit: %1%", sevenDay: "7-day limit: %1%",
+        resets: ", resets %1", fiveHourShort: "5h %1%", cost: "Cost so far: %1 (equivalent; since the agent started)",
+        lastTurn: "Last turn: %1 in, %2 out, %3 cached", group: "," };
+    const u = { used: 38249, size: 1000000, cost: { amount: 0.0285, currency: "USD" },
+        limits: { fiveHour: { utilization: 0.29, resetsAt: 1796332200, status: "allowed" },
+            sevenDay: { utilization: 0.28, resetsAt: 1796428800, status: "allowed" } },
+        lastTurn: { input: 2, output: 4, cachedRead: 0, cachedWrite: 42001, total: 42007 } };
+    const v = P.usageView(u, NOW, words, { showCost: true, showLimits: true });
+    assert.strictEqual(v.pillText, "4% · 5h 29% · 0.03 USD");
+    assert.strictEqual(v.level, "ok");
+    assert.deepStrictEqual(v.tooltipLines, [
+        { key: "context", text: "Context: 38,249 of 1,000,000 tokens", resetsAt: null },
+        { key: "fiveHour", text: "5-hour limit: 29%, resets %1", resetsAt: 1796332200 },
+        { key: "sevenDay", text: "7-day limit: 28%, resets %1", resetsAt: 1796428800 },
+        { key: "cost", text: "Cost so far: 0.03 USD (equivalent; since the agent started)", resetsAt: null },
+        { key: "lastTurn", text: "Last turn: 2 in, 4 out, 42,001 cached", resetsAt: null }]);
+    assert.deepStrictEqual(P.usageView(u, NOW, words), v, "cost and limits shown when the options are left out");
+    const quiet = P.usageView(u, NOW, words, { showCost: false, showLimits: false });
+    assert.strictEqual(quiet.pillText, "4%");
+    assert.deepStrictEqual(quiet.tooltipLines.map(l => l.key), ["context", "lastTurn"]);
+    assert.strictEqual(P.usageView(u, 1796332200 * 1000 + 1, words).tooltipLines[1].resetsAt, null, "a past reset");
+    assert.strictEqual(P.usageView(Object.assign({}, u, { cost: { amount: 0.001, currency: "EUR" } }), NOW, words)
+        .pillText.endsWith("<0.01 EUR"), true);
+    const level = (ctx, util) => P.usageView({ used: ctx * 100, size: 100, cost: null, lastTurn: null,
+        limits: util === null ? null : { fiveHour: { utilization: util, resetsAt: null, status: "" },
+            sevenDay: null } },
+    NOW, words).level;
+    assert.deepStrictEqual([0.74, 0.75, 0.9].map(x => level(x, null)), ["ok", "warn", "high"], "by the context");
+    assert.deepStrictEqual([0.74, 0.75, 0.9].map(x => level(0.1, x)), ["ok", "warn", "high"], "by a limit");
+    assert.strictEqual(level(0.1, 0.9), "high");
+    assert.deepStrictEqual(P.usageView(null, NOW, words), { pillText: "", level: "ok", tooltipLines: [] });
+    assert.strictEqual(P.usageView({ used: 5, size: 100 }, NOW, words).pillText, "5%",
+        "another agent: the context only");
+    assert.ok(!/\bDate\b|formatDate|toLocale/.test(presentSrc.replace(/\/\/.*$/gm, "")), "present.js formats no date");
+    ok("usageView: pill with 5h and cost, levels at 0.74/0.75/0.9, tooltip lines with reset epochs for QML");
+}
+
+// sessionMetaOptions and sessionParams' _meta
+{
+    const meta = A.sessionMetaOptions({ claudeMeta: true, computerUse: false, handsServers: ["handsy", "hypruse"] });
+    assert.deepStrictEqual(Object.keys(meta), ["claudeCode"]);
+    assert.deepStrictEqual(Object.keys(meta.claudeCode), ["options"]);
+    assert.deepStrictEqual(Object.keys(meta.claudeCode.options), ["allowDangerouslySkipPermissions", "settings"]);
+    assert.deepStrictEqual(Object.keys(meta.claudeCode.options.settings), ["permissions"]);
+    assert.deepStrictEqual(Object.keys(meta.claudeCode.options.settings.permissions), ["ask", "deny"]);
+    assert.strictEqual(meta.claudeCode.options.allowDangerouslySkipPermissions, false);
+    assert.deepStrictEqual(meta.claudeCode.options.settings.permissions, { ask: A.HANDS_BASH_ASK,
+        deny: ["mcp__handsy", "mcp__hypruse"] }, "computer use off: the hands servers denied");
+    for (const r of ["Bash(ydotool *)", "Bash(wtype *)", "Bash(dotool *)", "Bash(dotoolc *)", "Bash(wlrctl *)",
+        "Bash(xdotool *)", "Bash(hyprctl dispatch *)", "Bash(hyprctl --batch *)", "Bash(hyprctl eval *)",
+        "Bash(hyprctl repl *)", "Bash(hyprctl keyword *)", "Bash(hyprctl plugin *)", "Bash(hyprctl -*)", "Bash(qs *)",
+        "Bash(quickshell *)"])
+        assert.ok(A.HANDS_BASH_ASK.includes(r), r);
+    assert.strictEqual(A.HANDS_BASH_ASK.length, 15);
+    const on = A.sessionMetaOptions({ claudeMeta: true, computerUse: true, handsServers: ["handsy"] });
+    assert.deepStrictEqual(on.claudeCode.options.settings.permissions,
+        { ask: A.HANDS_BASH_ASK.concat(["mcp__handsy"]), deny: [] }, "computer use on: asked, never allowed");
+    const blocked = A.sessionMetaOptions({ claudeMeta: true, computerUse: true, handsServers: ["handsy"],
+        handsBlocked: true });
+    assert.deepStrictEqual(blocked.claudeCode.options.settings.permissions.deny, ["mcp__handsy"],
+        "after a panic: denied");
+    const odd = ["handsy", "caelestia4", "bad name", "x".repeat(65), "", 7, "handsy", "a*", "ok_name-2"];
+    assert.deepStrictEqual(A.handsServerList(odd), { names: ["handsy", "ok_name-2"], skipped: 7 });
+    assert.deepStrictEqual(A.sessionMetaOptions({ claudeMeta: true, handsServers: odd }).claudeCode.options.settings
+        .permissions.deny, ["mcp__handsy", "mcp__ok_name-2"], "our own server is never denied");
+    assert.deepStrictEqual(A.handsServerList({ length: 1, 0: "qmlList" }).names, ["qmlList"], "a QML list");
+    for (const cfg of [{ computerUse: true, handsServers: ["handsy"] }, { claudeMeta: false }, { claudeMeta: "yes" },
+        null, undefined])
+        assert.strictEqual(A.sessionMetaOptions(cfg), null, "no _meta without claudeMeta: " + JSON.stringify(cfg));
+    const p = A.sessionParams("/w", [], undefined, meta);
+    assert.deepStrictEqual(Object.keys(p), ["cwd", "mcpServers", "_meta"]);
+    assert.strictEqual(p._meta, meta);
+    assert.deepStrictEqual(A.sessionParams("/w", [], SID, meta)._meta, meta, "on load and resume too");
+    for (const bad of [null, "x", [1], 3]) assert.ok(!("_meta" in A.sessionParams("/w", [], SID, bad)),
+        "ignored: " + bad);
+    assert.ok(P.claudeMetaFor({ name: "Claude", claudeMeta: true, command: "x" }));
+    assert.ok(!P.claudeMetaFor({ name: "Claude", claudeMeta: false,
+        command: "~/.local/share/caelestia4/acp/claude/node_modules/.bin/claude-agent-acp" }));
+    assert.ok(P.claudeMetaFor({ name: "Claude",
+        command: "~/.local/share/caelestia4/acp/claude/node_modules/.bin/claude-agent-acp" }),
+        "an older config's Claude entry");
+    assert.ok(!P.claudeMetaFor({ name: "Claude", command: "opencode acp" }));
+    assert.ok(!P.claudeMetaFor({ name: "Mine", command: "/x/claude-agent-acp" }), "by name only for Claude");
+    ok("sessionMetaOptions: exact keys, bypass off, ask list, deny with computer use off or blocked, odd names and "
+        + "our own server skipped, none without claudeMeta; sessionParams carries it on new, load and resume");
+}
+
+// handsKind and commandPrograms
+{
+    const cfg = { handsServers: ["handsy"], scanCommand: Scan };
+    const k = (tc, c) => A.handsKind(tc, c === undefined ? cfg : c);
+    assert.strictEqual(k({ name: "mcp__handsy__anything" }), "listed");
+    assert.strictEqual(k({ _meta: { claudeCode: { toolName: "mcp__handsy__type" } } }), "listed",
+        "by the meta tool name");
+    assert.strictEqual(k({ name: "mcp__other__pointer_click" }), "possible", "a hands word, another server");
+    for (const n of ["mouse_move", "Click", "type_text", "presskey", "key_press", "drag", "scroll", "sendShortcut",
+        "launch_app", "take_screenshot", "keyboard"])
+        assert.strictEqual(k({ name: "mcp__other__" + n }), "possible", n);
+    assert.strictEqual(k({ name: "mcp__other__read_file" }), null);
+    assert.strictEqual(k({ name: "pointer_click" }), null, "not an MCP tool");
+    assert.strictEqual(k({ name: "mcp__handsy__x" }, { handsServers: [] }), null, "not listed, no hands word");
+    assert.strictEqual(k({ name: "mcp__other__x", _meta: { claudeCode: { mcpServer: { name: "handsy" } } } }), null,
+        "the server comes from the name, never from _meta");
+    const cmd = c => k({ kind: "execute", name: "Bash", rawInput: { command: c } });
+    for (const c of ["ydotool type hi", "/usr/bin/ydotool key 29:1", "wtype x", "dotool", "dotoolc",
+        "wlrctl pointer move 1 1",
+        "xdotool click 1", "env A=1 wtype hi", "sudo -E ydotool type x", "ls && ydotool type x",
+            "true | xdotool type a",
+        "hyprctl dispatch exec x", "hyprctl -j dispatch workspace 2", "hyprctl --batch 'dispatch exec x'",
+        "hyprctl eval 'x'", "sh -c 'ydotool type x'", "bash -lc \"wtype hi\"", "A=b ydotool", "timeout 5 wtype a",
+        "nice -n 5 ydotool type b", "echo x | xargs -0 wtype"])
+        assert.strictEqual(cmd(c), "input-command", c);
+    for (const c of ["hyprctl monitors -j", "hyprctl -j clients", "ls -l", "cat ydotool.md", ""])
+        assert.strictEqual(cmd(c), null, c);
+    // An input program as a mere word: the fail-closed word scan narrows the box, but it is not sure (no breach)
+    const check = c => A.handsCheck({ kind: "execute", name: "Bash", rawInput: { command: c } }, cfg);
+    for (const c of ["grep ydotool notes.txt", "echo wtype", "git commit -m 'drop ydotool'"])
+        assert.deepStrictEqual(check(c), { kind: "input-command", sure: false }, c);
+    assert.deepStrictEqual(check("ydotool type x"), { kind: "input-command", sure: true });
+    assert.strictEqual(k({ kind: "read", rawInput: { command: "ydotool" } }), null, "only an execute call");
+    assert.strictEqual(k({ kind: "execute", rawInput: {} }), null, "no command yet");
+    // without the scanner (or a line it can't read) the rough split still finds them
+    assert.strictEqual(k({ kind: "execute", rawInput: { command: "x=$(ydotool type a)" } }), "input-command");
+    assert.strictEqual(A.handsKind({ kind: "execute", rawInput: { command: "cd /tmp; ydotool type a" } },
+        { handsServers: [] }), "input-command");
+    assert.deepStrictEqual(A.commandPrograms("env -i FOO=1 nohup /usr/bin/wtype a b", Scan).map(p => p.name),
+        ["wtype"]);
+    ok("handsKind: listed by name or meta name, input programs in any part, wrappers and sh -c, hyprctl dispatch after "
+        + "flags, possible by a hands word, none for reads");
+}
+
+// The hands box: once and reject only; refused while locked or tainted by outside content; hands taint is not that
+{
+    const s = handsSession();
+    upd(s, click);
+    assert.deepStrictEqual(s.taintReasons, ["hands"], "a listed server taints as hands, not mcp");
+    assert.ok(s.hands.present);
+    const a = ask(s, click);
+    assert.strictEqual(a.line, "");
+    const v = A.permissionView(s, a.key);
+    assert.strictEqual(v.hands, "listed");
+    assert.deepStrictEqual(v.server, { name: "handsy", source: "user" });
+    assert.strictEqual(v.refusedWhy, "");
+    assert.strictEqual(v.screenRead, false);
+    assert.deepStrictEqual(v.options.map(o => [o.optionId, o.allowed]), [["allow-once", true], ["allow-always", false],
+        ["reject-once", true], ["reject-always", false]], "only once and reject once, even untainted by outside text");
+    assert.strictEqual(A.handsRefusal(s, a.key, false), null);
+    const locked = A.permissionView(s, a.key, undefined, true);
+    assert.strictEqual(locked.refusedWhy, "locked");
+    assert.deepStrictEqual(locked.options.filter(o => o.allowed).map(o => o.optionId), ["reject-once"]);
+    assert.deepStrictEqual(A.handsRefusal(s, a.key, true), { optionId: "reject-once", why: "locked" });
+    assert.strictEqual(A.answerPermission(s, a.key, "allow-once", v.at, false, true), null, "no allow while locked");
+    assert.strictEqual(A.answerPermission(s, a.key, "allow-always", v.at), null, "always refused");
+    assert.ok(A.answerPermission(s, a.key, "allow-once", v.at));
+    assert.deepStrictEqual(s.hands.active, { toolu_H1: true });
+    assert.deepStrictEqual(P.handsView(s), { present: true, active: true, kind: "listed", server: "handsy",
+        breaches: 0 });
+    // a later input command that is not running does not take the chip's name while the click runs
+    const later = { sessionUpdate: "tool_call", toolCallId: "toolu_L", name: "Bash", kind: "execute", status: "pending",
+        rawInput: { command: "wtype x" } };
+    upd(s, later);
+    assert.deepStrictEqual([P.handsView(s).kind, P.handsView(s).server], ["listed", "handsy"]);
+    assert.deepStrictEqual(P.handsView(null), { present: false, active: false, kind: "", server: "", breaches: 0 });
+    const e = upd(s, { toolCallId: "toolu_H1", sessionUpdate: "tool_call_update", status: "completed" });
+    assert.deepStrictEqual(breaches(e), [], "asked: no breach");
+    assert.deepStrictEqual(s.hands.active, {});
+    assert.deepStrictEqual(P.handsView(s), { present: true, active: false, kind: "input-command", server: "",
+        breaches: 0 }, "none running: the newest seen");
+    // the next hands box says the screen may have been read
+    const c2 = Object.assign({}, click, { toolCallId: "toolu_H2" });
+    upd(s, c2);
+    const a2 = ask(s, c2);
+    assert.strictEqual(A.permissionView(s, a2.key).screenRead, true);
+    assert.strictEqual(A.permissionView(s, a2.key).options[0].allowed, true, "the hands taint does not refuse hands");
+    // outside content refuses it: web, and each hand-off reason
+    for (const reason of ["web", "mcp", "notification", "crash-log", "clipboard", "loaded-chat"]) {
+        const t = handsSession();
+        A.addTaint(t, reason);
+        upd(t, click);
+        const r = ask(t, click);
+        const tv = A.permissionView(t, r.key);
+        assert.strictEqual(tv.refusedWhy, "tainted", reason);
+        assert.ok(tv.options.every(o => o.allowed === (o.optionId === "reject-once")), reason);
+        assert.deepStrictEqual(A.handsRefusal(t, r.key), { optionId: "reject-once", why: "tainted" }, reason);
+        assert.strictEqual(A.answerPermission(t, r.key, "allow-once", tv.at), null, reason);
+        assert.ok(A.answerPermission(t, r.key, "reject-once", tv.at), reason);
+    }
+    // an input command: the same box
+    const b = handsSession();
+    const bash = { sessionUpdate: "tool_call", toolCallId: "toolu_B", name: "Bash", kind: "execute", status: "pending",
+        rawInput: { command: "ydotool type hi" }, title: "ydotool type hi" };
+    upd(b, bash);
+    const br = ask(b, bash);
+    assert.strictEqual(A.permissionView(b, br.key).hands, "input-command");
+    assert.strictEqual(A.permissionView(b, br.key).server, null);
+    assert.deepStrictEqual(A.permissionView(b, br.key).options.filter(o => o.allowed).map(o => o.optionId),
+        ["allow-once", "reject-once"]);
+    assert.deepStrictEqual(b.taintReasons, [], "an input command does not taint");
+    // "possible": a warning, the usual box
+    const q = handsSession();
+    const poss = { sessionUpdate: "tool_call", toolCallId: "toolu_P", name: "mcp__other__mouse_click", kind: "other",
+        status: "pending" };
+    upd(q, poss);
+    const qr = ask(q, poss);
+    assert.strictEqual(A.permissionView(q, qr.key).hands, "possible");
+    assert.strictEqual(A.handsRefusal(q, qr.key, true), null, "never refused for a possible one");
+    assert.deepStrictEqual(q.taintReasons, ["mcp"]);
+    assert.strictEqual(q.hands.present, false, "present only for a listed server");
+    ok("hands box: listed and input-command offer once and reject once only, refused while locked or tainted by "
+        + "outside text (not by hands), screen-read line, possible is only a warning");
+}
+
+// The breach rule
+{
+    // pending -> completed with no request
+    const s = handsSession();
+    upd(s, click);
+    const e = upd(s, { toolCallId: "toolu_H1", sessionUpdate: "tool_call_update", status: "completed" });
+    assert.deepStrictEqual(breaches(e), ["toolu_H1"]);
+    assert.strictEqual(s.hands.breaches, 1);
+    assert.deepStrictEqual(breaches(upd(s, { toolCallId: "toolu_H1", sessionUpdate: "tool_call_update",
+        status: "completed" })), [], "once per call");
+    assert.strictEqual(P.handsView(s).breaches, 1);
+    // in_progress with no request
+    const s2 = handsSession();
+    assert.deepStrictEqual(breaches(upd(s2, Object.assign({}, click, { status: "in_progress" }))), ["toolu_H1"]);
+    // "possible" never breaches
+    const s3 = handsSession();
+    upd(s3, { sessionUpdate: "tool_call", toolCallId: "p", name: "mcp__other__pointer_click", status: "pending" });
+    assert.deepStrictEqual(breaches(upd(s3, { toolCallId: "p", sessionUpdate: "tool_call_update",
+        status: "completed" })), []);
+    // denied at start (computer use off): pending -> failed with no request is the deny, no breach
+    const s4 = handsSession({ computerUse: false });
+    assert.deepStrictEqual(s4.handsDenied, ["handsy"]);
+    upd(s4, click);
+    assert.deepStrictEqual(breaches(upd(s4, { toolCallId: "toolu_H1", sessionUpdate: "tool_call_update",
+        status: "failed" })), []);
+    // but with computer use on (not denied) a failed call with no request is one
+    const s5 = handsSession();
+    upd(s5, click);
+    assert.deepStrictEqual(breaches(upd(s5, { toolCallId: "toolu_H1", sessionUpdate: "tool_call_update",
+        status: "failed" })),
+        ["toolu_H1"]);
+    // an input command with no request, failed: a breach (no deny rule can be told apart)
+    const s6 = handsSession({ computerUse: false });
+    upd(s6, { sessionUpdate: "tool_call", toolCallId: "b", name: "Bash", kind: "execute", status: "pending",
+        rawInput: { command: "wtype x" } });
+    assert.deepStrictEqual(breaches(upd(s6, { toolCallId: "b", sessionUpdate: "tool_call_update", status: "failed" })),
+        ["b"]);
+    // the command only in the second update (the adapter's shape, fixture permission-allow rows 2-4)
+    const rows = fixture("permission-allow");
+    const s7 = handsSession();
+    s7.id = rows[1].msg.params.sessionId;
+    const first = JSON.parse(JSON.stringify(rows[2].msg.params.update));
+    assert.deepStrictEqual(first.rawInput, {}, "the fixture's tool_call has no command yet");
+    A.applyUpdate(s7, { sessionId: s7.id, update: first }, NOW);
+    assert.strictEqual(s7.toolCalls[first.toolCallId].hands, undefined);
+    const second = JSON.parse(JSON.stringify(rows[3].msg.params.update));
+    second.rawInput.command = "ydotool type hi";
+    A.applyUpdate(s7, { sessionId: s7.id, update: second }, NOW);
+    assert.strictEqual(s7.toolCalls[first.toolCallId].hands, "input-command", "found in the second update");
+    const third = JSON.parse(JSON.stringify(rows[4].msg.params.update));
+    third.rawInput.command = "ls";
+    A.applyUpdate(s7, { sessionId: s7.id, update: third }, NOW);
+    assert.strictEqual(s7.toolCalls[first.toolCallId].hands, "input-command", "sticky");
+    const done = A.applyUpdate(s7, { sessionId: s7.id, update: { toolCallId: first.toolCallId,
+        sessionUpdate: "tool_call_update", status: "completed" } }, NOW);
+    assert.deepStrictEqual(breaches(done), [first.toolCallId], "ran with no request");
+    // with the request in between: no breach
+    const s8 = handsSession();
+    s8.id = s7.id;
+    A.applyUpdate(s8, { sessionId: s8.id, update: first }, NOW);
+    A.applyUpdate(s8, { sessionId: s8.id, update: second }, NOW);
+    const req = JSON.parse(JSON.stringify(rows[5].msg));
+    req.params.toolCall.rawInput.command = "ydotool type hi";
+    const r8 = A.addPermission(s8, req);
+    assert.strictEqual(A.permissionView(s8, r8.key).hands, "input-command");
+    A.answerPermission(s8, r8.key, "allow-once");
+    assert.deepStrictEqual(breaches(A.applyUpdate(s8, { sessionId: s8.id, update: { toolCallId: first.toolCallId,
+        sessionUpdate: "tool_call_update", status: "completed" } }, NOW)), []);
+    ok("breach: pending -> completed or in_progress with no request, once; none after a request, for possible, or "
+        + "for a failed call of a denied server; failed input command breaches; kind found in a later update, sticky");
+}
+
+// No breach on a load's replay (the fixture's Bash calls renamed to a listed hands tool)
+{
+    const rows = fixture("load-replay").map(r => {
+        const t = JSON.stringify(r).split('"toolName":"Bash"').join('"toolName":"mcp__handsy__click"')
+            .split('"name":"Bash"').join('"name":"mcp__handsy__click"');
+        return JSON.parse(t);
+    });
+    assert.ok(rows.some(r => JSON.stringify(r).includes("mcp__handsy__click")), "the fixture has tool calls");
+    const conn = A.newConn();
+    const s = A.newSession(rows[0].msg.params.sessionId);
+    A.setHandsConfig(s, { handsServers: ["handsy"], computerUse: true, scanCommand: Scan });
+    A.beginReplay(s);
+    const out = drive(conn, s, rows, { response: r => A.applySessionResult(s, r.result), now: NOW });
+    assert.deepStrictEqual(breaches(out.effects), [], "no breach while replaying");
+    assert.strictEqual(s.hands.present, true, "the replay shows a listed tool was used");
+    assert.strictEqual(s.phase, "idle");
+    assert.deepStrictEqual(s.hands.breaches, 0);
+    ok("load replay of listed hands calls (pending -> completed, no request): no breach");
+}
+
+// Auto mode while computer use is on
+{
+    const modes = { currentModeId: "auto", availableModes: [{ id: "default", name: "Manual" }, { id: "acceptEdits",
+        name: "Accept edits" },
+        { id: "plan", name: "Plan" }, { id: "auto", name: "Auto" }] };
+    const on = A.newSession("s");
+    A.setHandsConfig(on, { handsServers: ["handsy"], computerUse: true });
+    const g = A.applySessionResult(on, { modes: modes });
+    assert.deepStrictEqual(g && g.request, { method: "session/set_mode", params: { sessionId: "s",
+        modeId: "default" } },
+        "a session found in auto is moved out");
+    assert.strictEqual(on.blocked, true);
+    assert.ok(!A.safeModes(on).some(m => m.id === "auto"));
+    assert.strictEqual(A.modeRequest(on, "auto"), null, "/mode auto refused");
+    const off = A.newSession("s");
+    assert.strictEqual(A.applySessionResult(off, { modes: modes }), null, "without computer use auto stays");
+    assert.ok(A.safeModes(off).some(m => m.id === "auto"));
+    assert.ok(A.modeRequest(off, "auto"));
+    // turned on later: the next guard moves it out
+    A.setHandsConfig(off, { computerUse: true });
+    assert.ok(A.guardMode(off).request, "turning computer use on blocks auto at once");
+    // the plan options
+    for (const cu of [true, false]) {
+        const s = planSession();
+        A.setHandsConfig(s, { computerUse: cu });
+        const added = A.addPermission(s, { jsonrpc: "2.0", id: 0, method: "session/request_permission",
+            params: { sessionId: s.id,
+            toolCall: { toolCallId: "toolu_X", name: "ExitPlanMode", kind: "switch_mode" },
+                options: exitPlanOptions(false) } });
+        const allowed = Object.fromEntries(A.permissionView(s, added.key).options.map(o => [o.optionId, o.allowed]));
+        assert.strictEqual(allowed["exit-plan-auto"], !cu, "exit-plan-auto, computerUse " + cu);
+        assert.strictEqual(allowed["exit-plan-clear-auto"], !cu, "exit-plan-clear-auto, computerUse " + cu);
+        assert.strictEqual(allowed["exit-plan-default"], true);
+        assert.strictEqual(A.answerPermission(s, added.key, "exit-plan-auto") === null, cu);
+    }
+    // a mode config option's auto choice is not listed either
+    const so = A.newSession("s");
+    A.setHandsConfig(so, { computerUse: true });
+    A.applySessionResult(so, { configOptions: [{ id: "mode", name: "Mode", category: "mode", type: "select",
+        currentValue: "default",
+        options: [{ value: "default", name: "Manual" }, { value: "auto", name: "Auto" }] }] });
+    assert.deepStrictEqual(A.selectOptions(so, "mode").map(c => c.value), ["default"]);
+    assert.strictEqual(A.optionRequest(so, "mode", "auto"), null);
+    ok("computer use on: auto mode refused, moved out of, not listed; exit-plan-auto and -clear-auto refused; "
+        + "without it allowed");
+}
+
+// Taint reasons and the clear-context flag
+{
+    const s = A.newSession("s");
+    for (const r of ["notification", "crash-log", "clipboard", "hands"]) assert.strictEqual(A.addTaint(s, r), true, r);
+    assert.strictEqual(A.addTaint(s, "xyz"), false);
+    assert.deepStrictEqual(s.taintReasons, ["notification", "crash-log", "clipboard", "hands"]);
+    for (const id of ["exit-plan-clear-auto", "exit-plan-clear-accept-edits", "exit-plan-default"]) {
+        const p = planSession();
+        assert.strictEqual(p.freshContext, false);
+        const opts = [{ optionId: id, name: "Yes", kind: "allow_once" }, { optionId: "reject", name: "No",
+            kind: "reject_once" }];
+        const added = A.addPermission(p, { jsonrpc: "2.0", id: 0, method: "session/request_permission",
+            params: { sessionId: p.id,
+            toolCall: { toolCallId: "toolu_X", name: "ExitPlanMode", kind: "switch_mode" }, options: opts } });
+        assert.ok(A.answerPermission(p, added.key, id));
+        assert.strictEqual(p.freshContext, id.startsWith("exit-plan-clear"), id);
+    }
+    ok("taint: the four new reasons accepted, xyz refused; an exit-plan-clear answer sets freshContext");
+}
+
+// terminalArgv
+{
+    const cwd = "/home/u/project";
+    assert.deepStrictEqual(P.terminalArgv("claude --resume {session}", SID, cwd),
+        ["/bin/sh", "-c", 'cd -- "$1" && shift && exec "$@"', "sh", cwd, "claude", "--resume", SID]);
+    assert.strictEqual(P.terminalArgv("claude --resume {session}", "abc", cwd), null, "not a UUID");
+    assert.strictEqual(P.terminalArgv("claude --resume {session}", SID.replace(/^0/, "A"), cwd), null);
+    assert.strictEqual(P.terminalArgv("claude --resume {session}", SID + "\n", cwd), null);
+    assert.strictEqual(P.terminalArgv("claude --resume=x{session}", SID, cwd), null,
+        "inside a word: not replaced, so none");
+    assert.deepStrictEqual(P.terminalArgv("claude --resume {session} --x={session}", SID, cwd).slice(5),
+        ["claude", "--resume", SID, "--x={session}"], "only the whole word");
+    assert.strictEqual(P.terminalArgv("claude {session}", SID, "project"), null, "relative cwd");
+    assert.strictEqual(P.terminalArgv("claude {session}", SID, "/a\0b"), null);
+    assert.strictEqual(P.terminalArgv("", SID, cwd), null);
+    assert.strictEqual(P.terminalArgv(null, SID, cwd), null);
+    assert.deepStrictEqual(P.terminalArgv("claude;rm -rf ~ {session} $HOME", SID, cwd).slice(5),
+        ["claude;rm", "-rf", "~", SID, "$HOME"], "words passed as they are: no shell sees them, no ~ or variables");
+    assert.strictEqual(P.terminalArgv("claude -r {session}", SID, "/x\"; touch /tmp/p; \"")[2],
+        'cd -- "$1" && shift && exec "$@"', "the script never holds a value");
+    ok("terminalArgv: UUID only, whole-word {session}, absolute cwd, template words passed as argv");
+}
+
+// Phase 3 review fixes: the hands kind from the whole input, more spellings, the breach rule's answers and Stop, and
+// no deny assumed for an agent that got no _meta
+{
+    // A Bash input longer than TOOL_FIELD_CAP is kept cut (a string), or not at all near the session's cap: the kind
+    // is read from the update's own input
+    const padded = "ydotool type hello # " + "x".repeat(A.TOOL_FIELD_CAP);
+    const bash = (id, c) => ({ sessionUpdate: "tool_call", toolCallId: id, name: "Bash", kind: "execute",
+        status: "pending", rawInput: { command: c }, title: "Terminal" });
+    for (const nearCap of [false, true]) {
+        const s = handsSession();
+        A.addTaint(s, "notification");
+        if (nearCap) s.held = A.SESSION_CHAR_CAP - 2000;
+        upd(s, Object.assign(bash("b1", "true"), { rawInput: {} }));
+        upd(s, { sessionUpdate: "tool_call_update", toolCallId: "b1", rawInput: { command: padded } });
+        assert.ok(nearCap ? s.toolCalls.b1.rawInput === null || !("command" in s.toolCalls.b1.rawInput)
+            : typeof s.toolCalls.b1.rawInput === "string", "the kept input is cut or not taken");
+        assert.strictEqual(s.toolCalls.b1.hands, "input-command", "nearCap " + nearCap);
+        const r = ask(s, { toolCallId: "b1", kind: "execute", rawInput: { command: padded } });
+        if (nearCap) {
+            assert.ok(r.key === "" && r.line !== "", "past the cap every request is refused");
+        } else {
+            const v = A.permissionView(s, r.key);
+            assert.strictEqual(v.refusedWhy, "tainted");
+            assert.ok(v.options.every(o => o.kind === "reject_once" ? o.allowed : !o.allowed));
+        }
+        // run with no request at all: a breach
+        const s2 = handsSession();
+        upd(s2, Object.assign(bash("b2", "true"), { rawInput: {} }));
+        upd(s2, { sessionUpdate: "tool_call_update", toolCallId: "b2", rawInput: { command: padded } });
+        if (nearCap) s2.held = A.SESSION_CHAR_CAP - 2000;
+        assert.deepStrictEqual(breaches(upd(s2, { sessionUpdate: "tool_call_update", toolCallId: "b2",
+            status: "completed" })), ["b2"]);
+    }
+    // A long command is read in linear time (the web-taint test once took seconds on one)
+    const t0 = Date.now();
+    upd(handsSession(), bash("long", "x".repeat(A.TOOL_FIELD_CAP) + " a.".repeat(1000)));
+    assert.ok(Date.now() - t0 < 1500, "a command of TOOL_FIELD_CAP characters takes " + (Date.now() - t0) + " ms");
+    // A cut input alone (no object in the update) still reads as an input-command, by the word scan
+    assert.strictEqual(A.handsKind({ kind: "execute", rawInput: "{\"command\":\"ydotool type a # xxx" }, {}),
+        "input-command");
+    ok("hands: the kind comes from the update's whole input, also past TOOL_FIELD_CAP and near the session's cap");
+}
+{
+    const cfg = { handsServers: [], scanCommand: Scan };
+    const check = c => A.handsCheck({ kind: "execute", name: "Bash", rawInput: { command: c } }, cfg);
+    for (const c of ["eval ydotool type x", "eval 'ydotool type x'", "builtin exec ydotool key 1",
+        "{ ydotool type x; }", "if true; then ydotool type x; fi", "for i in 1; do ydotool type x; done",
+        "while true; do wtype a; done", "! ydotool key 1", "sudo -u me ydotool key 1", "doas -u me wtype a",
+        "env -u FOO ydotool key 1", "timeout -s KILL 5 ydotool key 1", "watch ydotool type x",
+        "watch -n 1 ydotool type x", "flock /tmp/l ydotool type x", "flock -w 3 /tmp/l ydotool type x",
+        "chrt 1 ydotool type x", "taskset 0x1 ydotool type x", "bash <<< \"ydotool type x\"",
+        "echo \"ydotool type x\" | sh", "printf 'wtype a' | bash -s", "busybox sh -c \"ydotool type x\"",
+        "y''dotool type x", "hyprctl -i 0 dispatch exec x", "hyprctl --instance 0 dispatch exec x",
+        "hyprctl -i 0 dispatch global quickshell:assistantTerminal", "hyprctl --instance 0 --batch 'dispatch exec x'",
+        "hyprctl -j eval 'x'"])
+        assert.deepStrictEqual(check(c), { kind: "input-command", sure: true }, c);
+    // The parse without the scanner reads them too, and the rough scan never misses one
+    for (const c of ["hyprctl -i 0 dispatch exec x", "sudo -u me ydotool key 1"])
+        assert.strictEqual(A.handsKind({ kind: "execute", rawInput: { command: c } }, {}), "input-command", c);
+    for (const c of ["hyprctl -i 0 clients", "sudo -u me ls", "flock /tmp/l make", "eval echo hi"])
+        assert.strictEqual(check(c).kind, null, c);
+    ok("handsKind: eval, builtin, shell keywords, valued wrapper options, flock/taskset, shells fed by a pipe or a "
+        + "here-string, quote joins, hyprctl options with values; a mere word is a rough (no-breach) hit");
+}
+{
+    const r = (s, id) => ask(s, { toolCallId: id }).key;
+    const status = (s, id, st) => breaches(upd(s, { toolCallId: id, sessionUpdate: "tool_call_update", status: st }));
+    // Rejected, then it runs anyway: a breach; rejected, then failed: none
+    const s1 = handsSession();
+    upd(s1, click);
+    A.answerPermission(s1, r(s1, "toolu_H1"), "reject-once");
+    assert.deepStrictEqual(status(s1, "toolu_H1", "completed"), ["toolu_H1"], "ran against a reject");
+    const s2 = handsSession();
+    upd(s2, click);
+    A.answerPermission(s2, r(s2, "toolu_H1"), "reject-once");
+    assert.deepStrictEqual(status(s2, "toolu_H1", "failed"), []);
+    // Allowed (also through a held answer released later): no breach
+    const s3 = handsSession();
+    upd(s3, click);
+    A.answerPermission(s3, r(s3, "toolu_H1"), "allow-once");
+    assert.deepStrictEqual(status(s3, "toolu_H1", "completed"), []);
+    const s4 = handsSession();
+    upd(s4, click);
+    const k4 = r(s4, "toolu_H1");
+    const at4 = s4.permissions[k4].at;
+    A.answerPermission(s4, k4, "allow-once", at4, true);
+    assert.ok(A.releaseAnswer(s4, k4, at4) !== null);
+    assert.deepStrictEqual(status(s4, "toolu_H1", "in_progress"), []);
+    // Withdrawn by the agent ($/cancel_request), then run: a breach
+    const s5 = handsSession();
+    upd(s5, click);
+    r(s5, "toolu_H1");
+    assert.ok(A.withdrawPermission(s5, reqId) !== null);
+    assert.deepStrictEqual(status(s5, "toolu_H1", "completed"), ["toolu_H1"]);
+    // Stop: the held request is answered "cancelled", the call fails: no breach; it runs anyway: a breach
+    const s6 = handsSession();
+    upd(s6, click);
+    r(s6, "toolu_H1");
+    A.phaseOnCancel(s6);
+    assert.deepStrictEqual(status(s6, "toolu_H1", "failed"), []);
+    const s7 = handsSession();
+    upd(s7, click);
+    r(s7, "toolu_H1");
+    A.phaseOnCancel(s7);
+    assert.deepStrictEqual(status(s7, "toolu_H1", "completed"), ["toolu_H1"]);
+    // Stop before the request came: refused "no-turn", then the failed update: no breach (also with no request at all)
+    const s8 = handsSession();
+    upd(s8, click);
+    A.phaseOnCancel(s8);
+    assert.strictEqual(ask(s8, { toolCallId: "toolu_H1" }).note, "no-turn");
+    assert.deepStrictEqual(status(s8, "toolu_H1", "failed"), []);
+    const s9 = handsSession();
+    upd(s9, click);
+    A.phaseOnCancel(s9);
+    assert.deepStrictEqual(status(s9, "toolu_H1", "failed"), [], "failed after Stop, never asked");
+    const s10 = handsSession();
+    upd(s10, click);
+    A.phaseOnCancel(s10);
+    assert.strictEqual(ask(s10, { toolCallId: "toolu_H1" }).note, "no-turn");
+    assert.deepStrictEqual(status(s10, "toolu_H1", "completed"), ["toolu_H1"], "ran after our own no");
+    // A request refused because the session is full: the failed update is no breach
+    const s11 = handsSession();
+    upd(s11, click);
+    s11.full = true;
+    assert.strictEqual(ask(s11, { toolCallId: "toolu_H1" }).note, "full");
+    assert.deepStrictEqual(status(s11, "toolu_H1", "failed"), []);
+    // A rough-only input-command (a word, not a program) never counts as a breach
+    const s12 = handsSession();
+    upd(s12, { sessionUpdate: "tool_call", toolCallId: "g", name: "Bash", kind: "execute", status: "pending",
+        rawInput: { command: "git commit -m 'drop ydotool'" } });
+    assert.strictEqual(s12.toolCalls.g.hands, "input-command");
+    assert.deepStrictEqual(status(s12, "g", "completed"), []);
+    // Two requests under one id are both answered "cancelled": the first one's call running is a breach
+    const s13 = handsSession();
+    upd(s13, click);
+    const dup = tc => ({ jsonrpc: "2.0", id: 999, method: "session/request_permission", params: { sessionId: s13.id,
+        toolCall: tc, options: [{ optionId: "a", name: "Allow", kind: "allow_once" }] } });
+    A.addPermission(s13, dup({ toolCallId: "toolu_H1" }));
+    assert.strictEqual(A.addPermission(s13, dup({ toolCallId: "other" })).note, "duplicate");
+    assert.deepStrictEqual(status(s13, "toolu_H1", "completed"), ["toolu_H1"]);
+    ok("breach: running after a reject, a withdrawal or our own no is one; failing after them, or after Stop, is not; "
+        + "a rough hit never is");
+}
+{
+    // Another agent got no _meta, so no deny rule: nothing is taken as denied, and a failed call with no request is a
+    // breach
+    const s = handsSession({ claudeMeta: false, computerUse: false });
+    assert.deepStrictEqual(s.handsDenied, []);
+    upd(s, click);
+    assert.deepStrictEqual(breaches(upd(s, { toolCallId: "toolu_H1", sessionUpdate: "tool_call_update",
+        status: "failed" })), ["toolu_H1"]);
+    const c = handsSession({ computerUse: false });
+    assert.deepStrictEqual(c.handsDenied, ["handsy"], "the Claude agent got the deny rule");
+    ok("setHandsConfig: handsDenied only where the _meta was sent (claudeMeta)");
 }
 
 console.log("acp tests: OK");

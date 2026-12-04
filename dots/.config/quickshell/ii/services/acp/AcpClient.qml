@@ -1,6 +1,7 @@
 pragma Singleton
 pragma ComponentBehavior: Bound
 
+import qs
 import qs.modules.common.functions as CF
 import qs.modules.common
 import qs.services
@@ -29,6 +30,10 @@ import "../ai/safety.js" as Safety
  * - Agent text is shown only as Markdown through MessageTextBlock (Untrusted.markdownSafe); what goes in a fence or a
  *   <think> block goes through Safety.breakFences. It is never a path we open, a command or a log line: the log
  *   holds method names, ids and sizes only (the agent's notifications carry the account's email and organisation).
+ * - Computer use (Phase 3): a tool that drives the mouse or keyboard and ran without a request (acp.js breach) stops
+ *   the agent and blocks those tools; such a request is refused at once while the screen is locked or the chat holds
+ *   outside text; panic() (the panic key, IPC, the chip menu) stops it all, and panic.json tells agent-panic.py what
+ *   to kill when the shell itself is stuck.
  */
 Singleton {
     id: root
@@ -52,6 +57,10 @@ Singleton {
     }
     property string sessionTitle: ""
     property string usageText: ""
+    // The usage meter (present.js usageView): { pillText, level, tooltipLines }, and its tooltip as one text with the
+    // reset times filled in. Nothing about usage is logged
+    property var usageView: ({ "pillText": "", "level": "ok", "tooltipLines": [] })
+    property string usageTooltip: ""
     property bool tainted: false
     property var taintReasons: []
     property var modes: [] // the safe ones only (acp.js safeModes)
@@ -87,7 +96,21 @@ Singleton {
         "web": Translation.tr("a web page"),
         "search": Translation.tr("a web search"),
         "mcp": Translation.tr("another MCP server's tool"),
-        "loaded-chat": Translation.tr("a loaded session")
+        "loaded-chat": Translation.tr("a loaded session"),
+        "notification": Translation.tr("a notification"),
+        "crash-log": Translation.tr("a crash log"),
+        "clipboard": Translation.tr("the clipboard"),
+        "hands": Translation.tr("your screen (computer-use tools)")
+    })
+    readonly property var usageWords: ({
+        "context": Translation.tr("Context: %1 of %2 tokens"),
+        "fiveHour": Translation.tr("5-hour limit: %1%"),
+        "sevenDay": Translation.tr("7-day limit: %1%"),
+        "resets": Translation.tr(", resets %1"),
+        "fiveHourShort": Translation.tr("5h %1%"),
+        "cost": Translation.tr("Cost so far: %1 (equivalent; since the agent started)"),
+        "lastTurn": Translation.tr("Last turn: %1 in, %2 out, %3 cached"),
+        "group": Qt.locale().groupSeparator || ","
     })
     readonly property var words: ({
         "kinds": root.kindWords,
@@ -108,6 +131,11 @@ Singleton {
     readonly property string approvalsDir: `${Directories.tempBase}/acp/approvals`
     readonly property string relayPath: CF.FileUtils.trimFileProtocol(`${Directories.scriptPath}/caelestia4/acp-relay.py`)
     readonly property string shellMcpPath: CF.FileUtils.trimFileProtocol(`${Directories.scriptPath}/caelestia4/shell-mcp.py`)
+    readonly property string panicScriptPath:
+        CF.FileUtils.trimFileProtocol(`${Directories.scriptPath}/caelestia4/agent-panic.py`)
+    // agent-panic.py's input (written here: what to kill) and its stamp (written there: what it stopped)
+    readonly property string panicPath: `${Directories.tempBase}/acp/panic.json`
+    readonly property string stampPath: `${Directories.tempBase}/acp/panic.stamp`
 
     // ---- the connection: plain objects of acp.js (not bound: syncState() copies what the UI reads)
     property var conn: null
@@ -134,6 +162,60 @@ Singleton {
     property bool discardTurn: false // the chat was cleared during a turn: the rest of it is not shown
     property var notesAfterStart: [] // lines shown once the restarted agent is up (a load clears the transcript)
     property var taintShown: [] // the taint reasons this chat has named in a line (once each, until it is cleared)
+    // Taint reasons for the session the queued message goes to (addTaint before the agent is ready, or carried over a
+    // restart): added once that session is set up, before the message is sent
+    property var pendingTaints: []
+    // Computer use: the hands servers are denied at each session start while this is set (after a breach or a panic,
+    // until the user allows them again). Runtime only
+    property bool handsBlocked: false
+    // Computer use for the chip and the bar (present.js handsView): { present, active, kind, server, breaches }. active
+    // stays on for 5 s after the last approved call ended (handsHold)
+    property var hands: ({ "present": false, "active": false, "kind": "", "server": "", "breaches": 0 })
+    property bool handsWasActive: false
+    // handsView walks every tool call: worked out again only after a hands effect, a click or another session
+    property bool handsDirty: true
+    property var handsSess: null
+    // The screen is locked: a computer-use request is refused at once, and one held is refused when it locks
+    readonly property bool screenLocked: GlobalStates.screenLocked
+    onScreenLockedChanged: {
+        if (!root.screenLocked) return;
+        root.refuseHands();
+        root.permissionsVersion += 1; // the boxes read their view again (permissionView gets locked)
+    }
+    // Why a computer-use request was refused (acp.js handsRefusal, permissionView refusedWhy): the line, the box
+    readonly property var handsRefusedWords: ({
+        "locked": Translation.tr("the screen is locked"),
+        "tainted": Translation.tr(
+            "this chat holds content from outside; start a new session (/new) to use computer-use tools")
+    })
+    // The panic: the last panic() (a second one within 3 s does nothing), and what the last stamp of agent-panic.py
+    // said: ydotool was stopped (the chip offers "Start ydotool again", never started on its own)
+    property real panicAt: 0
+    property bool ydotoolStopped: false
+    property int agentStartTicks: 0 // the agent's timeout wrapper's start time (/proc/<pid>/stat field 22)
+    property real stampAt: -1 // the last panic.stamp's time seen; -1: none read yet (the next one read is old news)
+    // The computer-use options this session started with (handsConfig()), and their signature: a send with other ones
+    // restarts the agent first, as they are sent only at a session's start
+    property var startCfg: null
+    property string sessionSig: ""
+    property bool startMeta: false // whether that start sent the Claude _meta (its deny rule): setHandsConfig needs it
+    // The session this client restarts the agent to load again itself (restartForOptions): that load is not "a loaded
+    // chat" (its taint is carried over exactly), so computer use still works in it
+    property string ownReload: ""
+    // The terminal hand-off (handOffToTerminal). handoff: the one under way ({ id, cwd, argv, agent }) while the agent
+    // ends and the CLI's registry is read. lastSession: what the agent that ended last had ({ id, cwd, agent,
+    // freshContext, taintReasons }), so a hand-off can follow a stop. handoffConfirm and loadConfirm ({ id, at }): a
+    // second /terminal (tainted session) or /load (registry unreadable) of the same session within 60 s goes ahead
+    property var handoff: null
+    property var lastSession: null
+    property var handoffConfirm: null
+    property var loadConfirm: null
+    // The Claude CLI's live registry (<config>/sessions/<pid>.json), as the adapter finds it: CLAUDE_CONFIG_DIR, else
+    // ~/.claude
+    readonly property string claudeSessionsDir: {
+        const d = Quickshell.env("CLAUDE_CONFIG_DIR") ?? "";
+        return (typeof d === "string" && d.startsWith("/") ? d : root.home + "/.claude") + "/sessions";
+    }
 
     // The AI policy, asked again on each use: Nexus can change it while the agent runs
     readonly property int aiPolicy: Config.options?.policies?.ai ?? 1
@@ -141,9 +223,22 @@ Singleton {
         if (!root.procAlive && root.status !== "starting") return;
         if (root.policyRefusal() === "") return;
         root.queuedText = "";
+        root.pendingTaints = [];
         root.addMessage(Translation.tr("The AI policy in Nexus no longer allows this agent, so it was stopped"), root.interfaceRole);
         root.stopAgent();
     }
+
+    // The usage meter's options: shown again at once
+    readonly property bool usageShowCost: Config.options?.ai?.acp?.usage?.showCost ?? true
+    readonly property bool usageShowLimits: Config.options?.ai?.acp?.usage?.showLimits ?? true
+    onUsageShowCostChanged: root.refreshUsage()
+    onUsageShowLimitsChanged: root.refreshUsage()
+
+    // Computer use (ai.acp.computerUse, ai.acp.handsServers, handsBlocked): sent to the agent only at a session's start
+    // (startParams()), so a change while a session runs restarts the agent at the next send (sendUserMessage). Until
+    // then the running session is held to the stricter of the two
+    readonly property string handsSig: JSON.stringify(root.handsConfig())
+    onHandsSigChanged: root.handsOptionsChanged()
 
     // "" when the policy allows the agent now, else the line that says why not
     function policyRefusal(): string {
@@ -157,6 +252,14 @@ Singleton {
 
     function ensureStarted(): bool {
         if (root.status === "starting" || root.status === "ready") return true;
+        if (root.handoff !== null) {
+            // The session is on its way to a terminal: an agent started now could load it and write to it as well, and
+            // no later start may load it from wantSession either
+            root.wantSession = "";
+            root.ownReload = "";
+            root.say(Translation.tr("Wait: the session is moving to a terminal"));
+            return false;
+        }
         if (root.procAlive) {
             // The agent before is still ending: start again once it has
             root.restartAfterExit = true;
@@ -185,6 +288,7 @@ Singleton {
         root.agent = found.agent;
         root.workDir = found.agent.cwd !== "" ? found.agent.cwd : root.defaultWorkDir;
         root.status = "starting";
+        GlobalStates.agentStarted = true; // the bar reads busy from now on, also after /backend builtin
         root.syncState();
         // The folders first (private), then the stored sessions, then the agent
         const dirs = [root.acpState, root.approvalsDir];
@@ -233,6 +337,7 @@ Singleton {
                 root.addMessage(Translation.tr("Wait for the agent to finish, or press Stop"), root.interfaceRole);
             return false;
         }
+        if (root.sessionSig !== root.startSigNow()) return root.restartForOptions(text);
         root.addLocalMessage(text, "user");
         const key = root.sendRequest("session/prompt", Acp.textPrompt(root.sess.id, text), "prompt", {});
         Acp.phaseOnPromptSent(root.sess, key);
@@ -246,6 +351,7 @@ Singleton {
     function stopTurn() {
         if (root.queuedText !== "") {
             root.queuedText = "";
+            root.pendingTaints = [];
             root.addMessage(Translation.tr("Not sent: the agent was stopped before it was ready"), root.interfaceRole);
         }
         if (root.status === "starting" || root.setupPending) {
@@ -263,6 +369,184 @@ Singleton {
         for (const l of out.lines) root.writeLine(l);
         root.applyEffects(out.effects);
         cancelWait.restart();
+    }
+
+    // Content from outside (a notification, a crash log, the clipboard) is about to be sent: the session that gets it
+    // is tainted with reason, and the chat says so (showTaint). Before the agent is ready the reason waits for the
+    // session the queued message goes to (setupDone). false for a reason the client cannot name
+    function addTaint(reason: string): bool {
+        if (typeof reason !== "string" || root.taintWords[reason] === undefined) return false;
+        if (root.sess !== null) Acp.addTaint(root.sess, reason);
+        const ready = root.sess !== null && root.status === "ready" && !root.setupPending;
+        if (!ready && root.pendingTaints.indexOf(reason) < 0) root.pendingTaints = [...root.pendingTaints, reason];
+        root.syncState();
+        root.refuseHands();
+        return true;
+    }
+
+    // ---- computer use and the panic
+
+    // The panic key (its global, with false: the bind's exec twin runs agent-panic.py itself, and two runs would race),
+    // the IPC panic() and the chip menu (true). Every held request is answered "cancelled" with session/cancel, the
+    // agent is stopped without waiting, the built-in assistant's turn too (it can run approved commands), and the
+    // computer-use servers are denied at the next start until the user allows them again. false when a panic came
+    // less than 3 s ago (nothing done)
+    function panic(runScript: bool): bool {
+        const now = Date.now();
+        if (now - root.panicAt < 3000) return false;
+        root.panicAt = now;
+        root.handoff = null; // a hand-off under way does not open its terminal
+        root.restartAfterExit = false;
+        root.queuedText = "";
+        root.pendingTaints = [];
+        root.cancelTurn();
+        root.stopAgent();
+        Ai.stopTurn();
+        root.handsWasActive = false;
+        handsHold.stop();
+        root.handsBlocked = true;
+        root.handsDirty = true;
+        root.refreshHands();
+        root.say(Translation.tr(
+            "Stopped by the panic key. Computer-use tools stay blocked until you allow them again"));
+        if (runScript) Quickshell.execDetached(["/usr/bin/env", "python3", "-I", root.panicScriptPath]);
+        return true;
+    }
+
+    // "Allow computer-use tools again" (the chip menu): the next session start no longer denies them. A running
+    // session is restarted at the next send (handsSig). The panic and a breach stopped the agent, so its next start
+    // loads the stored chat as "a loaded session", and computer use is refused there: the line says so
+    function allowHands() {
+        if (!root.handsBlocked) return;
+        root.handsBlocked = false;
+        root.say(Translation.tr("Computer-use tools are allowed again in a new session (/new)"));
+    }
+
+    // "Start ydotool again" after the panic key stopped it. Never automatic
+    function startYdotool() {
+        root.ydotoolStopped = false;
+        Quickshell.execDetached(["systemctl", "--user", "start", "ydotool.service"]);
+    }
+
+    // A computer-use request that may not be allowed now (the screen locked, or outside text in the chat; acp.js
+    // handsRefusal) is answered with its reject_once option at once, with a line saying why. The only answer code
+    // chooses besides a deny rule's, and never an allow
+    function refuseHands() {
+        const s = root.sess;
+        if (s === null) return;
+        let refused = false;
+        for (const key of Object.keys(s.permissions)) {
+            const r = Acp.handsRefusal(s, key, root.screenLocked);
+            if (r === null) continue;
+            const toolCallId = s.permissions[key].toolCallId;
+            const line = Acp.answerPermission(s, key, r.optionId, s.permissions[key].at, false, root.screenLocked);
+            if (line === null) continue;
+            root.writeLine(line);
+            root.say(Translation.tr("Refused: %1").arg(root.handsRefusedWords[r.why] ?? r.why));
+            root.refreshKey("tool:" + toolCallId);
+            refused = true;
+        }
+        if (refused) root.syncState();
+    }
+
+    // A listed or input-command tool ran without a request (acp.js breach): the turn is stopped, then the agent, the
+    // computer-use servers are blocked, and a line and a critical notification say so (the tool's name, plain text)
+    function onBreach(toolCallId: string) {
+        const name = Present.label(root.sess?.toolCalls?.[toolCallId]?.name || toolCallId, 80);
+        const text = Translation.tr(
+            "A tool that drives the mouse or keyboard ran without asking you (%1). The agent was stopped.");
+        root.queuedText = "";
+        root.pendingTaints = [];
+        root.cancelTurn();
+        root.stopAgent();
+        root.handsBlocked = true;
+        root.say(text.arg(name));
+        const plain = name.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+        Quickshell.execDetached(["notify-send", "-a", "caelestia4", "-u", "critical", Translation.tr("Agent stopped"),
+            text.arg(plain)]);
+    }
+
+    function refreshHands() {
+        if (!root.handsDirty && root.handsSess === root.sess) return;
+        root.handsDirty = false;
+        root.handsSess = root.sess;
+        const v = Present.handsView(root.sess);
+        if (v.active) {
+            handsHold.stop();
+            root.handsWasActive = true;
+        } else if (root.handsWasActive) {
+            if (!handsHold.running) handsHold.restart();
+            v.active = true;
+        }
+        if (JSON.stringify(v) !== JSON.stringify(root.hands)) root.hands = v;
+    }
+
+    // What agent-panic.py stops besides the agent: the hands entries ({ name, stop: argv split on spaces, match }), and
+    // ydotool.service when computer use is on and the option says so
+    function panicConfig(): var {
+        const list = Config.options?.ai?.acp?.handsServers ?? [];
+        const hands = [];
+        for (let i = 0; i < (list.length ?? 0); i++) {
+            const e = list[i];
+            const name = typeof e === "string" ? e : e?.name;
+            if (typeof name !== "string" || name === "") continue;
+            const h = { "name": name };
+            const stop = typeof e?.stop === "string" ? e.stop.trim().split(/\s+/).filter(w => w.length > 0) : [];
+            if (stop.length > 0) h.stop = stop;
+            if (typeof e?.match === "string" && e.match !== "") h.match = e.match;
+            hands.push(h);
+        }
+        const computerUse = (Config.options?.ai?.acp?.computerUse ?? false) === true;
+        const ydotool = (Config.options?.ai?.acp?.panicStopsYdotool ?? true) === true;
+        return { "hands": hands, "stopYdotool": computerUse && ydotool };
+    }
+    readonly property string panicSig: JSON.stringify(root.panicConfig())
+    onPanicSigChanged: if (root.procAlive) root.writePanicFile()
+
+    // panic.json (0600 in the 0700 folder): the running agent's timeout wrapper by pid and start time (agent-panic.py
+    // kills nothing else under a reused pid), or rootPid 0 when none runs
+    function writePanicFile() {
+        const live = root.procAlive && root.agentPid > 1 && root.agentStartTicks > 0;
+        const doc = Object.assign({ "version": 1, "rootPid": live ? root.agentPid : 0,
+            "startedAt": live ? root.agentStartTicks : 0 }, root.panicConfig());
+        root.writePrivate(root.panicPath, JSON.stringify(doc), "");
+    }
+
+    // Field 22 of /proc/<pid>/stat (the start time in clock ticks), or 0. Read through a FileView made for the read
+    function procStartTicks(pid: int): int {
+        if (pid <= 1) return 0;
+        const f = root.readFileComponent.createObject(root, { "path": `/proc/${pid}/stat` });
+        const text = f.text() ?? "";
+        f.destroy();
+        const fields = text.slice(text.lastIndexOf(")") + 2).split(" ");
+        const ticks = Number(fields[19]);
+        return Number.isInteger(ticks) && ticks > 0 ? ticks : 0;
+    }
+
+    // panic.stamp changed: agent-panic.py ran (the panic key's exec, also when the shell was stuck). The first stamp
+    // read is an old one and says nothing
+    function onStamp(text: string) {
+        let d = null;
+        try {
+            d = JSON.parse(text);
+        } catch (e) {
+            d = null;
+        }
+        if (d === null || typeof d !== "object" || d.version !== 1 || typeof d.at !== "number" || !Number.isFinite(d.at))
+            return;
+        if (root.stampAt < 0) {
+            root.stampAt = d.at;
+            return;
+        }
+        if (d.at <= root.stampAt) return;
+        root.stampAt = d.at;
+        const stopped = Array.isArray(d.stopped) ? d.stopped.filter(x => typeof x === "string").slice(0, 40) : [];
+        const what = stopped.map(x => x === "agent" ? Translation.tr("the agent") : x === "ydotool" ? "ydotool"
+            : x.startsWith("hands:") ? Present.label(x.slice(6), 64) : "").filter(w => w !== "");
+        root.handsBlocked = true;
+        root.ydotoolStopped = stopped.indexOf("ydotool") >= 0;
+        root.say(Translation.tr("Stopped by the panic key: %1")
+            .arg(what.length > 0 ? what.join(", ") : Translation.tr("nothing was running")));
     }
 
     function clearMessages() {
@@ -290,6 +574,11 @@ Singleton {
         root.messageIDs = root.messageIDs.filter((_, i) => i !== index);
         delete root.messageByID[id];
         delete root.idToKey[id];
+    }
+
+    // A line of the interface in the chat
+    function say(text: string) {
+        root.addMessage(text, root.interfaceRole);
     }
 
     function addMessage(text, role) {
@@ -377,8 +666,26 @@ Singleton {
             root.addMessage(refusal, root.interfaceRole);
             return false;
         }
+        // A hand-off under way (or its registry read): its session gets its mark only at the end, so no load now
+        if (root.handoff !== null || registryProc.running) {
+            root.say(Translation.tr("Wait: the session is moving to a terminal"));
+            return false;
+        }
+        // A session handed off to a terminal: not while a process of the CLI holds it there (two writers fork the
+        // transcript). When the registry cannot be read the user is asked once (a second /load within 60 s)
+        if (root.sessionMark(entry.sessionId, entry.agent, "handedOffAt") !== "") {
+            const c = root.loadConfirm;
+            if (c !== null && c.id === entry.sessionId && Date.now() - c.at <= 60000) {
+                root.loadConfirm = null;
+            } else {
+                root.loadConfirm = null;
+                root.checkRegistry("load", entry.sessionId);
+                return true;
+            }
+        }
         root.wantSession = entry.sessionId;
         root.wantNew = false;
+        root.ownReload = "";
         if (root.status === "ready" && root.conn?.initialized) root.openSession(entry.sessionId);
         else if (root.status !== "starting") root.ensureStarted();
         return true;
@@ -388,7 +695,7 @@ Singleton {
     function pendingPermission(message): var {
         root.permissionsVersion;
         const key = root.permissionKeyOf(message);
-        return key === "" ? null : Acp.permissionView(root.sess, key);
+        return key === "" ? null : Acp.permissionView(root.sess, key, undefined, root.screenLocked);
     }
 
     // The user's click on one of the box's buttons. key and at are the box's view of the request (permissionView), so
@@ -401,8 +708,17 @@ Singleton {
         if (root.sess.permissions[key].at !== at) return false;
         const toolCallId = root.sess.permissions[key].toolCallId;
         const approval = Acp.approvalFor(root.sess, key, optionId);
-        const line = Acp.answerPermission(root.sess, key, optionId, at, approval !== null);
+        const line = Acp.answerPermission(root.sess, key, optionId, at, approval !== null, root.screenLocked);
         if (line === null) return false;
+        // A plan answer that clears the context: marked in sessions.json at once, not only when the turn ends well (a
+        // crash, the panic or a breach before that would leave a later load with no mark, and /terminal would resume
+        // an id that is no longer the agent's inner session)
+        const name = root.agent?.name ?? "";
+        if (root.sess.freshContext === true && root.rawEntry(root.sess.id, name) !== null
+                && root.sessionMark(root.sess.id, name, "contextCleared") === "") {
+            root.setMark(root.sess.id, name, "contextCleared", true);
+            root.saveSessions();
+        }
         if (approval !== null) {
             const path = `${root.approvalsDir}/${approval.toolCallId}.json`;
             root.writePrivate(path, Present.approvalText(approval, Date.now()), "",
@@ -411,8 +727,224 @@ Singleton {
             root.writeLine(line);
         }
         root.refreshKey("tool:" + toolCallId);
+        root.handsDirty = true; // an allowed computer-use call is active from now on
         root.syncState();
         return true;
+    }
+
+    // ---- the terminal hand-off
+
+    // /terminal, the chip menu and the bind: the agent's session continues in a terminal (the agent entry's terminal
+    // command, "claude --resume {session}"). The sidebar's agent ends first and the CLI's registry is read after its
+    // end: two programs writing one transcript fork it. A session that holds outside text is handed off only when asked
+    // twice, as the terminal applies none of the sidebar's taint rules; the second ask must come from the chat
+    // (/terminal or the chip menu), never from the bind (fromBind true): its global can be dispatched by any process of
+    // the user, the agent's own commands included, as `qs ipc` can. true when the hand-off goes ahead; any refusal is a line in
+    // the chat
+    function handOffToTerminal(fromBind): bool {
+        if (root.handoff !== null) return true;
+        if (!(Config.options?.ai?.acp?.terminalHandoff ?? true)) {
+            root.say(Translation.tr("Continuing in a terminal is off: Nexus › Assistant"));
+            return false;
+        }
+        const subj = root.handoffSubject();
+        if (subj === null) {
+            root.say(Translation.tr("There is no session to continue in a terminal yet: send a message first"));
+            return false;
+        }
+        const argv = Present.terminalArgv(root.agentEntry(subj.agent)?.terminal, subj.id, subj.cwd);
+        if (argv === null) {
+            root.say(Translation.tr(
+                "The agent %1 has no terminal command with {session} in it. Set it in Nexus (Panels > Assistant > Advanced)")
+                .arg(Present.label(subj.agent)));
+            return false;
+        }
+        if (subj.freshContext || root.sessionMark(subj.id, subj.agent, "contextCleared") !== "") {
+            root.say(Translation.tr("This session cannot continue in a terminal: its context was cleared by a plan"));
+            return false;
+        }
+        if (root.isBusyNow() || registryProc.running) {
+            root.say(Translation.tr("Stop the agent first (Stop), then hand off"));
+            return false;
+        }
+        if (subj.taintReasons.length > 0) {
+            const c = root.handoffConfirm;
+            const pending = c !== null && c.id === subj.id && Date.now() - c.at <= 60000;
+            if (!pending || fromBind === true) {
+                if (!pending) root.handoffConfirm = { "id": subj.id, "at": Date.now() };
+                const from = subj.taintReasons.map(r => root.taintWords[r] ?? r).join(", ");
+                if (fromBind === true)
+                    root.say(Translation.tr(
+                        "This chat holds text from %1. In a terminal your own permission settings apply to it. Run %2terminal in the chat to continue.")
+                        .arg(from).arg("/"));
+                else
+                    root.say(Translation.tr(
+                        "This chat holds text from %1. In a terminal your own permission settings apply to it. Run %2terminal again to continue.")
+                        .arg(from).arg("/"));
+                return false;
+            }
+        }
+        // The id, folder and command are kept first: stopAgent() clears the session
+        root.handoff = { "id": subj.id, "cwd": subj.cwd, "argv": argv, "agent": subj.agent };
+        const waitExit = root.procAlive;
+        root.stopAgent();
+        if (!waitExit) root.checkRegistry("handoff", subj.id); // else once it has ended (onAgentExit)
+        return true;
+    }
+
+    // The session a hand-off takes: the running one once it is stored (the agent stores a session only after a prompt;
+    // ours is in sessions.json from that answer on, or was loaded from there), else, with the agent off, the stored one
+    // the agent that ended last had, unless a new session was asked for since. null when there is none
+    function handoffSubject(): var {
+        if (root.sess !== null && root.agent !== null) {
+            if (root.rawEntry(root.sess.id, root.agent.name) === null) return null;
+            return { "id": root.sess.id, "cwd": root.workDir, "agent": root.agent.name,
+                "freshContext": root.sess.freshContext === true, "taintReasons": root.sess.taintReasons.slice() };
+        }
+        const l = root.lastSession;
+        if (l === null || root.procAlive || root.status === "starting" || root.wantNew) return null;
+        if (l.agent !== root.agentName || root.rawEntry(l.id, l.agent) === null) return null;
+        return l;
+    }
+
+    // The config entry of an agent (its terminal command is read only here), or null
+    function agentEntry(name: string): var {
+        const list = Config.options?.ai?.acp?.agents ?? [];
+        for (let i = 0; i < (list.length ?? 0); i++)
+            if (list[i]?.name === name) return list[i];
+        return null;
+    }
+
+    // The registry says what holds the session: nothing (or it cannot be read) -> the terminal opens; a live process
+    // -> refused, and the session stays stored for a later try
+    function finishHandoff(state: string, pid: int) {
+        const h = root.handoff;
+        root.handoff = null;
+        if (h === null) return;
+        if (state === "held") {
+            root.say(Translation.tr("The agent's session is still held by a process (pid %1); try again in a few seconds")
+                .arg(pid));
+            return;
+        }
+        root.handoffConfirm = null;
+        // Never loaded again on its own: the terminal has it now
+        root.setMark(h.id, h.agent, "handedOffAt", new Date().toISOString());
+        root.sessionsData.current = null;
+        if (root.wantSession === h.id) root.wantSession = "";
+        if (root.ownReload === h.id) root.ownReload = "";
+        root.wantNew = true;
+        root.lastSession = null;
+        root.saveSessions();
+        AppLauncher.execInTerminal(h.argv, h.cwd);
+        root.say(Translation.tr("Continued in a terminal (session %1)").arg(h.id.slice(0, 8)));
+    }
+
+    // Reads the CLI's live registry for one session id (registryProgram) -> registryProc.onExited
+    function checkRegistry(purpose: string, sessionId: string) {
+        registryProc.purpose = purpose;
+        registryProc.sessionId = sessionId;
+        registryProc.command = ["timeout", "5", "/usr/bin/env", "python3", "-I", "-c", root.registryProgram,
+            root.claudeSessionsDir, sessionId];
+        registryProc.running = true;
+    }
+
+    // What holds a session, from <config>/sessions/<pid>.json (the CLI's live registry; undocumented, read as the
+    // adapter's live-registry.js reads it): only names "<digits>.json", at most 200 of them, regular files of at most
+    // 64 KiB opened without following a link, only the keys sessionId and pid, the name's pid equal to pid, and that
+    // pid alive and ours (/proc/<pid> of our uid). procStart is not compared (its format is not documented): a reused
+    // pid only refuses, which is the safe side. Prints {"state": "free"|"held"|"unreadable", "pid"}. No folder: free
+    readonly property string registryProgram: [
+        "import json, os, re, stat, sys",
+        "d, sid, uid = sys.argv[1], sys.argv[2], os.getuid()",
+        "def done(state, pid=0):",
+        "    print(json.dumps({'state': state, 'pid': pid}))",
+        "    sys.exit(0)",
+        "try:",
+        "    names = [n for n in os.listdir(d) if re.fullmatch(r'[0-9]{1,10}\\.json', n)]",
+        "except FileNotFoundError:",
+        "    done('free')",
+        "except OSError:",
+        "    done('unreadable')",
+        "if len(names) > 200:",
+        "    done('unreadable')",
+        "bad = False",
+        "for n in sorted(names):",
+        "    try:",
+        "        fd = os.open(os.path.join(d, n), os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)",
+        "    except FileNotFoundError:",
+        "        continue",
+        "    except OSError:",
+        "        bad = True",
+        "        continue",
+        "    try:",
+        "        st = os.fstat(fd)",
+        "        data = os.read(fd, 65537) if stat.S_ISREG(st.st_mode) and st.st_size <= 65536 else None",
+        "    except OSError:",
+        "        data = None",
+        "    finally:",
+        "        os.close(fd)",
+        "    try:",
+        "        rec = json.loads(data.decode('utf-8')) if data is not None and len(data) <= 65536 else None",
+        "    except ValueError:",
+        "        rec = None",
+        "    if not isinstance(rec, dict):",
+        "        bad = True",
+        "        continue",
+        "    pid = rec.get('pid')",
+        "    if rec.get('sessionId') != sid or type(pid) is not int or str(pid) != n[:-5] or pid <= 1:",
+        "        continue",
+        "    try:",
+        "        if os.stat('/proc/%d' % pid).st_uid == uid:",
+        "            done('held', pid)",
+        "    except OSError:",
+        "        pass",
+        "done('unreadable' if bad else 'free')"
+    ].join("\n")
+
+    // sessions.json entries pass through acp.js cleanEntry, which keeps its own fields only: the client's marks on an
+    // entry are carried over by hand. handedOffAt (ISO time): the session went to a terminal; contextCleared (true): a
+    // plan answer cleared its context, so the agent's inner session id is no longer this one
+    readonly property var markNames: ["handedOffAt", "contextCleared"]
+
+    function isEntryOf(e, sessionId: string, agent: string): bool {
+        return e !== null && typeof e === "object" && e.sessionId === sessionId && e.agent === agent;
+    }
+
+    function rawEntry(sessionId: string, agent: string): var {
+        const list = root.sessionsData.sessions;
+        if (!Array.isArray(list)) return null;
+        return list.find(e => root.isEntryOf(e, sessionId, agent)) ?? null;
+    }
+
+    // A mark's value as text ("" when unset or not a valid value)
+    function sessionMark(sessionId: string, agent: string, field: string): string {
+        const v = root.rawEntry(sessionId, agent)?.[field];
+        if (field === "contextCleared") return v === true ? "true" : "";
+        return typeof v === "string" && v.length > 0 && v.length <= 64 ? v : "";
+    }
+
+    // value undefined removes the mark. sessionsData is saved by the caller
+    function setMark(sessionId: string, agent: string, field: string, value) {
+        if (!Array.isArray(root.sessionsData.sessions)) return;
+        root.sessionsData.sessions = root.sessionsData.sessions.map(e => {
+            if (!root.isEntryOf(e, sessionId, agent)) return e;
+            const out = Object.assign({}, e);
+            if (value === undefined) delete out[field];
+            else out[field] = value;
+            return out;
+        });
+    }
+
+    // after (an index acp.js made from before) with each entry's marks from before
+    function keepMarks(before, after): var {
+        const old = Array.isArray(before) ? before : [];
+        return after.map(e => {
+            const o = old.find(x => root.isEntryOf(x, e.sessionId, e.agent));
+            if (o === undefined) return e;
+            const out = Object.assign({}, e);
+            for (const f of root.markNames) if (o[f] !== undefined) out[f] = o[f];
+            return out;
+        });
     }
 
     // ---- state
@@ -433,6 +965,8 @@ Singleton {
         root.currentModelName = Present.label(model?.name || model?.value || "");
         root.sessionTitle = s === null ? "" : Present.label(s.title, 120);
         root.usageText = s === null ? "" : Present.usageText(s.usage);
+        root.refreshUsage();
+        root.refreshHands();
         root.tainted = s !== null && s.tainted;
         root.taintReasons = s === null ? [] : s.taintReasons.slice();
         root.showTaint();
@@ -445,6 +979,115 @@ Singleton {
             root.stateSig = sig;
             root.permissionsVersion += 1;
         }
+    }
+
+    // The usage meter from the session's usage (acp.js applyUsage): set only when it changed. The reset times are
+    // formatted here (present.js leaves "%1" for them): the time alone today, with the weekday after
+    function refreshUsage() {
+        const s = root.sess;
+        const view = s === null ? Present.usageView(null) : Present.usageView(s.usage, Date.now(), root.usageWords,
+            { "showCost": root.usageShowCost, "showLimits": root.usageShowLimits });
+        const tip = view.tooltipLines.map(l => l.resetsAt === null ? l.text : l.text.arg(root.resetTime(l.resetsAt)))
+            .join("\n");
+        if (JSON.stringify(view) !== JSON.stringify(root.usageView)) root.usageView = view;
+        if (tip !== root.usageTooltip) root.usageTooltip = tip;
+    }
+
+    function resetTime(epochS: real): string {
+        const d = new Date(epochS * 1000);
+        return Qt.formatDateTime(d, d.toDateString() === new Date().toDateString() ? "hh:mm" : "ddd hh:mm");
+    }
+
+    // The configured computer-use server names: ai.acp.handsServers holds { name, stop, match } entries (a plain name
+    // is taken too); acp.js checks each name (handsServerList)
+    function handsNames(): var {
+        const list = Config.options?.ai?.acp?.handsServers ?? [];
+        const out = [];
+        for (let i = 0; i < (list.length ?? 0); i++) {
+            const e = list[i];
+            out.push(typeof e === "string" ? e : (typeof e?.name === "string" ? e.name : ""));
+        }
+        return out;
+    }
+
+    function handsConfig(): var {
+        return { "computerUse": (Config.options?.ai?.acp?.computerUse ?? false) === true,
+            "handsServers": root.handsNames(), "handsBlocked": root.handsBlocked };
+    }
+
+    // Whether the running agent's entry gets the Claude _meta (present.js claudeMetaFor: its claudeMeta, else by name
+    // and command for configs written before the field)
+    function claudeMeta(): bool {
+        const list = Config.options?.ai?.acp?.agents ?? [];
+        const name = root.agent?.name ?? root.agentName;
+        for (let i = 0; i < (list.length ?? 0); i++)
+            if (list[i]?.name === name) return Present.claudeMetaFor(list[i]);
+        return false;
+    }
+
+    function startSigNow(): string {
+        return JSON.stringify(root.handsConfig()) + "|" + root.claudeMeta();
+    }
+
+    // session/new (sessionId "") or load/resume params, with the _meta of the options as they are now (kept in
+    // startCfg for setHandsConfig once the session object is made)
+    function startParams(sessionId: string): var {
+        root.startCfg = root.handsConfig();
+        root.startMeta = root.claudeMeta();
+        root.sessionSig = JSON.stringify(root.startCfg) + "|" + root.startMeta;
+        const meta = Acp.sessionMetaOptions(Object.assign({ "claudeMeta": root.startMeta }, root.startCfg));
+        return Acp.sessionParams(root.workDir, root.mcpServers(), sessionId === "" ? undefined : sessionId, meta);
+    }
+
+    // The new session object learns what its start sent: the listed servers, the ones denied, computer use on or off
+    function startHands() {
+        if (root.sess === null) return;
+        const cfg = Object.assign({}, root.startCfg ?? root.handsConfig(),
+            { "scanCommand": Safety.scanCommand, "claudeMeta": root.startMeta });
+        Acp.setHandsConfig(root.sess, cfg);
+    }
+
+    // The options changed while a session runs. The agent keeps what its start sent until the next send restarts it;
+    // the client meanwhile holds the session to the stricter of the two: every server listed in either, computer use
+    // on when either says so (no auto mode), the deny list as sent (a failed call is a breach unless its server was
+    // denied). Computer use turned on: a session in auto mode is moved out of it now
+    function handsOptionsChanged() {
+        const s = root.sess;
+        if (s === null || root.startCfg === null) return;
+        const now = root.handsConfig(), was = root.startCfg;
+        const denied = Array.isArray(s.handsDenied) ? s.handsDenied.slice() : [];
+        const wasOn = s.computerUse === true;
+        Acp.setHandsConfig(s, {
+            "computerUse": was.computerUse || now.computerUse,
+            "handsServers": was.handsServers.concat(now.handsServers.filter(n => was.handsServers.indexOf(n) < 0)),
+            "handsBlocked": false,
+            "scanCommand": Safety.scanCommand,
+            "claudeMeta": root.startMeta
+        });
+        s.handsDenied = denied;
+        if (!wasOn && s.computerUse && root.status === "ready" && !root.setupPending) root.onGuard(Acp.guardMode(s));
+        root.syncState();
+    }
+
+    // A send with other computer-use options than the session started with: the agent is restarted and the session
+    // loaded again (a new one when it was never stored), then the message is sent. The session's taint goes with it
+    function restartForOptions(text: string): bool {
+        const s = root.sess;
+        const stored = root.sessionsData.current?.sessionId === s.id;
+        root.pendingTaints = root.pendingTaints.concat(s.taintReasons.filter(r => root.pendingTaints.indexOf(r) < 0));
+        root.notesAfterStart = [...root.notesAfterStart,
+            Translation.tr("The computer-use settings changed, so the agent was restarted to apply them")];
+        root.wantSession = stored ? s.id : "";
+        root.ownReload = stored ? s.id : "";
+        root.wantNew = !stored;
+        root.stopAgent();
+        if (!root.ensureStarted()) {
+            root.pendingTaints = [];
+            root.ownReload = "";
+            return false;
+        }
+        root.queuedText = text;
+        return true;
     }
 
     // One line in the chat when the session first holds content from outside, for each reason once per chat (a load
@@ -588,6 +1231,7 @@ Singleton {
     function applyEffects(effects) {
         let cancelled = false, guarded = false;
         for (const e of effects ?? []) {
+            if (e.op === "state" && e.what === "hands") root.handsDirty = true;
             if (e.op === "add") root.addFromKey(e.key);
             else if (e.op === "change") root.refreshKey(e.key);
             else if (e.op === "cancel") {
@@ -600,6 +1244,9 @@ Singleton {
                 guarded = true;
             } else if (e.op === "stop") {
                 root.stopForBypass();
+                return;
+            } else if (e.op === "breach") {
+                root.onBreach(e.toolCallId);
                 return;
             } else if (e.op === "full")
                 root.addMessage(Translation.tr("This chat holds as much as the sidebar keeps, so the agent's turn was stopped. Start a new chat with /new"), root.interfaceRole);
@@ -680,9 +1327,10 @@ Singleton {
         }
         // A notification
         if (root.sess === null) return;
-        const n = Acp.onNotification(root.sess, p.msg);
+        const n = Acp.onNotification(root.sess, p.msg, Date.now());
         if (n.line) root.writeLine(n.line);
         root.applyEffects(n.effects);
+        root.refuseHands(); // a tool's output may have tainted the session under a held computer-use request
     }
 
     function onPermission(msg) {
@@ -702,7 +1350,10 @@ Singleton {
         // The user's deny rules answer an execute request at once, with its reject_once option (never an allow one)
         const view = Acp.permissionView(root.sess, out.key);
         const match = Acp.denyMatch(view, root.commandRules, Safety.ruleDecision);
-        if (match === null) return;
+        if (match === null) {
+            root.refuseHands();
+            return;
+        }
         const line = Acp.answerPermission(root.sess, out.key, match.optionId, view.at);
         if (line === null) return;
         root.writeLine(line);
@@ -760,25 +1411,28 @@ Singleton {
             return;
         }
         const caps = root.conn.caps;
+        const own = sessionId !== "" && sessionId === root.ownReload;
+        root.ownReload = "";
         root.discardTurn = false;
         root.wantNew = false;
         root.wantSession = "";
         root.setupPending = true;
         const startMode = root.agent.startMode;
-        const params = sessionId !== "" ? Acp.sessionParams(root.workDir, root.mcpServers(), sessionId) : null;
+        const params = sessionId !== "" ? root.startParams(sessionId) : null;
         if (params !== null && (caps.loadSession || caps.resume)) {
             root.clearTranscript();
             root.sess = Acp.newSession(sessionId, startMode);
+            root.startHands();
             if (caps.loadSession) {
                 Acp.beginReplay(root.sess);
-                root.sendRequest("session/load", params, "load", { "sessionId": sessionId });
+                root.sendRequest("session/load", params, "load", { "sessionId": sessionId, "own": own });
             } else {
                 root.sess.phase = "starting";
-                root.sendRequest("session/resume", params, "resume", { "sessionId": sessionId });
+                root.sendRequest("session/resume", params, "resume", { "sessionId": sessionId, "own": own });
             }
         } else {
             root.sess = null;
-            root.sendRequest("session/new", Acp.sessionParams(root.workDir, root.mcpServers()), "new", {});
+            root.sendRequest("session/new", root.startParams(""), "new", {});
         }
         root.syncState();
     }
@@ -796,7 +1450,7 @@ Singleton {
                 root.forgetSession(info.sessionId);
                 root.clearTranscript();
                 root.sess = null;
-                root.sendRequest("session/new", Acp.sessionParams(root.workDir, root.mcpServers()), "new", {});
+                root.sendRequest("session/new", root.startParams(""), "new", {});
                 root.syncState();
                 return;
             }
@@ -813,6 +1467,7 @@ Singleton {
                 return;
             }
             root.sess = Acp.newSession(sid, root.agent.startMode);
+            root.startHands();
             root.sess.phase = "starting";
             // Its message keys start again from 1: the map of the session before must not hide them
             root.keyToId = ({});
@@ -820,8 +1475,14 @@ Singleton {
         }
         const guard = Acp.applySessionResult(root.sess, result);
         if (info.purpose !== "new") {
-            // What was said before is in the model's context again
-            Acp.addTaint(root.sess, "loaded-chat");
+            // What was said before is in the model's context again. Not when this client restarted the agent itself to
+            // apply new options (restartForOptions): that session's own taint reasons come back exactly (pendingTaints)
+            if (info.own !== true) Acp.addTaint(root.sess, "loaded-chat");
+            // Loaded here again: no longer handed off (/load checked the CLI's registry first)
+            if (root.agent !== null && root.sessionMark(root.sess.id, root.agent.name, "handedOffAt") !== "") {
+                root.setMark(root.sess.id, root.agent.name, "handedOffAt", undefined);
+                root.saveSessions();
+            }
             if (info.purpose === "resume")
                 root.addMessage(Translation.tr("Earlier messages of this session are not shown"), root.interfaceRole);
             root.finishTurnMessages();
@@ -899,6 +1560,8 @@ Singleton {
         root.status = "ready";
         idleStop.restart();
         root.flushNotes();
+        if (root.sess !== null) for (const r of root.pendingTaints) Acp.addTaint(root.sess, r);
+        root.pendingTaints = [];
         root.syncState();
         if (root.queuedText !== "") {
             const text = root.queuedText;
@@ -960,10 +1623,12 @@ Singleton {
     }
 
     function startNewSession() {
-        // Not loaded again on the next start (also when the agent is restarted before the turn ends)
+        // Not loaded again on the next start (also when the agent is restarted before the turn ends), nor handed off
+        root.lastSession = null;
         root.sessionsData.current = null;
         root.saveSessions();
         root.wantNew = true;
+        root.ownReload = "";
         if (root.turnRunning()) {
             root.afterTurn = "new";
             root.stopTurn();
@@ -1003,10 +1668,15 @@ Singleton {
     }
 
     function resetConnection() {
+        if (root.sess !== null && root.agent !== null)
+            root.lastSession = { "id": root.sess.id, "cwd": root.workDir, "agent": root.agent.name,
+                "freshContext": root.sess.freshContext === true, "taintReasons": root.sess.taintReasons.slice() };
         root.finishTurnMessages();
         root.discardTurn = false;
         root.conn = null;
         root.sess = null;
+        root.startCfg = null;
+        root.sessionSig = "";
         root.reqInfo = ({});
     }
 
@@ -1019,6 +1689,10 @@ Singleton {
         agentKill.stop();
         idleStop.stop();
         console.log(`[AcpClient] agent ended (exit code ${exitCode})`);
+        // panic.json says no agent runs; right after a panic only later, so agent-panic.py still reads the pid
+        root.agentStartTicks = 0;
+        if (Date.now() - root.panicAt < 3000) panicReset.restart();
+        else root.writePanicFile();
         if (root.restartAfterExit) {
             root.restartAfterExit = false;
             root.resetConnection();
@@ -1026,9 +1700,14 @@ Singleton {
             root.ensureStarted();
             return;
         }
-        if (wasStopping) return;
+        if (wasStopping) {
+            // A hand-off waits for this end: the registry is read now, then the terminal opens
+            if (root.handoff !== null) root.checkRegistry("handoff", root.handoff.id);
+            return;
+        }
         if (root.queuedText !== "") {
             root.queuedText = "";
+            root.pendingTaints = [];
             root.addMessage(Translation.tr("Your message was not sent"), root.interfaceRole);
         }
         if (exitCode === 126 || exitCode === 127 || (!init && early)) {
@@ -1077,14 +1756,17 @@ Singleton {
     function storeSession() {
         if (root.sess === null || root.agent === null) return;
         const entry = { "agent": root.agent.name, "sessionId": root.sess.id, "cwd": root.workDir, "title": root.sess.title, "updatedAt": new Date().toISOString() };
-        root.sessionsData.sessions = Acp.indexAdd(root.sessionsData.sessions, entry, 50);
+        root.sessionsData.sessions = root.keepMarks(root.sessionsData.sessions,
+            Acp.indexAdd(root.sessionsData.sessions, entry, 50));
+        if (root.sess.freshContext === true) root.setMark(root.sess.id, root.agent.name, "contextCleared", true);
         root.sessionsData.current = { "agent": entry.agent, "sessionId": entry.sessionId, "cwd": entry.cwd };
         root.saveSessions();
     }
 
     function forgetSession(sessionId) {
         if (typeof sessionId !== "string" || root.agent === null) return;
-        root.sessionsData.sessions = Acp.indexForget(root.sessionsData.sessions, root.agent.name, sessionId);
+        root.sessionsData.sessions = root.keepMarks(root.sessionsData.sessions,
+            Acp.indexForget(root.sessionsData.sessions, root.agent.name, sessionId));
         if (root.sessionsData.current?.sessionId === sessionId) root.sessionsData.current = null;
         root.saveSessions();
     }
@@ -1172,6 +1854,7 @@ Singleton {
                 return;
             }
             root.readSessions();
+            root.armStamp();
             root.conn = Acp.newConn();
             root.reqInfo = ({});
             root.loggedBad = false;
@@ -1179,6 +1862,40 @@ Singleton {
             agentProc.command = setupDirs.agentCommand;
             root.startedAt = Date.now();
             agentProc.running = true;
+        }
+    }
+
+    // The CLI's live registry, read for a hand-off (after the agent's end) or a /load of a handed-off session
+    Process {
+        id: registryProc
+        property string purpose: ""
+        property string sessionId: ""
+        stdout: StdioCollector {
+            id: registryOut
+        }
+        onExited: (exitCode, exitStatus) => {
+            let r = null;
+            try {
+                r = exitCode === 0 ? JSON.parse(registryOut.text) : null;
+            } catch (e) {
+                r = null;
+            }
+            const state = ["free", "held", "unreadable"].indexOf(r?.state) >= 0 ? r.state : "unreadable";
+            const pid = state === "held" && Number.isInteger(r.pid) ? r.pid : 0;
+            const id = registryProc.sessionId;
+            if (registryProc.purpose === "handoff") {
+                root.finishHandoff(state, pid);
+            } else if (registryProc.purpose === "load") {
+                if (state === "held") {
+                    root.say(Translation.tr("This session is open in a terminal. Close it there first."));
+                } else if (state === "unreadable") {
+                    root.loadConfirm = { "id": id, "at": Date.now() };
+                    root.say(Translation.tr("If the terminal is closed, run %1load %2 again").arg("/").arg(id));
+                } else {
+                    root.loadConfirm = { "id": id, "at": Date.now() };
+                    root.loadSession(id);
+                }
+            }
         }
     }
 
@@ -1196,11 +1913,54 @@ Singleton {
         onStarted: {
             root.procAlive = true;
             root.agentPid = agentProc.processId ?? 0;
+            root.agentStartTicks = root.procStartTicks(root.agentPid);
+            root.writePanicFile();
             console.log("[AcpClient] agent started");
             idleStop.restart();
             root.sendRequest("initialize", Acp.initializeParams("2"), "init", {});
         }
         onExited: (exitCode, exitStatus) => root.onAgentExit(exitCode)
+    }
+
+    // panic.stamp, written by agent-panic.py. A FileView sees the file appear only while its folder exists: watched
+    // again once the agent's folders are made (armStamp)
+    FileView {
+        id: stampView
+        path: root.stampPath
+        watchChanges: true
+        printErrors: false
+        onFileChanged: reload()
+        onLoaded: root.onStamp(text())
+        onLoadFailed: error => {
+            if (root.stampAt < 0) root.stampAt = 0;
+        }
+    }
+
+    // No stamp read yet (its folder may not have existed): watched again, and the stamp there now is old news
+    function armStamp() {
+        if (root.stampAt !== 0) return;
+        root.stampAt = -1;
+        stampView.path = "";
+        stampView.path = root.stampPath;
+    }
+
+    // The strong computer-use state stays 5 s after the last approved call ended
+    Timer {
+        id: handsHold
+        interval: 5000
+        onTriggered: {
+            root.handsWasActive = false;
+            root.handsDirty = true;
+            root.refreshHands();
+        }
+    }
+
+    // After a panic the agent's end is written to panic.json later, so agent-panic.py started at the same time still
+    // reads the pid it must kill. Not when another agent started meanwhile
+    Timer {
+        id: panicReset
+        interval: 3000
+        onTriggered: if (!root.procAlive) root.writePanicFile()
     }
 
     // The last resort after a stop: what is left of the group gets KILL. Only while the process still runs, so the pid

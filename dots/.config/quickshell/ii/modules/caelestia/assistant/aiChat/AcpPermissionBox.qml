@@ -20,6 +20,9 @@ import "../../../../services/ai/safety.js" as Safety
 // that rule itself, and they are disabled once the session has read content from outside. An option that would switch
 // to a mode that does not ask is disabled always. A click answers the request on show (its key and at) and none that
 // took its place, and a click within 500 ms of the request on show changing is ignored (a double click, a swap).
+// A computer-use request (acp.js handsKind: a listed server's tool, an input command, or a tool whose name suggests
+// one) says so first, with its server; for the first two only "once" and "no" can be clicked, and none of its allow
+// options while the screen is locked or the chat holds content from outside (refusedWhy: AcpClient answers "no").
 Rectangle {
     id: root
 
@@ -28,6 +31,8 @@ Rectangle {
     readonly property bool isCommand: (view?.command ?? "") !== ""
     readonly property var risk: isCommand ? Safety.commandTier(view.command) : ({ "tier": "write", "reasons": [] })
     readonly property bool hasAlways: (view?.options ?? []).some(o => o.kind === "allow_always")
+    // caelestia4: "listed", "input-command", "possible" or "" (acp.js permissionView's hands)
+    readonly property string handsKind: typeof view?.hands === "string" ? view.hands : ""
     readonly property string viewSig: root.view ? root.view.key + "#" + root.view.at : ""
     property real shownAt: Date.now()
 
@@ -106,6 +111,48 @@ Rectangle {
             font: CC.Tokens.font.body.small
             color: Colours.palette.m3outline
             text: Translation.tr("Kind: %1").arg(AcpClient.kindText(root.view?.kind ?? "other"))
+        }
+
+        StyledText { // caelestia4: a computer-use tool: it can move the mouse and type (by its server, or by its name)
+            visible: root.handsKind !== ""
+            Layout.fillWidth: true
+            wrapMode: Text.Wrap
+            font: CC.Tokens.font.body.medium
+            color: Colours.palette.m3error
+            text: root.handsKind === "possible" ? Translation.tr("May drive your mouse or keyboard (by its name)")
+                : Translation.tr("Drives your mouse or keyboard")
+        }
+
+        StyledText { // caelestia4: its MCP server as the request names it (and where the agent says it came from)
+            visible: (root.view?.server?.name ?? "") !== ""
+            Layout.fillWidth: true
+            wrapMode: Text.WrapAnywhere
+            textFormat: Text.PlainText
+            font: CC.Tokens.font.body.small
+            color: Colours.palette.m3outline
+            text: (root.view?.server?.source ?? "") === ""
+                ? Translation.tr("Server: %1").arg(Safety.visibleText(root.view?.server?.name ?? ""))
+                : Translation.tr("Server: %1 (%2)").arg(Safety.visibleText(root.view?.server?.name ?? ""))
+                    .arg(Safety.visibleText(root.view?.server?.source ?? ""))
+        }
+
+        StyledText { // caelestia4: a computer-use call has finished in this session: what it saw can steer this one
+            visible: root.view?.screenRead === true
+            Layout.fillWidth: true
+            wrapMode: Text.Wrap
+            font: CC.Tokens.font.body.small
+            color: Colours.palette.m3error
+            text: Translation.tr("The agent may have read your screen; check what it will do")
+        }
+
+        StyledText { // caelestia4: not allowed now (the screen is locked, or outside text): AcpClient answers "no"
+            visible: (root.view?.refusedWhy ?? "") !== ""
+            Layout.fillWidth: true
+            wrapMode: Text.Wrap
+            font: CC.Tokens.font.body.small
+            color: Colours.palette.m3error
+            text: Translation.tr("Refused: %1").arg(AcpClient.handsRefusedWords[root.view?.refusedWhy ?? ""]
+                ?? Translation.tr("not allowed now"))
         }
 
         StyledText { // The request's title, as the agent wrote it

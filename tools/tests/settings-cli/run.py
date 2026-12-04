@@ -363,6 +363,24 @@ def main():
         refused(["set", "e4:ai.acp.agents", '[{"name": "x", "command": "/bin/sh"}]'], "protected",
                 what="ai.acp.agents (the agent's command) is refused")
         refused(["set", "e4:ai.acp.shellTools", "false"], "protected", what="ai.acp.shellTools is refused")
+        # caelestia4: Phase 3: computer use, the hands indicator, the panic behaviour, hand-offs and dictation; each
+        # in the catalogue, and neither its set (with a value of its own type) nor its reset goes through
+        phase3 = {
+            "e4:ai.acp.computerUse": "true", "e4:ai.acp.handsServers": '[{"name": "x", "stop": "rm -rf ~"}]',
+            "e4:ai.acp.panicStopsYdotool": "false", "e4:ai.acp.barIndicator": "false",
+            "e4:ai.acp.terminalHandoff": "false", "e4:ai.acp.usage.showLimits": "false",
+            "e4:ai.acp.usage.showCost": "false", "e4:ai.handoff.notifications": "false",
+            "e4:ai.handoff.blockApps": "[]", "e4:ai.handoff.crashes": "false", "e4:ai.handoff.crashScope": "all",
+            "e4:ai.handoff.crashPollMin": "2", "e4:ai.handoff.maxChars": "20000", "e4:ai.dictation.enabled": "true",
+            "e4:ai.dictation.command": "/tmp/x", "e4:ai.dictation.timeoutSec": "600",
+            "e4:ai.dictation.maxChars": "20000", "e4:ai.dictation.cancelOnClose": "false",
+            "e4:ai.dictation.holdToTalk": "true",
+        }
+        missing = [i for i in phase3 if i not in entries]
+        check(not missing, "the Phase 3 options are in the catalogue", str(missing))
+        for i, v in phase3.items():
+            refused(["set", i, v], "protected", "panels/assistant", what=f"{i} is refused")
+            refused(["reset", i], "protected", what=f"and so is its reset ({i})")
         for prefix in settings.C_PROTECTED_KEYS:
             for e in entries.values():
                 if e["store"] == "c" and (e["key"] == prefix or e["key"].startswith(prefix + ".")):

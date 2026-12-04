@@ -1,0 +1,20 @@
+#!/usr/bin/env python3
+"""Stub coredumpctl, systemctl, journalctl and hyprctl (one file, linked under each name) for the real
+crash-report.py: logs "<name> <argv as JSON>" to $CW_DIR/tools.log. Nothing failed and no coredump; hyprctl reports
+one made-up monitor whose name is $CW_MONWORD. Anything else exits 98."""
+import json
+import os
+import sys
+
+name = os.path.basename(sys.argv[0])
+args = sys.argv[1:]
+with open(os.path.join(os.environ["CW_DIR"], "tools.log"), "a", encoding="utf-8") as f:
+    f.write(name + " " + json.dumps(args) + "\n")
+if name == "coredumpctl" and args[:1] == ["list"]:
+    print("[]")
+elif name == "systemctl" and "list-units" in args:
+    print("[]")
+elif name == "hyprctl" and args == ["monitors", "-j"]:
+    print(json.dumps([{"name": os.environ["CW_MONWORD"], "description": "", "make": "", "model": "", "serial": ""}]))
+elif name != "journalctl":
+    sys.exit(98)

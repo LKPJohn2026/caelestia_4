@@ -61,6 +61,8 @@ shell_log() {
 # Secret-looking text in the log: "Authorization: Basic …" (the scheme and the value), "Bearer …", "Basic" + base64,
 # a secret-named "k=v" / "k: v" (also api_key=, X_API_KEY=, x-api-key:), "password …" / "token '…'" with no colon,
 # user:pass@ in URLs, and key-like words. Some plain words after "token" or "password" go too: better safe.
+# redact.py is the Python port (with e-mail, MAC and monitor words on top); a change here goes there too, and both
+# run the shared vectors in tools/tests/nexus-redaction/vectors.json.
 redact() {
     local q="[\"']?" v="[^[:space:]\"',;}&]+"
     sed -E \

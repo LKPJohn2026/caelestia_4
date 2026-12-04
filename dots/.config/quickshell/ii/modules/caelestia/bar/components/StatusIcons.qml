@@ -9,6 +9,11 @@ import qs.modules.caelestia.adapters
 import qs.modules.caelestia.utils
 import qs.modules.caelestia.bar.components.status
 import Quickshell.Services.Pipewire
+import qs as E4Root // caelestia4: keep (GlobalStates.agentStarted)
+import qs.modules.common as E4C // caelestia4: keep (ai options)
+import qs.services as E4S // caelestia4: keep (Dictation)
+import qs.services.acp as E4Acp // caelestia4: keep (AcpClient)
+import "agentStatus.js" as AgentStatus
 
 StyledRect {
     id: root
@@ -38,13 +43,29 @@ StyledRect {
     readonly property bool micInUse: Pipewire.linkGroups.values.some(g => g.source?.type === PwNodeType.AudioSource && g.target?.type === PwNodeType.AudioInStream)
     readonly property bool screenCaptured: Pipewire.linkGroups.values.some(g => g.source?.type === PwNodeType.VideoSource)
     readonly property bool updatesPending: SystemUpdates.pending // repo + AUR packages, or new caelestia_4 commits
+    // caelestia4: the agent (busy, computer-use tools) and dictation, in the same group (agentStatus.js). AcpClient and
+    // Dictation are read only once in use (the agent backend chosen or computer use on; dictation on), so the bar
+    // creates neither on its own. Reading them starts nothing: only the sidebar starts the agent or a recording
+    readonly property var aiOptions: E4C.Config.options.ai
+    // caelestia4: also once the agent was started (GlobalStates.agentStarted): /backend builtin does not stop its turn
+    readonly property bool acpInUse: aiOptions.backend === "acp" || (aiOptions.acp?.computerUse ?? false)
+        || E4Root.GlobalStates.agentStarted
+    readonly property bool dictationOn: aiOptions.dictation?.enabled ?? false
+    readonly property var agentInd: AgentStatus.indicator({
+        "dictationEnabled": root.dictationOn,
+        "daemonState": root.dictationOn ? E4S.Dictation.daemonState : "",
+        "barIndicator": root.aiOptions.acp?.barIndicator ?? true,
+        "busy": root.acpInUse && E4Acp.AcpClient.busy,
+        "hands": root.acpInUse ? E4Acp.AcpClient.hands : null
+    })
+    readonly property bool privacyShown: AgentStatus.privacyShown(root.micInUse, root.screenCaptured, root.agentInd)
 
     // Entries that can shrink to nothing, spacing included
     function collapsed(entry: var): bool {
         if (entry.id === "lockStatus")
             return !Hypr.capsLock && !Hypr.numLock;
         if (entry.id === "privacy") // caelestia4
-            return !root.micInUse && !root.screenCaptured;
+            return !root.privacyShown;
         if (entry.id === "updates") // caelestia4
             return !root.updatesPending;
         return false;
@@ -94,7 +115,7 @@ StyledRect {
                         Item {
                             clip: true
                             implicitWidth: privacyCol.implicitWidth
-                            implicitHeight: (root.micInUse || root.screenCaptured) ? privacyCol.implicitHeight : 0
+                            implicitHeight: root.privacyShown ? privacyCol.implicitHeight : 0
 
                             Column {
                                 id: privacyCol
@@ -114,6 +135,50 @@ StyledRect {
                                     color: Colours.palette.m3error
                                     fontStyle: Tokens.font.icon.medium
                                     fill: 1
+                                }
+
+                                // caelestia4: dictation (Voxtype recording, ours or not, then transcribing)
+                                MaterialIcon {
+                                    visible: root.agentInd.dictation !== ""
+                                    text: root.agentInd.dictation || "mic"
+                                    color: root.agentInd.dictation === "mic" ? Colours.palette.m3error : root.colour
+                                    fontStyle: Tokens.font.icon.medium
+                                    fill: 1
+                                }
+
+                                // caelestia4: the agent is working (ai.acp.barIndicator)
+                                MaterialIcon {
+                                    visible: root.agentInd.busy
+                                    text: "smart_toy"
+                                    color: root.colour
+                                    fontStyle: Tokens.font.icon.medium
+                                    fill: 1
+                                }
+
+                                // caelestia4: the agent has computer-use tools, pulsing while one runs. Not optional
+                                MaterialIcon {
+                                    id: handsIcon
+
+                                    visible: root.agentInd.hands
+                                    text: "pan_tool"
+                                    color: Colours.palette.m3error
+                                    fontStyle: Tokens.font.icon.medium
+                                    fill: 1
+
+                                    SequentialAnimation on opacity {
+                                        running: root.agentInd.handsActive
+                                        loops: Animation.Infinite
+                                        onRunningChanged: if (!running) handsIcon.opacity = 1
+
+                                        NumberAnimation {
+                                            to: 0.35
+                                            duration: 500
+                                        }
+                                        NumberAnimation {
+                                            to: 1
+                                            duration: 500
+                                        }
+                                    }
                                 }
                             }
                         }

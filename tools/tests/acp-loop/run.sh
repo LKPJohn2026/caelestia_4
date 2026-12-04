@@ -13,6 +13,16 @@
 # A third run (stops.qml) uses a copy whose idle stop is cut from 20 minutes to IDLE_MS (a sed on the copied
 # AcpClient.qml only) and a stub that sends notifications on its own: the idle stop and its line, none during a turn
 # or an open question, a sign-in error that stops the agent, and a prompt too long for the relay's line cap.
+# A fourth run (options.qml) checks Phase 3's usage meter, the session's _meta (ask and deny rules, bypass off) on
+# new, load and resume, the restart when the computer-use options change, and taint from outside (addTaint).
+# A fifth run (terminal.qml) checks the terminal hand-off (handOffToTerminal) and /load of a handed-off session, with
+# a stub uwsm-app first on PATH (it only notes its argv) and the CLI's registry as files in the made-up HOME.
+# A sixth run (hands.qml) checks computer use and the panic: panic.json, the hands box, the refusals (locked screen,
+# outside text), no breach on a load's replay or a denied call, the breach that stops the agent, and panic() with the
+# real agent-panic.py against the test's own processes, with stub notify-send, systemctl and hands-stop first on PATH.
+# A seventh run (chat.qml) builds the sidebar's chat (AiChat.qml) with stub widgets and the real AssistantHandoff.qml
+# and Dictation.qml: hand-offs pre-filled and tainting their send, /clipboard, /terminal, the usage pill, the computer
+# use chips and the agent's actions, and the mic button against the stub voxtype (tools/tests/voxtype-stub).
 #
 # Isolation: a temporary shell root holding a copy of services/acp and services/ai with stub singletons (stubs/), the
 # offscreen Qt platform (no compositor, no window), env -i, a made-up HOME and runtime directory, a private D-Bus
@@ -40,6 +50,7 @@ chmod 700 "$T/run"
 cp -r "$here/stubs/." "$shell/"
 cp "$here/shell.qml" "$shell/shell.qml"
 cp "$II/services/acp/"{AcpClient.qml,acp.js,present.js} "$shell/services/acp/"
+cp "$II/services/AppLauncher.qml" "$shell/services/" # the terminal hand-off starts uwsm-app through it
 sed -e '/^pragma Singleton$/d' -e 's/^Singleton {$/Scope {/' "$II/services/acp/AcpClient.qml" > "$shell/services/acp/AcpHost.qml"
 if grep -q '^pragma Singleton$' "$shell/services/acp/AcpHost.qml" || ! grep -q '^Scope {$' "$shell/services/acp/AcpHost.qml"; then
   echo "acp-loop: AcpClient.qml no longer has the pragma Singleton line and the 'Singleton {' root this test changes"; exit 2
@@ -101,6 +112,148 @@ if ! grep -q 'STOPS DONE fails=0' <<<"$sout"; then
   grep -q 'STOPS DONE' <<<"$sout" || { echo "FAIL: the stops run did not finish (qs exit $status)"; grep -E 'ERROR|WARN|caused by|is not a type|rror:' <<<"$sout" | grep -v 'Failed to start IPC server' | sed "s#$T#T#g" | tail -15; }
 fi
 out+=$'\n'"$sout"
+
+# Phase 3, the client's first slice (options.qml): the usage meter, the session's _meta, taint from outside
+opts="$T/options"
+cp -r "$shell" "$opts"
+cp "$here/options.qml" "$opts/shell.qml"
+rm -rf "$home/.local/state/quickshell/user/ai/acp" "$home/.config/caelestia" "$T/store" && mkdir "$T/store"
+: > "$T/options-stub.log"
+oout=$(run_qs "$opts" 240 STUB_LOG="$T/options-stub.log"); status=$?
+[[ -n ${ACP_LOOP_DEBUG:-} ]] && printf "%s\n" "$oout" | sed "s#$T#T#g"
+grep -E "PASS |FAIL |NOTE " <<<"$oout" | sed -e 's/^.*qml: //' -e "s#$T#T#g" -e 's/^PASS /ok: options: /'
+if ! grep -q 'OPTIONS DONE fails=0' <<<"$oout"; then
+  fail=1
+  if ! grep -q 'OPTIONS DONE' <<<"$oout"; then
+    echo "FAIL: the options run did not finish (qs exit $status)"
+    grep -E 'ERROR|WARN|caused by|is not a type|rror:' <<<"$oout" | grep -v 'Failed to start IPC server' \
+      | sed "s#$T#T#g" | tail -15
+  fi
+fi
+out+=$'\n'"$oout"
+
+# Phase 3, the terminal hand-off (terminal.qml). uwsm-app is a stub first on PATH that notes its argv and folder in the
+# stub log and runs nothing; the stub agent notes its own end there (STUB_NOTE_EXIT), so their order can be checked
+term="$T/terminal"
+cp -r "$shell" "$term"
+cp "$here/terminal.qml" "$term/shell.qml"
+mkdir -p "$T/bin"
+cat > "$T/bin/uwsm-app" <<'STUB'
+#!/usr/bin/env bash
+# acp-loop's uwsm-app: notes {"_uwsm": argv, "cwd"} in $STUB_LOG and starts nothing
+exec python3 -I -c 'import json, os, sys
+with open(os.environ["STUB_LOG"], "a", encoding="utf-8") as f:
+    f.write(json.dumps({"_uwsm": sys.argv[1:], "cwd": os.getcwd()}) + "\n")' "$@"
+STUB
+chmod 755 "$T/bin/uwsm-app"
+if [[ $(PATH="$T/bin:$PATH" command -v uwsm-app) != "$T/bin/uwsm-app" ]]; then
+  echo "acp-loop: the stub uwsm-app is not the first on PATH"; exit 2
+fi
+rm -rf "$home/.local/state/quickshell/user/ai/acp" "$home/.config/caelestia" "$home/.claude" "$T/store"
+mkdir "$T/store"
+: > "$T/terminal-stub.log"
+tout=$(PATH="$T/bin:$PATH" run_qs "$term" 240 STUB_LOG="$T/terminal-stub.log" STUB_NOTE_EXIT=1); status=$?
+[[ -n ${ACP_LOOP_DEBUG:-} ]] && printf "%s\n" "$tout" | sed "s#$T#T#g"
+grep -E "PASS |FAIL |NOTE " <<<"$tout" | sed -e 's/^.*qml: //' -e "s#$T#T#g" -e 's/^PASS /ok: terminal: /'
+if ! grep -q 'TERMINAL DONE fails=0' <<<"$tout"; then
+  fail=1
+  if ! grep -q 'TERMINAL DONE' <<<"$tout"; then
+    echo "FAIL: the terminal run did not finish (qs exit $status)"
+    grep -E 'ERROR|WARN|caused by|is not a type|rror:' <<<"$tout" | grep -v 'Failed to start IPC server' \
+      | sed "s#$T#T#g" | tail -15
+  fi
+fi
+out+=$'\n'"$tout"
+
+# Phase 3, computer use and the panic (hands.qml). notify-send, systemctl and hands-stop are stubs first on PATH that
+# note their argv in the stub log ({"_notify"|"_systemctl"|"_hands_stop": argv}) and run nothing else; the real
+# systemctl and notify-send are never reached. agent-panic.py runs for real: its pid and start-time guards keep it to
+# the test's own agent, and its hands match is a random word only the test's own sleeper holds. The runtime folder
+# starts empty, so the client must watch the stamp's folder again once it makes it
+hands="$T/hands"
+cp -r "$shell" "$hands"
+cp "$here/hands.qml" "$hands/shell.qml"
+cp "$II/scripts/caelestia4/agent-panic.py" "$hands/scripts/caelestia4/"
+for stub in notify-send:_notify systemctl:_systemctl hands-stop:_hands_stop; do
+  cat > "$T/bin/${stub%%:*}" <<STUB
+#!/usr/bin/env bash
+# acp-loop's ${stub%%:*}: notes {"${stub#*:}": argv} in \$STUB_LOG and does nothing else
+exec python3 -I -c 'import json, os, sys
+with open(os.environ["STUB_LOG"], "a", encoding="utf-8") as f:
+    f.write(json.dumps({"${stub#*:}": sys.argv[1:]}) + "\\n")' "\$@"
+STUB
+  chmod 755 "$T/bin/${stub%%:*}"
+  if [[ $(PATH="$T/bin:$PATH" command -v "${stub%%:*}") != "$T/bin/${stub%%:*}" ]]; then
+    echo "acp-loop: the stub ${stub%%:*} is not the first on PATH"; exit 2
+  fi
+done
+rm -rf "$home/.local/state/quickshell/user/ai/acp" "$home/.config/caelestia" "$home/.claude" "$T/store" \
+  "$T/run/caelestia4-temp"
+mkdir "$T/store"
+: > "$T/hands-stub.log"
+hout=$(PATH="$T/bin:$PATH" run_qs "$hands" 300 STUB_LOG="$T/hands-stub.log" STUB_NOTE_EXIT=1); status=$?
+[[ -n ${ACP_LOOP_DEBUG:-} ]] && printf "%s\n" "$hout" | sed "s#$T#T#g"
+grep -E "PASS |FAIL |NOTE " <<<"$hout" | sed -e 's/^.*qml: //' -e "s#$T#T#g" -e 's/^PASS /ok: hands: /'
+if ! grep -q 'HANDS DONE fails=0' <<<"$hout"; then
+  fail=1
+  if ! grep -q 'HANDS DONE' <<<"$hout"; then
+    echo "FAIL: the hands run did not finish (qs exit $status)"
+    grep -E 'ERROR|WARN|caused by|is not a type|rror:' <<<"$hout" | grep -v 'Failed to start IPC server' \
+      | sed "s#$T#T#g" | tail -15
+  fi
+fi
+out+=$'\n'"$hout"
+
+# Phase 3, the sidebar (chat.qml): the real AiChat.qml with stub widgets (stubs-chat/shell) and a stand-in for the
+# Caelestia plugin's Tokens (stubs-chat/imports), the real AssistantHandoff.qml and Dictation.qml, the stub voxtype by
+# its full path (and first on PATH, so no bare voxtype reaches the real one), and the hands run's stub systemctl first
+# on PATH ("Start ydotool again"). agent-panic.py is not in this copy: the chip menu's panic runs nothing there
+chat="$T/chat"
+cp -r "$shell" "$chat"
+cp -r "$here/stubs-chat/shell/." "$chat/"
+cp "$here/chat.qml" "$chat/shell.qml"
+cp "$II/services/"{AssistantHandoff.qml,Dictation.qml} "$chat/services/"
+cp "$II/modules/common/functions/"{Fuzzy.qml,fuzzysort.js} "$chat/modules/common/functions/"
+cp "$II/modules/caelestia/assistant/AiChat.qml" "$chat/modules/caelestia/assistant/"
+mkdir -p "$chat/modules/caelestia/bar/components" # the dictation key's live name (agentStatus.js bindName)
+cp "$II/modules/caelestia/bar/components/agentStatus.js" "$chat/modules/caelestia/bar/components/"
+if [[ -e $chat/scripts/caelestia4/agent-panic.py ]]; then
+  echo "acp-loop: agent-panic.py is in the chat run's copy"; exit 2
+fi
+cp tools/tests/voxtype-stub/voxtype "$T/bin/voxtype"
+chmod 755 "$T/bin/voxtype"
+mkdir -p "$T/vox" && : > "$T/vox/argv.log"
+for tool in voxtype systemctl; do
+  if [[ $(PATH="$T/bin:$PATH" command -v "$tool") != "$T/bin/$tool" ]]; then
+    echo "acp-loop: the stub $tool is not the first on PATH"; exit 2
+  fi
+done
+rm -rf "$home/.local/state/quickshell/user/ai/acp" "$home/.config/caelestia" "$home/.claude" "$T/store"
+mkdir "$T/store"
+: > "$T/chat-stub.log"
+cout=$(PATH="$T/bin:$PATH" run_qs "$chat" 300 STUB_LOG="$T/chat-stub.log" VOXSTUB_DIR="$T/vox" \
+  VOXSTUB_CMD="$T/bin/voxtype" QML_IMPORT_PATH="$here/stubs-chat/imports"); status=$?
+[[ -n ${ACP_LOOP_DEBUG:-} ]] && printf "%s\n" "$cout" | sed "s#$T#T#g"
+grep -E "PASS |FAIL |NOTE " <<<"$cout" | sed -e 's/^.*qml: //' -e "s#$T#T#g" -e 's/^PASS /ok: chat: /'
+if ! grep -q 'CHAT DONE fails=0' <<<"$cout"; then
+  fail=1
+  if ! grep -q 'CHAT DONE' <<<"$cout"; then
+    echo "FAIL: the chat run did not finish (qs exit $status)"
+    grep -E 'ERROR|WARN|caused by|is not a type|rror:' <<<"$cout" | grep -v 'Failed to start IPC server' \
+      | sed "s#$T#T#g" | tail -15
+  fi
+fi
+# The sidebar's own bindings fail as warnings of its file (but swipeView: end-4's mask names the tab view AiChat sits
+# in, which this run does not build); the transcript is never logged
+if grep -E 'WARN.*(AiChat|AssistantHandoff)\.qml' <<<"$cout" | grep -v 'ReferenceError: swipeView is not defined' \
+  | sed "s#$T#T#g" | grep .; then
+  echo "FAIL: the chat has warnings"; fail=1
+fi
+if grep -qF 'TRANSCRIPT words' <<<"$cout"; then echo "FAIL: the transcript is in the shell's output"; fail=1; fi
+if grep -E '"--(type|paste|clipboard|output)|"setup"|"config"' "$T/vox/argv.log"; then
+  echo "FAIL: the stub voxtype was called with an output mode, setup or config"; fail=1
+fi
+out+=$'\n'"$cout"
 
 # The agent's notifications and stderr carry the account's email and organisation (the stub's are fake): never logged
 if grep -qF -e 'stub.user@example.invalid' -e 'Stub Org' <<<"$out"; then

@@ -17,6 +17,10 @@
 //      arguments in the AI, agent backend and Google Cloud code
 //   5. The agent backend (ACP): the permission box as plain text, bypassPermissions named nowhere, initialize with no
 //      client capabilities
+//   6. Phase 3: Dictation.qml's record argv (the file contract only), no permission option chosen by code but a
+//      reject_once or "cancelled", the session _meta keys, the five key binds and custom/keybinds.lua only read, no
+//      Phase 3 file running ydotool/wtype/dotool/hyprctl dispatch, no FileView on a device, no sys.path change in the
+//      new Python scripts, the assistant IPC target's two functions, the input tools' tier, the tests wired into CI
 // Usage: node tools/tests/ai-safety/checks.js <tmpdir>   (from the repo root)
 "use strict";
 const fs = require("fs");
@@ -2077,5 +2081,371 @@ const U = loadJs("modules/common/functions/untrusted.js", ["isWebUrl", "markdown
     assert.deepStrictEqual(init.clientCapabilities, {});
     assert.strictEqual(init.protocolVersion, 1);
     ok("ACP: initialize sends clientCapabilities {}");
+}
+// 6. Phase 3 pins (usage meter, hand-offs, dictation, computer use, the panic key; docs: spec part L). Each one has a
+// test that runs the behaviour too; these keep the shape that makes it safe from drifting
+{
+    // The text of a source without its comment lines (//, #, /* and * lines), for pins on code only
+    const codeOnly = src => src.split("\n").filter(l => !/^\s*(\/\/|#|\/\*|\*)/.test(l)).join("\n");
+    // The string literals of a piece of code ("…" and '…' on one line; template text is code here)
+    const literals = s => [...s.matchAll(/"((?:[^"\\\n]|\\.)*)"|'((?:[^'\\\n]|\\.)*)'/g)].map(m => m[1] ?? m[2]);
+    // Every innermost [ … ] of a source (argv arrays), whitespace collapsed
+    const arrays = src => [...codeOnly(src).matchAll(/\[[^[\]]*\]/g)].map(m => m[0].replace(/\s+/g, " "));
+    const walk = (dir, re, out = []) => {
+        for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
+            const p = path.join(dir, e.name);
+            if (e.isDirectory()) { if (e.name !== "__pycache__" && e.name !== "node_modules") walk(p, re, out); }
+            else if (re.test(e.name)) out.push(p);
+        }
+        return out;
+    };
+
+    // 6a. Dictation.qml: Voxtype only ever gets the file contract. The one `record start` argv is --file= and the three
+    // flags; nothing that types, pastes or writes Voxtype's config, ever
+    {
+        const dict = read("services/Dictation.qml");
+        for (const word of ["--type", "--paste", "--clipboard", "--output", "config set", "/dev/"])
+            assert.ok(!dict.includes(word), `Dictation.qml has ${word}`);
+        assert.ok(!/\bsetup\b/i.test(dict), "Dictation.qml names setup");
+        const record = arrays(dict).filter(a => literals(a).includes("record"));
+        const tails = record.map(a => a.replace(/^\[\s*[\w.]+\s*,\s*/, "")).sort();
+        assert.deepStrictEqual([...new Set(tails)], [
+            '"record", "cancel"]',
+            '"record", "start", "--file=" + file, "--no-osd", "--no-auto-submit", "--no-smart-auto-submit"]',
+            '"record", "stop"]',
+            '"record", "stop", "--help"]'].sort(), "Dictation.qml's record argv: " + JSON.stringify(record));
+        assert.strictEqual(tails.filter(t => t.includes('"start"')).length, 1, "one record start argv");
+        // every flag in an argv of it is one of these
+        const flags = arrays(dict).flatMap(literals).filter(l => l.startsWith("-"));
+        const allowedFlags = ["--help", "--format", "--follow", "--file=", "--no-osd", "--no-auto-submit",
+                              "--no-smart-auto-submit", "-p", "-m", "-f", "--", "-maxdepth", "-name", "-delete"];
+        assert.deepStrictEqual(flags.filter(f => !allowedFlags.includes(f)), [], "Dictation.qml passes another flag");
+        ok("Dictation.qml: record start is --file= and the three flags, nothing types, pastes or sets up");
+    }
+
+    // 6b. Nothing chooses a permission option for the user but the box's click. Code answers only with reject_once
+    // (a deny rule's, or a computer-use request refused while tainted or locked) or "cancelled"
+    {
+        const Acp = loadJs("services/acp/acp.js", ["newSession", "setHandsConfig", "addPermission", "answerPermission",
+            "handsRefusal", "denyMatch", "permissionView", "addTaint", "sessionMetaOptions", "sessionParams"]);
+        const acpSrc = read("services/acp/acp.js");
+        const selected = [...acpSrc.matchAll(/outcome: "selected"/g)];
+        assert.strictEqual(selected.length, 1, "acp.js builds a selected outcome outside answerPermission");
+        const ap = extractFunction(acpSrc, "answerPermission");
+        assert.ok(ap.includes('outcome: "selected", optionId: option.optionId'),
+                  "the selected outcome is answerPermission's");
+        const qmlJs = walk(II, /\.(qml|js)$/).map(p => path.relative(II, p));
+        const calls = [];
+        for (const f of qmlJs) {
+            if (f === "services/acp/acp.js") continue;
+            const src = read(f);
+            for (const m of src.matchAll(/\b(Acp|AcpClient)\.answerPermission\(([^;]*)\);/g))
+                calls.push({ f, via: m[1], args: m[2], at: m.index, src });
+        }
+        // AcpClient.answerPermission (the click) is called by the box alone, with the optionId of the clicked button
+        const clicks = calls.filter(c => c.via === "AcpClient");
+        assert.deepStrictEqual(clicks.map(c => c.f), ["modules/caelestia/assistant/aiChat/AcpPermissionBox.qml"]);
+        const box = read("modules/caelestia/assistant/aiChat/AcpPermissionBox.qml");
+        for (const m of box.matchAll(/root\.answer\(/g)) {
+            const lineText = box.slice(box.lastIndexOf("\n", m.index) + 1, box.indexOf("\n", m.index));
+            assert.ok(/^\s*onClicked: root\.answer\(optionButton\.modelData\.optionId\)$/.test(lineText),
+                      "answer() not from a click: " + lineText);
+        }
+        assert.ok(!/forceActiveFocus|focus: true|\.clicked\(\)|Keys\.on|Timer/.test(box),
+                  "a box button focused, pressed or timed");
+        // Acp.answerPermission: the click's optionId, a deny rule's match, or handsRefusal's reject
+        const direct = calls.filter(c => c.via === "Acp");
+        assert.ok(direct.length >= 3 && direct.every(c => c.f === "services/acp/AcpClient.qml"),
+                  "Acp.answerPermission outside AcpClient");
+        for (const c of direct) {
+            const opt = c.args.split(",")[2].trim();
+            const before = c.src.slice(Math.max(0, c.at - 800), c.at);
+            if (opt === "optionId")
+                assert.ok(/function answerPermission\(message, optionId: string, key, at\): bool \{[^}]*$/.test(before),
+                          "optionId not the click's");
+            else if (opt === "match.optionId")
+                assert.ok(/const match = Acp\.denyMatch\(/.test(before), "match not denyMatch's");
+            else if (opt === "r.optionId")
+                assert.ok(/const r = Acp\.handsRefusal\(/.test(before), "r not handsRefusal's");
+            else assert.fail("Acp.answerPermission with the optionId " + opt);
+        }
+        // no option id or allow kind written by code in the client, the chat or the shortcuts
+        for (const f of ["services/acp/AcpClient.qml", "modules/caelestia/assistant/AiChat.qml",
+                         "modules/caelestia/KeybindBridge.qml",
+                         "services/AssistantHandoff.qml", "services/CrashWatch.qml", "services/Dictation.qml"])
+            assert.ok(!/["'](allow_once|allow_always|proceed_always|proceed_once|exit-plan-[\w-]+)["']/
+                .test(codeOnly(read(f))), `${f} names an option`);
+        // ...and what the two helpers return is the request's reject_once, never an allow
+        const opts = [{ optionId: "a1", name: "Always", kind: "allow_always" },
+                      { optionId: "o1", name: "Once", kind: "allow_once" },
+                      { optionId: "r1", name: "Reject", kind: "reject_once" },
+                      { optionId: "r2", name: "Never", kind: "reject_always" }];
+        const sess = () => {
+            const s = Acp.newSession("s-1", "default");
+            s.phase = "running";
+            Acp.setHandsConfig(s, { handsServers: ["handsy"], computerUse: true, scanCommand: null });
+            return s;
+        };
+        const ask = (s, id, toolCall) => Acp.addPermission(s, {
+            jsonrpc: "2.0", id, method: "session/request_permission",
+            params: { sessionId: "s-1", toolCall, options: opts } });
+        let s = sess();
+        const k1 = ask(s, 7, { toolCallId: "t1", title: "click", kind: "other", status: "pending",
+                               _meta: { claudeCode: { toolName: "mcp__handsy__click" } } }).key;
+        assert.ok(k1 !== "" && Acp.handsRefusal(s, k1, false) === null,
+                  "a listed request is asked while untainted and unlocked");
+        assert.deepStrictEqual(Acp.handsRefusal(s, k1, true), { optionId: "r1", why: "locked" });
+        assert.ok(Acp.addTaint(s, "web") !== false);
+        assert.deepStrictEqual(Acp.handsRefusal(s, k1, false), { optionId: "r1", why: "tainted" });
+        assert.deepStrictEqual(Acp.permissionView(s, k1, undefined, false).options
+            .filter(o => o.allowed).map(o => o.kind), ["reject_once"]);
+        s = sess();
+        const k2 = ask(s, 8, { toolCallId: "t2", title: "rm", kind: "execute", status: "pending",
+                               rawInput: { command: "rm -rf /tmp/x" } }).key;
+        const view = Acp.permissionView(s, k2);
+        assert.deepStrictEqual(Acp.denyMatch(view, { deny: ["rm *"] }, S.ruleDecision),
+                               { optionId: "r1", rule: "rm *" });
+        assert.strictEqual(Acp.denyMatch(view, { deny: [], allow: ["rm *"] }, S.ruleDecision), null);
+        ok("ACP: options are chosen by the box's click only; code answers reject_once or cancelled");
+
+        // 6c. The session _meta: exactly these keys, bypass off at the agent, the ask list, deny while computer use is
+        // off, never _meta for an agent without claudeMeta; and AcpClient sends it on every session start
+        const ASK = ["Bash(ydotool *)", "Bash(wtype *)", "Bash(dotool *)", "Bash(dotoolc *)", "Bash(wlrctl *)",
+                     "Bash(xdotool *)", "Bash(hyprctl dispatch *)", "Bash(hyprctl --batch *)",
+                     "Bash(hyprctl eval *)", "Bash(hyprctl repl *)", "Bash(hyprctl keyword *)",
+                     "Bash(hyprctl plugin *)", "Bash(hyprctl -*)", "Bash(qs *)", "Bash(quickshell *)"];
+        const keysOf = o => JSON.stringify(o, (k, v) => Array.isArray(v) ? undefined : v);
+        const off = Acp.sessionMetaOptions({ claudeMeta: true, computerUse: false,
+                                             handsServers: ["handsy", "caelestia4", "a b"] });
+        assert.strictEqual(keysOf(off),
+            '{"claudeCode":{"options":{"allowDangerouslySkipPermissions":false,"settings":{"permissions":{}}}}}');
+        assert.strictEqual(off.claudeCode.options.allowDangerouslySkipPermissions, false);
+        assert.deepStrictEqual(off.claudeCode.options.settings.permissions, { ask: ASK, deny: ["mcp__handsy"] });
+        const on = Acp.sessionMetaOptions({ claudeMeta: true, computerUse: true, handsServers: ["handsy"] });
+        assert.deepStrictEqual(on.claudeCode.options.settings.permissions,
+                               { ask: ASK.concat(["mcp__handsy"]), deny: [] });
+        const blocked = Acp.sessionMetaOptions({ claudeMeta: true, computerUse: true, handsServers: ["handsy"],
+                                                 handsBlocked: true });
+        assert.deepStrictEqual(blocked.claudeCode.options.settings.permissions, { ask: ASK, deny: ["mcp__handsy"] });
+        for (const c of [{}, { claudeMeta: "true", computerUse: true }, null, undefined])
+            assert.strictEqual(Acp.sessionMetaOptions(c), null);
+        assert.ok(!("_meta" in Acp.sessionParams("/home/u", [], undefined, null)));
+        assert.ok(/allowDangerouslySkipPermissions: false,/.test(acpSrc)
+                  && !/allowDangerouslySkipPermissions: true/.test(acpSrc));
+        const client = read("services/acp/AcpClient.qml");
+        assert.ok(/const meta = Acp\.sessionMetaOptions\(/.test(client), "AcpClient builds no session _meta");
+        assert.ok(!/allowDangerouslySkipPermissions|dangerouslySkip/i.test(codeOnly(client)),
+                  "AcpClient writes the bypass switch itself");
+        ok("ACP: session _meta keys pinned, bypass off, ask and deny rules");
+    }
+
+    // 6d. The key binds: the five lines of the spec (whitespace aside), the panic pair locked and in every submap.
+    // Nothing writes the user's custom/keybinds.lua: the files that name it only read it, describe it or load it
+    {
+        const kb = fs.readFileSync("dots/.config/hypr/hyprland/keybinds.lua", "utf8");
+        const calls = [];
+        for (let i = kb.indexOf("hl.bind("); i >= 0; i = kb.indexOf("hl.bind(", i + 1)) {
+            let depth = 0, j = i + 7, q = null;
+            for (; j < kb.length; j++) {
+                const ch = kb[j];
+                if (q) { if (ch === "\\") j++; else if (ch === q) q = null; continue; }
+                if (ch === '"' || ch === "'") q = ch;
+                else if (ch === "(") depth++;
+                else if (ch === ")" && --depth === 0) break;
+            }
+            calls.push(kb.slice(i, j + 1).replace(/\s*\n\s*/g, " ").replace(/\(\s+/g, "(").replace(/,\s+/g, ", "));
+        }
+        const want = [
+            'hl.bind("SUPER + CTRL + A", hl.dsp.global("quickshell:assistantAgent"), '
+                + '{ description = "Shell: Open the agent" })',
+            'hl.bind("SUPER + CTRL + SHIFT + A", hl.dsp.global("quickshell:assistantTerminal"), '
+                + '{ description = "Shell: Continue the agent\'s session in a terminal" })',
+            'hl.bind("SUPER + CTRL + D", hl.dsp.global("quickshell:assistantDictate"), '
+                + '{ description = "Shell: Dictate into the assistant" })',
+            'hl.bind("SUPER + SHIFT + Escape", hl.dsp.global("quickshell:agentPanic"), '
+                + '{ locked = true, submap_universal = true, '
+                + 'description = "Shell: Stop the agent and its computer-use tools" })',
+            'hl.bind("SUPER + SHIFT + Escape", hl.dsp.exec_cmd("/usr/bin/env python3 -I " .. qsScripts .. '
+                + '"/caelestia4/agent-panic.py"), { locked = true, submap_universal = true })'];
+        for (const w of want) assert.strictEqual(calls.filter(c => c === w).length, 1, "keybinds.lua lacks: " + w);
+        for (const name of ["assistantAgent", "assistantTerminal", "assistantDictate", "agentPanic"])
+            assert.strictEqual(calls.filter(c => c.includes(`"quickshell:${name}"`)).length, 1, name + " bound twice");
+        assert.deepStrictEqual(calls.filter(c => /SUPER \+ SHIFT \+ Escape|agent-panic/.test(c)), want.slice(3));
+        // which files name the user's file, and that none of their lines writes it
+        const readers = { "dots/.config/hypr/hyprland.lua": "loads it (require), after the defaults",
+                          "dots/.config/hypr/custom/keybinds.lua":
+                              "the file itself, the example the installer copies once",
+                          [`${II}/scripts/caelestia4/nexus-keybinds-dump.lua`]: "reads it to list the binds",
+                          [`${II}/scripts/caelestia4/nexus-keybinds.py`]:
+                              "names it in its docs and the override's header",
+                          [`${II}/scripts/caelestia4/machine-map.py`]: "lists it as a file the user owns",
+                          [`${II}/modules/caelestia/nexus/pages/hyprland/KeybindsPage.qml`]: "a comment",
+                          [`${II}/modules/caelestia/nexus/pages/hyprland/keybinds/KeybindsModel.qml`]: "a comment" };
+        const named = walk("dots", /^(?!.*\.(png|jpg|svg|ttf|otf|woff2?)$)/)
+            .filter(f => !f.endsWith(".md") && !/\/translations\//.test(f))
+            .filter(f => fs.readFileSync(f, "utf8").includes("custom/keybinds.lua"));
+        assert.deepStrictEqual(named.filter(f => !(f in readers)), [], "a new file names custom/keybinds.lua");
+        const WRITES = new RegExp(/\bopen\(.*["'][wax]\+?b?["']|write|>>?\s*\S*custom\/keybinds|\btee\b/.source
+                                 + /|\bcp\b|\bmv\b|sed -i|setText|rename|replace\(/.source);
+        for (const f of named)
+            fs.readFileSync(f, "utf8").split("\n")
+                .filter(l => l.includes("custom/keybinds.lua") && !/^\s*(\/\/|#|--|\*)/.test(l))
+                .forEach(l => assert.ok(!WRITES.test(l), `${f} writes custom/keybinds.lua: ${l.trim()}`));
+        ok("keybinds.lua: the five binds of Phase 3, the panic pair locked and universal; "
+           + "custom/keybinds.lua only read");
+    }
+
+    // 6e. No Phase 3 file runs a program that types or clicks (ydotool, wtype, dotool, wlrctl, xdotool) or hyprctl
+    // dispatch. The panic script only stops ydotool.service, and the chat's "Start ydotool again" (a click) starts it
+    {
+        const TOOL = /^(?:.*\/)?(ydotool|wtype|dotoolc?|wlrctl|xdotool)$/;
+        // a shell script that runs one: the name where a command starts (the text's start, after ; & | ( ` or $( or a
+        // wrapper like env, sudo, nohup, exec), so a label such as "Start ydotool again" is not one
+        const SCRIPT = new RegExp(/(^|[;&|(`]|\b(?:env|sudo|nohup|exec|timeout \S+|setsid))\s*/.source
+                                  + /(?:\S*\/)?(ydotool|wtype|dotoolc?|wlrctl|xdotool)\s+[\w-]/.source);
+        const runsInput = src => arrays(src).filter(a => {
+            const l = literals(a);
+            return l.some(x => TOOL.test(x) || SCRIPT.test(x) || /ydotool\.service|hyprctl\b.*\bdispatch\b/.test(x))
+                || (l.includes("hyprctl") && l.includes("dispatch"));
+        }).concat(literals(codeOnly(src)).filter(x => SCRIPT.test(x) || /hyprctl\s+(-\S+\s+)*dispatch\b/.test(x)));
+        // the detector itself
+        assert.deepStrictEqual(runsInput('a.command = ["ydotool", "type", x];'), ['["ydotool", "type", x]']);
+        assert.strictEqual(runsInput('run(["/usr/bin/env",\n "wtype", t])').length, 1);
+        assert.strictEqual(runsInput('subprocess.run(["sh", "-c", "sleep 1; xdotool key a"])').length >= 1, true);
+        assert.strictEqual(runsInput('p.command = ["hyprctl", "-j", "dispatch", "exec", x]').length, 1);
+        assert.strictEqual(runsInput('hl.dsp.exec_cmd("hyprctl dispatch exit")').length, 1);
+        assert.deepStrictEqual(runsInput('// ["ydotool", "type"]\nconst names = "ydotool";\nx.push("wtype")\n'
+                                         + 't = tr("Start ydotool again")'), []);
+        assert.strictEqual(runsInput('exec_cmd("sleep 1 && env ydotool type x")').length, 1);
+        const phase3 = ["services/ai/handoff.js", "services/AssistantHandoff.qml", "services/CrashWatch.qml",
+                        "services/Dictation.qml",
+                        "services/acp/AcpClient.qml", "services/acp/present.js", "services/Ai.qml",
+                        "services/ai/turn.js",
+                        "modules/caelestia/assistant/AiChat.qml",
+                        "modules/caelestia/assistant/aiChat/AcpPermissionBox.qml",
+                        "modules/caelestia/KeybindBridge.qml", "modules/caelestia/bar/components/StatusIcons.qml",
+                        "modules/caelestia/bar/components/agentStatus.js", "modules/caelestia/bar/popouts/Privacy.qml",
+                        "modules/caelestia/notifications/Notification.qml",
+                        "modules/caelestia/notifications/askAgent.js",
+                        "modules/caelestia/sidebar/NotifActionList.qml", "scripts/caelestia4/crash-report.py",
+                        "scripts/caelestia4/redact.py", "scripts/caelestia4/agent-panic.py"];
+        const allowed = { "scripts/caelestia4/agent-panic.py": ['["systemctl", "--user", "stop", "ydotool.service"]'],
+                          "services/acp/AcpClient.qml": ['["systemctl", "--user", "start", "ydotool.service"]'] };
+        for (const f of phase3) assert.deepStrictEqual(runsInput(read(f)), allowed[f] ?? [], f);
+        // the start is only ever a click: startYdotool() is called by the chat's button alone
+        const starts = walk(II, /\.qml$/).filter(p => /startYdotool\(\)/.test(fs.readFileSync(p, "utf8")))
+            .map(p => path.relative(II, p)).sort();
+        assert.deepStrictEqual(starts, ["modules/caelestia/assistant/AiChat.qml", "services/acp/AcpClient.qml"]);
+        assert.ok(/downAction: \(\) => AcpClient\.startYdotool\(\)/
+            .test(read("modules/caelestia/assistant/AiChat.qml")));
+        assert.strictEqual((read("services/acp/AcpClient.qml").match(/startYdotool\(\)/g) ?? []).length, 1,
+                           "AcpClient calls startYdotool itself");
+        // and nothing else in the shell's code starts an input tool by argv, besides end-4's on-screen keyboard
+        for (const p of walk(II, /\.(qml|js|py)$/)) {
+            const f = path.relative(II, p);
+            if (f === "services/Ydotool.qml") continue;
+            const src = fs.readFileSync(p, "utf8");
+            // a .pragma library that imports nothing can start no process (acp.js, safety.js: lists of the names, to
+            // find them in commands)
+            if (f.endsWith(".js") && src.startsWith(".pragma library") && !/^\.import /m.test(src)) continue;
+            const hits = arrays(src).filter(a => {
+                const l = literals(a);
+                return l.length > 0 && TOOL.test(l[0]) && /^\[\s*["']/.test(a);
+            });
+            assert.deepStrictEqual(hits, [], f);
+        }
+        ok("no Phase 3 file runs ydotool, wtype, dotool, wlrctl, xdotool or hyprctl dispatch");
+    }
+
+    // 6f. No device file in a FileView (a FileView on /dev/urandom never ends, C12), none in the Phase 3 code at all;
+    // the new Python scripts never change sys.path (they run under python3 -I; crash-report.py loads redact.py by path)
+    {
+        for (const p of walk(II, /\.qml$/)) {
+            const src = fs.readFileSync(p, "utf8");
+            for (const m of src.matchAll(/^( *)FileView \{\n([\s\S]*?)^\1\}/gm))
+                assert.ok(!/^\s*path:[^\n]*\/dev\//m.test(m[2]), `${path.relative(II, p)}: a FileView on a device`);
+            for (const m of src.matchAll(/createObject\([^)]*"path":[^)]*\)/g))
+                assert.ok(!m[0].includes("/dev/"), `${path.relative(II, p)}: a FileView on a device`);
+        }
+        for (const f of ["services/CrashWatch.qml", "services/Dictation.qml", "services/AssistantHandoff.qml",
+                         "services/acp/AcpClient.qml"])
+            assert.ok(!codeOnly(read(f)).includes("/dev/"), `${f} names a device`);
+        for (const f of ["crash-report.py", "redact.py", "agent-panic.py"]) {
+            const src = read(`scripts/caelestia4/${f}`);
+            assert.ok(!/sys\.path|PYTHONPATH|site\.addsitedir|__import__/.test(src), `${f} changes the import path`);
+            assert.ok(src.startsWith("#!/usr/bin/env python3\n"), `${f}: shebang`);
+        }
+        const cr = read("scripts/caelestia4/crash-report.py");
+        assert.ok(/importlib\.util\.spec_from_file_location\(/.test(cr) && !/^\s*(import|from)\s+redact\b/m.test(cr),
+                  "crash-report.py imports redact by name");
+        ok("no FileView on a device; the new Python scripts keep sys.path as python3 -I sets it");
+    }
+
+    // 6g. The assistant IPC target: exactly agent() and panic() (C18: any process of the user can call IPC, the
+    // agent's own Bash too, so nothing there starts the microphone or moves a session to a terminal)
+    {
+        const kbSrc = read("modules/caelestia/KeybindBridge.qml");
+        const handlers = [...kbSrc.matchAll(/^( *)IpcHandler \{\n([\s\S]*?)^\1\}/gm)]
+            .filter(m => /^\s*target: "assistant"$/m.test(m[2]));
+        assert.strictEqual(handlers.length, 1, "one assistant IpcHandler");
+        const fns = [...handlers[0][2].matchAll(/^\s*function (\w+)\(([^)]*)\)/gm)].map(m => `${m[1]}(${m[2]})`);
+        assert.deepStrictEqual(fns, ["agent()", "panic()"]);
+        assert.ok(!/^\s*(property|signal)\b/m.test(handlers[0][2]),
+                  "the assistant IpcHandler has a property or signal");
+        assert.ok(/function panic\(\): void \{\n\s*E4Acp\.AcpClient\.panic\(true\);\n\s*\}/.test(handlers[0][2]));
+        // no other IpcHandler reaches the agent, dictation or the hand-off
+        for (const p of walk(II, /\.qml$/)) {
+            const src = fs.readFileSync(p, "utf8");
+            for (const m of src.matchAll(/^( *)IpcHandler \{\n([\s\S]*?)^\1\}/gm)) {
+                if (m === handlers[0] || /^\s*target: "assistant"$/m.test(m[2])) continue;
+                assert.ok(!/AcpClient|Dictation\.|handOffToTerminal|AssistantHandoff/.test(m[2]),
+                          `${path.relative(II, p)}: an IpcHandler reaches the agent`);
+            }
+        }
+        ok("IPC target assistant: agent() and panic() only");
+    }
+
+    // 6h. The input tools are in the system tier, wrapped or not (and named in the approval box's reasons)
+    {
+        for (const c of ["ydotool type hi", "wtype x", "dotool", "dotoolc", "wlrctl pointer move 1 1", "xdotool key a",
+                         "/usr/bin/ydotool click 0xC0", "env ydotool type x", "ls | wtype -"])
+            assert.ok(["system", "danger"].includes(S.commandTier(c).tier), c);
+        assert.ok(S.commandTier("ydotool type hi").reasons.includes("drives the keyboard or mouse"));
+        assert.ok(S.tierReasons().includes("drives the keyboard or mouse"));
+        ok("safety.js: input tools in the system tier");
+    }
+
+    // 6i. Phase 3's tests are wired into CI: ci-lint runs a folder's run.sh (executable) or run.py; ci-qml.sh runs a
+    // folder with QMLRUN. voxtype-stub is a helper with no run file
+    {
+        const T = "tools/tests";
+        const lint = ["acp", "handoff", "crash-report", "agent-panic", "nexus-redaction", "settings-cli", "ai-safety",
+                      "assistant-options", "agent-binds", "ai-turn"];
+        const qml = ["acp-loop", "dictation-loop", "notif-ask", "crash-watch", "agent-binds-loop"];
+        for (const d of lint) {
+            const dir = path.join(T, d);
+            assert.ok(!["QMLRUN", "QML", "MANUAL"].some(x => fs.existsSync(path.join(dir, x))), d);
+            const sh = path.join(dir, "run.sh");
+            const runnable = fs.existsSync(sh) && (fs.statSync(sh).mode & 0o111) !== 0;
+            assert.ok(runnable || fs.existsSync(path.join(dir, "run.py")),
+                      `${d}: no run file ci-lint runs`);
+        }
+        for (const d of qml) {
+            const sh = path.join(T, d, "run.sh");
+            assert.ok(fs.existsSync(path.join(T, d, "QMLRUN")) && (fs.statSync(sh).mode & 0o111) !== 0,
+                      `${d}: not run by ci-qml.sh`);
+            const smoke = fs.readFileSync(sh, "utf8") + fs.readFileSync(path.join(T, d, "shell.qml"), "utf8");
+            assert.ok(smoke.includes("SMOKE OK"), `${d}: no SMOKE OK`);
+        }
+        const stub = path.join(T, "voxtype-stub");
+        assert.ok(fs.existsSync(path.join(stub, "voxtype"))
+                  && !["run.sh", "run.py", "QMLRUN", "QML"].some(f => fs.existsSync(path.join(stub, f))));
+        // the nexus-redaction run includes the shared vectors; acp-loop includes each Phase 3 run
+        assert.ok(/vectors\.py/.test(fs.readFileSync(path.join(T, "nexus-redaction/run.sh"), "utf8")));
+        const loop = fs.readFileSync(path.join(T, "acp-loop/run.sh"), "utf8");
+        for (const q of ["options.qml", "terminal.qml", "hands.qml", "chat.qml", "box.qml"])
+            assert.ok(loop.includes(q), "acp-loop/run.sh runs no " + q);
+        ok("Phase 3 tests wired into ci-lint and ci-qml");
+    }
 }
 console.log(`${n} node checks passed`);

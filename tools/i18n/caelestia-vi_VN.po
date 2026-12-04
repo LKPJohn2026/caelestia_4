@@ -12438,3 +12438,264 @@ msgstr "claude"
 
 msgid "mcp"
 msgstr "mcp"
+
+msgid "\"Ask the agent\" on notifications"
+msgstr "\"Hỏi agent\" trên thông báo"
+
+msgid "%1 stops it"
+msgstr "%1 sẽ dừng nó"
+
+msgid "/terminal and Super+Ctrl+Shift+A stop the agent and open its session in a terminal, where your own permission settings apply"
+msgstr "/terminal và Super+Ctrl+Shift+A dừng agent rồi mở phiên của nó trong một terminal, nơi các thiết lập quyền của riêng bạn được áp dụng"
+
+msgid "A longer notification, crash log or clipboard text is cut, and says so"
+msgstr "Thông báo, nhật ký lỗi hoặc văn bản bộ nhớ tạm dài hơn sẽ bị cắt bớt, kèm ghi chú"
+
+msgid "A microphone button in the assistant and Super+Ctrl+D. Voxtype turns your speech into text in the input; nothing is typed into other windows and nothing is sent"
+msgstr "Một nút micro trong trợ lý và Super+Ctrl+D. Voxtype chuyển giọng nói của bạn thành chữ trong ô nhập; không có gì được gõ vào cửa sổ khác và không có gì được gửi đi"
+
+msgid "A program name or an absolute path, with no arguments"
+msgstr "Tên chương trình hoặc đường dẫn tuyệt đối, không kèm tham số"
+
+msgid "A recording still open after this is cancelled"
+msgstr "Bản ghi âm vẫn mở sau thời gian này sẽ bị huỷ"
+
+msgid "Allow computer-use tools"
+msgstr "Cho phép công cụ điều khiển máy tính"
+
+msgid "An icon in the bar while the agent works. The computer-use icon shows anyway"
+msgstr "Một biểu tượng trên thanh khi agent đang làm việc. Biểu tượng điều khiển máy tính vẫn luôn hiện"
+
+msgid "Apps without the button"
+msgstr "Ứng dụng không có nút này"
+
+msgid "Cancel when the sidebar closes"
+msgstr "Huỷ khi thanh bên đóng"
+
+msgid "Check for crashes every"
+msgstr "Kiểm tra lỗi mỗi"
+
+msgid "Checking Voxtype…"
+msgstr "Đang kiểm tra Voxtype…"
+
+msgid "Checks the shell's crash reports, your own core dumps and failed services, and offers to ask the agent about them. Monitor names, keys and addresses are removed first"
+msgstr "Kiểm tra báo cáo lỗi của shell, core dump của riêng bạn và các dịch vụ bị lỗi, rồi đề nghị hỏi agent về chúng. Tên màn hình, khoá và địa chỉ được xoá trước"
+
+msgid "Claude Code: send its permission rules"
+msgstr "Claude Code: gửi các quy tắc quyền của nó"
+
+msgid "Computer use"
+msgstr "Điều khiển máy tính"
+
+msgid "Computer-use servers"
+msgstr "Máy chủ điều khiển máy tính"
+
+msgid "Continue a session in a terminal"
+msgstr "Tiếp tục phiên trong terminal"
+
+msgid "Dictation"
+msgstr "Đọc chính tả"
+
+msgid "Dictation: recording"
+msgstr "Đọc chính tả: đang ghi âm"
+
+msgid "Dictation: transcribing"
+msgstr "Đọc chính tả: đang chuyển thành chữ"
+
+msgid "Every app and service of yours"
+msgstr "Mọi ứng dụng và dịch vụ của bạn"
+
+msgid "Hand-offs"
+msgstr "Chuyển cho agent"
+
+msgid "Hold to talk"
+msgstr "Giữ để nói"
+
+msgid "Install voxtype-bin (AUR), run voxtype setup --download once, then systemctl --user enable --now voxtype. Optional: voxtype config set osd.enabled false and tray.enabled false"
+msgstr "Cài voxtype-bin (AUR), chạy voxtype setup --download một lần, rồi systemctl --user enable --now voxtype. Tuỳ chọn: voxtype config set osd.enabled false và tray.enabled false"
+
+msgid "Longest hand-off (characters)"
+msgstr "Đoạn chuyển dài nhất (ký tự)"
+
+msgid "Longest recording"
+msgstr "Bản ghi âm dài nhất"
+
+msgid "Longest transcript (characters)"
+msgstr "Bản chép lời dài nhất (ký tự)"
+
+msgid "MCP servers you added to your agent that drive the mouse or keyboard, such as hypruse or computer-use-linux. The stop command is split on spaces, with no shell; the panic key also ends processes whose command line holds the match text"
+msgstr "Các máy chủ MCP bạn đã thêm vào agent để điều khiển chuột hoặc bàn phím, như hypruse hoặc computer-use-linux. Lệnh dừng được tách theo dấu cách, không qua shell; phím khẩn cấp cũng kết thúc các tiến trình có dòng lệnh chứa đoạn văn bản khớp"
+
+msgid "Match text (6 characters or more)"
+msgstr "Văn bản khớp (từ 6 ký tự)"
+
+msgid "No microphone left open out of sight"
+msgstr "Không để micro mở khi bạn không thấy"
+
+msgid "Notifications from these apps never get \"Ask the agent\", such as password managers"
+msgstr "Thông báo từ các ứng dụng này không bao giờ có \"Hỏi agent\", ví dụ trình quản lý mật khẩu"
+
+msgid "Only servers you add to your agent. Each action asks you; the panic key Super+Shift+Esc stops them"
+msgstr "Chỉ các máy chủ bạn thêm vào agent. Mỗi thao tác đều hỏi bạn; phím khẩn cấp Super+Shift+Esc dừng chúng"
+
+msgid "Puts the notification in the assistant's input, marked as text from outside. Nothing is sent until you send it"
+msgstr "Đưa thông báo vào ô nhập của trợ lý, đánh dấu là văn bản từ bên ngoài. Không có gì được gửi cho đến khi bạn gửi"
+
+msgid "Server name (as in the agent's MCP settings)"
+msgstr "Tên máy chủ (như trong thiết lập MCP của agent)"
+
+msgid "Show the cost"
+msgstr "Hiện chi phí"
+
+msgid "Show usage limits"
+msgstr "Hiện giới hạn sử dụng"
+
+msgid "Show when the agent is working"
+msgstr "Hiện khi agent đang làm việc"
+
+msgid "Stop command"
+msgstr "Lệnh dừng"
+
+msgid "Super+Ctrl+D records while held, instead of starting and stopping with each press"
+msgstr "Super+Ctrl+D ghi âm khi được giữ, thay vì bắt đầu và dừng theo mỗi lần nhấn"
+
+msgid "Super+Shift+Esc also stops ydotool.service, which pasting from the clipboard history and the on-screen keyboard need. The chat offers to start it again"
+msgstr "Super+Shift+Esc cũng dừng ydotool.service, thứ mà việc dán từ lịch sử bộ nhớ tạm và bàn phím ảo cần. Cuộc trò chuyện sẽ đề nghị chạy lại nó"
+
+msgid "Terminal command ({session} is the session)"
+msgstr "Lệnh terminal ({session} là phiên)"
+
+msgid "The 5-hour and 7-day limits beside the agent's name, when the agent sends them (Claude does)"
+msgstr "Giới hạn 5 giờ và 7 ngày cạnh tên agent, khi agent gửi chúng (Claude có gửi)"
+
+msgid "The agent has tools that drive your mouse or keyboard"
+msgstr "Agent có công cụ điều khiển chuột hoặc bàn phím của bạn"
+
+msgid "The agent is using a tool that drives your mouse or keyboard"
+msgstr "Agent đang dùng một công cụ điều khiển chuột hoặc bàn phím của bạn"
+
+msgid "The agent is working. %1 stops it"
+msgstr "Agent đang làm việc. %1 sẽ dừng nó"
+
+msgid "The command is not a program name or an absolute path"
+msgstr "Lệnh không phải tên chương trình hay đường dẫn tuyệt đối"
+
+msgid "The panic key stops ydotool"
+msgstr "Phím khẩn cấp dừng ydotool"
+
+msgid "The shell"
+msgstr "Shell"
+
+msgid "The shell and its services"
+msgstr "Shell và các dịch vụ của nó"
+
+msgid "The shell's own services are caelestia4-*. Other apps' crash logs can hold personal data"
+msgstr "Các dịch vụ riêng của shell là caelestia4-*. Nhật ký lỗi của ứng dụng khác có thể chứa dữ liệu cá nhân"
+
+msgid "This Voxtype is too old: it has no record stop --wait"
+msgstr "Bản Voxtype này quá cũ: không có record stop --wait"
+
+msgid "Tools of the servers listed below may drive your mouse and keyboard. Each action asks you, and \"always\" is never offered. Off: the agent is told to refuse them"
+msgstr "Công cụ của các máy chủ liệt kê bên dưới có thể điều khiển chuột và bàn phím của bạn. Mỗi thao tác đều hỏi bạn, và không bao giờ có lựa chọn \"luôn luôn\". Tắt: agent được yêu cầu từ chối chúng"
+
+msgid "Voxtype command"
+msgstr "Lệnh Voxtype"
+
+msgid "Voxtype is not installed"
+msgstr "Chưa cài Voxtype"
+
+msgid "Voxtype is not running: systemctl --user enable --now voxtype"
+msgstr "Voxtype chưa chạy: systemctl --user enable --now voxtype"
+
+msgid "Voxtype is ready"
+msgstr "Voxtype đã sẵn sàng"
+
+msgid "Watch for crashes"
+msgstr "Theo dõi lỗi"
+
+msgid "What the session would cost at API prices since the agent started. An equivalent, not a bill"
+msgstr "Chi phí của phiên theo giá API từ khi agent khởi động. Chỉ là quy đổi, không phải hoá đơn"
+
+msgid "Which crashes"
+msgstr "Lỗi nào"
+
+msgid "ask"
+msgstr "hỏi"
+
+msgid "busy"
+msgstr "bận"
+
+msgid "cancel"
+msgstr "huỷ"
+
+msgid "computer use"
+msgstr "điều khiển máy tính"
+
+msgid "coredump"
+msgstr "coredump"
+
+msgid "crash"
+msgstr "lỗi"
+
+msgid "dictation"
+msgstr "đọc chính tả"
+
+msgid "hand off"
+msgstr "chuyển"
+
+msgid "indicator"
+msgstr "chỉ báo"
+
+msgid "journal"
+msgstr "nhật ký"
+
+msgid "limits"
+msgstr "giới hạn"
+
+msgid "logs"
+msgstr "nhật ký"
+
+msgid "money"
+msgstr "tiền"
+
+msgid "panic"
+msgstr "khẩn cấp"
+
+msgid "poll"
+msgstr "kiểm tra định kỳ"
+
+msgid "price"
+msgstr "giá"
+
+msgid "push to talk"
+msgstr "nhấn để nói"
+
+msgid "rate limit"
+msgstr "giới hạn tần suất"
+
+msgid "resume"
+msgstr "tiếp tục"
+
+msgid "scope"
+msgstr "phạm vi"
+
+msgid "servers"
+msgstr "máy chủ"
+
+msgid "services"
+msgstr "dịch vụ"
+
+msgid "speech"
+msgstr "giọng nói"
+
+msgid "stop"
+msgstr "dừng"
+
+msgid "voice"
+msgstr "giọng"
+
+msgid "voxtype"
+msgstr "voxtype"
+
+msgid "ydotool"
+msgstr "ydotool"

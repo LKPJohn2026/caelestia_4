@@ -12,14 +12,29 @@ var defaults = {
             "startMode": "default",
             "local": false,
             "login": "Run claude in a terminal, type /login, then send your message again",
-            "install": "~/.config/quickshell/ii/scripts/caelestia4/acp-install.py claude"
+            "install": "~/.config/quickshell/ii/scripts/caelestia4/acp-install.py claude",
+            "terminal": "claude --resume {session}",
+            "claudeMeta": true
         }
     ],
+    "ai.acp.barIndicator": true,
+    "ai.acp.computerUse": false,
+    "ai.acp.handsServers": [],
     "ai.acp.maxLineKiB": 4096,
+    "ai.acp.panicStopsYdotool": true,
     "ai.acp.shellTools": true,
+    "ai.acp.terminalHandoff": true,
+    "ai.acp.usage.showCost": true,
+    "ai.acp.usage.showLimits": true,
     "ai.backend": "builtin",
     "ai.commandTimeout": 120,
     "ai.context.desktop": true,
+    "ai.dictation.cancelOnClose": true,
+    "ai.dictation.command": "voxtype",
+    "ai.dictation.enabled": false,
+    "ai.dictation.holdToTalk": false,
+    "ai.dictation.maxChars": 4000,
+    "ai.dictation.timeoutSec": 120,
     "ai.extraModels": [
         {
             "api_format": "openai",
@@ -34,6 +49,18 @@ var defaults = {
             "requires_key": true
         }
     ],
+    "ai.handoff.blockApps": [
+        "KeePassXC",
+        "Bitwarden",
+        "1Password",
+        "Proton Pass",
+        "KDE Connect"
+    ],
+    "ai.handoff.crashPollMin": 10,
+    "ai.handoff.crashScope": "shell",
+    "ai.handoff.crashes": true,
+    "ai.handoff.maxChars": 6000,
+    "ai.handoff.notifications": true,
     "ai.maxSteps": 8,
     "ai.maxTurnTokens": 0,
     "ai.sandbox.enable": false,

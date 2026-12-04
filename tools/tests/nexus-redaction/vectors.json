@@ -1,0 +1,400 @@
+{
+  "about": [
+    "Shared redaction vectors: nexus-diagnostics.sh's sed redact() (runner sed) and scripts/caelestia4/redact.py",
+    "(runner py) must turn each 'in' into exactly 'out'; tools/tests/nexus-redaction/vectors.py runs both.",
+    "In 'in' and 'out', {HOME} is the test's home folder, and {} is removed before use: it splits key prefixes,",
+    "addresses and MACs so that this file holds nothing a secret scanner would flag. 'replace' is redact.py's",
+    "--replace list. A planted secret holds QZXmark; no 'out' may."
+  ],
+  "vectors": [
+    {
+      "name": "auth header bearer",
+      "in": "Authorization: Bearer QZXmark20abcdefghij",
+      "out": "Authorization: <removed>",
+      "runners": [
+        "sed",
+        "py"
+      ]
+    },
+    {
+      "name": "proxy auth digest",
+      "in": "proxy-authorization=Digest QZXmark26",
+      "out": "proxy-authorization=<removed>",
+      "runners": [
+        "sed",
+        "py"
+      ]
+    },
+    {
+      "name": "auth header quoted",
+      "in": "curl -H 'Authorization: Basic QZXmarkdXNlcjpwYXNz' https://api.example/",
+      "out": "curl -H 'Authorization: <removed>' https://api.example/",
+      "runners": [
+        "sed",
+        "py"
+      ]
+    },
+    {
+      "name": "bearer alone",
+      "in": "sent bearer QZXmark30.abc-def to the server",
+      "out": "sent bearer <removed> to the server",
+      "runners": [
+        "sed",
+        "py"
+      ]
+    },
+    {
+      "name": "basic base64",
+      "in": "header Basic QZXmarkdXNlcjpwYXNz=",
+      "out": "header Basic <removed>",
+      "runners": [
+        "sed",
+        "py"
+      ]
+    },
+    {
+      "name": "basic short word kept",
+      "in": "Basic usage kept",
+      "out": "Basic usage kept",
+      "runners": [
+        "sed",
+        "py"
+      ]
+    },
+    {
+      "name": "query api_key",
+      "in": "GET https://api.example/v1?api_key=QZXmark21&q=1",
+      "out": "GET https://api.example/v1?api_key=<removed>&q=1",
+      "runners": [
+        "sed",
+        "py"
+      ]
+    },
+    {
+      "name": "token quoted no colon",
+      "in": "token 'QZXmark22'",
+      "out": "token '<removed>'",
+      "runners": [
+        "sed",
+        "py"
+      ]
+    },
+    {
+      "name": "url user:pass",
+      "in": "fetch https://alice:QZXmark23@git.example/repo.git",
+      "out": "fetch https://alice:<removed>@git.example/repo.git",
+      "runners": [
+        "sed",
+        "py"
+      ]
+    },
+    {
+      "name": "password is",
+      "in": "the password is QZXmark24",
+      "out": "the password is <removed>",
+      "runners": [
+        "sed",
+        "py"
+      ]
+    },
+    {
+      "name": "x-api-key header",
+      "in": "X-Api-Key: QZXmark25",
+      "out": "X-Api-Key: <removed>",
+      "runners": [
+        "sed",
+        "py"
+      ]
+    },
+    {
+      "name": "json secret field",
+      "in": "{\"accessToken\": \"QZXmark27\", \"model\": \"kept\"}",
+      "out": "{\"accessToken\": \"<removed>\", \"model\": \"kept\"}",
+      "runners": [
+        "sed",
+        "py"
+      ]
+    },
+    {
+      "name": "env secret",
+      "in": "export GITHUB_TOKEN=QZXmark28; echo kept",
+      "out": "export GITHUB_TOKEN=<removed>; echo kept",
+      "runners": [
+        "sed",
+        "py"
+      ]
+    },
+    {
+      "name": "cookie",
+      "in": "Set-Cookie: QZXmark29; Path=/",
+      "out": "Set-Cookie: <removed>; Path=/",
+      "runners": [
+        "sed",
+        "py"
+      ]
+    },
+    {
+      "name": "credentials",
+      "in": "credentials=QZXmark31&user=kept",
+      "out": "credentials=<removed>&user=kept",
+      "runners": [
+        "sed",
+        "py"
+      ]
+    },
+    {
+      "name": "sk key",
+      "in": "key s{}k-QZXmarkAbCdEf012345 end",
+      "out": "key <removed> end",
+      "runners": [
+        "sed",
+        "py"
+      ]
+    },
+    {
+      "name": "sk_ key",
+      "in": "using s{}k_live_QZXmark0123 here",
+      "out": "using <removed> here",
+      "runners": [
+        "sed",
+        "py"
+      ]
+    },
+    {
+      "name": "ghp key",
+      "in": "using gh{}p_QZXmark0123456789abcdef in a log line",
+      "out": "using <removed> in a log line",
+      "runners": [
+        "sed",
+        "py"
+      ]
+    },
+    {
+      "name": "github_pat key",
+      "in": "pat github{}_pat_QZXmark_0123abc done",
+      "out": "pat <removed> done",
+      "runners": [
+        "sed",
+        "py"
+      ]
+    },
+    {
+      "name": "glpat key",
+      "in": "gl{}pat-QZXmark0123abcd ok",
+      "out": "<removed> ok",
+      "runners": [
+        "sed",
+        "py"
+      ]
+    },
+    {
+      "name": "slack key",
+      "in": "xo{}xb-QZXmark-0123-abcd ok",
+      "out": "<removed> ok",
+      "runners": [
+        "sed",
+        "py"
+      ]
+    },
+    {
+      "name": "google key",
+      "in": "label AI{}zaQZXmarkSyAbCdEfGh end",
+      "out": "label <removed> end",
+      "runners": [
+        "sed",
+        "py"
+      ]
+    },
+    {
+      "name": "home path",
+      "in": "Loaded 12 wallpapers from {HOME}/Pictures",
+      "out": "Loaded 12 wallpapers from ~/Pictures",
+      "runners": [
+        "sed",
+        "py"
+      ]
+    },
+    {
+      "name": "home twice",
+      "in": "cp {HOME}/a {HOME}/b",
+      "out": "cp ~/a ~/b",
+      "runners": [
+        "sed",
+        "py"
+      ]
+    },
+    {
+      "name": "secret-looking name kept when no value",
+      "in": "authority check passed, keyboard layout us",
+      "out": "authority check passed, keyboard layout us",
+      "runners": [
+        "sed",
+        "py"
+      ]
+    },
+    {
+      "name": "hotkey goes too (better safe)",
+      "in": "hotkey: Super+A",
+      "out": "hotkey: <removed>",
+      "runners": [
+        "sed",
+        "py"
+      ]
+    },
+    {
+      "name": "plain line",
+      "in": "Plain log line kept",
+      "out": "Plain log line kept",
+      "runners": [
+        "sed",
+        "py"
+      ]
+    },
+    {
+      "name": "multi-line",
+      "in": "line one\nAuthorization: Bearer QZXmark32\nline three {HOME}/x\n",
+      "out": "line one\nAuthorization: <removed>\nline three ~/x\n",
+      "runners": [
+        "sed",
+        "py"
+      ]
+    },
+    {
+      "name": "bearer on next line not joined",
+      "in": "Bearer\nQZXkept33",
+      "out": "Bearer\nQZXkept33",
+      "runners": [
+        "sed",
+        "py"
+      ]
+    },
+    {
+      "name": "email",
+      "in": "mail bob{}@example.org now",
+      "out": "mail [email] now",
+      "runners": [
+        "py"
+      ]
+    },
+    {
+      "name": "email in brackets",
+      "in": "From: Alice <alice.smith+tag{}@mail.example.co.uk>",
+      "out": "From: Alice <[email]>",
+      "runners": [
+        "py"
+      ]
+    },
+    {
+      "name": "email with url creds",
+      "in": "fetch https://alice:QZXmark40@git.example/r and carol{}@example.net",
+      "out": "fetch https://alice:<removed>@git.example/r and [email]",
+      "runners": [
+        "py"
+      ]
+    },
+    {
+      "name": "ssh url user",
+      "in": "remote ssh://git{}@git.example/x.git",
+      "out": "remote ssh://[email]/x.git",
+      "runners": [
+        "py"
+      ]
+    },
+    {
+      "name": "no dot no email",
+      "in": "prompt user@host kept",
+      "out": "prompt user@host kept",
+      "runners": [
+        "py"
+      ]
+    },
+    {
+      "name": "mac",
+      "in": "link/ether 02:{}1a:2b:3c:4d:5e brd ff:ff:ff:ff:ff:ff",
+      "out": "link/ether [mac] brd [mac]",
+      "runners": [
+        "py"
+      ]
+    },
+    {
+      "name": "mac upper",
+      "in": "BSSID 0A:{}1B:2C:3D:4E:5F seen",
+      "out": "BSSID [mac] seen",
+      "runners": [
+        "py"
+      ]
+    },
+    {
+      "name": "time and ipv6 kept",
+      "in": "at 12:34:56 on fe80::1 and 2001:db8::7 kept",
+      "out": "at 12:34:56 on fe80::1 and 2001:db8::7 kept",
+      "runners": [
+        "py"
+      ]
+    },
+    {
+      "name": "mac before a colon",
+      "in": "wlan0 0a:{}1b:2c:3d:4e:5f: up, at 12:34:56",
+      "out": "wlan0 [mac]: up, at 12:34:56",
+      "runners": [
+        "py"
+      ]
+    },
+    {
+      "name": "hex word not a mac",
+      "in": "hash 0a1b2c3d4e5f6a7b kept",
+      "out": "hash 0a1b2c3d4e5f6a7b kept",
+      "runners": [
+        "py"
+      ]
+    },
+    {
+      "name": "replace words",
+      "in": "screen Zorblax Vision 27 on ZQX-OUT; zorblax vision 27 again",
+      "out": "screen [monitor] on [monitor]; [monitor] again",
+      "runners": [
+        "py"
+      ],
+      "replace": [
+        "Zorblax Vision 27",
+        "zqx-out"
+      ]
+    },
+    {
+      "name": "replace longest first",
+      "in": "Zorblax Vision 27 and Zorblax",
+      "out": "[monitor] and [monitor]",
+      "runners": [
+        "py"
+      ],
+      "replace": [
+        "Zorblax",
+        "Zorblax Vision 27"
+      ]
+    },
+    {
+      "name": "replace short words ignored",
+      "in": "ab cd ef kept",
+      "out": "ab cd ef kept",
+      "runners": [
+        "py"
+      ],
+      "replace": [
+        "ab",
+        "",
+        " cd "
+      ]
+    },
+    {
+      "name": "replace and home",
+      "in": "{HOME}/.config/Zorblax ok",
+      "out": "~/.config/[monitor] ok",
+      "runners": [
+        "py"
+      ],
+      "replace": [
+        "Zorblax"
+      ]
+    }
+  ]
+}

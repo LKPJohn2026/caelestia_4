@@ -998,7 +998,11 @@ Singleton {
         }
     }
 
-    function sendUserMessage(message): bool {
+    // caelestia4: taintReason: the input held text from outside put there by a hand-off (services/AssistantHandoff.qml:
+    // a notification, a crash log, the clipboard), whatever the text holds now. The message keeps it (handoffTaint,
+    // saved with the chat), so this turn is tainted before its first request and every later turn of the chat too
+    // (Turn.messageTaint: a turn's taint is rebuilt from the messages at its start)
+    function sendUserMessage(message, taintReason = ""): bool {
         if (message.length === 0) return false;
         // caelestia4: one turn at a time: a second request would write into the reply that is still coming
         if (root.isBusy()) {
@@ -1007,6 +1011,11 @@ Singleton {
         }
         root.startTurn();
         root.addMessage(message, "user");
+        if (taintReason !== "" && taintReason !== undefined && taintReason !== null) { // caelestia4
+            const sent = root.messageByID[root.messageIDs[root.messageIDs.length - 1]];
+            sent.handoffTaint = String(taintReason);
+            root.taintTurn(Turn.messageTaint(sent) || "web"); // a reason that is not a hand-off's counts as "web"
+        }
         requester.makeRequest();
         return true;
     }
@@ -1370,6 +1379,7 @@ Singleton {
                 "visibleToUser": message.visibleToUser,
                 "providerSteps": message.providerSteps, // caelestia4: Gemini Interactions steps (thought signatures)
                 "shellNote": message.shellNote, // caelestia4
+                "handoffTaint": message.handoffTaint, // caelestia4: sent with a hand-off's text (Turn.messageTaint)
             })
         })
     }
@@ -1443,6 +1453,9 @@ Singleton {
                     "visibleToUser": message.visibleToUser,
                     "providerSteps": message.providerSteps ?? [], // caelestia4
                     "shellNote": message.shellNote ?? false, // caelestia4
+                    // caelestia4: as saved; anything but a hand-off's reason taints as "web" (Turn.messageTaint)
+                    "handoffTaint": message.handoffTaint === undefined || message.handoffTaint === null ? ""
+                        : String(message.handoffTaint),
                 });
             }
             root.startTurn(true); // caelestia4: a loaded chat that holds content from outside starts tainted

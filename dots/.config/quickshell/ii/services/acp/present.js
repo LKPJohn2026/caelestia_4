@@ -142,6 +142,137 @@ function usageText(usage) {
     return String(Math.min(100, Math.round(usage.used * 100 / usage.size))) + "%";
 }
 
+// A number with a group mark every three digits ("38,249"); the mark comes from the caller's words
+function grouped(n, mark) {
+    const s = String(Math.round(Math.max(0, Number(n) || 0)));
+    const m = typeof mark === "string" ? mark : ",";
+    return s.replace(/\B(?=(\d{3})+$)/g, m);
+}
+
+function percentOf(utilization) {
+    return Math.round(utilization * 100);
+}
+
+// A cost as the pill and tooltip show it: two decimals, "<0.01" for less, then the currency
+function costText(cost) {
+    if (!isObject(cost) || typeof cost.amount !== "number" || !(cost.amount >= 0)) return "";
+    const a = cost.amount > 0 && cost.amount < 0.005 ? "<0.01" : cost.amount.toFixed(2);
+    return a + " " + String(cost.currency ?? "");
+}
+
+function fill(template, args) {
+    let s = typeof template === "string" ? template : "";
+    args.forEach((a, i) => { s = s.split("%" + String(i + 1)).join(String(a)); });
+    return s;
+}
+
+// The usage meter -> { pillText, level, tooltipLines }. usage: acp.js s.usage. words (Translation.tr in QML): context
+// "Context: %1 of %2 tokens", fiveHour "5-hour limit: %1%", sevenDay "7-day limit: %1%", resets ", resets %1",
+// fiveHourShort "5h %1%", cost "Cost so far: %1 (equivalent; since the agent started)", lastTurn "Last turn: %1 in,
+// %2 out, %3 cached", group (the digit group mark). opts: { showCost, showLimits } (both true when left out).
+// pillText: the context percent, then " · 5h 29%" and " · 0.03 USD" when shown. level: "high" when a limit's use or
+// the context is at 90% or more, "warn" at 75%, else "ok". tooltipLines: [{ key, text, resetsAt }]: a line with a
+// reset time has resetsAt (epoch seconds) and "%1" left in its text for the time, which QML formats with
+// Qt.formatDateTime; this file formats no date. nowMs is the clock (passed in): a reset already past is not shown
+function usageView(usage, nowMs, words, opts) {
+    const out = { pillText: "", level: "ok", tooltipLines: [] };
+    if (!isObject(usage)) return out;
+    const w = isObject(words) ? words : {};
+    const o = isObject(opts) ? opts : {};
+    const showCost = o.showCost !== false, showLimits = o.showLimits !== false;
+    const nowS = typeof nowMs === "number" && Number.isFinite(nowMs) ? nowMs / 1000 : null;
+    const pill = [];
+    const context = usageText(usage);
+    let worst = 0;
+    if (context !== "") {
+        pill.push(context);
+        worst = usage.used / usage.size;
+        out.tooltipLines.push({ key: "context", text: fill(w.context, [grouped(usage.used, w.group),
+            grouped(usage.size, w.group)]), resetsAt: null });
+    }
+    const limits = isObject(usage.limits) ? usage.limits : {};
+    for (const key of ["fiveHour", "sevenDay"]) {
+        const win = limits[key];
+        if (!isObject(win) || typeof win.utilization !== "number") continue;
+        worst = Math.max(worst, win.utilization);
+        if (!showLimits) continue;
+        const pct = percentOf(win.utilization);
+        if (key === "fiveHour") pill.push(fill(w.fiveHourShort, [pct]));
+        const reset = typeof win.resetsAt === "number" && (nowS === null || win.resetsAt > nowS) ? win.resetsAt : null;
+        const text = fill(w[key], [pct]) + (reset !== null && typeof w.resets === "string" ? w.resets : "");
+        out.tooltipLines.push({ key: key, text: text, resetsAt: reset });
+    }
+    if (showCost && isObject(usage.cost)) {
+        const c = costText(usage.cost);
+        if (c !== "") {
+            pill.push(c);
+            out.tooltipLines.push({ key: "cost", text: fill(w.cost, [c]), resetsAt: null });
+        }
+    }
+    const t = usage.lastTurn;
+    if (isObject(t)) {
+        const cached = (t.cachedRead || 0) + (t.cachedWrite || 0);
+        out.tooltipLines.push({ key: "lastTurn", text: fill(w.lastTurn, [grouped(t.input, w.group),
+            grouped(t.output, w.group), grouped(cached, w.group)]), resetsAt: null });
+    }
+    out.pillText = pill.join(" · ");
+    out.level = worst >= 0.9 ? "high" : (worst >= 0.75 ? "warn" : "ok");
+    return out;
+}
+
+// The computer-use state for the chip and the bar -> { present, active, kind, server, breaches }: present once a
+// listed tool was seen, active while an approved hands call runs; kind and server of the newest such call running,
+// else of the newest one seen ("" when none). s: acp.js's session
+function handsView(s) {
+    const out = { present: false, active: false, kind: "", server: "", breaches: 0 };
+    if (!isObject(s) || !isObject(s.hands)) return out;
+    const h = s.hands;
+    out.present = h.present === true;
+    out.breaches = typeof h.breaches === "number" ? h.breaches : 0;
+    const active = isObject(h.active) ? h.active : {};
+    out.active = Object.keys(active).length > 0;
+    let pick = null;
+    for (const id of Object.keys(isObject(s.toolCalls) ? s.toolCalls : {})) {
+        const e = s.toolCalls[id];
+        if (!isObject(e) || (e.hands !== "listed" && e.hands !== "input-command")) continue;
+        if (out.active && active[id] !== true) continue;
+        pick = e;
+    }
+    if (pick !== null) {
+        out.kind = pick.hands;
+        const name = typeof pick.name === "string" && pick.name.startsWith("mcp__") ? pick.name.split("__")[1] : "";
+        out.server = label(name || (typeof pick.mcpServer === "string" ? pick.mcpServer : ""), 64);
+    }
+    return out;
+}
+
+// Whether an agent entry gets the Claude session _meta (acp.js sessionMetaOptions): its claudeMeta when set, else only
+// an entry named "Claude" whose command runs the Claude adapter (configs written before the field existed)
+function claudeMetaFor(entry) {
+    if (!isObject(entry)) return false;
+    if (typeof entry.claudeMeta === "boolean") return entry.claudeMeta;
+    if (entry.name !== "Claude" || typeof entry.command !== "string") return false;
+    const words = entry.command.trim().split(/\s+/);
+    return /(^|\/)claude-agent-acp(@[A-Za-z0-9._-]+)?$/.test(words[words.length - 1]);
+}
+
+// The adapter's session ids are random UUIDs; the terminal gets nothing else
+const SESSION_UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+
+// The terminal hand-off's argv -> ["/bin/sh", "-c", script, "sh", cwd, ...words] or null. template: the agent entry's
+// terminal string, split on white space like its command (no quoting, no ~, no variables); a word that is exactly
+// {session} becomes the session id (a UUID), nothing else is replaced, and it must be there. cwd: absolute. The one
+// shell takes cwd and the words as positional parameters: no value is ever part of its script
+function terminalArgv(template, sessionId, cwd) {
+    if (typeof template !== "string" || template.indexOf("\0") >= 0) return null;
+    if (typeof sessionId !== "string" || !SESSION_UUID_RE.test(sessionId)) return null;
+    if (typeof cwd !== "string" || !cwd.startsWith("/") || cwd.indexOf("\0") >= 0) return null;
+    const words = template.trim().split(/\s+/).filter(x => x.length > 0);
+    if (words.length === 0 || words.length > ARG_MAX || words.indexOf("{session}") < 0) return null;
+    return ["/bin/sh", "-c", 'cd -- "$1" && shift && exec "$@"', "sh", cwd]
+        .concat(words.map(x => x === "{session}" ? sessionId : x));
+}
+
 // ---- messages
 
 function roleFor(kind) {

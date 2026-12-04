@@ -24,4 +24,7 @@ QtObject {
     property bool ephemeral: false // caelestia4: shown, never saved with the chat (the API key from /key get)
     property var providerSteps: [] // caelestia4: raw model steps from the Gemini Interactions API, resent unchanged
     property bool shellNote: false // caelestia4: a tool result the shell wrote itself (a refusal, "not run"), not a command's output
+    // caelestia4: a user message sent with a hand-off's text in it (notification, crash-log, clipboard): its chat is
+    // content from outside (Turn.messageTaint)
+    property string handoffTaint: ""
 }

@@ -152,7 +152,9 @@ Singleton {
                     // caelestia4: command is split on spaces (no shell, ~/ is home); cwd "" is a folder of the shell's own;
                     // startMode is the mode set on a new session (one that asks); local marks an agent allowed when
                     // policies.ai is 2 (local models only); login and install are shown when it is not signed in or not
-                    // installed. No key or token here: the agent signs in on its own
+                    // installed. No key or token here: the agent signs in on its own. terminal continues a session in a
+                    // terminal ({session} is its id; split on spaces, no shell); claudeMeta sends Claude's session
+                    // options (bypass mode off, the ask and deny rules of computer use)
                     property list<var> agents: [
                         {
                             "name": "Claude",
@@ -161,11 +163,47 @@ Singleton {
                             "startMode": "default",
                             "local": false,
                             "login": "Run claude in a terminal, type /login, then send your message again",
-                            "install": "~/.config/quickshell/ii/scripts/caelestia4/acp-install.py claude"
+                            "install": "~/.config/quickshell/ii/scripts/caelestia4/acp-install.py claude",
+                            "terminal": "claude --resume {session}",
+                            "claudeMeta": true
                         }
                     ]
                     property bool shellTools: true // caelestia4: offer the shell's settings tools (scripts/caelestia4/shell-mcp.py)
                     property int maxLineKiB: 4096 // caelestia4: a longer line from the agent is dropped (scripts/caelestia4/acp-relay.py)
+                    // caelestia4: computer-use MCP servers you added to the agent: each call asks you; off = denied
+                    property bool computerUse: false
+                    // caelestia4: [{ "name": "hypruse", "stop": "hypruse stop", "match": "hypruse" }]: stop is split
+                    // on spaces (no shell), match is plain text in a process's command line (agent-panic.py)
+                    property list<var> handsServers: []
+                    property bool panicStopsYdotool: true // caelestia4: with computerUse on, panic stops ydotool too
+                    property bool barIndicator: true // caelestia4: the agent-busy bar icon (the hands one shows anyway)
+                    property bool terminalHandoff: true // caelestia4: /terminal and Super+Ctrl+Shift+A
+                    property JsonObject usage: JsonObject { // caelestia4: the usage meter in the sidebar's status row
+                        property bool showLimits: true // caelestia4: the 5-hour and 7-day limits (Claude only)
+                        property bool showCost: true // caelestia4: the cost so far (an equivalent) next to the 5-hour %
+                    }
+                }
+                // caelestia4: text from outside (notifications, crash logs, the clipboard) put in the assistant's
+                // input, fenced and never sent by the shell; sending it taints the session
+                property JsonObject handoff: JsonObject { // caelestia4
+                    property bool notifications: true // caelestia4: "Ask the agent" on notifications (pre-fills only)
+                    // caelestia4: apps whose notifications get no button (case and outer spaces ignored)
+                    property list<string> blockApps: ["KeePassXC", "Bitwarden", "1Password", "Proton Pass",
+                        "KDE Connect"]
+                    property bool crashes: true // caelestia4: report crashes and failed units (crash-report.py)
+                    property string crashScope: "shell" // caelestia4: "shell", "units" (caelestia4-*) or "all"
+                    property int crashPollMin: 10 // caelestia4: minutes between crash checks (2..120)
+                    property int maxChars: 6000 // caelestia4: the longest text put in the input
+                }
+                // caelestia4: dictation into the assistant's input through Voxtype (services/Dictation.qml), which you
+                // install and start yourself. Text comes by Voxtype's file contract; nothing is typed or pasted
+                property JsonObject dictation: JsonObject { // caelestia4
+                    property bool enabled: false // caelestia4: off: no Voxtype process runs
+                    property string command: "voxtype" // caelestia4: a program name or an absolute path, nothing else
+                    property int timeoutSec: 120 // caelestia4: a recording is cancelled after this long
+                    property int maxChars: 4000 // caelestia4: the longest transcript kept
+                    property bool cancelOnClose: true // caelestia4: closing the sidebar cancels a recording
+                    property bool holdToTalk: false // caelestia4: Super+Ctrl+D records while held (needs a live check)
                 }
             }
 

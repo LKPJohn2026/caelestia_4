@@ -140,7 +140,8 @@ ok("turn.js is a pure library");
 
 // ---- taint stays
 {
-    assert.deepStrictEqual(T.TAINT_REASONS, ["search", "command-output", "attachment", "web", "loaded-chat"]);
+    assert.deepStrictEqual(T.TAINT_REASONS, ["search", "command-output", "attachment", "web", "loaded-chat",
+                                             "notification", "crash-log", "clipboard"]);
     const limits = { maxSteps: 5, maxTokens: 0 };
     const s = T.newTurn(limits);
     assert.strictEqual(s.tainted, false);

@@ -5,6 +5,8 @@
 # shell's log (a stub qs); stub hyprctl, journalctl. Offline, nothing outside that directory is read but the scripts.
 # The fake secrets are put together at run time, so this file has none for a secret scanner to find. Every one of them
 # carries the marker below: none may appear in the output, and the settings that only look like secrets are kept.
+# Last, vectors.py runs the shared vectors (vectors.json) through that sed and through
+# scripts/caelestia4/redact.py.
 # Usage: tools/tests/nexus-redaction/run.sh
 set -euo pipefail
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
@@ -125,6 +127,14 @@ done
 if grep -qF -- "$HOME" "$diag"; then bad "diagnostics: \$HOME not shortened to ~"; else ok "diagnostics: \$HOME reads ~"; fi
 n=$(grep -c '<removed>' "$diag" || true)
 [[ $n -ge 11 ]] && ok "diagnostics: $n values replaced in the log" || bad "diagnostics: only $n values replaced"
+
+# ---- The shared vectors (vectors.json): the sed above and scripts/caelestia4/redact.py give the same output
+if vec=$(env -i PATH=/usr/bin:/bin python3 -I "$here/vectors.py" 2>&1); then
+  ok "${vec##*$'\n'}"
+else
+  printf '%s\n' "$vec" | grep -v '^ok: '
+  bad "shared redaction vectors"
+fi
 
 if ((fails)); then
   echo "nexus-redaction tests: $fails FAILED"

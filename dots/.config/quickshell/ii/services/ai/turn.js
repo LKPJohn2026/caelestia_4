@@ -4,7 +4,12 @@
 // I/O, so tools/tests/ai-turn/test.js can load this file in node. Ai.qml keeps one state per user message.
 
 // Why a turn counts as holding content from outside. Fixed, so the UI can translate them
-const TAINT_REASONS = ["search", "command-output", "attachment", "web", "loaded-chat"];
+const TAINT_REASONS = ["search", "command-output", "attachment", "web", "loaded-chat", "notification", "crash-log",
+                       "clipboard"];
+
+// The reasons a hand-off (services/ai/handoff.js: a notification, a crash log or the clipboard put into the input)
+// gives a user message: message.handoffTaint holds one, and the message taints every turn of its chat
+const HANDOFF_REASONS = ["notification", "crash-log", "clipboard"];
 
 // Used when the limit given is not a number: a broken setting must not turn the cap off
 const DEFAULT_MAX_STEPS = 8;
@@ -155,6 +160,9 @@ function filled(v) {
 function messageTaint(message) {
     if (!isObject(message))
         return "web";
+    // A user message sent with a hand-off's text in it. Any other value there is not one of ours: from outside
+    if (filled(message.handoffTaint))
+        return HANDOFF_REASONS.indexOf(message.handoffTaint) >= 0 ? message.handoffTaint : "web";
     if (filled(message.annotations) || filled(message.annotationSources) || filled(message.searchQueries))
         return "search";
     if (filled(message.fileUri) || filled(message.localFilePath) || filled(message.fileMimeType))

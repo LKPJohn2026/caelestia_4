@@ -467,7 +467,9 @@ what the agent sends on its own meanwhile (its account, its command list) does n
 stopped during a turn or while a question of its waits for you. The bar above the chat shows the agent, the
 session's title as the agent named it (shortened when long), and how much of its context the session uses.
 In this mode the chat has `/agent`, `/mode`, `/model`, `/option` (the agent's other choices, such as
-`/option effort low`), `/new`, `/load`, `/stop` and `/clear`. The agent's own slash commands are offered after `//`
+`/option effort low`), `/new`, `/load`, `/stop`, `/clear`, `/terminal` ([Continue in a
+terminal](#continue-in-a-terminal)) and `/clipboard` ([Hand-offs](#hand-offs)). A click on the agent's name opens a
+menu: continue in a terminal, the panic action, and the computer-use buttons. The agent's own slash commands are offered after `//`
 and sent to it with one `/`.
 
 ### Modes
@@ -512,9 +514,10 @@ or run `settings.py` directly.
 ### Content from outside
 
 A session is marked once it has read something you did not write: a web page, a web search, another MCP server's
-tool, or a session loaded again (what was said before is back in the model's context). A line in the chat says so
-the first time, once for each reason (after a load or reload too), the box then says so with the reasons, and the
-always buttons are off. The mark stays for the session.
+tool, a session loaded again (what was said before is back in the model's context), or a notification, crash log or
+clipboard text you sent ([Hand-offs](#hand-offs)); a computer-use server's output marks it as your screen
+([Computer use](#computer-use)). A line in the chat says so the first time, once for each reason (after a load or
+reload too), the box then says so with the reasons, and the always buttons are off. The mark stays for the session.
 
 ### Sessions and reload
 
@@ -542,6 +545,235 @@ again.
 - A chat holds up to 5000 messages and about 10 million characters (a tool's input or output is kept up to 100,000
   characters). Past that the agent's turn is stopped and the chat takes no more messages: `/new` starts another.
 
+### Usage and limits
+
+The status row above the chat shows how much the session uses, for example `4% · 5h 29% · 0.03 USD`; its tooltip has
+one line each:
+
+- **Context**: the tokens in the session's context window, of its size ("Context: %1 of %2 tokens").
+- **5-hour and 7-day limits**: how much of your Claude plan's two usage windows is used, and when each resets (the
+  time today, or the day and time). They come from a field only Claude's adapter sends, on the first usage update of a
+  turn; another agent, or a login without those windows, sends none, and then the row shows the context only.
+- **Cost so far**: what the adapter reports the session would cost at API prices since the agent started. It is an
+  equivalent, not a bill: on a Claude plan you are not charged it.
+- **Last turn**: tokens in, out and cached of the last turn (none after a cancelled turn).
+
+The row turns to a warning colour at 75% of the context or of either window, and to the error colour at 90%. Nexus >
+Panels > Assistant, section Agent: **Show usage limits** and **Show the cost** (both on). The numbers are the
+agent's; `/usage` in `claude` run in a terminal shows the same windows. Nothing about usage is written to the log.
+
+### Key binds
+
+| Keys | Does |
+|---|---|
+| Super+Ctrl+A | Opens the assistant on the agent and puts the cursor in the input. It switches the chat to the agent for good, so Super+A then shows the agent too |
+| Super+Ctrl+Shift+A | Continues the agent's session in a terminal ([Continue in a terminal](#continue-in-a-terminal)); when that is refused, opens the sidebar so you see why |
+| Super+Ctrl+D | Starts or stops dictation ([Dictation](#dictation)); with dictation off it opens the sidebar and says where to turn it on |
+| Super+Shift+Esc | The panic key: stops the agent and its computer-use tools ([The panic key](#the-panic-key)). Works on the lock screen and in every submap |
+
+They are in the defaults (`~/.config/hypr/hyprland/keybinds.lua`), so the cheatsheet and Nexus > Hyprland > Keyboard
+shortcuts list them. Change their keys there: Nexus writes `custom/nexus-keybinds.lua`. The shell never writes your
+`custom/keybinds.lua`. The panic key is two binds on one key, one that tells the shell and one that runs
+`agent-panic.py` by itself (so it works when the shell hangs); Nexus moves both together, and turning it off there
+turns off both.
+
+The shell also answers `qs -c ii ipc call assistant agent` (the same as Super+Ctrl+A) and `assistant panic` (the
+panic key, with the script). Nothing else: any program of yours can make IPC calls, the agent's own commands too, so
+there is no IPC call that starts the microphone or moves the session to a terminal. The binds' Hyprland globals
+(`quickshell:assistantTerminal`, `quickshell:assistantDictate` and the others) are just as open: any program of yours
+can dispatch them with `hyprctl dispatch global` or through Hyprland's socket. So the sidebar treats a `hyprctl` command
+that dispatches as one that drives your mouse or keyboard ([Computer use](#computer-use)), and the terminal key never
+confirms the hand-off of a marked session (below).
+
+### Continue in a terminal
+
+`/terminal` in the chat, **Continue in a terminal** in the menu under the agent's name, or Super+Ctrl+Shift+A hands
+the session to `claude` in your terminal. The sidebar stops its agent first and waits until it has ended, then opens
+the terminal in the agent's work folder with the agent's **Terminal command** (Nexus, Advanced, Agents; the default
+is `claude --resume {session}`; `{session}` is the session's id, and nothing else is filled in), and says "Continued
+in a terminal (session %1)". The next message in the sidebar starts a new session.
+
+What moves is the conversation: Claude keeps it in its own files, and `claude --resume` reads them. What does not:
+
+- the shell's settings tools (the sidebar passes them to its own agent only);
+- the sidebar's rules: your deny rules from `command-rules.json`, the content-from-outside mark and the always
+  buttons it turns off, the computer-use rules and refusals, the refusal of modes that never ask;
+- the mode: the terminal uses your own permission mode and allow rules.
+
+Two programs must not hold one session: both append to the same transcript, and it forks without a word
+([claude-code#80427](https://github.com/anthropics/claude-code/issues/80427),
+[#83719](https://github.com/anthropics/claude-code/issues/83719),
+[#75761](https://github.com/anthropics/claude-code/issues/75761)). So before the terminal opens, and before a
+`/load` of a session handed off earlier, the sidebar reads Claude's list of running sessions (`~/.claude/sessions/`,
+not a documented file: only the session id and pid of each, from files named by a number) and refuses while a process
+of yours still holds it: "This session is open in a terminal. Close it there first." When that list cannot be read,
+`/load` asks once and a second `/load` within a minute goes ahead.
+
+It is refused, with a line saying why, when the option **Continue a session in a terminal** is off, before the first
+message (Claude has not stored the session yet), while the agent works ("Stop the agent first (Stop), then hand off"),
+when the agent's entry has no terminal command, and after a plan answer that cleared the context: Claude then goes on
+under another session id inside, so the sidebar's id would open the old conversation. A session marked as holding
+content from outside asks first, since the terminal applies none of the sidebar's marks: a second `/terminal` (or
+**Continue in a terminal** in the menu) within 60 seconds goes ahead. Super+Ctrl+Shift+A only asks you to run
+`/terminal` in the chat, as a key's global can be dispatched by any program, the agent's own commands too.
+
+### Hand-offs
+
+Three ways to give the assistant text from outside, with either backend. Each puts the text in the input, fenced and
+marked as from outside, with an empty line above it for your question. Nothing is sent until you send it; sending it
+marks the session as holding content from outside (above), with what it was: "a notification", "a crash
+log" or "the clipboard". The mark comes with the next message you send after a hand-off, whatever you changed in the
+text; emptying the input drops it.
+
+- **A notification**: the button "Ask the agent about this" next to Copy, in the popup and in the sidebar's list.
+  The app's name, the summary, the time and the body as the app sent it (tags removed, at most
+  **Longest hand-off**). Notifications of the apps in **Apps without the button** (KeePassXC, Bitwarden, 1Password,
+  Proton Pass, KDE Connect) never get it, and nor do the shell's own crash notifications (they have their own). A body
+  that looks like a sign-in code shows "This looks like a sign-in code. Sending it gives it to the agent's provider."
+- **A crash**: with **Watch for crashes** on (the default), the shell checks every 10 minutes, and at its start for
+  its own crash, and sends one notification, "The shell crashed" or "A service failed", with the action "Ask the
+  agent". The report is made by `scripts/caelestia4/crash-report.py` and kept only by that notification's process (at
+  most 5, each for 24 hours); the time of the last check is in `~/.local/state/quickshell/user/ai/crash-seen.json`.
+  **Which crashes**: the shell (the default), the shell and its `caelestia4-*` services, or every app and service of
+  yours (other apps' logs can hold personal data).
+- **The clipboard**: `/clipboard` puts the clipboard's text in the input the same way. A plain paste stays your own
+  typing and marks nothing. Text that looks like a password or a key gets a warning line in the chat.
+
+What a crash report holds: for a shell crash, Quickshell's version, a few lines of its instance (the signal, the
+process id, the run and shell ids, the config path), the first 60 lines of the stack trace and the last 40 log lines;
+for a core dump, the program's name, the signal and the time, of your own user only; for a failed service, its name
+and its last 50 journal lines. Keys, passwords, sign-in headers, mail and MAC addresses and your monitors' names are
+replaced, and your home folder is written `~`. When the monitors cannot be read, the hand-off says so: "Monitor names
+could not be read, so they may be in the log. Check before sending." It never holds Quickshell's system information
+or environment sections, a core file, a program's command line, or another user's dump.
+
+| Option (`ai.handoff`) | Default | |
+|---|---|---|
+| `notifications` | true | "Ask the agent" on notifications |
+| `blockApps` | KeePassXC, Bitwarden, 1Password, Proton Pass, KDE Connect | apps without the button |
+| `crashes` | true | watch for crashes |
+| `crashScope` | `shell` | `shell`, `units` or `all` |
+| `crashPollMin` | 10 | minutes between checks, 2 to 120 |
+| `maxChars` | 6000 | the longest text put in the input |
+
+### Dictation
+
+With **Dictation** on (Nexus > Panels > Assistant, off by default), the assistant's input has a microphone button and
+Super+Ctrl+D starts and stops a recording. [Voxtype](https://github.com/peteonrails/voxtype) turns speech into text
+on this machine; you install and start it yourself ([install.md](install.md#2-what-gets-installed)):
+
+```
+voxtype setup --download
+systemctl --user enable --now voxtype
+```
+
+The shell asks Voxtype to write the text into a private file of its own (Voxtype's file output), reads it, deletes
+it, and inserts the text at the cursor. Nothing is typed or pasted into any window, and nothing is sent: read it, then
+send it. Esc while recording cancels, and so does closing the sidebar (**Cancel when the sidebar closes**). Voxtype
+stops a recording by itself after its own limit (60 seconds by default) and the text still arrives; one the shell
+started that is still open after **Longest recording** is cancelled. Dictated text counts as yours, not as content
+from outside: Whisper can also pick up a video or a call playing in the room.
+
+The button says why it is off when Voxtype is not installed, not running, or too old (it needs `record stop --wait`).
+While a recording runs, the bar shows a red microphone in its privacy group (with dictation on, also for one
+Voxtype started on its own key), and a sound-wave icon while it transcribes. The shell starts its recordings without
+Voxtype's on-screen display; Voxtype's tray icon and its display for its own key are Voxtype's settings
+(`voxtype config set osd.enabled false`, `tray.enabled false`). The shell never changes Voxtype's config and never runs
+`voxtype setup`. **Hold to talk** records while Super+Ctrl+D is held instead.
+
+| Option (`ai.dictation`) | Default | |
+|---|---|---|
+| `enabled` | false | the button and the key; off, no Voxtype command runs |
+| `command` | `voxtype` | a program name or an absolute path |
+| `timeoutSec` | 120 | a recording still open after this is cancelled |
+| `maxChars` | 4000 | the longest text kept |
+| `cancelOnClose` | true | closing the sidebar cancels a recording |
+| `holdToTalk` | false | record while the key is held |
+
+### Computer use
+
+The shell ships no tool that drives your mouse or keyboard, and gives the agent none. Computer use here means an MCP
+server you add to your agent yourself, such as [hypruse](https://github.com/IlyasKhallouki/hypruse) or
+[computer-use-linux](https://github.com/agent-sh/computer-use-linux). They are examples, not recommendations; each has
+safety switches of its own, per its README (hypruse: a read-only mode, confinement to some windows or workspaces,
+no input on a locked screen; computer-use-linux: its shell and script tools are off unless you turn them on, and an
+on-screen sign while it acts). Then, in Nexus > Panels > Assistant, section Computer use: list the server's name (as
+in your agent's MCP settings) under **Computer-use servers**, and turn on **Allow computer-use tools**.
+
+What the shell does, for Claude (an agent entry with **Claude Code: send its permission rules** on):
+
+- Every session starts with bypass mode turned off at the agent and with ask rules for commands that drive input or
+  the compositor: `Bash(ydotool *)`, `Bash(wtype *)`, `Bash(dotool *)`, `Bash(dotoolc *)`, `Bash(wlrctl *)`,
+  `Bash(xdotool *)`, `Bash(hyprctl dispatch *)`, `Bash(hyprctl --batch *)`, `Bash(hyprctl eval *)`,
+  `Bash(hyprctl repl *)`, `Bash(hyprctl keyword *)`, `Bash(hyprctl plugin *)`, `Bash(hyprctl -*)`, `Bash(qs *)` and
+  `Bash(quickshell *)`. An ask rule asks even where one of your allow rules matches.
+- With **Allow computer-use tools** on, every tool of a listed server is asked about too; off (the default), they are
+  denied, and so they are after the panic key or a breach (below) until you click **Allow again**. Changing these
+  options while a session runs restarts the agent at your next message, with a line saying so.
+- A box for a computer-use tool, or for a command that runs one of the programs above (also behind `env`, `sudo -u`,
+  `eval`, `sh -c`, a pipe into a shell, `if … then` and the like, or a `hyprctl` that dispatches whatever options come
+  first), says "Drives your mouse or keyboard", shows the server and the whole input, and offers Yes once and No only:
+  "always" is never offered. A command that only names one of those programs as a word (`grep ydotool notes.txt`) gets
+  the same box, to be safe. A tool of another server
+  whose name sounds like it (click, keyboard, screenshot…) gets "May drive your mouse or keyboard (by its name)", a
+  warning only.
+- It is refused at once, with "Refused: %1", while the screen is locked, and while the session holds content from
+  outside: a web page, a notification, a crash log, the clipboard, another MCP server's tool or a loaded session.
+  `/new` starts one it can be used in. The computer-use server's own output (what it read from your screen) marks the
+  session as "your screen (computer-use tools)", which does not refuse it, or it could never be approved; after the
+  first such call, its boxes say "The agent may have read your screen; check what it will do".
+- **Allow again** after the panic key or a breach applies from the next new session (`/new`): the agent was stopped,
+  and the stored chat it would load counts as a loaded session. Turning computer use on during a chat restarts the
+  agent and loads that chat again with its own marks only, so computer use works there.
+- While computer use is on, `/mode` refuses Auto (Claude's classifier might approve a call without asking), the plan
+  answers that switch to it are off, and a session in Auto is moved to Manual.
+- The chat shows "Agent has hands" once a listed tool was used, pulsing while one runs, and the bar a red hand icon
+  whatever **Show when the agent is working** says. Its tooltip names the panic key.
+
+The breach rule: a computer-use tool, or a command that runs an input program, that ran without asking you (it shows
+as running or done with no question before, or after you answered No or the question was cancelled) stops the agent
+at once, says "A tool that drives the mouse or keyboard ran without asking you (%1). The agent
+was stopped.", sends a notification and denies those tools until you allow them again. It is a tripwire after the
+fact, not a gate: when it trips, the action has already happened. It does not trip on the replay of a loaded session,
+on a call the deny rule refused, on one that failed after your Stop, or on a command that only names an input
+program as a word. A tool call a sub-agent makes may not reach the sidebar at all.
+
+What these rules are not: a boundary. They are a speed bump. A prefix rule matches the command as written, so
+`/usr/bin/ydotool`, `env ydotool`, `sh -c '…'`, a script, or Python writing to ydotoold's socket can get past it. On a
+machine whose managed Claude policy sets `allowManagedPermissionRulesOnly`, the session's rules are ignored, both ask
+and deny, and only the breach rule and the panic key remain. A mod or hook of yours that approves calls can approve
+these too. And ydotoold already runs as your user on this desktop when end-4's setup step turned it on
+([install.md](install.md#only-when-you-run-them)): any program you run can type through it, with or without an agent.
+What stands between the agent and your desktop is your answer to each box, for every command that is not read-only.
+
+| Option (`ai.acp`) | Default | |
+|---|---|---|
+| `computerUse` | false | ask for each computer-use tool; off: denied |
+| `handsServers` | none | `name`, `stop` (a command, split on spaces, no shell) and `match` (6 characters or more) |
+| `panicStopsYdotool` | true | with computer use on, the panic key also stops `ydotool.service` |
+| `barIndicator` | true | the agent-busy icon in the bar |
+| `terminalHandoff` | true | `/terminal` and Super+Ctrl+Shift+A |
+
+### The panic key
+
+Super+Shift+Esc, also on the lock screen and in every submap. **Stop the agent and its computer-use tools now** in the
+menu under the agent's name does the same. The shell answers open questions "cancelled", cancels the turn, stops the
+agent, stops the built-in assistant's turn too, and denies computer-use tools until you click **Allow again**. At the
+same time `scripts/caelestia4/agent-panic.py` runs on its own, so it works when the shell hangs:
+
+- it freezes, then kills, the agent and every process under it, in whatever process group or session they are (it
+  checks the process is the one the shell started, so a reused pid is left alone);
+- for each computer-use server listed, it runs its stop command and ends your processes whose command line holds its
+  match text;
+- with computer use on and **The panic key stops ydotool** on, it stops `ydotool.service`;
+- it sends one notification, "Agent stopped", saying what was stopped.
+
+The chat then says "Stopped by the panic key: %1", and when ydotool was stopped it offers **Start ydotool again**
+(clipboard history paste and the on-screen keyboard need it). Nothing starts it again by itself. A process that left
+the agent's tree and matches no server's text is not reached. The panic key sends no key events itself, so a key a
+tool held down stays down: if one seems stuck, press it once. A second press within 3 seconds does nothing more in
+the shell.
+
 ### What this does and doesn't protect
 
 - **The agent runs its own tools with your rights.** The box sees only what the agent asks about. Claude runs
@@ -556,6 +788,22 @@ again.
   memory, and the agent ended with everything it started when the shell stops or reloads. The agent's notifications
   name your account's email and organisation; the shell's log holds no text of the agent's, only method names and
   sizes.
+- **For Claude, rules at the agent too.** Each session is started with bypass mode off and the ask (or deny) rules of
+  [Computer use](#computer-use). They are Claude's own rules, a speed bump that another spelling of a command gets
+  past, and a managed policy with `allowManagedPermissionRulesOnly` turns them off.
+- **Text from outside stays marked.** A notification, a crash log or the clipboard is only ever put in the input,
+  fenced, never sent by the shell, and marks the session once you send it. The fence keeps the text from closing it;
+  it does not stop the model from believing what the text says. A crash report has secrets and monitor names taken
+  out, which is a pattern match: read it before you send it.
+- **Computer use is asked, every time.** No tool that drives the mouse or keyboard is approved by the shell, a rule
+  or a button: "always" is never offered, a locked screen or a marked session refuses it, and Auto mode is off while
+  it is on. The breach rule only notices a tool that ran without asking after it ran. The panic key stops the agent,
+  the servers you listed and ydotool, but not a program that left the agent's process tree, and it presses no key.
+- **A terminal hand-off leaves the sidebar's rules behind.** The session goes on under your own permission settings,
+  without the shell's settings tools, its marks or its computer-use rules ([Continue in a
+  terminal](#continue-in-a-terminal)).
+- **Dictation types nothing.** The text comes through Voxtype's file output into the input; nothing is typed into a
+  window and nothing is sent. The microphone is Voxtype's: the shell only starts and stops its recordings.
 
 ### For contributors
 
@@ -573,8 +821,18 @@ again.
   and a Stop at once, a policy change while the agent runs, the chat's cap, a start mode that does not take, and a
   mode option with no category. A third (`stops.qml`), in a copy whose idle stop `run.sh` cuts to 3 seconds, checks
   the idle stop against a stub that sends notifications on its own, no stop during a long turn or an open question,
-  signing out at a prompt, and a message too long for the line cap. `tools/ci-qml.sh` and CI's QML job run it
-  (`QMLRUN`).
+  signing out at a prompt, and a message too long for the line cap. Phase 3 added `options.qml` (the session's
+  rules, the usage meter, taint from outside), `terminal.qml` (the hand-off, with a stub `uwsm-app`), `hands.qml`
+  (computer use, the breach, the panic with the real `agent-panic.py` and stub `systemctl` and `notify-send`) and
+  `chat.qml` (the sidebar itself: hand-offs, the usage row, the chips, the microphone). `tools/ci-qml.sh` and CI's QML
+  job run it (`QMLRUN`).
+- Phase 3's other tests: `tools/tests/handoff` (the fences and warnings), `crash-report` and `nexus-redaction` (the
+  report and its shared redaction vectors), `agent-panic` (the script against the real `timeout`, relay and
+  `setsid` process shape), `assistant-options` (the options, Nexus rows and Vietnamese strings), `agent-binds` (the
+  binds through `nexus-keybinds.py`), and in Quickshell `dictation-loop` (with a stub `voxtype`, never the real one),
+  `notif-ask`, `crash-watch` and `agent-binds-loop` (the `assistant` IPC target). `tools/tests/assistant-docs`
+  checks that what this page says about them (binds, IPC, defaults, quoted lines, the ask rules, the report's limits)
+  is what the code does.
 - `tools/tests/ai-safety` pins the box (plain text, read-only, never the reply's text), that `bypassPermissions` is
   named nowhere in the client or the chat, and that `initialize` offers no client capability.
 - A change to the client or the adapter's version is checked by hand against the real adapter too, in a nested test
