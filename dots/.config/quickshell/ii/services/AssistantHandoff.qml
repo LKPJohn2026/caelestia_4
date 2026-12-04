@@ -6,7 +6,8 @@ import Quickshell
 /**
  * caelestia4: a hand-off to the assistant: text from outside (a notification, a crash log, the clipboard), made by
  * services/ai/handoff.js, waiting for the sidebar to put it in its input. One at a time: a new one replaces the one
- * waiting. Nothing here sends anything: the sidebar (AiChat.qml) takes it with take(), pre-fills the input and taints
+ * waiting. Nothing here sends anything: the sidebar (AiChat.qml) takes it with take(), pre-fills the input (merge():
+ * the same text is put in once) and taints
  * the session or turn of the send that follows with the reason. openRequested() asks for the sidebar to open
  * (KeybindBridge.qml opens it).
  * Only three places stage: the notification's "Ask the agent" button, CrashWatch and /clipboard.
@@ -36,6 +37,17 @@ Singleton {
         };
         root.openRequested();
         return true;
+    }
+
+    // The input with a taken hand-off's text in it: after what is there (a blank line between), else in its place.
+    // Once only: an input that already holds that text (the same notification asked about twice) is returned as it
+    // is, so a second click only opens the sidebar
+    function merge(input, text): string {
+        const before = (typeof input === "string" ? input : "").replace(/\s+$/, "");
+        const body = (typeof text === "string" ? text : "").replace(/^\n+/, "");
+        if (body.trim().length === 0 || before.includes(body.replace(/\s+$/, "")))
+            return typeof input === "string" ? input : "";
+        return before.length > 0 ? before + "\n\n" + body : text;
     }
 
     // The staged hand-off, once: it is cleared here. null when there is none

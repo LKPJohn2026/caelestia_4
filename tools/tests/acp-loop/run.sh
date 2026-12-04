@@ -55,6 +55,19 @@ sed -e '/^pragma Singleton$/d' -e 's/^Singleton {$/Scope {/' "$II/services/acp/A
 if grep -q '^pragma Singleton$' "$shell/services/acp/AcpHost.qml" || ! grep -q '^Scope {$' "$shell/services/acp/AcpHost.qml"; then
   echo "acp-loop: AcpClient.qml no longer has the pragma Singleton line and the 'Singleton {' root this test changes"; exit 2
 fi
+# Hyprlock (AcpClient's lockProgram): every copy looks for a fake lock program instead, a script under a name no other
+# process has (a script's process name is its file's), so a hyprlock of the desktop running this test changes nothing
+# here, and hands.qml starts and ends the fake one itself
+fake_lock=c4fakelock
+mkdir -p "$T/bin"
+printf '#!/bin/sh\n# acp-loop: a stand-in for hyprlock, found by its process name\nwhile :; do sleep 1; done\n' \
+  > "$T/bin/$fake_lock" && chmod 755 "$T/bin/$fake_lock" || exit 2
+for f in "$shell/services/acp/AcpClient.qml" "$shell/services/acp/AcpHost.qml"; do
+  sed -i 's/^\(    readonly property string lockProgram: \)"hyprlock"$/\1"'"$fake_lock"'"/' "$f"
+  if ! grep -q "^    readonly property string lockProgram: \"$fake_lock\"\$" "$f"; then
+    echo "acp-loop: AcpClient.qml no longer has the 'lockProgram: \"hyprlock\"' line this test changes"; exit 2
+  fi
+done
 cp -r "$II/services/ai" "$shell/services/ai"
 cp "$II/modules/common/functions/"{StringUtils,FileUtils,ObjectUtils}.qml "$shell/modules/common/functions/"
 cp "$II/scripts/caelestia4/"{acp-relay.py,shell-mcp.py,settings.py,settings-catalogue.json} "$shell/scripts/caelestia4/"
@@ -166,10 +179,10 @@ fi
 out+=$'\n'"$tout"
 
 # Phase 3, computer use and the panic (hands.qml). notify-send, systemctl and hands-stop are stubs first on PATH that
-# note their argv in the stub log ({"_notify"|"_systemctl"|"_hands_stop": argv}) and run nothing else; the real
-# systemctl and notify-send are never reached. agent-panic.py runs for real: its pid and start-time guards keep it to
-# the test's own agent, and its hands match is a random word only the test's own sleeper holds. The runtime folder
-# starts empty, so the client must watch the stamp's folder again once it makes it
+# note their argv in the stub log ({"_notify"|"_systemctl"|"_hands_stop": argv}) and run nothing else (systemctl
+# is-active: below); the real systemctl and notify-send are never reached. agent-panic.py runs for real: its pid and
+# start-time guards keep it to the test's own agent, and its hands match is a random name only the test's own sleeper
+# script has. The runtime folder starts empty, so the client must watch the stamp's folder again once it makes it
 hands="$T/hands"
 cp -r "$shell" "$hands"
 cp "$here/hands.qml" "$hands/shell.qml"
@@ -187,11 +200,23 @@ STUB
     echo "acp-loop: the stub ${stub%%:*} is not the first on PATH"; exit 2
   fi
 done
+# systemctl's is-active (the client asks before it offers "Start ydotool again") is noted as {"_is_active": argv}
+# and answers active only while the file $STUB_LOG.ydotool-active exists (hands.qml makes it)
+cat > "$T/bin/systemctl" <<'STUB'
+#!/usr/bin/env bash
+# acp-loop's systemctl: notes {"_systemctl": argv} (or {"_is_active": argv}) in $STUB_LOG and does nothing else
+exec python3 -I -c 'import json, os, sys
+query = "is-active" in sys.argv[1:]
+with open(os.environ["STUB_LOG"], "a", encoding="utf-8") as f:
+    f.write(json.dumps({"_is_active" if query else "_systemctl": sys.argv[1:]}) + "\n")
+sys.exit(0 if not query or os.path.exists(os.environ["STUB_LOG"] + ".ydotool-active") else 3)' "$@"
+STUB
 rm -rf "$home/.local/state/quickshell/user/ai/acp" "$home/.config/caelestia" "$home/.claude" "$T/store" \
   "$T/run/caelestia4-temp"
 mkdir "$T/store"
 : > "$T/hands-stub.log"
-hout=$(PATH="$T/bin:$PATH" run_qs "$hands" 300 STUB_LOG="$T/hands-stub.log" STUB_NOTE_EXIT=1); status=$?
+hout=$(PATH="$T/bin:$PATH" run_qs "$hands" 300 STUB_LOG="$T/hands-stub.log" STUB_NOTE_EXIT=1 \
+  FAKE_LOCK="$T/bin/$fake_lock"); status=$?
 [[ -n ${ACP_LOOP_DEBUG:-} ]] && printf "%s\n" "$hout" | sed "s#$T#T#g"
 grep -E "PASS |FAIL |NOTE " <<<"$hout" | sed -e 's/^.*qml: //' -e "s#$T#T#g" -e 's/^PASS /ok: hands: /'
 if ! grep -q 'HANDS DONE fails=0' <<<"$hout"; then

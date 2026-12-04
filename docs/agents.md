@@ -713,14 +713,19 @@ What the shell does, for Claude (an agent entry with **Claude Code: send its per
 - A box for a computer-use tool, or for a command that runs one of the programs above (also behind `env`, `sudo -u`,
   `eval`, `sh -c`, a pipe into a shell, `if … then` and the like, or a `hyprctl` that dispatches whatever options come
   first), says "Drives your mouse or keyboard", shows the server and the whole input, and offers Yes once and No only:
-  "always" is never offered. A command that only names one of those programs as a word (`grep ydotool notes.txt`) gets
-  the same box, to be safe. A tool of another server
-  whose name sounds like it (click, keyboard, screenshot…) gets "May drive your mouse or keyboard (by its name)", a
-  warning only.
+  "always" is never allowed (it is shown, disabled). A command that only names one of those programs as a word
+  (`grep ydotool notes.txt`) gets the same box, to be safe. A tool of another server whose name sounds like it
+  (click, keyboard, screenshot…) gets "May drive your mouse or keyboard (by its name)", a warning only.
 - It is refused at once, with "Refused: %1", while the screen is locked, and while the session holds content from
   outside: a web page, a notification, a crash log, the clipboard, another MCP server's tool or a loaded session.
-  `/new` starts one it can be used in. The computer-use server's own output (what it read from your screen) marks the
-  session as "your screen (computer-use tools)", which does not refuse it, or it could never be approved; after the
+  `/new` starts one it can be used in. Locked means the shell's lock screen or Hyprlock, whoever started it (the
+  shell, hypridle or a key): while an agent with computer use on runs or such a box is open, the shell looks for a
+  running `hyprlock` of yours once a second, so a box open when it locks is refused within a second (with no agent
+  nothing is polled). Unlocking does not bring a refused box back. Only a process named `hyprlock` counts: another
+  locker (swaylock, gtklock), or the screen Hyprland shows when a hyprlock that hypridle started has crashed, is
+  not seen, so a box that comes then is held, not refused; nobody can click it until you unlock. The
+  computer-use server's own output (what it read from your screen) marks the session as "your screen, read by
+  computer-use tools" once a call has completed, which does not refuse it, or it could never be approved; after the
   first such call, its boxes say "The agent may have read your screen; check what it will do".
 - **Allow again** after the panic key or a breach applies from the next new session (`/new`): the agent was stopped,
   and the stored chat it would load counts as a loaded session. Turning computer use on during a chat restarts the
@@ -739,7 +744,9 @@ on a call the deny rule refused, on one that failed after your Stop, or on a com
 program as a word. A tool call a sub-agent makes may not reach the sidebar at all.
 
 What these rules are not: a boundary. They are a speed bump. A prefix rule matches the command as written, so
-`/usr/bin/ydotool`, `env ydotool`, `sh -c '…'`, a script, or Python writing to ydotoold's socket can get past it. On a
+`/usr/bin/ydotool`, `env ydotool`, `sh -c '…'`, a script, or Python writing to ydotoold's socket can get past it.
+That is why Auto is refused while computer use is on: there such a spelling would run with no box at all (a live
+test saw `sh -c 'ydotool type x'` run in Auto without a question). On a
 machine whose managed Claude policy sets `allowManagedPermissionRulesOnly`, the session's rules are ignored, both ask
 and deny, and only the breach rule and the panic key remain. A mod or hook of yours that approves calls can approve
 these too. And ydotoold already runs as your user on this desktop when end-4's setup step turned it on
@@ -749,7 +756,7 @@ What stands between the agent and your desktop is your answer to each box, for e
 | Option (`ai.acp`) | Default | |
 |---|---|---|
 | `computerUse` | false | ask for each computer-use tool; off: denied |
-| `handsServers` | none | `name`, `stop` (a command, split on spaces, no shell) and `match` (6 characters or more) |
+| `handsServers` | none | `name`, `stop` (split on spaces, no shell), `match`: its program name (6 characters or more) |
 | `panicStopsYdotool` | true | with computer use on, the panic key also stops `ydotool.service` |
 | `barIndicator` | true | the agent-busy icon in the bar |
 | `terminalHandoff` | true | `/terminal` and Super+Ctrl+Shift+A |
@@ -763,14 +770,25 @@ same time `scripts/caelestia4/agent-panic.py` runs on its own, so it works when 
 
 - it freezes, then kills, the agent and every process under it, in whatever process group or session they are (it
   checks the process is the one the shell started, so a reused pid is left alone);
-- for each computer-use server listed, it runs its stop command and ends your processes whose command line holds its
-  match text;
+- for each computer-use server listed, it runs its stop command and ends your processes that are its `match`
+  program: the program itself (`hypruse`, `/usr/bin/hypruse`), or the script an interpreter runs (`python3 -X utf8
+  hypruse.py`, `python3 -m hypruse`, `uv run --with mcp hypruse`, `npx -y hypruse`, `node hypruse/dist/index.js`).
+  A process that only has the name in an argument, such as an editor or `grep` on a file of that name or a `sh -c`
+  script that names its path, is left alone. A server started through docker, flatpak or another launcher is not
+  seen this way: give it a stop command;
 - with computer use on and **The panic key stops ydotool** on, it stops `ydotool.service`;
 - it sends one notification, "Agent stopped", saying what was stopped.
 
+With nothing running (no agent, and no process of a listed server) the script does nothing at all: ydotool stays up,
+no stop command runs and no notification comes. So a server that outlived its agent and is not seen as its `match`
+program (a launcher, above) is not stopped by the key: stop it yourself. The notification is sent last, after every
+kill, and it goes to the shell, which is the notification server: when the shell is stuck it is lost, and the chat
+shows "Stopped by the panic key: %1" and the blocked tools once the shell runs again.
+
 The chat then says "Stopped by the panic key: %1", and when ydotool was stopped it offers **Start ydotool again**
-(clipboard history paste and the on-screen keyboard need it). Nothing starts it again by itself. A process that left
-the agent's tree and matches no server's text is not reached. The panic key sends no key events itself, so a key a
+(clipboard history paste and the on-screen keyboard need it), until `ydotool.service` runs again however it was
+started. Nothing starts it again by itself. A process that left the agent's tree and is no listed server's program is
+not reached. The panic key sends no key events itself, so a key a
 tool held down stays down: if one seems stuck, press it once. A second press within 3 seconds does nothing more in
 the shell.
 
@@ -796,7 +814,7 @@ the shell.
   it does not stop the model from believing what the text says. A crash report has secrets and monitor names taken
   out, which is a pattern match: read it before you send it.
 - **Computer use is asked, every time.** No tool that drives the mouse or keyboard is approved by the shell, a rule
-  or a button: "always" is never offered, a locked screen or a marked session refuses it, and Auto mode is off while
+  or a button: "always" is never allowed, a locked screen or a marked session refuses it, and Auto mode is off while
   it is on. The breach rule only notices a tool that ran without asking after it ran. The panic key stops the agent,
   the servers you listed and ydotool, but not a program that left the agent's process tree, and it presses no key.
 - **A terminal hand-off leaves the sidebar's rules behind.** The session goes on under your own permission settings,

@@ -12523,11 +12523,11 @@ msgstr "Bản ghi âm dài nhất"
 msgid "Longest transcript (characters)"
 msgstr "Bản chép lời dài nhất (ký tự)"
 
-msgid "MCP servers you added to your agent that drive the mouse or keyboard, such as hypruse or computer-use-linux. The stop command is split on spaces, with no shell; the panic key also ends processes whose command line holds the match text"
-msgstr "Các máy chủ MCP bạn đã thêm vào agent để điều khiển chuột hoặc bàn phím, như hypruse hoặc computer-use-linux. Lệnh dừng được tách theo dấu cách, không qua shell; phím khẩn cấp cũng kết thúc các tiến trình có dòng lệnh chứa đoạn văn bản khớp"
+msgid "MCP servers you added to your agent that drive the mouse or keyboard, such as hypruse or computer-use-linux. The stop command is split on spaces, with no shell; the panic key also ends your processes that are the match program (that name, or a script of that name an interpreter runs)"
+msgstr "Các máy chủ MCP bạn đã thêm vào agent để điều khiển chuột hoặc bàn phím, như hypruse hoặc computer-use-linux. Lệnh dừng được tách theo dấu cách, không qua shell; phím khẩn cấp cũng kết thúc các tiến trình của bạn là chương trình khớp (tên đó, hoặc script mang tên đó do trình thông dịch chạy)"
 
-msgid "Match text (6 characters or more)"
-msgstr "Văn bản khớp (từ 6 ký tự)"
+msgid "Program name to match (6 characters or more)"
+msgstr "Tên chương trình cần khớp (từ 6 ký tự)"
 
 msgid "No microphone left open out of sight"
 msgstr "Không để micro mở khi bạn không thấy"

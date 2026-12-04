@@ -120,6 +120,8 @@ ShellRoot {
                 "computer use: the header line and its server");
             root.check(!t.some(x => x.includes("may have read your screen")) && !t.some(x => x.startsWith("Refused")),
                 "no screen line before a call has run, no refusal");
+            root.check(!t.some(x => x.includes("content from outside")) && AcpClient.taintReasons.length === 0,
+                "the first computer-use box: no line that the session has read anything: " + AcpClient.taintReasons);
             root.check(b.length === 3 && b[0].enabled && !b[1].enabled && b[1].text.endsWith("always") && b[2].enabled,
                 "only once and no can be clicked: " + b.map(x => x.text + "=" + x.enabled));
         } },
@@ -130,6 +132,9 @@ ShellRoot {
             const t = root.texts(box);
             root.check(t.includes("The agent may have read your screen; check what it will do"),
                 "after a computer-use call ran: the screen line");
+            root.check(t.includes("This session has read content from outside (your screen, read by computer-use "
+                + "tools): check this request carefully") && !t.some(x => x.includes("((") || x.includes("))")),
+                "and the taint line, with one pair of brackets: " + t.filter(x => x.includes("outside")));
         } },
         { name: "hands 2 no", wait: () => Date.now() - root.since > 600, run: () => root.buttons(box)[2].clicked() },
         { name: "hands 2 done", wait: () => !AcpClient.busy, run: () => AcpClient.sendUserMessage("bash-input") },

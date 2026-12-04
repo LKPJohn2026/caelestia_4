@@ -2330,7 +2330,9 @@ const U = loadJs("modules/common/functions/untrusted.js", ["isWebUrl", "markdown
                         "modules/caelestia/sidebar/NotifActionList.qml", "scripts/caelestia4/crash-report.py",
                         "scripts/caelestia4/redact.py", "scripts/caelestia4/agent-panic.py"];
         const allowed = { "scripts/caelestia4/agent-panic.py": ['["systemctl", "--user", "stop", "ydotool.service"]'],
-                          "services/acp/AcpClient.qml": ['["systemctl", "--user", "start", "ydotool.service"]'] };
+                          // the button's start, and the query that hides the button while ydotool runs (no start)
+                          "services/acp/AcpClient.qml": ['["systemctl", "--user", "start", "ydotool.service"]',
+                              '["systemctl", "--user", "is-active", "--quiet", "ydotool.service"]'] };
         for (const f of phase3) assert.deepStrictEqual(runsInput(read(f)), allowed[f] ?? [], f);
         // the start is only ever a click: startYdotool() is called by the chat's button alone
         const starts = walk(II, /\.qml$/).filter(p => /startYdotool\(\)/.test(fs.readFileSync(p, "utf8")))

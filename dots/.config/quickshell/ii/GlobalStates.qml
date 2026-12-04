@@ -24,6 +24,9 @@ Singleton {
     property bool regionSelectorOpen: false
     property bool searchOpen: false
     property bool screenLocked: false
+    // caelestia4: when the shell's lock() last started Hyprlock (epoch ms; 0: never). screenLocked stays false under
+    // Hyprlock, so AcpClient watches for a running hyprlock from here on
+    property real hyprlockAt: 0
     property bool screenLockContainsCharacters: false
     property bool screenUnlockFailed: false
     property bool screenTranslatorOpen: false

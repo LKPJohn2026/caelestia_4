@@ -103,6 +103,12 @@ ShellRoot {
             check(root.input.cursorPosition === 0, "the cursor at the start");
             check(JSON.stringify(root.chat.handoffReasons) === '["notification"]', "its reason is kept");
             check(AssistantHandoff.staged === null, "taken once");
+            // "Ask the agent" clicked again on the same notification
+            check(root.stage(root.notification("EARLY-NOTE body")) === true, "the same hand-off staged again");
+        } },
+        { name: "twice", wait: () => AssistantHandoff.staged === null, run: () => {
+            check(root.input.text.split("EARLY-NOTE body").length === 2 && root.input.text.startsWith("\nAbout"),
+                "the same text twice: in the input once: " + (root.input.text.split("EARLY-NOTE body").length - 1));
         } },
         { name: "ready", wait: () => root.idle(), run: () => root.countPrompts("EARLY-NOTE") },
         { name: "not sent", wait: () => shellCmd.ended, run: () => {

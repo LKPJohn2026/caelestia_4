@@ -22,7 +22,7 @@ const names = ["parseLine", "newConn", "request", "notify", "respond", "respondE
     "TOOL_FIELD_CAP", "MODE_FIX_MAX", "utf8Bytes", "promptLineBytes", "jsonEscapedBytes",
     // Phase 3
     "sessionMetaOptions", "handsServerList", "setHandsConfig", "handsKind", "commandPrograms", "handsRefusal",
-    "HANDS_BASH_ASK", "TAINT_REASONS", "handsCheck"];
+    "HANDS_BASH_ASK", "TAINT_REASONS", "handsCheck", "handsHeld"];
 const A = new Function(text.replace(/^\.pragma library\s*/, "") + `\nreturn { ${names.join(", ")} };`)();
 const safetySrc = fs.readFileSync(path.join(II, "services/ai/safety.js"), "utf8").replace(/^\.pragma library\s*/, "");
 const Safety = new Function(safetySrc + "\nreturn { ruleDecision };")();
@@ -1402,10 +1402,12 @@ const click = { sessionUpdate: "tool_call", toolCallId: "toolu_H1", name: "mcp__
 {
     const s = handsSession();
     upd(s, click);
-    assert.deepStrictEqual(s.taintReasons, ["hands"], "a listed server taints as hands, not mcp");
-    assert.ok(s.hands.present);
+    assert.deepStrictEqual(s.taintReasons, [], "announced, a hands call has read nothing yet: no taint");
+    assert.ok(!s.tainted && s.hands.present);
+    assert.strictEqual(A.handsHeld(s), false, "no request held");
     const a = ask(s, click);
     assert.strictEqual(a.line, "");
+    assert.strictEqual(A.handsHeld(s), true, "a computer-use request held (the client watches for a lock screen)");
     const v = A.permissionView(s, a.key);
     assert.strictEqual(v.hands, "listed");
     assert.deepStrictEqual(v.server, { name: "handsy", source: "user" });
@@ -1430,8 +1432,11 @@ const click = { sessionUpdate: "tool_call", toolCallId: "toolu_H1", name: "mcp__
     upd(s, later);
     assert.deepStrictEqual([P.handsView(s).kind, P.handsView(s).server], ["listed", "handsy"]);
     assert.deepStrictEqual(P.handsView(null), { present: false, active: false, kind: "", server: "", breaches: 0 });
+    assert.deepStrictEqual(s.taintReasons, [], "approved and running, no result yet: no taint");
     const e = upd(s, { toolCallId: "toolu_H1", sessionUpdate: "tool_call_update", status: "completed" });
     assert.deepStrictEqual(breaches(e), [], "asked: no breach");
+    assert.deepStrictEqual(s.taintReasons, ["hands"], "completed: a listed server taints as hands, not mcp");
+    assert.ok(e.some(x => x.op === "state" && x.what === "taint"), "the taint effect comes with the completion");
     assert.deepStrictEqual(s.hands.active, {});
     assert.deepStrictEqual(P.handsView(s), { present: true, active: false, kind: "input-command", server: "",
         breaches: 0 }, "none running: the newest seen");
@@ -1454,6 +1459,28 @@ const click = { sessionUpdate: "tool_call", toolCallId: "toolu_H1", name: "mcp__
         assert.strictEqual(A.answerPermission(t, r.key, "allow-once", tv.at), null, reason);
         assert.ok(A.answerPermission(t, r.key, "reject-once", tv.at), reason);
     }
+    // a hands call refused, failed or still pending taints nothing; running with its result in does
+    {
+        const n = handsSession();
+        upd(n, click);
+        const nr = ask(n, click);
+        assert.ok(A.answerPermission(n, nr.key, "reject-once", A.permissionView(n, nr.key).at));
+        upd(n, { toolCallId: "toolu_H1", sessionUpdate: "tool_call_update", status: "failed" });
+        assert.deepStrictEqual(n.taintReasons, [], "refused, then failed: no taint");
+        const c3 = Object.assign({}, click, { toolCallId: "toolu_H3" });
+        upd(n, c3);
+        const r3 = ask(n, c3);
+        assert.strictEqual(A.permissionView(n, r3.key).screenRead, false, "no call ran: no screen line");
+        assert.ok(A.answerPermission(n, r3.key, "allow-once", A.permissionView(n, r3.key).at));
+        upd(n, { toolCallId: "toolu_H3", sessionUpdate: "tool_call_update", status: "in_progress" });
+        assert.deepStrictEqual(n.taintReasons, [], "running with no result: no taint");
+        upd(n, { toolCallId: "toolu_H3", sessionUpdate: "tool_call_update", status: "in_progress",
+            rawOutput: { screen: "x" } });
+        assert.deepStrictEqual(n.taintReasons, ["hands"], "its result in: tainted hands");
+        const m = handsSession();
+        upd(m, { sessionUpdate: "tool_call", toolCallId: "o", name: "mcp__other__read", status: "pending" });
+        assert.deepStrictEqual(m.taintReasons, ["mcp"], "another server's tool still taints when announced");
+    }
     // an input command: the same box
     const b = handsSession();
     const bash = { sessionUpdate: "tool_call", toolCallId: "toolu_B", name: "Bash", kind: "execute", status: "pending",
@@ -1472,6 +1499,7 @@ const click = { sessionUpdate: "tool_call", toolCallId: "toolu_H1", name: "mcp__
     upd(q, poss);
     const qr = ask(q, poss);
     assert.strictEqual(A.permissionView(q, qr.key).hands, "possible");
+    assert.strictEqual(A.handsHeld(q), false, "a possible one is not a computer-use request");
     assert.strictEqual(A.handsRefusal(q, qr.key, true), null, "never refused for a possible one");
     assert.deepStrictEqual(q.taintReasons, ["mcp"]);
     assert.strictEqual(q.hands.present, false, "present only for a listed server");

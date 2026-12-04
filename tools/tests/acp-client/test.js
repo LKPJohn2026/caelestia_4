@@ -217,7 +217,32 @@ assert.ok(!/Timer \{[^}]*answerPermission/.test(client), "no timer answers a req
 // The approval token before the answer, only from acp.js approvalFor (our settings tool, an allow click)
 assert.ok(/const approval = Acp\.approvalFor\(root\.sess, key, optionId\);\n\s*const line = Acp\.answerPermission\(root\.sess, key, optionId, at, approval !== null, root\.screenLocked\);/.test(client));
 // The locked screen reaches the box's view and the click (acp.js refuses a computer-use allow while locked)
-assert.ok(/readonly property bool screenLocked: GlobalStates\.screenLocked\n/.test(client));
+assert.ok(/readonly property bool screenLocked: GlobalStates\.screenLocked \|\| root\.hyprlockUp\n/.test(client),
+    "any lock: the shell's own and Hyprlock");
+// Hyprlock never sets screenLocked: the shell's lock() marks its start, and a running hyprlock of this user is looked
+// for (not only one the shell started) while computer use is on or a computer-use box is held
+{
+    const lock = read("modules/common/panels/lock/LockScreen.qml");
+    const hyprlock = lock.slice(lock.indexOf("if (Config.options.lock.useHyprlock) {"));
+    const mark = hyprlock.indexOf("GlobalStates.hyprlockAt = Date.now();");
+    assert.ok(mark > 0 && mark < hyprlock.indexOf("hyprlock-guard.sh") && mark < hyprlock.indexOf("return;"),
+        "the shell's Hyprlock path marks its start before it runs hyprlock-guard.sh");
+    assert.ok(/property real hyprlockAt: 0\n/.test(read("GlobalStates.qml")));
+    assert.ok(/readonly property string lockProgram: "hyprlock"\n/.test(client));
+    assert.ok(client.includes("readonly property bool lockWatch: ((Config.options?.ai?.acp?.computerUse ?? false) "
+        + "=== true\n        && (root.status === \"starting\" || root.status === \"ready\")) || root.handsBoxHeld\n"),
+        "watched while an agent with computer use on runs or a computer-use box is held");
+    assert.ok(/running: root\.lockWatch\n/.test(client), "polled only while watched: never with no agent");
+    assert.ok(/onLockWatchChanged: if \(!root\.lockWatch\) root\.hyprlockUp = false\n/.test(client),
+        "nothing kept while not watched");
+    assert.ok(client.includes(`command: ["sh", "-c", 'exec pgrep -u "$(id -u)" -x -- "$1"', "sh", `
+        + "root.lockProgram]"), "this user's process by its exact name");
+    assert.ok(/function onHyprlockAtChanged\(\) \{\n\s*if \(root\.lockWatch\) root\.hyprlockUp = true;/
+        .test(client));
+    assert.ok(/root\.handsBoxHeld = s !== null && Acp\.handsHeld\(s\);/.test(client));
+    assert.ok(/onScreenLockedChanged: \{\n\s*if \(!root\.screenLocked\) return;\n\s*root\.refuseHands\(\);/
+        .test(client), "a lock refuses the held box; an unlock does nothing");
+}
 assert.ok(/Acp\.permissionView\(root\.sess, key, undefined, root\.screenLocked\)/.test(client));
 // A breach stops the agent and blocks the hands servers; the panic is one per 3 s, and runs agent-panic.py only when
 // asked (the bind's exec twin runs it itself), by argv under python3 -I

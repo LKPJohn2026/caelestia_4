@@ -46,6 +46,7 @@ Item {
             AcpClient.ensureStarted();
         root.takeHandoff(); // caelestia4: a hand-off staged before the sidebar was made
         root.insertDictation(Dictation.takeTranscript()); // caelestia4: one that came while no sidebar was made
+        AcpClient.checkYdotool(); // caelestia4: "Start ydotool again" goes if it was started some other way
     }
     Component.onDestruction: root.cancelDictationOnClose() // caelestia4: the drawer's content goes when it closes
 
@@ -78,19 +79,22 @@ Item {
         root.chat.addMessage(text, root.chat.interfaceRole);
     }
 
-    // The staged hand-off into the input: after what is there (a blank line between), else in its place. The cursor
-    // goes to the start, on the empty line left for the user's question. Nothing is sent
+    // The staged hand-off into the input: after what is there (a blank line between), else in its place, and not again
+    // when the input already holds it (AssistantHandoff.merge: "Ask the agent" clicked twice). The cursor goes to the
+    // start, on the empty line left for the user's question. Nothing is sent
     function takeHandoff() {
         const staged = AssistantHandoff.take();
         if (staged === null)
             return;
-        const before = messageInputField.text.replace(/\s+$/, "");
-        messageInputField.text = before.length > 0 ? before + "\n\n" + staged.text.replace(/^\n+/, "") : staged.text;
+        const merged = AssistantHandoff.merge(messageInputField.text, staged.text);
+        const added = merged !== messageInputField.text;
+        if (added)
+            messageInputField.text = merged;
         if (root.handoffReasons.indexOf(staged.reason) < 0)
             root.handoffReasons = [...root.handoffReasons, staged.reason];
         messageInputField.cursorPosition = 0;
         messageInputField.forceActiveFocus();
-        if (staged.warnKey !== "")
+        if (added && staged.warnKey !== "")
             root.say(root.handoffWarnings[staged.warnKey] ?? Translation.tr("Check this text before sending it"));
     }
 

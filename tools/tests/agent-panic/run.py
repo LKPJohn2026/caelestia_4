@@ -12,13 +12,20 @@ this test starts are ever signalled. Checked:
   with "agent" and "ydotool"; one notification; `systemctl --user stop ydotool.service`;
 - the pid-reuse guard: startedAt wrong -> nothing killed; a process with the right pid and start time but no
   acp-relay.py argument -> not killed;
-- hands: the stop argv runs; `match` kills only our processes whose command line holds it, also one that ignores
-  TERM (KILL after 2 s); a `match` under 6 characters is skipped;
+- hands: the stop argv runs; `match` kills only our processes that are that program (a script of that name run by
+  python3, or run by its own #! line), also one that ignores TERM (KILL after 2 s); a process that only holds the
+  text in an argument (an editor or grep on a file of that name, a `sh -c` naming it, also as a path at the end of
+  its script) stays; launch forms with option values (python3 -X utf8 x.py) and a package's entry script
+  (<match>/main.py) are seen through; a table of argvs checks the match without starting anything; a `match` under 6
+  characters is skipped;
 - stopYdotool false -> systemctl not run;
-- no panic.json, a panic.json others can write, or rootPid 0 -> exit 0, nothing killed, stamp and notification
-  still there;
+- nothing running (no panic.json, a panic.json others can write, or rootPid 0 with no hands server's process) -> exit
+  0 and nothing at all: nothing killed, no stop command, ydotool left alone, no stamp, no notification; rootPid 0
+  with a hands server still up -> that server stopped, ydotool too, stamp and notification;
+- a notify-send that hangs (the shell is the notification server) holds up neither the kill nor the stamp;
 - the whole run stays under the script's 8 s.
 """
+import importlib.util
 import json
 import os
 import shutil
@@ -26,6 +33,7 @@ import signal
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 import uuid
 from pathlib import Path
@@ -193,21 +201,32 @@ class Env:
         started.update({q: start_ticks(q) for q in pids})
         return p.pid, pids
 
-    def sleeper(self, *words, ignore_term=False):
+    def sleeper(self, *words, ignore_term=False, prog=None, shebang=False, opts=()):
+        """A sleeper run as `python3 -I sleeper.py READY WORDS...`; with prog, as a script of that name (run by
+        python3 -I, or by its own #! line with shebang); opts are more python options after -I"""
         self.n += 1
         ready = self.root / f"sleeper-{self.n}.up"
         env = dict(self.env(), IGNORE_TERM="1" if ignore_term else "0")
-        p = subprocess.Popen([sys.executable, "-I", str(self.root / "sleeper.py"), str(ready), *words], env=env,
-                             stdin=subprocess.DEVNULL, start_new_session=True)
+        script = self.root / "sleeper.py"
+        if prog is not None:
+            script = self.root / f"progs-{self.n}" / prog
+            script.parent.mkdir(parents=True)
+            script.write_text((f"#!{sys.executable} -I\n" if shebang else "") + SLEEPER)
+            script.chmod(0o755)
+        argv = [str(script)] if shebang else [sys.executable, "-I", *opts, str(script)]
+        p = subprocess.Popen(argv + [str(ready), *words], env=env, stdin=subprocess.DEVNULL, start_new_session=True)
         spawned.append(p)
         if wait_file(ready) is None:
             raise RuntimeError("the sleeper did not start")
         started[p.pid] = start_ticks(p.pid)
         return p.pid
 
-    def panic(self):
+    def panic(self, path_first=None):
+        env = self.env()
+        if path_first:
+            env["PATH"] = f"{path_first}:{env['PATH']}"
         t0 = time.monotonic()
-        r = subprocess.run([sys.executable, "-I", str(PANIC)], env=self.env(), cwd=str(self.root),
+        r = subprocess.run([sys.executable, "-I", str(PANIC)], env=env, cwd=str(self.root),
                            capture_output=True, text=True, timeout=30)
         return r, time.monotonic() - t0
 
@@ -243,6 +262,34 @@ def real_shape(env):
           and "the agent" in notes[0][5], "one critical notification naming the agent", notes)
 
 
+def stuck_notifier(env):
+    print("the notification server stuck (the shell is the server, and it hangs)")
+    env.reset()
+    slow = env.root / "slowbin"
+    slow.mkdir(exist_ok=True)
+    (slow / "notify-send").write_text("#!/bin/sh\nexec sleep 30\n")
+    (slow / "notify-send").chmod(0o755)
+    root, pids = env.agent_tree()
+    env.write_config(config(root, start_ticks(root)))
+    holder = {}
+
+    def run():
+        holder["r"] = env.panic(path_first=slow)
+    t = threading.Thread(target=run)
+    t0 = time.monotonic()
+    t.start()
+    check(wait_gone(pids, 3), "the tree is gone within 3 s while notify-send hangs", [p for p in pids if alive(p)])
+    stamp = None
+    while stamp is None and time.monotonic() - t0 < 3:
+        stamp, _ = env.stamp()
+        time.sleep(0.05)
+    check(stamp is not None and "agent" in stamp["stopped"], "the stamp is written before the notification",
+          stamp)
+    t.join(30)
+    r, took = holder.get("r", (None, 99))
+    check(r is not None and r.returncode == 0 and took < 8, "the run still ends in under 8 s", took)
+
+
 def guards(env):
     print("the pid-reuse guard")
     env.reset()
@@ -273,13 +320,57 @@ def guards(env):
     kill_all(pids)
 
 
+def nothing_running(env):
+    print("nothing running")
+    env.reset()
+    bystander = env.sleeper("--log", f"/tmp/quiet-server-{TAG}.log")
+    env.write_config(config(hands=[{"name": "quiet", "stop": ["hands-stop", "stop"], "match": f"quiet-server-{TAG}"}],
+                            ydotool=True))
+    r, _ = env.panic()
+    check(r.returncode == 0 and "nothing running" in r.stdout, "rootPid 0 and no hands server: exit 0", r.stdout)
+    check(env.stamp() == (None, None), "no stamp", env.stamp())
+    check(env.log("notify-send") == [], "no notification", env.log("notify-send"))
+    check(env.log("systemctl") == [] and env.log("hands-stop") == [], "no ydotool stop, no hands stop command",
+          (env.log("systemctl"), env.log("hands-stop")))
+    check(alive(bystander), "a process that only names the server in an argument is not a server that runs")
+
+    print("a hands server left without an agent")
+    env.reset()
+    server = env.sleeper(prog=f"quiet-server-{TAG}.py")
+    env.write_config(config(hands=[{"name": "quiet", "stop": ["hands-stop", "stop"], "match": f"quiet-server-{TAG}"}],
+                            ydotool=True))
+    r, _ = env.panic()
+    check(r.returncode == 0 and wait_gone([server], 1), "rootPid 0 but the server runs: it is stopped")
+    check(env.log("hands-stop") == [["stop"]] and env.log("systemctl") == [["--user", "stop", "ydotool.service"]],
+          "its stop command ran and ydotool was stopped", (env.log("hands-stop"), env.log("systemctl")))
+    stamp, _ = env.stamp()
+    check(stamp is not None and stamp["stopped"] == ["hands:quiet", "ydotool"], "the stamp says so", stamp)
+    check(len(env.log("notify-send")) == 1, "one notification", env.log("notify-send"))
+    check(alive(bystander), "the bystander still stays")
+    kill_all([bystander])
+
+
 def hands(env):
     print("hands servers")
     env.reset()
-    target = env.sleeper("--server", f"handsy-server-{TAG}")
-    stubborn = env.sleeper(f"handsy-server-{TAG}", "--stubborn", ignore_term=True)
-    bystander = env.sleeper("--server", f"another-{TAG}")
-    short = env.sleeper("--server", SHORT)
+    target = env.sleeper("--server", prog=f"handsy-server-{TAG}.py")
+    stubborn = env.sleeper("--stubborn", ignore_term=True, prog=f"handsy-server-{TAG}", shebang=True)
+    bystander = env.sleeper("--server", prog=f"another-{TAG}")
+    short = env.sleeper("--server", prog=SHORT, shebang=True)
+    # What the old substring match also hit: an editor on a file of that name, a shell whose script names it
+    editor = env.sleeper("--edit", f"/home/x/handsy-server-{TAG}.py")
+    shell = subprocess.Popen(["sh", "-c", f"while :; do sleep 1; done; : handsy-server-{TAG}"], env=env.env(),
+                             stdin=subprocess.DEVNULL, start_new_session=True)
+    # A sh -c whose script ends in a path to a file of that name: the script text is never the program
+    shell_path = subprocess.Popen(["sh", "-c", f"while :; do sleep 1; done; cat /x/handsy-server-{TAG}.py"],
+                                  env=env.env(), stdin=subprocess.DEVNULL, start_new_session=True)
+    # Launch forms the program match must see through: an option's value, a package folder's entry script
+    with_value = env.sleeper("--server", prog=f"handsy-server-{TAG}.py", opts=("-X", "utf8", "-W", "ignore"))
+    entry = env.sleeper("--server", prog=f"handsy-server-{TAG}/main.py", opts=("-u",))
+    spawned.extend([shell, shell_path])
+    time.sleep(0.2)
+    started[shell.pid] = start_ticks(shell.pid)
+    started[shell_path.pid] = start_ticks(shell_path.pid)
     env.write_config(config(hands=[
         {"name": "handsy", "stop": ["hands-stop", "stop", "--now"], "match": f"handsy-server-{TAG}"},
         {"name": "short", "match": SHORT},
@@ -293,13 +384,48 @@ def hands(env):
     check(wait_gone([stubborn], 1), "the matching process that ignores TERM is gone (KILL after the grace)")
     check(alive(bystander), "a process that does not match stays")
     check(alive(short), "a match under 6 characters is skipped")
+    check(alive(editor), "a process that only holds the match text in an argument stays")
+    check(alive(shell.pid), "a sh -c whose script names the match stays")
+    check(alive(shell_path.pid), "a sh -c whose script ends in a path to a file of that name stays")
+    check(wait_gone([with_value], 1), "python3 -X utf8 -W ignore <match>.py is gone (option values skipped)")
+    check(wait_gone([entry], 1), "python3 -u <match>/main.py is gone (a package's entry script)")
     check(env.log("systemctl") == [], "stopYdotool false: systemctl not run", env.log("systemctl"))
     stamp, _ = env.stamp()
     check(stamp is not None and stamp["stopped"] == ["hands:handsy"], "the stamp names the hands entry", stamp)
     notes = env.log("notify-send")
     check(len(notes) == 1 and notes[0][5] == "Stopped: 1 computer-use tool.", "the notification counts it", notes)
     check(took < 8, "the run took under 8 s", took)
-    kill_all([bystander, short])
+    kill_all([bystander, short, editor, shell.pid, shell_path.pid])
+
+
+MATCH_YES = [
+    ["hypruse"], ["/usr/bin/hypruse"], ["python3", "-X", "utf8", "/d/hypruse.py"],
+    ["python3", "-u", "/d/hypruse/main.py"],
+    ["python3", "-W", "ignore", "/h/hypruse.py"], ["python3", "-Im", "hypruse"], ["python3", "-m", "hypruse.server"],
+    ["uv", "run", "--directory", "/h/src/x", "hypruse"], ["uv", "run", "--with", "mcp", "hypruse"],
+    ["uvx", "--python", "3.12", "hypruse"], ["uvx", "--from", "hypruse-mcp", "hypruse"], ["npx", "-y", "hypruse@1.2"],
+    ["timeout", "-k", "5", "365d", "hypruse"], ["env", "A=1", "hypruse"], ["node", "--require", "x", "/a/hypruse.js"],
+    ["node", "/opt/hypruse/dist/index.js"], ["sh", "-c", "exec python3 /x/hypruse.py --a"],
+    ["bash", "-ec", "FOO=1 exec -a x hypruse"],
+]
+MATCH_NO = [
+    ["sh", "-c", "sleep 30; cat /x/hypruse.py"], ["sh", "-c", "grep x /h/hypruse"],
+    ["bash", "-c", "tail -f ~/l/hypruse"],
+    ["bash", "-c", "x=$(hypruse)"], ["python3", "-c", "'/a/hypruse.py'"], ["node", "-e", "1", "/a/hypruse.js"],
+    ["vim", "/a/hypruse.py"], ["python3", "-I", "sleeper.py", "--edit", "/h/hypruse.py"], ["grep", "hypruse"],
+    ["python3", "-m", "pip", "install", "hypruse"], ["python3", "/x/hypruse/notes.py"], ["vim", "/x/hypruse/main.py"],
+]
+
+
+def match_table():
+    print("the program match, as a table")
+    spec = importlib.util.spec_from_file_location("agent_panic", PANIC)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    for argv in MATCH_YES:
+        check(mod.is_program(argv, "hypruse"), f"is the program: {' '.join(argv)}", mod.program(argv))
+    for argv in MATCH_NO:
+        check(not mod.is_program(argv, "hypruse"), f"is not the program: {' '.join(argv)}", mod.program(argv))
 
 
 def no_config(env):
@@ -311,11 +437,8 @@ def no_config(env):
     check(r.returncode == 0, "no panic.json: exit 0", r.stderr)
     check(all(alive(p) for p in pids), "no panic.json: nothing killed")
     check(env.log("systemctl") == [], "no panic.json: ydotool left alone", env.log("systemctl"))
-    stamp, _ = env.stamp()
-    check(stamp is not None and stamp["stopped"] == [], "no panic.json: the stamp is still written", stamp)
-    notes = env.log("notify-send")
-    check(len(notes) == 1 and notes[0][5] == "Nothing was running.", "no panic.json: the notification says so",
-          notes)
+    check(env.stamp() == (None, None), "no panic.json: no stamp", env.stamp())
+    check(env.log("notify-send") == [], "no panic.json: no notification", env.log("notify-send"))
 
     env.reset()
     env.write_config(config(root, start_ticks(root)), mode=0o666)
@@ -355,8 +478,11 @@ def main():
     with tempfile.TemporaryDirectory(prefix="agent-panic-") as tmp:
         env = Env(Path(tmp))
         try:
+            match_table()
             real_shape(env)
+            stuck_notifier(env)
             guards(env)
+            nothing_running(env)
             hands(env)
             no_config(env)
         finally:

@@ -114,7 +114,7 @@ ShellRoot {
             check(lines("content from outside (a notification)") === 1, "named in a line: " + root.last().content);
             const w = AcpClient.taintWords;
             check(w["crash-log"] === "a crash log" && w.clipboard === "the clipboard"
-                && w.hands === "your screen (computer-use tools)", "the new reasons have their words");
+                && w.hands === "your screen, read by computer-use tools", "the new reasons have their words");
             // ---- auto mode with computer use off: allowed
             check(AcpClient.modes.some(m => m.id === "auto"), "auto offered with computer use off");
             check(AcpClient.setMode("auto"), "auto set with computer use off");

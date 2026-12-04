@@ -103,6 +103,8 @@ Scope {
 
     function lock() {
         if (Config.options.lock.useHyprlock) {
+            // caelestia4: Hyprlock does not set screenLocked; AcpClient refuses computer use from now on (hyprlockAt)
+            GlobalStates.hyprlockAt = Date.now();
             Quickshell.execDetached([Quickshell.shellPath("scripts/caelestia4/hyprlock-guard.sh")]); // restarts it if it dies on resume
             return;
         }

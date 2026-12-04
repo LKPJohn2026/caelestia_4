@@ -11,7 +11,8 @@ What it reads: $XDG_RUNTIME_DIR/caelestia4-temp/acp/panic.json, written by AcpCl
   { "version": 1, "rootPid": N, "startedAt": TICKS, "stopYdotool": bool,
     "hands": [ { "name": "...", "stop": [argv...], "match": "..." } ] }
 It is used only when it is a regular file of ours, not writable by others, in a folder of ours. Anything else (or
-no file) skips steps 1-3, and steps 4-5 still run.
+no file) means nothing runs. With nothing running (no file, or rootPid 0 and no process of a hands entry's `match`)
+it does nothing at all: no stop command, no ydotool stop, no stamp and no notification. Else every step below runs.
 1. The agent. rootPid is the pid the shell knows: `timeout`'s, which runs acp-relay.py, which starts the agent in a
    session and group of its own (and Claude Code's tools and servers may make more). So one group kill is not
    enough: this walks the process tree. Only when rootPid's start time (field 22 of /proc/PID/stat) equals
@@ -21,14 +22,22 @@ no file) skips steps 1-3, and steps 4-5 still run.
    so is rootPid's group. Collecting before killing matters: a killed parent's children move to another parent and
    drop out of the tree. A process that left the tree by a double fork is not reached here (steps 2 and 3 are for
    those).
-2. Computer-use ("hands") servers: each entry's `stop` argv is run (3 s at most), then our own processes whose
-   command line holds `match` (a plain substring of at least 6 characters, never a pattern) get TERM, then KILL
-   after 2 s.
+2. Computer-use ("hands") servers: each entry's `stop` argv is run (3 s at most), then our own processes that are
+   the `match` program (at least 6 characters, never a pattern) get TERM, then KILL after 2 s. A process is that
+   program when its argv[0], or the script an interpreter runs (python, node, uv, npx, env, timeout, sh and the like:
+   the first argument that is not an option, an option's value or a subcommand such as `run`), is `match` itself,
+   ends in /`match`, is named `match` plus an extension (.py, .js...), is an entry script (main.py, index.js...) in
+   a `match` folder, or is the module of `python -m match`. `sh -c` counts only the first word of its script;
+   python -c and node -e are code, never a program. A process that only has the text in an argument (an editor or
+   grep on a file of that name, a shell script that names a path to it) is left alone. Not seen through: launchers
+   such as docker or flatpak (the entry's stop command is for those).
 3. ydotool: with stopYdotool, `systemctl --user stop ydotool.service`. Never started again here.
 4. $XDG_RUNTIME_DIR/caelestia4-temp/acp/panic.stamp gets { version, at (epoch ms), stopped: [...] } (0600), so a
    live shell can say what happened and offer to start ydotool again. `stopped` holds "agent", "hands:<name>" and
    "ydotool".
-5. One critical notification, "Agent stopped", in fixed English words (the script has no translations).
+5. One critical notification, "Agent stopped", in fixed English words (the script has no translations). It comes
+   last, after every kill, so it never holds up the kill path. The notification server is the shell's: with the shell
+   stuck it times out (2 s) and is lost, and the shell shows the stamp's line and the blocked tools when it resumes.
 No synthetic key events (no key-up for held keys: that would be simulated input). Exit 0 even when nothing ran. The
 whole run stays under 8 s. Nothing about the agent's work is read or logged: only pids, counts and exit codes.
 Standard library only; run as python3 -I.
@@ -36,6 +45,7 @@ Standard library only; run as python3 -I.
 import json
 import os
 import re
+import shlex
 import signal
 import stat
 import subprocess
@@ -56,6 +66,31 @@ MAX_ARGV = 32
 MAX_ARG = 1024
 NAME = re.compile(r"[A-Za-z0-9_-]{1,64}\Z")
 RELAY = "acp-relay.py"
+# Programs that run another one named in their arguments: the hands match looks past them (step 2)
+RUNNERS = re.compile(r"(python[0-9.]*|pypy[0-9.]*|node(js)?|bun|bunx|deno|uv|uvx|npx|npm|pnpm|pnpx|yarn|ruby|"
+                     r"perl|env|timeout|sh|bash|dash|zsh|fish)\Z")
+# Their subcommands that come before the program: `uv run X`, `uv tool run X`, `npm exec X`, `pnpm dlx X`, `bun x X`
+SUBCOMMANDS = {"run", "tool", "exec", "x", "dlx"}
+# Each runner's options whose value is the next argument, so that value is never taken for the program
+VALUE_OPTS = {
+    "python": {"-X", "-W", "-Q", "--check-hash-based-pycs"},
+    "node": {"-r", "--require", "--import", "--loader", "--experimental-loader", "--env-file", "--conditions", "-C",
+             "--input-type", "--title"},
+    "uv": {"--with", "--with-editable", "--with-requirements", "--directory", "--project", "--python", "-p", "--from",
+           "--index", "--index-url", "--extra-index-url", "--default-index", "--package", "--extra", "--group",
+           "--cache-dir", "--config-file", "--env-file"},
+    "npm": {"-p", "--package", "--prefix", "-w", "--workspace", "--registry", "--cache"},
+    "env": {"-u", "--unset", "-C", "--chdir"},
+    "timeout": {"-s", "--signal", "-k", "--kill-after"},
+    "shell": {"-o", "+o", "-O", "+O"},
+}
+FAMILIES = [("python", re.compile(r"(python[0-9.]*|pypy[0-9.]*)\Z")), ("node", re.compile(r"(node(js)?|bun|deno)\Z")),
+            ("uv", re.compile(r"uvx?\Z")), ("npm", re.compile(r"(npx|npm|pnpm|pnpx|yarn|bunx)\Z")),
+            ("env", re.compile(r"env\Z")), ("timeout", re.compile(r"timeout\Z")),
+            ("shell", re.compile(r"(sh|bash|dash|zsh|fish)\Z"))]
+SCRIPT_EXT = re.compile(r"\.(py|pyz|js|mjs|cjs|ts|sh|rb|pl)\Z")
+# A package's entry script, run from a folder named after the program
+ENTRY = re.compile(r"(__main__|main|index|server|cli)\.(py|js|mjs|cjs|ts)")
 
 START = time.monotonic()
 
@@ -285,6 +320,110 @@ def stop_agent(cfg):
 
 # --- 2. hands servers ---
 
+def family(name):
+    return next((f for f, pattern in FAMILIES if pattern.match(name)), "")
+
+
+def program(args, depth=0):
+    """(name, module) of the program a process is, by its argv: argv[0], or past runners (python3 -X utf8 x.py, uv
+    run --with y x, npx -y x, env A=1 x, timeout 9s x) the first argument that is not an option, an option's value or
+    a subcommand. `sh -c` looks only at the first word of its script (after exec); python -c and node -e are code, so
+    ("", False); python -m X gives (X, True). ("", False) when there is none"""
+    i = 0
+    while i < len(args) and RUNNERS.match(os.path.basename(args[i])):
+        kind = family(os.path.basename(args[i]))
+        first = i = i + 1
+        duration = kind == "timeout"
+        while i < len(args):
+            a = args[i]
+            if kind == "shell" and re.fullmatch(r"-[A-Za-z]*c[A-Za-z]*", a):
+                return shell_program(args[i + 1:], depth)
+            if kind == "python" and re.fullmatch(r"-[^-].*", a):
+                k = next((k for k, ch in enumerate(a[1:]) if ch in "cmXWQ"), -1)
+                if k < 0:
+                    i += 1
+                    continue
+                rest = a[k + 2:]
+                value = rest or (args[i + 1] if i + 1 < len(args) else "")
+                if a[k + 1] == "m":
+                    return value, True
+                if a[k + 1] == "c":
+                    return "", False
+                i += 1 if rest else 2
+            elif kind == "node" and a in ("-e", "--eval", "-p", "--print"):
+                return "", False
+            elif a in VALUE_OPTS.get(kind, ()):
+                i += 2
+            elif (a.startswith("-") or (kind == "shell" and a.startswith("+"))
+                  or (a in SUBCOMMANDS and i == first) or (a == "run" and args[i - 1] == "tool")
+                  or ("=" in a and kind == "env")):
+                i += 1
+            elif duration:
+                duration = False
+                i += 1
+            else:
+                break
+    return (args[i], False) if i < len(args) else ("", False)
+
+
+def shell_program(rest, depth):
+    """The program of a `sh -c SCRIPT`: the first word of SCRIPT, past exec, `exec -a NAME` and VAR=value, read the
+    same way as an argv (so `sh -c 'exec python3 x.py'` is x.py). Never the script text itself"""
+    script = next((a for a in rest if not a.startswith("-")), "")
+    if depth > 2 or not script:
+        return "", False
+    try:
+        words = shlex.split(script)
+    except ValueError:
+        return "", False
+    while words and (re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*=.*", words[0]) or words[0] == "exec"):
+        if words[0] == "exec":
+            words = words[1:]
+            while words and words[0].startswith("-"):
+                words = words[2:] if words[0] == "-a" else words[1:]
+        else:
+            words = words[1:]
+    if not words or any(c in words[0] for c in ";&|<>()$`"):
+        return "", False
+    return program(words, depth + 1)
+
+
+def is_program(args, match):
+    """True when the process is the match program: the program itself, a path ending in /match, match plus a script
+    extension, (an npm package) match@version or scope/match, or (python -m) the module match or match.x"""
+    prog, module = program(args)
+    if not prog:
+        return False
+    if module:
+        return prog == match or prog.startswith(match + ".")
+    if prog == match or prog.endswith("/" + match):
+        return True
+    base = os.path.basename(prog)
+    if "@" in base[1:]:
+        base = base[:base.index("@", 1)]
+    if base == match or SCRIPT_EXT.sub("", base) == match:
+        return True
+    # A package's entry script: .../match/main.py, .../match/dist/index.js
+    parts = prog.split("/")
+    return ENTRY.fullmatch(base) is not None and match in parts[-4:-1]
+
+
+def hands_alive(entries):
+    """{pid: start} of our processes that are a hands entry's match program (never ours or an ancestor)"""
+    matches = [(name, m) for name, _, m in entries if m]
+    hits = {}
+    if not matches:
+        return hits
+    keep = protected()
+    for pid, (_, _, start) in own_pids().items():
+        if pid in keep:
+            continue
+        args = proc_args(pid)
+        for name, m in matches:
+            if is_program(args, m):
+                hits[pid] = (start, name)
+    return hits
+
 def stop_hands(entries):
     """Returns the names of the entries that stopped something"""
     done = set()
@@ -309,23 +448,13 @@ def stop_hands(entries):
             except (ProcessLookupError, PermissionError):
                 pass
             p.wait()
-    matches = [(name, m) for name, _, m in entries if m]
-    if matches:
-        keep = protected()
-        hits = {}
-        for pid, (_, _, start) in own_pids().items():
-            if pid in keep:
-                continue
-            line = " ".join(proc_args(pid))
-            for name, m in matches:
-                if m in line:
-                    hits[pid] = start
-                    done.add(name)
-        for pid, start in hits.items():
-            signal_if_same(pid, start, signal.SIGTERM)
-        if not wait_gone(list(hits), left(MATCH_GRACE)):
-            for pid, start in hits.items():
-                signal_if_same(pid, start, signal.SIGKILL)
+    hits = hands_alive(entries)
+    for pid, (start, name) in hits.items():
+        if signal_if_same(pid, start, signal.SIGTERM):
+            done.add(name)
+    if not wait_gone(list(hits), left(MATCH_GRACE)):
+        for pid, (start, _) in hits.items():
+            signal_if_same(pid, start, signal.SIGKILL)
     return sorted(done)
 
 
@@ -395,19 +524,24 @@ def main():
         return 2
     folder = runtime_dir()
     cfg = read_config(folder)
+    # Nothing running: no file, or no agent (rootPid 0, written when it ended) and no hands server's process. A
+    # rootPid that is set counts even when that process is gone: the shell's own panic may have ended it just now
+    running = cfg is not None and ((is_int(cfg.get("rootPid")) and cfg["rootPid"] > 1)
+                                   or bool(hands_alive(hands_entries(cfg))))
+    if not running:
+        print(f"agent-panic: config={'yes' if cfg is not None else 'no'} nothing running "
+              f"took={time.monotonic() - START:.1f}s")
+        return 0
     stopped = []
-    killed = 0
-    if cfg is not None:
-        killed = stop_agent(cfg)
-        if killed:
-            stopped.append("agent")
-        stopped += ["hands:" + n for n in stop_hands(hands_entries(cfg))]
-        if cfg.get("stopYdotool") is True and stop_ydotool():
-            stopped.append("ydotool")
+    killed = stop_agent(cfg)
+    if killed:
+        stopped.append("agent")
+    stopped += ["hands:" + n for n in stop_hands(hands_entries(cfg))]
+    if cfg.get("stopYdotool") is True and stop_ydotool():
+        stopped.append("ydotool")
     write_stamp(folder, stopped)
     notify(stopped)
-    print(f"agent-panic: config={'yes' if cfg is not None else 'no'} killed={killed} "
-          f"stopped={len(stopped)} took={time.monotonic() - START:.1f}s")
+    print(f"agent-panic: config=yes killed={killed} stopped={len(stopped)} took={time.monotonic() - START:.1f}s")
     return 0
 
 

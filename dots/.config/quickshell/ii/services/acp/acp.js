@@ -1324,6 +1324,14 @@ function optionAllowed(s, option, ctx) {
     return option.kind === "allow_once" || option.kind === "reject_once" || option.kind === "reject_always";
 }
 
+// Whether a listed or input-command request is held (the client watches for a lock screen while one is)
+function handsHeld(s) {
+    return Object.keys(s.permissions).some(k => {
+        const entry = s.toolCalls[s.permissions[k].toolCallId];
+        return entry !== undefined && isHandsGate(entry.hands);
+    });
+}
+
 // A listed or input-command request that may not be allowed now (tainted, or the screen locked) -> { optionId, why }:
 // its reject_once option, which the client answers at once, and why for the chat line. null when it may be asked
 function handsRefusal(s, key, locked) {
@@ -1613,7 +1621,8 @@ function addTaint(s, reason) {
 
 // -> the reasons this tool call added: "web" (fetch, WebFetch, WebSearch, or a command that reads from the network:
 // curl, wget, a URL, git clone...), "search" (a search with a URL in its input), "mcp" (a tool of an MCP server that
-// is not ours), "hands" in its place for a server listed for computer use (s.handsServers)
+// is not ours), "hands" in its place for a server listed for computer use (s.handsServers). "hands" only once the
+// call ran: completed, or running with its result in; announced, held, refused or failed, it has read nothing
 function taintFromTool(s, entry) {
     const added = [];
     if (!isObject(entry)) return added;
@@ -1633,8 +1642,11 @@ function taintFromTool(s, entry) {
     const parts = name.startsWith("mcp__") ? name.split("__") : null;
     const server = parts !== null ? parts[1] : entry.mcpServer;
     if (typeof server === "string" && server !== SHELL_SERVER) {
-        const reason = Array.isArray(s.handsServers) && s.handsServers.indexOf(server) >= 0 ? "hands" : "mcp";
-        if (addTaint(s, reason)) added.push(reason);
+        const listed = Array.isArray(s.handsServers) && s.handsServers.indexOf(server) >= 0;
+        const ran = entry.status === "completed" || (entry.status === "in_progress" && entry.rawOutput !== null
+            && entry.rawOutput !== undefined);
+        const reason = listed ? (ran ? "hands" : "") : "mcp";
+        if (reason !== "" && addTaint(s, reason)) added.push(reason);
     }
     return added;
 }

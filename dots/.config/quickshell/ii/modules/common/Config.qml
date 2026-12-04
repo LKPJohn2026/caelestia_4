@@ -173,7 +173,8 @@ Singleton {
                     // caelestia4: computer-use MCP servers you added to the agent: each call asks you; off = denied
                     property bool computerUse: false
                     // caelestia4: [{ "name": "hypruse", "stop": "hypruse stop", "match": "hypruse" }]: stop is split
-                    // on spaces (no shell), match is plain text in a process's command line (agent-panic.py)
+                    // on spaces (no shell), match is the server's program name (agent-panic.py: argv[0], or the
+                    // script an interpreter runs)
                     property list<var> handsServers: []
                     property bool panicStopsYdotool: true // caelestia4: with computerUse on, panic stops ydotool too
                     property bool barIndicator: true // caelestia4: the agent-busy bar icon (the hands one shows anyway)

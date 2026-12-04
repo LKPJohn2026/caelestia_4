@@ -92,6 +92,12 @@ if grep -qE '"body": notif\.body,' <<<"$prefill" &&
   echo "ok: the pre-fill takes the raw body, never the rendered text"
 else echo "FAIL: askAgent.js prefill does not take notif.body as it is"; fail=1; fi
 
+# The sidebar fills its input as shell.qml does: through AssistantHandoff.merge (the same text once)
+if sed -n '/^    function takeHandoff() {/,/^    }$/p' "$II/modules/caelestia/assistant/AiChat.qml" |
+  grep -q 'AssistantHandoff.merge(messageInputField.text, staged.text)'; then
+  echo "ok: AiChat fills the input with AssistantHandoff.merge"
+else echo "FAIL: AiChat.takeHandoff does not use AssistantHandoff.merge"; fail=1; fi
+
 if grep -qE '^    function owns\(id\): bool \{$' "$II/services/CrashWatch.qml"; then
   echo "ok: CrashWatch.qml has owns(id), as the stub"
 else echo "FAIL: CrashWatch.qml has no owns(id): the button cannot hide on its notifications"; fail=1; fi

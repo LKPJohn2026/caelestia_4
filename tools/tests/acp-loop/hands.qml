@@ -2,15 +2,18 @@
 // Phase 3's computer-use slice of the client (p3-spec.md F4, the acp-loop steps of part L and critique C1-C3, C5, C8).
 // Checks: panic.json as agent-panic.py reads it (the timeout wrapper's pid and start time, the hands entries,
 // stopYdotool only with computer use on, 0600 in a 0700 folder, rewritten when the options change and with rootPid 0
-// after the agent's end); a listed hands request offers once and no only, taints "hands" and is still allowed (C3),
-// the strong state lasts 5 s after the call; refused at once while the screen is locked (at its arrival, and when it
-// locks under a held box) and while the chat holds outside text; a Bash ydotool call is an input-command whose always
+// after the agent's end); a listed hands request offers once and no only, is still allowed (C3) and taints "hands"
+// only once it completed; the strong state lasts 5 s after the call; refused at once while the screen is locked (at
+// its arrival, and when it locks under a held box), by the shell's lock, by Hyprlock the shell started and by a
+// hyprlock started outside it (a fake lock program, run.sh), with nothing refused coming back on unlock, and while the
+// chat holds outside text; a Bash ydotool call is an input-command whose always
 // is off; a load replaying hands calls is no breach (C1), nor a call a deny rule failed (C2); with computer use on the
 // clear-context auto plan option is off (C5); a call that ran with no request stops the agent, blocks the hands
 // servers (denied at the next start until allowed again) with a line and a critical notification; panic(true) cancels
 // the held request, stops the agent, the built-in turn and runs agent-panic.py once (its stamp gives a line and
-// "Start ydotool again"), a second panic within 3 s does nothing, panic(false) runs no script (C8). Prints PASS/FAIL
-// lines and "HANDS DONE fails=N".
+// "Start ydotool again", hidden while ydotool.service is active), a second panic within 3 s does nothing, panic(false)
+// runs no script (C8); the panic's match kills the server's own program only, not a process that names it in an
+// argument; with no agent the lock is neither polled for nor kept. Prints PASS/FAIL lines and "HANDS DONE fails=N".
 import QtQuick
 import Quickshell
 import Quickshell.Io
@@ -114,8 +117,13 @@ ShellRoot {
             Config.options.ai.acp.agents = agents;
             Config.options.ai.acp.handsServers = [{ "name": "handsy", "stop": "hands-stop now", "match": root.tag }];
             Config.options.ai.acp.computerUse = true;
-            // The hands server's process (its command line holds the tag) and one that must survive the panic
-            Quickshell.execDetached(["python3", "-I", "-c", "import time; time.sleep(120)", root.tag, root.log]);
+            // The hands server's process (a script named as the match, run by python3), one that only holds the match
+            // in an argument (an editor or a grep on a file of that name) and one that matches nothing: those two must
+            // survive the panic
+            Quickshell.execDetached(["bash", "-c", 'printf "import time\\ntime.sleep(120)\\n" > "$1/$2.py" && '
+                + 'exec python3 -I "$1/$2.py" "$3"', "bash", Quickshell.env("XDG_RUNTIME_DIR"), root.tag, root.log]);
+            Quickshell.execDetached(["python3", "-I", "-c", "import time; time.sleep(120)",
+                "notes-" + root.tag + ".txt", root.log]);
             Quickshell.execDetached(["python3", "-I", "-c", "import time; time.sleep(120)", root.other, root.log]);
             check(AcpClient.hands.present === false && AcpClient.handsBlocked === false, "no hands before a session");
             check(AcpClient.ensureStarted(), "the agent starts");
@@ -139,8 +147,8 @@ ShellRoot {
             check(option(v, "allow-once").allowed && !option(v, "allow-always").allowed && option(v, "reject").allowed,
                 "once and no only: " + JSON.stringify(v.options.map(o => o.allowed)));
             check(v.refusedWhy === "", "not refused");
-            check(JSON.stringify(AcpClient.taintReasons) === '["hands"]',
-                "tainted hands only: " + AcpClient.taintReasons);
+            check(JSON.stringify(AcpClient.taintReasons) === '[]',
+                "no taint before the first call ran (announced is not read): " + AcpClient.taintReasons);
             const h = AcpClient.hands;
             check(h.present && h.kind === "listed" && h.server === "handsy" && !h.active,
                 "hands present, not active yet: " + JSON.stringify(h));
@@ -150,6 +158,8 @@ ShellRoot {
         } },
         { name: "hands ran", wait: () => root.idle() && root.last().content === "Clicked.", run: () => {
             check(AcpClient.hands.active, "still active right after the call ended");
+            check(JSON.stringify(AcpClient.taintReasons) === '["hands"]',
+                "once it completed: tainted hands only: " + AcpClient.taintReasons);
             root.mark.ended = Date.now();
         } },
         { name: "hands calm", wait: () => !AcpClient.hands.active, run: () => {
@@ -172,6 +182,50 @@ ShellRoot {
             check(JSON.stringify(root.outcomes(out)) === '["allow-once","reject","reject"]',
                 "the agent got reject_once both times: " + root.outcomes(out));
             GlobalStates.screenLocked = false;
+            // ---- Hyprlock started by the shell's lock() (lock.useHyprlock): screenLocked stays false there
+            AcpClient.sendUserMessage("hands");
+        } },
+        { name: "hyprlock box", wait: () => root.view() !== null, run: () => {
+            check(!AcpClient.screenLocked && root.view().refusedWhy === "", "unlocked: the box is held");
+            GlobalStates.hyprlockAt = Date.now();
+            check(root.view() === null && root.lines("Refused: the screen is locked") === 3,
+                "the shell starts Hyprlock under the box: refused at once with a line");
+        } },
+        { name: "hyprlock new", wait: () => root.idle(), run: () => AcpClient.sendUserMessage("hands") },
+        { name: "hyprlock refused", wait: () => root.idle() && root.lines("Refused: the screen is locked") === 4,
+            sh: () => root.catLog(), until: out => root.outcomes(out).length >= 5, run: out => {
+            check(JSON.stringify(root.outcomes(out).slice(3)) === '["reject","reject"]',
+                "under Hyprlock the agent got reject_once both times: " + root.outcomes(out));
+        } },
+        // No hyprlock ever ran: once the shell's start is 10 s old, the lock is off again
+        { name: "hyprlock off", wait: () => !AcpClient.screenLocked, run: () => {
+            check(Date.now() - GlobalStates.hyprlockAt >= 10000, "Hyprlock counted as up until it could have started: "
+                + (Date.now() - GlobalStates.hyprlockAt) + " ms");
+            check(root.view() === null && root.permMsg() === undefined, "unlocking brings no refused box back");
+            // ---- a hyprlock the shell did not start (hypridle, a bind): found by its process
+            AcpClient.sendUserMessage("hands");
+        } },
+        { name: "outside box", wait: () => root.view() !== null, run: () => {
+            check(root.view().refusedWhy === "", "the box is held");
+            Quickshell.execDetached([Quickshell.env("FAKE_LOCK")]);
+            root.mark.lockAt = Date.now();
+        } },
+        { name: "outside lock", wait: () => root.view() === null, run: () => {
+            const t = Date.now() - root.mark.lockAt;
+            check(AcpClient.screenLocked && root.lines("Refused: the screen is locked") === 5 && t < 3000,
+                "a hyprlock started outside the shell: the held box refused with a line in " + t + " ms");
+        } },
+        { name: "outside new", wait: () => root.idle(), run: () => AcpClient.sendUserMessage("hands") },
+        { name: "outside refused", wait: () => root.idle() && root.lines("Refused: the screen is locked") === 6,
+            sh: () => root.catLog(), until: out => root.outcomes(out).length >= 7, run: out => {
+            check(JSON.stringify(root.outcomes(out).slice(5)) === '["reject","reject"]',
+                "while it runs a new request is refused too: " + root.outcomes(out));
+            Quickshell.execDetached(["pkill", "-x", "--", Quickshell.env("FAKE_LOCK").replace(/.*\//, "")]);
+        } },
+        { name: "outside unlocked", wait: () => !AcpClient.screenLocked, run: () => {
+            check(root.view() === null && root.permMsg() === undefined
+                && root.lines("Refused: the screen is locked") === 6,
+                "it ended: nothing refused comes back, nothing new is refused");
             // ---- an input command in Bash: its always is off even untainted by outside text
             AcpClient.sendUserMessage("bash-input");
         } },
@@ -196,8 +250,8 @@ ShellRoot {
             AcpClient.sendUserMessage("hands");
         } },
         { name: "tainted refused", wait: () => root.idle() && root.lines("Refused: this chat holds content") === 2,
-            sh: () => root.catLog(), until: out => root.outcomes(out).length >= 6, run: out => {
-            check(JSON.stringify(root.outcomes(out).slice(4)) === '["reject","reject"]',
+            sh: () => root.catLog(), until: out => root.outcomes(out).length >= 10, run: out => {
+            check(JSON.stringify(root.outcomes(out).slice(8)) === '["reject","reject"]',
                 "rejected at once while tainted: " + root.outcomes(out));
             check(root.lines("start a new session (/new)") === 2, "the line says how to use them");
             // ---- a load replays the hands calls (pending -> completed with no request): no breach (C1)
@@ -299,16 +353,19 @@ ShellRoot {
             check(Ai.stops === 1, "nothing more stopped");
         } },
         { name: "panic gone", wait: () => !AcpClient.procAlive && root.lines("Stopped by the panic key: ") === 1,
-            sh: () => root.pgrep(root.tag), until: out => out.trim() === "gone", run: () => {
+            sh: () => root.pgrep(root.tag + ".py"), until: out => out.trim() === "gone", run: () => {
             const t = Date.now() - root.mark.panicAt;
             check(t < 4000, "the agent gone and the stamp read within 4 s: " + t + " ms");
             const l = all().filter(m => m.content.startsWith("Stopped by the panic key: ")).map(m => m.content)[0];
             check(l.includes("handsy") && l.includes("ydotool"), "the stamp's line: " + l);
-            check(AcpClient.ydotoolStopped, "Start ydotool again offered");
+            check(AcpClient.ydotoolStopped, "Start ydotool again offered (ydotool.service is not active)");
         } },
         { name: "panic other", sh: () => root.pgrep(root.other), until: out => true, run: out => {
             check(out.trim() === "alive", "a process that does not match the hands entry survives");
             root.mark.pgone = root.mark.pid;
+        } },
+        { name: "panic bystander", sh: () => root.pgrep("notes-" + root.tag), until: out => true, run: out => {
+            check(out.trim() === "alive", "a process that only holds the match text in an argument survives");
         } },
         { name: "panic pid", sh: () => ["bash", "-c", '[ -e "/proc/$1" ] && echo alive || echo gone', "bash",
                 String(root.mark.pid)], until: out => out.trim() === "gone", run: () => {} },
@@ -322,6 +379,8 @@ ShellRoot {
             check(JSON.stringify(sys) === '["--user stop ydotool.service"]',
                 "ydotool stopped (computer use on): " + sys);
             check(JSON.stringify(root.notes(out, "_hands_stop")) === '[["now"]]', "the hands stop command ran");
+            check(root.notes(out, "_is_active").some(a => a.join(" ") === "--user is-active --quiet ydotool.service"),
+                "the service was asked about before the button was offered");
             AcpClient.startYdotool();
             check(!AcpClient.ydotoolStopped, "the button goes once used");
         } },
@@ -341,6 +400,30 @@ ShellRoot {
             check(root.notes(out, "_systemctl")[1].join(" ") === "--user start ydotool.service",
                 "started on the click");
         } },
+        // ---- ydotool started some other way: the button goes, when it would show and when asked (the chat opening)
+        { name: "ydotool active", sh: () => ["bash", "-c", ': > "$1.ydotool-active" && echo done', "bash", root.log],
+            until: out => out.trim() === "done", run: () => {
+            AcpClient.ydotoolStopped = true; // as a stamp sets it
+        } },
+        { name: "ydotool hidden", wait: () => !AcpClient.ydotoolStopped, run: () => {
+            check(true, "the button would show while ydotool.service is active: hidden at once");
+        } },
+        { name: "ydotool inactive", sh: () => ["bash", "-c", 'rm -f -- "$1.ydotool-active" && echo done', "bash",
+                root.log], until: out => out.trim() === "done", run: () => {
+            AcpClient.ydotoolStopped = true;
+            root.mark.inactive = Date.now();
+        } },
+        { name: "ydotool kept", wait: () => Date.now() - root.mark.inactive > 1000, sh: () => ["bash", "-c",
+                ': > "$1.ydotool-active" && echo done', "bash", root.log], until: out => out.trim() === "done",
+            run: () => {
+            check(AcpClient.ydotoolStopped, "not active: the button stays");
+            AcpClient.checkYdotool();
+        } },
+        { name: "ydotool started", wait: () => !AcpClient.ydotoolStopped, sh: () => ["bash", "-c",
+                'rm -f -- "$1.ydotool-active" && echo done', "bash", root.log], until: out => out.trim() === "done",
+            run: () => {
+            check(true, "started outside the shell, asked again: the button goes");
+        } },
         // ---- the bind's panic (false): no script
         { name: "bind start", wait: () => Date.now() - root.mark.panicAt > 3200, run: () => {
             AcpClient.allowHands();
@@ -356,6 +439,20 @@ ShellRoot {
             check(root.scriptNotes(out).length === 1 && root.lines("Stopped by the panic key: ") === 1,
                 "no agent-panic.py run from the bind path");
             check(AcpClient.handsBlocked, "hands blocked");
+        } },
+        // ---- no agent, computer use on: a lock is not polled for and not kept (nothing to refuse)
+        { name: "idle lock", wait: () => AcpClient.status === "off" && !AcpClient.procAlive, run: () => {
+            check(!AcpClient.lockWatch && !AcpClient.handsBoxHeld, "no agent: the lock is not watched");
+            Quickshell.execDetached([Quickshell.env("FAKE_LOCK")]);
+            GlobalStates.hyprlockAt = Date.now();
+            check(!AcpClient.hyprlockUp, "the shell starts Hyprlock with no agent: nothing kept");
+            root.mark.idleLock = Date.now();
+        } },
+        { name: "idle lock polled", wait: () => Date.now() - root.mark.idleLock > 2500, run: () => {
+            check(!AcpClient.hyprlockUp && !AcpClient.screenLocked,
+                "a hyprlock running with no agent: no poll found it");
+            Quickshell.execDetached(["pkill", "-x", "--", Quickshell.env("FAKE_LOCK").replace(/.*\//, "")]);
+            GlobalStates.hyprlockAt = 0;
         } },
         // ---- computer use off: the script leaves ydotool alone
         { name: "off start", wait: () => Date.now() - root.mark.panicAt > 3200, run: () => {
@@ -376,6 +473,7 @@ ShellRoot {
         } },
         { name: "end", wait: () => !AcpClient.procAlive, run: () => {
             Quickshell.execDetached(["pkill", "-f", "--", root.other]);
+            Quickshell.execDetached(["pkill", "-f", "--", "notes-" + root.tag]);
         } },
     ]
 

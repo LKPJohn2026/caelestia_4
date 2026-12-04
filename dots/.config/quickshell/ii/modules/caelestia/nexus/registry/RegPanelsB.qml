@@ -507,7 +507,7 @@ QtObject {
                 route: "panels/assistant",
                 section: Tr.mark("Computer use"),
                 title: Tr.mark("Computer-use servers"),
-                desc: Tr.mark("MCP servers you added to your agent that drive the mouse or keyboard, such as hypruse or computer-use-linux. The stop command is split on spaces, with no shell; the panic key also ends processes whose command line holds the match text"),
+                desc: Tr.mark("MCP servers you added to your agent that drive the mouse or keyboard, such as hypruse or computer-use-linux. The stop command is split on spaces, with no shell; the panic key also ends your processes that are the match program (that name, or a script of that name an interpreter runs)"),
                 keywords: [Tr.mark("ai"), Tr.mark("agent"), Tr.mark("computer use"), Tr.mark("mcp"), Tr.mark("servers"), Tr.mark("panic")],
                 type: "list",
                 fields: [
@@ -523,7 +523,7 @@ QtObject {
                     },
                     {
                         key: "match",
-                        title: Tr.mark("Match text (6 characters or more)"),
+                        title: Tr.mark("Program name to match (6 characters or more)"),
                         type: "string"
                     }
                 ]

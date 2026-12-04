@@ -100,7 +100,7 @@ Singleton {
         "notification": Translation.tr("a notification"),
         "crash-log": Translation.tr("a crash log"),
         "clipboard": Translation.tr("the clipboard"),
-        "hands": Translation.tr("your screen (computer-use tools)")
+        "hands": Translation.tr("your screen, read by computer-use tools")
     })
     readonly property var usageWords: ({
         "context": Translation.tr("Context: %1 of %2 tokens"),
@@ -175,8 +175,20 @@ Singleton {
     // handsView walks every tool call: worked out again only after a hands effect, a click or another session
     property bool handsDirty: true
     property var handsSess: null
-    // The screen is locked: a computer-use request is refused at once, and one held is refused when it locks
-    readonly property bool screenLocked: GlobalStates.screenLocked
+    // The screen is locked: a computer-use request is refused at once, and one held is refused when it locks. Any lock:
+    // the shell's own (GlobalStates.screenLocked) or Hyprlock (hyprlockUp), which never sets screenLocked
+    readonly property bool screenLocked: GlobalStates.screenLocked || root.hyprlockUp
+    // Hyprlock: the shell's lock() under lock.useHyprlock only starts it (GlobalStates.hyprlockAt), and hypridle
+    // (loginctl lock-session), a bind or a terminal can start it without the shell. So a running hyprlock of this user
+    // is looked for once a second while an agent with computer use on runs or a computer-use box is held; with no agent
+    // nothing is polled and nothing is kept (a box sets handsBoxHeld, which probes at once). Unlocking refuses nothing
+    // again, and allows nothing already refused: a refusal is an answer
+    readonly property string lockProgram: "hyprlock"
+    property bool hyprlockUp: false
+    property bool handsBoxHeld: false // a listed or input-command request is held (syncState)
+    readonly property bool lockWatch: ((Config.options?.ai?.acp?.computerUse ?? false) === true
+        && (root.status === "starting" || root.status === "ready")) || root.handsBoxHeld
+    onLockWatchChanged: if (!root.lockWatch) root.hyprlockUp = false
     onScreenLockedChanged: {
         if (!root.screenLocked) return;
         root.refuseHands();
@@ -192,6 +204,7 @@ Singleton {
     // said: ydotool was stopped (the chip offers "Start ydotool again", never started on its own)
     property real panicAt: 0
     property bool ydotoolStopped: false
+    onYdotoolStoppedChanged: root.checkYdotool()
     property int agentStartTicks: 0 // the agent's timeout wrapper's start time (/proc/<pid>/stat field 22)
     property real stampAt: -1 // the last panic.stamp's time seen; -1: none read yet (the next one read is old news)
     // The computer-use options this session started with (handsConfig()), and their signature: a send with other ones
@@ -426,6 +439,12 @@ Singleton {
     function startYdotool() {
         root.ydotoolStopped = false;
         Quickshell.execDetached(["systemctl", "--user", "start", "ydotool.service"]);
+    }
+
+    // The button stays only while ydotool.service is not running: it may have been started some other way (a terminal,
+    // a restart). Asked when the button would show and when the chat opens (AiChat); only ever hides it
+    function checkYdotool() {
+        if (root.ydotoolStopped && !ydotoolProbe.running) ydotoolProbe.running = true;
     }
 
     // A computer-use request that may not be allowed now (the screen locked, or outside text in the chat; acp.js
@@ -967,6 +986,7 @@ Singleton {
         root.usageText = s === null ? "" : Present.usageText(s.usage);
         root.refreshUsage();
         root.refreshHands();
+        root.handsBoxHeld = s !== null && Acp.handsHeld(s);
         root.tainted = s !== null && s.tainted;
         root.taintReasons = s === null ? [] : s.taintReasons.slice();
         root.showTaint();
@@ -1942,6 +1962,46 @@ Singleton {
         root.stampAt = -1;
         stampView.path = "";
         stampView.path = root.stampPath;
+    }
+
+    // Hyprlock (screenLocked): started by the shell's lock() just now counts as up at once, as hyprlock takes a moment
+    // to start; after that only a running one does
+    Connections {
+        target: GlobalStates
+        function onHyprlockAtChanged() {
+            if (root.lockWatch) root.hyprlockUp = true;
+        }
+    }
+    Timer {
+        id: lockPoll
+        interval: 1000
+        repeat: true
+        triggeredOnStart: true
+        running: root.lockWatch
+        onTriggered: if (!lockProbe.running) lockProbe.running = true
+    }
+    // checkYdotool(): 0 is active
+    Process {
+        id: ydotoolProbe
+        command: ["systemctl", "--user", "is-active", "--quiet", "ydotool.service"]
+        onExited: (exitCode, exitStatus) => {
+            if (exitCode === 0) root.ydotoolStopped = false;
+        }
+    }
+
+    // pgrep: 0 found, 1 none (still up within 10 s of the shell starting Hyprlock: it takes a moment to start);
+    // anything else (pgrep missing or failing) changes nothing
+    Process {
+        id: lockProbe
+        command: ["sh", "-c", 'exec pgrep -u "$(id -u)" -x -- "$1"', "sh", root.lockProgram]
+        stdout: SplitParser { // the pids: only the exit code is read
+            onRead: line => {}
+        }
+        onExited: (exitCode, exitStatus) => {
+            if (!root.lockWatch) return;
+            if (exitCode === 0) root.hyprlockUp = true;
+            else if (exitCode === 1) root.hyprlockUp = Date.now() - GlobalStates.hyprlockAt <= 10000;
+        }
     }
 
     // The strong computer-use state stays 5 s after the last approved call ended

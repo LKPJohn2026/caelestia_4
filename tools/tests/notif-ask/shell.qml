@@ -3,7 +3,8 @@
 // askAgent.js, handoff.js, safety.js, AssistantHandoff, end-4 Config and the Caelestia plugin, a stub CrashWatch and a
 // stub NotifData (stubs/). It checks when the button shows (the switch, the block list, CrashWatch's own
 // notifications against a look-alike), what a click stages (the raw body, fenced and capped, the reason, the
-// sign-in code warning), that nothing is staged while it is hidden, and that the popup closes. Prints PASS/FAIL lines
+// sign-in code warning), that a second click on the same notification puts its text in the input once, that nothing
+// is staged while it is hidden, and that the popup closes. Prints PASS/FAIL lines
 // and "ASK DONE fails=N". Run by run.sh
 import QtQuick
 import Quickshell
@@ -53,10 +54,18 @@ ShellRoot {
     // What the real AssistantHandoff was given: each stage() asks for the sidebar (openRequested), and the test takes
     // the hand-off there as the sidebar would
     property var taken: []
+    property int opens: 0
+    // The sidebar's input, filled as AiChat.takeHandoff fills it (AssistantHandoff.merge)
+    property string input: ""
     function staged() { return root.taken; }
     Connections {
         target: AssistantHandoff
-        function onOpenRequested() { root.taken = root.taken.concat([AssistantHandoff.take()]); }
+        function onOpenRequested() {
+            root.opens += 1;
+            const t = AssistantHandoff.take();
+            root.taken = root.taken.concat([t]);
+            root.input = AssistantHandoff.merge(root.input, t.text);
+        }
     }
     function last() { return staged()[staged().length - 1]; }
     function handoff() { return Config.options.ai.handoff; }
@@ -149,9 +158,18 @@ ShellRoot {
             root.check(!root.n.mail.closed, "the notification itself stays");
         } },
         { name: "click list", run: () => {
+            const once = root.input;
+            root.check(once === root.staged()[0].text, "the first click fills the input");
             root.clickEntry(root.askEntry(root.l.mail));
             root.check(root.staged().length === 2 && root.last().text === root.staged()[0].text
                 && root.last().reason === "notification", "the sidebar entry stages the same text");
+            root.check(root.opens === 2 && root.input === once,
+                "asked about twice: the sidebar opens again, the input holds the text once");
+            root.button(root.p.mail).clicked();
+            root.check(root.opens === 3 && root.input === once, "a third click: still once");
+            root.check(AssistantHandoff.merge("my question\n", once) === "my question\n\n" + once.replace(/^\n+/, "")
+                && AssistantHandoff.merge("", "") === "", "another text still goes after what is in the input");
+            root.input = "";
         } },
         { name: "code", run: () => {
             root.button(root.p.bank).clicked();
