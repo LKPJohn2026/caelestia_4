@@ -47,6 +47,8 @@ What it does is chosen by the prompt's text (first word, then the rest):
   burst-tools N     N tool calls (each its own message) as fast as it can, until session/cancel
   anything else     one chunk "stub: <text>", end_turn
 A second prompt while one runs is answered with an error (the adapter would queue it; the client must not send it).
+session/load or session/resume of an id starting "fa11fa11-" is answered -32603 (an error that may pass, not a
+missing session); an id it does not know, -32002.
 
 Env: STUB_LOG=<file>; STUB_LOAD=0 (no loadSession: resume only); STUB_AUTH=1 (session/new fails -32000);
 STUB_VERSION=2 (initialize answers protocolVersion 2); STUB_STORE=<dir> (sessions kept as files, so a second stub
@@ -851,6 +853,8 @@ def handle_request(msg):
     elif method in ("session/load", "session/resume"):
         if method == "session/load" and not caps["load"]:
             return error(rid, -32601, "Method not found")
+        if str(params.get("sessionId", "")).startswith("fa11fa11-"):
+            return error(rid, -32603, "Internal error: try again")
         s = find_session(params.get("sessionId"))
         if s is None:
             return error(rid, -32002, "Resource not found: session")

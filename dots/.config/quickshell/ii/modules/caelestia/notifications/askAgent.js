@@ -6,8 +6,11 @@
 // nothing is sent until the user presses Send, and sending taints the session as "notification".
 
 // handoff: Config.options.ai.handoff. own: the notification is one of CrashWatch's (services/CrashWatch.qml), which
-// carry their own "Ask the agent" action with the crash bundle. Fails closed: no readable options, no button
-function shown(handoff, appName, own) {
+// carry their own "Ask the agent" action with the crash bundle. aiPolicy: Config.options.policies.ai (0: no AI, so no
+// assistant to take the hand-off). Fails closed: no readable options or policy, no button
+function shown(handoff, appName, own, aiPolicy) {
+    if (typeof aiPolicy !== "number" || aiPolicy === 0)
+        return false;
     if (handoff === null || typeof handoff !== "object" || handoff.notifications !== true || own === true)
         return false;
     return !Handoff.blockedApp(typeof appName === "string" ? appName : "", handoff.blockApps);

@@ -394,6 +394,20 @@ function globMatch(glob, text) {
     return gi === g.length;
 }
 
+// Children of ~/.config that hold logins, profiles or this shell's private files, beyond the ones SECRET_PLACES names:
+// emptied inside the sandbox, and a secret place outside it too (SECRET_PLACES takes them in). Apps whose folder holds
+// a login, a key or a token: encryption keys (sops, age, borg), mail and its passwords (aerc, himalaya, msmtp, neomutt,
+// evolution, geary), pairing and sync keys (kdeconnect, syncthing, Nextcloud), stream keys (obs-studio), registry and
+// cloud logins (containers, hcloud, doctl, glab-cli, configstore), saved connections (remmina, filezilla), IDE logins
+// (JetBrains)
+const SANDBOX_CONFIG_PRIVATE = ["google-chrome-beta", "google-chrome-unstable", "vivaldi-snapshot", "microsoft-edge-beta",
+    "microsoft-edge-dev", "opera-beta", "Code", "Code - OSS", "VSCodium", "Cursor", "vesktop", "Element", "KeePassXC",
+    "Bitwarden CLI", "Proton Pass", "teams-for-linux", "obsidian", "spotify", "github-copilot", "rustdesk",
+    "sops", "age", "borg", "rbw", "gopass", "kdeconnect", "syncthing", "Nextcloud", "obs-studio", "aerc", "himalaya",
+    "msmtp", "neomutt", "mutt", "evolution", "geary", "goa-1.0", "containers", "hcloud", "doctl", "glab-cli", "tea",
+    "configstore", "remmina", "filezilla", "transmission", "qBittorrent", "JetBrains", "Postman", "Insomnia",
+    "keybase", "Claude"];
+
 // Folders and files that hold keys, saved passwords, tokens, browser and mail profiles, shell histories or this
 // shell's private files, as the path components that name them (found at any depth: a copy of a home, another user)
 const SECRET_PLACES = [[".ssh"], [".gnupg"], [".local", "share", "keyrings"], [".config", "caelestia4"],
@@ -412,7 +426,10 @@ const SECRET_PLACES = [[".ssh"], [".gnupg"], [".local", "share", "keyrings"], ["
                        [".codex"], [".config", "yay"], [".config", "paru"], [".local", "share", "zed"],
                        // the assistant's own rules and prompts, and its notes and chats: a command that writes
                        // there changes what later commands may do, or what every later chat is told
-                       [".config", "illogical-impulse", "ai"], [".local", "state", "quickshell", "user", "ai"]];
+                       [".config", "illogical-impulse", "ai"], [".local", "state", "quickshell", "user", "ai"]]
+    // caelestia4: every child of ~/.config the sandbox empties is a secret outside it as well (sops and age keys,
+    // mail passwords, cloud logins): one list, so the two can't drift apart
+    .concat(SANDBOX_CONFIG_PRIVATE.map(c => [".config", c]));
 // Only directly in the home (projects have a folder of this name too)
 const SECRET_HOME_PLACES = [[".claude"], [".claude.json"]];
 // Key and keyring files by name, wherever they are
@@ -629,10 +646,41 @@ const WRAPPERS = {
     command: [], builtin: [], nohup: [], time: ["-o", "-f"], nice: ["-n"], ionice: ["-c", "-n", "-p"], setsid: [],
     stdbuf: ["-i", "-o", "-e"], timeout: ["-s", "-k"], env: ["-u", "-C"], xargs: ["-I", "-n", "-P", "-d", "-L", "-s", "-a", "-E"],
     busybox: [], toybox: [], chronic: [], unbuffer: [],
+    // caelestia4: more that run the rest of the line with its stdin (curl ... | strace bash is a shell fed a download)
+    strace: ["-o", "-e", "-p", "-s", "-u", "-E", "-a", "-b", "-I", "-O", "-P", "-S", "-X", "-U"],
+    ltrace: ["-o", "-e", "-p", "-s", "-u", "-a", "-n", "-l", "-F", "-w", "-x", "-A", "-D", "-E", "-L"], catchsegv: [],
+    fakeroot: ["-l", "-s", "-i", "-b"], torsocks: ["-u", "-p", "-a", "-P"], proxychains: ["-f"], proxychains4: ["-f"],
+    "dbus-run-session": ["--config-file", "--dbus-daemon"], "systemd-inhibit": ["--what", "--who", "--why", "--mode"], firejail: [],
+    // caelestia4: scheduling, namespace and limit wrappers (curl ... | taskset 1 bash is a shell fed a download too)
+    taskset: [], chrt: ["-T", "-P", "-D", "--sched-runtime", "--sched-period", "--sched-deadline"],
+    unshare: ["-S", "-G", "-R", "-w", "--setuid", "--setgid", "--root", "--wd", "--propagation", "--setgroups",
+              "--map-user", "--map-group", "--map-users", "--map-groups"],
+    setpriv: ["--reuid", "--regid", "--ruid", "--euid", "--rgid", "--egid", "--groups", "--inh-caps", "--ambient-caps",
+              "--bounding-set", "--securebits", "--pdeathsig", "--selinux-label", "--apparmor-profile", "--landlock-access",
+              "--landlock-rule", "--seccomp-filter"],
+    prlimit: ["-p", "--pid", "-o", "--output"], flock: ["-w", "--wait", "--timeout", "-E", "--conflict-exit-code"],
 };
+// caelestia4: wrappers that take this many plain words before the command (taskset's mask, chrt's priority, flock's
+// lock file); for these, a number is such a word and not skipped as one (taskset 1 bash runs bash)
+const WRAPPER_OPERANDS = { taskset: 1, chrt: 1, flock: 1, unshare: 0, setpriv: 0, prlimit: 0 };
+// caelestia4: a script operand that is the program's own stdin (bash /dev/stdin reads its program from the pipe)
+function stdinScript(ops) {
+    const first = ops.filter(o => o !== "-")[0];
+    return first !== undefined && /^\/(dev\/(stdin|fd\/0)|proc\/(self|thread-self)\/fd\/0)$/.test(first.replace(/\/+/g, "/"));
+}
 // Where the command a wrapper runs starts among its words (the length when there is none)
-function wrappedAt(ws, valued) {
+function wrappedAt(ws, valued, operands) {
     let j = 1;
+    if (operands !== undefined) {
+        for (; j < ws.length; j++) {
+            const a = ws[j].v;
+            if (valued.indexOf(a) >= 0) j += 1;
+            else if (a[0] === "-") continue;
+            else if (operands > 0) operands -= 1;
+            else break;
+        }
+        return Math.min(j, ws.length);
+    }
     for (; j < ws.length; j++) {
         const a = ws[j].v;
         if (valued.indexOf(a) >= 0) j += 1;
@@ -774,6 +822,11 @@ const SECRET_TOOLS = ["gpg", "gpg2", "gpgconf", "gpg-agent", "gpg-connect-agent"
                       "ssh-agent", "ssh-copy-id", "secret-tool", "keyring", "gnome-keyring", "gnome-keyring-daemon",
                       "seahorse", "kwallet-query", "kwalletcli", "pass", "gopass", "keyctl", "age", "openssl"];
 const ROOT_TOOLS = ["sudo", "doas", "pkexec", "su", "run0", "sudoedit", "visudo"];
+// caelestia4: the options of these that take a value (the next word), so the command they run is found
+const ROOT_VALUED = { sudo: ["-u", "-g", "-C", "-D", "-h", "-p", "-r", "-t", "-T", "-U", "-R", "--user", "--group",
+    "--close-from", "--chdir", "--host", "--prompt", "--role", "--type", "--command-timeout", "--other-user", "--chroot"],
+    doas: ["-u", "-C"], pkexec: ["--user"], run0: ["-u", "--user", "-g", "--group", "-D", "--chdir", "--setenv",
+    "--unit", "--property", "--description", "--slice", "--nice", "--machine", "--background"] };
 const POWER_TOOLS = ["shutdown", "reboot", "poweroff", "halt", "init", "telinit", "kexec"];
 const SYSTEM_TOOLS = ["umount", "modprobe", "rmmod", "insmod", "swapon", "swapoff", "useradd", "userdel", "usermod",
                       "groupadd", "groupdel", "passwd", "chsh", "chpasswd", "ufw", "iptables", "nft", "localectl",
@@ -815,7 +868,7 @@ function canBeBad(name) {
 }
 
 function result(tier, reason, extra) {
-    const r = { tier: tier, reasons: reason ? [reason] : [], known: true, opaque: false, name: "", stdinCode: false };
+    const r = { tier: tier, reasons: reason ? [reason] : [], known: true, opaque: false, name: "", stdinCode: false, download: false };
     if (extra) for (const k in extra) r[k] = extra[k];
     return r;
 }
@@ -832,6 +885,48 @@ function readTier(name, args) {
     const starts = g.walk ? g.walk(o) : null;
     if (starts && (starts.length === 0 ? ["."] : starts).some(walkRisky)) return result("write", WHY.walk);
     return result("read");
+}
+
+// caelestia4: bash evaluates the array subscript of a variable name these builtins are given, and a subscript runs
+// code: test -v 'x[$(cmd)]' and [ -v 'x[$(cmd)]' ] run cmd (-R too, through a nameref). printf -v assigns any
+// variable, PATH too, and its name takes a subscript as well. True when the words (after the command) do so or could:
+// printf with -v; test or [ with -v or -R and any other word that holds [, $ or a backquote or is a variable's value
+// (whose value can name x[y], and y's value is evaluated in turn); and test or [ with a variable's value (which can be
+// -v) next to a word that holds [, $( or a backquote
+// An unquoted glob is the file names it matches, before test runs: a file named x[$(cmd)] (no slash needed) is such a
+// subscript, and a glob that can match -v or -R (or expand to several words) can be the operator too
+function varOperand(name, ws) {
+    if (name === "printf") return ws.length > 0 && (/^-v/.test(ws[0].v) || ws[0].exp || ws[0].glob);
+    // a glob that can be -v or -R is the operator and, with the other names it matches, an operand at once
+    if (ws.some(w => w.glob && (globMayMatch(w.v, "-v") || globMayMatch(w.v, "-R")))) return true;
+    const opAt = ws.findIndex(w => !w.exp && !w.glob && (w.v === "-v" || w.v === "-R"));
+    if (opAt >= 0) return ws.some((w, k) => k !== opAt && (w.exp || w.glob || /[\[$`]/.test(w.v)));
+    const expAt = ws.findIndex(w => w.exp);
+    return expAt >= 0 && ws.some((w, k) => k !== expAt && (w.glob || /[\[`]|\$\(/.test(w.v)));
+}
+
+// Whether a file name glob (*, ?, [...] with ! or ^) can match text; one that can't be read is taken as matching
+function globMayMatch(glob, text) {
+    if (glob.includes("[:") || glob.includes("[=") || glob.includes("[.")) return true;   // classes: taken as matching
+    let re = "";
+    for (let i = 0; i < glob.length; i++) {
+        const c = glob[i];
+        if (c === "*") re += "[^]*";
+        else if (c === "?") re += "[^]";
+        else if (c === "[") {
+            let j = i + 1;
+            if (glob[j] === "!" || glob[j] === "^") j += 1;
+            if (glob[j] === "]") j += 1;
+            while (j < glob.length && glob[j] !== "]") j += 1;
+            if (j >= glob.length) { re += "\\["; continue; }
+            let body = glob.slice(i + 1, j);
+            const neg = body[0] === "!" || body[0] === "^";
+            if (neg) body = body.slice(1);
+            re += "[" + (neg ? "^" : "") + body.replace(/[\\\]\[^]/g, "\\$&") + "]";
+            i = j;
+        } else re += c.replace(/[.*+?^${}()|[\]\\\/]/g, "\\$&");
+    }
+    try { return new RegExp("^" + re + "$").test(text); } catch (e) { return true; }
 }
 
 // git is never "read": status, log and diff run the programs a repository's own config names (fsmonitor, textconv,
@@ -984,23 +1079,44 @@ function wordsTier(ws, scan, depth) {
     // The command inside another command's arguments, when it is worse than what is known so far: the word at
     // from, and any later word that names a program (a shell's own eval, exec, source can't be run by a program)
     const inner = (from, base) => {
-        let worst = base, looked = 0;
+        let worst = base, looked = 0, stdinCode = false, download = false;
         for (let j = from; j < ws.length; j++) {
             if (j > from && !scan) break;
             if (j > from && !canBeBad(program(ws[j].v).name)) continue;
             // a line with this many programs named in one command's arguments is not judged word by word
             if (++looked > 16) return result("danger", WHY.incomplete, { opaque: true });
             const sub = wordsTier(ws.slice(j), false, depth + 1);
+            // caelestia4: the command a wrapper runs keeps its stdin and its name: curl ... | env bash is a shell fed a
+            // download, as curl ... | bash is
+            if (j === from) { stdinCode = sub.stdinCode; download = sub.download; }
             if (j > from && (!sub.known || TIERS.indexOf(sub.tier) < 2)) continue;   // deeper words: only what is known and bad
             if (TIERS.indexOf(sub.tier) > TIERS.indexOf(worst.tier)) worst = result(sub.tier, sub.reasons[0], { opaque: sub.opaque });
             else if (sub.opaque) worst.opaque = true;
         }
+        if (stdinCode) worst.stdinCode = true;
+        if (download) worst.download = true;
         return worst;
     };
 
     // (these come before the arguments are looked at as a whole: a long line of wrappers is judged word by word)
     const second = ws.length > 1 ? ws[1].v : "";
-    if (ROOT_TOOLS.indexOf(name) >= 0) return result("danger", WHY.root, { name: name });
+    if (ROOT_TOOLS.indexOf(name) >= 0) {
+        // caelestia4: still a shell fed what comes on stdin (curl ... | sudo bash runs a download as root), and the
+        // downloader it runs is still one: what it runs is looked at for that, as a wrapper's is
+        const at = wrappedAt(ws, own(ROOT_VALUED, name) || []);
+        let stdinCode = false, download = false;
+        if (at < ws.length && name !== "su") {
+            const sub = wordsTier(ws.slice(at), false, depth + 1);
+            stdinCode = sub.stdinCode;
+            download = sub.download;
+        } else {
+            // sudo -s and -i with no command, and su with no -c, start a shell that reads its program from stdin
+            const opts = ws.slice(1).map(w => w.v);
+            stdinCode = name === "su" ? !opts.some(a => /^-[A-Za-z]*c|^--command|^--session-command/.test(a))
+                : (name === "sudo" || name === "doas") && at >= ws.length && opts.some(a => /^-[A-Za-z]*[si]|^--(shell|login)$/.test(a));
+        }
+        return result("danger", WHY.root, { name: name, stdinCode: stdinCode, download: download });
+    }
     if (name === "eval" || name === "exec" || name === "source" || name === ".") return result("danger", WHY.incomplete, { opaque: true, name: name });
     const wrapper = own(WRAPPERS, name);
     if (wrapper !== undefined && !(name === "command" && (second === "-v" || second === "-V"))) {
@@ -1009,7 +1125,10 @@ function wordsTier(ws, scan, depth) {
             if (/^(-[A-Za-z]*S|--split-string)/.test(ws[j].v)) return result("danger", WHY.incomplete, { opaque: true, name: name });
             if (ws[j].v[0] !== "-" && !isAssignment(ws[j])) break;
         }
-        const j = wrappedAt(ws, wrapper);
+        // flock -c runs its string with sh -c
+        if (name === "flock" && ws.slice(1, wrappedAt(ws, wrapper, 1) + 1).some(w => /^-[A-Za-z]*c|^--com/.test(w.v)))
+            return result("danger", WHY.incomplete, { opaque: true, name: name });
+        const j = wrappedAt(ws, wrapper, own(WRAPPER_OPERANDS, name));
         if (j >= ws.length) r = name === "env" && ws.length === 1 ? result("read") : result("write", WHY.wrapper);   // env alone prints
         else {
             r = inner(j, result("write", WHY.wrapper));
@@ -1025,7 +1144,7 @@ function wordsTier(ws, scan, depth) {
     if (SHELLS.indexOf(name) >= 0) {
         const code = args.some(a => /^-[A-Za-z]*c/.test(a) || /^--(command|init-command)/.test(a) || a === "-C");
         if (code) r = result("danger", WHY.incomplete, { opaque: true });
-        else r = result("write", WHY.code, { stdinCode: p.ops.filter(o => o !== "-").length === 0 || /s/.test(p.short) });
+        else r = result("write", WHY.code, { stdinCode: p.ops.filter(o => o !== "-").length === 0 || /s/.test(p.short) || stdinScript(p.ops) });
     } else if (script) r = ownScriptTier(name, args);
     else if (isInterpreter(name)) {
         // python running one of this desktop's scripts is that script
@@ -1033,7 +1152,7 @@ function wordsTier(ws, scan, depth) {
         while (k < args.length && ["-I", "-B", "-u", "-s", "-S", "-E", "-O", "-q"].indexOf(args[k]) >= 0) k += 1;
         const run = /^python/.test(name) && k < args.length ? isOwnScript(ws[k + 1]) : "";
         if (run) r = ownScriptTier(run, args.slice(k + 1));
-        else r = result("write", WHY.code, { stdinCode: p.ops.filter(o => o !== "-").length === 0 && !/[cem]/.test(p.short) && p.long.length === 0 });
+        else r = result("write", WHY.code, { stdinCode: (p.ops.filter(o => o !== "-").length === 0 || stdinScript(p.ops)) && !/[cem]/.test(p.short) && p.long.length === 0 });
     } else if (name === "cd" || name === "pushd" || name === "popd") r = result("write", WHY.folder);
     else if (name === "rm") {
         const deep = /[rR]/.test(p.short) || hasLong(p, ["--recursive"]);
@@ -1174,6 +1293,7 @@ function wordsTier(ws, scan, depth) {
         const o = parseOpts(args, grammar("lmpP", "dc", "list machine-readable pretty percentage device= class=", { noEnd: true }));
         r = o.ok && ["", "get", "g", "max", "m", "info", "i"].indexOf(o.ops[0] ?? "") >= 0 && o.ops.length <= 1 ? result("read") : result("write", WHY.desktop);
     } else if (name === "command") r = args.slice(1).every(a => a[0] !== "-") ? result("read") : result("write", WHY.option);   // command -v looks a name up
+    else if ((name === "test" || name === "[" || name === "printf") && varOperand(name, ws.slice(1))) r = result("danger", WHY.incomplete, { opaque: true });
     else if (OFF_LIST.indexOf(name) >= 0) r = result("write", WHY.notListed);
     else if (WRITE_FILES.indexOf(name) >= 0) r = result("write", WHY.files);
     else {
@@ -1186,6 +1306,7 @@ function wordsTier(ws, scan, depth) {
     // tee and the copy tools into a system directory are a write there, like a redirection
     if (name === "tee" && p.ops.some(isSystemPath)) r = result("danger", WHY.redirectSystem);
     if (prog.odd && r.tier === "read") r = result("write", WHY.path);
+    if (DOWNLOADERS.indexOf(name) >= 0) r.download = true;
     r.name = name;
     return r;
 }
@@ -1225,7 +1346,7 @@ function partTier(part) {
     if (named.some(w => w.exp)) raise("write", WHY.variable);
     if (tier === "read" && part.words.some(w => w.glob && globWalk(w.v))) raise("write", WHY.walk);
     if (named.some(w => touchesSecrets(w.v))) raise("danger", WHY.secretPath);
-    return { tier: tier, reasons: reasons, opaque: r.opaque, name: r.name, stdinCode: r.stdinCode, at: at };
+    return { tier: tier, reasons: reasons, opaque: r.opaque, name: r.name, stdinCode: r.stdinCode, download: r.download, at: at };
 }
 
 // The whole line: every part judged, and what a pipeline adds (a shell that reads its program from a pipe)
@@ -1245,7 +1366,7 @@ function judgeScanned(cmd) {
             j.tier = "danger";
             j.reasons.unshift(download ? WHY.downloadShell : WHY.pipeShell);
         }
-        if (part.pipeOut && DOWNLOADERS.indexOf(j.name) >= 0) download = true;
+        if (part.pipeOut && j.download) download = true;
         parts.push({ text: part.text, tier: j.tier, reasons: j.reasons, words: part.words.slice(j.at), redirs: part.redirs });
     }
     return { complete: complete, parts: parts };
@@ -1469,28 +1590,14 @@ function isPlainAbsolutePath(p) {
 // other assistants' folders and every socket under them are simply not there: a list of names to hide would always
 // miss one (the reviews found browser profiles, tokens and live sockets it missed).
 
-// Children of ~/.config that hold logins, profiles or this shell's private files: emptied inside the sandbox. The ones
-// SECRET_PLACES names, and apps whose folder holds a login, a key or a token: encryption keys (sops, age, borg),
-// mail and its passwords (aerc, himalaya, msmtp, neomutt, evolution, geary), pairing and sync keys (kdeconnect,
-// syncthing, Nextcloud), stream keys (obs-studio), registry and cloud logins (containers, hcloud, doctl, glab-cli,
-// configstore), saved connections (remmina, filezilla), IDE logins (JetBrains)
-const SANDBOX_CONFIG_PRIVATE = ["google-chrome-beta", "google-chrome-unstable", "vivaldi-snapshot", "microsoft-edge-beta",
-    "microsoft-edge-dev", "opera-beta", "Code", "Code - OSS", "VSCodium", "Cursor", "vesktop", "Element", "KeePassXC",
-    "Bitwarden CLI", "Proton Pass", "teams-for-linux", "obsidian", "spotify", "github-copilot", "rustdesk",
-    "sops", "age", "borg", "rbw", "gopass", "kdeconnect", "syncthing", "Nextcloud", "obs-studio", "aerc", "himalaya",
-    "msmtp", "neomutt", "mutt", "evolution", "geary", "goa-1.0", "containers", "hcloud", "doctl", "glab-cli", "tea",
-    "configstore", "remmina", "filezilla", "transmission", "qBittorrent", "JetBrains", "Postman", "Insomnia",
-    "keybase", "Claude"];
-
 // The places the sandbox probe resolves (relative to the home). A dot entry of the home is never bound, so these
 // matter where they are, or point into, something that is bound: a child of ~/.config, or a symlink into a visible
 // folder (dotfile managers link ~/.ssh or ~/.netrc so)
 function sandboxPrivate() {
     // the assistant's own state folder holds the scratch folder: it is a dot entry, so it is not there anyway
-    const places = SECRET_PLACES.concat(SECRET_HOME_PLACES).map(p => p.join("/"))
+    // (SECRET_PLACES already holds SANDBOX_CONFIG_PRIVATE's children of ~/.config)
+    return SECRET_PLACES.concat(SECRET_HOME_PLACES).map(p => p.join("/"))
         .filter(p => p !== ".local/state/quickshell/user/ai");
-    for (const c of SANDBOX_CONFIG_PRIVATE) places.push(".config/" + c);
-    return places;
 }
 
 // Run as `bash -c SANDBOX_PROBE probe HOME SCRATCH PLACE...` (the paths are arguments, never part of the script).
@@ -1647,25 +1754,29 @@ function sandboxArgv(command, opts) {
 // ---- What a command prints, bounded before the shell reads it: a line with no line break would otherwise be kept
 // whole in the shell's memory (SplitParser waits for the break), and `cat /dev/zero` is a read-only command
 const OUTPUT_BYTE_CAP = 1048576;
-// The command's stdout and stderr go through head -c (unbuffered, so what came before a Stop or the time limit is
-// not lost in its buffer); one byte more means the cap was reached: the wrapper says so on
-// its own stderr (the command's stderr is in the pipe, so it can't say it) and sends a TERM to its parent (the reaper
-// below), which ends everything the command started: a command that ignores SIGPIPE would otherwise outlive the cap
-// until the time limit. The exit code is the command's
+// The command's stdout and stderr go to a pipe that the reaper below reads and passes on to its own stdout at once
+// (what came before a Stop or the time limit is not lost in a buffer), up to the cap. One byte more means the cap was
+// reached: the reaper says so on its own stderr (the command's stderr is in the pipe, so it can't say it) and ends
+// everything the command started, as on a Stop: a command that ignores SIGPIPE, or goes on with no more output, would
+// otherwise outlive the cap until the time limit. The exit code is the command's
 const OUTPUT_CUT_MARK = "caelestia4-output-cut";
-const OUTPUT_CAP_SCRIPT = '"${@:2}" 2>&1 | { stdbuf -o0 head -c "$1"; if [ "$(head -c 1 | wc -c)" != 0 ]; then echo '
-    + OUTPUT_CUT_MARK + ' >&2; kill -TERM "$PPID"; fi; }; exit "${PIPESTATUS[0]}"';
 // The reaper: a child subreaper (PR_SET_CHILD_SUBREAPER), so what the command leaves behind comes back to it and not
 // to init: a child started with setsid (a new session and process group, out of reach of a TERM to the group) or a
 // double fork. On a TERM (Stop, the time limit, the cap) it ends every process below it: a TERM, a second for those
 // still there, then a KILL until none is left, within the 3 s before `timeout` kills it. A command that exits on its
 // own leaves what it started in the background running, as it would from a terminal. A program started through
 // another process (systemd-run, a D-Bus service, the compositor) is not below it, and is not ended.
+// caelestia4: the command is done when the command itself exits, not when its output ends: a child left in the
+// background (`nohup app &`, `app & disown`) holds the pipe open, and waiting for the pipe's end kept the chat busy
+// until the time limit, which then ended the app. So the reaper reads the pipe while the command runs, takes what is
+// in it once the command has exited, and exits with the command's code; what is still running then is not ended, and
+// a `cat` to /dev/null goes on reading the pipe for it (a write to a pipe no one reads would end it with SIGPIPE).
 // SIGPIPE and SIGXFSZ are set back to their defaults for the command (Python ignores them, and exec keeps that)
 const REAPER_SCRIPT = [
-    "import ctypes, os, signal, sys, time",
+    "import ctypes, os, select, signal, sys, time",
     "ctypes.CDLL(None).prctl(36, 1, 0, 0, 0)",
     "me = os.getpid()",
+    "cap, sent, cut, eof = int(sys.argv[1]), 0, False, False",
     "def below():",
     "    kids = {}",
     "    for d in os.listdir('/proc'):",
@@ -1695,16 +1806,52 @@ const REAPER_SCRIPT = [
     "                except OSError: pass",
     "            time.sleep(0.05); reap()",
     "    os._exit(128 + signum)",
+    "def put(fd, data):",
+    "    while data:",
+    "        try: data = data[os.write(fd, data):]",
+    "        except OSError: return",
+    // what is in the pipe now, within the cap (r is non-blocking); eof once no process holds it open
+    "def pump():",
+    "    global sent, cut, eof",
+    "    while not cut and not eof:",
+    "        try: data = os.read(r, 65536)",
+    "        except BlockingIOError: return",
+    "        except OSError: data = b''",
+    "        if not data: eof = True; return",
+    "        room = cap - sent",
+    "        put(1, data[:room]); sent += min(room, len(data))",
+    "        if len(data) > room: cut = True; put(2, b'" + OUTPUT_CUT_MARK + "\\n')",
     "for s in (signal.SIGTERM, signal.SIGINT, signal.SIGHUP): signal.signal(s, stop)",
+    "r, w = os.pipe()",
     "child = os.fork()",
     "if child == 0:",
     "    for s in (signal.SIGTERM, signal.SIGINT, signal.SIGHUP, signal.SIGPIPE, signal.SIGXFSZ): signal.signal(s, signal.SIG_DFL)",
-    "    try: os.execvp(sys.argv[1], sys.argv[1:])",
+    "    try:",
+    "        os.dup2(w, 1); os.dup2(w, 2)",
+    "        os.execvp(sys.argv[2], sys.argv[2:])",
     "    finally: os._exit(127)",
-    "while True:",
-    "    try: pid, status = os.wait()",
+    "os.close(w)",
+    "os.set_blocking(r, False)",
+    "status = None",
+    "while status is None:",
+    "    if eof: time.sleep(0.1)",
+    "    else: select.select([r], [], [], 0.1); pump()",
+    "    if cut: stop(signal.SIGTERM, None)",
+    "    try:",
+    "        while status is None:",
+    "            pid, st = os.waitpid(-1, os.WNOHANG)",
+    "            if pid == 0: break",
+    "            if pid == child: status = st",
     "    except ChildProcessError: sys.exit(127)",
-    "    if pid == child: break",
+    // the command has exited: what it left in the pipe, then a reader for what is left running (nothing is ended)
+    "pump()",
+    "if not eof and os.fork() == 0:",
+    "    try:",
+    "        for s in (signal.SIGTERM, signal.SIGINT, signal.SIGHUP): signal.signal(s, signal.SIG_DFL)",
+    "        n = os.open('/dev/null', os.O_RDWR)",
+    "        os.set_blocking(r, True); os.dup2(r, 0); os.dup2(n, 1); os.dup2(n, 2)",
+    "        os.execvp('cat', ['cat'])",
+    "    finally: os._exit(0)",
     "code = os.waitstatus_to_exitcode(status)",
     "sys.exit(128 - code if code < 0 else code)"
 ].join("\n");
@@ -1736,7 +1883,7 @@ function utf8Length(text) {
 // 0.13, the one in Ubuntu 26.04, holds back every signal when the limit is 0, and Stop would end nothing)
 function cappedArgv(inner) {
     return ["timeout", "--kill-after=3", "365d", "python3", "-I", "-S", "-c", REAPER_SCRIPT,
-            "bash", "-c", OUTPUT_CAP_SCRIPT, "cap", String(OUTPUT_BYTE_CAP)].concat(inner);
+            String(OUTPUT_BYTE_CAP)].concat(inner);
 }
 
 // The focused window's app id for the prompt's {WINDOWCLASS}: only letters, digits, . _ -, at most 64 of them (a

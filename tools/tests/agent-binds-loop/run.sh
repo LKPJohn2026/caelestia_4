@@ -4,7 +4,8 @@
 # terminal hand-off; a refusal opens the sidebar), Super+Ctrl+D (off: nothing runs and a line says so; toggle; hold
 # to talk), Super+Shift+Esc (panic(false): its exec twin runs the script) and a staged hand-off opening the sidebar
 # (shell.qml). Then the `assistant` IPC target through `qs ipc` on this test instance only: `show` lists exactly
-# agent and panic (C18), `call assistant panic` is panic(true), dictate and terminal do not exist.
+# agent and panic (C18), `call assistant panic` is panic(true), dictate and terminal do not exist. With policies.ai 0
+# (no AI) the agent keys, `call assistant agent` and a staged hand-off do nothing (the panic key still works).
 # Isolation: a temporary shell root with a copy of KeybindBridge.qml and stub services (stubs/: no agent, no Voxtype,
 # no Hyprland), offscreen, env -i, a made-up HOME and runtime directory (so `qs ipc` can only reach this instance), a
 # private D-Bus. Run by tools/ci-qml.sh (QMLRUN). Prints "SMOKE OK" when all passed.
@@ -66,6 +67,9 @@ if [[ -n $ready ]]; then
       echo "ok: qs ipc call assistant $f does not exist"
     else echo "FAIL: qs ipc call assistant $f worked"; fail=1; fi
   done
+  # policies.ai 0: `assistant agent` does nothing, `assistant panic` still runs (checked by test finish)
+  ipc call test aiOff >/dev/null
+  for f in agent panic; do ipc call assistant "$f" >/dev/null; done
   ipc call test finish >/dev/null
 fi
 wait "$qspid"; status=$?

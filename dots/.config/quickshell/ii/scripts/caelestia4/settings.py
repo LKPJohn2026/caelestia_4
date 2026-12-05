@@ -31,7 +31,9 @@ import json
 import math
 import os
 import re
+import signal
 import sys
+import tempfile
 import time
 from pathlib import Path
 
@@ -144,21 +146,142 @@ def read_store(store):
     except OSError as e:
         raise Refused(f"cannot read {shown(path)}: {e.strerror}") from None
     except UnicodeDecodeError:
-        raise Refused(f"{shown(path)} is not valid JSON (it is not UTF-8 text): fix the file first") from None
+        raise Refused(f"{shown(path)} is not valid JSON (it is not UTF-8 text): {fix_first(path)}") from None
     except RecursionError:
-        raise Refused(f"{shown(path)} is not valid JSON (it is nested too deeply): fix the file first") from None
+        raise Refused(f"{shown(path)} is not valid JSON (it is nested too deeply): {fix_first(path)}") from None
     except ValueError as e:
-        raise Refused(f"{shown(path)} is not valid JSON ({e}): fix the file first") from None
+        raise Refused(f"{shown(path)} is not valid JSON ({e}): {fix_first(path)}") from None
     if not isinstance(data, dict):
-        raise Refused(f"{shown(path)} does not hold a JSON object: fix the file first")
+        raise Refused(f"{shown(path)} does not hold a JSON object: {fix_first(path)}")
     return data
 
 
+def fix_first(path):
+    """caelestia4: the end of a refusal of a file that does not parse. A write killed half way (write_bytes_safely)
+    leaves a backup beside the file, which holds it as it was before that write: the newest is named."""
+    real = Path(os.path.realpath(path))
+    try:
+        found = [p for p in real.parent.glob(f".{glob_escape(real.name)}.*.bak") if p.is_file()]
+        found.sort(key=lambda p: p.stat().st_mtime, reverse=True)
+    except OSError:
+        found = []
+    if not found:
+        return "fix the file first"
+    more = f" (and {len(found) - 1} older)" if len(found) > 1 else ""
+    return (f"fix the file first; a write that was stopped half way kept the file as it was before it in "
+            f"{shown(found[0])}{more}")
+
+
+def glob_escape(name):
+    return "".join(f"[{c}]" if c in "*?[" else c for c in name)
+
+
+# the signals a Stop, the time limit or a closed session sends: held back while a file is written
+STOP_SIGNALS = {signal.SIGTERM, signal.SIGINT, signal.SIGHUP}
+
+
+def fsync_dir(folder):
+    try:
+        fd = os.open(folder, os.O_RDONLY | os.O_DIRECTORY)
+    except OSError:
+        return
+    try:
+        os.fsync(fd)
+    except OSError:
+        pass
+    finally:
+        os.close(fd)
+
+
+def write_over(f, data):
+    """data over the file f (opened unbuffered) from its start, then the file cut to its length and fsynced."""
+    f.seek(0)
+    view = memoryview(data)
+    while view:
+        view = view[f.write(view):]
+    f.truncate(len(data))
+    os.fsync(f.fileno())
+
+
+def write_bytes_safely(path, raw):
+    """Puts raw into path and never leaves it cut short. An existing file is written in place (the same inode, so the
+    shell's file watcher fires, as nexus-profile.sh write_file does; it keeps its mode and stays a symlink if it is
+    one), but first its old bytes go to a backup beside the real file (.NAME.*.bak, same mode, fsynced), and the file
+    is never truncated before the new bytes are in: written over from the start, then cut to their length. When that
+    fails (a full disk, a quota, a file size limit) the old bytes are put back and the backup removed. TERM, INT and HUP
+    wait until the write is done; only a KILL in the middle leaves the backup behind (read_store names it). A missing
+    file is made as a temporary file, fsynced, then renamed into place. OSError when nothing was changed; Refused when
+    the old bytes could not be put back."""
+    real = Path(os.path.realpath(path))  # through a symlink: the link stays, the file it names is written
+    folder = real.parent
+    try:
+        old = real.read_bytes()
+        mode = real.stat().st_mode & 0o777
+    except FileNotFoundError:
+        old = None
+    if old is None:
+        # caelestia4: a new file has no inode to keep: write it beside, then rename, so it is whole or not there
+        umask = os.umask(0)
+        os.umask(umask)
+        fd, tmp = tempfile.mkstemp(prefix=f".{real.name}.", suffix=".tmp", dir=folder)
+        try:
+            with os.fdopen(fd, "wb") as f:
+                f.write(raw)
+                f.flush()
+                os.fsync(f.fileno())
+                os.fchmod(f.fileno(), 0o666 & ~umask)
+            os.replace(tmp, real)
+        except BaseException:
+            try:
+                os.unlink(tmp)
+            except OSError:
+                pass
+            raise
+        fsync_dir(folder)
+        return
+    # caelestia4: opened for writing before the backup is made: a file that can't be (read-only, a folder) is refused
+    # with nothing changed and no backup left. "r+b", not "wb": opening does not empty the file
+    # Unbuffered, so a write that failed leaves nothing in a buffer that the put-back would have to flush first
+    with open(real, "r+b", buffering=0) as f:
+        # Stop, the time limit or a closed session (TERM, INT, HUP) waits until the file is whole again: only a KILL
+        # can leave it half written, and then the backup is kept and named by read_store
+        blocked = signal.pthread_sigmask(signal.SIG_BLOCK, STOP_SIGNALS)
+        try:
+            # the backup; a failure here changes nothing
+            fd, backup = tempfile.mkstemp(prefix=f".{real.name}.", suffix=".bak", dir=folder)
+            try:
+                with os.fdopen(fd, "wb") as b:
+                    os.fchmod(b.fileno(), mode)
+                    b.write(old)
+                    b.flush()
+                    os.fsync(b.fileno())
+            except BaseException:
+                try:
+                    os.unlink(backup)
+                except OSError:
+                    pass
+                raise
+            fsync_dir(folder)
+            try:
+                # over the old bytes, then cut to the new length
+                write_over(f, raw)
+            except OSError as e:
+                try:
+                    write_over(f, old)
+                except OSError:
+                    raise Refused(f"cannot write {shown(path)}: {e.strerror}; the old file could not be put back "
+                                  f"either: it is kept in {shown(backup)}") from None
+                os.unlink(backup)
+                raise
+            os.unlink(backup)
+        finally:
+            signal.pthread_sigmask(signal.SIG_SETMASK, blocked)
+
+
 def write_store(store, data):
-    """Writes the file in place: the same inode, so the shell's file watcher fires (as nexus-profile.sh write_file
-    does), and the file keeps its mode and stays a symlink if it is one."""
+    """Writes the file in place without ever leaving it cut short (write_bytes_safely)."""
     path = store_path(store)
-    # the bytes first: opening the file empties it, so nothing may fail between that and the write
+    # the bytes first: a value JSON cannot keep is refused before the file is touched
     try:
         raw = (json.dumps(data, indent=4, ensure_ascii=False, allow_nan=False) + "\n").encode("utf-8")
     except UnicodeError:
@@ -169,10 +292,9 @@ def write_store(store, data):
                       "fix the file first") from None
     try:
         path.parent.mkdir(parents=True, exist_ok=True)
-        with open(path, "wb") as f:
-            f.write(raw)
+        write_bytes_safely(path, raw)
     except OSError as e:
-        raise Refused(f"cannot write {shown(path)}: {e.strerror}") from None
+        raise Refused(f"cannot write {shown(path)}: {e.strerror}; the file was left as it was") from None
 
 
 MISSING = object()

@@ -1508,5 +1508,7 @@
   "the clipboard": "bộ nhớ tạm",
   "the screen is locked": "màn hình đang khoá",
   "this chat holds content from outside; start a new session (/new) to use computer-use tools": "cuộc trò chuyện này chứa nội dung từ bên ngoài; hãy bắt đầu phiên mới (/new) để dùng công cụ điều khiển máy tính",
-  "your screen, read by computer-use tools": "màn hình của bạn, do công cụ điều khiển máy tính đọc"
+  "your screen, read by computer-use tools": "màn hình của bạn, do công cụ điều khiển máy tính đọc",
+  "The session could not be loaded: %1. It stays in /load": "Không tải được phiên: %1. Phiên vẫn còn trong /load",
+  "The folder of this session is gone: %1. The session stays in /load": "Thư mục của phiên này không còn: %1. Phiên vẫn còn trong /load"
 }

@@ -19,6 +19,7 @@ ShellRoot {
     readonly property string cw: Quickshell.env("CW_DIR")
     readonly property string seenPath: Quickshell.env("XDG_STATE_HOME") + "/user/ai/crash-seen.json"
     readonly property var opts: Config.options.ai.handoff
+    readonly property var policies: Config.options.policies
     readonly property string warnMonitors:
         "Monitor names could not be read, so they may be in the log. Check before sending."
 
@@ -404,6 +405,56 @@ ShellRoot {
         { name: "boot junk state", wait: () => stated(), run: () => {
             check(root.st.seen !== null && root.st.seen.version === 1 && root.st.seen.since === root.host.since,
                 "an unreadable stored time: replaced with now");
+        } },
+        // ---- policies.ai 0 (no AI): the watch stops as if turned off, an open notification's ask stages nothing
+        { name: "ai off set", wait: () => shellCmd.ended, run: () => {
+            writeMany({ "report.out": bundle(1800000006, [unitEvent("e.service failed")], true) });
+        } },
+        { name: "ai off report", wait: () => shellCmd.ended, run: () => {
+            root.mark.count = starts().length;
+            root.host.report();
+        } },
+        { name: "ai off notified", wait: () => root.host.open.length === 1 && root.host.liveIds.length === 1,
+            run: () => look() },
+        { name: "ai off state", wait: () => stated(), run: () => {
+            const s = starts();
+            root.mark.id = s[s.length - 1].id;
+            root.mark.staged = staged().length;
+            root.mark.runs = root.host.runs;
+            root.policies.ai = 0;
+            check(!root.host.enabled && !root.host.active && !root.host.busy, "AI off: the watch stops");
+            root.host.report();
+            check(root.host.runs === root.mark.runs, "AI off: report() runs nothing");
+            click(root.mark.id, "ask\n");
+        } },
+        { name: "ai off ask", wait: () => shellCmd.ended && waited(700), run: () => {
+            check(staged().length === root.mark.staged, "AI off: an open notification's ask stages nothing");
+            click(root.mark.id, "exit\n");
+        } },
+        { name: "ai off closed", wait: () => root.host.open.length === 0, run: () => {
+            root.mark.t0 = Date.now() / 1000;
+            root.policies.ai = 2;
+        } },
+        { name: "ai on again", wait: () => root.host.active && waited(500), run: () => {
+            check(root.host.enabled && root.host.since >= root.mark.t0 - 0.01 && root.host.runs === root.mark.runs,
+                "AI on again (local only): watching from now, no report at once");
+            // ---- a shell start with AI off: nothing at all
+            dropHost();
+            root.policies.ai = 0;
+            look();
+        } },
+        { name: "boot ai off host", wait: () => stated(), run: () => {
+            root.mark.reports = root.st.reports.length;
+            makeHost();
+        } },
+        { name: "boot ai off wait", wait: () => waited(700), run: () => look() },
+        { name: "boot ai off state", wait: () => stated(), run: () => {
+            check(root.host.runs === 0 && !root.host.active && root.st.reports.length === root.mark.reports,
+                "AI off at a start: no report, not watching");
+            root.policies.ai = 1;
+        } },
+        { name: "boot ai on", wait: () => root.host.active, run: () => {
+            check(root.host.runs === 0, "AI turned on after a start: watching from now, no report at once");
         } },
         // ---- off at a shell start: nothing at all
         { name: "boot off", wait: () => shellCmd.ended, run: () => {

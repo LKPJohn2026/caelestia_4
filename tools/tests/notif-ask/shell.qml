@@ -4,7 +4,8 @@
 // stub NotifData (stubs/). It checks when the button shows (the switch, the block list, CrashWatch's own
 // notifications against a look-alike), what a click stages (the raw body, fenced and capped, the reason, the
 // sign-in code warning), that a second click on the same notification puts its text in the input once, that nothing
-// is staged while it is hidden, and that the popup closes. Prints PASS/FAIL lines
+// is staged while it is hidden, that the popup closes, and that policies.ai 0 (no AI) hides it, refuses a stage and
+// drops a waiting hand-off. Prints PASS/FAIL lines
 // and "ASK DONE fails=N". Run by run.sh
 import QtQuick
 import Quickshell
@@ -210,6 +211,30 @@ ShellRoot {
         { name: "on again", run: () => {
             root.check(root.button(root.p.mail).visible && root.askEntry(root.l.mail) !== undefined,
                 "switched on again: shown");
+            // A hand-off still waiting when AI is turned off is dropped
+            AssistantHandoff.staged = { "reason": "notification", "text": "waiting", "warnKey": "", "at": 0 };
+            Config.options.policies.ai = 0;
+            root.check(AssistantHandoff.staged === null, "policies.ai 0: a waiting hand-off is dropped");
+        } },
+        { name: "ai off", run: () => {
+            const before = root.staged().length;
+            const opens = root.opens;
+            root.check(!root.button(root.p.mail).visible && !root.button(root.p.lookalike).visible
+                && !root.p.mail.canAskAgent, "policies.ai 0: no button on the popups");
+            root.check(root.askEntry(root.l.mail) === undefined && root.entries(root.l.mail).length === 2,
+                "policies.ai 0: no sidebar entry");
+            root.p.mail.askAgent();
+            root.l.mail.askAgent();
+            root.check(AssistantHandoff.stage("notification", "x", "") === false && AssistantHandoff.staged === null,
+                "policies.ai 0: AssistantHandoff.stage refuses");
+            root.check(root.staged().length === before && root.opens === opens,
+                "policies.ai 0: nothing is staged, the sidebar is not asked to open");
+            Config.options.policies.ai = 2;
+        } },
+        { name: "ai on again", run: () => {
+            root.check(root.button(root.p.mail).visible && root.askEntry(root.l.mail) !== undefined,
+                "policies.ai 2 (local only): shown again at once");
+            Config.options.policies.ai = 1;
         } },
         { name: "crash", run: () => {
             root.check(!root.button(root.p.crash).visible && root.askEntry(root.l.crash) === undefined,
@@ -238,14 +263,19 @@ ShellRoot {
             handoff().maxChars = 6000;
         } },
         { name: "rule", run: () => {
-            root.check(AskAgent.shown(undefined, "Mail", false) === false
-                && AskAgent.shown(null, "Mail", false) === false, "no readable options: no button");
-            root.check(AskAgent.shown({ "notifications": "true" }, "Mail", false) === false,
+            root.check(AskAgent.shown(undefined, "Mail", false, 1) === false
+                && AskAgent.shown(null, "Mail", false, 1) === false, "no readable options: no button");
+            root.check(AskAgent.shown({ "notifications": "true" }, "Mail", false, 1) === false,
                 "the switch must be true itself");
-            root.check(AskAgent.shown({ "notifications": true }, "Mail", false) === true, "on, no block list: shown");
-            root.check(AskAgent.shown({ "notifications": true, "blockApps": ["Mail"] }, "MAIL", false) === false,
+            root.check(AskAgent.shown({ "notifications": true }, "Mail", false, 1) === true
+                && AskAgent.shown({ "notifications": true }, "Mail", false, 2) === true, "on, no block list: shown");
+            root.check(AskAgent.shown({ "notifications": true }, "Mail", false, 0) === false
+                && AskAgent.shown({ "notifications": true }, "Mail", false) === false
+                && AskAgent.shown({ "notifications": true }, "Mail", false, "1") === false,
+                "policies.ai 0, or no readable policy: hidden");
+            root.check(AskAgent.shown({ "notifications": true, "blockApps": ["Mail"] }, "MAIL", false, 1) === false,
                 "blocked: hidden");
-            root.check(AskAgent.shown({ "notifications": true }, "Mail", true) === false, "CrashWatch's own: hidden");
+            root.check(AskAgent.shown({ "notifications": true }, "Mail", true, 1) === false, "CrashWatch's own: hidden");
             root.check(AskAgent.prefill(null, {}, "x", null) === null, "no notification: no pre-fill");
             const blocked = AskAgent.prefill({ "appName": "KeePassXC", "summary": "s", "body": "plain" },
                 { "blockApps": ["KeePassXC"] }, "x", null);

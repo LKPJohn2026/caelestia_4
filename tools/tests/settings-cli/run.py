@@ -8,7 +8,9 @@ Runs the real script against the real catalogue with a fake HOME in a temporary 
 nothing outside that directory is read or written. Checked: list, describe, get, set and reset on both stores; every
 refusal (protected keys, lock and idle among them, keys copied from a Caelestia key, options shown by another Nexus
 row, h: and x: ids, types Nexus must edit, unknown ids, bad values); a settings file that cannot be read or written
-back whole is refused in one line and left as it was; --dry-run writes nothing; a write keeps the inode, the mode and a symlink; shell.json stays sparse; an
+back whole is refused in one line and left as it was; a write that fails half way (a file size limit) leaves the old file
+whole and no backup; a read-only file is refused with no backup made; a TERM during a write waits for it, and a KILL
+leaves a backup that the next refusal names; the night light hours take only HH:MM; --dry-run writes nothing; a write keeps the inode, the mode and a symlink; shell.json stays sparse; an
 end-4 write that the shell puts back is written once more, then reported; secrets print as (hidden); the copy of
 safety.js configKeyProblem in settings.py gives the same answer as the original (node; skipped without node, a
 failure when CI=true); the catalogue is what the generator would write now, and the generator stops on a registry
@@ -17,7 +19,9 @@ entry it cannot read instead of leaving it out.
 import importlib.util
 import json
 import os
+import resource
 import shutil
+import signal
 import subprocess
 import sys
 import tempfile
@@ -60,6 +64,14 @@ class Home:
     def run_env(self, extra, *args):
         p = subprocess.run([sys.executable, "-I", str(self.script), *args], env={**self.env, **extra}, text=True,
                            capture_output=True, timeout=60)
+        return p.returncode, p.stdout, p.stderr
+
+    def run_limited(self, max_bytes, *args):
+        """run, with no file this process writes allowed past max_bytes (RLIMIT_FSIZE: a write fails with EFBIG)."""
+        def limit():
+            resource.setrlimit(resource.RLIMIT_FSIZE, (max_bytes, max_bytes))
+        p = subprocess.run([sys.executable, "-I", str(self.script), *args], env=self.env, text=True,
+                           capture_output=True, timeout=60, preexec_fn=limit)
         return p.returncode, p.stdout, p.stderr
 
     def write_config(self, data, mode=0o600):
@@ -430,6 +442,15 @@ def main():
         rc, out, err = h.run("set", pattern["id"], "door_open")
         check(rc == 0 and at(target, pattern["key"]) == "door_open", "and one it allows is set", out + err)
         h.run("reset", pattern["id"])
+        # caelestia4: the night light hours are 24-hour HH:MM (TimeRangeRow's format); Hyprsunset reads "7pm" as NaN
+        for sid in ("e4:light.night.from", "e4:light.night.to"):
+            check(entries[sid].get("validate") == "^([01][0-9]|2[0-3]):[0-5][0-9]$",
+                  f"{sid} has the HH:MM pattern in the catalogue")
+            for bad in ("7pm", "7:00", "24:00", "19:60", "19:00 ", "1900", ""):
+                refused(["set", sid, bad], sid, "does not match", what=f"{sid} refuses {bad!r}")
+            rc, out, err = h.run("set", sid, "19:00")
+            check(rc == 0 and at(h.config, entries[sid]["key"]) == "19:00", f"{sid} takes 19:00", out + err)
+            h.run("reset", sid)
         text = next(e for e in entries.values() if e["store"] == "e4" and e.get("type") == "string"
                     and "validate" not in e and not e.get("options") and not settings.config_key_problem(e["key"]))
         refused(["set", text["id"], "a\nb"], "control character", what="a string with a newline")
@@ -513,6 +534,108 @@ def main():
             check(rc == 0 and not err and len(json.loads(out)) == len(entries), "list still prints", err[-200:])
         h.shell.write_bytes(shell_was)
         h.write_config(e4_full)
+
+        # caelestia4: a write that fails half way (here a file size limit, as a full disk or a quota would) leaves
+        # the old file whole, in place, and no backup behind; the old code emptied the file first and left it cut
+        print("a write that fails")
+        w = Home(root, "full")
+        w.shell.parent.mkdir(parents=True)
+        w.shell.write_text(json.dumps({"zz": "x" * 3000}, indent=4) + "\n")
+        w.shell.chmod(0o640)
+        old = (w.shell.stat().st_ino, w.shell.read_bytes())
+        for limit, what in ((len(old[1]) + 8, "the new bytes do not fit"), (512, "not even the backup fits")):
+            rc, out, err = w.run_limited(limit, "set", "c:bar.persistent", "false")
+            check(rc == 1 and not out.strip() and len(err.strip().splitlines()) == 1 and "cannot write" in err
+                  and "left as it was" in err, f"{what}: set is refused in one line", f"{rc} {out!r} {err!r}")
+            st = w.shell.stat()
+            check((st.st_ino, w.shell.read_bytes()) == old and (st.st_mode & 0o777) == 0o640,
+                  f"{what}: shell.json is whole, in place, with its mode")
+            check(sorted(p.name for p in w.shell.parent.iterdir()) == ["shell.json"],
+                  f"{what}: no backup or temporary file is left", str(list(w.shell.parent.iterdir())))
+        rc, out, err = w.run("set", "c:bar.persistent", "false")
+        check(rc == 0 and at(w.shell, "bar.persistent") is False and at(w.shell, "zz") == "x" * 3000
+              and w.shell.stat().st_ino == old[0], "without the limit the same set is written in place", out + err)
+        check(sorted(p.name for p in w.shell.parent.iterdir()) == ["shell.json"], "and its backup is removed")
+        rc, out, err = w.run("set", "c:bar.persistent", "true")
+        check(rc == 0 and w.shell.read_bytes().endswith(b"}\n") and json.loads(w.shell.read_text())["bar"]
+              == {"persistent": True}, "a shorter file is cut to its new length", out + err)
+        w.shell.unlink()
+        rc, out, err = w.run_limited(16, "set", "c:bar.persistent", "false")
+        check(rc == 1 and "cannot write" in err and not w.shell.exists()
+              and not list(w.shell.parent.iterdir()), "a new shell.json that does not fit is not left half made", err)
+
+        # caelestia4: a shell.json that can't be opened for writing (mode 0444) is refused in one line, unchanged, and
+        # no backup is made for it (one used to be left at each try, with a message that the put-back failed)
+        w.shell.write_text(json.dumps({"zz": "x" * 3000}, indent=4) + "\n")
+        w.shell.chmod(0o444)
+        before = w.shell.read_bytes()
+        for _ in range(2):
+            rc, out, err = w.run("set", "c:bar.persistent", "false")
+            check(rc == 1 and len(err.strip().splitlines()) == 1 and "cannot write" in err and "left as it was" in err
+                  and "could not be put back" not in err, "a read-only shell.json: refused in one line, left as it was",
+                  f"{rc} {err!r}")
+        check(w.shell.read_bytes() == before and sorted(p.name for p in w.shell.parent.iterdir()) == ["shell.json"],
+              "a read-only shell.json: unchanged, and no backup left", str(list(w.shell.parent.iterdir())))
+        w.shell.chmod(0o640)
+
+        # caelestia4: a signal between the new bytes and the cut to their length (the new file is shorter, so the
+        # old file's tail is still there then). The script is run by a wrapper whose file objects send the signal
+        # to their own process at truncate(): TERM (Stop, the time limit) waits until the file is whole and written;
+        # a KILL leaves new bytes and old ones, and the next command names the backup that holds the old file
+        print("a write stopped half way")
+        wrapper = root / "stop-at-truncate.py"
+        wrapper.write_text(
+            "import importlib.util, os, sys\n"
+            "sys.dont_write_bytecode = True\n"
+            "script, sig = sys.argv[1], int(sys.argv[2])\n"
+            "spec = importlib.util.spec_from_file_location('settings_under_test', script)\n"
+            "m = importlib.util.module_from_spec(spec)\n"
+            "spec.loader.exec_module(m)\n"
+            "real_open = open\n"
+            "class Stop:\n"
+            "    def __init__(s, f): s.f = f\n"
+            "    def __getattr__(s, n): return getattr(s.f, n)\n"
+            "    def __enter__(s): return s\n"
+            "    def __exit__(s, *a): return s.f.__exit__(*a)\n"
+            "    def truncate(s, *a):\n"
+            "        os.kill(os.getpid(), sig)\n"
+            "        return s.f.truncate(*a)\n"
+            "def stopping_open(file, mode='r', *a, **k):\n"
+            "    f = real_open(file, mode, *a, **k)\n"
+            "    return Stop(f) if '+' in mode else f\n"
+            "m.open = stopping_open\n"
+            "sys.exit(m.main(sys.argv[3:]))\n")
+        long_old = (json.dumps({"zz": "x" * 3000, "bar": {"persistent": True}}, indent=12) + "\n").encode()
+
+        def stopped(sig):
+            w.shell.write_bytes(long_old)
+            p = subprocess.run([sys.executable, "-I", "-B", str(wrapper), str(w.script), str(int(sig)),
+                                "set", "c:bar.persistent", "false"], env=w.env, text=True, capture_output=True,
+                               timeout=60)
+            return p.returncode, p.stderr
+
+        rc, err = stopped(signal.SIGTERM)
+        files = sorted(p.name for p in w.shell.parent.iterdir())
+        try:
+            now = json.loads(w.shell.read_text())
+        except ValueError:
+            now = None  # new bytes and old ones: the TERM ended the write half way
+        check(rc == -signal.SIGTERM and now == {"zz": "x" * 3000, "bar": {"persistent": False}}
+              and files == ["shell.json"], "a TERM during the write: the file is written whole first, no backup left",
+              f"{rc} {err!r} {files}")
+        rc, err = stopped(signal.SIGKILL)
+        baks = [p for p in w.shell.parent.iterdir() if p.name.startswith(".shell.json.") and p.name.endswith(".bak")]
+        check(rc == -signal.SIGKILL and len(baks) == 1 and baks[0].read_bytes() == long_old,
+              "a KILL during the write: the backup holds the old file", f"{rc} {err!r} {baks}")
+        rc, out, err = w.run("get", "c:bar.persistent")
+        check(rc == 1 and len(err.strip().splitlines()) == 1 and "not valid JSON" in err
+              and baks and ("~/.config/caelestia/" + baks[0].name) in err,
+              "and the next command's refusal names that backup", err)
+        for p in baks:
+            p.unlink()
+        rc, out, err = w.run("get", "c:bar.persistent")
+        check(rc == 1 and "not valid JSON" in err and ".bak" not in err, "with no backup, the refusal names none", err)
+        w.shell.write_bytes(long_old)
 
         print("output")
         r, w = os.pipe()

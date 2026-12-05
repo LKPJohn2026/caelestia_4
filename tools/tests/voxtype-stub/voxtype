@@ -16,6 +16,10 @@ can change it while the shell runs), else from the environment:
   VOXSTUB_DELAY_MS    how long after `record stop` that is written (by a detached child, so it can land late)
   VOXSTUB_TEXT        the transcript `ok` writes (read as is, control characters included)
   VOXSTUB_MESSAGE     the message `error` writes (read as is), else ERROR_MESSAGE
+  VOXSTUB_START_DELAY_MS  how long `record start` takes before it answers (a start a cancel can overtake)
+  VOXSTUB_OVERRIDE=1  `record start` writes its --file override (and the two auto-submit ones) in
+                      $XDG_RUNTIME_DIR/voxtype, as Voxtype 1.3.2 does; `record stop` reads and removes them, and
+                      `record cancel` leaves them (as Voxtype keeps them across a restart of its daemon)
 Files: argv.log (one JSON list of the arguments per call), status (the `{"class": ...}` lines `status` prints; `status
 --follow` prints the last one, then each new one), current (the --file of the open recording), follow.pid,
 output_mode_override (written by a `record start` to a busy daemon: Voxtype 1.3.2 exits 0 then, the start is ignored,
@@ -61,6 +65,23 @@ def current(value=None):
             return ""
     write_atomic(p, value)
     return value
+
+
+def write_overrides(path):
+    run = os.path.join(os.environ.get("XDG_RUNTIME_DIR", ""), "voxtype")
+    os.makedirs(run, exist_ok=True)
+    write_atomic(os.path.join(run, "output_mode_override"), "file:" + path + "\n")
+    write_atomic(os.path.join(run, "auto_submit_override"), "false")
+    write_atomic(os.path.join(run, "smart_auto_submit_override"), "false")
+
+
+def drop_overrides():
+    run = os.path.join(os.environ.get("XDG_RUNTIME_DIR", ""), "voxtype")
+    for name in ("output_mode_override", "auto_submit_override", "smart_auto_submit_override"):
+        try:
+            os.remove(os.path.join(run, name))
+        except FileNotFoundError:
+            pass
 
 
 def status_lines():
@@ -157,6 +178,7 @@ def main(argv):
     if argv[:1] == ["status"]:
         return status("--follow" in argv)
     if argv[:2] == ["record", "start"]:
+        time.sleep(int(setting("VOXSTUB_START_DELAY_MS", "0") or 0) / 1000)
         if setting("VOXSTUB_DOWN") == "1":
             return 1
         files = [a[len("--file="):] for a in argv if a.startswith("--file=")]
@@ -168,6 +190,8 @@ def main(argv):
             write_atomic(os.path.join(D, "output_mode_override"), "file:" + (files[0] if files else ""))
             return 0
         current(files[0] if files else "")
+        if setting("VOXSTUB_OVERRIDE") == "1":
+            write_overrides(files[0] if files else "")
         append_status("recording")
         return 0
     if argv == ["record", "stop"]:
@@ -175,6 +199,8 @@ def main(argv):
         if not path:
             return 1
         current("")
+        if setting("VOXSTUB_OVERRIDE") == "1":
+            drop_overrides()
         append_status("transcribing")
         finish_later(path, setting("VOXSTUB_RESULT", "ok"), int(setting("VOXSTUB_DELAY_MS", "100") or 0),
                      setting("VOXSTUB_TEXT", "hello"), setting("VOXSTUB_MESSAGE", ERROR_MESSAGE))
