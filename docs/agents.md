@@ -681,6 +681,16 @@ Voxtype's on-screen display; Voxtype's tray icon and its display for its own key
 (`voxtype config set osd.enabled false`, `tray.enabled false`). The shell never changes Voxtype's config and never runs
 `voxtype setup`. **Hold to talk** records while Super+Ctrl+D is held instead.
 
+A recording with no speech in it ends with "No speech heard" a few seconds after you stop it: Voxtype writes nothing
+for it and goes back to idle, which the shell reads the way `voxtype record stop --wait` does. When Voxtype gives a
+reason, the shell shows it after "Dictation failed" (for example "Microphone silent": a microphone that sent only
+silence for the first 5 seconds). Stopping Voxtype during a recording ends it at once with the hint to start it again.
+Voxtype keeps a recording's file output setting until a stop reads it, even across a restart of its daemon; when the
+shell drops a recording of its own (Esc, the sidebar closed, Voxtype stopped), it removes that setting while it still
+names the shell's file, so your next recording on Voxtype's own key is typed as usual. In the privacy popout,
+Voxtype's microphone stream is named by PipeWire's ALSA layer, with the Voxtype build for your CPU in brackets. Voxtype records
+through ALSA, so on PipeWire it needs `pipewire-alsa` installed.
+
 | Option (`ai.dictation`) | Default | |
 |---|---|---|
 | `enabled` | false | the button and the key; off, no Voxtype command runs |

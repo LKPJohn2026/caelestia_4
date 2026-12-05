@@ -35,6 +35,7 @@ ShellRoot {
     function taintLines(part) {
         return all().filter(m => m.role === "interface" && m.content.includes("content from outside") && m.content.includes(part)).length;
     }
+    function interfaceLines(part) { return all().filter(m => m.role === "interface" && m.content.includes(part)).length; }
     function permMsg() { return all().find(m => root.client().pendingPermission(m) !== null); }
     function sh(argv) { shellCmd.out = ""; shellCmd.ended = false; shellCmd.exec(argv); }
     // One count per pattern (fixed strings) of lines in the stub's log, one per line of shellCmd.out
@@ -252,6 +253,22 @@ ShellRoot {
         } },
         { name: "missing", wait: () => AcpClient.status === "error", run: () => {
             check(last().content.includes("INSTALL-TEXT"), "an agent that is not installed: the install text: " + last().content);
+            // A name no agent has (an old config): setAgent refuses it, so it is set as the config would have it
+            Config.options.ai.acp.agent = "Ghost";
+        } },
+        { name: "ghost", wait: () => AcpClient.agentName === "Ghost" && !AcpClient.procAlive, run: () => {
+            root.mark.ghost = interfaceLines("No agent is named Ghost");
+            // The sidebar opening and switching to the agent ask for a start in the same moment
+            check(AcpClient.ensureStarted() === false && AcpClient.ensureStarted() === false,
+                "a name no agent has: ensureStarted refuses");
+            check(interfaceLines("No agent is named Ghost") === root.mark.ghost + 1,
+                "two starts in one moment: the refusal is said once: " + (interfaceLines("No agent is named Ghost") - root.mark.ghost));
+            check(AcpClient.status === "error", "and the status is error");
+        } },
+        { name: "ghost retry", wait: () => Date.now() - root.since > 1700, run: () => {
+            AcpClient.ensureStarted();
+            check(interfaceLines("No agent is named Ghost") === root.mark.ghost + 2,
+                "a retry later than 1.5 s: said again: " + (interfaceLines("No agent is named Ghost") - root.mark.ghost));
             AcpClient.setAgent("Stub");
         } },
         { name: "back", wait: () => AcpClient.ready && !AcpClient.busy, run: () => {

@@ -3,7 +3,8 @@
 # (tools/tests/voxtype-stub) on PATH: off means no process at all; the probe (not installed, daemon down, too old, a
 # bad command); the daemon's state from `status --follow`, a recording we did not start, and the follow restarted when
 # it ends; the exact `record start` argv and the 0700 folder; the result by T.done (ok, empty, error, garbage, over
-# 4 KiB, none and the timeout); cancel; a stop long after the start; and a cancelled recording's late write never
+# 4 KiB); Voxtype's error message as failDetail, cleaned and cut, never logged; no speech as Voxtype 1.3.2 has it (no
+# T.done, the daemon idle again); a hung daemon and the timeout; the daemon stopped while recording; cancel; a stop long after the start; and a cancelled recording's late write never
 # taken as the next one's; a reload while recording; no start while Voxtype is busy for someone else (also when the
 # follow lags); a start before the probe has answered; the process queue when a job queues another (shell.qml). DictationHost.qml is Dictation.qml made a plain type
 # (only its pragma Singleton line and root type changed), so the test can destroy one as a shell reload does. Never
@@ -58,9 +59,16 @@ if ! grep -q 'LOOP DONE' <<<"$out"; then
     sed "s#$T#T#g" | tail -15
 fi
 # Voxtype's own message and the transcripts are never logged
-if grep -qF -e 'VOXSTUB-ERROR-MESSAGE' -e 'TRANSCRIPT-MARKER' -e 'LATE-ONE' -e 'HUGE-TRANSCRIPT' <<<"$out"; then
+if grep -qF -e 'VOXSTUB-ERROR-MESSAGE' -e 'said something private' -e 'DIRTY-DETAIL' -e 'TRANSCRIPT-MARKER' \
+  -e 'LATE-ONE' -e 'HUGE-TRANSCRIPT' <<<"$out"; then
   echo "FAIL: a transcript or Voxtype's message is in the shell's output"; fail=1
 else echo "ok: no transcript and no message of Voxtype's in the shell's output"; fi
+# Only the message's length is: the stub's ERROR_MESSAGE, and the long one (over 400 characters)
+msg=$(sed -n 's/^ERROR_MESSAGE = "\(.*\)"$/\1/p' tools/tests/voxtype-stub/voxtype)
+if [[ -n $msg ]] && grep -qF "Voxtype reported a failure (message: ${#msg} chars)" <<<"$out" &&
+  grep -qE 'Voxtype reported a failure \(message: [4-9][0-9]{2} chars\)' <<<"$out"; then
+  echo "ok: Voxtype's messages are logged by their length only"
+else echo "FAIL: no log line with the length of Voxtype's message"; fail=1; fi
 # No argument of an output mode that types or pastes, and no setup or config call, ever
 if grep -E '"--(type|paste|clipboard|output)|"setup"|"config"' "$T/vox/argv.log"; then
   echo "FAIL: the stub was called with an output mode, setup or config"; fail=1

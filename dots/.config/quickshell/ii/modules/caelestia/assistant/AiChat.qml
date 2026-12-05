@@ -163,7 +163,10 @@ Item {
             root.insertDictation(Dictation.takeTranscript());
         }
         function onFailed(key) {
-            root.say(root.dictationWords[key] ?? root.dictationWords["error"]);
+            const words = root.dictationWords[key] ?? root.dictationWords["error"];
+            // Voxtype's own reason, when it gave one (e.g. "Microphone silent"): already cleaned and short
+            const detail = Dictation.failDetail;
+            root.say(detail !== "" ? `${words}: ${detail}` : words);
         }
     }
 
@@ -181,14 +184,20 @@ Item {
             Dictation.cancel();
     }
 
-    // At the cursor, with a space before it when the text there does not end in one. The input keeps it, unsent
+    // At the cursor, with a space before it when the text there does not end in one, and one after it when it lands
+    // right before a word (not before a space or closing punctuation). The cursor ends after the dictated text, before
+    // that space. The input keeps it, unsent
     function insertDictation(text: string) {
         if (typeof text !== "string" || text.length === 0)
             return;
         const at = Math.max(0, Math.min(messageInputField.cursorPosition, messageInputField.text.length));
         const before = messageInputField.text.slice(0, at);
+        const after = messageInputField.text.slice(at);
         const glue = before.length > 0 && !/\s$/.test(before) ? " " : "";
-        messageInputField.insert(at, glue + text);
+        // A straight quote with a word right after it opens a quote (a space goes before it); otherwise it closes one
+        const closes = /^[\s.,;:!?)\]}”’»…]/.test(after) || /^['"]($|[\s'".,;:!?)\]}”’»…])/.test(after);
+        const tail = after.length > 0 && !/\s$/.test(text) && !closes ? " " : "";
+        messageInputField.insert(at, glue + text + tail);
         messageInputField.cursorPosition = at + glue.length + text.length;
         messageInputField.forceActiveFocus();
     }
@@ -1273,10 +1282,15 @@ Inline w/ backslash and round brackets \\(e^{i\\pi} + 1 = 0\\)
                                 micButton.label.rotation = 0;
                         }
                     }
+                    // Hovered from here: the button's own hover comes from its MouseArea, which is off while it is
+                    // disabled, and the hint saying why matters most then
+                    HoverHandler {
+                        id: micHover
+                    }
                     StyledToolTip {
                         text: micButton.hint
                         extraVisibleCondition: false
-                        alternativeVisibleCondition: micButton.hovered
+                        alternativeVisibleCondition: micHover.hovered
                     }
                 }
                 IconButton { // Send button (caelestia4: Caelestia filled round button)

@@ -11,7 +11,12 @@ import QtQuick
  * the user installs and runs. Off by default (ai.dictation.enabled): when off, no process runs at all.
  * - Text comes only through Voxtype's file contract (docs/INTEGRATIONS.md there): a recording is started with
  *   --file=T, and once Voxtype has written T it writes T.done, a small JSON record, exactly once. Nothing is typed or
- *   pasted into any window, and Voxtype's config is never read or changed (that file belongs to the user).
+ *   pasted into any window, and Voxtype's config is never read or changed (that file belongs to the user). The one
+ *   thing of Voxtype's ever removed is the --file override of a recording we dropped, while it still names our file
+ *   (cancel()): Voxtype keeps it across a daemon restart, and the user's own next recording would go to that file.
+ *   A recording with no speech in it gets no T.done at all (Voxtype 1.3.2: its voice detection drops it, and its own
+ *   `record stop --wait` reports "empty" because the daemon went back to idle without a transcript). The same is
+ *   read here: the daemon idle again after it was busy with our recording, and still no T.done 2 s later, is no speech.
  * - The transcript goes out by the transcript() signal only; the sidebar puts it in the input, unsent. It is also kept
  *   until a sidebar takes it (takeTranscript()): a drawer closed while recording (ai.dictation.cancelOnClose off) has
  *   no sidebar listening when the result comes, and the next one made takes it.
@@ -21,7 +26,8 @@ import QtQuick
  *   recording that Voxtype still writes later can never be taken as a newer one's result.
  * - The daemon's state comes from `status --format json --follow` (documented), also for recordings we did not
  *   start (the user's own Voxtype key), so the bar shows the microphone truthfully.
- * - Logs: phase changes, exit codes and sizes. Never the transcript or Voxtype's messages.
+ * - Logs: phase changes, exit codes and sizes. Never the transcript or Voxtype's messages (a failure's message goes
+ *   to the sidebar only, cleaned and cut short, as the detail of failed()).
  */
 Singleton {
     id: root
@@ -49,8 +55,10 @@ Singleton {
 
     signal transcript(string text)
     // no-speech, error, timeout, busy (Voxtype records for someone else); or the why key when a start found Voxtype
-    // unavailable
+    // unavailable. failDetail is read in the handler: Voxtype's own words for an "error" it reported (e.g. "Microphone
+    // silent"), cleaned and at most 120 characters; "" for any other failure
     signal failed(string key)
+    property string failDetail: ""
     // The last transcript no sidebar took yet (takeTranscript), "" when none
     property string pendingTranscript: ""
 
@@ -201,6 +209,38 @@ Singleton {
         else if (root.daemonState !== "unknown") root.daemonUp = true;
         if (root.daemonState !== "unknown") root.daemonKnown = true;
         root.backoff = 0;
+        if (!root.ours) return;
+        // Our recording: busy, then idle again with no T.done is no speech (idleGrace); the daemon gone is the end
+        if (["recording", "streaming", "transcribing"].includes(root.daemonState)) {
+            root.sawBusy = true;
+            idleGrace.stop();
+        } else if (root.daemonState === "idle" && root.sawBusy) {
+            idleGrace.restart();
+        } else if (root.daemonState === "stopped") {
+            // Asked once more before the recording is dropped: one line of the follow is not taken as the daemon gone
+            const g = root.gen;
+            root.run([root.recCmd, "status", "--format", "json"], true, (code, out) => {
+                if (g !== root.gen || !root.ours) return;
+                const cls = root.statusClass(out);
+                if (code === 0 && cls !== "stopped") return;
+                console.log("[Dictation] Voxtype stopped during the recording");
+                root.cancel();
+                root.fail("daemon-down");
+            });
+        }
+    }
+
+    // The daemon was busy with our recording since it began (set from the state it had then, then by the follow)
+    property bool sawBusy: false
+    // Long enough for a T.done written as the daemon turns idle to be read (the watch reloads it every 250 ms)
+    Timer {
+        id: idleGrace
+        interval: 2000
+        onTriggered: {
+            if (!root.ours || root.daemonState !== "idle") return;
+            console.log("[Dictation] Voxtype went idle with no completion record");
+            root.finish("no-speech", "", "");
+        }
     }
 
     // ---- start, stop, cancel
@@ -226,7 +266,7 @@ Singleton {
             if (ok) root.begin(g);
             else {
                 root.setPhase("idle");
-                root.failed(root.why);
+                root.fail(root.why);
             }
         });
         return true;
@@ -249,7 +289,7 @@ Singleton {
             if (code === 0 && cls === "idle") return then();
             console.log(`[Dictation] not started: Voxtype is ${cls} (exit code ${code})`);
             root.setPhase("idle");
-            root.failed(cls === "stopped" || code !== 0 ? "daemon-down" : "busy");
+            root.fail(cls === "stopped" || code !== 0 ? "daemon-down" : "busy");
         });
         root.chain(g, prep, () => idleCheck(() => {
             root.startSentGen = g;
@@ -266,6 +306,9 @@ Singleton {
                 }
                 root.path = file;
                 root.startedAt = t0;
+                // The follow may have told "recording" before this point: what it says now counts as the start
+                root.sawBusy = ["recording", "streaming", "transcribing"].includes(root.daemonState);
+                idleGrace.stop();
                 root.ours = true;
                 root.watchDone(g, file);
                 root.setPhase("recording");
@@ -291,7 +334,7 @@ Singleton {
     function startFailed(what: string, code: int) {
         console.log(`[Dictation] ${what} failed (exit code ${code})`);
         root.setPhase("idle");
-        root.failed("error");
+        root.fail("error");
     }
 
     function stop() {
@@ -303,7 +346,7 @@ Singleton {
         // Open for longer than the result may take: something is wrong, so it is dropped, not read
         if (Date.now() - root.startedAt > root.timeoutSec * 1000) {
             root.cancel();
-            root.failed("timeout");
+            root.fail("timeout");
             return;
         }
         // No --wait: the .done watch is the one reader of T.done (--wait would consume it)
@@ -320,9 +363,21 @@ Singleton {
         const sent = root.ours || root.startSentGen === root.gen;
         root.gen += 1;
         resultTimeout.stop();
+        idleGrace.stop();
         root.dropDoneView();
         if (sent) root.run([root.recCmd, "record", "cancel"], false, code => root.logExit("record cancel", code));
-        if (root.path !== "") root.run(["rm", "-f", "--", root.path, root.path + ".done"], false, () => {});
+        if (root.path !== "") {
+            root.run(["rm", "-f", "--", root.path, root.path + ".done"], false, () => {});
+            // Voxtype 1.3.2 keeps a recording's --file override in its runtime folder until a stop reads it: across a
+            // restart of its daemon, and through a `record cancel` sent while it is idle. Left there, the user's next
+            // recording with Voxtype's own key would be written to our (removed) file instead of typed. Removed only
+            // while it still names our file, with the two auto-submit overrides our start wrote beside it
+            root.run(["sh", "-c", 'd="$XDG_RUNTIME_DIR/voxtype"; [ -n "$XDG_RUNTIME_DIR" ] || exit 0; '
+                + '[ -f "$d/output_mode_override" ] && [ -r "$d/output_mode_override" ] || exit 0; '
+                + '[ "$(head -c 4096 -- "$d/output_mode_override")" = "file:$1" ] || exit 0; '
+                + 'rm -f -- "$d/output_mode_override" "$d/auto_submit_override" "$d/smart_auto_submit_override"',
+                "sh", root.path], false, () => {});
+        }
         root.path = "";
         root.ours = false;
         root.stopAfterStart = false;
@@ -335,7 +390,7 @@ Singleton {
             if (!root.ours) return;
             console.log("[Dictation] no result in time");
             root.cancel();
-            root.failed("timeout");
+            root.fail("timeout");
         }
     }
 
@@ -375,27 +430,35 @@ Singleton {
         if (text.length <= 4096) {
             try { rec = JSON.parse(text); } catch (e) { rec = null; }
         }
-        const file = root.path;
         let result = "error";
         let out = "";
+        let detail = "";
         if (rec === null || typeof rec !== "object" || Array.isArray(rec)) {
             console.log(`[Dictation] the completion record could not be read (${text.length} bytes)`);
         } else if (rec.status === "ok") {
-            const f = root.readComponent.createObject(root, { "path": file });
+            const f = root.readComponent.createObject(root, { "path": root.path });
             out = root.clean(f.text());
             f.destroy();
             result = out === "" ? "no-speech" : "ok";
         } else if (rec.status === "empty") {
             result = "no-speech";
         } else {
-            const msg = typeof rec.message === "string" ? rec.message.length : 0;
-            console.log(`[Dictation] Voxtype reported a failure (message: ${msg} chars)`);
+            const msg = typeof rec.message === "string" ? rec.message : "";
+            console.log(`[Dictation] Voxtype reported a failure (message: ${msg.length} chars)`);
+            detail = root.clean(msg.slice(0, 4096)).replace(/\s+/g, " ").slice(0, 120).trim();
         }
+        root.finish(result, out, detail);
+    }
+
+    // The end of our recording, read or inferred: its files removed, idle, then the transcript or the failure
+    function finish(result: string, out: string, detail: string) {
+        const file = root.path;
         console.log(`[Dictation] result ${result} (${out.length} chars)`);
         root.gen += 1;
         resultTimeout.stop();
+        idleGrace.stop();
         root.dropDoneView();
-        root.run(["rm", "-f", "--", file, file + ".done"], false, () => {});
+        if (file !== "") root.run(["rm", "-f", "--", file, file + ".done"], false, () => {});
         root.path = "";
         root.ours = false;
         root.setPhase("idle");
@@ -403,8 +466,14 @@ Singleton {
             root.pendingTranscript = out;
             root.transcript(out);
         } else {
-            root.failed(result);
+            root.fail(result, detail);
         }
+    }
+
+    // failed(key), with failDetail set for its handlers ("" unless Voxtype said why)
+    function fail(key: string, detail) {
+        root.failDetail = typeof detail === "string" ? detail : "";
+        root.failed(key);
     }
 
     // The kept transcript, once: the sidebar that puts it in its input takes it (also one made after it came)

@@ -8,10 +8,14 @@ can change it while the shell runs), else from the environment:
                       --follow too, which then goes on and prints the last line again once it is cleared);
                       `record start` fails
   VOXSTUB_ONESHOT     the class `status` without --follow prints instead (a follow that lags behind the daemon)
-  VOXSTUB_RESULT      what `record stop` leaves: ok (T, then T.done), empty, error (T.done only), none (nothing),
-                      garbage (a T.done that is not JSON), huge (a valid T.done over 4 KiB, and T)
+  VOXSTUB_RESULT      what `record stop` leaves: ok (T, then T.done), empty, error (T.done only, with a message),
+                      garbage (a T.done that is not JSON), huge (a valid T.done over 4 KiB, and T); each then sets the
+                      daemon idle. none: no T and no T.done, and the daemon idle again, as the real Voxtype 1.3.2 does
+                      with a recording that has no speech in it (its own `record stop --wait --json` then says
+                      "empty"). hang: nothing written and the daemon stays "transcribing" (a daemon that hangs)
   VOXSTUB_DELAY_MS    how long after `record stop` that is written (by a detached child, so it can land late)
   VOXSTUB_TEXT        the transcript `ok` writes (read as is, control characters included)
+  VOXSTUB_MESSAGE     the message `error` writes (read as is), else ERROR_MESSAGE
 Files: argv.log (one JSON list of the arguments per call), status (the `{"class": ...}` lines `status` prints; `status
 --follow` prints the last one, then each new one), current (the --file of the open recording), follow.pid,
 output_mode_override (written by a `record start` to a busy daemon: Voxtype 1.3.2 exits 0 then, the start is ignored,
@@ -32,7 +36,7 @@ def setting(name, default=""):
             value = f.read()
     except FileNotFoundError:
         value = os.environ.get(name, default)
-    return value if name == "VOXSTUB_TEXT" else value.strip()
+    return value if name in ("VOXSTUB_TEXT", "VOXSTUB_MESSAGE") else value.strip()
 
 
 def write_atomic(path, text):
@@ -102,7 +106,7 @@ def status(follow):
         seen = max(seen, len(lines))
 
 
-def finish_later(path, result, delay_ms, text):
+def finish_later(path, result, delay_ms, text, message):
     """Writes the result from a detached child after the delay, as the daemon would"""
     if os.fork() != 0:
         return
@@ -118,12 +122,14 @@ def finish_later(path, result, delay_ms, text):
     elif result == "empty":
         write_atomic(done, json.dumps({"status": "empty", "chars": 0}))
     elif result == "error":
-        write_atomic(done, json.dumps({"status": "error", "chars": 0, "message": ERROR_MESSAGE}))
+        write_atomic(done, json.dumps({"status": "error", "chars": 0, "message": message}))
     elif result == "garbage":
         write_atomic(done, '{"status": "ok", "chars"')
     elif result == "huge":
         write_atomic(path, "HUGE-TRANSCRIPT")
         write_atomic(done, json.dumps({"status": "ok", "chars": 15, "pad": "x" * 5000}))
+    elif result == "hang":
+        os._exit(0)
     append_status("idle")
     os._exit(0)
 
@@ -171,7 +177,7 @@ def main(argv):
         current("")
         append_status("transcribing")
         finish_later(path, setting("VOXSTUB_RESULT", "ok"), int(setting("VOXSTUB_DELAY_MS", "100") or 0),
-                     setting("VOXSTUB_TEXT", "hello"))
+                     setting("VOXSTUB_TEXT", "hello"), setting("VOXSTUB_MESSAGE", ERROR_MESSAGE))
         return 0
     if argv == ["record", "cancel"]:
         current("")

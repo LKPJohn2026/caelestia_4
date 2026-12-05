@@ -281,6 +281,53 @@ ShellRoot {
             Config.options.ai.dictation.enabled = true;
         } },
 
+        // Where a transcript lands (AiChat.insertDictation on the real input): a space before it after a word, one
+        // after it before a word, none before a space or closing punctuation; the cursor right after the text
+        { name: "insert", run: () => {
+            const cases = [
+                // [what, text, cursor, dictated, wanted text, wanted cursor]
+                ["before a word", "BEGIN END", 6, "Hello there.", "BEGIN Hello there. END", "BEGIN Hello there.".length],
+                ["before a comma", "Hi, friend", 2, "there", "Hi there, friend", "Hi there".length],
+                ["before a closing bracket", "(a)", 2, "b", "(a b)", "(a b".length],
+                ["before a closing quote", "say \"hi\"", 7, "there", "say \"hi there\"", "say \"hi there".length],
+                ["before a space", "hello world", 5, "big", "hello big world", "hello big".length],
+                ["at the end", "Hello", 5, "world", "Hello world", "Hello world".length],
+                ["after a space at the end", "Hello ", 6, "world", "Hello world", "Hello world".length],
+                ["a text ending in a space", "BEGIN END", 6, "word ", "BEGIN word END", "BEGIN word ".length],
+                ["an empty input", "", 0, "Hello", "Hello", "Hello".length],
+                ["in the middle of a word", "abcd", 2, "X", "ab X cd", "ab X".length],
+                ["at the start", "world", 0, "Hello", "Hello world", "Hello".length],
+                ["before an opening quote", "say\"hello\"", 3, "it", "say it \"hello\"", "say it".length],
+                ["before an opening single quote", "a'b'", 1, "x", "a x 'b'", "a x".length],
+                ["before a curly closing quote", "\u201Chi\u201D", 3, "there", "\u201Chi there\u201D", 9],
+                ["before a closing guillemet", "\u00ABhi\u00BB", 3, "there", "\u00ABhi there\u00BB", 9],
+                ["before an opening quote of a non-Latin word", "a\"\u00E9t\u00E9\"", 1, "x", "a x \"\u00E9t\u00E9\"", "a x".length],
+            ];
+            for (const c of cases) {
+                root.input.text = c[1];
+                root.input.cursorPosition = c[2];
+                root.chat.insertDictation(c[3]);
+                check(root.input.text === c[4] && root.input.cursorPosition === c[5], "dictation " + c[0] + ": "
+                    + JSON.stringify(root.input.text) + " cursor " + root.input.cursorPosition);
+            }
+            root.input.text = "keep";
+            root.chat.insertDictation("");
+            check(root.input.text === "keep", "dictation: an empty transcript changes nothing");
+            root.input.text = "";
+            // The mic's hint shows on its own HoverHandler: the button's hover is off while it is disabled. No pointer
+            // here, so its hover is not driven: the handler is there, and the button's own hover does not show the hint
+            const mic = root.mic();
+            const handlers = [];
+            for (let i = 0; i < mic.resources.length; i++)
+                if (String(mic.resources[i]).startsWith("QQuickHoverHandler")) handlers.push(mic.resources[i]);
+            const tip = items(mic).find(i => i.alternativeVisibleCondition !== undefined);
+            check(handlers.length === 1 && tip !== undefined, "the mic button has a HoverHandler and a tooltip");
+            mic.hovered = true;
+            check(tip.alternativeVisibleCondition === false && handlers[0].hovered === false,
+                "the button's own hover does not show the hint");
+            mic.hovered = false;
+        } },
+
         // The mic button: the transcript at the cursor, never sent
         { name: "mic", wait: () => Dictation.available, run: () => {
             check(root.shown(root.mic()) && !root.mic().disabled && root.mic().icon === "mic",

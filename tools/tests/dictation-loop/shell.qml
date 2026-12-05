@@ -16,8 +16,10 @@ ShellRoot {
     property var mark: ({})
     property var transcripts: []
     property var failures: []
+    property var details: [] // Dictation.failDetail as each failed() came
     property var host: null
     readonly property string vox: Quickshell.env("VOXSTUB_DIR")
+    readonly property string voxRun: Quickshell.env("XDG_RUNTIME_DIR") + "/voxtype" // Voxtype's runtime folder
     readonly property string runDir: Quickshell.env("XDG_RUNTIME_DIR")
     readonly property string dictDir: root.runDir + "/caelestia4-temp/dictation"
     readonly property var opts: Config.options.ai.dictation
@@ -25,6 +27,13 @@ ShellRoot {
     // Control characters (bell, escape, a bidi override), spaces around, a second line
     readonly property string dirty: "  TRANSCRIPT-MARKER hel\u0007lo\u001b wor\u202eld\nline two\t \n"
     readonly property string clean: "TRANSCRIPT-MARKER hello world\nline two"
+    // The stub's ERROR_MESSAGE (run.sh checks it never reaches the output)
+    readonly property string voxMessage: "VOXSTUB-ERROR-MESSAGE: the microphone said something private"
+    // A message with control characters, a bidi override, runs of spaces, a second line, and far over 120 characters
+    readonly property string dirtyMessage: "  VOXSTUB-ERROR-MESSAGE DIRTY-DETAIL mic\u0007 \u001b[31mred\u202e\n\tnext   line  "
+        + "y".repeat(400) + "\n"
+    readonly property string dirtyDetail: ("VOXSTUB-ERROR-MESSAGE DIRTY-DETAIL mic [31mred next line " + "y".repeat(400))
+        .slice(0, 120)
 
     function check(ok, what) {
         console.log((ok ? "PASS " : "FAIL ") + what);
@@ -49,6 +58,7 @@ ShellRoot {
     }
     function same(a, b) { return JSON.stringify(a) === JSON.stringify(b); }
     function lastFail() { return root.failures[root.failures.length - 1]; }
+    function lastDetail() { return root.details[root.details.length - 1]; }
     function lastText() { return root.transcripts[root.transcripts.length - 1]; }
     function startRecording() {
         root.mark.t = root.transcripts.length;
@@ -64,18 +74,23 @@ ShellRoot {
     Connections {
         target: Dictation
         function onTranscript(text) { root.transcripts = [...root.transcripts, text]; }
-        function onFailed(key) { root.failures = [...root.failures, key]; }
+        function onFailed(key) {
+            root.details = [...root.details, Dictation.failDetail];
+            root.failures = [...root.failures, key];
+        }
         function onAvailableChanged() { if (Dictation.available) root.mark.availableAt = Date.now(); }
     }
     function overrideCheck() {
         sh(["sh", "-c", 'test -e "$1/output_mode_override" && echo written || echo none', "sh", root.vox]);
     }
 
-    // A round with one result: start, recording, stop, then the expected failure key
-    function resultRound(result, key) {
+    // A round with one result: start, recording, stop, then the expected failure key. detail: the failDetail it must
+    // come with ("" when Voxtype gave no message), or a function that checks it; extra: more stub settings
+    function resultRound(result, key, detail, extra) {
+        const tag = extra ? result + " (" + Object.keys(extra).join(", ") + ")" : result;
         return [
-            { name: result + " set", wait: () => Dictation.phase === "idle",
-                run: () => set({ "VOXSTUB_RESULT": result, "VOXSTUB_DELAY_MS": "150" }) },
+            { name: tag + " set", wait: () => Dictation.phase === "idle",
+                run: () => set(Object.assign({ "VOXSTUB_RESULT": result, "VOXSTUB_DELAY_MS": "150" }, extra ?? {})) },
             { name: result + " start", wait: () => shellCmd.ended, run: () => {
                 root.mark.n = root.failures.length;
                 root.mark.t = root.transcripts.length;
@@ -86,6 +101,25 @@ ShellRoot {
                 check(lastFail() === key, result + ": failed(" + key + "): " + lastFail());
                 check(root.transcripts.length === root.mark.t, result + ": no transcript");
                 check(Dictation.phase === "idle" && !Dictation.ours, result + ": back to idle");
+                if (typeof detail === "function") detail(lastDetail());
+                else check(lastDetail() === detail, tag + ": failDetail "
+                    + (detail === "" ? "empty: " + lastDetail().length + " chars" : "is Voxtype's message"));
+            } },
+        ];
+    }
+    // A round that gives a transcript (after a failure: the service is not stuck)
+    function okRound(tag) {
+        return [
+            { name: tag + " ok set", wait: () => Dictation.phase === "idle", run: () => {
+                set({ "VOXSTUB_RESULT": "ok", "VOXSTUB_TEXT": "TRANSCRIPT-MARKER", "VOXSTUB_DELAY_MS": "150" });
+            } },
+            { name: tag + " ok start", wait: () => shellCmd.ended && Dictation.available, run: () => startRecording() },
+            { name: tag + " ok stop", wait: () => Dictation.phase === "recording", run: () => Dictation.stop() },
+            { name: tag + " ok result", wait: () => root.transcripts.length > root.mark.t
+                || root.failures.length > root.mark.n, run: () => {
+                check(root.transcripts.length === root.mark.t + 1 && lastText() === "TRANSCRIPT-MARKER"
+                    && root.failures.length === root.mark.n, tag + ": the next recording gives its transcript");
+                check(Dictation.phase === "idle" && !Dictation.ours, tag + ": then idle");
             } },
         ];
     }
@@ -284,35 +318,111 @@ ShellRoot {
             check(t.length === 100 && t.startsWith("abc"), "the transcript is cut at maxChars: " + t.length);
             root.opts.maxChars = 4000;
         } },
-    ].concat(resultRound("empty", "no-speech"))
-     .concat(resultRound("error", "error"))
-     .concat(resultRound("garbage", "error"))
-     .concat(resultRound("huge", "error"))
+    ].concat(resultRound("empty", "no-speech", ""))
+     .concat(resultRound("error", "error", root.voxMessage))
+     // A transcript after a failure, then a failure with no message of Voxtype's: its failDetail is empty again
+     .concat(okRound("after error"))
+     .concat(resultRound("garbage", "error", ""))
+     .concat(resultRound("huge", "error", ""))
+     // Voxtype's message with control characters and far too long: cleaned, one line, at most 120 characters
+     .concat(resultRound("error", "error", d => {
+        check(d.length > 0 && d.length <= 120, "dirty message: failDetail at most 120 characters: " + d.length);
+        check(!/[\u0000-\u001F\u007F-\u009F\u200E\u200F\u202A-\u202E\u2066-\u2069]/.test(d),
+            "dirty message: failDetail has no control characters, no newline, no bidi override");
+        check(!/\s\s/.test(d) && d === d.trim(), "dirty message: whitespace collapsed and trimmed");
+        check(d === root.dirtyDetail, "dirty message: failDetail is the cleaned message, cut at 120");
+     }, { "VOXSTUB_MESSAGE": root.dirtyMessage }))
      .concat([
-        // ---- no result: the timeout cancels
+        // ---- no speech, as the real Voxtype 1.3.2 has it: no T.done at all, the daemon idle again. Read as
+        // no-speech after the 2 s grace, long before timeoutSec
         { name: "none", wait: () => Dictation.phase === "idle", run: () => {
-            set({ "VOXSTUB_RESULT": "none" });
-            root.opts.timeoutSec = 2;
+            set({ "VOXSTUB_RESULT": "none", "VOXSTUB_MESSAGE": null, "VOXSTUB_DELAY_MS": "150" });
         } },
-        { name: "none start", wait: () => shellCmd.ended, run: () => startRecording() },
+        { name: "none start", wait: () => shellCmd.ended, run: () => {
+            check(Dictation.timeoutSec === 120, "no speech: timeoutSec is 120 s");
+            startRecording();
+        } },
         { name: "none stop", wait: () => Dictation.phase === "recording", run: () => {
             Dictation.stop();
             root.mark.at = Date.now();
         } },
         { name: "none result", wait: () => root.failures.length > root.mark.n, run: () => {
             const ms = Date.now() - root.mark.at;
-            check(lastFail() === "timeout" && ms > 1800, "no result: timeout after timeoutSec: " + ms + " ms");
-            check(Dictation.phase === "idle" && !Dictation.ours, "timeout: idle");
+            check(lastFail() === "no-speech", "no speech (daemon idle, no T.done): failed(no-speech): " + lastFail());
+            check(ms >= 1500 && ms < 4000, "no speech: after the idle grace, well before timeoutSec: " + ms + " ms");
+            check(Dictation.phase === "idle" && !Dictation.ours, "no speech: idle, not ours");
+            check(root.transcripts.length === root.mark.t, "no speech: no transcript");
+            check(lastDetail() === "", "no speech: failDetail empty");
         } },
-        { name: "none log", wait: () => Date.now() - root.since > 400, run: () => readCalls() },
-        { name: "none cancel", wait: () => shellCmd.ended, run: () => {
+        { name: "none files", wait: () => Date.now() - root.since > 300, run: () => sh(["ls", "-A", root.dictDir]) },
+        { name: "none files 2", wait: () => shellCmd.ended, run: () => {
+            check(shellCmd.out.trim() === "", "no speech: no file left in the dictation folder");
+        } },
+     ])
+     .concat(okRound("after no speech"))
+     .concat([
+        // ---- a hung daemon: nothing written, still transcribing. The timeout cancels
+        { name: "hang", wait: () => Dictation.phase === "idle", run: () => {
+            set({ "VOXSTUB_RESULT": "hang" });
+            root.opts.timeoutSec = 2;
+        } },
+        { name: "hang start", wait: () => shellCmd.ended, run: () => startRecording() },
+        { name: "hang stop", wait: () => Dictation.phase === "recording", run: () => {
+            Dictation.stop();
+            root.mark.at = Date.now();
+        } },
+        { name: "hang result", wait: () => root.failures.length > root.mark.n, run: () => {
+            const ms = Date.now() - root.mark.at;
+            check(lastFail() === "timeout" && ms > 1800, "hung daemon: timeout after timeoutSec: " + ms + " ms");
+            check(Dictation.phase === "idle" && !Dictation.ours, "timeout: idle");
+            check(lastDetail() === "", "timeout: failDetail empty");
+        } },
+        { name: "hang log", wait: () => Date.now() - root.since > 400, run: () => readCalls() },
+        { name: "hang cancel", wait: () => shellCmd.ended, run: () => {
             check(same(calls().pop(), ["record", "cancel"]), "timeout: record cancel sent");
             root.opts.timeoutSec = 120;
             set({ "VOXSTUB_RESULT": "ok", "VOXSTUB_TEXT": "TRANSCRIPT-MARKER", "VOXSTUB_DELAY_MS": "150" });
         } },
+        // ---- the daemon stops while our recording is open: daemon-down at once, not a wait for the timeout
+        { name: "down rec", wait: () => shellCmd.ended && Dictation.available && Dictation.daemonState === "idle",
+            run: () => startRecording() },
+        { name: "down rec 2", wait: () => Dictation.phase === "recording", run: () => {
+            sh(["sh", "-c", 'mkdir -p "$1" && printf "file:/elsewhere/notes.txt\\n" > "$1/output_mode_override"', "sh", root.voxRun]);
+        } },
+        { name: "down rec 3", wait: () => shellCmd.ended, run: () => {
+            root.mark.at = Date.now();
+            set({ "VOXSTUB_DOWN": "1" });
+        } },
+        { name: "down rec result", wait: () => root.failures.length > root.mark.n, run: () => {
+            const ms = Date.now() - root.mark.at;
+            check(lastFail() === "daemon-down", "daemon stopped while recording: failed(daemon-down): " + lastFail());
+            check(ms < 1500, "daemon stopped: failed at once, not after a timeout: " + ms + " ms");
+            check(Dictation.phase === "idle" && !Dictation.ours, "daemon stopped: idle, not ours");
+            check(!Dictation.available && Dictation.why === "daemon-down", "daemon stopped: not available");
+            check(root.transcripts.length === root.mark.t && lastDetail() === "",
+                "daemon stopped: no transcript, failDetail empty");
+        } },
+        { name: "down rec log", wait: () => Date.now() - root.since > 400, run: () => readCalls() },
+        { name: "down rec calls", wait: () => shellCmd.ended, run: () => {
+            check(same(calls().pop(), ["record", "cancel"]), "daemon stopped: record cancel sent");
+            set({ "VOXSTUB_DOWN": null });
+        } },
+        { name: "down rec other override", wait: () => shellCmd.ended, run: () => {
+            sh(["sh", "-c", 'cat "$1/output_mode_override"; rm -f "$1/output_mode_override"', "sh", root.voxRun]);
+        } },
+        { name: "down rec other override left", wait: () => shellCmd.ended, run: () => {
+            check(shellCmd.out.trim() === "file:/elsewhere/notes.txt", "an override naming another file is left alone");
+        } },
+        { name: "down rec back", wait: () => Dictation.available && Dictation.daemonState === "idle",
+            run: () => check(Dictation.phase === "idle", "daemon back: available again") },
         // ---- cancel while recording
         { name: "cancel start", wait: () => shellCmd.ended, run: () => startRecording() },
-        { name: "cancel", wait: () => Dictation.phase === "recording", run: () => {
+        // Voxtype keeps a --file override in its runtime folder through a restart of its daemon: ours goes with cancel
+        { name: "cancel override", wait: () => Dictation.phase === "recording", run: () => {
+            sh(["sh", "-c", 'mkdir -p "$1" && printf "file:%s\\n" "$2" > "$1/output_mode_override" && printf false > "$1/auto_submit_override" && printf false > "$1/smart_auto_submit_override"',
+                "sh", root.voxRun, Dictation.path]);
+        } },
+        { name: "cancel", wait: () => shellCmd.ended, run: () => {
             Dictation.cancel();
             check(Dictation.phase === "idle" && !Dictation.ours, "cancel(): idle at once");
         } },
@@ -320,6 +430,11 @@ ShellRoot {
         { name: "cancel calls", wait: () => shellCmd.ended, run: () => {
             check(same(calls().pop(), ["record", "cancel"]), "cancel(): record cancel sent");
             check(root.transcripts.length === root.mark.t, "cancel(): no transcript");
+            sh(["sh", "-c", 'ls -A "$1"', "sh", root.voxRun]);
+        } },
+        { name: "cancel override gone", wait: () => shellCmd.ended, run: () => {
+            check(shellCmd.out.trim() === "", "cancel(): Voxtype's override naming our file removed, with the two auto-submit ones: ["
+                + shellCmd.out.trim() + "]");
             set({ "VOXSTUB_TEXT": "LATE-ONE", "VOXSTUB_DELAY_MS": "1500" });
         } },
         // ---- cancel while starting, before `record start` went out: no `record cancel` (it would drop a recording

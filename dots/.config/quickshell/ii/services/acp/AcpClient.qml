@@ -156,6 +156,9 @@ Singleton {
     property bool stopping: false // we stopped the agent: its exit says nothing
     property bool restartAfterExit: false
     property bool procAlive: false
+    // ensureStarted()'s last refusal (why and agent) and when, so two asks in one moment say it once
+    property string lastStartFail: ""
+    property real lastStartFailAt: 0
     property int agentPid: 0
     property real startedAt: 0
     property bool loggedBad: false
@@ -282,14 +285,23 @@ Singleton {
         }
         const found = Present.agentConfig(Config.options?.ai?.acp?.agents, root.agentName, Config.options?.policies?.ai ?? 1, root.home);
         if (!found.ok) {
-            if (found.why === "local-only")
-                root.addMessage(Translation.tr("Local models only: this agent is not marked local"), root.interfaceRole);
-            else if (found.why === "policy-off")
-                root.addMessage(Translation.tr("AI is turned off in Nexus (Panels > Assistant)"), root.interfaceRole);
-            else if (found.why === "missing")
-                root.addMessage(Translation.tr("No agent is named %1. Pick one with /agent").arg(Present.label(root.agentName)), root.interfaceRole);
-            else
-                root.addMessage(Translation.tr("The agent %1 has no command. Set it in Nexus (Panels > Assistant > Advanced)").arg(Present.label(root.agentName)), root.interfaceRole);
+            // Opening the sidebar and switching it to the agent can both ask for a start in the same moment
+            // (Super+Ctrl+A on a closed sidebar): the same refusal is said once
+            const failKey = `${found.why}\n${root.agentName}`;
+            const repeated = failKey === root.lastStartFail && Date.now() - root.lastStartFailAt < 1500;
+            if (!repeated) {
+                // The window starts when the line is said (asks in a row do not keep it open)
+                root.lastStartFail = failKey;
+                root.lastStartFailAt = Date.now();
+                if (found.why === "local-only")
+                    root.addMessage(Translation.tr("Local models only: this agent is not marked local"), root.interfaceRole);
+                else if (found.why === "policy-off")
+                    root.addMessage(Translation.tr("AI is turned off in Nexus (Panels > Assistant)"), root.interfaceRole);
+                else if (found.why === "missing")
+                    root.addMessage(Translation.tr("No agent is named %1. Pick one with /agent").arg(Present.label(root.agentName)), root.interfaceRole);
+                else
+                    root.addMessage(Translation.tr("The agent %1 has no command. Set it in Nexus (Panels > Assistant > Advanced)").arg(Present.label(root.agentName)), root.interfaceRole);
+            }
             root.status = "error";
             return false;
         }
@@ -1172,6 +1184,7 @@ Singleton {
     }
 
     function clearTranscript() {
+        root.lastStartFail = ""; // a refusal cleared away is said again at the next ask
         root.flushIds();
         for (const id of root.messageIDs) root.messageByID[id]?.destroy();
         root.messageIDs = [];
