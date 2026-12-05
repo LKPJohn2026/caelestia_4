@@ -6,6 +6,9 @@ import Quickshell
 Singleton {
     property bool ready: true
     property QtObject options: QtObject {
+        property QtObject policies: QtObject {
+            property int ai: 1
+        }
         property QtObject ai: QtObject {
             property QtObject handoff: QtObject {
                 property bool crashes: false

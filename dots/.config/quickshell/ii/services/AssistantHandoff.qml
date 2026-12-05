@@ -2,6 +2,7 @@ pragma Singleton
 
 import QtQuick
 import Quickshell
+import qs.modules.common
 
 /**
  * caelestia4: a hand-off to the assistant: text from outside (a notification, a crash log, the clipboard), made by
@@ -11,6 +12,7 @@ import Quickshell
  * the session or turn of the send that follows with the reason. openRequested() asks for the sidebar to open
  * (KeybindBridge.qml opens it).
  * Only three places stage: the notification's "Ask the agent" button, CrashWatch and /clipboard.
+ * While policies.ai is 0 (no AI, so no assistant to take it) nothing is staged, and one waiting is dropped.
  */
 Singleton {
     id: root
@@ -19,12 +21,20 @@ Singleton {
     readonly property var reasons: ["notification", "crash-log", "clipboard"]
     // { reason, text, warnKey, at } or null
     property var staged: null
+    readonly property bool aiAllowed: (Config.options?.policies?.ai ?? 1) !== 0
+
+    onAiAllowedChanged: {
+        if (!root.aiAllowed)
+            root.staged = null;
+    }
 
     signal openRequested
 
-    // false (nothing kept, nothing opened) for a reason not in reasons or a text that is not a non-empty string.
-    // warnKey: the English line of handoff.js's warning ("" for none), shown translated by the sidebar
+    // false (nothing kept, nothing opened) while policies.ai is 0, for a reason not in reasons or a text that is not a
+    // non-empty string. warnKey: the English line of handoff.js's warning ("" for none), shown translated by the sidebar
     function stage(reason, text, warnKey): bool {
+        if (!root.aiAllowed)
+            return false;
         if (typeof reason !== "string" || root.reasons.indexOf(reason) < 0)
             return false;
         if (typeof text !== "string" || text.trim().length === 0)

@@ -12,8 +12,9 @@ import QtQuick
  * - Text comes only through Voxtype's file contract (docs/INTEGRATIONS.md there): a recording is started with
  *   --file=T, and once Voxtype has written T it writes T.done, a small JSON record, exactly once. Nothing is typed or
  *   pasted into any window, and Voxtype's config is never read or changed (that file belongs to the user). The one
- *   thing of Voxtype's ever removed is the --file override of a recording we dropped, while it still names our file
- *   (cancel()): Voxtype keeps it across a daemon restart, and the user's own next recording would go to that file.
+ *   thing of Voxtype's ever removed is the --file override of a recording of ours that ended with no transcript, while
+ *   it still names our file (removeOverride()): Voxtype keeps it across a daemon restart, and the user's own next
+ *   recording would go to that file.
  *   A recording with no speech in it gets no T.done at all (Voxtype 1.3.2: its voice detection drops it, and its own
  *   `record stop --wait` reports "empty" because the daemon went back to idle without a transcript). The same is
  *   read here: the daemon idle again after it was busy with our recording, and still no T.done 2 s later, is no speech.
@@ -22,6 +23,9 @@ import QtQuick
  *   no sidebar listening when the result comes, and the next one made takes it.
  * - A recording is started only while Voxtype is idle: `record start` to a busy daemon still exits 0, and its file
  *   override would take the user's own recording when that one ends.
+ * - A recording of ours still open after timeoutSec (Longest recording) is cancelled while it records, as "timeout";
+ *   one the user stops before that is always read, however long it took, and so is one Voxtype already stopped on
+ *   its own limit and is transcribing then.
  * - Each recording has a new file name, and the folder's older files are removed at each start, so a cancelled
  *   recording that Voxtype still writes later can never be taken as a newer one's result.
  * - The daemon's state comes from `status --format json --follow` (documented), also for recordings we did not
@@ -68,8 +72,8 @@ Singleton {
     property int probeGen: 0 // the same for the probe, new at each reset
     property int startSentGen: -1 // the gen whose `record start` went out
     property string recCmd: "" // the command our recording was started with: its stop and cancel go to the same
-    property string path: "" // T of the open recording
-    property real startedAt: 0
+    // T of the open recording; set just before its `record start` is queued, so a cancel while starting cleans it up
+    property string path: ""
     property bool stopAfterStart: false
     property var doneView: null
     property var probeWaiters: [] // then() of each probe() asked while one runs: all called with its one answer
@@ -293,6 +297,7 @@ Singleton {
         });
         root.chain(g, prep, () => idleCheck(() => {
             root.startSentGen = g;
+            root.path = file;
             // Exactly these flags: the file contract, no OSD of Voxtype's own, nothing submitted. Never an output mode
             // that types or pastes
             const argv = [cmd, "record", "start", "--file=" + file,
@@ -300,18 +305,20 @@ Singleton {
             root.run(argv, false, code => {
                 if (g !== root.gen) return;
                 if (code !== 0) {
+                    root.path = "";
                     root.startFailed("record start", code);
                     root.probe(null);
                     return;
                 }
-                root.path = file;
-                root.startedAt = t0;
                 // The follow may have told "recording" before this point: what it says now counts as the start
                 root.sawBusy = ["recording", "streaming", "transcribing"].includes(root.daemonState);
                 idleGrace.stop();
                 root.ours = true;
                 root.watchDone(g, file);
                 root.setPhase("recording");
+                // The longest recording, counted from here: still open then, it is cancelled (stop() ends the count)
+                recordLimit.interval = root.timeoutSec * 1000;
+                recordLimit.restart();
                 if (root.stopAfterStart) root.stop();
             });
         }));
@@ -343,12 +350,8 @@ Singleton {
             return;
         }
         if (root.phase !== "recording" || !root.ours) return;
-        // Open for longer than the result may take: something is wrong, so it is dropped, not read
-        if (Date.now() - root.startedAt > root.timeoutSec * 1000) {
-            root.cancel();
-            root.fail("timeout");
-            return;
-        }
+        // Always read once stopped, however long it was open: a recording too long is cancelled by recordLimit
+        recordLimit.stop();
         // No --wait: the .done watch is the one reader of T.done (--wait would consume it)
         root.run([root.recCmd, "record", "stop"], false, code => root.logExit("record stop", code));
         root.setPhase("transcribing");
@@ -363,25 +366,52 @@ Singleton {
         const sent = root.ours || root.startSentGen === root.gen;
         root.gen += 1;
         resultTimeout.stop();
+        recordLimit.stop();
         idleGrace.stop();
         root.dropDoneView();
         if (sent) root.run([root.recCmd, "record", "cancel"], false, code => root.logExit("record cancel", code));
+        // Also while starting once `record start` was queued (path is set then): that start runs before this cancel
         if (root.path !== "") {
             root.run(["rm", "-f", "--", root.path, root.path + ".done"], false, () => {});
-            // Voxtype 1.3.2 keeps a recording's --file override in its runtime folder until a stop reads it: across a
-            // restart of its daemon, and through a `record cancel` sent while it is idle. Left there, the user's next
-            // recording with Voxtype's own key would be written to our (removed) file instead of typed. Removed only
-            // while it still names our file, with the two auto-submit overrides our start wrote beside it
-            root.run(["sh", "-c", 'd="$XDG_RUNTIME_DIR/voxtype"; [ -n "$XDG_RUNTIME_DIR" ] || exit 0; '
-                + '[ -f "$d/output_mode_override" ] && [ -r "$d/output_mode_override" ] || exit 0; '
-                + '[ "$(head -c 4096 -- "$d/output_mode_override")" = "file:$1" ] || exit 0; '
-                + 'rm -f -- "$d/output_mode_override" "$d/auto_submit_override" "$d/smart_auto_submit_override"',
-                "sh", root.path], false, () => {});
+            root.removeOverride(root.path);
         }
         root.path = "";
         root.ours = false;
         root.stopAfterStart = false;
         root.setPhase("idle");
+    }
+
+    // Voxtype 1.3.2 keeps a recording's --file override in its runtime folder until a stop reads it: across a restart
+    // of its daemon, and through a `record cancel` sent while it is idle. Left there, the user's next recording with
+    // Voxtype's own key would be written to our (removed) file instead of typed. Removed only while it still names our
+    // file, with the two auto-submit overrides our start wrote beside it. Run at every end of ours with no transcript
+    function removeOverride(file: string) {
+        if (file === "") return;
+        root.run(["sh", "-c", 'd="$XDG_RUNTIME_DIR/voxtype"; [ -n "$XDG_RUNTIME_DIR" ] || exit 0; '
+            + '[ -f "$d/output_mode_override" ] && [ -r "$d/output_mode_override" ] || exit 0; '
+            + '[ "$(head -c 4096 -- "$d/output_mode_override")" = "file:$1" ] || exit 0; '
+            + 'rm -f -- "$d/output_mode_override" "$d/auto_submit_override" "$d/smart_auto_submit_override"',
+            "sh", file], false, () => {});
+    }
+
+    // The longest recording (timeoutSec), armed when ours begins to record: nobody stopped it, so it is dropped
+    Timer {
+        id: recordLimit
+        onTriggered: {
+            if (!root.ours || root.phase !== "recording") return;
+            // Voxtype already stopped on its own limit and is transcribing ours (or just went idle after it): the
+            // result is on its way, so it is waited for as after a stop, not cancelled in the middle
+            if (root.daemonState === "transcribing" || (root.daemonState === "idle" && root.sawBusy)) {
+                console.log("[Dictation] the longest recording reached while Voxtype transcribes it, waiting");
+                root.setPhase("transcribing");
+                resultTimeout.interval = root.timeoutSec * 1000;
+                resultTimeout.restart();
+                return;
+            }
+            console.log("[Dictation] recording open for the longest recording, cancelled");
+            root.cancel();
+            root.fail("timeout");
+        }
     }
 
     Timer {
@@ -456,9 +486,12 @@ Singleton {
         console.log(`[Dictation] result ${result} (${out.length} chars)`);
         root.gen += 1;
         resultTimeout.stop();
+        recordLimit.stop();
         idleGrace.stop();
         root.dropDoneView();
         if (file !== "") root.run(["rm", "-f", "--", file, file + ".done"], false, () => {});
+        // No transcript (also an inferred end: no speech after a daemon restart, with no stop of ours to read it)
+        if (result !== "ok") root.removeOverride(file);
         root.path = "";
         root.ours = false;
         root.setPhase("idle");

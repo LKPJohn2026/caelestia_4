@@ -250,9 +250,22 @@ Scope {
     }
 
     // ---- The agent (Phase 3) ----
+    // caelestia4: while policies.ai is 0 (no AI: the sidebar has no chat) the agent keys, `qs ipc call assistant agent`
+    // and a staged hand-off do nothing, and never write ai.backend. Only the panic key works: stopping is always allowed
+    readonly property bool aiAllowed: (E4C.Config.options?.policies?.ai ?? 1) !== 0
+
+    // AI turned off while dictating into the assistant: there is no input left to take the text, so it is cancelled
+    // (cancel() leaves a recording it did not start alone, and does nothing when idle)
+    onAiAllowedChanged: {
+        if (!root.aiAllowed && (E4C.Config.options.ai.dictation?.enabled ?? false))
+            E4S.Dictation.cancel();
+    }
+
     // caelestia4: Super+Ctrl+A opens the assistant on the agent backend, and keeps it there (ai.backend, as /backend
     // acp does; AiChat starts the agent when its backend becomes acp). The input gets the focus
     function openAgent(): void {
+        if (!root.aiAllowed)
+            return;
         if (E4C.Config.options.ai.backend !== "acp")
             E4C.Config.options.ai.backend = "acp";
         root.assistant(true);
@@ -290,6 +303,8 @@ Scope {
     // the confirm step for a chat holding outside text, is a line in the chat: the sidebar opens so it is seen. The
     // bind never confirms that step (true): /terminal in the chat does
     function terminalHandoff(): void {
+        if (!root.aiAllowed)
+            return;
         if (!E4Acp.AcpClient.handOffToTerminal(true))
             root.assistant(true);
     }
@@ -298,6 +313,8 @@ Scope {
     // input, never sends it). Off in Nexus: nothing runs, and the sidebar says so. Toggle on each press, or with
     // ai.dictation.holdToTalk: start on the press, stop on the release
     function dictatePressed(): void {
+        if (!root.aiAllowed)
+            return;
         root.assistant(true);
         if (!E4S.Dictation.enabled) {
             root.chatLine(E4S.Translation.tr("Dictation is off: Nexus › Assistant"));
@@ -309,8 +326,9 @@ Scope {
             E4S.Dictation.toggle();
     }
 
+    // With AI off there is nothing to stop: turning it off cancelled the dictation (onAiAllowedChanged)
     function dictateReleased(): void {
-        if (E4S.Dictation.enabled && (E4C.Config.options.ai.dictation?.holdToTalk ?? false))
+        if (root.aiAllowed && E4S.Dictation.enabled && (E4C.Config.options.ai.dictation?.holdToTalk ?? false))
             E4S.Dictation.stop();
     }
 
@@ -364,7 +382,8 @@ Scope {
     // A hand-off staged by a notification, a crash or /clipboard opens the sidebar, where it is pre-filled
     Connections {
         function onOpenRequested(): void {
-            root.assistant(true);
+            if (root.aiAllowed)
+                root.assistant(true);
         }
 
         target: E4S.AssistantHandoff

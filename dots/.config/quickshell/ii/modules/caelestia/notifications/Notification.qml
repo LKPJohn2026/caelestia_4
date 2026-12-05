@@ -27,11 +27,13 @@ StyledRect {
     readonly property int bodyTextFormat: /[<*_`#\[\]]/.test(modelData.body) ? Text.MarkdownText : Text.PlainText
     readonly property int nonAnimHeight: summary.implicitHeight + (root.expanded ? Tokens.spacing.extraSmall * 2 + appName.height + body.height + actions.height + actions.anchors.topMargin : bodyPreview.height) + inner.anchors.margins * 2
     property bool expanded: Config.notifs.openExpanded
-    // caelestia4: "Ask the agent about this" (ai.handoff.notifications): hidden for the block list's apps and for
-    // CrashWatch's own notifications (they have their own action, with the crash bundle). Only CrashWatch's live ones
-    // are its own, so a look-alike sent by another program under the name caelestia4 still gets this plain hand-off
+    // caelestia4: "Ask the agent about this" (ai.handoff.notifications): hidden while policies.ai is 0 (no AI), for the
+    // block list's apps and for CrashWatch's own notifications (they have their own action, with the crash bundle).
+    // Only CrashWatch's live ones are its own, so a look-alike sent by another program under the name caelestia4 still
+    // gets this plain hand-off
     readonly property bool canAskAgent: AskAgent.shown(E4C.Config.options?.ai?.handoff, modelData.appName,
-        modelData.appName === "caelestia4" && E4.CrashWatch.owns(modelData.notificationId))
+        modelData.appName === "caelestia4" && E4.CrashWatch.owns(modelData.notificationId),
+        E4C.Config.options?.policies?.ai)
 
     // caelestia4: pre-fills the assistant's input with this notification (fenced, capped) and opens the sidebar.
     // Never sends: the user adds a question and presses Send, which taints the session as "notification"

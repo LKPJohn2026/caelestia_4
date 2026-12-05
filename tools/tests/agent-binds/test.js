@@ -248,8 +248,19 @@ const blocks = (text, opener) => {
 
     const conn = blocks(text, "Connections {").filter(b => /target: E4S\.AssistantHandoff/.test(b));
     assert.strictEqual(conn.length, 1);
-    assert.ok(/function onOpenRequested\(\): void \{\s*root\.assistant\(true\);\s*\}/.test(conn[0]));
-    ok("a staged hand-off opens the sidebar");
+    assert.ok(/function onOpenRequested\(\): void \{\s*if \(root\.aiAllowed\)\s*root\.assistant\(true\);\s*\}/
+        .test(conn[0]));
+    ok("a staged hand-off opens the sidebar (while AI is allowed)");
+
+    // policies.ai 0 (no AI): the agent keys and the IPC agent() do nothing; only the panic key is not gated
+    assert.ok(/readonly property bool aiAllowed: \(E4C\.Config\.options\?\.policies\?\.ai \?\? 1\) !== 0/.test(text));
+    for (const name of ["openAgent", "terminalHandoff", "dictatePressed"])
+        assert.ok(/^\w+\([^)]*\): void \{\s*if \(!root\.aiAllowed\)\s*return;/.test(fn(name).replace(/^function /, "")),
+                  name + " returns first while AI is off");
+    assert.ok(/if \(root\.aiAllowed && E4S\.Dictation\.enabled/.test(fn("dictateReleased")));
+    assert.ok(!/aiAllowed/.test(fn("panicKey")) && !/aiAllowed/.test(ipc[0]), "stopping is never gated");
+    assert.ok(/function agent\(\): void \{\s*root\.openAgent\(\);\s*\}/.test(ipc[0]), "IPC agent() goes through openAgent");
+    ok("AI off (policies.ai 0): the agent keys, IPC agent() and a hand-off do nothing; panic is never gated");
 }
 
 // ---- StatusIcons.qml and popouts/Privacy.qml read agentStatus.js, and AcpClient / Dictation only once in use

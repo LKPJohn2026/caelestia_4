@@ -4,7 +4,11 @@
 # bad command); the daemon's state from `status --follow`, a recording we did not start, and the follow restarted when
 # it ends; the exact `record start` argv and the 0700 folder; the result by T.done (ok, empty, error, garbage, over
 # 4 KiB); Voxtype's error message as failDetail, cleaned and cut, never logged; no speech as Voxtype 1.3.2 has it (no
-# T.done, the daemon idle again); a hung daemon and the timeout; the daemon stopped while recording; cancel; a stop long after the start; and a cancelled recording's late write never
+# T.done, the daemon idle again); a hung daemon and the timeout; the daemon stopped while recording; cancel; the longest
+# recording ending one nobody stops, one Voxtype stopped on its own and still transcribes waited for, and a stop long
+# after the start still read; Voxtype's --file override naming our
+# file removed at each end with no transcript (no speech after a daemon restart, daemon down, a cancel while starting
+# after `record start` went out), one naming another file left alone; and a cancelled recording's late write never
 # taken as the next one's; a reload while recording; no start while Voxtype is busy for someone else (also when the
 # follow lags); a start before the probe has answered; the process queue when a job queues another (shell.qml). DictationHost.qml is Dictation.qml made a plain type
 # (only its pragma Singleton line and root type changed), so the test can destroy one as a shell reload does. Never

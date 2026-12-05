@@ -264,6 +264,9 @@ model's text):
   place reached through a `..` step (`~/.config/hypr/../gh`: any path with `..` and `.config`, `.local`, `.cargo` or
   `.var` in it counts, as a `..` after a link goes somewhere the text does not say); and **anything the reader cannot follow**: `$( )`,
   backticks, here-documents, `eval`, `bash -c`, groups.
+  Also every child of `~/.config` the sandbox empties (listed below), with the sandbox off too; `test -v`, `[ -v` and
+  `printf -v` (bash runs the code in an array subscript, and `printf -v` sets any variable); and a shell behind a
+  wrapper fed by a pipe or a here-string (`curl ... | env bash`, `nohup sh`, `timeout 5 bash`, `strace bash`).
 
 The reasons are listed next to it. The badge is a label to read before you click, not a guarantee: a "read-only"
 command can still print a file you would not want the model to see, and what it prints goes to the model.
@@ -528,6 +531,10 @@ history shown again, and marked as content from outside. An agent that can only 
 messages are not shown. A Stop the agent does not answer within 10 seconds restarts it, and the session is loaded
 again.
 
+`/load` opens a session in the folder it was saved in, even when the agent now works in another one; when that folder
+is gone, the sidebar says so and the session stays in the list. A session leaves the list only when the agent says it
+does not know it; any other error keeps it there for a later `/load`, says why, and starts a new session.
+
 ### Limits
 
 - One message at a time. A second one while the agent works is refused (Claude would queue it); one sent while the
@@ -542,6 +549,9 @@ again.
   project's `.claude/` settings do not load by accident.
 - With AI set to local models only (`policies.ai` 2), an agent not marked as running locally is refused. The policy
   is checked on every message, and changing it in Nexus stops an agent it no longer allows.
+- With AI off (`policies.ai` 0) there is no Ask the agent button on notifications, the crash watch does not run, a
+  hand-off is never kept, and Super+Ctrl+A, Super+Ctrl+Shift+A, Super+Ctrl+D and `qs ipc call assistant agent` do
+  nothing (a dictation into the assistant is cancelled). The panic key still works.
 - A chat holds up to 5000 messages and about 10 million characters (a tool's input or output is kept up to 100,000
   characters). Past that the agent's turn is stopped and the chat takes no more messages: `/new` starts another.
 

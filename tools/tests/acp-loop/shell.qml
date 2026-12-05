@@ -309,6 +309,80 @@ ShellRoot {
         } },
         { name: "unknown id log", wait: () => shellCmd.ended, run: () => {
             check(counts()[0] === 3 && counts()[1] === 1, "tried once, then session/new: " + shellCmd.out.trim());
+            AcpClient.stopAgent();
+        } },
+        // /load of saved sessions (review R5): one from another folder loads in that folder, one whose folder is gone
+        // is refused and kept, an error that may pass keeps the entry, and only "not found" forgets it
+        { name: "index edit", wait: () => AcpClient.status === "off" && Date.now() - root.since > 500, run: () => {
+            root.mark.projA = root.home + "/projA";
+            root.mark.workDir = AcpClient.workDir;
+            const entries = [
+                { "agent": "Stub", "sessionId": root.mark.sid, "cwd": root.mark.projA, "title": "from projA" },
+                { "agent": "Stub", "sessionId": "deadbeef-gone", "cwd": root.home + "/gone-folder", "title": "gone folder" },
+                { "agent": "Stub", "sessionId": "fa11fa11-0000-4000-8000-000000000000", "cwd": AcpClient.workDir, "title": "transient" },
+                { "agent": "Stub", "sessionId": "00000000-0000-4000-8000-000000000001", "cwd": AcpClient.workDir, "title": "unknown" }];
+            sh(["python3", "-I", "-c", "import json, os, sys\np, a, e = sys.argv[1], sys.argv[2], json.loads(sys.argv[3])\nos.makedirs(a, exist_ok=True)\nd = json.load(open(p))\nids = [x['sessionId'] for x in e]\nd['sessions'] = e + [x for x in d['sessions'] if x.get('sessionId') not in ids]\nd['current'] = None\njson.dump(d, open(p, 'w'))",
+                root.sessionsJson, root.mark.projA, JSON.stringify(entries)]);
+        } },
+        { name: "index start", wait: () => shellCmd.ended, run: () => AcpClient.ensureStarted() },
+        { name: "index ready", wait: () => AcpClient.ready && !AcpClient.busy, run: () => {
+            const ids = AcpClient.savedSessions.map(e => e.sessionId);
+            check(["deadbeef-gone", "fa11fa11-0000-4000-8000-000000000000", "00000000-0000-4000-8000-000000000001", root.mark.sid].every(i => ids.includes(i)),
+                "/load lists the saved sessions of every folder: " + ids.join(" "));
+            root.mark.gone = interfaceLines("The folder of this session is gone");
+            check(AcpClient.loadSession("deadbeef-gone") === true, "/load of a session whose folder is gone: checked");
+        } },
+        { name: "gone folder", wait: () => interfaceLines("The folder of this session is gone") === root.mark.gone + 1, run: () => {
+            check(AcpClient.savedSessions.some(e => e.sessionId === "deadbeef-gone"), "its folder is gone: the entry stays");
+            countLog(['"sessionId":"deadbeef-gone"']);
+        } },
+        { name: "gone log", wait: () => shellCmd.ended, run: () => {
+            check(counts()[0] === 0, "and it is never sent to the agent: " + counts()[0]);
+            check(AcpClient.loadSession(root.mark.sid) === true, "/load of a session saved in another folder");
+        } },
+        { name: "other folder", wait: () => AcpClient.ready && !AcpClient.busy && AcpClient.sess?.id === root.mark.sid, run: () => {
+            check(all().some(m => m.role === "user" && m.content === "pong"), "the other folder's session is replayed");
+            // The cwd the stub got with the last session/load of that id
+            sh(["python3", "-I", "-c", "import json, sys\ncwd = ''\nfor l in open(sys.argv[1]):\n    try: m = json.loads(l)\n    except ValueError: continue\n    if m.get('method') == 'session/load' and m['params'].get('sessionId') == sys.argv[2]: cwd = m['params'].get('cwd')\nprint(cwd)",
+                root.log, root.mark.sid]);
+        } },
+        { name: "other folder log", wait: () => shellCmd.ended, run: () => {
+            check(shellCmd.out.trim() === root.mark.projA, "session/load carries the entry's own folder, not the agent's: " + shellCmd.out.trim());
+            AcpClient.sendUserMessage("pong");
+        } },
+        { name: "other folder stored", wait: () => !AcpClient.busy, run: () => {
+            check(AcpClient.savedSessions.find(e => e.sessionId === root.mark.sid)?.cwd === root.mark.projA,
+                "stored again with its own folder: " + AcpClient.savedSessions.find(e => e.sessionId === root.mark.sid)?.cwd);
+            AcpClient.stopAgent();
+        } },
+        // The agent stopped and started again (as the idle stop does): the current session opens in its own folder
+        { name: "other folder restart", wait: () => AcpClient.status === "off" && Date.now() - root.since > 500, run: () => AcpClient.ensureStarted() },
+        { name: "other folder again", wait: () => AcpClient.ready && !AcpClient.busy, run: () => {
+            check(AcpClient.sess?.id === root.mark.sid, "after a restart the session of the other folder is loaded again: " + AcpClient.sess?.id);
+            sh(["python3", "-I", "-c", "import json, sys\ncwd = ''\nfor l in open(sys.argv[1]):\n    try: m = json.loads(l)\n    except ValueError: continue\n    if m.get('method') == 'session/load' and m['params'].get('sessionId') == sys.argv[2]: cwd = m['params'].get('cwd')\nprint(cwd)",
+                root.log, root.mark.sid]);
+        } },
+        { name: "other folder again log", wait: () => shellCmd.ended, run: () => {
+            check(shellCmd.out.trim() === root.mark.projA, "in its own folder: " + shellCmd.out.trim());
+            root.mark.transient = interfaceLines("could not be loaded");
+            check(AcpClient.loadSession("fa11fa11-0000-4000-8000-000000000000") === true, "/load of a session the agent fails to open for now");
+        } },
+        { name: "transient", wait: () => AcpClient.ready && !AcpClient.busy && interfaceLines("could not be loaded") === root.mark.transient + 1
+            && AcpClient.sess !== null && AcpClient.sess.id !== "fa11fa11-0000-4000-8000-000000000000", run: () => {
+            check(AcpClient.savedSessions.some(e => e.sessionId === "fa11fa11-0000-4000-8000-000000000000"),
+                "an error that may pass (-32603): the entry stays in /load");
+            check(texts().includes("Internal error: try again") && texts().includes("It stays in /load"), "and the chat says why: " + last()?.content);
+            check(AcpClient.savedSessions.some(e => e.sessionId === root.mark.sid), "the other entries stay too");
+            check(AcpClient.loadSession("00000000-0000-4000-8000-000000000001") === true, "/load of a session the agent does not know");
+        } },
+        { name: "not found", wait: () => AcpClient.ready && !AcpClient.busy && !AcpClient.savedSessions.some(e => e.sessionId === "00000000-0000-4000-8000-000000000001")
+            && AcpClient.sess !== null && AcpClient.sess.id !== "00000000-0000-4000-8000-000000000001", run: () => {
+            check(AcpClient.savedSessions.some(e => e.sessionId === "fa11fa11-0000-4000-8000-000000000000"),
+                "not found (-32002): only that entry is forgotten");
+            countLog(['"sessionId":"00000000-0000-4000-8000-000000000001"']);
+        } },
+        { name: "not found log", wait: () => shellCmd.ended, run: () => {
+            check(counts()[0] === 1, "tried once: " + counts()[0]);
             AcpClient.sendUserMessage("pong"); // stored, for the reload below
         } },
         { name: "stored", wait: () => !AcpClient.busy, run: () => {
@@ -360,8 +434,9 @@ ShellRoot {
             countLog(['"method":"session/load"']);
         } },
         { name: "host 2 log", wait: () => shellCmd.ended, run: () => {
-            // restart, hang restart, back from Missing, the unknown id, the two clients
-            check(counts()[0] === 6, "session/load by each new client: " + counts()[0]);
+            // restart, hang restart, back from Missing, the unknown id, the /loads of the saved sessions (other
+            // folder and its restart, transient, not found; the gone folder is never sent), the two clients
+            check(counts()[0] === 10, "session/load by each new client: " + counts()[0]);
             root.host.stopAgent();
         } },
         { name: "host 2 stop", wait: () => root.host.status === "off" && Date.now() - root.since > 300, run: () => {} },

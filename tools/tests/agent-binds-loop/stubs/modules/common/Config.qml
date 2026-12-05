@@ -12,6 +12,9 @@ Singleton {
                 property string emojis: ":"
             }
         }
+        property QtObject policies: QtObject {
+            property int ai: 1
+        }
         property QtObject ai: QtObject {
             property string backend: "builtin"
             property QtObject dictation: QtObject {

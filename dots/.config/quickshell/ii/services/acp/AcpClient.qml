@@ -142,6 +142,10 @@ Singleton {
     property var sess: null
     property var agent: null // present.js agentConfig().agent of the running agent
     property string workDir: ""
+    // caelestia4: the folder of the open session: its index entry's own for a load (it may be another than workDir)
+    property string sessionCwd: ""
+    // caelestia4: a /load whose entry's folder was found ({ id, at }), so the load goes on in that folder
+    property var loadCwdOk: null
     property var reqInfo: ({}) // "c:<id>" -> { purpose, ... } of each request of ours
     property var keyToId: ({}) // acp.js message key -> message id ("" once the user deleted it)
     property var idToKey: ({}) // message id -> acp.js message key
@@ -714,12 +718,29 @@ Singleton {
                 return true;
             }
         }
+        // caelestia4: the session is loaded in its own folder (its entry's cwd), checked first: a folder that is gone is
+        // said and the entry stays. The agent's own folder needs no check (it runs there)
+        const ok = root.loadCwdOk;
+        if (entry.cwd !== root.workDir && !(ok !== null && ok.id === entry.sessionId && Date.now() - ok.at <= 60000)) {
+            root.checkLoadCwd(entry);
+            return true;
+        }
+        root.loadCwdOk = null;
         root.wantSession = entry.sessionId;
         root.wantNew = false;
         root.ownReload = "";
         if (root.status === "ready" && root.conn?.initialized) root.openSession(entry.sessionId);
         else if (root.status !== "starting") root.ensureStarted();
         return true;
+    }
+
+    // caelestia4: whether a /load's folder is there (test -d, no shell); loadCwdProc then loads or says it is gone
+    function checkLoadCwd(entry) {
+        if (loadCwdProc.running) return;
+        loadCwdProc.sessionId = entry.sessionId;
+        loadCwdProc.cwd = entry.cwd;
+        loadCwdProc.command = ["test", "-d", entry.cwd];
+        loadCwdProc.running = true;
     }
 
     // The permission box's view of this message's held request (acp.js permissionView), or null
@@ -829,7 +850,7 @@ Singleton {
     function handoffSubject(): var {
         if (root.sess !== null && root.agent !== null) {
             if (root.rawEntry(root.sess.id, root.agent.name) === null) return null;
-            return { "id": root.sess.id, "cwd": root.workDir, "agent": root.agent.name,
+            return { "id": root.sess.id, "cwd": root.sessionCwd || root.workDir, "agent": root.agent.name,
                 "freshContext": root.sess.freshContext === true, "taintReasons": root.sess.taintReasons.slice() };
         }
         const l = root.lastSession;
@@ -1062,13 +1083,14 @@ Singleton {
     }
 
     // session/new (sessionId "") or load/resume params, with the _meta of the options as they are now (kept in
-    // startCfg for setHandsConfig once the session object is made)
-    function startParams(sessionId: string): var {
+    // startCfg for setHandsConfig once the session object is made). cwd: the session's folder (default workDir)
+    function startParams(sessionId: string, cwd): var {
         root.startCfg = root.handsConfig();
         root.startMeta = root.claudeMeta();
         root.sessionSig = JSON.stringify(root.startCfg) + "|" + root.startMeta;
         const meta = Acp.sessionMetaOptions(Object.assign({ "claudeMeta": root.startMeta }, root.startCfg));
-        return Acp.sessionParams(root.workDir, root.mcpServers(), sessionId === "" ? undefined : sessionId, meta);
+        return Acp.sessionParams(typeof cwd === "string" && cwd !== "" ? cwd : root.workDir, root.mcpServers(),
+            sessionId === "" ? undefined : sessionId, meta);
     }
 
     // The new session object learns what its start sent: the listed servers, the ones denied, computer use on or off
@@ -1424,7 +1446,11 @@ Singleton {
         root.conn.caps = init;
         const stored = root.sessionsData.current;
         let id = root.wantSession;
-        if (id === "" && !root.wantNew && stored !== null && stored.agent === root.agent.name && stored.cwd === root.workDir)
+        // caelestia4: a current session of another folder (one /load opened there) only when this client had it last,
+        // as after a Stop the agent did not answer or the idle stop
+        const l = root.lastSession;
+        const ownFolder = stored !== null && (stored.cwd === root.workDir || (l !== null && l.id === stored.sessionId && l.cwd === stored.cwd));
+        if (id === "" && !root.wantNew && stored !== null && stored.agent === root.agent.name && ownFolder)
             id = stored.sessionId;
         root.openSession(id);
     }
@@ -1451,7 +1477,10 @@ Singleton {
         root.wantSession = "";
         root.setupPending = true;
         const startMode = root.agent.startMode;
-        const params = sessionId !== "" ? root.startParams(sessionId) : null;
+        // caelestia4: a stored session opens in the folder its entry was saved with, not the agent's folder of now
+        const cwd = sessionId !== "" ? (root.savedSessions.find(e => e.sessionId === sessionId)?.cwd ?? root.workDir) : root.workDir;
+        const params = sessionId !== "" ? root.startParams(sessionId, cwd) : null;
+        root.sessionCwd = params !== null ? cwd : root.workDir;
         if (params !== null && (caps.loadSession || caps.resume)) {
             root.clearTranscript();
             root.sess = Acp.newSession(sessionId, startMode);
@@ -1479,10 +1508,17 @@ Singleton {
                 return;
             }
             if (info.purpose !== "new") {
-                // The stored session is gone (or can't be opened): forget it, start a new one
-                root.forgetSession(info.sessionId);
+                // The stored session is gone: forget it, start a new one. caelestia4: only when the agent says it is
+                // not found; another error (it may pass) keeps the entry for a later /load, and says why
                 root.clearTranscript();
+                if (kind === "not-found") {
+                    root.forgetSession(info.sessionId);
+                } else {
+                    root.addMessage(Translation.tr("The session could not be loaded: %1. It stays in /load")
+                        .arg(root.plainError(res.error.message)), root.interfaceRole);
+                }
                 root.sess = null;
+                root.sessionCwd = root.workDir;
                 root.sendRequest("session/new", root.startParams(""), "new", {});
                 root.syncState();
                 return;
@@ -1702,7 +1738,7 @@ Singleton {
 
     function resetConnection() {
         if (root.sess !== null && root.agent !== null)
-            root.lastSession = { "id": root.sess.id, "cwd": root.workDir, "agent": root.agent.name,
+            root.lastSession = { "id": root.sess.id, "cwd": root.sessionCwd || root.workDir, "agent": root.agent.name,
                 "freshContext": root.sess.freshContext === true, "taintReasons": root.sess.taintReasons.slice() };
         root.finishTurnMessages();
         root.discardTurn = false;
@@ -1788,7 +1824,7 @@ Singleton {
 
     function storeSession() {
         if (root.sess === null || root.agent === null) return;
-        const entry = { "agent": root.agent.name, "sessionId": root.sess.id, "cwd": root.workDir, "title": root.sess.title, "updatedAt": new Date().toISOString() };
+        const entry = { "agent": root.agent.name, "sessionId": root.sess.id, "cwd": root.sessionCwd || root.workDir, "title": root.sess.title, "updatedAt": new Date().toISOString() };
         root.sessionsData.sessions = root.keepMarks(root.sessionsData.sessions,
             Acp.indexAdd(root.sessionsData.sessions, entry, 50));
         if (root.sess.freshContext === true) root.setMark(root.sess.id, root.agent.name, "contextCleared", true);
@@ -1895,6 +1931,22 @@ Singleton {
             agentProc.command = setupDirs.agentCommand;
             root.startedAt = Date.now();
             agentProc.running = true;
+        }
+    }
+
+    // caelestia4: a /load's folder checked (checkLoadCwd): there, the load goes on; gone, it is said and the entry stays
+    Process {
+        id: loadCwdProc
+        property string sessionId: ""
+        property string cwd: ""
+        onExited: (exitCode, exitStatus) => {
+            if (exitCode === 0) {
+                root.loadCwdOk = { "id": loadCwdProc.sessionId, "at": Date.now() };
+                root.loadSession(loadCwdProc.sessionId);
+            } else {
+                root.say(Translation.tr("The folder of this session is gone: %1. The session stays in /load")
+                    .arg(Present.label(loadCwdProc.cwd)));
+            }
         }
     }
 

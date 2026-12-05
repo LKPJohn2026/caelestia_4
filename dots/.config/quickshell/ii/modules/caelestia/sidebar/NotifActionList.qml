@@ -20,9 +20,10 @@ Item {
 
     required property NotifData notif
     // caelestia4: "Ask the agent about this", as on the popup (notifications/Notification.qml, the same rule):
-    // hidden for the block list's apps and for CrashWatch's own live notifications
+    // hidden while policies.ai is 0, for the block list's apps and for CrashWatch's own live notifications
     readonly property bool canAskAgent: AskAgent.shown(E4C.Config.options?.ai?.handoff, notif?.appName,
-        notif?.appName === "caelestia4" && E4.CrashWatch.owns(notif?.notificationId))
+        notif?.appName === "caelestia4" && E4.CrashWatch.owns(notif?.notificationId),
+        E4C.Config.options?.policies?.ai)
 
     // caelestia4: pre-fills the assistant's input with this notification and opens the sidebar; never sends
     function askAgent(): void {

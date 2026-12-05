@@ -205,6 +205,50 @@ ShellRoot {
                 root.check(ShellState.state.assistant === true, "a staged hand-off opens the sidebar");
                 root.check(AcpClient.calls.length === 0 && Dictation.calls.length === 0,
                            "a staged hand-off: nothing else");
+            },
+            // policies.ai 0 (no AI): every agent key and a staged hand-off do nothing, ai.backend is never written;
+            // the panic key still works
+            () => {
+                root.resetState();
+                Config.options.ai.backend = "builtin";
+                Dictation.enabled = true;
+                Config.options.ai.dictation.enabled = true;
+                Config.options.policies.ai = 0;
+                root.check(JSON.stringify(Dictation.calls) === '["cancel"]',
+                           "AI turned off with dictation on: a dictation into the assistant is cancelled");
+                root.resetState();
+                ShellState.inputExists = true;
+                root.press("assistantAgent");
+                root.check(Config.options.ai.backend === "builtin", "AI off: Super+Ctrl+A does not write ai.backend");
+                AcpClient.handoffAnswer = false;
+                root.press("assistantTerminal");
+                for (const hold of [false, true]) {
+                    Config.options.ai.dictation.holdToTalk = hold;
+                    root.press("assistantDictate");
+                    root.release("assistantDictate");
+                }
+                Config.options.ai.dictation.holdToTalk = false;
+                AssistantHandoff.openRequested();
+                root.check(ShellState.state.assistant === false && GlobalStates.sidebarLeftOpen === false,
+                           "AI off: the agent keys and a staged hand-off leave the sidebar shut");
+                root.check(AcpClient.calls.length === 0 && Dictation.calls.length === 0
+                           && AcpClient.lines.length === 0 && Ai.lines.length === 0,
+                           "AI off: no agent, terminal or dictation call, no chat line");
+                root.press("agentPanic");
+                root.check(JSON.stringify(AcpClient.calls) === '["panic(false)"]', "AI off: the panic key still works");
+                return 1200;
+            },
+            () => {
+                root.check(ShellState.focusCalls === 0, "AI off: no focus retries");
+                // Back on: the keys work again at once
+                Config.options.policies.ai = 2;
+                root.resetState();
+                root.check(Dictation.calls.length === 0, "AI turned on: dictation untouched");
+                root.press("assistantAgent");
+                root.check(Config.options.ai.backend === "acp" && ShellState.state.assistant === true,
+                           "AI on again (local only): Super+Ctrl+A opens the agent");
+                Config.options.ai.dictation.enabled = false;
+                Dictation.enabled = false;
                 // For the IPC part (run.sh): a closed drawer, the built-in backend
                 root.resetState();
                 Config.options.ai.backend = "builtin";
@@ -213,16 +257,26 @@ ShellRoot {
         runner.start();
     }
 
-    // run.sh, after its qs ipc calls: assistant panic, then agent, then dictate and terminal (both refused)
+    // run.sh, after its qs ipc calls: assistant panic, then agent, then dictate and terminal (both refused); then
+    // aiOff, assistant agent and panic again with policies.ai 0, then finish
     IpcHandler {
         target: "test"
 
-        function finish(): void {
+        function aiOff(): void {
             root.check(JSON.stringify(AcpClient.calls) === '["panic(true)"]',
                        "IPC assistant panic: AcpClient.panic(true), once (no exec twin comes with IPC)");
             root.check(ShellState.state.assistant === true && Config.options.ai.backend === "acp",
                        "IPC assistant agent: the agent opens");
             root.check(Dictation.calls.length === 0, "IPC: no dictation call reached the service");
+            root.resetState();
+            Config.options.ai.backend = "builtin";
+            Config.options.policies.ai = 0;
+        }
+        function finish(): void {
+            root.check(ShellState.state.assistant === false && Config.options.ai.backend === "builtin",
+                       "IPC assistant agent with AI off: nothing opens, ai.backend not written");
+            root.check(JSON.stringify(AcpClient.calls) === '["panic(true)"]',
+                       "IPC assistant panic with AI off: still runs");
             console.log("LOOP DONE fails=" + root.fails);
             Qt.quit();
         }

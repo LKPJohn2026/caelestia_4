@@ -43,6 +43,8 @@ QtObject {
                 desc: Tr.mark("From when to when the night light is on, in 24-hour time."),
                 keywords: [Tr.mark("night light"), Tr.mark("schedule"), Tr.mark("time"), Tr.mark("from"), Tr.mark("to"), Tr.mark("start"), Tr.mark("end"), Tr.mark("hours")],
                 type: "string",
+                // caelestia4: what TimeRangeRow saves; Hyprsunset reads anything else as NaN
+                validate: "^([01][0-9]|2[0-3]):[0-5][0-9]$",
                 requires: {
                     id: "e4:light.night.automatic",
                     value: true
@@ -54,6 +56,8 @@ QtObject {
                 title: Tr.mark("Night light ends"),
                 keywords: [Tr.mark("night light"), Tr.mark("schedule"), Tr.mark("time"), Tr.mark("end"), Tr.mark("morning")],
                 type: "string",
+                // caelestia4: what TimeRangeRow saves; Hyprsunset reads anything else as NaN
+                validate: "^([01][0-9]|2[0-3]):[0-5][0-9]$",
                 requires: {
                     id: "e4:light.night.automatic",
                     value: true
