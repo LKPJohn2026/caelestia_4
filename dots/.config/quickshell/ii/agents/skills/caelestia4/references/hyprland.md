@@ -6,12 +6,14 @@ The config is Lua (Hyprland 0.55 or newer). Run `machine-map.py` for the version
 
 `~/.config/hypr/hyprland.lua` is the loader. It loads, in this order:
 
-1. `hyprland/lib`, `hyprland/services`, `hyprland/env`, then `custom/env.lua`
-2. `hyprland/execs`, `hyprland/general`, `hyprland/rules`, `hyprland/colors`
-3. `custom/nexus-keybinds.lua` when it exists, then `hyprland/keybinds`, `hyprland/resizer`, `hyprland/session`
-4. `custom/execs.lua`, `custom/general.lua`, `custom/rules.lua`, `custom/keybinds.lua`
-5. `workspaces.lua` and `monitors.lua` when they exist
-6. `hyprland/shellOverrides/main.lua`, last
+1. `hyprland/lib`, `hyprland/services`, `hyprland/variables`, then `custom/variables.lua`
+2. `hyprland/env`, then `custom/env.lua`
+3. `hyprland/execs`, `hyprland/general` (look), `hyprland/input` (keyboard, mouse, touchpad, gestures, cursor),
+   `hyprland/animations`, `hyprland/rules`, `hyprland/colors`
+4. `custom/nexus-keybinds.lua` when it exists, then `hyprland/keybinds`, `hyprland/resizer`, `hyprland/session`
+5. `custom/execs.lua`, `custom/general.lua`, `custom/rules.lua`, `custom/keybinds.lua`
+6. `workspaces.lua` and `monitors.lua` when they exist
+7. `hyprland/shellOverrides/main.lua`, last
 
 Later files win. So the user's `custom/` files override the defaults, and the shell's overrides win over both.
 

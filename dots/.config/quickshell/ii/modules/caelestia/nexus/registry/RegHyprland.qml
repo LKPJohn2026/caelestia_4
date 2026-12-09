@@ -2,7 +2,8 @@ import QtQuick
 import Caelestia.I18n
 
 // caelestia4: Nexus registry entries for the "hyprland" page (merged by Registry.qml). See RegPanels.qml for the format.
-// "h:" defaults are what dots/.config/hypr/hyprland/general.lua sets (Hyprland's own default where it sets nothing):
+// "h:" defaults are what dots/.config/hypr/hyprland/ (general.lua, input.lua, animations.lua) sets (Hyprland's own
+// default where it sets nothing):
 // a reset removes the key from the shell overrides file, so the option goes back to that.
 // `risky: true`: the option can blank or break the display on some GPUs; the row asks to keep the change and reverts it
 // after 10 s (pages/hyprland/KeepRevert.qml).
@@ -167,8 +168,8 @@ QtObject {
                 default: false
             },
             // caelestia4: touchpad (HyprInputPage's "Touchpad" section; it notes when no touchpad is connected).
-            // Defaults: what general.lua sets, else Hyprland's. Hyprland 0.57 sets the swipe itself with hl.gesture
-            // lines in general.lua (4 fingers sideways = workspaces), so only its options are here
+            // Defaults: what input.lua sets, else Hyprland's. Hyprland 0.57 sets the swipe itself with hl.gesture
+            // lines in input.lua (4 fingers sideways = workspaces), so only its options are here
             "h:input:touchpad:tap_to_click": {
                 route: "hyprland/input",
                 section: Tr.mark("Touchpad"),

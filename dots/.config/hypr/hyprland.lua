@@ -21,6 +21,8 @@ end
 -- Default configurations --
 require("hyprland.execs")
 require("hyprland.general")
+require("hyprland.input") -- caelestia4: keyboard, mouse, touchpad, gestures, cursor (split from general.lua)
+require("hyprland.animations") -- caelestia4: curves and animations (split from general.lua)
 require("hyprland.rules")
 require("hyprland.colors")
 if is_file_exists(HOME .. "/.config/hypr/custom/nexus-keybinds.lua") then require("custom.nexus-keybinds") end -- caelestia4: shortcuts changed in Nexus (before the keybinds: it changes them as they are made)

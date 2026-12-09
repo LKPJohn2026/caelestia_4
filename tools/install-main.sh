@@ -190,7 +190,7 @@ if [[ ! -f "$CFG/hypr/hypridle-timeouts.conf" ]]; then
   "$CFG/quickshell/ii/scripts/caelestia4/hypridle-timeouts.sh" "${lockm:-5}" "${offm:-10}" "${sleepm:-15}" "${lockb:-true}" \
     && say "created $CFG/hypr/hypridle-timeouts.conf (idle: lock ${lockm}m, screen off ${offm}m, suspend ${sleepm}m)"
 fi
-# The keyboard from localectl when it isn't plain US (general.lua's default): the first login and the lock screen's
+# The keyboard from localectl when it isn't plain US (input.lua's default): the first login and the lock screen's
 # password need the right one. Once only: what's in custom/general.lua or set in Nexus stays.
 keyboard=$(localectl status 2>/dev/null || true)
 kb_layout=$(sed -n 's/^ *X11 Layout: *//p' <<<"$keyboard")
