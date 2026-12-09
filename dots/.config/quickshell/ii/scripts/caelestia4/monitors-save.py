@@ -147,8 +147,7 @@ def main():
         applied = next((e[1] for e in reversed(existing) if matches(e[2], m)), {})
         rule += [f"    {key} = {value}," for key, value in applied.items() if key not in OURS]
         rule.append(f'    transform = {m["transform"]}')
-        desc = m["description"].replace("\n", " ")
-        lines += [f"-- {desc}\nhl.monitor({{\n" + "\n".join(rule) + "\n})"]
+        lines += ["hl.monitor({\n" + "\n".join(rule) + "\n})"]
 
     with open(out + ".tmp", "w", encoding="utf-8", errors="surrogateescape") as file:
         file.write("\n".join(lines) + "\n")
