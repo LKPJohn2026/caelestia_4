@@ -102,7 +102,7 @@ QtObject {
                         label: Tr.mark("Fullscreen games and video")
                     }
                 ],
-                default: 0
+                default: 2 // caelestia4: hyprland/gaming.lua
             },
             "h:render:cm_auto_hdr": {
                 route: "display",

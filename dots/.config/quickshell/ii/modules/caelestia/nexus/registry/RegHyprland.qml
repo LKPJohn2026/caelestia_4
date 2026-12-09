@@ -2,9 +2,9 @@ import QtQuick
 import Caelestia.I18n
 
 // caelestia4: Nexus registry entries for the "hyprland" page (merged by Registry.qml). See RegPanels.qml for the format.
-// "h:" defaults are what dots/.config/hypr/hyprland/ (general.lua, input.lua, animations.lua) sets (Hyprland's own
-// default where it sets nothing):
-// a reset removes the key from the shell overrides file, so the option goes back to that.
+// "h:" defaults are what dots/.config/hypr/hyprland/ (general.lua, input.lua, animations.lua, gaming.lua) sets
+// (Hyprland's own default where it sets nothing): a reset removes the key from the shell overrides file, so the
+// option goes back to that.
 // `risky: true`: the option can blank or break the display on some GPUs; the row asks to keep the change and reverts it
 // after 10 s (pages/hyprland/KeepRevert.qml).
 QtObject {
@@ -580,7 +580,7 @@ QtObject {
                 min: 1,
                 max: 240,
                 step: 5,
-                default: 15
+                default: 60 // caelestia4: hyprland/gaming.lua
             },
 
             // Hyprland > Keyboard shortcuts (pages/hyprland/KeybindsPage.qml): a list editor, so no row of its own;

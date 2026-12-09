@@ -1,7 +1,7 @@
 -- caelestia4: how Hyprland looks and behaves: the fallback monitor rule, gaps and borders, decoration, layout,
 -- misc, Xwayland and render. Border colours are in colors.lua (from the wallpaper), keyboard / mouse / touchpad,
--- gestures and the cursor in input.lua, curves and animations in animations.lua. Change them in
--- custom/general.lua, which loads after these.
+-- gestures and the cursor in input.lua, curves and animations in animations.lua, tearing and
+-- VRR for games in gaming.lua. Change them in custom/general.lua, which loads after these.
 
 -- Any screen without a rule of its own (monitors.lua, saved by Nexus > Display)
 hl.monitor({
@@ -23,7 +23,6 @@ hl.config({
         resize_on_border = true,
 
         no_focus_fallback = true,
-        allow_tearing = true, -- This just allows the `immediate` window rule to work
         snap = {
             enabled = true,
             window_gap = 4,
@@ -77,7 +76,6 @@ hl.config({
     misc = {
         disable_hyprland_logo = true,
         disable_splash_rendering = true,
-        vrr = 0,
         mouse_move_enables_dpms = true,
         key_press_enables_dpms = true,
         animate_manual_resizes = false,

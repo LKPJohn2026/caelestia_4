@@ -36,11 +36,6 @@ hl.window_rule({match = {title = "^([Pp]icture[-\\s]?[Ii]n[-\\s]?[Pp]icture)$" }
 hl.window_rule({match = {title = ".*is sharing (a window|your screen).*" },
     float = true, pin = true, move = {"(monitor_w*.5-window_w*.5)", "(monitor_h-window_h-12)"} })
 
--- --- Tearing ---
-hl.window_rule({match = {title = ".*\\.exe" }, immediate = true})
-hl.window_rule({match = {title = ".*minecraft.*" }, immediate = true})
-hl.window_rule({match = {class = "^(steam_app).*" }, immediate = true})
-
 -- No shadow for tiled windows
 hl.window_rule({match = {float = false }, no_shadow = true})
 

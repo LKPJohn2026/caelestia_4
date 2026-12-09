@@ -9,7 +9,7 @@ The config is Lua (Hyprland 0.55 or newer). Run `machine-map.py` for the version
 1. `hyprland/lib`, `hyprland/services`, `hyprland/variables`, then `custom/variables.lua`
 2. `hyprland/env`, then `custom/env.lua`
 3. `hyprland/execs`, `hyprland/general` (look), `hyprland/input` (keyboard, mouse, touchpad, gestures, cursor),
-   `hyprland/animations`, `hyprland/rules`, `hyprland/colors`
+   `hyprland/animations`, `hyprland/rules`, `hyprland/gaming` (the `game` tag, tearing, VRR), `hyprland/colors`
 4. `custom/nexus-keybinds.lua` when it exists, then `hyprland/keybinds`, `hyprland/resizer`, `hyprland/session`
 5. `custom/execs.lua`, `custom/general.lua`, `custom/rules.lua`, `custom/keybinds.lua`
 6. `workspaces.lua` and `monitors.lua` when they exist
