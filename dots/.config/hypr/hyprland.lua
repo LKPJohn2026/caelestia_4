@@ -44,7 +44,7 @@ if is_file_exists(HOME .. "/.config/hypr/custom/keybinds.lua") then
     require("custom.keybinds")
 end
 
--- nwg-displays support --
+-- Workspace rules and screens (monitors.lua is saved by Nexus > Display) --
 if is_file_exists(HOME .. "/.config/hypr/workspaces.lua") then
     require("workspaces")
 end
