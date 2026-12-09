@@ -17,6 +17,12 @@ Singleton {
         property color m3errorContainer: "#662222"
         property color m3error: "#ff5555"
         property color m3onError: "#330000"
+        property color m3onErrorContainer: "#ffdddd"
+        property color m3primary: "#4466aa"
+        property color m3onPrimary: "#ffffff"
+        property color m3surfaceContainerLow: "#1e1e1e"
+        property color m3tertiaryContainer: "#225533"
+        property color m3onTertiaryContainer: "#ddffee"
     }
     property QtObject tPalette: QtObject {
         property color m3surfaceContainerHigh: "#2a2a2a"

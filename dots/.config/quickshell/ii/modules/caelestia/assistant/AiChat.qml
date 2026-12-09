@@ -10,11 +10,12 @@ import qs.modules.caelestia.assistant.aiChat
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
-import Qt5Compat.GraphicalEffects
 import Quickshell
 import Quickshell.Io
 import qs.modules.caelestia.components // caelestia4: last, so StyledText is Caelestia's
 import qs.modules.caelestia.components.controls
+import qs.modules.caelestia.components.containers as CCon // caelestia4: aliased (its StyledListView is not end-4's)
+import qs.modules.caelestia.assistant.chat // caelestia4: the composer's chips (ChipScroller, QuickChip)
 import "../../../services/ai/handoff.js" as Handoff // caelestia4: /clipboard's text, fenced (and the others' warnings)
 import "../../../services/ai/safety.js" as Safety // caelestia4: visibleText for the hand-off's text
 import "../../../services/acp/present.js" as Present // caelestia4: promptFits, the relay's cap for a pre-fill
@@ -215,8 +216,14 @@ Item {
         root.keepHandoff = false;
     }
 
-    // caelestia4: Esc in the input: drops a recording (no text comes), else detaches the file. true when it did either
+    // caelestia4: Esc in the input: closes the chat menu or a picker, else drops a recording (no text comes), else
+    // detaches the file. true when it did one
     function escapeInput(): bool {
+        if (root.agentMenuOpen || root.pickerKind !== "") {
+            root.agentMenuOpen = false;
+            root.pickerKind = "";
+            return true;
+        }
         if (root.dictating) {
             Dictation.cancel();
             return true;
@@ -228,8 +235,8 @@ Item {
         return false;
     }
 
-    // caelestia4: the agent's actions, shown by a click on its name in the status pill: the terminal hand-off and the
-    // panic (agent-panic.py too)
+    // caelestia4: the chat menu, shown by a click on the identity chip in the header card (the agent's name or the
+    // built-in model's): the backend, the commands that need a click, the terminal hand-off and the panic
     property bool agentMenuOpen: false
 
     function setBackend(name) {
@@ -661,6 +668,9 @@ Inline w/ backslash and round brackets \\(e^{i\\pi} + 1 = 0\\)
         }
     }
 
+    // caelestia4: a line of the header (the identity, a meter) or of a safety strip. filled: a clickable chip (a
+    // container, a hover layer, a chevron that turns while its panel is open); else a plain meter. Squeezed, only its
+    // text shrinks (elided): the icon keeps its room
     component StatusItem: MouseArea {
         id: statusItem
         property string icon
@@ -668,20 +678,61 @@ Inline w/ backslash and round brackets \\(e^{i\\pi} + 1 = 0\\)
         property string description
         property real textMaxWidth: Infinity // caelestia4: past it the text is elided (the agent's session title)
         property color colour: Colours.palette.m3outline // caelestia4: the usage level, computer use
+        property bool filled: false
+        property bool chevron: false
+        property bool open: false
+        property color fill: Colours.palette.m3secondaryContainer
         hoverEnabled: true
-        implicitHeight: statusItemRowLayout.implicitHeight
-        implicitWidth: statusItemRowLayout.implicitWidth
+        cursorShape: statusItem.filled ? Qt.PointingHandCursor : Qt.ArrowCursor
+        implicitHeight: statusItemRowLayout.implicitHeight + (statusItem.filled ? CC.Tokens.padding.small * 2 : 0)
+        implicitWidth: statusItemRowLayout.implicitWidth + (statusItem.filled ? CC.Tokens.padding.medium * 2 : 0)
+        Layout.minimumWidth: statusItemIcon.implicitWidth + (statusItem.filled ? CC.Tokens.padding.medium * 2 : 0)
+        Layout.maximumWidth: implicitWidth
+        Layout.fillWidth: true
+        clip: true
+        Accessible.role: statusItem.filled ? Accessible.Button : Accessible.StaticText
+        Accessible.name: statusItem.statusText !== "" ? statusItem.statusText : statusItem.description
+
+        StyledRect {
+            anchors.fill: parent
+            visible: statusItem.filled
+            radius: CC.Tokens.rounding.full
+            color: statusItem.fill
+
+            StyledRect { // the hover layer (the item itself takes the click: the tests click it)
+                anchors.fill: parent
+                radius: parent.radius
+                color: Colours.palette.m3onSurface
+                opacity: statusItem.containsMouse ? 0.08 : 0
+
+                Behavior on opacity {
+                    Anim {
+                        type: Anim.DefaultEffects
+                    }
+                }
+            }
+        }
 
         RowLayout {
             id: statusItemRowLayout
-            spacing: 0
+            anchors {
+                left: parent.left
+                right: parent.right
+                verticalCenter: parent.verticalCenter
+                leftMargin: statusItem.filled ? CC.Tokens.padding.medium : 0
+                rightMargin: statusItem.filled ? CC.Tokens.padding.small : 0
+            }
+            spacing: CC.Tokens.spacing.extraSmall
             MaterialSymbol {
+                id: statusItemIcon
                 text: statusItem.icon
                 iconSize: Appearance.font.pixelSize.huge
                 color: statusItem.colour // caelestia4
             }
             StyledText {
+                Layout.fillWidth: true
                 Layout.maximumWidth: statusItem.textMaxWidth // caelestia4
+                visible: statusItem.statusText !== ""
                 elide: Text.ElideRight // caelestia4
                 // caelestia4: already plain in Caelestia's StyledText; kept explicit for the agent's title
                 textFormat: Text.PlainText
@@ -689,6 +740,19 @@ Inline w/ backslash and round brackets \\(e^{i\\pi} + 1 = 0\\)
                 text: statusItem.statusText
                 color: statusItem.colour // caelestia4
                 animate: true
+            }
+            MaterialSymbol {
+                visible: statusItem.chevron
+                text: "expand_more"
+                iconSize: Appearance.font.pixelSize.huge
+                color: statusItem.colour
+                rotation: statusItem.open ? 180 : 0
+
+                Behavior on rotation {
+                    Anim {
+                        type: Anim.DefaultEffects
+                    }
+                }
             }
         }
 
@@ -706,83 +770,226 @@ Inline w/ backslash and round brackets \\(e^{i\\pi} + 1 = 0\\)
         color: Colours.palette.m3outlineVariant
     }
 
+    // caelestia4: a safety strip in the header card (computer use on, its tools blocked, ydotool stopped): a chip with
+    // its state, a line that wraps, and its buttons, which wrap under the line when the page is narrow. Never in a menu
+    // and never covered by one
+    component SafetyRow: StyledRect {
+        id: safetyRow
+        property string icon
+        property string title
+        property string line
+        property string tip
+        property color tone: Colours.palette.m3tertiary
+        property real pulse: 1
+        readonly property alias chip: safetyChip
+        default property alias actions: safetyActions.data
+        Layout.fillWidth: true
+        implicitHeight: safetyColumn.implicitHeight + CC.Tokens.padding.small * 2
+        radius: CC.Tokens.rounding.medium
+        color: Qt.alpha(safetyRow.tone, 0.12)
+        border.width: 1
+        border.color: Qt.alpha(safetyRow.tone, 0.5)
+
+        Behavior on tone {
+            CAnim {}
+        }
+
+        ColumnLayout {
+            id: safetyColumn
+            anchors {
+                left: parent.left
+                right: parent.right
+                verticalCenter: parent.verticalCenter
+                leftMargin: CC.Tokens.padding.medium
+                rightMargin: CC.Tokens.padding.medium
+            }
+            spacing: CC.Tokens.spacing.extraSmall
+
+            StatusItem {
+                id: safetyChip
+                opacity: safetyRow.pulse
+                icon: safetyRow.icon
+                statusText: safetyRow.title
+                colour: safetyRow.tone
+                description: safetyRow.tip
+            }
+            StyledText {
+                Layout.fillWidth: true
+                visible: text !== ""
+                text: safetyRow.line
+                wrapMode: Text.Wrap
+                font: CC.Tokens.font.body.small
+                color: Colours.palette.m3onSurface
+            }
+            Flow {
+                id: safetyActions
+                Layout.fillWidth: true
+                spacing: CC.Tokens.spacing.small
+            }
+        }
+    }
+
+    // caelestia4: a row of the chat menu (the panel under the identity chip): an icon and a label that wraps. Each runs
+    // the command typed in the input would (root.handleInput), or puts it in the input when it needs a value
+    component ChatMenuRow: ApiCommandButton {
+        id: menuRow
+        property string icon
+        property bool danger: false
+        Layout.fillWidth: true
+        radius: CC.Tokens.rounding.medium
+        colBackground: menuRow.danger ? Colours.palette.m3errorContainer : Colours.tPalette.m3surfaceContainerHigh
+        colText: menuRow.danger ? Colours.palette.m3onErrorContainer : Colours.palette.m3onSurface
+        wrap: true
+        maximumLabelWidth: Math.max(0, menuRow.width - CC.Tokens.padding.medium * 2)
+        contentItem: RowLayout {
+            width: Math.max(0, menuRow.width - CC.Tokens.padding.medium * 2)
+            spacing: CC.Tokens.spacing.small
+            MaterialIcon {
+                text: menuRow.icon
+                color: menuRow.colText
+            }
+            StyledText {
+                Layout.fillWidth: true
+                text: menuRow.buttonText
+                wrapMode: Text.WrapAtWordBoundaryOrAnywhere
+                font: CC.Tokens.font.body.small
+                color: menuRow.colText
+            }
+        }
+    }
+
+    // caelestia4: fills the input with a command that needs a value; its suggestions list the values
+    function fillCommand(command: string) {
+        root.agentMenuOpen = false;
+        root.pickerKind = "";
+        messageInputField.text = root.commandPrefix + command + " ";
+        messageInputField.cursorPosition = messageInputField.text.length;
+        messageInputField.forceActiveFocus();
+    }
+
+    // caelestia4: runs a command from a chip or a menu row as if typed (one code path); the draft is kept
+    function runCommand(command: string) {
+        root.agentMenuOpen = false;
+        root.pickerKind = "";
+        root.handleInput(root.commandPrefix + command);
+    }
+
+    // caelestia4: the quick chips' picker (mode, model, tool): what it lists, the current one marked
+    property string pickerKind: ""
+    function pickerOptions(kind: string): var {
+        if (kind === "mode" && root.acpMode)
+            return AcpClient.modes.map(m => ({ "value": m.id, "label": m.name, "current": m.id === AcpClient.currentMode }));
+        if (kind === "model" && root.acpMode)
+            return AcpClient.selectOptions("model").map(o => ({ "value": o.value, "label": o.name, "current": o.current === true }));
+        if (kind === "model")
+            return Ai.modelList.map(id => ({ "value": id, "label": Ai.models[id]?.name ?? id, "current": id === Ai.currentModelId }));
+        if (kind === "tool")
+            return Ai.availableTools.map(t => ({ "value": t, "label": t.charAt(0).toUpperCase() + t.slice(1), "current": t === Ai.currentTool }));
+        return [];
+    }
+    function togglePicker(kind: string) {
+        root.agentMenuOpen = false;
+        root.pickerKind = root.pickerKind === kind ? "" : kind;
+    }
+
+    // caelestia4: a hand-off's reason, as its chip in the input names it
+    readonly property var handoffWords: ({
+        "notification": Translation.tr("Text from a notification"),
+        "crash-log": Translation.tr("Text from a crash log"),
+        "clipboard": Translation.tr("Text from the clipboard")
+    })
+
+    // caelestia4: the list's index of a request waiting for the user (an agent's permission, a built-in approval), -1
+    // when none. The "Answer the request" pill only scrolls to it
+    readonly property int liveRequestIndex: {
+        const ids = messageModel.values;
+        for (let i = ids.length - 1; i >= 0; i--) {
+            const message = root.chat.messageByID[ids[i]];
+            if (root.acpMode ? AcpClient.pendingPermission(message) !== null : (message?.functionPending ?? false))
+                return i;
+        }
+        return -1;
+    }
+
+    // caelestia4: the chat menu's clear in agent mode: a first click arms it, a second within 3 s ends the session
+    property bool clearArmed: false
+    Timer {
+        id: clearDisarm
+        interval: 3000
+        onTriggered: root.clearArmed = false
+    }
+    onAgentMenuOpenChanged: {
+        if (!root.agentMenuOpen)
+            root.clearArmed = false;
+    }
+
     ColumnLayout {
         id: columnLayout
         anchors {
             fill: parent
             margins: root.padding
         }
-        spacing: root.padding
+        spacing: CC.Tokens.spacing.small
 
-        Item {
-            // Messages
+        StyledRect { // caelestia4: the header card: who you talk to, the session's title, what it uses, the safety strips
+            id: headerCard
             Layout.fillWidth: true
-            Layout.fillHeight: true
-            layer.enabled: true
-            layer.effect: OpacityMask {
-                maskSource: Rectangle {
-                    width: swipeView.width
-                    height: swipeView.height
-                    radius: CC.Tokens.rounding.small
-                }
+            implicitHeight: headerColumn.implicitHeight + CC.Tokens.padding.small * 2
+            radius: CC.Tokens.rounding.large
+            color: Colours.tPalette.m3surfaceContainerHigh
+
+            Behavior on implicitHeight {
+                Anim {}
             }
 
-            StyledRectangularShadow {
-                z: 1
-                target: statusBg
-                opacity: messageListView.atYBeginning ? 0 : 1
-                visible: opacity > 0
-                Behavior on opacity {
-                    animation: Appearance.animation.elementMoveFast.numberAnimation.createObject(this)
-                }
-            }
-            Rectangle {
-                id: statusBg
-                z: 2
+            ColumnLayout {
+                id: headerColumn
                 anchors {
-                    horizontalCenter: parent.horizontalCenter
+                    left: parent.left
+                    right: parent.right
                     top: parent.top
-                    topMargin: 4
+                    margins: CC.Tokens.padding.small
                 }
-                implicitWidth: statusRowLayout.implicitWidth + CC.Tokens.padding.large * 2
-                implicitHeight: Math.max(statusRowLayout.implicitHeight + CC.Tokens.padding.small * 2, 34)
-                radius: CC.Tokens.rounding.full // caelestia4
-                color: messageListView.atYBeginning ? Colours.tPalette.m3surfaceContainerHigh : Colours.palette.m3surfaceContainerHigh
-                Behavior on color {
-                    animation: Appearance.animation.elementMoveFast.colorAnimation.createObject(this)
-                }
+                spacing: CC.Tokens.spacing.small
+
                 RowLayout {
                     id: statusRowLayout
-                    anchors.centerIn: parent
-                    spacing: 10
+                    Layout.fillWidth: true
+                    spacing: CC.Tokens.spacing.small
 
-                    StatusItem { // caelestia4: the agent, and how much of its context the session uses
+                    StatusItem { // caelestia4: the agent; a click opens the chat menu under it
                         visible: root.acpMode
-                        cursorShape: Qt.PointingHandCursor
-                        onClicked: root.agentMenuOpen = !root.agentMenuOpen // its actions, above the input
+                        filled: true
+                        chevron: true
+                        open: root.agentMenuOpen
+                        Layout.minimumWidth: Math.min(implicitWidth, root.width * 0.35)
+                        onClicked: root.agentMenuOpen = !root.agentMenuOpen
                         icon: "terminal"
+                        colour: Colours.palette.m3onSecondaryContainer
                         statusText: root.acpMode ? AcpClient.agentName : "" // root.acpMode first: AcpClient is made only when used
                         description: !root.acpMode ? "" : AcpClient.ready ? Translation.tr("The agent is ready") : AcpClient.status === "starting" ? Translation.tr("The agent is starting")
                             : AcpClient.status === "error" ? Translation.tr("The agent could not start: see the last message") : Translation.tr("The agent starts with your next message")
                     }
-                    StatusSeparator { // caelestia4: the session's title, as the agent named it (plain text, elided)
-                        visible: root.acpMode && AcpClient.sessionTitle !== ""
+                    StatusItem { // caelestia4: the built-in assistant's model; a click opens the chat menu under it
+                        visible: !root.acpMode
+                        filled: true
+                        chevron: true
+                        open: root.agentMenuOpen
+                        Layout.minimumWidth: Math.min(implicitWidth, root.width * 0.35)
+                        onClicked: root.agentMenuOpen = !root.agentMenuOpen
+                        icon: "neurology"
+                        colour: Colours.palette.m3onSecondaryContainer
+                        statusText: root.acpMode ? "" : Ai.getModel().name
+                        description: Translation.tr("Current model: %1\nSet it with %2model MODEL").arg(Ai.getModel().name).arg(root.commandPrefix)
                     }
-                    StatusItem {
-                        visible: root.acpMode && AcpClient.sessionTitle !== ""
-                        icon: "chat"
-                        statusText: root.acpMode ? AcpClient.sessionTitle : ""
-                        textMaxWidth: 160
-                        // Not the title itself: the tooltip reads markup
-                        description: Translation.tr("This session's title, as the agent named it")
-                    }
-                    StatusSeparator {
-                        visible: root.acpMode && AcpClient.usageView.pillText !== ""
+                    Item { // the meters keep to the right
+                        Layout.fillWidth: true
                     }
                     // caelestia4: the usage meter (present.js usageView): context, the 5-hour limit, the cost
                     StatusItem {
                         id: usagePill
                         visible: root.acpMode && AcpClient.usageView.pillText !== ""
+                        Layout.maximumWidth: Math.min(implicitWidth, root.width * 0.45)
                         icon: "data_usage"
                         statusText: root.acpMode ? AcpClient.usageView.pillText : ""
                         readonly property string level: root.acpMode ? AcpClient.usageView.level : "ok"
@@ -792,52 +999,11 @@ Inline w/ backslash and round brackets \\(e^{i\\pi} + 1 = 0\\)
                         description: !root.acpMode ? "" : AcpClient.usageTooltip !== "" ? AcpClient.usageTooltip
                             : Translation.tr("Context used by this session")
                     }
-                    StatusSeparator {
-                        visible: root.acpMode && (AcpClient.hands.present || AcpClient.handsBlocked)
-                    }
-                    StatusItem { // caelestia4: a computer-use tool is in the session; it pulses while one runs
-                        id: handsChip
-                        visible: root.acpMode && AcpClient.hands.present
-                        icon: "back_hand"
-                        statusText: Translation.tr("Agent has hands")
-                        colour: root.acpMode && AcpClient.hands.active ? Colours.palette.m3error
-                            : Colours.palette.m3tertiary
-                        description: Translation.tr(
-                            "Can drive your mouse and keyboard; each action asks you. Super+Shift+Esc stops it")
-                        SequentialAnimation on opacity {
-                            running: root.acpMode && AcpClient.hands.active
-                            loops: Animation.Infinite
-                            onRunningChanged: {
-                                if (!running)
-                                    handsChip.opacity = 1;
-                            }
-                            NumberAnimation {
-                                to: 0.35
-                                duration: 600
-                            }
-                            NumberAnimation {
-                                to: 1
-                                duration: 600
-                            }
-                        }
-                    }
-                    StatusItem { // caelestia4: after a breach or the panic, until "Allow again" (above the input)
-                        id: handsBlockedChip
-                        visible: root.acpMode && AcpClient.handsBlocked
-                        icon: "block"
-                        statusText: Translation.tr("Computer-use tools blocked")
-                        colour: Colours.palette.m3error
-                        description: Translation.tr(
-                            "Computer-use tools are denied at the agent's next start until you allow them again")
-                    }
                     StatusItem {
                         visible: !root.acpMode
                         icon: Ai.currentModelHasApiKey ? "key" : "key_off"
                         statusText: ""
                         description: Ai.currentModelHasApiKey ? Translation.tr("API key is set\nChange with /key YOUR_API_KEY") : Translation.tr("No API key\nSet it with /key YOUR_API_KEY")
-                    }
-                    StatusSeparator {
-                        visible: !root.acpMode
                     }
                     StatusItem {
                         visible: !root.acpMode
@@ -845,17 +1011,104 @@ Inline w/ backslash and round brackets \\(e^{i\\pi} + 1 = 0\\)
                         statusText: Ai.temperature.toFixed(1)
                         description: Translation.tr("Temperature\nChange with /temp VALUE")
                     }
-                    StatusSeparator {
-                        visible: !root.acpMode && Ai.tokenCount.total > 0
-                    }
                     StatusItem {
                         visible: !root.acpMode && Ai.tokenCount.total > 0
+                        Layout.maximumWidth: Math.min(implicitWidth, root.width * 0.25)
                         icon: "token"
                         statusText: Ai.tokenCount.total
                         description: Translation.tr("Total token count\nInput: %1\nOutput: %2").arg(Ai.tokenCount.input).arg(Ai.tokenCount.output)
                     }
                 }
+
+                // caelestia4: the session's title, as the agent named it (plain text, elided), on its own line
+                StatusItem {
+                    visible: root.acpMode && AcpClient.sessionTitle !== ""
+                    icon: "chat"
+                    statusText: root.acpMode ? AcpClient.sessionTitle : ""
+                    textMaxWidth: 600
+                    Layout.fillWidth: true
+                    // Not the title itself: the tooltip reads markup
+                    description: Translation.tr("This session's title, as the agent named it")
+                }
+
+                SafetyRow { // caelestia4: a computer-use tool is in the session; it pulses while one runs
+                    id: handsStrip
+                    visible: root.acpMode && AcpClient.hands.present
+                    icon: "back_hand"
+                    title: Translation.tr("Agent has hands")
+                    tone: root.acpMode && AcpClient.hands.active ? Colours.palette.m3error : Colours.palette.m3tertiary
+                    line: Translation.tr("The agent can use your mouse and keyboard. %1 stops it.").arg("Super+Shift+Esc")
+                    tip: Translation.tr(
+                        "Can drive your mouse and keyboard; each action asks you. Super+Shift+Esc stops it")
+
+                    SequentialAnimation on pulse {
+                        running: root.acpMode && AcpClient.hands.active
+                        loops: Animation.Infinite
+                        onRunningChanged: {
+                            if (!running)
+                                handsStrip.pulse = 1;
+                        }
+                        NumberAnimation {
+                            to: 0.35
+                            duration: 600
+                        }
+                        NumberAnimation {
+                            to: 1
+                            duration: 600
+                        }
+                    }
+
+                    ApiCommandButton { // the panic in one click, outside any menu (the menu's has its own label)
+                        buttonText: Translation.tr("Stop computer use")
+                        colBackground: Colours.palette.m3error
+                        colText: Colours.palette.m3onError
+                        maximumLabelWidth: Math.max(0, handsStrip.width - CC.Tokens.padding.large * 3)
+                        downAction: () => AcpClient.panic(true)
+                    }
+                }
+
+                SafetyRow { // caelestia4: after a breach or the panic, until "Allow again"
+                    id: handsBlockedStrip
+                    visible: root.acpMode && AcpClient.handsBlocked
+                    icon: "block"
+                    title: Translation.tr("Computer-use tools blocked")
+                    tone: Colours.palette.m3error
+                    line: Translation.tr("Computer-use tools are blocked for this session.")
+                    tip: Translation.tr(
+                        "Computer-use tools are denied at the agent's next start until you allow them again")
+
+                    ApiCommandButton {
+                        id: allowHandsAction
+                        visible: root.acpMode && AcpClient.handsBlocked
+                        buttonText: Translation.tr("Allow again")
+                        maximumLabelWidth: Math.max(0, handsBlockedStrip.width - CC.Tokens.padding.large * 3)
+                        downAction: () => AcpClient.allowHands()
+                    }
+                }
+
+                SafetyRow { // caelestia4: the panic stopped ydotool; one click starts it again
+                    id: ydotoolStrip
+                    visible: root.acpMode && AcpClient.ydotoolStopped
+                    icon: "keyboard_off"
+                    title: Translation.tr("The panic stopped ydotool")
+                    tone: Colours.palette.m3error
+
+                    ApiCommandButton {
+                        id: ydotoolAction
+                        visible: root.acpMode && AcpClient.ydotoolStopped
+                        buttonText: Translation.tr("Start ydotool again")
+                        maximumLabelWidth: Math.max(0, ydotoolStrip.width - CC.Tokens.padding.large * 3)
+                        downAction: () => AcpClient.startYdotool()
+                    }
+                }
             }
+        }
+
+        Item { // Messages (caelestia4: clipped to this area, under the header card; no mask that reads other files)
+            id: messageArea
+            Layout.fillWidth: true
+            Layout.fillHeight: true
+            clip: true
 
             ScrollEdgeFade {
                 z: 1
@@ -867,27 +1120,19 @@ Inline w/ backslash and round brackets \\(e^{i\\pi} + 1 = 0\\)
                 id: messageListView
                 z: 0
                 anchors.fill: parent
-                spacing: 10
+                spacing: CC.Tokens.spacing.small
                 popin: false
-                topMargin: statusBg.implicitHeight + statusBg.anchors.topMargin * 2
+                topMargin: CC.Tokens.padding.small
 
                 touchpadScrollFactor: Config.options.interactions.scrolling.touchpadScrollFactor * 1.4
                 mouseScrollFactor: Config.options.interactions.scrolling.mouseScrollFactor * 1.4
 
                 property int lastResponseLength: 0
-                // onContentHeightChanged: {
-                //     if (atYEnd)
-                //         Qt.callLater(positionViewAtEnd);
-                // }
-                // onCountChanged: {
-                //     // Auto-scroll when new messages are added
-                //     if (atYEnd)
-                //         Qt.callLater(positionViewAtEnd);
-                // }
 
                 add: null // Prevent function calls from being janky
 
                 model: ScriptModel {
+                    id: messageModel
                     values: root.chat.messageIDs.filter(id => {
                         const message = root.chat.messageByID[id];
                         return message?.visibleToUser ?? true;
@@ -916,47 +1161,314 @@ Inline w/ backslash and round brackets \\(e^{i\\pi} + 1 = 0\\)
 
             ScrollToBottomButton {
                 z: 3
+                visible: opacity > 0 && !answerRequestButton.visible
                 target: messageListView
+            }
+
+            // caelestia4: a request waits out of view: this pill scrolls to it (it answers nothing, takes no focus)
+            IconTextButton {
+                id: answerRequestButton
+                z: 3
+                readonly property bool inView: {
+                    messageListView.contentY;
+                    messageListView.height;
+                    const item = root.liveRequestIndex >= 0 ? messageListView.itemAtIndex(root.liveRequestIndex) : null;
+                    return item !== null && item.y + item.height > messageListView.contentY
+                        && item.y < messageListView.contentY + messageListView.height;
+                }
+                visible: root.liveRequestIndex >= 0 && !inView
+                anchors.bottom: parent.bottom
+                anchors.horizontalCenter: parent.horizontalCenter
+                anchors.bottomMargin: CC.Tokens.padding.medium
+                type: IconTextButton.Tonal
+                icon: "gpp_maybe"
+                text: Translation.tr("Answer the request")
+                onClicked: messageListView.positionViewAtIndex(root.liveRequestIndex, ListView.Contain)
+            }
+
+            MouseArea { // caelestia4: a click beside the chat menu closes it
+                z: 4
+                anchors.fill: parent
+                visible: root.agentMenuOpen
+                onClicked: root.agentMenuOpen = false
+            }
+
+            StyledRect { // caelestia4: the chat menu, under the header card (never over a safety strip), in this tree
+                id: chatMenu
+                z: 5
+                visible: root.agentMenuOpen
+                anchors {
+                    top: parent.top
+                    left: parent.left
+                    right: parent.right
+                }
+                height: Math.min(chatMenuColumn.implicitHeight + CC.Tokens.padding.small * 2, messageArea.height)
+                radius: CC.Tokens.rounding.large
+                color: Colours.palette.m3surfaceContainerLow
+                border.width: 1
+                border.color: Colours.palette.m3outlineVariant
+                opacity: root.agentMenuOpen ? 1 : 0
+
+                Behavior on opacity {
+                    Anim {
+                        type: Anim.DefaultEffects
+                    }
+                }
+
+                MouseArea { // clicks inside stay inside
+                    anchors.fill: parent
+                }
+
+                CCon.StyledFlickable {
+                    id: chatMenuFlick
+                    anchors.fill: parent
+                    anchors.margins: CC.Tokens.padding.small
+                    contentHeight: chatMenuColumn.implicitHeight
+                    interactive: contentHeight > height
+                    boundsBehavior: Flickable.StopAtBounds
+                    clip: true
+
+                    ColumnLayout {
+                        id: chatMenuColumn
+                        width: chatMenuFlick.width
+                        spacing: CC.Tokens.spacing.extraSmall
+
+                        RowLayout { // the backend: built-in or an agent
+                            Layout.fillWidth: true
+                            spacing: CC.Tokens.spacing.extraSmall / 2
+
+                            ApiCommandButton {
+                                Layout.fillWidth: true
+                                topRightRadius: CC.Tokens.rounding.extraSmall
+                                bottomRightRadius: CC.Tokens.rounding.extraSmall
+                                buttonText: Translation.tr("Built-in")
+                                maximumLabelWidth: Math.max(0, width - CC.Tokens.padding.medium * 2)
+                                colBackground: root.acpMode ? Colours.tPalette.m3surfaceContainerHigh : Colours.palette.m3secondaryContainer
+                                colText: root.acpMode ? Colours.palette.m3onSurface : Colours.palette.m3onSecondaryContainer
+                                downAction: () => root.runCommand("backend builtin")
+                            }
+                            ApiCommandButton {
+                                Layout.fillWidth: true
+                                topLeftRadius: CC.Tokens.rounding.extraSmall
+                                bottomLeftRadius: CC.Tokens.rounding.extraSmall
+                                buttonText: Translation.tr("Agent")
+                                maximumLabelWidth: Math.max(0, width - CC.Tokens.padding.medium * 2)
+                                colBackground: root.acpMode ? Colours.palette.m3secondaryContainer : Colours.tPalette.m3surfaceContainerHigh
+                                colText: root.acpMode ? Colours.palette.m3onSecondaryContainer : Colours.palette.m3onSurface
+                                downAction: () => root.runCommand("backend acp")
+                            }
+                        }
+
+                        // With an agent
+                        ChatMenuRow {
+                            visible: root.acpMode
+                            icon: "smart_toy"
+                            buttonText: Translation.tr("Switch agent")
+                            downAction: () => root.fillCommand("agent")
+                        }
+                        ChatMenuRow {
+                            visible: root.acpMode
+                            icon: "add_comment"
+                            buttonText: Translation.tr("New session")
+                            downAction: () => root.runCommand("new")
+                        }
+                        ChatMenuRow {
+                            visible: root.acpMode
+                            icon: "history"
+                            buttonText: Translation.tr("Load a session")
+                            downAction: () => root.fillCommand("load")
+                        }
+                        ChatMenuRow {
+                            visible: root.acpMode
+                            icon: "tune"
+                            buttonText: Translation.tr("Agent options")
+                            downAction: () => root.fillCommand("option")
+                        }
+                        ChatMenuRow {
+                            id: terminalAction
+                            visible: root.agentMenuOpen && root.acpMode
+                            icon: "terminal"
+                            buttonText: Translation.tr("Continue in a terminal")
+                            downAction: () => root.runCommand("terminal")
+                        }
+
+                        // With the built-in assistant
+                        ChatMenuRow {
+                            visible: !root.acpMode
+                            icon: "attach_file"
+                            buttonText: Translation.tr("Attach a file")
+                            downAction: () => root.fillCommand("attach")
+                        }
+                        ChatMenuRow {
+                            visible: !root.acpMode
+                            icon: "description"
+                            buttonText: Translation.tr("System prompt")
+                            downAction: () => root.fillCommand("prompt")
+                        }
+                        ChatMenuRow {
+                            visible: !root.acpMode
+                            icon: "save"
+                            buttonText: Translation.tr("Save chat")
+                            downAction: () => root.fillCommand("save")
+                        }
+                        ChatMenuRow {
+                            visible: !root.acpMode
+                            icon: "folder_open"
+                            buttonText: Translation.tr("Load chat")
+                            downAction: () => root.fillCommand("load")
+                        }
+                        ChatMenuRow {
+                            visible: !root.acpMode
+                            icon: "sticky_note_2"
+                            buttonText: Translation.tr("Notes")
+                            downAction: () => root.runCommand("notes")
+                        }
+                        ChatMenuRow {
+                            visible: !root.acpMode
+                            icon: Ai.currentModelHasApiKey ? "key" : "key_off"
+                            buttonText: Translation.tr("API key")
+                            downAction: () => root.fillCommand("key")
+                        }
+                        ChatMenuRow {
+                            visible: !root.acpMode
+                            icon: "device_thermostat"
+                            buttonText: Translation.tr("Temperature")
+                            downAction: () => root.fillCommand("temp")
+                        }
+
+                        // Both
+                        ChatMenuRow {
+                            icon: "content_paste"
+                            buttonText: Translation.tr("Put the clipboard's text in the input")
+                            downAction: () => root.runCommand("clipboard")
+                        }
+                        ChatMenuRow { // keeps the draft; with an agent's session the first click only arms it
+                            icon: "delete_sweep"
+                            danger: root.clearArmed
+                            buttonText: root.clearArmed ? Translation.tr("Click again to end this session")
+                                : root.acpMode ? Translation.tr("Clear and start over") : Translation.tr("Clear chat")
+                            downAction: () => {
+                                if (root.acpMode && !root.clearArmed && AcpClient.messageIDs.length > 0) {
+                                    root.clearArmed = true;
+                                    clearDisarm.restart();
+                                    return;
+                                }
+                                root.clearArmed = false;
+                                root.runCommand("clear");
+                            }
+                        }
+                        ChatMenuRow {
+                            id: panicAction
+                            visible: root.agentMenuOpen && root.acpMode
+                            icon: "front_hand"
+                            danger: true
+                            buttonText: Translation.tr("Stop the agent and its computer-use tools now")
+                            downAction: () => {
+                                root.agentMenuOpen = false;
+                                AcpClient.panic(true);
+                            }
+                        }
+                    }
+                }
             }
         }
 
-        DescriptionBox {
-            text: root.suggestionList[suggestions.selectedIndex]?.description ?? ""
-            showArrows: root.suggestionList.length > 1
-        }
-
-        Flow { // Suggestions (caelestia4: plain Flow of Caelestia chips)
+        StyledRect { // Suggestions (caelestia4: a list of rows above the input; long names elide, the footer has the whole description)
             id: suggestions
             visible: root.suggestionList.length > 0 && messageInputField.text.length > 0
             property int selectedIndex: 0
             Layout.fillWidth: true
-            spacing: 5
+            implicitHeight: suggestionColumn.implicitHeight + CC.Tokens.padding.small * 2
+            radius: CC.Tokens.rounding.large
+            color: Colours.palette.m3surfaceContainerLow
 
-            Repeater {
-                id: suggestionRepeater
-                model: {
-                    suggestions.selectedIndex = 0;
-                    return root.suggestionList.slice(0, 10);
+            onSelectedIndexChanged: { // keep the highlighted row in view
+                const row = suggestionRepeater.itemAt(suggestions.selectedIndex);
+                if (!row)
+                    return;
+                if (row.y < suggestionFlick.contentY)
+                    suggestionFlick.contentY = row.y;
+                else if (row.y + row.height > suggestionFlick.contentY + suggestionFlick.height)
+                    suggestionFlick.contentY = row.y + row.height - suggestionFlick.height;
+            }
+
+            ColumnLayout {
+                id: suggestionColumn
+                anchors {
+                    left: parent.left
+                    right: parent.right
+                    top: parent.top
+                    margins: CC.Tokens.padding.small
                 }
-                delegate: ApiCommandButton {
-                    id: commandButton
-                    colBackground: suggestions.selectedIndex === index ? Qt.tint(Colours.palette.m3secondaryContainer, Qt.alpha(Colours.palette.m3onSurface, 0.08)) : Colours.palette.m3secondaryContainer
-                    bounce: false
-                    contentItem: StyledText {
-                        font.pixelSize: Appearance.font.pixelSize.small
-                        color: Colours.palette.m3onSurface
-                        horizontalAlignment: Text.AlignHCenter
-                        text: modelData.displayName ?? modelData.name
-                    }
+                spacing: CC.Tokens.spacing.extraSmall
 
-                    onHoveredChanged: {
-                        if (commandButton.hovered) {
-                            suggestions.selectedIndex = index;
+                CCon.StyledFlickable {
+                    id: suggestionFlick
+                    Layout.fillWidth: true
+                    // up to six rows, then it scrolls
+                    Layout.preferredHeight: Math.min(suggestionRows.implicitHeight, (suggestionRepeater.itemAt(0)?.height ?? 0) * 6 + suggestionRows.spacing * 5)
+                    contentHeight: suggestionRows.implicitHeight
+                    interactive: contentHeight > height
+                    boundsBehavior: Flickable.StopAtBounds
+                    clip: true
+
+                    ColumnLayout {
+                        id: suggestionRows
+                        width: suggestionFlick.width
+                        spacing: 0
+
+                        Repeater {
+                            id: suggestionRepeater
+                            model: {
+                                suggestions.selectedIndex = 0;
+                                return root.suggestionList.slice(0, 30);
+                            }
+                            delegate: ApiCommandButton {
+                                id: commandButton
+                                required property var modelData
+                                required property int index
+                                Layout.fillWidth: true
+                                radius: CC.Tokens.rounding.medium
+                                colBackground: suggestions.selectedIndex === index ? Colours.palette.m3secondaryContainer : "transparent"
+                                bounce: false
+                                buttonText: commandButton.modelData.name
+                                contentItem: ColumnLayout {
+                                    width: Math.max(0, commandButton.width - CC.Tokens.padding.medium * 2)
+                                    spacing: 0
+                                    StyledText {
+                                        Layout.fillWidth: true
+                                        elide: Text.ElideRight
+                                        font: CC.Tokens.font.body.small
+                                        color: suggestions.selectedIndex === commandButton.index ? Colours.palette.m3onSecondaryContainer : Colours.palette.m3onSurface
+                                        text: commandButton.modelData.displayName ?? commandButton.modelData.name
+                                    }
+                                    StyledText {
+                                        Layout.fillWidth: true
+                                        visible: text !== "" && text !== "undefined"
+                                        elide: Text.ElideRight
+                                        maximumLineCount: 1
+                                        font: CC.Tokens.font.label.small
+                                        color: Colours.palette.m3outline
+                                        text: String(commandButton.modelData.description ?? "").split("\n")[0]
+                                    }
+                                }
+
+                                onHoveredChanged: {
+                                    if (commandButton.hovered) {
+                                        suggestions.selectedIndex = index;
+                                    }
+                                }
+                                onClicked: {
+                                    suggestions.acceptSuggestion(modelData.name);
+                                }
+                            }
                         }
                     }
-                    onClicked: {
-                        suggestions.acceptSuggestion(modelData.name);
-                    }
+                }
+
+                DescriptionBox {
+                    text: root.suggestionList[suggestions.selectedIndex]?.description ?? ""
+                    showArrows: root.suggestionList.length > 1
                 }
             }
 
@@ -981,102 +1493,147 @@ Inline w/ backslash and round brackets \\(e^{i\\pi} + 1 = 0\\)
             }
         }
 
-        Flow { // caelestia4: the agent's actions (a click on its name in the status pill) and computer use's state
-            id: agentActions
-            visible: root.acpMode && (root.agentMenuOpen || AcpClient.handsBlocked || AcpClient.ydotoolStopped)
-            Layout.fillWidth: true
-            spacing: 5
-
-            ApiCommandButton {
-                id: terminalAction
-                visible: root.agentMenuOpen
-                buttonText: Translation.tr("Continue in a terminal")
-                downAction: () => {
-                    root.agentMenuOpen = false;
-                    AcpClient.handOffToTerminal();
-                }
-            }
-            ApiCommandButton {
-                id: panicAction
-                visible: root.agentMenuOpen
-                colBackground: Colours.palette.m3errorContainer
-                buttonText: Translation.tr("Stop the agent and its computer-use tools now")
-                downAction: () => {
-                    root.agentMenuOpen = false;
-                    AcpClient.panic(true);
-                }
-            }
-            ApiCommandButton {
-                id: allowHandsAction
-                visible: root.acpMode && AcpClient.handsBlocked
-                buttonText: Translation.tr("Allow again")
-                downAction: () => AcpClient.allowHands()
-            }
-            ApiCommandButton {
-                id: ydotoolAction
-                visible: root.acpMode && AcpClient.ydotoolStopped
-                buttonText: Translation.tr("Start ydotool again")
-                downAction: () => AcpClient.startYdotool()
-            }
-        }
-
-        Rectangle { // Input area
+        StyledRect { // Input area (caelestia4: the composer card: one column, so nothing in it overlaps or slides under)
             id: inputWrapper
-            property real spacing: 5
             Layout.fillWidth: true
-            radius: CC.Tokens.rounding.large // caelestia4
+            readonly property bool multiline: messageInputField.lineCount > 1 || inputColumn.implicitHeight > actionRow.implicitHeight * 3
+            radius: multiline ? CC.Tokens.rounding.large : CC.Tokens.rounding.extraLarge
             color: Colours.tPalette.m3surfaceContainerHigh
-            implicitHeight: Math.max(inputFieldRowLayout.implicitHeight + inputFieldRowLayout.anchors.topMargin + commandButtonsRow.implicitHeight + commandButtonsRow.anchors.bottomMargin + spacing, 45) + (attachedFileIndicator.implicitHeight + spacing + attachedFileIndicator.anchors.topMargin)
+            implicitHeight: inputColumn.implicitHeight + CC.Tokens.padding.small * 2
             clip: true
+            // caelestia4: an error ring while dictating
+            border.width: root.dictating ? 2 : 0
+            border.color: Colours.palette.m3error
 
             Behavior on implicitHeight {
-                animation: Appearance.animation.elementMove.numberAnimation.createObject(this)
+                Anim {}
+            }
+            Behavior on radius {
+                Anim {
+                    type: Anim.DefaultEffects
+                }
             }
 
-            AttachedFileIndicator {
-                id: attachedFileIndicator
+            ColumnLayout {
+                id: inputColumn
                 anchors {
+                    left: parent.left
+                    right: parent.right
                     top: parent.top
-                    left: parent.left
-                    right: parent.right
-                    margins: visible ? 5 : 0
+                    margins: CC.Tokens.padding.small
                 }
-                filePath: root.acpMode ? "" : Ai.pendingFilePath // caelestia4: no files with an agent (text prompts only)
-                onRemove: Ai.attachFile("")
-            }
+                spacing: CC.Tokens.spacing.extraSmall
 
-            RowLayout { // Input field and send button
-                id: inputFieldRowLayout
-                anchors {
-                    bottom: commandButtonsRow.top
-                    left: parent.left
-                    right: parent.right
-                    bottomMargin: 5
+                ColumnLayout { // caelestia4: a quick chip's picker: each value runs the typed command (/mode ID, ...)
+                    id: picker
+                    visible: root.pickerKind !== ""
+                    Layout.fillWidth: true
+                    Layout.leftMargin: CC.Tokens.padding.small
+                    Layout.rightMargin: CC.Tokens.padding.small
+                    spacing: CC.Tokens.spacing.extraSmall
+                    readonly property var options: root.pickerOptions(root.pickerKind)
+
+                    StyledText {
+                        Layout.fillWidth: true
+                        wrapMode: Text.Wrap
+                        font: CC.Tokens.font.label.medium
+                        color: Colours.palette.m3outline
+                        text: root.pickerKind === "mode" ? Translation.tr("Mode")
+                            : root.pickerKind === "tool" ? Translation.tr("Tools") : Translation.tr("Model")
+                    }
+                    StyledText {
+                        Layout.fillWidth: true
+                        visible: picker.options.length === 0
+                        wrapMode: Text.Wrap
+                        font: CC.Tokens.font.body.small
+                        color: Colours.palette.m3onSurfaceVariant
+                        text: Translation.tr("Nothing to pick yet: the agent sends its choices once it has started")
+                    }
+                    Flow {
+                        Layout.fillWidth: true
+                        spacing: CC.Tokens.spacing.extraSmall
+                        Repeater {
+                            model: picker.options
+                            delegate: QuickChip {
+                                required property var modelData
+                                icon: modelData.current ? "check" : ""
+                                text: modelData.label
+                                tooltip: modelData.value
+                                selected: modelData.current
+                                maximumLabelWidth: Math.max(0, picker.width - CC.Tokens.padding.large * 3)
+                                onClicked: root.runCommand(`${root.pickerKind} ${modelData.value}`)
+                            }
+                        }
+                    }
                 }
-                spacing: 0
+
+                AttachedFileIndicator {
+                    id: attachedFileIndicator
+                    Layout.fillWidth: true
+                    filePath: root.acpMode ? "" : Ai.pendingFilePath // caelestia4: no files with an agent (text prompts only)
+                    onRemove: Ai.attachFile("")
+                }
+
+                Flow { // caelestia4: the hand-off's reasons: the next send is marked as holding text from outside
+                    id: handoffChips
+                    visible: root.handoffReasons.length > 0
+                    Layout.fillWidth: true
+                    Layout.leftMargin: CC.Tokens.padding.small
+                    spacing: CC.Tokens.spacing.extraSmall
+                    Repeater {
+                        model: root.handoffReasons
+                        delegate: QuickChip {
+                            required property var modelData
+                            icon: "input"
+                            text: root.handoffWords[modelData] ?? modelData
+                            tooltip: Translation.tr("Sending this marks the chat as holding text from outside")
+                            selected: true
+                            maximumLabelWidth: Math.max(0, handoffChips.width - CC.Tokens.padding.large * 3)
+                        }
+                    }
+                }
 
                 ScrollView {
                     id: inputScrollView
                     Layout.fillWidth: true
-                    Layout.preferredHeight: Math.min(root.height * 3/5, messageInputField.height)
+                    // caelestia4: the height comes from the text (implicitHeight), not from its own height
+                    Layout.preferredHeight: Math.min(root.height * 2 / 5, Math.max(messageInputField.implicitHeight,
+                        placeholderOverlay.visible ? placeholderOverlay.implicitHeight + messageInputField.topPadding + messageInputField.bottomPadding : 0))
+                    contentWidth: availableWidth
                     clip: true
                     ScrollBar.vertical.policy: ScrollBar.AsNeeded
 
                     StyledTextArea { // The actual TextArea (inside ScrollView to enable scrolling)
                         id: messageInputField
                         objectName: "assistantChatInput" // caelestia4: Super+Ctrl+A finds it (KeybindBridge.qml)
-                        anchors.fill: parent
+                        width: inputScrollView.availableWidth
                         wrapMode: TextArea.Wrap
-                        padding: 10
+                        padding: CC.Tokens.padding.medium
                         color: activeFocus ? Colours.palette.m3onSurface : Colours.palette.m3onSurfaceVariant
-                        // caelestia4: while dictating, what Voxtype is doing (a red dot while it listens)
+                        // caelestia4: while dictating, what Voxtype is doing (a red dot while it listens). Kept for
+                        // screen readers; drawn by the overlay below, which wraps
                         placeholderText: Dictation.phase === "transcribing" ? Translation.tr("Transcribing…")
                             : root.dictating
                             ? "● " + Translation.tr("Listening… click or press %1 to stop").arg(root.dictationKey)
                             : root.acpMode ? Translation.tr("Message the agent... \"%1\" for commands, \"%1%1\" for the agent's").arg(root.commandPrefix)
                             : Translation.tr('Message the model... "%1" for commands').arg(root.commandPrefix)
+                        placeholderTextColor: "transparent"
 
                         background: null
+
+                        StyledText { // caelestia4: the placeholder, wrapped to the field (two lines at most)
+                            id: placeholderOverlay
+                            x: messageInputField.leftPadding
+                            y: messageInputField.topPadding
+                            width: Math.max(0, messageInputField.width - messageInputField.leftPadding - messageInputField.rightPadding)
+                            visible: messageInputField.text.length === 0 && messageInputField.preeditText.length === 0
+                            text: messageInputField.placeholderText
+                            wrapMode: Text.Wrap
+                            maximumLineCount: 2
+                            elide: Text.ElideRight
+                            font: messageInputField.font
+                            color: root.dictating ? Colours.palette.m3error : Colours.palette.m3outline
+                        }
 
                         onTextChanged: {
                             // Handle suggestions
@@ -1250,194 +1807,158 @@ Inline w/ backslash and round brackets \\(e^{i\\pi} + 1 = 0\\)
                         }
                     }
                 }
-                IconButton { // caelestia4: dictation; the text lands in the input at the cursor, never sent
-                    id: micButton
-                    visible: Dictation.enabled
-                    Layout.alignment: Qt.AlignBottom
-                    Layout.rightMargin: CC.Tokens.padding.extraSmall
-                    Layout.bottomMargin: CC.Tokens.padding.extraSmall
-                    isRound: true
-                    type: IconButton.Tonal
-                    icon: Dictation.phase === "transcribing" ? "progress_activity" : root.dictating ? "stop" : "mic"
-                    // A recording of ours can always be stopped; a new one needs Voxtype (else the tooltip says why)
-                    disabled: !root.dictating && !Dictation.available
-                    inactiveColour: root.dictating ? Colours.palette.m3error : Colours.palette.m3secondaryContainer
-                    inactiveOnColour: root.dictating ? Colours.palette.m3onError
-                        : Colours.palette.m3onSecondaryContainer
-                    readonly property string hint: Dictation.phase === "transcribing" ? Translation.tr("Transcribing…")
-                        : root.dictating ? Translation.tr("Listening… click or press %1 to stop").arg(root.dictationKey)
-                        : Dictation.available ? Translation.tr("Dictate into the input (Voxtype). The text is not sent")
-                        : (root.dictationWords[Dictation.why] ?? root.dictationWords["error"])
-                    onClicked: Dictation.toggle()
 
-                    RotationAnimator {
-                        target: micButton.label
-                        from: 0
-                        to: 360
-                        duration: 1000
-                        loops: Animation.Infinite
-                        running: micButton.visible && Dictation.phase === "transcribing"
-                        onRunningChanged: {
-                            if (!running)
-                                micButton.label.rotation = 0;
-                        }
-                    }
-                    // Hovered from here: the button's own hover comes from its MouseArea, which is off while it is
-                    // disabled, and the hint saying why matters most then
-                    HoverHandler {
-                        id: micHover
-                    }
-                    StyledToolTip {
-                        text: micButton.hint
-                        extraVisibleCondition: false
-                        alternativeVisibleCondition: micHover.hovered
-                    }
-                }
-                IconButton { // Send button (caelestia4: Caelestia filled round button)
-                    id: sendButton
-                    visible: !root.acpMode // caelestia4: the agent's button is the next one
-                    Layout.alignment: Qt.AlignBottom
-                    Layout.rightMargin: CC.Tokens.padding.small
-                    Layout.bottomMargin: CC.Tokens.padding.extraSmall
-                    isRound: true
-                    // caelestia4: while a reply or a command runs, this is the Stop button
-                    icon: Ai.busy ? "stop" : "arrow_upward"
-                    disabled: !Ai.busy && messageInputField.text.length === 0
-                    onClicked: {
-                        if (Ai.busy) {
-                            Ai.stopTurn();
-                            return;
-                        }
-                        const inputText = messageInputField.text;
-                        if (root.handleInput(inputText))
-                            messageInputField.clear();
-                    }
-                }
-                IconButton { // caelestia4: Send, and Stop while the agent works (AcpClient)
-                    id: acpSendButton
-                    visible: root.acpMode
-                    Layout.alignment: Qt.AlignBottom
-                    Layout.rightMargin: CC.Tokens.padding.small
-                    Layout.bottomMargin: CC.Tokens.padding.extraSmall
-                    isRound: true
-                    icon: root.acpMode && AcpClient.busy ? "stop" : "arrow_upward"
-                    disabled: !(root.acpMode && AcpClient.busy) && messageInputField.text.length === 0
-                    onClicked: {
-                        if (AcpClient.busy) {
-                            AcpClient.stopTurn();
-                            return;
-                        }
-                        const inputText = messageInputField.text;
-                        if (root.handleInput(inputText))
-                            messageInputField.clear();
-                    }
-                }
-            }
-
-            RowLayout { // Controls
-                id: commandButtonsRow
-                anchors.left: parent.left
-                anchors.right: parent.right
-                anchors.bottom: parent.bottom
-                anchors.bottomMargin: 5
-                anchors.leftMargin: 10
-                anchors.rightMargin: 5
-                spacing: 4
-
-                property var commandsShown: [
-                    {
-                        name: "",
-                        sendDirectly: false,
-                        dontAddSpace: true
-                    },
-                    {
-                        name: "clear",
-                        sendDirectly: true
-                    },
-                ]
-
-                ApiInputBoxIndicator { // caelestia4: the backend; a click switches it
-                    icon: root.acpMode ? "terminal" : "neurology"
-                    text: root.acpMode ? Translation.tr("Agent") : Translation.tr("Built-in")
-                    tooltipText: Translation.tr("Built-in assistant or a coding agent (ACP)\nClick to switch, or %1backend builtin|acp").arg(root.commandPrefix)
-                    MouseArea {
-                        anchors.fill: parent
-                        cursorShape: Qt.PointingHandCursor
-                        onClicked: root.setBackend(root.acpMode ? "builtin" : "acp")
-                    }
-                }
-
-                ApiInputBoxIndicator { // caelestia4: the agent, its mode and its model
-                    visible: root.acpMode
+                RowLayout { // caelestia4: the action row: attach, the quick chips (they scroll), mic, send
+                    id: actionRow
                     Layout.fillWidth: true
-                    Layout.maximumWidth: implicitWidth
-                    icon: "smart_toy"
-                    text: root.acpMode ? AcpClient.agentName : ""
-                    tooltipText: Translation.tr("Agent\nPick it with %1agent NAME").arg(root.commandPrefix)
-                }
-
-                ApiInputBoxIndicator {
-                    visible: root.acpMode && AcpClient.currentModeName !== ""
-                    Layout.fillWidth: true
-                    Layout.maximumWidth: implicitWidth
-                    icon: "shield"
-                    text: root.acpMode ? AcpClient.currentModeName : ""
-                    tooltipText: Translation.tr("How the agent asks before acting\nChange it with %1mode MODE").arg(root.commandPrefix)
-                }
-
-                ApiInputBoxIndicator {
-                    visible: root.acpMode && AcpClient.currentModelName !== ""
-                    Layout.fillWidth: true
-                    Layout.maximumWidth: implicitWidth
-                    icon: "api"
-                    text: root.acpMode ? AcpClient.currentModelName : ""
-                    tooltipText: Translation.tr("The agent's model\nChange it with %1model MODEL").arg(root.commandPrefix)
-                }
-
-                ApiInputBoxIndicator {
-                    // Model indicator
-                    visible: !root.acpMode // caelestia4
-                    Layout.fillWidth: true // caelestia4: shrink + elide when the row is full
-                    Layout.maximumWidth: implicitWidth
-                    icon: "api"
-                    text: Ai.getModel().name
-                    tooltipText: Translation.tr("Current model: %1\nSet it with %2model MODEL").arg(Ai.getModel().name).arg(root.commandPrefix)
-                }
-
-                ApiInputBoxIndicator {
-                    // Tool indicator
-                    visible: !root.acpMode // caelestia4
-                    icon: "service_toolbox"
-                    text: Ai.currentTool.charAt(0).toUpperCase() + Ai.currentTool.slice(1)
-                    tooltipText: Translation.tr("Current tool: %1\nSet it with %2tool TOOL").arg(Ai.currentTool).arg(root.commandPrefix)
-                }
-
-                Item {
-                    Layout.fillWidth: true
-                }
-
-                RowLayout {
-                    // Command buttons (caelestia4: Caelestia chips)
                     spacing: CC.Tokens.spacing.extraSmall
 
-                    Repeater {
-                        // Command buttons
-                        model: commandButtonsRow.commandsShown
-                        delegate: ApiCommandButton {
-                            property string commandRepresentation: `${root.commandPrefix}${modelData.name}`
-                            buttonText: commandRepresentation
-                            downAction: () => {
-                                if (modelData.sendDirectly) {
-                                    root.handleInput(commandRepresentation);
-                                } else {
-                                    messageInputField.text = commandRepresentation + (modelData.dontAddSpace ? "" : " ");
-                                    messageInputField.cursorPosition = messageInputField.text.length;
-                                    messageInputField.forceActiveFocus();
-                                }
-                                if (modelData.name === "clear") {
-                                    messageInputField.text = "";
-                                }
+                    IconButton { // caelestia4: attach a file (built-in only); fills /attach
+                        visible: !root.acpMode
+                        Layout.alignment: Qt.AlignVCenter
+                        type: IconButton.Text
+                        icon: "attach_file"
+                        Accessible.name: Translation.tr("Attach a file")
+                        onClicked: root.fillCommand("attach")
+                    }
+
+                    ChipScroller {
+                        id: quickChips
+                        Layout.fillWidth: true
+                        Layout.minimumWidth: 0
+                        Layout.leftMargin: root.acpMode ? CC.Tokens.padding.small : 0
+                        Layout.alignment: Qt.AlignVCenter
+
+                        QuickChip { // the agent's mode
+                            visible: root.acpMode && AcpClient.currentModeName !== ""
+                            icon: "shield"
+                            text: root.acpMode ? AcpClient.currentModeName : ""
+                            dropDown: true
+                            open: root.pickerKind === "mode"
+                            tooltip: Translation.tr("How the agent asks before acting\nChange it with %1mode MODE").arg(root.commandPrefix)
+                            onClicked: root.togglePicker("mode")
+                        }
+                        QuickChip { // the agent's model
+                            visible: root.acpMode && AcpClient.currentModelName !== ""
+                            icon: "api"
+                            text: root.acpMode ? AcpClient.currentModelName : ""
+                            dropDown: true
+                            open: root.pickerKind === "model"
+                            tooltip: Translation.tr("The agent's model\nChange it with %1model MODEL").arg(root.commandPrefix)
+                            onClicked: root.togglePicker("model")
+                        }
+                        QuickChip { // the built-in assistant's tool
+                            visible: !root.acpMode
+                            icon: "service_toolbox"
+                            text: Ai.currentTool.charAt(0).toUpperCase() + Ai.currentTool.slice(1)
+                            dropDown: true
+                            open: root.pickerKind === "tool"
+                            tooltip: Translation.tr("Current tool: %1\nSet it with %2tool TOOL").arg(Ai.currentTool).arg(root.commandPrefix)
+                            onClicked: root.togglePicker("tool")
+                        }
+                        QuickChip { // the built-in assistant's model
+                            visible: !root.acpMode
+                            icon: "api"
+                            text: Ai.getModel().name
+                            dropDown: true
+                            open: root.pickerKind === "model"
+                            tooltip: Translation.tr("Current model: %1\nSet it with %2model MODEL").arg(Ai.getModel().name).arg(root.commandPrefix)
+                            onClicked: root.togglePicker("model")
+                        }
+                        QuickChip { // every command: "/" in the input lists them
+                            icon: "terminal"
+                            text: root.commandPrefix
+                            tooltip: Translation.tr("All commands")
+                            onClicked: {
+                                root.pickerKind = "";
+                                messageInputField.text = root.commandPrefix;
+                                messageInputField.cursorPosition = messageInputField.text.length;
+                                messageInputField.forceActiveFocus();
                             }
+                        }
+                    }
+
+                    IconButton { // caelestia4: dictation; the text lands in the input at the cursor, never sent
+                        id: micButton
+                        visible: Dictation.enabled
+                        Layout.alignment: Qt.AlignVCenter
+                        isRound: true
+                        type: IconButton.Tonal
+                        icon: Dictation.phase === "transcribing" ? "progress_activity" : root.dictating ? "stop" : "mic"
+                        // A recording of ours can always be stopped; a new one needs Voxtype (else the tooltip says why)
+                        disabled: !root.dictating && !Dictation.available
+                        inactiveColour: root.dictating ? Colours.palette.m3error : Colours.palette.m3secondaryContainer
+                        inactiveOnColour: root.dictating ? Colours.palette.m3onError
+                            : Colours.palette.m3onSecondaryContainer
+                        readonly property string hint: Dictation.phase === "transcribing" ? Translation.tr("Transcribing…")
+                            : root.dictating ? Translation.tr("Listening… click or press %1 to stop").arg(root.dictationKey)
+                            : Dictation.available ? Translation.tr("Dictate into the input (Voxtype). The text is not sent")
+                            : (root.dictationWords[Dictation.why] ?? root.dictationWords["error"])
+                        Accessible.name: micButton.hint
+                        onClicked: Dictation.toggle()
+
+                        RotationAnimator {
+                            target: micButton.label
+                            from: 0
+                            to: 360
+                            duration: 1000
+                            loops: Animation.Infinite
+                            running: micButton.visible && Dictation.phase === "transcribing"
+                            onRunningChanged: {
+                                if (!running)
+                                    micButton.label.rotation = 0;
+                            }
+                        }
+                        // Hovered from here: the button's own hover comes from its MouseArea, which is off while it is
+                        // disabled, and the hint saying why matters most then
+                        HoverHandler {
+                            id: micHover
+                        }
+                        StyledToolTip {
+                            text: micButton.hint
+                            extraVisibleCondition: false
+                            alternativeVisibleCondition: micHover.hovered
+                        }
+                    }
+                    IconButton { // Send button (caelestia4: Caelestia filled round button)
+                        id: sendButton
+                        visible: !root.acpMode // caelestia4: the agent's button is the next one
+                        Layout.alignment: Qt.AlignVCenter
+                        isRound: true
+                        // caelestia4: while a reply or a command runs, this is the Stop button
+                        icon: Ai.busy ? "stop" : "arrow_upward"
+                        disabled: !Ai.busy && messageInputField.text.length === 0
+                        inactiveColour: Ai.busy ? Colours.palette.m3error : Colours.palette.m3primary
+                        inactiveOnColour: Ai.busy ? Colours.palette.m3onError : Colours.palette.m3onPrimary
+                        Accessible.name: Ai.busy ? Translation.tr("Stop") : Translation.tr("Send")
+                        onClicked: {
+                            if (Ai.busy) {
+                                Ai.stopTurn();
+                                return;
+                            }
+                            const inputText = messageInputField.text;
+                            if (root.handleInput(inputText))
+                                messageInputField.clear();
+                        }
+                    }
+                    IconButton { // caelestia4: Send, and Stop while the agent works (AcpClient)
+                        id: acpSendButton
+                        visible: root.acpMode
+                        Layout.alignment: Qt.AlignVCenter
+                        isRound: true
+                        icon: root.acpMode && AcpClient.busy ? "stop" : "arrow_upward"
+                        disabled: !(root.acpMode && AcpClient.busy) && messageInputField.text.length === 0
+                        inactiveColour: root.acpMode && AcpClient.busy ? Colours.palette.m3error : Colours.palette.m3primary
+                        inactiveOnColour: root.acpMode && AcpClient.busy ? Colours.palette.m3onError : Colours.palette.m3onPrimary
+                        Accessible.name: root.acpMode && AcpClient.busy ? Translation.tr("Stop") : Translation.tr("Send")
+                        onClicked: {
+                            if (AcpClient.busy) {
+                                AcpClient.stopTurn();
+                                return;
+                            }
+                            const inputText = messageInputField.text;
+                            if (root.handleInput(inputText))
+                                messageInputField.clear();
                         }
                     }
                 }
