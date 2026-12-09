@@ -1,5 +1,13 @@
 -- This file sources other files in `hyprland` and `custom` folders
 -- You wanna add your stuff in files in `custom`
+-- caelestia4: who wins. Later files win, in this order:
+--   1. the defaults in hyprland/ (replaced at every update: don't edit them)
+--   2. your files in custom/ (never overwritten): they win over the defaults
+--   3. workspaces.lua, monitors.lua (Nexus > Display saves the screens)
+--   4. hyprland/shellOverrides/main.lua, last: the settings you change in Nexus. They win over custom/ too, so a
+--      key set both in Nexus and in custom/general.lua takes Nexus's value; reset it in Nexus to let yours apply.
+-- Shortcuts are the exception: Nexus's (custom/nexus-keybinds.lua) load before the default keybinds, so yours in
+-- custom/ come after both.
 
 -- Internal stuff --
 require("hyprland.lib")
@@ -54,4 +62,5 @@ if is_file_exists(HOME .. "/.config/hypr/monitors.lua") then
 end
 
 -- Shell overrides --
+-- caelestia4: last on purpose, so a setting changed in Nexus wins over the defaults and over custom/ (see the top)
 require("hyprland.shellOverrides.main")

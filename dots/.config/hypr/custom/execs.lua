@@ -1,1 +1,4 @@
-
+-- caelestia4: your commands to run at login: hl.on("hyprland.start", function() hl.exec_cmd(app("...")) end).
+-- This file is yours: updates never overwrite it. It loads after the defaults in ~/.config/hypr/hyprland/, so what you
+-- set here wins over them. Settings changed in Nexus load after it (hyprland/shellOverrides/main.lua) and win over it:
+-- to use your value for a key Nexus has set, reset that row in Nexus.

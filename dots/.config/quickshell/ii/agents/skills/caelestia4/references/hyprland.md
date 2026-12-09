@@ -15,7 +15,8 @@ The config is Lua (Hyprland 0.55 or newer). Run `machine-map.py` for the version
 6. `workspaces.lua` and `monitors.lua` when they exist
 7. `hyprland/shellOverrides/main.lua`, last
 
-Later files win. So the user's `custom/` files override the defaults, and the shell's overrides win over both.
+Later files win. So the user's `custom/` files override the defaults, and the shell's overrides win over both: a
+setting changed in Nexus beats the same key in `custom/general.lua` until it is reset in Nexus.
 
 ## Who owns which file
 

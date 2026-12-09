@@ -1,1 +1,5 @@
-
+-- caelestia4: your apps and variables: copy a line from ~/.config/hypr/hyprland/variables.lua and change it.
+-- They load before everything else, so every file can use them.
+-- This file is yours: updates never overwrite it. It loads after the defaults in ~/.config/hypr/hyprland/, so what you
+-- set here wins over them. Settings changed in Nexus load after it (hyprland/shellOverrides/main.lua) and win over it:
+-- to use your value for a key Nexus has set, reset that row in Nexus.
