@@ -26,6 +26,8 @@ Item {
     property real padding: 4
     property var inputField: messageInputField
     property string commandPrefix: "/"
+    // caelestia4: the built-in model's name; a saved model that is gone (an Ollama model removed) shows its id
+    readonly property string builtinModelName: Ai.getModel()?.name ?? String(Ai.currentModelId ?? "")
 
     property var suggestionQuery: ""
     property var suggestionList: []
@@ -984,8 +986,8 @@ Inline w/ backslash and round brackets \\(e^{i\\pi} + 1 = 0\\)
                         onClicked: root.agentMenuOpen = !root.agentMenuOpen
                         icon: "neurology"
                         colour: Colours.palette.m3onSecondaryContainer
-                        statusText: root.acpMode ? "" : Ai.getModel().name
-                        description: Translation.tr("Current model: %1\nSet it with %2model MODEL").arg(Ai.getModel().name).arg(root.commandPrefix)
+                        statusText: root.acpMode ? "" : root.builtinModelName
+                        description: Translation.tr("Current model: %1\nSet it with %2model MODEL").arg(root.builtinModelName).arg(root.commandPrefix)
                     }
                     Item { // the meters keep to the right
                         Layout.fillWidth: true
@@ -1872,10 +1874,10 @@ Inline w/ backslash and round brackets \\(e^{i\\pi} + 1 = 0\\)
                         QuickChip { // the built-in assistant's model
                             visible: !root.acpMode
                             icon: "api"
-                            text: Ai.getModel().name
+                            text: root.builtinModelName
                             dropDown: true
                             open: root.pickerKind === "model"
-                            tooltip: Translation.tr("Current model: %1\nSet it with %2model MODEL").arg(Ai.getModel().name).arg(root.commandPrefix)
+                            tooltip: Translation.tr("Current model: %1\nSet it with %2model MODEL").arg(root.builtinModelName).arg(root.commandPrefix)
                             onClicked: root.togglePicker("model")
                         }
                         QuickChip { // every command: "/" in the input lists them
