@@ -10,11 +10,17 @@ function is_file_exists(name)
    end
 end
 
-function create_if_not_exists(path)
+-- caelestia4: writes `text` to `path` when there is no file there yet; a file that exists is never touched
+function create_if_not_exists(path, text)
    if not is_file_exists(path) then
       os.execute("mkdir -p \"$(dirname \"" .. path .. "\")\"")
-      os.execute("echo '-- This file will not be overwritten across dots-hyprland updates.\n-- The file name is for the sake of organization and does not matter\n-- See the corresponding files in ~/.config/hypr/hyprland for examples' > \"" .. path .. "\"")
-      return true
+      -- "a", not "w": a file made since the check above is never emptied, and only an empty one gets the text
+      local f = io.open(path, "a")
+      if not f then return false end
+      local fresh = f:seek("end") == 0
+      if fresh then f:write(text or "") end
+      f:close()
+      return fresh
    end
    return false
 end

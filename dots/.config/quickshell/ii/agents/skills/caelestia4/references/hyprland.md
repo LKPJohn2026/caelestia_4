@@ -11,7 +11,7 @@ The config is Lua (Hyprland 0.55 or newer). Run `machine-map.py` for the version
 3. `hyprland/execs`, `hyprland/general` (look), `hyprland/input` (keyboard, mouse, touchpad, gestures, cursor),
    `hyprland/animations`, `hyprland/rules`, `hyprland/gaming` (the `game` tag, tearing, VRR), `hyprland/colors`
 4. `custom/nexus-keybinds.lua` when it exists, then `hyprland/keybinds`, `hyprland/resizer`, `hyprland/session`
-5. `custom/execs.lua`, `custom/general.lua`, `custom/rules.lua`, `custom/keybinds.lua`
+5. `custom/execs.lua`, `custom/general.lua`, `custom/rules.lua`, `custom/gaming.lua`, `custom/keybinds.lua`
 6. `workspaces.lua` and `monitors.lua` when they exist
 7. `hyprland/shellOverrides/main.lua`, last
 
@@ -24,7 +24,7 @@ All paths are under `~/.config/hypr/`.
 
 | File | Owner | You may |
 |---|---|---|
-| `custom/execs.lua`, `custom/general.lua`, `custom/rules.lua`, `custom/keybinds.lua`, `custom/env.lua`, `custom/variables.lua` | the user | edit, after asking |
+| `custom/execs.lua`, `custom/general.lua`, `custom/rules.lua`, `custom/gaming.lua`, `custom/keybinds.lua`, `custom/env.lua`, `custom/variables.lua` | the user | edit, after asking |
 | `hyprland.lua`, `hyprland/` | the installer; replaced at every update | read only |
 | `hypridle.conf`, `hyprlock.conf`, `hyprlock/` | the installer; replaced at every update | read only |
 | `hyprland/shellOverrides/main.lua` | Nexus (the `h:` options) | read only |
@@ -44,6 +44,7 @@ Put it in the matching file under `~/.config/hypr/custom/`:
 
 - A setting: `custom/general.lua`.
 - A window or layer rule: `custom/rules.lua`.
+- A game (one rule adding the `game` tag) or the game settings (`GAMING`, `GAMING_RULES`): `custom/gaming.lua`.
 - Something to start with the session: `custom/execs.lua`.
 - A keybind: `custom/keybinds.lua`.
 - A different default app (terminal, browser, file manager): copy the variable from

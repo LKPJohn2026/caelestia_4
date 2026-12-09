@@ -1,0 +1,95 @@
+-- caelestia4: loads HYPR/hyprland.lua (arg[1]; HOME is its parent's parent) with a stand-in `hl` that only records,
+-- and checks the load order, who wins, and the custom/ files made at login. Prints "ok: ..." / "FAIL: ..." lines.
+local hypr = arg[1]
+package.path = hypr .. "/?.lua;" .. hypr .. "/?/init.lua;" .. package.path
+local fails = 0
+local function check(cond, what)
+    print((cond and "ok: " or "FAIL: ") .. what)
+    if not cond then fails = fails + 1 end
+end
+
+local order, counts, cfg, starts = {}, {}, {}, {}
+local realRequire = require
+require = function(name)
+    counts[name] = (counts[name] or 0) + 1
+    if not package.loaded[name] then order[#order + 1] = name end
+    return realRequire(name)
+end
+-- what `hl.config` sets, flattened ("misc.vrr"), and which file set it last
+local function merge(t, pre, src)
+    for k, v in pairs(t) do
+        if type(v) == "table" and next(v) and #v == 0 then merge(v, pre .. k .. ".", src)
+        else cfg[pre .. k] = { v = v, src = src } end
+    end
+end
+local function proxy(p)
+    return setmetatable({}, { __index = function(_, k) return proxy(p .. "." .. k) end,
+        __call = function(_, a) return { dsp = p, args = a } end })
+end
+local handle = setmetatable({}, { __index = function() return function() return true end end })
+local real = {
+    config = function(t) merge(t, "", debug.getinfo(2, "S").short_src) end,
+    on = function(ev, fn) if ev == "hyprland.start" then starts[#starts + 1] = fn end; return handle end,
+    timer = function() return handle end,
+    get_config = function() return 1 end,
+    define_submap = function(_, a, b) local fn = type(a) == "function" and a or b; if fn then fn() end end,
+    version = function() return "0.57.2" end,
+}
+for _, n in ipairs({ "window_rule", "layer_rule", "workspace_rule", "bind", "curve", "animation", "gesture", "monitor",
+    "env", "exec_cmd", "dispatch", "device", "permission", "unbind" }) do
+    real[n] = function() return handle end
+end
+hl = setmetatable({}, { __index = function(_, k) return real[k] or proxy(k) end })
+os.execute = (function(real) return function(cmd)
+    if cmd and cmd:match("^mkdir %-p ") then return real(cmd) end
+    return true
+end end)(os.execute)
+
+local ok, err = pcall(dofile, hypr .. "/hyprland.lua")
+check(ok, "hyprland.lua loads" .. (ok and "" or (": " .. tostring(err))))
+
+local want = { "hyprland.lib", "hyprland.services", "hyprland.services.create_custom_config", "hyprland.variables",
+    "custom.variables", "hyprland.env", "custom.env", "hyprland.execs", "hyprland.general", "hyprland.input",
+    "hyprland.animations", "hyprland.rules", "hyprland.gaming", "hyprland.colors", "hyprland.keybinds",
+    "hyprland.specialws", "hyprland.lib.json", "hyprland.resizer", "hyprland.session", "custom.execs", "custom.general", "custom.rules",
+    "custom.gaming", "custom.keybinds", "hyprland.shellOverrides.main" }
+check(table.concat(order, " ") == table.concat(want, " "), "load order: " .. table.concat(order, " "))
+check(counts["hyprland/lib"] == nil and counts["hyprland/services/create_custom_config"] == nil,
+    "no slash requires (each file is loaded once)")
+local function idx(n) for i, m in ipairs(order) do if m == n then return i end end end
+check(idx("hyprland.variables") < idx("hyprland.execs") and idx("custom.variables") < idx("hyprland.execs"),
+    "the variables load before execs, general and rules")
+check(idx("hyprland.shellOverrides.main") == #order, "the shell overrides (Nexus) load last: Nexus wins over custom/")
+
+-- values that moved: from the file they live in now
+local function from(key, file, value)
+    local c = cfg[key]
+    check(c and c.src:find(file, 1, true) and (value == nil or c.v == value),
+        key .. " from " .. file .. (c and (" (" .. c.src:match("[^/]*$") .. ": " .. tostring(c.v) .. ")") or " (unset)"))
+end
+from("general.allow_tearing", "hyprland/gaming.lua", true)
+from("misc.vrr", "hyprland/gaming.lua", 2)
+from("misc.render_unfocused_fps", "hyprland/gaming.lua", 60)
+from("misc.session_lock_xray", "hyprland/general.lua", false)
+from("general.gaps_in", "hyprland/general.lua", 4)
+from("input.kb_layout", "hyprland/input.lua", "us")
+from("input.follow_mouse", "hyprland/input.lua", 1)
+from("cursor.zoom_factor", "hyprland/input.lua", 1)
+from("binds.scroll_event_delay", "hyprland/input.lua", 0)
+from("gestures.workspace_swipe_distance", "hyprland/input.lua", 700)
+from("animations.enabled", "hyprland/animations.lua", true)
+from("general.col.active_border", "hyprland/colors.lua")
+
+-- the custom/ files made at login: all of them, gaming.lua too; an existing one is never touched
+local custom = os.getenv("HOME") .. "/.config/hypr/custom"
+local f = io.open(custom .. "/rules.lua", "w")
+f:write("-- mine\n")
+f:close()
+os.remove(custom .. "/gaming.lua")
+for _, fn in ipairs(starts) do pcall(fn) end
+local function read(p) local h = io.open(p); if not h then return nil end; local s = h:read("a"); h:close(); return s end
+check(read(custom .. "/rules.lua") == "-- mine\n", "an existing custom file is left as it is")
+local g = read(custom .. "/gaming.lua")
+check(g and g:find("GAMING.warp_pointer", 1, true) and g:find("win over it", 1, true) and not g:find("dots%-hyprland"),
+    "a missing custom/gaming.lua is made, with its examples and who wins")
+if fails > 0 then os.exit(1) end

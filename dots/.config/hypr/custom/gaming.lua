@@ -1,0 +1,9 @@
+-- caelestia4: your games, over ~/.config/hypr/hyprland/gaming.lua. Examples (remove the -- to use one):
+--   add a game:            hl.window_rule({ match = { class = "^(MyGame)$" }, tag = "+game", content = "game" })
+--   no pointer move:       GAMING.warp_pointer = false
+--   wait longer for it:    GAMING.warp_delay = 120
+--   turn a rule off:       GAMING_RULES.wine:set_enabled(false)   (steam, wine, minecraft, minecraft_title, effects)
+--   VRR for games only:    hl.config({ misc = { vrr = 3 } })
+-- This file is yours: updates never overwrite it. It loads after the defaults in ~/.config/hypr/hyprland/, so what you
+-- set here wins over them. Settings changed in Nexus load after it (hyprland/shellOverrides/main.lua) and win over it:
+-- to use your value for a key Nexus has set, reset that row in Nexus.

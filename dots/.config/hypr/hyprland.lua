@@ -49,6 +49,9 @@ end
 if is_file_exists(HOME .. "/.config/hypr/custom/rules.lua") then
     require("custom.rules")
 end
+if is_file_exists(HOME .. "/.config/hypr/custom/gaming.lua") then -- caelestia4: your games (see hyprland/gaming.lua)
+    require("custom.gaming")
+end
 if is_file_exists(HOME .. "/.config/hypr/custom/keybinds.lua") then
     require("custom.keybinds")
 end
