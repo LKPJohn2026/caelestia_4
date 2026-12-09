@@ -16,12 +16,14 @@ hl = setmetatable({
     get_cursor_pos = function() return state.cursor end,
     dispatch = function(d) moves[#moves + 1] = d end,
 }, { __index = function(_, k) return proxy(k) end })
--- the hook's only command: pgrep for a running hyprlock
-os.execute = function(cmd)
+-- the hook's only command: pgrep for a running hyprlock, read from its output. os.execute behaves as inside Hyprland,
+-- which never gives it the exit status
+os.execute = function() return nil, "No child processes", 10 end
+io.popen = function(cmd)
     state.pgrep = state.pgrep + 1
     assert(cmd:find("pgrep", 1, true) and cmd:find("hyprlock", 1, true), "unexpected command: " .. cmd)
-    if state.hyprlock then return true, "exit", 0 end
-    return nil, "exit", 1
+    local out = state.hyprlock and "4242\n" or ""
+    return { read = function() return out end, close = function() return nil end }
 end
 local mod = dofile(arg[1])
 

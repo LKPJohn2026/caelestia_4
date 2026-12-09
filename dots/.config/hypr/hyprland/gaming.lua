@@ -109,11 +109,17 @@ end
 
 -- The same two locks the shell knows of: its own lock moves every screen to an empty parking workspace
 -- (2147483647 - its workspace, quickshell/ii/modules/ii/lock/Lock.qml), and Hyprlock runs as this user's process
--- (the check AcpClient.qml makes). Only asked right before a move, so pgrep runs at most once per switch to a game
+-- (the check AcpClient.qml makes). Only asked right before a move, so pgrep runs at most once per switch to a game.
+-- pgrep's output, not its exit status: inside Hyprland os.execute never gets the status (it always returns nil,
+-- "No child processes"), so a status check would never see hyprlock
 local function screenLocked()
     local ws = hl.get_active_workspace()
     if ws and type(ws.id) == "number" and ws.id > 2147483647 - 100000 then return true end
-    return os.execute('pgrep -u "$(id -u)" -x hyprlock >/dev/null 2>&1') == true
+    local p = io.popen('pgrep -u "$(id -u)" -x hyprlock 2>/dev/null')
+    if not p then return false end
+    local out = p:read("a") or ""
+    p:close()
+    return out:find("%d") ~= nil
 end
 
 local function regrab()
