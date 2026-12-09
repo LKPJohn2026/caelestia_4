@@ -13,6 +13,7 @@ import Qt5Compat.GraphicalEffects
 import Quickshell
 import qs.modules.caelestia.components // caelestia4: last, so StyledText is Caelestia's
 import qs.modules.caelestia.components.controls
+import "animeKey.js" as AnimeKey
 
 Item {
     id: root
@@ -73,27 +74,23 @@ Item {
                 }
             }
         },
-        { // caelestia4: Wallhaven API key -> keyring (apiKeys.wallhaven); /wallhavenkey with no argument clears it
-            name: "wallhavenkey",
-            description: Translation.tr("Set your Wallhaven API key (wallhaven.cc/settings/account); empty to clear"),
+        { // caelestia4: one /key for every source with an API key (animeKey.js); the key itself is never echoed
+            name: "key",
+            description: Translation.tr("Set the API key of the current source (/mode), or name one: /key [source] <api_key> [user_id]; empty to clear"),
             execute: (args) => {
-                const key = args.join(" ").trim();
-                Booru.setWallhavenApiKey(key);
-                Booru.addSystemMessage(key.length > 0 ? Translation.tr("Wallhaven API key saved to the keyring") : Translation.tr("Wallhaven API key cleared"));
-            }
-        },
-        { // caelestia4: Gelbooru API key + user ID -> keyring (apiKeys.gelbooru); no arguments clears it
-            name: "gelboorukey",
-            description: Translation.tr("Set your Gelbooru API key and user ID: /gelboorukey <api_key> <user_id>; empty to clear"),
-            execute: (args) => {
-                const apiKey = (args[0] ?? "").trim();
-                const userId = (args[1] ?? "").trim();
-                if (apiKey.length > 0 && userId.length === 0) {
-                    Booru.addSystemMessage(Translation.tr("Usage: /gelboorukey <api_key> <user_id>"));
-                    return;
+                const r = AnimeKey.parse(args, Booru.currentProvider);
+                const site = AnimeKey.sourceName(r.provider);
+                if (r.action === "unsupported") {
+                    Booru.addSystemMessage(Translation.tr("This source takes no API key. Keys work for: %1 (e.g. /key gelbooru <api_key> <user_id>)").arg(AnimeKey.names().join(", ")));
+                } else if (r.action === "usage") {
+                    Booru.addSystemMessage(Translation.tr("%1 needs an API key and a user ID: /key <api_key> <user_id>").arg(site));
+                } else if (r.provider === "gelbooru") {
+                    Booru.setGelbooruApiKey(r.apiKey, r.userId);
+                    Booru.addSystemMessage(r.action === "set" ? Translation.tr("%1 API key saved to the keyring").arg(site) : Translation.tr("%1 API key cleared").arg(site));
+                } else if (r.provider === "wallhaven") {
+                    Booru.setWallhavenApiKey(r.apiKey);
+                    Booru.addSystemMessage(r.action === "set" ? Translation.tr("%1 API key saved to the keyring").arg(site) : Translation.tr("%1 API key cleared").arg(site));
                 }
-                Booru.setGelbooruApiKey(apiKey, userId);
-                Booru.addSystemMessage(apiKey.length > 0 ? Translation.tr("Gelbooru API key saved to the keyring") : Translation.tr("Gelbooru API key cleared"));
             }
         },
         {

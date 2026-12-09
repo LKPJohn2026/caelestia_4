@@ -20,9 +20,9 @@ Singleton {
     property var responses: []
     property int runningRequests: 0
     property var defaultUserAgent: Config.options?.networking?.userAgent || "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/123.0.0.0 Safari/537.36"
-    // caelestia4: Wallhaven API key from the keyring (KeyringStorage apiKeys.wallhaven; /wallhavenkey in the Anime tab)
+    // caelestia4: Wallhaven API key from the keyring (KeyringStorage apiKeys.wallhaven; /key in the Anime tab)
     readonly property string wallhavenApiKey: KeyringStorage.keyringData?.apiKeys?.wallhaven ?? ""
-    // caelestia4: Gelbooru's API needs an API key + user ID (gelbooru.com > My Account > Options); /gelboorukey
+    // caelestia4: Gelbooru's API needs an API key + user ID (gelbooru.com > My Account > Options); /key
     readonly property var gelbooruCredentials: KeyringStorage.keyringData?.apiKeys?.gelbooru ?? null
     function setGelbooruApiKey(apiKey, userId) {
         KeyringStorage.setNestedField(["apiKeys", "gelbooru"], apiKey ? { "apiKey": apiKey.trim(), "userId": (userId ?? "").trim() } : null);
@@ -55,7 +55,7 @@ Singleton {
     }
 
     // caelestia4: say what went wrong instead of the generic tip
-    readonly property string gelbooruKeyMessage: Translation.tr("Gelbooru now needs an API key. Get it at gelbooru.com > My Account > Options (API Access Credentials), then type: /gelboorukey <api_key> <user_id>")
+    readonly property string gelbooruKeyMessage: Translation.tr("Gelbooru now needs an API key. Get it at gelbooru.com > My Account > Options (API Access Credentials), then type: /key gelbooru <api_key> <user_id>")
     function errorMessageFor(status) {
         const site = providers[currentProvider]?.name ?? currentProvider;
         if (currentProvider === "gelbooru" && status === 401) return root.gelbooruKeyMessage;
@@ -247,13 +247,13 @@ Singleton {
             }
         },
         // caelestia4: Wallhaven (wallpapers). API: https://wallhaven.cc/help/api . Anime category by default
-        // (sidebar.booru.wallhaven.categories). The API key (keyring apiKeys.wallhaven, set with /wallhavenkey) unlocks
+        // (sidebar.booru.wallhaven.categories). The API key (keyring apiKeys.wallhaven, set with /key) unlocks
         // NSFW results and your account's settings; without it only SFW/sketchy content is returned.
         "wallhaven": {
             "name": "Wallhaven",
             "url": "https://wallhaven.cc",
             "api": "https://wallhaven.cc/api/v1/search",
-            "description": Translation.tr("Wallpapers | Huge high-resolution library (anime category by default). NSFW needs an API key: /wallhavenkey"),
+            "description": Translation.tr("Wallpapers | Huge high-resolution library (anime category by default). NSFW needs an API key: /key wallhaven <api_key>"),
             "mapFunc": (response) => {
                 return response.data.map(item => {
                     return {
