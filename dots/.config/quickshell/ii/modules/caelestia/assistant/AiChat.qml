@@ -766,6 +766,7 @@ Inline w/ backslash and round brackets \\(e^{i\\pi} + 1 = 0\\)
         }
     }
 
+    // kept after StatusItem: tools/tests/acp-client reads the StatusItem component up to here
     component StatusSeparator: Rectangle {
         implicitWidth: 4
         implicitHeight: 4
@@ -1042,7 +1043,9 @@ Inline w/ backslash and round brackets \\(e^{i\\pi} + 1 = 0\\)
                     icon: "back_hand"
                     title: Translation.tr("Agent has hands")
                     tone: root.acpMode && AcpClient.hands.active ? Colours.palette.m3error : Colours.palette.m3tertiary
-                    line: Translation.tr("The agent can use your mouse and keyboard. %1 stops it.").arg("Super+Shift+Esc")
+                    // the panic bind's live keys (remapped in Nexus or not), read only while the strip shows
+                    line: Translation.tr("The agent can use your mouse and keyboard. %1 stops it.").arg(handsStrip.visible
+                        ? AgentStatus.bindName(HyprlandKeybinds.keybinds, "agentPanic", "Super+Shift+Esc") : "Super+Shift+Esc")
                     tip: Translation.tr(
                         "Can drive your mouse and keyboard; each action asks you. Super+Shift+Esc stops it")
 
