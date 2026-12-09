@@ -15,6 +15,9 @@ StyledRect {
 
     implicitHeight: row.implicitHeight + Tokens.padding.extraSmall * 2
     implicitWidth: row.implicitWidth + Tokens.padding.medium * 2
+    // caelestia4: squeezed in a row, only the text shrinks: the icon keeps its room and nothing draws past the chip
+    Layout.minimumWidth: indicatorIcon.implicitWidth + Tokens.padding.medium * 2
+    clip: true
     radius: Tokens.rounding.full
     color: Colours.tPalette.m3surfaceContainerHighest
 
@@ -30,6 +33,7 @@ StyledRect {
         spacing: Tokens.spacing.extraSmall
 
         MaterialIcon {
+            id: indicatorIcon
             text: root.icon
             color: Colours.palette.m3primary
             fontStyle: Tokens.font.icon.small

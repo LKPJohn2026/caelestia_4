@@ -14,12 +14,15 @@ ChipBase {
 
     StyledText {
         anchors.verticalCenter: parent.verticalCenter
+        width: Math.min(implicitWidth, root.labelRoom - dropIcon.implicitWidth - CC.Tokens.spacing.extraSmall) // caelestia4
+        elide: Text.ElideRight
         text: root.displayText
         font: CC.Tokens.font.body.small
         color: Colours.palette.m3onSurface
     }
 
     MaterialIcon {
+        id: dropIcon
         anchors.verticalCenter: parent.verticalCenter
         text: "arrow_drop_down"
         color: Colours.palette.m3onSurfaceVariant
