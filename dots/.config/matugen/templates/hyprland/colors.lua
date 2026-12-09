@@ -11,6 +11,6 @@ hl.config({
 })
 
 hl.window_rule({
-    match        = { pin = 1 },
+    match        = { pin = true },
     border_color = "rgba({{colors.primary.default.hex_stripped}}AA) rgba({{colors.primary.default.hex_stripped}}77)",
 })

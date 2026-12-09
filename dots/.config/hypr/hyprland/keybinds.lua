@@ -415,4 +415,5 @@ hl.bind("SUPER + R", specialws.toggle("todo"), { description = "Workspace: Todo"
 
 --# Cursed stuff
 --## Make window not amogus large
-hl.bind("CTRL + SUPER + Backslash", hl.dsp.window.resize({ x = 640, y = 480, "exact" }))
+-- caelestia4: an exact size (relative = false, Hyprland's default; the old positional "exact" was ignored)
+hl.bind("CTRL + SUPER + Backslash", hl.dsp.window.resize({ x = 640, y = 480, relative = false }))
