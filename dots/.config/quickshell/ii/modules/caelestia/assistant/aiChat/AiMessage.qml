@@ -21,8 +21,11 @@ Rectangle {
     property var service: Ai
     readonly property var modelEntry: root.service?.models?.[root.messageData?.model]
 
-    property real messagePadding: 7
-    property real contentSpacing: 3
+    property real messagePadding: CC.Tokens.padding.medium
+    property real contentSpacing: CC.Tokens.spacing.small
+    readonly property string role: root.messageData?.role ?? ""
+    // caelestia4: the actions show on hover and while editing; they keep their room at rest, so the text never moves
+    readonly property bool actionsShown: cardHover.hovered || root.editing
 
     property bool enableMouseSelection: false
     property bool renderMarkdown: true
@@ -30,12 +33,20 @@ Rectangle {
 
     property list<var> messageBlocks: StringUtils.splitMarkdownBlocks(root.messageData?.content)
 
-    anchors.left: parent?.left
-    anchors.right: parent?.right
+    // caelestia4: a card; in a wide page (Ctrl+O, a wide detached window) it keeps to a readable width, centred
+    anchors.horizontalCenter: parent?.horizontalCenter
+    width: Math.min(parent?.width ?? 0, 760)
     implicitHeight: columnLayout.implicitHeight + root.messagePadding * 2
 
-    radius: CC.Tokens.rounding.medium
-    color: Colours.tPalette.m3surfaceContainer
+    radius: CC.Tokens.rounding.large
+    color: root.role === 'user' ? Qt.alpha(Colours.palette.m3primaryContainer, 0.35)
+        : root.role === 'interface' ? "transparent" : Colours.tPalette.m3surfaceContainer
+    border.width: root.role === 'interface' ? 1 : 0
+    border.color: Colours.palette.m3outlineVariant
+
+    HoverHandler {
+        id: cardHover
+    }
 
     function saveMessage() {
         if (!root.editing) return;
@@ -85,179 +96,158 @@ Rectangle {
         anchors.margins: messagePadding
         spacing: root.contentSpacing
 
-        Rectangle {
+        RowLayout { // Header (caelestia4: a small avatar and the name, no band; the actions fade in on hover)
+            id: headerRowLayout
             Layout.fillWidth: true
-            implicitWidth: headerRowLayout.implicitWidth + 4 * 2
-            implicitHeight: headerRowLayout.implicitHeight + 4 * 2
-            color: Colours.palette.m3secondaryContainer
-            radius: CC.Tokens.rounding.small
-        
-            RowLayout { // Header
-                id: headerRowLayout
-                anchors {
-                    fill: parent
-                    margins: 4
+            spacing: CC.Tokens.spacing.small
+
+            Rectangle { // the avatar
+                Layout.alignment: Qt.AlignVCenter
+                implicitWidth: 24
+                implicitHeight: 24
+                radius: CC.Tokens.rounding.full
+                color: root.role === 'user' ? Colours.palette.m3primaryContainer
+                    : root.role === 'interface' ? Colours.tPalette.m3surfaceContainerHighest : Colours.palette.m3secondaryContainer
+
+                CustomIcon {
+                    id: modelIcon
+                    anchors.centerIn: parent
+                    visible: messageData?.role == 'assistant' && (root.modelEntry?.icon ?? "") !== ""
+                    width: Appearance.font.pixelSize.normal
+                    height: Appearance.font.pixelSize.normal
+                    source: messageData?.role == 'assistant' ? (root.modelEntry?.icon ?? "") :
+                        messageData?.role == 'user' ? 'linux-symbolic' : 'desktop-symbolic'
+
+                    colorize: true
+                    color: Colours.palette.m3onSecondaryContainer
                 }
-                spacing: 18
 
-                Item { // Name
-                    id: nameWrapper
-                    implicitHeight: Math.max(nameRowLayout.implicitHeight + 5 * 2, 30)
-                    Layout.fillWidth: true
-                    Layout.alignment: Qt.AlignVCenter
+                MaterialSymbol {
+                    id: roleIcon
+                    anchors.centerIn: parent
+                    visible: !modelIcon.visible
+                    iconSize: Appearance.font.pixelSize.normal
+                    color: root.role === 'user' ? Colours.palette.m3onPrimaryContainer
+                        : root.role === 'interface' ? Colours.palette.m3outline : Colours.palette.m3onSecondaryContainer
+                    text: messageData?.role == 'user' ? 'person' :
+                        messageData?.role == 'interface' ? 'settings' :
+                        messageData?.role == 'assistant' ? (root.modelEntry?.symbol ?? 'neurology') :
+                        'computer'
+                }
+            }
 
-                    RowLayout {
-                        id: nameRowLayout
-                        anchors.verticalCenter: parent.verticalCenter
-                        anchors.left: parent.left
-                        anchors.right: parent.right
-                        anchors.leftMargin: 10
-                        anchors.rightMargin: 10
-                        spacing: 12
+            StyledText {
+                id: providerName
+                Layout.alignment: Qt.AlignVCenter
+                Layout.fillWidth: true
+                elide: Text.ElideRight
+                font: CC.Tokens.font.label.medium
+                color: Colours.palette.m3onSurfaceVariant
+                text: messageData?.role == 'assistant' ? (root.modelEntry?.name ?? messageData?.model ?? "") :
+                    (messageData?.role == 'user' && SystemInfo.username) ? SystemInfo.username :
+                    Translation.tr("Interface")
+            }
 
-                        Item {
-                            Layout.alignment: Qt.AlignVCenter
-                            Layout.fillHeight: true
-                            implicitWidth: messageData?.role == 'assistant' ? modelIcon.width : roleIcon.implicitWidth
-                            implicitHeight: messageData?.role == 'assistant' ? modelIcon.height : roleIcon.implicitHeight
+            MaterialSymbol { // Not visible to model
+                id: notVisibleToModelText
+                visible: messageData?.role == 'interface'
+                Layout.alignment: Qt.AlignVCenter
+                iconSize: Appearance.font.pixelSize.small
+                color: Colours.palette.m3outline
+                text: "visibility_off"
 
-                            CustomIcon {
-                                id: modelIcon
-                                anchors.centerIn: parent
-                                visible: messageData?.role == 'assistant' && (root.modelEntry?.icon ?? "") !== ""
-                                width: Appearance.font.pixelSize.large
-                                height: Appearance.font.pixelSize.large
-                                source: messageData?.role == 'assistant' ? (root.modelEntry?.icon ?? "") :
-                                    messageData?.role == 'user' ? 'linux-symbolic' : 'desktop-symbolic'
+                HoverHandler {
+                    id: notVisibleHover
+                }
+                StyledToolTip {
+                    text: Translation.tr("Not visible to model")
+                    extraVisibleCondition: false
+                    alternativeVisibleCondition: notVisibleHover.hovered
+                }
+            }
 
-                                colorize: true
-                                color: Colours.palette.m3onSecondaryContainer
-                            }
+            RowLayout { // caelestia4: was end-4 ButtonGroup; it keeps its room at rest (only its opacity changes)
+                spacing: CC.Tokens.spacing.extraSmall
+                opacity: root.actionsShown ? 1 : 0
+                enabled: root.actionsShown // hidden ones take no click
 
-                            MaterialSymbol {
-                                id: roleIcon
-                                anchors.centerIn: parent
-                                visible: !modelIcon.visible
-                                iconSize: Appearance.font.pixelSize.larger
-                                color: Colours.palette.m3onSecondaryContainer
-                                text: messageData?.role == 'user' ? 'person' : 
-                                    messageData?.role == 'interface' ? 'settings' : 
-                                    messageData?.role == 'assistant' ? (root.modelEntry?.symbol ?? 'neurology') : 
-                                    'computer'
-                            }
-                        }
+                Behavior on opacity {
+                    Anim {
+                        type: Anim.DefaultEffects
+                    }
+                }
+                AiMessageControlButton {
+                    id: regenButton
+                    buttonIcon: "refresh"
+                    visible: messageData?.role === 'assistant' && root.service === Ai // caelestia4: an agent keeps its own history
 
-                        StyledText {
-                            id: providerName
-                            Layout.alignment: Qt.AlignVCenter
-                            Layout.fillWidth: true
-                            elide: Text.ElideRight
-                            font.pixelSize: Appearance.font.pixelSize.normal
-                            color: Colours.palette.m3onSecondaryContainer
-                            text: messageData?.role == 'assistant' ? (root.modelEntry?.name ?? messageData?.model ?? "") :
-                                (messageData?.role == 'user' && SystemInfo.username) ? SystemInfo.username :
-                                Translation.tr("Interface")
-                        }
+                    onClicked: {
+                        Ai.regenerate(root.messageIndex)
+                    }
+                    
+                    StyledToolTip {
+                        text: Translation.tr("Regenerate")
                     }
                 }
 
-                Button { // Not visible to model
-                    id: modelVisibilityIndicator
-                    visible: messageData?.role == 'interface'
-                    implicitWidth: 16
-                    implicitHeight: 30
-                    Layout.alignment: Qt.AlignVCenter
+                AiMessageControlButton {
+                    id: copyButton
+                    buttonIcon: activated ? "inventory" : "content_copy"
 
-                    background: Item
+                    onClicked: {
+                        Quickshell.clipboardText = root.messageData?.content
+                        copyButton.activated = true
+                        copyIconTimer.restart()
+                    }
 
-                    MaterialSymbol {
-                        id: notVisibleToModelText
-                        anchors.centerIn: parent
-                        iconSize: Appearance.font.pixelSize.small
-                        color: Colours.palette.m3outline
-                        text: "visibility_off"
+                    Timer {
+                        id: copyIconTimer
+                        interval: 1500
+                        repeat: false
+                        onTriggered: {
+                            copyButton.activated = false
+                        }
+                    }
+                    
+                    StyledToolTip {
+                        text: Translation.tr("Copy")
+                    }
+                }
+                AiMessageControlButton {
+                    id: editButton
+                    activated: root.editing
+                    // caelestia4: not while a request waits for approval (an edit here wouldn't change what runs)
+                    enabled: (root.messageData?.done ?? false) && !(root.messageData?.functionPending ?? false)
+                    buttonIcon: "edit"
+                    onClicked: {
+                        root.editing = !root.editing
+                        if (!root.editing) { // Save changes
+                            root.saveMessage()
+                        }
                     }
                     StyledToolTip {
-                        text: Translation.tr("Not visible to model")
+                        text: root.editing ? Translation.tr("Save") : Translation.tr("Edit")
                     }
                 }
-
-                RowLayout { // caelestia4: was end-4 ButtonGroup
-                    spacing: CC.Tokens.spacing.extraSmall
-
-                    AiMessageControlButton {
-                        id: regenButton
-                        buttonIcon: "refresh"
-                        visible: messageData?.role === 'assistant' && root.service === Ai // caelestia4: an agent keeps its own history
-
-                        onClicked: {
-                            Ai.regenerate(root.messageIndex)
-                        }
-                        
-                        StyledToolTip {
-                            text: Translation.tr("Regenerate")
-                        }
+                AiMessageControlButton {
+                    id: toggleMarkdownButton
+                    activated: !root.renderMarkdown
+                    buttonIcon: "code"
+                    onClicked: {
+                        root.renderMarkdown = !root.renderMarkdown
                     }
-
-                    AiMessageControlButton {
-                        id: copyButton
-                        buttonIcon: activated ? "inventory" : "content_copy"
-
-                        onClicked: {
-                            Quickshell.clipboardText = root.messageData?.content
-                            copyButton.activated = true
-                            copyIconTimer.restart()
-                        }
-
-                        Timer {
-                            id: copyIconTimer
-                            interval: 1500
-                            repeat: false
-                            onTriggered: {
-                                copyButton.activated = false
-                            }
-                        }
-                        
-                        StyledToolTip {
-                            text: Translation.tr("Copy")
-                        }
+                    StyledToolTip {
+                        text: Translation.tr("View Markdown source")
                     }
-                    AiMessageControlButton {
-                        id: editButton
-                        activated: root.editing
-                        // caelestia4: not while a request waits for approval (an edit here wouldn't change what runs)
-                        enabled: (root.messageData?.done ?? false) && !(root.messageData?.functionPending ?? false)
-                        buttonIcon: "edit"
-                        onClicked: {
-                            root.editing = !root.editing
-                            if (!root.editing) { // Save changes
-                                root.saveMessage()
-                            }
-                        }
-                        StyledToolTip {
-                            text: root.editing ? Translation.tr("Save") : Translation.tr("Edit")
-                        }
+                }
+                AiMessageControlButton {
+                    id: deleteButton
+                    buttonIcon: "close"
+                    onClicked: {
+                        root.service.removeMessage(root.messageIndex) // caelestia4: Ai or AcpClient
                     }
-                    AiMessageControlButton {
-                        id: toggleMarkdownButton
-                        activated: !root.renderMarkdown
-                        buttonIcon: "code"
-                        onClicked: {
-                            root.renderMarkdown = !root.renderMarkdown
-                        }
-                        StyledToolTip {
-                            text: Translation.tr("View Markdown source")
-                        }
-                    }
-                    AiMessageControlButton {
-                        id: deleteButton
-                        buttonIcon: "close"
-                        onClicked: {
-                            root.service.removeMessage(root.messageIndex) // caelestia4: Ai or AcpClient
-                        }
-                        StyledToolTip {
-                            text: Translation.tr("Delete")
-                        }
+                    StyledToolTip {
+                        text: Translation.tr("Delete")
                     }
                 }
             }
