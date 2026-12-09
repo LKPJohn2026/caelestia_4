@@ -207,7 +207,7 @@ Status legend:
 | Emoji picker | ✅ | launcher `:` and Super+. |
 | Music recognition (SongRec) | ✅ E→C | toggle |
 | Colour picker, screenshot, record keybinds | ✅ | |
-| AI summary of selected text | ✅ | Super+Shift+Alt+mouse |
+| AI summary of selected text | 🚫 Dropped | end-4's Super+Shift+Alt+right-click (a local ollama model), removed 2026-12-09 |
 | Screen zoom in / out | ✅ | keybinds |
 | Light/dark switch, material colours from wallpaper (matugen), terminal / KDE / GTK colouring | ✅ | |
 | Video wallpapers (mpvpaper) | ✅ | |
