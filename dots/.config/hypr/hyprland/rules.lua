@@ -18,22 +18,11 @@ hl.window_rule({match = {class = "^(blueberry\\.py)$" },                     flo
 hl.window_rule({match = {class = "^(guifetch)$" },                           float = true}) -- FlafyDev/guifetch
 hl.window_rule({match = {class = "^(pavucontrol|org\\.pulseaudio\\.pavucontrol|nm-connection-editor)$" },
     float = true, size = dialogSize, center = true})
-hl.window_rule({match = {class = ".*plasmawindowed.*" },                     float = true})
-hl.window_rule({match = {class = "kcm_.*" },                                  float = true})
-hl.window_rule({match = {class = ".*bluedevilwizard" },                      float = true})
-hl.window_rule({match = {title = ".*Welcome" },                              float = true})
-hl.window_rule({match = {title = "^(illogical-impulse Settings)$" },         float = true})
+hl.window_rule({match = {class = "kcm_.*" },                                  float = true}) -- KDE settings modules (KDE Connect's)
 -- Caelestia's Nexus control centre sizes itself from the screen height; float it centred like upstream
 hl.window_rule({match = {class = "^(org.quickshell)$", title = "^(Nexus — .*)$" }, float = true, center = true})
 hl.window_rule({match = {title = ".*Shell conflicts.*" },                    float = true})
-hl.window_rule({match = {class = "org.freedesktop.impl.portal.desktop.kde" }, float = true})
--- caelestia4 (end-4 PR #3721): no size rule; it hit the picker's Rename / New Folder dialogs too, and the picker
--- restores its own size
 hl.window_rule({match = {class = "^(Zotero)$" },                             float = true, size = dialogSize})
-
--- Move
--- stupid dolphin copy
-hl.window_rule({match = {title = "^(Copying — Dolphin)$" }, move = {40, 80}})
 
 -- Tiling
 -- Ignore app maximize requests so restored window states do not override tiling.
