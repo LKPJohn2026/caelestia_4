@@ -33,9 +33,11 @@ ShellRoot {
         return out;
     }
 
-    Item {
-        width: 400
-        height: 800
+    // A window (offscreen), so the box's layouts run as they do in the sidebar: the option buttons get their width
+    FloatingWindow {
+        implicitWidth: 400
+        implicitHeight: 800
+        visible: true
         AcpPermissionBox { id: box; width: 400; messageData: root.msg }
     }
 
@@ -56,6 +58,19 @@ ShellRoot {
             root.check(!t.includes(root.msg.content), "nothing from the message's text");
             b[1].clicked();
             root.check(AcpClient.pendingPermission(root.msg) !== null, "a click within 500 ms of the box showing is ignored");
+            // caelestia4: a narrow page and a long option: the label wraps inside its button, nothing is cut
+            box.width = 280;
+            b[0].text = "Yes, and also " + "a very long option label from the agent ".repeat(5);
+        } },
+        { name: "narrow", wait: () => Date.now() - root.since > 200, run: () => {
+            const b = root.buttons(box);
+            root.check(b.every(x => x.x >= 0 && x.x + x.width <= box.width + 0.5 && x.label.width <= x.width + 0.5
+                && x.label.wrapMode !== Text.NoWrap && !x.label.truncated),
+                "at 280 px every option stays in the box, its label wrapped: "
+                + b.map(x => Math.round(x.x) + "+" + Math.round(x.width) + "/" + Math.round(x.label.width)));
+            root.check(b[0].label.lineCount > 1 && b[0].height > b[1].height,
+                "a long option takes more lines, not more width: " + b[0].label.lineCount);
+            box.width = 400;
         } },
         { name: "command click", wait: () => Date.now() - root.since > 600, run: () => root.buttons(box)[1].clicked() },
         { name: "rejected", wait: () => !AcpClient.busy, run: () => {
