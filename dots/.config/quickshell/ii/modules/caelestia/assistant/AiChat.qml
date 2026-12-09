@@ -1458,9 +1458,6 @@ Inline w/ backslash and round brackets \\(e^{i\\pi} + 1 = 0\\)
                                 id: commandButton
                                 required property var modelData
                                 required property int index
-                                // its description does not fit its line: the footer shows it whole
-                                readonly property bool descriptionCut: suggestionDescription.truncated
-                                    || String(commandButton.modelData.description ?? "").includes("\n")
                                 Layout.fillWidth: true
                                 radius: CC.Tokens.rounding.medium
                                 colBackground: suggestions.selectedIndex === index ? Colours.palette.m3secondaryContainer : "transparent"
@@ -1501,9 +1498,19 @@ Inline w/ backslash and round brackets \\(e^{i\\pi} + 1 = 0\\)
                     }
                 }
 
+                // caelestia4: the highlighted row's description, measured as its row draws it (a binding on the row
+                // itself, through itemAt(), was never read again once the rows were made, so the footer never showed)
+                TextMetrics {
+                    id: selectedDescription
+                    readonly property string whole: String(root.suggestionList[suggestions.selectedIndex]?.description ?? "")
+                    readonly property bool cut: whole.includes("\n")
+                        || advanceWidth > suggestionFlick.width - CC.Tokens.padding.medium * 2
+                    font: CC.Tokens.font.label.small
+                    text: whole.split("\n")[0]
+                }
+
                 DescriptionBox { // the highlighted row's whole description, when its own line cuts it
-                    text: suggestionRepeater.itemAt(suggestions.selectedIndex)?.descriptionCut
-                        ? (root.suggestionList[suggestions.selectedIndex]?.description ?? "") : ""
+                    text: selectedDescription.cut ? selectedDescription.whole : ""
                     showArrows: root.suggestionList.length > 1
                 }
             }
