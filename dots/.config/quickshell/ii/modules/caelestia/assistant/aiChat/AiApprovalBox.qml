@@ -258,8 +258,8 @@ Rectangle {
                 Layout.fillWidth: true
                 bottomLeftRadius: CC.Tokens.rounding.extraSmall
                 bottomRightRadius: CC.Tokens.rounding.extraSmall
-                enabled: root.messageData?.done ?? false // only once the whole reply is in
                 disabled: !(root.messageData?.done ?? false)
+                enabled: root.messageData?.done ?? false // only once the whole reply is in
                 text: Translation.tr("Approve")
                 onClicked: Ai.approveCommand(root.messageData)
             }
