@@ -432,7 +432,11 @@ Item {
                     }
 
                     Keys.onPressed: (event) => {
-                        if (event.key === Qt.Key_Tab) {
+                        // caelestia4: Ctrl+D detaches (or attaches back) from here too (the field would delete with it)
+                        if (event.modifiers === Qt.ControlModifier && event.key === Qt.Key_D) {
+                            GlobalStates.assistantDetached = !GlobalStates.assistantDetached;
+                            event.accepted = true;
+                        } else if (event.key === Qt.Key_Tab) {
                             tagSuggestions.acceptSelectedTag();
                             event.accepted = true;
                         } else if (event.key === Qt.Key_Up) {

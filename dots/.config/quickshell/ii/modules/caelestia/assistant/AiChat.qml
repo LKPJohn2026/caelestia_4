@@ -1798,7 +1798,12 @@ Inline w/ backslash and round brackets \\(e^{i\\pi} + 1 = 0\\)
                         }
 
                         Keys.onPressed: event => {
-                            if (event.key === Qt.Key_Tab) {
+                            // caelestia4: Ctrl+D detaches (or attaches back) from here too: the field would take it as
+                            // "delete the next character" and the drawer's and the window's handlers never see it
+                            if (event.modifiers === Qt.ControlModifier && event.key === Qt.Key_D) {
+                                GlobalStates.assistantDetached = !GlobalStates.assistantDetached;
+                                event.accepted = true;
+                            } else if (event.key === Qt.Key_Tab) {
                                 suggestions.acceptSelectedWord();
                                 event.accepted = true;
                             } else if (event.key === Qt.Key_Up && suggestions.visible) {
