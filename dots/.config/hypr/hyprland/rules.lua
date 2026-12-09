@@ -60,12 +60,7 @@ hl.workspace_rule({ workspace = "special:special", gaps_out = 30 })
 
 -- ######## Layer rules ########
 hl.layer_rule({ match = { namespace = ".*" }, xray = true})
-hl.layer_rule({ match = { namespace = "walker" }, no_anim = true})
-hl.layer_rule({ match = { namespace = "selection" }, no_anim = true})
-hl.layer_rule({ match = { namespace = "overview" }, no_anim = true})
-hl.layer_rule({ match = { namespace = "anyrun" }, no_anim = true})
-hl.layer_rule({ match = { namespace = "indicator.*" }, no_anim = true})
-hl.layer_rule({ match = { namespace = "osk" }, no_anim = true})
+hl.layer_rule({ match = { namespace = "selection" }, no_anim = true}) -- slurp (region screenshots)
 hl.layer_rule({ match = { namespace = "hyprpicker" }, no_anim = true})
 
 hl.layer_rule({ match = { namespace = "noanim" }, no_anim = true})
@@ -73,20 +68,6 @@ hl.layer_rule({ match = { namespace = "gtk-layer-shell" }, blur = true, ignore_a
 hl.layer_rule({ match = { namespace = "launcher" }, blur = true, ignore_alpha = 0.5})
 hl.layer_rule({ match = { namespace = "notifications" }, blur = true, ignore_alpha = 0.69})
 hl.layer_rule({ match = { namespace = "logout_dialog" }, blur = true}) -- wlogout
-
--- ags
-hl.layer_rule({ match = { namespace = "sideleft.*" }, animation = "slide left"})
-hl.layer_rule({ match = { namespace = "sideright.*" }, animation = "slide right"})
-hl.layer_rule({ match = { namespace = "session[0-9]*" }, blur = true})
-hl.layer_rule({ match = { namespace = "bar[0-9]*" }, blur = true, ignore_alpha = 0.6})
-hl.layer_rule({ match = { namespace = "barcorner.*" }, blur = true, ignore_alpha = 0.6})
-hl.layer_rule({ match = { namespace = "dock[0-9]*" }, blur = true, ignore_alpha = 0.6})
-hl.layer_rule({ match = { namespace = "indicator.*" }, blur = true, ignore_alpha = 0.6})
-hl.layer_rule({ match = { namespace = "overview[0-9]*" }, blur = true, ignore_alpha = 0.6})
-hl.layer_rule({ match = { namespace = "cheatsheet[0-9]*" }, blur = true, ignore_alpha = 0.6})
-hl.layer_rule({ match = { namespace = "sideright[0-9]*" }, blur = true, ignore_alpha = 0.6})
-hl.layer_rule({ match = { namespace = "sideleft[0-9]*" }, blur = true, ignore_alpha = 0.6})
-hl.layer_rule({ match = { namespace = "osk[0-9]*" }, blur = true, ignore_alpha = 0.6})
 
 -- Quickshell
 -- Quickshell: illogical-impulse
