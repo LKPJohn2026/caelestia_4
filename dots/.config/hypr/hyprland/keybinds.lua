@@ -1,3 +1,5 @@
+-- caelestia4: hyprland.lua loads the variables first (these requires then do nothing). They stay for Nexus's
+-- keybinds dump (nexus-keybinds-dump.lua), which runs this file on its own
 require("hyprland.lib")
 require("hyprland.variables")
 if is_file_exists(HOME .. "/.config/hypr/custom/variables.lua") then

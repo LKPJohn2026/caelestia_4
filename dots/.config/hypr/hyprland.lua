@@ -5,6 +5,13 @@
 require("hyprland.lib")
 require("hyprland.services")
 
+-- Variables (apps, workspaceGroupSize) --
+-- caelestia4: loaded first, so every file below and the custom/ files can use them and your overrides
+require("hyprland.variables")
+if is_file_exists(HOME .. "/.config/hypr/custom/variables.lua") then
+    require("custom.variables")
+end
+
 -- Environment variables --
 require("hyprland.env")
 if is_file_exists(HOME .. "/.config/hypr/custom/env.lua") then
