@@ -41,6 +41,7 @@ Item {
             AcpClient.ensureStarted();
         else if (AcpClient.busy) // an agent's turn does not go on out of sight, its Stop button and box hidden
             AcpClient.stopTurn();
+        root.pickerKind = ""; // caelestia4: a picker lists one backend's values
     }
     Component.onCompleted: {
         if (root.acpMode)
