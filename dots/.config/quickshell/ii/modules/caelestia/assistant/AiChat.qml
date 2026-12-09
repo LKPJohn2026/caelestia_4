@@ -1179,12 +1179,13 @@ Inline w/ backslash and round brackets \\(e^{i\\pi} + 1 = 0\\)
             IconTextButton {
                 id: answerRequestButton
                 z: 3
+                // caelestia4: in view once the request's end (its options) is on screen, not only its top
                 readonly property bool inView: {
                     messageListView.contentY;
                     messageListView.height;
                     const item = root.liveRequestIndex >= 0 ? messageListView.itemAtIndex(root.liveRequestIndex) : null;
                     return item !== null && item.y + item.height > messageListView.contentY
-                        && item.y < messageListView.contentY + messageListView.height;
+                        && item.y + item.height <= messageListView.contentY + messageListView.height + 1;
                 }
                 visible: root.liveRequestIndex >= 0 && !inView
                 anchors.bottom: parent.bottom
@@ -1193,7 +1194,13 @@ Inline w/ backslash and round brackets \\(e^{i\\pi} + 1 = 0\\)
                 type: IconTextButton.Tonal
                 icon: "gpp_maybe"
                 text: Translation.tr("Answer the request")
-                onClicked: messageListView.positionViewAtIndex(root.liveRequestIndex, ListView.Contain)
+                // caelestia4: the last message goes to the very end, so "Scroll to bottom" doesn't sit over its options
+                onClicked: {
+                    if (root.liveRequestIndex === messageListView.count - 1)
+                        messageListView.positionViewAtEnd();
+                    else
+                        messageListView.positionViewAtIndex(root.liveRequestIndex, ListView.Contain);
+                }
             }
 
             StyledRect { // caelestia4: a scrim over the messages while the chat menu is open; a click on it closes the menu
