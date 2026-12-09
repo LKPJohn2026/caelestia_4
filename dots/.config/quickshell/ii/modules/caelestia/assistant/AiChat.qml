@@ -682,6 +682,7 @@ Inline w/ backslash and round brackets \\(e^{i\\pi} + 1 = 0\\)
         property bool filled: false
         property bool chevron: false
         property bool open: false
+        property bool wrap: false // caelestia4: a safety strip's title wraps (it is read, not only named)
         property color fill: Colours.palette.m3secondaryContainer
         hoverEnabled: true
         cursorShape: statusItem.filled ? Qt.PointingHandCursor : Qt.ArrowCursor
@@ -735,6 +736,7 @@ Inline w/ backslash and round brackets \\(e^{i\\pi} + 1 = 0\\)
                 Layout.maximumWidth: statusItem.textMaxWidth // caelestia4
                 visible: statusItem.statusText !== ""
                 elide: Text.ElideRight // caelestia4
+                wrapMode: statusItem.wrap ? Text.Wrap : Text.NoWrap
                 // caelestia4: already plain in Caelestia's StyledText; kept explicit for the agent's title
                 textFormat: Text.PlainText
                 font.pixelSize: Appearance.font.pixelSize.small
@@ -808,6 +810,7 @@ Inline w/ backslash and round brackets \\(e^{i\\pi} + 1 = 0\\)
 
             StatusItem {
                 id: safetyChip
+                wrap: true
                 opacity: safetyRow.pulse
                 icon: safetyRow.icon
                 statusText: safetyRow.title
@@ -1008,6 +1011,7 @@ Inline w/ backslash and round brackets \\(e^{i\\pi} + 1 = 0\\)
                     }
                     StatusItem {
                         visible: !root.acpMode
+                        Layout.minimumWidth: implicitWidth // short: the identity gives way first
                         icon: "device_thermostat"
                         statusText: Ai.temperature.toFixed(1)
                         description: Translation.tr("Temperature\nChange with /temp VALUE")
@@ -1428,6 +1432,9 @@ Inline w/ backslash and round brackets \\(e^{i\\pi} + 1 = 0\\)
                                 id: commandButton
                                 required property var modelData
                                 required property int index
+                                // its description does not fit its line: the footer shows it whole
+                                readonly property bool descriptionCut: suggestionDescription.truncated
+                                    || String(commandButton.modelData.description ?? "").includes("\n")
                                 Layout.fillWidth: true
                                 radius: CC.Tokens.rounding.medium
                                 colBackground: suggestions.selectedIndex === index ? Colours.palette.m3secondaryContainer : "transparent"
@@ -1444,6 +1451,7 @@ Inline w/ backslash and round brackets \\(e^{i\\pi} + 1 = 0\\)
                                         text: commandButton.modelData.displayName ?? commandButton.modelData.name
                                     }
                                     StyledText {
+                                        id: suggestionDescription
                                         Layout.fillWidth: true
                                         visible: text !== "" && text !== "undefined"
                                         elide: Text.ElideRight
@@ -1467,8 +1475,9 @@ Inline w/ backslash and round brackets \\(e^{i\\pi} + 1 = 0\\)
                     }
                 }
 
-                DescriptionBox {
-                    text: root.suggestionList[suggestions.selectedIndex]?.description ?? ""
+                DescriptionBox { // the highlighted row's whole description, when its own line cuts it
+                    text: suggestionRepeater.itemAt(suggestions.selectedIndex)?.descriptionCut
+                        ? (root.suggestionList[suggestions.selectedIndex]?.description ?? "") : ""
                     showArrows: root.suggestionList.length > 1
                 }
             }
@@ -1600,14 +1609,14 @@ Inline w/ backslash and round brackets \\(e^{i\\pi} + 1 = 0\\)
                     // caelestia4: the height comes from the text (implicitHeight), not from its own height
                     Layout.preferredHeight: Math.min(root.height * 2 / 5, Math.max(messageInputField.implicitHeight,
                         placeholderOverlay.visible ? placeholderOverlay.implicitHeight + messageInputField.topPadding + messageInputField.bottomPadding : 0))
-                    contentWidth: availableWidth
                     clip: true
                     ScrollBar.vertical.policy: ScrollBar.AsNeeded
 
                     StyledTextArea { // The actual TextArea (inside ScrollView to enable scrolling)
                         id: messageInputField
                         objectName: "assistantChatInput" // caelestia4: Super+Ctrl+A finds it (KeybindBridge.qml)
-                        width: inputScrollView.availableWidth
+                        // caelestia4: its own text's height only (the style counts its hidden placeholder in too)
+                        implicitHeight: contentHeight + topPadding + bottomPadding
                         wrapMode: TextArea.Wrap
                         padding: CC.Tokens.padding.medium
                         color: activeFocus ? Colours.palette.m3onSurface : Colours.palette.m3onSurfaceVariant
