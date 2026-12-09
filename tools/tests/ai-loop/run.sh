@@ -29,10 +29,10 @@ shell="$T/shell" home="$T/home"
 mkdir -p "$shell/services" "$shell/modules/common/functions" "$T/run" \
   "$home"/{.local/state/quickshell/user/ai/chats,.cache,.local/share,.ssh,.codex,Documents,dotfiles/aws,.config/gh,.config/hypr}
 chmod 700 "$T/run"
-cp -r "$here/stubs/." "$shell/"
+cp -R "$here/stubs/." "$shell/"
 cp "$here/shell.qml" "$shell/shell.qml"
 grep -v '^import Quickshell\.Wayland$' "$II/services/Ai.qml" > "$shell/services/Ai.qml"
-cp -r "$II/services/ai" "$shell/services/ai"
+cp -R "$II/services/ai" "$shell/services/ai"
 cp "$II/modules/common/functions/"{StringUtils,FileUtils,ObjectUtils}.qml "$shell/modules/common/functions/"
 # curl, for the Ollama addresses only: /api/ps is answered from a file, and a chat request to localhost:11434 goes to
 # the stand-in server, so a real Ollama on this machine is never asked. Everything else is the real curl
@@ -105,8 +105,8 @@ fi
 plugin="${QML_IMPORT_PATH:-$HOME/.local/lib/qt6/qml}"
 if [[ -e $plugin/Caelestia/qmldir ]]; then
   box="$T/box"
-  cp -r "$shell" "$box"
-  cp -r "$here/stubs-box/." "$box/"
+  cp -R "$shell" "$box"
+  cp -R "$here/stubs-box/." "$box/"
   mkdir -p "$box/modules/caelestia/assistant/aiChat"
   cp "$II/modules/caelestia/assistant/aiChat/AiApprovalBox.qml" "$box/modules/caelestia/assistant/aiChat/"
   cp "$here/box.qml" "$box/shell.qml"

@@ -144,15 +144,15 @@ run STUB_FOREIGN=$'foo 1.0-1\nneedy 1.0-1\nsame 1.0-1\nign 1.0-1\ncaelestia4-qui
 [[ $rc -eq 2 ]] && ok "exit 2 when something is left for next time" || bad "exit $rc, not 2 (output: $out)"
 grep -qE 'pacman -U --noconfirm -- [^ ]+/foo-1-1-x86_64.pkg.tar.zst$' "$log" &&
   ok "the installed package of the split base is installed, alone" || bad "foo wasn't installed alone: $(grep 'pacman -U' "$log")"
-grep 'pacman -U' "$log" | grep -qE 'foo-extra|debug' && bad "foo-extra or a -debug package was installed" || ok "not the uninstalled half of the split, nor -debug"
+grep 'pacman -U' "$log" | grep -E 'foo-extra|debug' >/dev/null && bad "foo-extra or a -debug package was installed" || ok "not the uninstalled half of the split, nor -debug"
 grep -q 'pacman -S --asdeps --needed --noconfirm -- cmake>=3' "$log" && ok "the missing build dependency comes from the repos, as a dependency" \
   || bad "cmake wasn't installed as a dependency"
 grep -q 'pacman -Rns --noconfirm -- cmake' "$log" && ok "and is removed after the build" || bad "cmake wasn't removed again"
 grep -q 'makepkg -f -c --noconfirm --noprogressbar (foo-base' "$log" && ok "built with makepkg, no -s (no sudo)" || bad "makepkg -f -c didn't run"
-grep -E '^setpriv ' "$log" | grep -qv "^setpriv $(id -un)$" && bad "something ran as another account" || ok "every build step runs as the build account"
+grep -E '^setpriv ' "$log" | grep -v "^setpriv $(id -un)$" >/dev/null && bad "something ran as another account" || ok "every build step runs as the build account"
 grep -q '^setpriv ' "$log" && ok "through setpriv (no PAM session)" || bad "setpriv not used"
 grep -qE 'armonly|foo=2.0' "$log" && bad "another architecture's or a split package's own dependency was asked for" || ok "only this architecture's and the base's dependencies"
-grep 'pacman -U' "$log" | grep -q '/home/build/' && bad "installed from the build account's folder" || ok "installed from root's copy"
+grep 'pacman -U' "$log" | grep '/home/build/' >/dev/null && bad "installed from the build account's folder" || ok "installed from root's copy"
 grep -q 'PKGDEST=.*/home/build/foo-base)' "$log" && ok "packages land in the build folder" || bad "PKGDEST isn't the build folder"
 grep -q 'gpg --batch --keyserver .* --recv-keys ABCDEF0123456789ABCDEF0123456789ABCDEF01' "$log" && ok "its signing key is fetched" || bad "validpgpkeys not fetched"
 grep -q 'pacman -U' <(grep -n needy "$log") && bad "needy (an AUR dependency) was installed" || ok "a package needing an AUR package isn't built"
@@ -203,7 +203,7 @@ rule=$r/etc/polkit-1/rules.d/50-caelestia4-aur-update.rules
 grep -q 'subject.user == "alice" && subject.local && subject.active' "$rule" &&
   grep -q 'action.lookup("unit") == "caelestia4-aur-update.service"' "$rule" &&
   grep -q '(action.lookup("verb") == "start" || action.lookup("verb") == "stop")' "$rule" && ok "polkit: alice may start and stop that unit, locally" || bad "polkit rule: $(cat "$rule")"
-grep -cE 'polkit.Result.YES' "$rule" | grep -qx 1 && ok "one YES, nothing else allowed" || bad "more than one YES"
+grep -cE 'polkit.Result.YES' "$rule" | grep -x 1 >/dev/null && ok "one YES, nothing else allowed" || bad "more than one YES"
 cmp -s "$r/usr/local/lib/caelestia4/aur-update" "$repo/tools/aur-update/aur-update.sh" &&
   [[ $(stat -c %a "$r/usr/local/lib/caelestia4/aur-update") == 755 ]] && ok "the script is a copy, 0755" || bad "script copy"
 grep -q '^ExecStart=/usr/local/lib/caelestia4/aur-update$' "$r/etc/systemd/system/caelestia4-aur-update.service" &&

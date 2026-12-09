@@ -64,5 +64,5 @@ esac
 
 ./tools/build-caelestia-plugin.sh
 QT_QPA_PLATFORM=offscreen QML_IMPORT_PATH="$HOME/.local/lib/qt6/qml" \
-  timeout 15 qs -p tools/tests/plugin-smoke --no-color 2>&1 | grep -q 'SMOKE OK' \
+  timeout 15 qs -p tools/tests/plugin-smoke --no-color 2>&1 | grep 'SMOKE OK' >/dev/null \
   && echo "Plugin smoke test: OK" || { echo "Plugin smoke test: FAILED" >&2; exit 1; }

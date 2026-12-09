@@ -104,8 +104,8 @@ head0=$(g rev-parse HEAD)
 if out=$("$fork/tools/sync-end4.sh" pick "$c1" </dev/null 2>&1) && [[ $(g show HEAD:dots/x) == two ]]; then
   ok "a dots-only commit is picked"
 else bad "a dots-only commit wasn't picked: $out"; fi
-g cat-file commit HEAD | grep -q '^gpgsig ' && ok "the pick is signed" || bad "the pick isn't signed"
-g log -1 --format=%B | grep -q "Picked from end-4/dots-hyprland@$c1" && ok "the message names the source" \
+g cat-file commit HEAD | grep '^gpgsig ' >/dev/null && ok "the pick is signed" || bad "the pick isn't signed"
+g log -1 --format=%B | grep "Picked from end-4/dots-hyprland@$c1" >/dev/null && ok "the message names the source" \
   || bad "the message doesn't name the source"
 ran "no hook in the tree ran on the fetch, the cherry-pick or the commit"
 [[ $(g rev-parse HEAD) != "$head0" ]] || bad "HEAD didn't move"

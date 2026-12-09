@@ -46,7 +46,7 @@ if grep -qvE '^(#.*|\$str_[a-z_]+ = [^$`"\\]*)$' "$conf"; then
   bad "strings.conf has a line that isn't one plain variable: $(grep -vE '^(#.*|\$str_[a-z_]+ = [^$`"\\]*)$' "$conf")"
 else ok "every line of strings.conf is one variable with no \$ \` \" \\"; fi
 [[ $(grep -c '^\$str_' "$conf") -eq 3 ]] && ok "three variables, no more" || bad "not three variables"
-value str_keyboard | grep -q '&lt;b&gt;&amp;##' && ok "Pango's & < > escaped, # doubled for hyprlang" || bad "markup not escaped: $(value str_keyboard)"
+value str_keyboard | grep '&lt;b&gt;&amp;##' >/dev/null && ok "Pango's & < > escaped, # doubled for hyprlang" || bad "markup not escaped: $(value str_keyboard)"
 
 # The cmd[] line as hyprlock runs it: hyprlang puts the variables in (## is a #), then sh -c
 line=$(sed -n 's/^ *text = cmd\[update:0\] \(.*\$str_locked_at.*\)$/\1/p' "$repo/dots/.config/hypr/hyprlock/layout-full.conf")

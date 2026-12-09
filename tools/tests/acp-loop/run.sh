@@ -47,7 +47,7 @@ shell="$T/shell" home="$T/home"
 mkdir -p "$shell/services/acp" "$shell/modules/common/functions" "$shell/scripts/caelestia4" "$T/run" "$T/store" \
   "$home"/{.config/illogical-impulse,.local/state/quickshell,.cache,.local/share}
 chmod 700 "$T/run"
-cp -r "$here/stubs/." "$shell/"
+cp -R "$here/stubs/." "$shell/"
 cp "$here/shell.qml" "$shell/shell.qml"
 cp "$II/services/acp/"{AcpClient.qml,acp.js,present.js} "$shell/services/acp/"
 cp "$II/services/AppLauncher.qml" "$shell/services/" # the terminal hand-off starts uwsm-app through it
@@ -68,7 +68,7 @@ for f in "$shell/services/acp/AcpClient.qml" "$shell/services/acp/AcpHost.qml"; 
     echo "acp-loop: AcpClient.qml no longer has the 'lockProgram: \"hyprlock\"' line this test changes"; exit 2
   fi
 done
-cp -r "$II/services/ai" "$shell/services/ai"
+cp -R "$II/services/ai" "$shell/services/ai"
 cp "$II/modules/common/functions/"{StringUtils,FileUtils,ObjectUtils}.qml "$shell/modules/common/functions/"
 cp "$II/scripts/caelestia4/"{acp-relay.py,shell-mcp.py,settings.py,settings-catalogue.json} "$shell/scripts/caelestia4/"
 cp tools/tests/acp-stub/stub-agent.py "$T/stub-agent.py" # in $T, so a process left behind is found by its command line
@@ -93,7 +93,7 @@ if ! grep -q 'LOOP DONE' <<<"$out"; then
 fi
 # The guards, in a fresh home and store
 guards="$T/guards"
-cp -r "$shell" "$guards"
+cp -R "$shell" "$guards"
 cp "$here/guards.qml" "$guards/shell.qml"
 rm -rf "$home/.local/state/quickshell/user/ai/acp" "$home/.config/caelestia" "$T/store" && mkdir "$T/store"
 : > "$T/guards-stub.log"
@@ -108,7 +108,7 @@ out+=$'\n'"$gout"
 
 # The stops: the idle stop shortened in this copy only
 stops="$T/stops"
-cp -r "$shell" "$stops"
+cp -R "$shell" "$stops"
 cp "$here/stops.qml" "$stops/shell.qml"
 idle_ms=3000
 sed -i 's/^        interval: 20 \* 60 \* 1000$/        interval: '"$idle_ms"'/' "$stops/services/acp/AcpClient.qml"
@@ -128,7 +128,7 @@ out+=$'\n'"$sout"
 
 # Phase 3, the client's first slice (options.qml): the usage meter, the session's _meta, taint from outside
 opts="$T/options"
-cp -r "$shell" "$opts"
+cp -R "$shell" "$opts"
 cp "$here/options.qml" "$opts/shell.qml"
 rm -rf "$home/.local/state/quickshell/user/ai/acp" "$home/.config/caelestia" "$T/store" && mkdir "$T/store"
 : > "$T/options-stub.log"
@@ -148,7 +148,7 @@ out+=$'\n'"$oout"
 # Phase 3, the terminal hand-off (terminal.qml). uwsm-app is a stub first on PATH that notes its argv and folder in the
 # stub log and runs nothing; the stub agent notes its own end there (STUB_NOTE_EXIT), so their order can be checked
 term="$T/terminal"
-cp -r "$shell" "$term"
+cp -R "$shell" "$term"
 cp "$here/terminal.qml" "$term/shell.qml"
 mkdir -p "$T/bin"
 cat > "$T/bin/uwsm-app" <<'STUB'
@@ -184,7 +184,7 @@ out+=$'\n'"$tout"
 # start-time guards keep it to the test's own agent, and its hands match is a random name only the test's own sleeper
 # script has. The runtime folder starts empty, so the client must watch the stamp's folder again once it makes it
 hands="$T/hands"
-cp -r "$shell" "$hands"
+cp -R "$shell" "$hands"
 cp "$here/hands.qml" "$hands/shell.qml"
 cp "$II/scripts/caelestia4/agent-panic.py" "$hands/scripts/caelestia4/"
 for stub in notify-send:_notify systemctl:_systemctl hands-stop:_hands_stop; do
@@ -234,8 +234,8 @@ out+=$'\n'"$hout"
 # its full path (and first on PATH, so no bare voxtype reaches the real one), and the hands run's stub systemctl first
 # on PATH ("Start ydotool again"). agent-panic.py is not in this copy: the chip menu's panic runs nothing there
 chat="$T/chat"
-cp -r "$shell" "$chat"
-cp -r "$here/stubs-chat/shell/." "$chat/"
+cp -R "$shell" "$chat"
+cp -R "$here/stubs-chat/shell/." "$chat/"
 cp "$here/chat.qml" "$chat/shell.qml"
 cp "$II/services/"{AssistantHandoff.qml,Dictation.qml} "$chat/services/"
 cp "$II/modules/common/functions/"{Fuzzy.qml,fuzzysort.js} "$chat/modules/common/functions/"
@@ -297,8 +297,8 @@ if grep -E 'WARN.*(AcpClient|AcpHost)\.qml' <<<"$out" | sed "s#$T#T#g"; then ech
 plugin="${QML_IMPORT_PATH:-$HOME/.local/lib/qt6/qml}"
 if [[ -e $plugin/Caelestia/qmldir ]]; then
   box="$T/box"
-  cp -r "$shell" "$box"
-  cp -r "$here/stubs-box/." "$box/"
+  cp -R "$shell" "$box"
+  cp -R "$here/stubs-box/." "$box/"
   mkdir -p "$box/modules/caelestia/assistant/aiChat"
   cp "$II/modules/caelestia/assistant/aiChat/AcpPermissionBox.qml" "$box/modules/caelestia/assistant/aiChat/"
   cp "$here/box.qml" "$box/shell.qml"

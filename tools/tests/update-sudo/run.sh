@@ -74,8 +74,8 @@ if [[ -f $rule ]]; then
 /usr/bin/systemd-run --scope --quiet --collect /usr/bin/pacman -Sy --needed --noconfirm cachyos-keyring
 /usr/bin/systemd-run --scope --quiet --collect /usr/bin/pacman -Sy --needed --noconfirm archlinux-keyring cachyos-keyring"
   [[ $got == "$want" ]] && ok "exactly the 8 commands" || bad "rule commands differ:"$'\n'"$got"
-  if grep -v '^#' "$rule" | grep -q '[*?[]'; then bad "the rule has a wildcard"; else ok "no wildcard"; fi
-  if grep -v '^#' "$rule" | grep -Eq '(^|[:,][[:space:]]*)(/usr/bin/)?(pacman|systemd-run)[[:space:]]*(,|\\?$)'; then
+  if grep -v '^#' "$rule" | grep '[*?[]' >/dev/null; then bad "the rule has a wildcard"; else ok "no wildcard"; fi
+  if grep -v '^#' "$rule" | grep -E '(^|[:,][[:space:]]*)(/usr/bin/)?(pacman|systemd-run)[[:space:]]*(,|\\?$)' >/dev/null; then
     bad "a command with no arguments (any arguments) is allowed"
   else
     ok "every command has its arguments"

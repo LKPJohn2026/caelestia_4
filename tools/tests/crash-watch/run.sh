@@ -29,13 +29,13 @@ shell="$T/shell" home="$T/home"
 mkdir -p "$shell/services/ai" "$shell/modules" "$shell/scripts/caelestia4" "$T/bin" "$T/fake" "$T/cw" "$T/run" \
   "$home"/{.config,.local/state,.cache,.local/share}
 chmod 700 "$T/run"
-cp -r "$here/stubs/modules/." "$shell/modules/"
+cp -R "$here/stubs/modules/." "$shell/modules/"
 cp "$here"/stubs/services/*.qml "$shell/services/"
 cp "$here/shell.qml" "$shell/shell.qml"
 cp "$II/services/CrashWatch.qml" "$shell/services/"
 cp "$II/services/ai/handoff.js" "$II/services/ai/safety.js" "$shell/services/ai/"
 cp "$II/scripts/caelestia4/crash-report.py" "$II/scripts/caelestia4/redact.py" "$shell/scripts/caelestia4/"
-cp -r "$here/stubs/fake/." "$T/fake/"
+cp -R "$here/stubs/fake/." "$T/fake/"
 cp "$here/stubs/state.py" "$T/state.py"
 host="$shell/services/CrashWatchHost.qml"
 sed -e '/^pragma Singleton$/d' -e 's/^Singleton {$/Scope {/' "$II/services/CrashWatch.qml" > "$host"
@@ -87,7 +87,7 @@ if grep -qF -e CWSTACKMARK -e CWLOGMARK -e CWSYSMARK -e "$secret" -e "$monword" 
   echo "FAIL: crash text or a title is in the shell's output"; fail=1
 else echo "ok: no crash text, title or planted value in the shell's output"; fi
 # The real crash-report.py never asked coredumpctl for more than the list
-if grep -E '^coredumpctl ' "$T/cw/tools.log" | grep -vq '^coredumpctl \["list"'; then
+if grep -E '^coredumpctl ' "$T/cw/tools.log" | grep -v '^coredumpctl \["list"' >/dev/null; then
   echo "FAIL: coredumpctl was asked for more than its list"; fail=1
 else echo "ok: coredumpctl only listed"; fi
 if grep -E 'WARN.*CrashWatch(Host)?\.qml' <<<"$out" | sed "s#$T#T#g"; then

@@ -30,11 +30,11 @@ trap 'rm -rf -- "$T"' EXIT
 shell="$T/shell" home="$T/home"
 mkdir -p "$T/run" "$home"/{.config,.local/state,.cache,.local/share}
 chmod 700 "$T/run"
-cp -r "$II" "$shell" || exit 2
+cp -R "$II" "$shell" || exit 2
 # Only the services the button uses: the rest of qs.services needs a compositor (PanelWindow) to load at all
 find "$shell/services" -maxdepth 1 -name '*.qml' ! -name Translation.qml ! -name SystemInfo.qml \
   ! -name AssistantHandoff.qml -delete
-cp -r "$here/stubs/." "$shell/"
+cp -R "$here/stubs/." "$shell/"
 cp "$here/shell.qml" "$shell/shell.qml"
 
 fail=0
@@ -94,7 +94,7 @@ else echo "FAIL: askAgent.js prefill does not take notif.body as it is"; fail=1;
 
 # The sidebar fills its input as shell.qml does: through AssistantHandoff.merge (the same text once)
 if sed -n '/^    function takeHandoff() {/,/^    }$/p' "$II/modules/caelestia/assistant/AiChat.qml" |
-  grep -q 'AssistantHandoff.merge(messageInputField.text, staged.text)'; then
+  grep 'AssistantHandoff.merge(messageInputField.text, staged.text)' >/dev/null; then
   echo "ok: AiChat fills the input with AssistantHandoff.merge"
 else echo "FAIL: AiChat.takeHandoff does not use AssistantHandoff.merge"; fail=1; fi
 

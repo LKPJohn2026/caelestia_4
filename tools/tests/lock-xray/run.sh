@@ -42,17 +42,17 @@ if [[ -f $b ]]; then
   # an opaque fill first (while the picture loads, or when it is missing), then the wallpaper, then the widgets
   first=$(grep -m1 -nE '^    [A-Z][A-Za-z.]* \{' <<<"$back" || true)
   [[ $first == *"Rectangle {" ]] &&
-    grep -A3 '^    Rectangle {' <<<"$back" | grep -qE 'color: Appearance\.colors\.colLayer0Base[[:space:]]*$' &&
+    grep -A3 '^    Rectangle {' <<<"$back" | grep -E 'color: Appearance\.colors\.colLayer0Base[[:space:]]*$' >/dev/null &&
     ok "the backdrop starts with an opaque fill" || bad "LockBackdrop.qml doesn't start with an opaque Rectangle"
   # colLayer0Base, not colLayer0: Appearance.qml makes colLayer0 see-through by the transparency setting
   app=$(code "$qs/modules/common/Appearance.qml")
   if grep -qE 'property color colLayer0Base: ColorUtils\.mix\(m3colors\.m3background, m3colors\.m3primary,' <<<"$app" &&
-    ! grep -E 'property color colLayer0Base:' <<<"$app" | grep -qiE 'transparentize|backgroundTransparency|alpha'; then
+    ! grep -E 'property color colLayer0Base:' <<<"$app" | grep -iE 'transparentize|backgroundTransparency|alpha' >/dev/null; then
     ok "the fill's colour (colLayer0Base) has no transparency in it"
   else bad "Appearance.colors.colLayer0Base isn't the opaque mix of the background and primary colours"; fi
   grep -q 'CA.Wallpapers.forScreen(root.screen)' <<<"$back" && ok "it draws the screen's wallpaper" \
     || bad "LockBackdrop.qml doesn't draw Wallpapers.forScreen(root.screen)"
-  if grep -A8 'CB.PcWidgetsLoader {' <<<"$back" | grep -q 'enabled: false'; then
+  if grep -A8 'CB.PcWidgetsLoader {' <<<"$back" | grep 'enabled: false' >/dev/null; then
     ok "it draws the desktop widgets, without input"
   else bad "LockBackdrop.qml doesn't draw PcWidgetsLoader with enabled: false"; fi
   grep -qiE 'color:[[:space:]]*"transparent"|opacity:' <<<"$back" && bad "the backdrop can be see-through" \

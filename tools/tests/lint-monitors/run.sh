@@ -81,12 +81,12 @@ out=$("$tmp/all/tools/lint-monitors.sh"); rc=$?
 [[ $rc -eq 1 ]] && ok "fails on monitor data" || bad "exit $rc on monitor data, want 1"
 for p in "${must_flag[@]}"; do
   f=${p%%|*} t=${p#*|}
-  grep -F -- ": $f:" <<<"$out" | grep -qF -- "$t" && ok "flags $f" || bad "missed $f: $t"
+  grep -F -- ": $f:" <<<"$out" | grep -F -- "$t" >/dev/null && ok "flags $f" || bad "missed $f: $t"
 done
 for p in "${must_pass[@]}"; do
   f=${p%%|*} t=${p#*|}
   [[ $f == third_party/caelestia-shell/README*.md ]] && f=third_party/caelestia-shell/README.md
-  grep -F -- ": $f:" <<<"$out" | grep -qF -- "$t" && bad "false positive in $f: $t" || ok "leaves alone $f"
+  grep -F -- ": $f:" <<<"$out" | grep -F -- "$t" >/dev/null && bad "false positive in $f: $t" || ok "leaves alone $f"
 done
 
 # 2. a tree with only the allowed lines passes

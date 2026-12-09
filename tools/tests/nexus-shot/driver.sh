@@ -25,7 +25,7 @@ wait_until 5 eval 'hyprctl -j monitors | jq -e "any(.[]; .name == \"TEST-1\")" >
 QT_QPA_PLATFORM=wayland QML_IMPORT_PATH=/t/qml QS_DISABLE_CRASH_HANDLER=1 qs -c ii --no-color --log-times > "$L/qs.out" 2>&1 &
 wait_until 60 eval 'qs -c ii ipc show 2>/dev/null | grep -q "target nexus"' || die "no nexus IPC (logs/qs.out)"
 sleep 4 # the shell's start-up (config, colours, fonts)
-has_openat=0; qs -c ii ipc show | grep -A8 'target nexus' | grep -q 'openAt' && has_openat=1
+has_openat=0; qs -c ii ipc show | grep -A8 'target nexus' | grep 'openAt' >/dev/null && has_openat=1
 
 winsize=''; [[ -f /t/winsize ]] && winsize=$(</t/winsize)
 # -w: resize the window (this sandbox's Hyprland only) and centre it on TEST-1

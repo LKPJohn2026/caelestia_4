@@ -25,7 +25,7 @@ for t in qs dbus-run-session rsync timeout python3; do
   command -v "$t" >/dev/null || { echo "FAIL: $t is not installed"; need=1; }
 done
 [[ $need -eq 0 ]] || exit 2
-if ! qs --version 2>/dev/null | grep -q 'caelestia4-quickshell'; then
+if ! qs --version 2>/dev/null | grep 'caelestia4-quickshell' >/dev/null; then
   echo "FAIL: qs is not this fork's Quickshell (packaging/caelestia4-quickshell): $(qs --version 2>&1 | head -1)"; exit 2
 fi
 qml_dir="$HOME/.local/lib/qt6/qml"

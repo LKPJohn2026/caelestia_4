@@ -24,7 +24,7 @@ rule_commands() {
 # Whether this exact command runs with no password: yes, password (allowed with one) or no
 allowed() {
   case $mode in
-    split) if rule_commands | grep -Fxq -- "$1"; then echo yes; else echo no; fi ;;
+    split) if rule_commands | grep -Fx -- "$1" >/dev/null; then echo yes; else echo no; fi ;;
     wide-own | wide-other | unknown) echo yes ;;
     password) echo password ;;
     *) echo no ;;

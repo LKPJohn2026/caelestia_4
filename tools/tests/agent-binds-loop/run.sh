@@ -23,7 +23,7 @@ trap '[[ -n $qspid ]] && kill "$qspid" 2>/dev/null; rm -rf -- "$T"' EXIT
 shell="$T/shell" home="$T/home"
 mkdir -p "$shell/modules/caelestia" "$T/run" "$home"/{.config,.local/state,.cache,.local/share}
 chmod 700 "$T/run"
-cp -r "$here/stubs/." "$shell/"
+cp -R "$here/stubs/." "$shell/"
 cp "$here/shell.qml" "$shell/shell.qml"
 cp "$II/modules/caelestia/KeybindBridge.qml" "$shell/modules/caelestia/"
 
