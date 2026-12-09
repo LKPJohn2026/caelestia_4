@@ -64,3 +64,71 @@ GAMING_RULES = {
         no_shortcuts_inhibit = true,
     }),
 }
+
+-- The pointer comes back to a game without a click (hyprwm/Hyprland#5992). After a switch by keyboard (Super+number,
+-- Alt+Tab, the overview) a Proton or Xwayland game that had grabbed the mouse doesn't get it back until you click in
+-- it: Hyprland gives it the keyboard but doesn't send pointer focus again while the pointer hasn't moved. So a moment
+-- after a game becomes the active window, move the cursor: to the same point when it's already inside the window (no
+-- visible jump, so hovering into a game never yanks the cursor), else to the window's centre. Hyprland's cursor move
+-- warps and then simulates a mouse movement (Actions::moveCursor), which sends pointer focus to the game again.
+-- Never for other windows, and not while the screen is locked. GAMING.warp_pointer = false turns it off.
+
+-- Whether window `w` has tag `tag` (Hyprland gives the tags as a table or a string; a dynamic tag ends in *)
+local function hasTag(w, tag)
+    local tags = w and w.tags
+    if type(tags) == "string" then
+        for t in tags:gmatch("[^%s,]+") do
+            if t == tag or t == tag .. "*" then return true end
+        end
+    elseif type(tags) == "table" then
+        for _, t in pairs(tags) do
+            if t == tag or t == tag .. "*" then return true end
+        end
+    end
+    return false
+end
+
+-- x, y of a Hyprland vector ({x =, y =} or {x, y}), or nil
+local function xy(v)
+    if type(v) ~= "table" then return nil end
+    local x, y = v.x or v[1], v.y or v[2]
+    if type(x) ~= "number" or type(y) ~= "number" then return nil end
+    return x, y
+end
+
+-- The same two locks the shell knows of: its own lock moves every screen to an empty parking workspace
+-- (2147483647 - its workspace, quickshell/ii/modules/ii/lock/Lock.qml), and Hyprlock runs as this user's process
+-- (the check AcpClient.qml makes). Only asked right before a move, so pgrep runs at most once per switch to a game
+local function screenLocked()
+    local ws = hl.get_active_workspace()
+    if ws and type(ws.id) == "number" and ws.id > 2147483647 - 100000 then return true end
+    return os.execute('pgrep -u "$(id -u)" -x hyprlock >/dev/null 2>&1') == true
+end
+
+local function regrab()
+    if not GAMING.warp_pointer then return end
+    local w = hl.get_active_window()
+    if not (w and w.mapped and w.visible and not w.hidden and hasTag(w, "game")) then return end
+    local wx, wy = xy(w.at)
+    local ww, wh = xy(w.size)
+    if not (wx and ww and ww > 0 and wh > 0) then return end
+    if screenLocked() then return end
+    local cx, cy = xy(hl.get_cursor_pos())
+    local inside = cx and cx >= wx and cx < wx + ww and cy >= wy and cy < wy + wh
+    local x = math.floor(inside and cx or wx + ww / 2)
+    local y = math.floor(inside and cy or wy + wh / 2)
+    hl.dispatch(hl.dsp.cursor.move({ x = x, y = y }))
+end
+
+-- One check per burst of events: a new event makes the waiting one do nothing
+local pending = 0
+local function later()
+    pending = pending + 1
+    local mine = pending
+    hl.timer(function()
+        if mine == pending then regrab() end
+    end, { timeout = math.max(1, math.floor(tonumber(GAMING.warp_delay) or 60)), type = "oneshot" })
+end
+
+hl.on("workspace.active", function() if GAMING.warp_pointer then later() end end)
+hl.on("window.active", function(w) if GAMING.warp_pointer and hasTag(w, "game") then later() end end)
