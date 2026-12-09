@@ -9,10 +9,10 @@ import qs.modules.caelestia.assistant.anime
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
-import Qt5Compat.GraphicalEffects
 import Quickshell
 import qs.modules.caelestia.components // caelestia4: last, so StyledText is Caelestia's
 import qs.modules.caelestia.components.controls
+import qs.modules.caelestia.assistant.chat // caelestia4: the composer's chips (ChipScroller, QuickChip)
 import "animeKey.js" as AnimeKey
 
 Item {
@@ -175,18 +175,10 @@ Item {
         }
         spacing: root.padding
 
-        Item {
+        Item { // caelestia4: clipped to its own area (the mask read the tab view's size from another file)
             Layout.fillWidth: true
             Layout.fillHeight: true
-
-            layer.enabled: true
-            layer.effect: OpacityMask {
-                maskSource: Rectangle {
-                    width: swipeView.width
-                    height: swipeView.height
-                    radius: CC.Tokens.rounding.small
-                }
-            }
+            clip: true
 
             ScrollEdgeFade {
                 z: 1
@@ -297,6 +289,9 @@ Item {
                         spacing: 5
                         StyledText {
                             Layout.fillWidth: false
+                            // caelestia4: a long tag elides inside the Flow (the description box has it whole)
+                            Layout.maximumWidth: Math.max(0, tagSuggestions.width - CC.Tokens.padding.large * 5)
+                            elide: Text.ElideRight
                             font.pixelSize: Appearance.font.pixelSize.small
                             color: Colours.palette.m3onSecondaryContainer
                             horizontalAlignment: Text.AlignRight
@@ -344,34 +339,33 @@ Item {
             }
         }
 
-        Rectangle { // Tag input area
+        StyledRect { // Tag input area (caelestia4: a composer card: the field on its own row, the chips under it)
             id: tagInputContainer
-            property real columnSpacing: 5
             Layout.fillWidth: true
-            radius: CC.Tokens.rounding.large // caelestia4
+            radius: tagInputField.lineCount > 1 ? CC.Tokens.rounding.large : CC.Tokens.rounding.extraLarge
             color: Colours.tPalette.m3surfaceContainerHigh
-            implicitWidth: tagInputField.implicitWidth
-            implicitHeight: Math.max(inputFieldRowLayout.implicitHeight + inputFieldRowLayout.anchors.topMargin 
-                + commandButtonsRow.implicitHeight + commandButtonsRow.anchors.bottomMargin + columnSpacing, 45)
+            implicitHeight: tagInputColumn.implicitHeight + CC.Tokens.padding.small * 2
             clip: true
 
             Behavior on implicitHeight {
-                animation: Appearance.animation.elementMove.numberAnimation.createObject(this)
+                Anim {}
             }
 
-            RowLayout { // Input field and send button
-                id: inputFieldRowLayout
-                anchors.top: parent.top
-                anchors.left: parent.left
-                anchors.right: parent.right
-                anchors.topMargin: 5
-                spacing: 0
+            ColumnLayout {
+                id: tagInputColumn
+                anchors {
+                    left: parent.left
+                    right: parent.right
+                    top: parent.top
+                    margins: CC.Tokens.padding.small
+                }
+                spacing: CC.Tokens.spacing.extraSmall
 
                 StyledTextArea { // The actual TextArea
                     id: tagInputField
                     wrapMode: TextArea.Wrap
                     Layout.fillWidth: true
-                    padding: 10
+                    padding: CC.Tokens.padding.medium
                     color: activeFocus ? Colours.palette.m3onSurface : Colours.palette.m3onSurfaceVariant
                     renderType: Text.NativeRendering
                     placeholderText: Translation.tr('Enter tags, or "%1" for commands').arg(root.commandPrefix)
@@ -467,126 +461,64 @@ Item {
                     }
                 }
 
-                IconButton { // Send button (caelestia4: Caelestia filled round button)
-                    id: sendButton
-                    Layout.alignment: Qt.AlignTop
-                    Layout.rightMargin: CC.Tokens.padding.small
-                    Layout.topMargin: CC.Tokens.padding.extraSmall
-                    isRound: true
-                    icon: "arrow_upward"
-                    disabled: tagInputField.text.length === 0
-                    onClicked: {
-                        const inputText = tagInputField.text
-                        root.handleInput(inputText)
-                        tagInputField.clear()
-                    }
-                }
-            }
-
-            RowLayout { // Controls
-                id: commandButtonsRow
-                anchors.left: parent.left
-                anchors.right: parent.right
-                anchors.bottom: parent.bottom
-                anchors.bottomMargin: 5
-                anchors.leftMargin: 5
-                anchors.rightMargin: 5
-                spacing: 5
-
-                property var commandsShown: [
-                    {
-                        name: "mode",
-                        sendDirectly: false,
-                    },
-                    {
-                        name: "clear",
-                        sendDirectly: true,
-                    }, 
-                ]
-
-                ApiInputBoxIndicator { // Tool indicator
-                    Layout.fillWidth: true // caelestia4: shrink + elide when the row is full
-                    Layout.maximumWidth: implicitWidth
-                    icon: "api"
-                    text: Booru.providers[Booru.currentProvider].name
-                    tooltipText: Translation.tr("Current API endpoint: %1\nSet it with %2mode PROVIDER")
-                        .arg(Booru.providers[Booru.currentProvider].url)
-                        .arg(root.commandPrefix)
-                }
-
-                StyledText {
-                    font.pixelSize: Appearance.font.pixelSize.large
-                    color: Colours.palette.m3onSurface
-                    text: "•"
-                }
-
-                MouseArea { // NSFW toggle
-                    visible: width > 0
-                    implicitWidth: switchesRow.implicitWidth
-                    Layout.fillHeight: true
-
-                    hoverEnabled: true
-                    PointingHandInteraction {}
-                    onPressed: {
-                        nsfwSwitch.checked = !nsfwSwitch.checked
-                    }
-
-                    RowLayout {
-                        id: switchesRow
-                        spacing: 5
-                        anchors.centerIn: parent
-
-                        StyledText {
-                            Layout.fillHeight: true
-                            Layout.leftMargin: 10
-                            Layout.alignment: Qt.AlignVCenter
-                            font.pixelSize: Appearance.font.pixelSize.smaller
-                            color: nsfwSwitch.enabled ? Colours.palette.m3onSurface : Colours.palette.m3outline
-                            text: Translation.tr("Allow NSFW")
-                        }
-                        StyledSwitch {
-                            id: nsfwSwitch
-                            enabled: Booru.currentProvider !== "zerochan"
-                            scale: 0.6
-                            Layout.alignment: Qt.AlignVCenter
-                            value: (Persistent.states.booru.allowNsfw && Booru.currentProvider !== "zerochan")
-                            onCheckedChanged: {
-                                if (!nsfwSwitch.enabled) return;
-                                Persistent.states.booru.allowNsfw = checked;
-                            }
-                        }
-                    }
-
-                }
-
-                Item { Layout.fillWidth: true }
-
-                RowLayout { // caelestia4: Caelestia chips
+                RowLayout { // caelestia4: the provider, NSFW and the commands as chips that scroll; send on the right
+                    id: commandButtonsRow
+                    Layout.fillWidth: true
                     spacing: CC.Tokens.spacing.extraSmall
-                    Repeater { // Command buttons
-                        id: commandRepeater
-                        model: commandButtonsRow.commandsShown
-                        delegate: ApiCommandButton {
-                            property string commandRepresentation: `${root.commandPrefix}${modelData.name}`
-                            buttonText: commandRepresentation
 
-                            downAction: () => {
-                                if (modelData.sendDirectly) {
-                                    root.handleInput(commandRepresentation)
-                                } else {
-                                    tagInputField.text = commandRepresentation + " "
-                                    tagInputField.cursorPosition = tagInputField.text.length
-                                    tagInputField.forceActiveFocus()
-                                }
-                                if (modelData.name === "clear") {
-                                    tagInputField.text = ""
-                                }
+                    ChipScroller {
+                        Layout.fillWidth: true
+                        Layout.minimumWidth: 0
+                        Layout.alignment: Qt.AlignVCenter
+
+                        QuickChip { // the provider; a click lists the others (/mode)
+                            icon: "api"
+                            text: Booru.providers[Booru.currentProvider].name
+                            dropDown: true
+                            tooltip: Translation.tr("Current API endpoint: %1\nSet it with %2mode PROVIDER")
+                                .arg(Booru.providers[Booru.currentProvider].url)
+                                .arg(root.commandPrefix)
+                            onClicked: {
+                                tagInputField.text = root.commandPrefix + "mode ";
+                                tagInputField.cursorPosition = tagInputField.text.length;
+                                tagInputField.forceActiveFocus();
                             }
+                        }
+                        QuickChip { // NSFW toggle (not for zerochan)
+                            readonly property bool allowed: Persistent.states.booru.allowNsfw && Booru.currentProvider !== "zerochan"
+                            enabled: Booru.currentProvider !== "zerochan"
+                            opacity: enabled ? 1 : 0.38
+                            icon: allowed ? "check" : "block"
+                            text: Translation.tr("Allow NSFW")
+                            selected: allowed
+                            tooltip: Translation.tr("Allow NSFW content")
+                            onClicked: Persistent.states.booru.allowNsfw = !Persistent.states.booru.allowNsfw
+                        }
+                        QuickChip {
+                            icon: "delete_sweep"
+                            text: root.commandPrefix + "clear"
+                            tooltip: Translation.tr("Clear the current list of images")
+                            onClicked: {
+                                root.handleInput(root.commandPrefix + "clear");
+                                tagInputField.text = "";
+                            }
+                        }
+                    }
+
+                    IconButton { // Send button (caelestia4: Caelestia filled round button)
+                        id: sendButton
+                        Layout.alignment: Qt.AlignVCenter
+                        isRound: true
+                        icon: "arrow_upward"
+                        disabled: tagInputField.text.length === 0
+                        onClicked: {
+                            const inputText = tagInputField.text
+                            root.handleInput(inputText)
+                            tagInputField.clear()
                         }
                     }
                 }
             }
-
         }
     }
 }
