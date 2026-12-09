@@ -1515,7 +1515,7 @@
   "Clear and start over": "Xoá và bắt đầu lại",
   "Clear chat": "Xoá cuộc trò chuyện",
   "Click again to end this session": "Bấm lần nữa để kết thúc phiên này",
-  "Computer-use tools are blocked for this session.": "Đã chặn công cụ điều khiển máy tính cho phiên này.",
+  "Computer-use tools stay blocked until you click Allow again.": "Công cụ điều khiển máy tính vẫn bị chặn cho đến khi bạn bấm Cho phép lại.",
   "Load a session": "Mở lại một phiên đã lưu",
   "Model": "Mô hình",
   "New session": "Phiên mới",

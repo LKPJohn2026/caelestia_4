@@ -206,17 +206,46 @@ Item {
         messageInputField.forceActiveFocus();
     }
 
-    // caelestia4: Enter in the input. The text is cleared first and put back when it was not taken; a hand-off's
-    // reasons go with this send (keepHandoff), and are dropped when a command took the text
+    // caelestia4: Enter in the input and the Send buttons. The text is cleared first and put back when it was not
+    // taken; a hand-off's reasons go with this send (keepHandoff), and are dropped when a command took the text. A
+    // draft that a menu row's command replaced (stashedDraft) comes back once that command ran
     function submitInput() {
         const inputText = messageInputField.text;
+        const draft = root.stashedDraft;
+        root.stashedDraft = null;
         root.keepHandoff = true;
         messageInputField.clear();
-        if (!root.handleInput(inputText))
+        if (!root.handleInput(inputText)) {
             messageInputField.text = inputText; // caelestia4: not sent: kept
-        else if (messageInputField.text.length === 0)
+            root.stashedDraft = draft;
+        } else if (messageInputField.text.length === 0) {
             root.handoffReasons = [];
+            if (draft !== null && inputText.startsWith(root.commandPrefix))
+                root.restoreDraft(draft);
+        }
         root.keepHandoff = false;
+    }
+
+    // caelestia4: the draft (and its hand-off's reasons) that a command put in the input replaced; null when none
+    property var stashedDraft: null
+
+    // caelestia4: puts a command in the input. A draft there is kept aside (not an earlier command), and comes back
+    // after the command runs or on Esc
+    function putCommand(text: string) {
+        const current = messageInputField.text;
+        if (current.length > 0 && !current.startsWith(root.commandPrefix))
+            root.stashedDraft = { "text": current, "reasons": root.handoffReasons };
+        messageInputField.text = text;
+        messageInputField.cursorPosition = messageInputField.text.length;
+        messageInputField.forceActiveFocus();
+    }
+
+    function restoreDraft(draft) {
+        root.keepHandoff = true;
+        messageInputField.text = draft.text;
+        root.handoffReasons = [...new Set([...root.handoffReasons, ...draft.reasons])];
+        root.keepHandoff = false;
+        messageInputField.cursorPosition = messageInputField.text.length;
     }
 
     // caelestia4: Esc in the input: closes the chat menu or a picker, else drops a recording (no text comes), else
@@ -229,6 +258,13 @@ Item {
         }
         if (root.dictating) {
             Dictation.cancel();
+            return true;
+        }
+        if (root.stashedDraft !== null) { // caelestia4: the command a menu row put in is dropped, the draft back
+            const draft = root.stashedDraft;
+            root.stashedDraft = null;
+            messageInputField.clear();
+            root.restoreDraft(draft);
             return true;
         }
         if (Ai.pendingFilePath.length > 0) { // Esc to detach file
@@ -865,13 +901,12 @@ Inline w/ backslash and round brackets \\(e^{i\\pi} + 1 = 0\\)
         }
     }
 
-    // caelestia4: fills the input with a command that needs a value; its suggestions list the values
+    // caelestia4: fills the input with a command that needs a value; its suggestions list the values. The draft is
+    // kept aside (putCommand)
     function fillCommand(command: string) {
         root.agentMenuOpen = false;
         root.pickerKind = "";
-        messageInputField.text = root.commandPrefix + command + " ";
-        messageInputField.cursorPosition = messageInputField.text.length;
-        messageInputField.forceActiveFocus();
+        root.putCommand(root.commandPrefix + command + " ");
     }
 
     // caelestia4: runs a command from a chip or a menu row as if typed (one code path); the draft is kept
@@ -924,6 +959,14 @@ Inline w/ backslash and round brackets \\(e^{i\\pi} + 1 = 0\\)
         id: clearDisarm
         interval: 3000
         onTriggered: root.clearArmed = false
+    }
+    // caelestia4: a request that comes while the chat menu or a picker is open: they close, so its box and the pill
+    // are not under them
+    onLiveRequestIndexChanged: {
+        if (root.liveRequestIndex >= 0) {
+            root.agentMenuOpen = false;
+            root.pickerKind = "";
+        }
     }
     onAgentMenuOpenChanged: {
         if (!root.agentMenuOpen)
@@ -1083,7 +1126,7 @@ Inline w/ backslash and round brackets \\(e^{i\\pi} + 1 = 0\\)
                     icon: "block"
                     title: Translation.tr("Computer-use tools blocked")
                     tone: Colours.palette.m3error
-                    line: Translation.tr("Computer-use tools are blocked for this session.")
+                    line: Translation.tr("Computer-use tools stay blocked until you click Allow again.")
                     tip: Translation.tr(
                         "Computer-use tools are denied at the agent's next start until you allow them again")
 
@@ -1919,9 +1962,7 @@ Inline w/ backslash and round brackets \\(e^{i\\pi} + 1 = 0\\)
                             tooltip: Translation.tr("All commands")
                             onClicked: {
                                 root.pickerKind = "";
-                                messageInputField.text = root.commandPrefix;
-                                messageInputField.cursorPosition = messageInputField.text.length;
-                                messageInputField.forceActiveFocus();
+                                root.putCommand(root.commandPrefix);
                             }
                         }
                     }
@@ -1984,9 +2025,7 @@ Inline w/ backslash and round brackets \\(e^{i\\pi} + 1 = 0\\)
                                 Ai.stopTurn();
                                 return;
                             }
-                            const inputText = messageInputField.text;
-                            if (root.handleInput(inputText))
-                                messageInputField.clear();
+                            root.submitInput();
                         }
                     }
                     IconButton { // caelestia4: Send, and Stop while the agent works (AcpClient)
@@ -2004,9 +2043,7 @@ Inline w/ backslash and round brackets \\(e^{i\\pi} + 1 = 0\\)
                                 AcpClient.stopTurn();
                                 return;
                             }
-                            const inputText = messageInputField.text;
-                            if (root.handleInput(inputText))
-                                messageInputField.clear();
+                            root.submitInput();
                         }
                     }
                 }

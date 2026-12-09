@@ -477,7 +477,8 @@ In this mode the chat has `/agent`, `/mode`, `/model`, `/option` (the agent's ot
 terminal](#continue-in-a-terminal)) and `/clipboard` ([Hand-offs](#hand-offs)). A click on the agent's name opens the
 chat menu: the backend, the agent, a new or saved session, its options, the clipboard, clear (a first click only arms it
 while the session has messages; a second ends the session), continue in a terminal and the panic action. Each row runs
-the command you would type, or puts it in the input when it needs a value; the draft in the input is kept. While
+the command you would type, or puts it in the input when it needs a value; a draft in the input comes back once that
+command ran, or on Esc. A permission or approval request closes the menu, so its box is not hidden. While
 computer use is on, its tools are blocked or ydotool was stopped, a strip in the header card says so, with its button. The agent's own slash commands are offered after `//`
 and sent to it with one `/`.
 
