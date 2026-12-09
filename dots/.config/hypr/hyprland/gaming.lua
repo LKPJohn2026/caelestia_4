@@ -2,13 +2,21 @@
 -- one rule on that tag gives games what they need. Settings for games live here too.
 -- Yours go in ~/.config/hypr/custom/gaming.lua, which loads after this file: add a game with one tag rule
 --   hl.window_rule({ match = { class = "^(MyGame)$" }, tag = "+game", content = "game" })
--- or turn a rule below off through its handle: GAMING_RULES.wine:set_enabled(false). Nexus's settings
+-- or turn a rule below off through its handle: GAMING_RULES.wine:set_enabled(false), or an effect with
+-- GAMING.effects.immediate = false. Nexus's settings
 -- (hyprland/shellOverrides) load after both, so a setting changed in Nexus wins over this file and yours.
 
--- Options, read each time an event fires, so custom/gaming.lua can change them after this file has loaded
+-- Options. custom/gaming.lua can change them: the hook reads them each time an event fires, and `effects` is read
+-- after custom/gaming.lua has loaded
 GAMING = {
     warp_pointer = true, -- put the pointer back into a game when it becomes the active window (the hook below)
     warp_delay = 60,     -- ms to wait after the switch before that
+    -- What every game gets (the rule on the tag below); set one to false to turn it off:
+    effects = {
+        immediate = true,            -- tearing allowed (lowest input lag)
+        render_unfocused = true,     -- drawn while you can't see it, at misc.render_unfocused_fps
+        no_shortcuts_inhibit = true, -- Super+number and the shell's keys reach Hyprland even when the game grabs the keyboard
+    },
 }
 
 hl.config({
@@ -52,18 +60,21 @@ GAMING_RULES = {
         tag = "+game",
         content = "game",
     }),
+}
 
-    -- What a game gets: tearing allowed (immediate), drawn while you can't see it (render_unfocused, at
-    -- misc.render_unfocused_fps), and no shortcut inhibiting, so Super+number and the shell's keys always reach
-    -- Hyprland even when the game grabs the keyboard
-    effects = hl.window_rule({
+-- What a game gets, from one rule on the tag (GAMING_RULES.effects). hyprland.lua adds it after custom/gaming.lua:
+-- Hyprland applies window rules in order, so a rule that adds the tag only counts for the rules after it, and a game
+-- you add in custom/ would get the tag but none of this.
+local function addEffects()
+    local e = GAMING.effects or {}
+    GAMING_RULES.effects = hl.window_rule({
         name = "game-effects",
         match = { tag = "game" },
-        immediate = true,
-        render_unfocused = true,
-        no_shortcuts_inhibit = true,
-    }),
-}
+        immediate = e.immediate ~= false,
+        render_unfocused = e.render_unfocused ~= false,
+        no_shortcuts_inhibit = e.no_shortcuts_inhibit ~= false,
+    })
+end
 
 -- The pointer comes back to a game without a click (hyprwm/Hyprland#5992). After a switch by keyboard (Super+number,
 -- Alt+Tab, the overview) a Proton or Xwayland game that had grabbed the mouse doesn't get it back until you click in
@@ -132,3 +143,5 @@ end
 
 hl.on("workspace.active", function() if GAMING.warp_pointer then later() end end)
 hl.on("window.active", function(w) if GAMING.warp_pointer and hasTag(w, "game") then later() end end)
+
+return { addEffects = addEffects }

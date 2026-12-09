@@ -51,7 +51,10 @@ for t in ["minecraft - Google Search — Mozilla Firefox", "Minecraft Launcher",
     check(not full(mct, t), f"game-minecraft-title: not {t}")
 
 effects = re.search(r'name = "game-effects",\s*match = \{ tag = "game" \},([^}]*)\}', src)
-check(effects and all(f"{k} = true" in effects.group(1) for k in ("immediate", "render_unfocused", "no_shortcuts_inhibit")),
-      "one effect rule on the tag: immediate, render_unfocused, no_shortcuts_inhibit")
+defaults = re.search(r'effects = \{([^}]*)\}', src)
+keys = ("immediate", "render_unfocused", "no_shortcuts_inhibit")
+check(effects and all(f"{k} = e.{k} ~= false" in effects.group(1) for k in keys)
+      and defaults and all(f"{k} = true" in defaults.group(1) for k in keys),
+      "one effect rule on the tag: immediate, render_unfocused, no_shortcuts_inhibit (GAMING.effects, all on)")
 check(len(re.findall(r"\bimmediate = true", src)) == 1, "immediate is set only by the rule on the tag")
 sys.exit(1 if fails else 0)

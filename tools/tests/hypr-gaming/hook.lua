@@ -23,7 +23,7 @@ os.execute = function(cmd)
     if state.hyprlock then return true, "exit", 0 end
     return nil, "exit", 1
 end
-dofile(arg[1])
+local mod = dofile(arg[1])
 
 local fails = 0
 local function check(cond, what)
@@ -46,6 +46,19 @@ end
 
 check(handlers["workspace.active"] and handlers["window.active"], "listens to workspace.active and window.active")
 check(type(GAMING) == "table" and GAMING.warp_pointer == true and GAMING.warp_delay == 60, "GAMING = { warp_pointer = true, warp_delay = 60 }")
+
+-- the effect rule is made by addEffects() (hyprland.lua calls it after custom/gaming.lua), from GAMING.effects
+local function effectsRule()
+    for _, r in ipairs(rules) do if r.name == "game-effects" then return r end end
+end
+check(effectsRule() == nil and type(mod) == "table" and type(mod.addEffects) == "function",
+    "no effect rule while the file loads: addEffects() makes it")
+GAMING.effects.immediate = false
+mod.addEffects()
+local r = effectsRule()
+check(r and r.match.tag == "game" and r.immediate == false and r.render_unfocused == true and r.no_shortcuts_inhibit == true
+    and GAMING_RULES.effects ~= nil, "addEffects(): one rule on the tag, with GAMING.effects as custom/gaming.lua left it")
+GAMING.effects.immediate = true
 
 local game = { mapped = true, visible = true, hidden = false, tags = { "game*" }, at = { x = 0, y = 0 }, size = { x = 100, y = 100 } }
 state.win = game

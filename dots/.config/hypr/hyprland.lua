@@ -32,7 +32,7 @@ require("hyprland.general")
 require("hyprland.input") -- caelestia4: keyboard, mouse, touchpad, gestures, cursor (split from general.lua)
 require("hyprland.animations") -- caelestia4: curves and animations (split from general.lua)
 require("hyprland.rules")
-require("hyprland.gaming") -- caelestia4: the "game" tag and what games get (tearing, VRR, background frames)
+local gaming = require("hyprland.gaming") -- caelestia4: the "game" tag and what games get (tearing, VRR, background frames)
 require("hyprland.colors")
 if is_file_exists(HOME .. "/.config/hypr/custom/nexus-keybinds.lua") then require("custom.nexus-keybinds") end -- caelestia4: shortcuts changed in Nexus (before the keybinds: it changes them as they are made)
 require("hyprland.keybinds")
@@ -52,6 +52,7 @@ end
 if is_file_exists(HOME .. "/.config/hypr/custom/gaming.lua") then -- caelestia4: your games (see hyprland/gaming.lua)
     require("custom.gaming")
 end
+gaming.addEffects() -- caelestia4: after every rule that adds the "game" tag, custom/gaming.lua's too (see gaming.lua)
 if is_file_exists(HOME .. "/.config/hypr/custom/keybinds.lua") then
     require("custom.keybinds")
 end

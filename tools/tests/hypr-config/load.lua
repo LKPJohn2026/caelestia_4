@@ -35,7 +35,12 @@ local real = {
     define_submap = function(_, a, b) local fn = type(a) == "function" and a or b; if fn then fn() end end,
     version = function() return "0.57.2" end,
 }
-for _, n in ipairs({ "window_rule", "layer_rule", "workspace_rule", "bind", "curve", "animation", "gesture", "monitor",
+local effectsAt -- how many files had loaded when the game effect rule was made
+real.window_rule = function(spec)
+    if type(spec) == "table" and spec.name == "game-effects" then effectsAt = #order end
+    return handle
+end
+for _, n in ipairs({ "layer_rule", "workspace_rule", "bind", "curve", "animation", "gesture", "monitor",
     "env", "exec_cmd", "dispatch", "device", "permission", "unbind" }) do
     real[n] = function() return handle end
 end
@@ -59,6 +64,8 @@ check(counts["hyprland/lib"] == nil and counts["hyprland/services/create_custom_
 local function idx(n) for i, m in ipairs(order) do if m == n then return i end end end
 check(idx("hyprland.variables") < idx("hyprland.execs") and idx("custom.variables") < idx("hyprland.execs"),
     "the variables load before execs, general and rules")
+check(effectsAt and effectsAt >= idx("custom.gaming") and effectsAt < idx("custom.keybinds"),
+    "the game effect rule comes after custom/gaming.lua (a game added there gets the effects)")
 check(idx("hyprland.shellOverrides.main") == #order, "the shell overrides (Nexus) load last: Nexus wins over custom/")
 
 -- values that moved: from the file they live in now
