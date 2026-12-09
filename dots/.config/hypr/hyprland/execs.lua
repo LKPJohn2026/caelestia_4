@@ -10,6 +10,6 @@ hl.on("hyprland.start", function ()
     -- (the keys are in gnome-keyring, which PAM unlocks itself)
     hl.exec_cmd("systemctl --user start hypridle.service ydotool.service")
     hl.exec_cmd("$HOME/.config/hypr/custom/scripts/__restore_video_wallpaper.sh")
-    hl.exec_cmd("hyprctl setcursor Bibata-Modern-Classic 24")
+    hl.exec_cmd("hyprctl setcursor '" .. cursorTheme .. "' " .. math.floor(tonumber(cursorSize) or 24))
 end)
 

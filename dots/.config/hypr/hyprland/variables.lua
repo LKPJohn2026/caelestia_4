@@ -20,3 +20,7 @@ settingsApp = "qs -c $qsConfig ipc call nexus open"
 taskManager = "~/.config/hypr/hyprland/scripts/launch_first_available.sh 'gnome-system-monitor' '@term btop'"
 
 workspaceGroupSize = 10
+
+-- caelestia4: the cursor theme and size set at login (execs.lua); the Bibata cursor comes with the install
+cursorTheme = "Bibata-Modern-Classic"
+cursorSize = 24
