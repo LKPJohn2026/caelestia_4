@@ -1196,11 +1196,25 @@ Inline w/ backslash and round brackets \\(e^{i\\pi} + 1 = 0\\)
                 onClicked: messageListView.positionViewAtIndex(root.liveRequestIndex, ListView.Contain)
             }
 
-            MouseArea { // caelestia4: a click beside the chat menu closes it
+            StyledRect { // caelestia4: a scrim over the messages while the chat menu is open; a click on it closes the menu
                 z: 4
                 anchors.fill: parent
-                visible: root.agentMenuOpen
-                onClicked: root.agentMenuOpen = false
+                radius: CC.Tokens.rounding.large
+                color: Qt.alpha(Colours.palette.m3scrim, 0.5)
+                opacity: root.agentMenuOpen ? 1 : 0
+                visible: opacity > 0
+
+                Behavior on opacity {
+                    Anim {
+                        type: Anim.DefaultEffects
+                    }
+                }
+
+                MouseArea {
+                    anchors.fill: parent
+                    enabled: root.agentMenuOpen
+                    onClicked: root.agentMenuOpen = false
+                }
             }
 
             StyledRect { // caelestia4: the chat menu, under the header card (never over a safety strip), in this tree

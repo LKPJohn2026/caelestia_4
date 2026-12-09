@@ -23,6 +23,7 @@ Singleton {
         property color m3surfaceContainerLow: "#1e1e1e"
         property color m3tertiaryContainer: "#225533"
         property color m3onTertiaryContainer: "#ddffee"
+        property color m3scrim: "#000000"
     }
     property QtObject tPalette: QtObject {
         property color m3surfaceContainerHigh: "#2a2a2a"
