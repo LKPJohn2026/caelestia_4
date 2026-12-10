@@ -3,19 +3,21 @@ pragma ComponentBehavior: Bound
 
 import QtQuick
 import Quickshell
-import Quickshell.Io
 import Quickshell.Services.Mpris
+import Caelestia.Services as CS
+import qs.modules.caelestia.adapters as CA
 import qs.modules.common
 import qs.modules.common.functions
 
 Singleton {
     id: root
 
-    readonly property MprisPlayer activePlayer: MprisController.activePlayer
+    // caelestia4: the dashboard's player (Players.active), the one its lyrics follow
+    readonly property MprisPlayer activePlayer: CA.Players.active
 
     property var lyricsLines: []
     property int activeIndex: -1
-    // caelestia4: "loading" only while lyricsProc runs (restartLyrics)
+    // caelestia4: "loading" only while Caelestia's lyrics service is looking (loadFromCaelestia)
     property string status: "no_info"
     property var slots: ["", "", "", "", "", "", ""]
 
@@ -107,83 +109,81 @@ Singleton {
         onTriggered: root.resync()
     }
 
-    Process {
-        id: lyricsProc
-        running: false
-        // caelestia4: a script that ends without an answer (missing, crashed, offline, or python3 not starting) is
-        // "not_found", not "loading" forever: the loading indicator kept spinning, its window redrawing every frame. Seen
-        // a moment later: a restart stops the old process before the new one starts, and that one is still loading
-        onRunningChanged: {
-            if (!running)
-                Qt.callLater(() => {
-                    if (root.status === "loading" && !lyricsProc.running)
-                        root.status = "not_found";
-                });
+    // caelestia4: the lyrics come from Caelestia's own service (Caelestia.Services Lyrics: LRCLIB, NetEase, QQ Music
+    // and the rest of its chain, the backend and per-track offset chosen in the dashboard's lyrics, a cache on disk), the
+    // same as the dashboard's lyrics; end4-pC's lyrics.py was never ported. Its lines become lyricsLines here, timed
+    // with the track's offset. Lyrics without times can't follow the song here: they count as not found
+    function loadFromCaelestia() {
+        boundaryTimer.stop()
+        const title = root.activePlayer?.trackTitle ?? ""
+        const artist = root.activePlayer?.trackArtist ?? ""
+        let lines = []
+        if (CS.Lyrics.hasLyrics && CS.Lyrics.synced && title && artist) {
+            const texts = CS.Lyrics.lyrics
+            for (let i = 0; i < texts.length; i++)
+                lines.push({ time: CS.Lyrics.timeForIndex(i), text: texts[i] })
         }
-        stdout: SplitParser {
-            onRead: data => {
-                const trimmed = data.trim()
-                if (trimmed === "not_found") { root.status = "not_found"; return }
-                if (trimmed === "no_info")   { root.status = "no_info";   return }
-
-                const parts = trimmed.split("§")
-                if (parts.length < 3) return
-                if (parts[parts.length - 1].trim() !== "ok") return
-
-                let lines = []
-                for (let i = 0; i < parts.length - 1; i += 2) {
-                    const t = parseFloat(parts[i])
-                    const txt = parts[i + 1] || ""
-                    if (!isNaN(t)) lines.push({ time: t, text: txt })
-                }
-
-                if (lines.length === 0) { root.status = "not_found"; return }
-
-                root.lyricsLines = lines
-                root.activeIndex = -1
-                root.slots = root.buildSlots(-1)
-                root.status = "ok"
-                root.resync()
-            }
-        }
+        root.lyricsLines = lines
+        root.activeIndex = -1
+        root.slots = root.buildSlots(-1)
+        if (!title || !artist)
+            root.status = "no_info"
+        else if (CS.Lyrics.loading)
+            root.status = "loading"
+        else
+            root.status = lines.length > 0 ? "ok" : "not_found"
+        if (root.status === "ok")
+            root.resync()
     }
 
-    function restartLyrics() {
-        lyricsProc.running = false
-        boundaryTimer.stop()
-        root.lyricsLines = []
-        root.activeIndex = -1
-        root.slots = ["", "", "", "", "", "", ""]
-        root.status = "loading"
+    // the same track as the dashboard's lyrics (LyricList), so the one service isn't asked for two tracks in turn
+    readonly property var _track: {
+        const p = root.activePlayer
+        if (p)
+            CS.Lyrics.setTrack(p.trackArtist, p.trackTitle, p.trackAlbum, p.length)
+        else
+            CS.Lyrics.clearTrack()
+        return p
+    }
 
-        const title    = root.activePlayer?.trackTitle  ?? ""
-        const artist   = root.activePlayer?.trackArtist ?? ""
-        const duration = root.activePlayer?.length       ?? 0
-
-        if (!title || !artist) { root.status = "no_info"; return }
-
-        lyricsProc.command = [
-            "python3",
-            `${Directories.scriptPath}/lyrics/lyrics.py`,
-            title, artist, String(Math.floor(duration))
-        ]
-        lyricsProc.running = true
+    Connections {
+        target: CS.Lyrics
+        function onLyricsChanged() { reloadDebounce.restart() }
+        function onLoadingChanged() { reloadDebounce.restart() }
+        function onSyncedChanged() { reloadDebounce.restart() }
+        function onOffsetChanged() { reloadDebounce.restart() }
+        // a new track: "loading" at once, looked at again once the service has started its search (its own wait is
+        // 50 ms), so "not found" doesn't flash in between
+        function onTrackChanged() {
+            if (root.activePlayer?.trackTitle && root.activePlayer?.trackArtist)
+                root.status = "loading"
+            reloadDebounce.stop()
+            trackSettle.restart()
+        }
     }
 
     Timer {
-        id: restartDebounce
-        interval: 150
-        onTriggered: root.restartLyrics()
+        id: reloadDebounce
+        interval: 50
+        onTriggered: if (!trackSettle.running) root.loadFromCaelestia()
     }
 
-    onActivePlayerChanged: restartDebounce.restart()
+    Timer {
+        id: trackSettle
+        interval: 300
+        onTriggered: root.loadFromCaelestia()
+    }
+
+    // the indicator's click: ask Caelestia's service again
+    function restartLyrics() {
+        CS.Lyrics.refresh()
+        reloadDebounce.restart()
+    }
 
     Connections {
         target: root.activePlayer
-        function onTrackTitleChanged() { root.restartLyrics() }
-        function onTrackArtistChanged() { restartDebounce.restart() }
         function onPlaybackStateChanged() { root.resync() }
     }
 
-    Component.onCompleted: root.restartLyrics()
+    Component.onCompleted: root.loadFromCaelestia()
 }
