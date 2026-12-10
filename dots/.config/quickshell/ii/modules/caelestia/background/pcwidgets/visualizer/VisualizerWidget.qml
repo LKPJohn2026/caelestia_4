@@ -20,9 +20,11 @@ AbstractBackgroundWidget {
 
     // caelestia4: the levels from Caelestia's cava (Audio.cava: libcava with a monstercat filter, from 0 to 1, as many
     // bands as GlobalConfig.services.visualiserBars) instead of end4-pC's own cava process (50 bands from 0 to 1000),
-    // resampled and scaled to that, so the styles get what they were made for. Asked for only while something plays
+    // resampled and scaled to that, so the styles get what they were made for. Asked for only while something plays,
+    // and not behind the shell's lock screen (moving bars redraw the desktop every frame)
     readonly property int bandsWanted: 50
-    readonly property bool listening: root.visible && (MprisController.activePlayer?.isPlaying ?? false)
+    readonly property bool listening: root.visible && !GlobalStates.screenLocked
+        && (MprisController.activePlayer?.isPlaying ?? false)
     readonly property list<real> points: listening ? resampled(CA.Audio.cava.values, bandsWanted, 1000) : []
 
     function resampled(values, count, scale) {

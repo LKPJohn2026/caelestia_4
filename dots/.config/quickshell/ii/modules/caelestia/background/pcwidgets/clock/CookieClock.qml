@@ -89,7 +89,8 @@ Item {
         anchors.fill: parent
 
         RotationAnimation on rotation {
-            running: Config.options.background.widgets.clock.cookie.constantlyRotate
+            // caelestia4: not while hidden (a running animation redraws its window every frame)
+            running: Config.options.background.widgets.clock.cookie.constantlyRotate && cookieContainer.visible
             duration: 30000
             easing.type: Easing.Linear
             loops: Animation.Infinite

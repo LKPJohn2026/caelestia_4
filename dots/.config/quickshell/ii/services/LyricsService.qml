@@ -15,7 +15,8 @@ Singleton {
 
     property var lyricsLines: []
     property int activeIndex: -1
-    property string status: "loading"
+    // caelestia4: "loading" only while lyricsProc runs (restartLyrics)
+    property string status: "no_info"
     property var slots: ["", "", "", "", "", "", ""]
 
     readonly property int before: 3
@@ -109,6 +110,16 @@ Singleton {
     Process {
         id: lyricsProc
         running: false
+        // caelestia4: a script that ends without an answer (missing, crashed, offline, or python3 not starting) is
+        // "not_found", not "loading" forever: the loading indicator kept spinning, its window redrawing every frame. Seen
+        // a moment later: a restart stops the old process before the new one starts, and that one is still loading
+        onRunningChanged: {
+            if (!running)
+                Qt.callLater(() => {
+                    if (root.status === "loading" && !lyricsProc.running)
+                        root.status = "not_found";
+                });
+        }
         stdout: SplitParser {
             onRead: data => {
                 const trimmed = data.trim()

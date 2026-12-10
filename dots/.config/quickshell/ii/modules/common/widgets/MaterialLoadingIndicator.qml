@@ -39,8 +39,10 @@ Rectangle {
     property double leapRotation: 0
     rotation: pullRotation + continuousRotation + leapRotation
 
+    // caelestia4: only while it can be seen: a running animation keeps its window redrawing every frame, even when the
+    // indicator is hidden
     RotationAnimation on continuousRotation {
-        running: root.loading
+        running: root.loading && root.visible
         duration: 12000
         easing.type: Easing.Linear
         loops: Animation.Infinite
@@ -49,7 +51,7 @@ Rectangle {
     }
     Timer {
         interval: 800
-        running: root.loading
+        running: root.loading && root.visible
         repeat: true
         onTriggered: leapAnimation.start()
     }

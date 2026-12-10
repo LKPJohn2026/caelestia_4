@@ -1,7 +1,9 @@
+import QtQuick
 import Quickshell
 import Quickshell.Wayland
 import Caelestia.Config
 import qs.modules.caelestia.components
+import qs.services as E4S // caelestia4: RedrawWatch
 
 // qmllint disable uncreatable-type
 PanelWindow {
@@ -22,4 +24,16 @@ PanelWindow {
 
     contentItem.Config.screen: configScreen
     contentItem.Tokens.screen: configScreen
+
+    // caelestia4: this window's frames, for the warning about a window that keeps redrawing while idle (RedrawWatch)
+    // (PanelWindow has no _backingWindow: the QQuickWindow is its content item's attached Window.window)
+    readonly property string redrawName: `${name} (screen ${Quickshell.screens.indexOf(screen) + 1})`
+
+    Connections {
+        target: styledWindow.contentItem.Window.window
+
+        function onAfterAnimating(): void {
+            E4S.RedrawWatch.frame(styledWindow.redrawName);
+        }
+    }
 }
