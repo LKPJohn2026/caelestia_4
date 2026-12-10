@@ -21,10 +21,16 @@ AbstractBackgroundWidget {
     // caelestia4: the levels from Caelestia's cava (Audio.cava: libcava with a monstercat filter, from 0 to 1, as many
     // bands as GlobalConfig.services.visualiserBars) instead of end4-pC's own cava process (50 bands from 0 to 1000),
     // resampled and scaled to that, so the styles get what they were made for. Asked for only while something plays,
-    // and not behind the shell's lock screen (moving bars redraw the desktop every frame)
+    // not behind the shell's lock screen, and not while windows cover this screen's desktop (moving bars redraw the
+    // desktop every frame)
     readonly property int bandsWanted: 50
-    readonly property bool listening: root.visible && !GlobalStates.screenLocked
+    readonly property bool listening: root.visible && !GlobalStates.screenLocked && !root.desktopCovered
         && (MprisController.activePlayer?.isPlaying ?? false)
+
+    // caelestia4: covered when the screen's workspace has a tiled or fullscreen window, as Caelestia's own visualiser
+    // decides it (background.visualiser.autoHide); floating windows alone leave the desktop showing
+    readonly property bool desktopCovered: CA.Hypr.monitorFor((QsWindow.window as QsWindow)?.screen)?.activeWorkspace?.toplevels?.values
+        .some(t => !t.lastIpcObject?.floating || (t.lastIpcObject?.fullscreen ?? 0) > 0) ?? false
     readonly property list<real> points: listening ? resampled(CA.Audio.cava.values, bandsWanted, 1000) : []
 
     function resampled(values, count, scale) {
