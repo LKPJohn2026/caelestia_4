@@ -234,6 +234,49 @@ ShellRoot {
         } },
         { name: "terminal chip", wait: () => root.lines("has no terminal command") === root.mark.lines + 2, run: () => {
             check(!root.chat.agentMenuOpen, "the chip menu's terminal: the hand-off ran, the menu closed");
+            // A menu row that fills the input keeps the draft aside: back once the command ran
+            root.input.text = "MY DRAFT words";
+            root.statusItems(AcpClient.agentName)[0].clicked(null);
+            root.chips("Agent options")[0].click();
+            check(root.input.text === "/option " && !root.chat.agentMenuOpen, "Agent options fills /option: "
+                + JSON.stringify(root.input.text));
+            root.chat.submitInput();
+            check(root.input.text === "MY DRAFT words", "the command ran, the draft is back: "
+                + JSON.stringify(root.input.text));
+            // and on Esc
+            root.statusItems(AcpClient.agentName)[0].clicked(null);
+            root.chips("Load a session")[0].click();
+            check(root.input.text === "/load ", "Load a session fills /load");
+            check(root.chat.escapeInput() === true && root.input.text === "MY DRAFT words",
+                "Esc drops the command, the draft is back: " + JSON.stringify(root.input.text));
+            // The filled command typed over by hand: the draft comes back too
+            root.chat.fillCommand("option");
+            root.input.text = "";
+            root.input.text = "/option ";
+            root.chat.submitInput();
+            check(root.input.text === "MY DRAFT words", "a command typed over the filled one brings the draft back too");
+            root.input.text = "";
+            root.stage(root.notification("DRAFT-NOTE"));
+        } },
+        { name: "draft hand-off", wait: () => root.input.text.includes("DRAFT-NOTE"), run: () => {
+            root.chat.fillCommand("option");
+            root.chat.submitInput();
+            check(root.input.text.includes("DRAFT-NOTE")
+                && JSON.stringify(root.chat.handoffReasons) === '["notification"]',
+                "a hand-off's draft comes back with its reason: " + JSON.stringify(root.chat.handoffReasons));
+            root.input.text = "";
+            // A request that comes while the chat menu is open closes it
+            root.input.text = "late-perm";
+            root.chat.submitInput();
+            root.statusItems(AcpClient.agentName)[0].clicked(null);
+            check(root.chat.agentMenuOpen && root.chat.liveRequestIndex < 0, "the menu is open, no request yet");
+        } },
+        { name: "late request", wait: () => root.chat.liveRequestIndex >= 0, run: () => {
+            check(!root.chat.agentMenuOpen && root.chat.pickerKind === "",
+                "a permission request closes the chat menu, so its box is not under it");
+            AcpClient.stopTurn();
+        } },
+        { name: "request stopped", wait: () => root.idle() && root.chat.liveRequestIndex < 0, run: () => {
             root.input.text = "usage 0.95";
             root.chat.submitInput();
         } },
@@ -417,6 +460,13 @@ ShellRoot {
             root.input.text = "/terminal";
             root.chat.submitInput();
             check(Ai.lines.includes("Not with the built-in assistant"), "built-in /terminal: not with it");
+            // The paperclip fills /attach; the question typed before it comes back once the command ran
+            root.input.text = "a long question";
+            items(root.chat).find(i => i.icon === "attach_file" && i.visible).clicked();
+            check(root.input.text === "/attach ", "the paperclip fills /attach");
+            root.chat.submitInput();
+            check(root.input.text === "a long question", "the question is back: " + JSON.stringify(root.input.text));
+            root.input.text = "";
             Config.options.ai.backend = "acp";
         } },
         { name: "end", wait: () => root.idle(), run: () => AcpClient.stopAgent() },

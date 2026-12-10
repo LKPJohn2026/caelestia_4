@@ -111,23 +111,28 @@ Rectangle {
     }
 
     // caelestia4: padding.medium (there is no padding.normal: the box had no height of its own, and no margins)
-    implicitHeight: column.implicitHeight + CC.Tokens.padding.medium * 2
-    radius: CC.Tokens.rounding.small
+    // caelestia4: a safety card: a 2 px ring, in the error colour for a risky command or a chat that has read
+    // content from outside
+    readonly property bool alarming: Ai.turnTainted || (root.isCommand && root.risk.tier !== "read" && root.risk.tier !== "write")
+    implicitHeight: column.implicitHeight + CC.Tokens.padding.large * 2
+    radius: CC.Tokens.rounding.large
     color: Colours.palette.m3surfaceContainerHighest
+    border.width: 2
+    border.color: root.alarming ? Colours.palette.m3error : Colours.palette.m3tertiary
 
     ColumnLayout {
         id: column
         anchors.left: parent.left
         anchors.right: parent.right
         anchors.top: parent.top
-        anchors.margins: CC.Tokens.padding.medium
+        anchors.margins: CC.Tokens.padding.large
         spacing: CC.Tokens.spacing.small
 
         StyledText {
             Layout.fillWidth: true
             wrapMode: Text.Wrap
-            font: CC.Tokens.font.body.medium
-            color: Colours.palette.m3onSurface
+            font: CC.Tokens.font.title.small
+            color: root.alarming ? Colours.palette.m3error : Colours.palette.m3tertiary
             text: root.isConfig ? Translation.tr("The AI wants to change this setting")
                 : root.isNote ? Translation.tr("The AI wants to keep this note for later chats") : Translation.tr("The AI wants to run this command")
         }
@@ -236,26 +241,35 @@ Rectangle {
             text: Safety.visibleText(root.requestText)
         }
 
-        RowLayout {
+        StyledText {
             Layout.fillWidth: true
+            wrapMode: Text.Wrap
+            font: CC.Tokens.font.body.small
+            color: Colours.palette.m3outline
+            text: Translation.tr("%1 lines, %2 characters").arg(Safety.lineCount(root.requestText)).arg(Safety.charCount(root.requestText))
+        }
 
-            StyledText {
+        // caelestia4: Approve above Reject, full width, so neither label is cut in a narrow page
+        ColumnLayout {
+            Layout.fillWidth: true
+            spacing: CC.Tokens.spacing.extraSmall / 2
+
+            CCtl.TextButton {
                 Layout.fillWidth: true
-                wrapMode: Text.Wrap
-                font: CC.Tokens.font.body.small
-                color: Colours.palette.m3outline
-                text: Translation.tr("%1 lines, %2 characters").arg(Safety.lineCount(root.requestText)).arg(Safety.charCount(root.requestText))
-            }
-
-            CCtl.TextButton {
-                type: CCtl.TextButton.Tonal
-                text: Translation.tr("Reject")
-                onClicked: Ai.rejectCommand(root.messageData)
-            }
-            CCtl.TextButton {
+                bottomLeftRadius: CC.Tokens.rounding.extraSmall
+                bottomRightRadius: CC.Tokens.rounding.extraSmall
+                disabled: !(root.messageData?.done ?? false)
                 enabled: root.messageData?.done ?? false // only once the whole reply is in
                 text: Translation.tr("Approve")
                 onClicked: Ai.approveCommand(root.messageData)
+            }
+            CCtl.TextButton {
+                Layout.fillWidth: true
+                topLeftRadius: CC.Tokens.rounding.extraSmall
+                topRightRadius: CC.Tokens.rounding.extraSmall
+                type: CCtl.TextButton.Tonal
+                text: Translation.tr("Reject")
+                onClicked: Ai.rejectCommand(root.messageData)
             }
         }
     }

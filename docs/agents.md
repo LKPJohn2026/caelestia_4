@@ -458,7 +458,8 @@ stored session (which clears the chat), a line says your last message was not an
 
 ### Switching
 
-- `/backend acp` and `/backend builtin` in the chat, or a click on the backend chip under the input.
+- `/backend acp` and `/backend builtin` in the chat, or **Built-in** / **Agent** at the top of the chat menu (a click on
+  the name in the chat's header).
 - Nexus > Panels > Assistant: **Chat with** (Built-in or Agent (ACP)) and **Agent**. Under Advanced: the list of
   **Agents** (name, command, work folder, mode to start in, whether it runs locally, how to sign in and install),
   **Let the agent read and change shell settings**, and **Longest message from the agent (KiB)**.
@@ -467,12 +468,18 @@ The agent starts when the chat opens in this mode or at your first message, and 
 nothing to do, with a line in the chat; its session is loaded again at the next message. Nothing to do means nothing
 from you: the time counts from your last message, command or answer, or from the end of the agent's last turn, and
 what the agent sends on its own meanwhile (its account, its command list) does not keep it running. It is never
-stopped during a turn or while a question of its waits for you. The bar above the chat shows the agent, the
-session's title as the agent named it (shortened when long), and how much of its context the session uses.
+stopped during a turn or while a question of its waits for you. The header card above the chat shows the agent, the
+session's title as the agent named it (on its own line, shortened when long), and how much of its context the session
+uses. The agent's mode and model are chips under the input: a click lists the choices, and a pick runs `/mode` or
+`/model` as if typed.
 In this mode the chat has `/agent`, `/mode`, `/model`, `/option` (the agent's other choices, such as
 `/option effort low`), `/new`, `/load`, `/stop`, `/clear`, `/terminal` ([Continue in a
-terminal](#continue-in-a-terminal)) and `/clipboard` ([Hand-offs](#hand-offs)). A click on the agent's name opens a
-menu: continue in a terminal, the panic action, and the computer-use buttons. The agent's own slash commands are offered after `//`
+terminal](#continue-in-a-terminal)) and `/clipboard` ([Hand-offs](#hand-offs)). A click on the agent's name opens the
+chat menu: the backend, the agent, a new or saved session, its options, the clipboard, clear (a first click only arms it
+while the session has messages; a second ends the session), continue in a terminal and the panic action. Each row runs
+the command you would type, or puts it in the input when it needs a value; a draft in the input comes back once that
+command ran, or on Esc. A permission or approval request closes the menu, so its box is not hidden. While
+computer use is on, its tools are blocked or ydotool was stopped, a strip in the header card says so, with its button. The agent's own slash commands are offered after `//`
 and sent to it with one `/`.
 
 ### Modes
@@ -752,8 +759,9 @@ What the shell does, for Claude (an agent entry with **Claude Code: send its per
   agent and loads that chat again with its own marks only, so computer use works there.
 - While computer use is on, `/mode` refuses Auto (Claude's classifier might approve a call without asking), the plan
   answers that switch to it are off, and a session in Auto is moved to Manual.
-- The chat shows "Agent has hands" once a listed tool was used, pulsing while one runs, and the bar a red hand icon
-  whatever **Show when the agent is working** says. Its tooltip names the panic key.
+- The chat shows "Agent has hands" once a listed tool was used, in a strip of its header card that names the panic key
+  and has **Stop computer use** (the panic in one click), pulsing while one runs, and the bar a red hand icon
+  whatever **Show when the agent is working** says.
 
 The breach rule: a computer-use tool, or a command that runs an input program, that ran without asking you (it shows
 as running or done with no question before, or after you answered No or the question was cancelled) stops the agent
@@ -784,7 +792,8 @@ What stands between the agent and your desktop is your answer to each box, for e
 ### The panic key
 
 Super+Shift+Esc, also on the lock screen and in every submap. **Stop the agent and its computer-use tools now** in the
-menu under the agent's name does the same. The shell answers open questions "cancelled", cancels the turn, stops the
+chat menu (a click on the agent's name) does the same, and so does **Stop computer use** in the header card's strip
+while the agent has a computer-use tool. The shell answers open questions "cancelled", cancels the turn, stops the
 agent, stops the built-in assistant's turn too, and denies computer-use tools until you click **Allow again**. At the
 same time `scripts/caelestia4/agent-panic.py` runs on its own, so it works when the shell hangs:
 

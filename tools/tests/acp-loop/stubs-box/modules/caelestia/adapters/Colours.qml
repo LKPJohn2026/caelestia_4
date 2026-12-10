@@ -14,6 +14,7 @@ Singleton {
         property color m3errorContainer: "#662222"
         property color m3onErrorContainer: "#ffdddd"
         property color m3error: "#ff5555"
+        property color m3tertiary: "#55aa77"
         property color m3onError: "#330000"
         property color m3primary: "#4466aa"
         property color m3onPrimary: "#ffffff"

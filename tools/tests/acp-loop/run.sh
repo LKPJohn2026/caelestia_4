@@ -240,6 +240,7 @@ cp "$here/chat.qml" "$chat/shell.qml"
 cp "$II/services/"{AssistantHandoff.qml,Dictation.qml} "$chat/services/"
 cp "$II/modules/common/functions/"{Fuzzy.qml,fuzzysort.js} "$chat/modules/common/functions/"
 cp "$II/modules/caelestia/assistant/AiChat.qml" "$chat/modules/caelestia/assistant/"
+cp -R "$II/modules/caelestia/assistant/chat" "$chat/modules/caelestia/assistant/" # its chips (ChipScroller, QuickChip)
 mkdir -p "$chat/modules/caelestia/bar/components" # the dictation key's live name (agentStatus.js bindName)
 cp "$II/modules/caelestia/bar/components/agentStatus.js" "$chat/modules/caelestia/bar/components/"
 if [[ -e $chat/scripts/caelestia4/agent-panic.py ]]; then

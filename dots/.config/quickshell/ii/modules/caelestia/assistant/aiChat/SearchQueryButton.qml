@@ -22,6 +22,7 @@ ChipBase {
     }
 
     MaterialIcon {
+        id: searchIcon
         anchors.verticalCenter: parent.verticalCenter
         text: "search"
         color: Colours.palette.m3primary
@@ -29,6 +30,8 @@ ChipBase {
 
     StyledText {
         anchors.verticalCenter: parent.verticalCenter
+        width: Math.min(implicitWidth, root.labelRoom - searchIcon.implicitWidth - CC.Tokens.spacing.extraSmall) // caelestia4
+        elide: Text.ElideRight
         text: root.query
         font: CC.Tokens.font.body.small
         color: Colours.palette.m3onSurface

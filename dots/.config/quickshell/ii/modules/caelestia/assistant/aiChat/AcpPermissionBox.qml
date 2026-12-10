@@ -85,23 +85,29 @@ Rectangle {
         return tag === "" ? name : name + "  ·  " + tag;
     }
 
-    implicitHeight: column.implicitHeight + CC.Tokens.padding.medium * 2
-    radius: CC.Tokens.rounding.small
+    // caelestia4: a safety card: a 2 px ring, in the error colour for computer use, a risky command or a session that
+    // has read content from outside
+    readonly property bool alarming: root.handsKind !== "" || AcpClient.tainted
+        || (root.isCommand && root.risk.tier !== "read" && root.risk.tier !== "write")
+    implicitHeight: column.implicitHeight + CC.Tokens.padding.large * 2
+    radius: CC.Tokens.rounding.large
     color: Colours.palette.m3surfaceContainerHighest
+    border.width: 2
+    border.color: root.alarming ? Colours.palette.m3error : Colours.palette.m3tertiary
 
     ColumnLayout {
         id: column
         anchors.left: parent.left
         anchors.right: parent.right
         anchors.top: parent.top
-        anchors.margins: CC.Tokens.padding.medium
+        anchors.margins: CC.Tokens.padding.large
         spacing: CC.Tokens.spacing.small
 
         StyledText {
             Layout.fillWidth: true
             wrapMode: Text.Wrap
-            font: CC.Tokens.font.body.medium
-            color: Colours.palette.m3onSurface
+            font: CC.Tokens.font.title.small
+            color: root.alarming ? Colours.palette.m3error : Colours.palette.m3tertiary
             text: Translation.tr("The agent asks for permission")
         }
 
@@ -276,19 +282,30 @@ Rectangle {
                 : Translation.tr("\"Always\": the agent remembers this; Nexus cannot undo it")
         }
 
-        Flow { // One button per option, in the agent's order
+        ColumnLayout { // One button per option, in the agent's order (caelestia4: stacked, full width; labels wrap)
             Layout.fillWidth: true
-            spacing: CC.Tokens.spacing.small
+            Layout.topMargin: CC.Tokens.spacing.extraSmall
+            spacing: CC.Tokens.spacing.extraSmall / 2
 
             Repeater {
+                id: optionRepeater
                 model: root.view?.options ?? []
 
                 delegate: CCtl.TextButton {
                     id: optionButton
                     required property var modelData
+                    required property int index
                     readonly property bool always: modelData.kind === "allow_always"
                     readonly property bool refuse: modelData.kind === "reject_once" || modelData.kind === "reject_always"
+                    readonly property real outer: CC.Tokens.rounding.large
+                    readonly property real inner: CC.Tokens.rounding.extraSmall
 
+                    Layout.fillWidth: true
+                    // connected corners: round at the group's ends, small inside
+                    topLeftRadius: optionButton.index === 0 ? optionButton.outer : optionButton.inner
+                    topRightRadius: optionButton.index === 0 ? optionButton.outer : optionButton.inner
+                    bottomLeftRadius: optionButton.index === optionRepeater.count - 1 ? optionButton.outer : optionButton.inner
+                    bottomRightRadius: optionButton.index === optionRepeater.count - 1 ? optionButton.outer : optionButton.inner
                     type: optionButton.refuse ? CCtl.TextButton.Tonal : CCtl.TextButton.Filled
                     enabled: optionButton.modelData.allowed
                     disabled: !optionButton.modelData.allowed
@@ -296,6 +313,10 @@ Rectangle {
                         : optionButton.refuse ? Colours.palette.m3secondaryContainer : Colours.palette.m3primary
                     inactiveOnColour: optionButton.always ? Colours.palette.m3onErrorContainer
                         : optionButton.refuse ? Colours.palette.m3onSecondaryContainer : Colours.palette.m3onPrimary
+                    // the whole option is read before it is clicked: the label wraps to the button's width
+                    label.width: Math.max(0, optionButton.width - optionButton.horizontalPadding * 2)
+                    label.wrapMode: Text.WrapAtWordBoundaryOrAnywhere
+                    label.horizontalAlignment: Text.AlignHCenter
                     label.textFormat: Text.PlainText
                     text: root.optionLabel(optionButton.modelData)
                     onClicked: root.answer(optionButton.modelData.optionId)

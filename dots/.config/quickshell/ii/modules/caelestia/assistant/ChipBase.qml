@@ -12,13 +12,17 @@ StyledRect {
     property color colBackground: Colours.palette.m3surfaceContainerHighest
     property real horizontalPadding: Tokens.padding.medium
     readonly property alias hovered: stateLayer.containsMouse
+    // caelestia4: never wider than its parent (a Flow of chips); a label sets its width from labelRoom and elides
+    property real maximumWidth: parent ? parent.width : Infinity
+    readonly property real labelRoom: Math.max(0, maximumWidth - horizontalPadding * 2)
 
     signal clicked
 
-    implicitWidth: row.implicitWidth + horizontalPadding * 2
+    implicitWidth: Math.min(row.implicitWidth + horizontalPadding * 2, maximumWidth)
     implicitHeight: Math.max(30, row.implicitHeight + Tokens.padding.small * 2)
     radius: Tokens.rounding.full
     color: colBackground
+    clip: true
 
     StateLayer {
         id: stateLayer

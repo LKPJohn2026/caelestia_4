@@ -26,6 +26,7 @@ ChipBase {
     }
 
     E4W.Favicon {
+        id: favicon
         anchors.verticalCenter: parent.verticalCenter
         url: root.url
         size: root.faviconSize
@@ -34,6 +35,8 @@ ChipBase {
 
     StyledText {
         anchors.verticalCenter: parent.verticalCenter
+        width: Math.min(implicitWidth, root.labelRoom - favicon.width - CC.Tokens.spacing.extraSmall) // caelestia4
+        elide: Text.ElideRight
         text: root.displayText
         font: CC.Tokens.font.body.small
         color: Colours.palette.m3onSurface
