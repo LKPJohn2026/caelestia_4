@@ -21,24 +21,56 @@ AppEntry::AppEntry(QObject* entry, unsigned int frequency, QObject* parent)
     : QObject(parent)
     , m_entry(entry)
     , m_frequency(frequency) {
-    const auto* mo = m_entry->metaObject();
+    connectEntry();
+
+    // caelestia4: no deleteLater() here when the entry is deleted. That deleted this from a deferred delete, and the
+    // AppDb's destroyed handler then sent appsChanged from inside ~QObject, so the launcher's list was rebuilt while
+    // objects were being torn down (a crash in QQmlDelegateModel). The AppDb drops or re-points this instead
+}
+
+// caelestia4: forward the entry's property signals as this object's own
+void AppEntry::connectEntry() {
+    QObject* const entry = m_entry.data();
+    if (!entry) {
+        return;
+    }
+
+    const auto* mo = entry->metaObject();
     const auto* tmo = &AppEntry::staticMetaObject;
 
     for (const auto& prop :
         { "name", "comment", "execString", "startupClass", "genericName", "categories", "keywords" }) {
         const auto metaProp = mo->property(mo->indexOfProperty(prop));
         const auto thisMetaProp = tmo->property(tmo->indexOfProperty(prop));
-        QObject::connect(m_entry, metaProp.notifySignal(), this, thisMetaProp.notifySignal());
+        QObject::connect(entry, metaProp.notifySignal(), this, thisMetaProp.notifySignal());
+    }
+}
+
+// caelestia4: a rescan can make a new DesktopEntry for an id; this keeps the AppEntry (and the launcher's rows) and
+// points it at the new one
+void AppEntry::setEntry(QObject* entry) {
+    if (m_entry == entry) {
+        return;
     }
 
-    QObject::connect(m_entry, &QObject::destroyed, this, [this] {
-        m_entry = nullptr;
-        deleteLater();
-    });
+    if (m_entry) {
+        QObject::disconnect(m_entry, nullptr, this, nullptr);
+    }
+    m_entry = entry;
+    connectEntry();
+
+    emit entryChanged();
+    emit nameChanged();
+    emit commentChanged();
+    emit execStringChanged();
+    emit startupClassChanged();
+    emit genericNameChanged();
+    emit categoriesChanged();
+    emit keywordsChanged();
 }
 
 QObject* AppEntry::entry() const {
-    return m_entry;
+    return m_entry.data();
 }
 
 quint32 AppEntry::frequency() const {
@@ -170,6 +202,32 @@ void AppDb::setEntries(const QObjectList& entries) {
     m_entries = entries;
     emit entriesChanged();
 
+    // caelestia4: now, before Quickshell deletes the entries it dropped or replaced (right after this): apps are
+    // pointed at a rescan's new entries, and apps whose id is gone are dropped, so the launcher never lists an app
+    // without its entry. New apps still wait for updateApps (the timer)
+    QSet<QString> ids;
+    for (auto* const entry : std::as_const(m_entries)) {
+        const auto id = entry->property("id").toString();
+        ids.insert(id);
+        if (auto* const app = m_apps.value(id)) {
+            app->setEntry(entry);
+        }
+    }
+
+    bool removed = false;
+    for (auto it = m_apps.begin(); it != m_apps.end();) {
+        if (!ids.contains(it.key())) {
+            it.value()->deleteLater();
+            it = m_apps.erase(it);
+            removed = true;
+        } else {
+            ++it;
+        }
+    }
+    if (removed) {
+        emit appsChanged();
+    }
+
     m_timer->start();
 }
 
@@ -295,12 +353,17 @@ void AppDb::updateApps() {
 
     for (const auto& entry : std::as_const(m_entries)) {
         const auto id = entry->property("id").toString();
-        if (!m_apps.contains(id)) {
+        if (auto* const app = m_apps.value(id)) {
+            app->setEntry(entry); // caelestia4: a no-op unless a rescan made a new entry for this id
+        } else {
             dirty = true;
             auto* const newEntry = new AppEntry(entry, getFrequency(id), this);
-            QObject::connect(newEntry, &QObject::destroyed, this, [id, this] {
-                if (m_apps.remove(id)) {
-                    emit appsChanged();
+            // caelestia4: only if it is still this id's app, and no appsChanged from inside its destructor (that
+            // rebuilt the launcher's list mid-teardown): the timer runs updateApps, which sends it
+            QObject::connect(newEntry, &QObject::destroyed, this, [id, newEntry, this] {
+                if (m_apps.value(id) == newEntry) {
+                    m_apps.remove(id);
+                    m_timer->start();
                 }
             });
             m_apps.insert(id, newEntry);
@@ -322,7 +385,8 @@ void AppDb::updateApps() {
         }
     }
 
-    if (dirty) {
+    // caelestia4: also when an app went away by itself (the destroyed handler above)
+    if (dirty || m_sortedApps.size() != m_apps.size()) {
         emit appsChanged();
     }
 }

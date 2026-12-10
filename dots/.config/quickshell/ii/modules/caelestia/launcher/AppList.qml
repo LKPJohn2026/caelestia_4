@@ -27,7 +27,7 @@ StyledListView {
 
     function syncDisplayText(): void {
         if (screenState.launcher && requestedState === displayState)
-            displayText = search.text;
+            showText(search.text);
     }
 
     // caelestia4: end-4 search prefixes (clipboard ; emoji : math = command $ web ? actions /) route to end-4's
@@ -125,8 +125,27 @@ StyledListView {
         when: root.displayState === "settings"
     }
 
+    // caelestia4: what the list shows. New text shows its results at once (Enter right after a key acts on them, and a
+    // state's delegate never gets the last state's rows); any other change (the installed apps, end-4's or the
+    // settings search's results) on the next pass of the event loop, once per batch. A rescan of the installed apps
+    // changes the results once per app, some of them from inside an object's destructor, and rebuilding the list's
+    // rows there crashed Qt's delegate model
+    readonly property var liveResults: root.resultsForText(root.displayText)
+    property var shownResults: []
+
+    function showResults(): void {
+        shownResults = liveResults;
+    }
+
+    function showText(text: string): void {
+        displayText = text; // liveResults follows this before the next line
+        showResults();
+    }
+
+    onLiveResultsChanged: Qt.callLater(root.showResults)
+
     model: ScriptModel {
-        values: root.resultsForText(root.displayText)
+        values: root.shownResults
         onValuesChanged: root.currentIndex = 0
     }
 
@@ -160,7 +179,7 @@ StyledListView {
             Schemes.reload();
     }
 
-    Component.onCompleted: displayText = search.text
+    Component.onCompleted: showText(search.text)
     // caelestia4: the launcher closed on an end-4 prefix (the clipboard view: ";") leaves that query in LauncherSearch,
     // since a Binding destroyed while active restores nothing. Its results would then be built again, for the whole
     // clipboard history, at every copy, with nothing showing them
@@ -244,7 +263,7 @@ StyledListView {
                 value: null
             }
             ScriptAction {
-                script: root.displayText = root.search.text
+                script: root.showText(root.search.text) // caelestia4: with its results, before the delegate below
             }
             PropertyAction {
                 target: root

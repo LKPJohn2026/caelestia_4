@@ -1,0 +1,46 @@
+# caelestia4: a data dir listed twice (/usr/share and /usr/share/) made every rescan delete each DesktopEntry the
+# shell held and make a new one, which crashed the launcher; this reads each dir once and keeps the live entries
+diff --git a/src/core/desktopentry.cpp b/src/core/desktopentry.cpp
+index 637f758..ba96a28 100644
+--- a/src/core/desktopentry.cpp
++++ b/src/core/desktopentry.cpp
+@@ -496,6 +496,11 @@ const QStringList& DesktopEntryManager::desktopPaths() {
+ 			dataPaths.append(dir + "/applications");
+ 		}
+ 
++		// caelestia4: one directory written two ways (/usr/share and /usr/share/, as flatpak's profile script adds
++		// it) is read once, or every entry in it is seen twice and replaced at each rescan
++		for (auto& path: dataPaths) path = QDir::cleanPath(path);
++		dataPaths.removeDuplicates();
++
+ 		return dataPaths;
+ 	}();
+ 
+@@ -512,10 +517,18 @@ void DesktopEntryManager::onScanCompleted(const QList<ParsedDesktopEntryData>& s
+ 	});
+ 
+ 	auto oldEntries = this->desktopEntries;
++	// caelestia4: where each id's last copy is (the one that wins, scanned last): only that copy takes over the entry
++	// the id had before the scan. A copy before it (a lower-priority dir, or a data dir listed twice) gets an object of
++	// its own, which the later copy replaces, so the entry the shell holds is neither deleted nor given the shadowed
++	// copy's data and back at every rescan
++	auto lastCopy = QHash<QString, qsizetype>();
++	for (qsizetype i = 0; i != scanResults.size(); i++) lastCopy.insert(scanResults.at(i).id, i);
++	auto index = qsizetype(-1);
+ 	auto newEntries = QHash<QString, DesktopEntry*>();
+ 	auto newLowercaseEntries = QHash<QString, DesktopEntry*>();
+ 
+ 	for (const auto& data: scanResults) {
++		index++; // caelestia4
+ 		auto lowerId = data.id.toLower();
+ 
+ 		if (data.hidden) {
+@@ -533,7 +546,7 @@ void DesktopEntryManager::onScanCompleted(const QList<ParsedDesktopEntryData>& s
+ 
+ 		DesktopEntry* dentry = nullptr;
+ 
+-		if (auto it = oldEntries.find(data.id); it != oldEntries.end()) {
++		if (auto it = oldEntries.find(data.id); it != oldEntries.end() && lastCopy.value(data.id) == index) {
+ 			dentry = it.value();
+ 			oldEntries.erase(it);
+ 			dentry->updateState(data);

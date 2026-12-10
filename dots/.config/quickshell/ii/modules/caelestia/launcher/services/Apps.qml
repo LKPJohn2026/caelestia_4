@@ -45,10 +45,10 @@ Searcher {
             weights = [1];
 
             if (!search.startsWith(`${prefix}t `))
-                return query(search).map(e => e.entry);
+                return query(search).map(e => e.entry).filter(e => e); // caelestia4: not an app whose entry is gone
         }
 
-        const results = query(search.slice(prefix.length + 2)).map(e => e.entry);
+        const results = query(search.slice(prefix.length + 2)).map(e => e.entry).filter(e => e);
         if (search.startsWith(`${prefix}t `))
             return results.filter(a => a.runInTerminal);
         return results;
