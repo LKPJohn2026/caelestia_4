@@ -21,6 +21,18 @@ Singleton {
     property list<NotifData> list: []
     readonly property list<NotifData> notClosed: list.filter(n => !n.closed)
     readonly property list<NotifData> popups: list.filter(n => n.popup)
+    // caelestia4: the list by app, in one pass (each sidebar group looked through the whole list)
+    readonly property var byApp: {
+        const map = {};
+        for (const n of list) {
+            if (!map[n.appName])
+                map[n.appName] = [];
+            map[n.appName].push(n);
+        }
+        return map;
+    }
+    // caelestia4: the history keeps the newest ones; every saved notification is a live object
+    readonly property int historyLimit: 200
     property alias dnd: props.dnd
 
     property bool loaded
@@ -62,7 +74,7 @@ Singleton {
         interval: 1000
         onTriggered: storage.setText(JSON.stringify(root.notClosed.map(n => ({
                     time: n.time,
-                    id: n.id,
+                    id: n.notificationId,
                     summary: n.summary,
                     body: n.body,
                     appIcon: n.appIcon,
@@ -74,6 +86,12 @@ Singleton {
                     hasActionIcons: n.hasActionIcons,
                     actions: n.actions
                 }))))
+    }
+
+    function trimHistory(): void {
+        for (const n of notClosed.slice(historyLimit))
+            if (!n.popup)
+                n.close();
     }
 
     PersistentProperties {
@@ -103,6 +121,7 @@ Singleton {
                 notification: notif
             });
             root.list = [comp, ...root.list];
+            root.trimHistory();
         }
     }
 
@@ -112,7 +131,8 @@ Singleton {
         printErrors: false
         path: `${Paths.state}/notifs.json`
         onLoaded: {
-            const data = JSON.parse(text());
+            // the newest first, and only as many as the history keeps
+            const data = JSON.parse(text()).sort((a, b) => new Date(b.time) - new Date(a.time)).slice(0, root.historyLimit);
             const notifs = [];
             for (const notif of data) {
                 const properties = Object.assign({}, notif);
@@ -128,6 +148,7 @@ Singleton {
             // it per item
             root.list = [...root.list, ...notifs].sort((a, b) => b.time - a.time);
             root.loaded = true;
+            root.trimHistory();
         }
         onLoadFailed: err => {
             if (err === FileViewError.FileNotFound) {

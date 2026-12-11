@@ -54,7 +54,11 @@ QtObject {
     property bool hasActionIcons
     property list<var> actions
 
+    // caelestia4: only a popup asks (its expiry); for the history it stays false, so focus and window changes don't
+    // run this for every saved notification
     readonly property bool hasFullscreen: {
+        if (!notif.popup)
+            return false;
         const monitor = Hypr.focusedMonitor;
         const specialName = monitor?.lastIpcObject.specialWorkspace?.name;
         if (specialName) {
@@ -65,7 +69,7 @@ QtObject {
     }
 
     readonly property Timer timer: Timer {
-        running: true
+        running: notif.popup // caelestia4: the history (popup false) has nothing to expire
         interval: notif.expireTimeout > 0 ? notif.expireTimeout : notif.hasFullscreen ? GlobalConfig.notifs.fullscreenExpireTimeout : GlobalConfig.notifs.defaultExpireTimeout
         onTriggered: {
             // Always expire if the active workspace has a fullscreen window
