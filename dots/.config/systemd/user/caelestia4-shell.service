@@ -23,6 +23,11 @@ ExecStart=/bin/sh -c 'export QT_FFMPEG_DECODING_HW_DEVICE_TYPES=vaapi QT_FFMPEG_
 # them, into 2 MB pages that count in full: measured in a VM (tools/vm/vm.sh memtest), 840 MiB at idle and rising by
 # 20 MB a minute with them, 400 MiB and flat without. What the shell starts inherits it; apps are uwsm's units
 MemoryTHP=disable
+# jemalloc (Quickshell is linked with it) hands freed memory back to the system: a background thread purges it after
+# 1 s instead of only when the shell next allocates in that arena, so what a burst used (Nexus, a wallpaper pick) goes
+# back while the shell is idle. Measured in a VM (tools/vm/vm.sh memtest): about 80 MiB less after the bursts, idle
+# unchanged; 5 s gave back less and idle rose. Programs the shell starts inherit it; ones not built with jemalloc ignore it
+Environment=MALLOC_CONF=background_thread:true,dirty_decay_ms:1000,muzzy_decay_ms:0
 Restart=on-failure
 RestartSec=1
 Slice=session-graphical.slice
