@@ -41,6 +41,16 @@ Singleton {
         id: dummy
     }
 
+    // caelestia4: a closed Nexus leaves its pages' JavaScript objects for the garbage collector, which only runs when
+    // something allocates JavaScript, so on an idle shell never. Measured in a VM (17 pages a session, 5 sessions):
+    // 230 MiB kept and growing without this, 84 MiB and flat with it. Once, a moment after the window has gone
+    Timer {
+        id: collectGarbage
+
+        interval: 3000
+        onTriggered: gc()
+    }
+
     Component {
         id: nexusComp
 
@@ -77,6 +87,7 @@ Singleton {
             Component.onDestruction: {
                 if (root.openWindow === win)
                     root.openWindow = null;
+                collectGarbage.restart();
             }
 
             Nexus {
