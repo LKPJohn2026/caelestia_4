@@ -5,6 +5,7 @@ import QtQuick.Layouts
 import Caelestia.Config
 import Caelestia.I18n
 import qs.modules.caelestia.components
+import qs.modules.caelestia.components.misc
 import qs.modules.caelestia.adapters
 
 StyledRect {
@@ -117,6 +118,11 @@ StyledRect {
 
             sourceComponent: StyledText {
                 text: Time.format("ss")
+
+                Ref {
+                    service: Time
+                }
+
                 font: root.fontFor(text, secMetrics.width)
                 color: root.colour
 

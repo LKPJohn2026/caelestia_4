@@ -15,7 +15,11 @@ import qs.modules.common as E4C // caelestia4: keep
 // (launcher, drawers) does not count as leaving the game: they are layers, not windows.
 // The process id is a property of the PipeWire client, and only some clients (pipewire-pulse ones) copy it onto
 // their stream nodes; Wine's native streams don't (Star Rail: the node has only client.id). Quickshell exposes nodes,
-// not clients, so the client ids are mapped to process ids with pw-dump (clientPids) when the streams change.
+// not clients, so the client ids are mapped to process ids with pw-dump (clientPids). pw-dump is only a fallback:
+// it runs only while the feature is on and a game window exists, and only when a ready stream has no
+// application.process.id and a client id pw-dump hasn't mapped yet. A client that is missing from the dump (it
+// connected just after it) is retried with a backoff (1 s doubling to 30 s), not every second. New streams, streams
+// becoming ready or getting new properties, and mute changes are followed through each stream's own signals.
 // Toggle: quick toggle "Mute games in background" / caelestia.backgroundMute.enable.
 Scope {
     id: root
@@ -36,6 +40,7 @@ Scope {
 
     property var mutedByUs: ({}) // PwNode id -> true
     property var clientPids: ({}) // PipeWire client id -> process id, from pw-dump
+    property int retryDelay: 1000 // next pw-dump retry for a client missing from the dump (doubles, max 30 s)
 
     function streamPid(stream: PwNode): int {
         const props = stream.properties;
@@ -68,19 +73,71 @@ Scope {
         mutedByUs = {};
     }
 
-    onFocusedPidChanged: apply()
-    onGamePidsChanged: apply()
-    onStreamsChanged: {
-        clientsProc.running = true;
-        apply();
+    // A ready stream that pw-dump has to map (no application.process.id, client not in clientPids yet)
+    function needsClientLookup(): bool {
+        if (!cfg.enable || gamePids.length === 0)
+            return false;
+        return streams.some(s => s.ready && s.properties["application.process.id"] === undefined && s.properties["client.id"] !== undefined && !(s.properties["client.id"] in clientPids));
     }
+
+    function refreshClients(): void {
+        if (needsClientLookup()) {
+            clientsProc.running = true; // no-op while a dump is already running; its result is re-checked
+        } else {
+            // Nothing left to map (game closed, stream gone, feature off): drop any pending retry and its backoff
+            retryTimer.stop();
+            retryDelay = 1000;
+        }
+    }
+
+    // Streams changed state (ready, properties, mute): look up new clients and re-apply, coalesced
+    function update(): void {
+        refreshClients();
+        Qt.callLater(root.apply);
+    }
+
+    onFocusedPidChanged: apply()
+    onGamePidsChanged: update()
+    onStreamsChanged: update()
     Component.onDestruction: restoreAll()
 
     Connections {
         target: root.cfg
 
         function onEnableChanged(): void {
-            root.apply();
+            root.update();
+        }
+    }
+
+    // Per-stream signals, replacing the old 1 s re-check while a game ran: readiness and properties arrive after the
+    // node appears, and a manual unmute of a backgrounded game is muted again (as the re-check did)
+    Instantiator {
+        model: root.streams
+
+        delegate: QtObject {
+            id: watcher
+
+            required property PwNode modelData
+
+            readonly property Connections nodeConn: Connections {
+                target: watcher.modelData
+
+                function onReadyChanged(): void {
+                    root.update();
+                }
+
+                function onPropertiesChanged(): void {
+                    root.update();
+                }
+            }
+
+            readonly property Connections audioConn: Connections {
+                target: watcher.modelData.audio
+
+                function onMutedChanged(): void {
+                    Qt.callLater(root.apply);
+                }
+            }
         }
     }
 
@@ -90,30 +147,34 @@ Scope {
         command: ["sh", "-c", "pw-dump | jq -c '[.[] | select(.type == \"PipeWire:Interface:Client\") | {key: (.id | tostring), value: .info.props[\"application.process.id\"]}] | from_entries'"]
         stdout: StdioCollector {
             onStreamFinished: {
+                let parsed = null;
                 try {
-                    root.clientPids = JSON.parse(text);
+                    parsed = JSON.parse(text);
                 } catch (e) {
-                    return;
+                    parsed = null;
+                }
+                if (parsed !== null)
+                    root.clientPids = parsed;
+                // Still unmapped (the client connected after this dump started, or pw-dump failed): retry later
+                if (root.needsClientLookup()) {
+                    retryTimer.interval = root.retryDelay;
+                    root.retryDelay = Math.min(root.retryDelay * 2, 30000);
+                    retryTimer.restart();
+                } else {
+                    root.retryDelay = 1000;
                 }
                 root.apply();
             }
         }
     }
 
-    PwObjectTracker {
-        objects: root.streams
+    Timer {
+        id: retryTimer
+
+        onTriggered: root.refreshClients()
     }
 
-    // New streams become ready asynchronously; re-check briefly while a game is running
-    Timer {
-        running: root.gamePids.length > 0
-        repeat: true
-        interval: 1000
-        onTriggered: {
-            // A stream whose client pw-dump hasn't seen yet (it connected after the last dump)
-            if (root.streams.some(s => s.ready && s.properties["application.process.id"] === undefined && !(s.properties["client.id"] in root.clientPids)))
-                clientsProc.running = true;
-            root.apply();
-        }
+    PwObjectTracker {
+        objects: root.streams
     }
 }

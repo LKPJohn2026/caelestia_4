@@ -10,7 +10,12 @@ pragma Singleton
 //   ["-s"]        full screen + sound  -> --fullscreen --sound
 //   ["-sr"/"-rs"] region + sound       -> --sound
 // Pause: record.sh --pause (SIGUSR2 to gpu-screen-recorder); the paused state is a marker file the script keeps
-// in $XDG_RUNTIME_DIR, polled here with the running state.
+// in $XDG_RUNTIME_DIR, watched here with a FileView.
+// Polling (pgrep) only runs while someone can see or needs the state: the recorder card is open (refCount, from
+// its Ref), a recording is running (to count elapsed and notice the stop), or a start was asked for in the last
+// minute (slurp may take a while). Nothing shows the state while idle with the card closed, so there is no idle
+// poll: a recording started elsewhere (keybind, overlay, region selector) is found the moment the card opens, and
+// its elapsed time is then taken from the process age (ps etimes), so it matches what an always-on poll showed.
 
 import QtQuick
 import Quickshell
@@ -20,8 +25,12 @@ Singleton {
     id: root
 
     readonly property string script: Quickshell.shellPath("scripts/videos/record.sh")
+    property int refCount: 0 // recorder cards open (components/misc/Ref)
     property bool running: false
     property bool paused: false
+    property bool pausedMarker: false // the marker file exists
+    property bool startPending: false // a start was just asked for, until it runs or startTimeout ends
+    readonly property bool active: refCount > 0 || running || startPending
     readonly property string pausedFile: `${Quickshell.env("XDG_RUNTIME_DIR") || "/tmp"}/caelestia4-recording-paused`
     property real elapsed: 0
 
@@ -41,6 +50,8 @@ Singleton {
         if (running)
             return;
         Quickshell.execDetached(["bash", root.script, ...mapArgs(extraArgs)]);
+        startPending = true;
+        startTimeout.restart();
         pollTimer.restart();
     }
 
@@ -55,27 +66,45 @@ Singleton {
         if (!running)
             return;
         Quickshell.execDetached(["bash", root.script, "--pause"]);
-        root.paused = !root.paused; // optimistic; the next poll reads the marker file
+        root.paused = !root.paused; // optimistic; the marker file watch confirms it
+    }
+
+    function updatePaused(): void {
+        paused = running && pausedMarker;
     }
 
     onRunningChanged: {
-        if (running)
+        if (running) {
             elapsed = 0;
+            // Started from here: count from detection, as before. Found already running (started elsewhere while
+            // nothing polled): count from when it really started.
+            if (!startPending)
+                ageProc.running = true;
+            startPending = false;
+        }
+        updatePaused();
     }
+    onPausedMarkerChanged: updatePaused()
 
     Timer {
         id: pollTimer
 
         interval: root.running ? 1000 : 2000
-        running: true
+        running: root.active
         repeat: true
         triggeredOnStart: true
         onTriggered: {
             if (root.running && !root.paused)
                 root.elapsed += interval / 1000;
             checkProc.running = true;
-            pausedProc.running = true;
         }
+    }
+
+    Timer {
+        id: startTimeout
+
+        interval: 60000
+        onTriggered: root.startPending = false
     }
 
     Process {
@@ -85,10 +114,32 @@ Singleton {
         onExited: code => root.running = code === 0
     }
 
+    // Age in seconds of the oldest running recorder, once per recording found
     Process {
-        id: pausedProc
+        id: ageProc
 
-        command: ["test", "-e", root.pausedFile]
-        onExited: code => root.paused = root.running && code === 0
+        command: ["ps", "-u", Quickshell.env("USER"), "-o", "etimes=,args="]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                let age = -1;
+                for (const line of text.split("\n")) {
+                    const m = line.match(/^\s*(\d+)\s+(.*)$/);
+                    if (m && /^(\S*\/)?gpu-screen-recorder( |$)/.test(m[2]))
+                        age = Math.max(age, parseInt(m[1]));
+                }
+                if (age >= 0 && root.running)
+                    root.elapsed = age;
+            }
+        }
+    }
+
+    // Only watched while active; an empty path drops the watch on $XDG_RUNTIME_DIR
+    FileView {
+        path: root.active ? root.pausedFile : ""
+        watchChanges: true
+        printErrors: false
+        onFileChanged: reload()
+        onLoaded: root.pausedMarker = true
+        onLoadFailed: root.pausedMarker = false
     }
 }

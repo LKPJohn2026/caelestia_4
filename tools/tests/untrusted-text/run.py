@@ -127,15 +127,10 @@ case "$1" in -b) echo image/gif ;; *) echo "${@: -1}: GIF image data, version 89
         out, _ = run(code, evil)
         check(out == "invalid" and not marker.exists(), "a pasted path with quotes and $(...) runs nothing")
 
-    # Weather.qml: getData
-    code = shell_code("services/Weather.qml", "current_condition[0]")
-    check(code is not None, "Weather.qml: the fetch's code is a fixed string")
-    if code:
-        url = "https://wttr.in/" + evil + "?format=j1&lang=en"
-        out, args = run(code, url)
-        at = args.index("== curl") if "== curl" in args else 0
-        check(not marker.exists() and args[at:at + 4] == ["== curl", "-s", "--", url], "a city with quotes and $(...) reaches curl as one argument")
+    # Weather.qml: getData fetches in-process (Requests.get), so no shell ever sees the city
     weather = read("services/Weather.qml")
+    check("Requests.get(url" in weather and '"bash"' not in weather and "Process {" not in weather,
+          "Weather.qml: the fetch runs no shell (in-process Requests.get)")
     check("curl -s wttr.in" not in weather and '"https://wttr.in"' in weather, "Weather.qml asks wttr.in over https")
     check("encodeURIComponent(w)" in weather, "Weather.qml URL-encodes the city")
 

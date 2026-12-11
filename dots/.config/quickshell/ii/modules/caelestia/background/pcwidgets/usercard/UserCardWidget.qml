@@ -1,7 +1,6 @@
 import QtQuick
 import QtQuick.Layouts
 import Qt5Compat.GraphicalEffects
-import Quickshell.Io
 import Quickshell
 import qs
 import qs.services
@@ -105,29 +104,11 @@ AbstractBackgroundWidget {
     readonly property string todayString: Translation.tr("Today") + " • " + DateTime.clock.date.toLocaleDateString(Qt.locale(), "dddd d MMM")
 
     // Uptime split into days / hours / minutes for the 2x3 stats row
-    property int uptimeSeconds: 0
+    // caelestia4: from DateTime (the one /proc/uptime reader) instead of forking `cat /proc/uptime` every minute
+    readonly property int uptimeSeconds: DateTime.uptimeTotalMinutes * 60
     readonly property int uptimeDays: Math.floor(root.uptimeSeconds / 86400)
     readonly property int uptimeHours: Math.floor((root.uptimeSeconds % 86400) / 3600)
     readonly property int uptimeMinutes: Math.floor((root.uptimeSeconds % 3600) / 60)
-
-    Process {
-        id: uptimeProc
-        command: ["cat", "/proc/uptime"]
-        stdout: StdioCollector {
-            onStreamFinished: {
-                const secs = parseFloat(text.trim().split(" ")[0])
-                if (!isNaN(secs)) root.uptimeSeconds = Math.floor(secs)
-            }
-        }
-    }
-
-    Timer {
-        interval: 60000
-        running: true
-        repeat: true
-        triggeredOnStart: true
-        onTriggered: uptimeProc.running = true
-    }
 
     implicitWidth:  card.implicitWidth
     implicitHeight: card.implicitHeight

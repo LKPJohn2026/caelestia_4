@@ -1396,25 +1396,10 @@ Singleton {
             const newActive = root.active;
 
             if (newActive && newActive.active) {
-                Qt.callLater(() => {
-                    if (root.wirelessInterfaces.length > 0) {
-                        const activeWireless = root.wirelessInterfaces.find(iface => {
-                            return isConnectedState(iface.state);
-                        });
-                        if (activeWireless && activeWireless.device) {
-                            getWirelessDeviceDetails(activeWireless.device, () => {});
-                        }
-                    }
-
-                    if (root.ethernetInterfaces.length > 0) {
-                        const activeEthernet = root.ethernetInterfaces.find(iface => {
-                            return isConnectedState(iface.state);
-                        });
-                        if (activeEthernet && activeEthernet.device) {
-                            getEthernetDeviceDetails(activeEthernet.device, () => {});
-                        }
-                    }
-                }, 500);
+                // Give NetworkManager ~500 ms to settle before reading device details.
+                // (Qt.callLater ignores extra arguments, so it cannot delay; use a Timer.)
+                connectionDetailsTimer.checkActiveInterfaces = true;
+                connectionDetailsTimer.restart();
             } else {
                 root.wirelessDeviceDetails = null;
                 root.ethernetDeviceDetails = null;
@@ -1423,9 +1408,8 @@ Singleton {
             getWirelessInterfaces(() => {});
             getEthernetInterfaces(() => {
                 if (root.activeEthernet && root.activeEthernet.connected) {
-                    Qt.callLater(() => {
-                        getEthernetDeviceDetails(root.activeEthernet.iface, () => {});
-                    }, 500);
+                    connectionDetailsTimer.ethernetIface = root.activeEthernet.iface;
+                    connectionDetailsTimer.restart();
                 }
             });
         });
@@ -1506,6 +1490,36 @@ Singleton {
                     callback?.(result);
                 });
             }
+        }
+    }
+
+    // Debounce for refreshOnConnectionChange(): bursts of connection changes collapse
+    // into one device-details read 500 ms after the last one.
+    Timer {
+        id: connectionDetailsTimer
+
+        property bool checkActiveInterfaces: false
+        property string ethernetIface: ""
+
+        interval: 500
+        onTriggered: {
+            const ethernetIfaces = [];
+            if (checkActiveInterfaces) {
+                const activeWireless = root.wirelessInterfaces.find(iface => root.isConnectedState(iface.state));
+                if (activeWireless && activeWireless.device)
+                    root.getWirelessDeviceDetails(activeWireless.device, () => {});
+
+                const activeEth = root.ethernetInterfaces.find(iface => root.isConnectedState(iface.state));
+                if (activeEth && activeEth.device)
+                    ethernetIfaces.push(activeEth.device);
+            }
+            if (ethernetIface.length > 0 && ethernetIfaces.indexOf(ethernetIface) < 0)
+                ethernetIfaces.push(ethernetIface);
+
+            checkActiveInterfaces = false;
+            ethernetIface = "";
+            for (const iface of ethernetIfaces)
+                root.getEthernetDeviceDetails(iface, () => {});
         }
     }
 
@@ -1713,9 +1727,33 @@ Singleton {
                 LC_ALL: "C.UTF-8"
             })
         stdout: SplitParser {
-            onRead: root.refreshOnConnectionChange()
+            // caelestia4: one connection change prints several monitor lines within a second, and each refresh
+            // runs about four nmcli/sh processes; refresh on the first line, then at most once per 400 ms
+            onRead: {
+                if (monitorThrottle.running) {
+                    monitorThrottle.pending = true;
+                } else {
+                    root.refreshOnConnectionChange();
+                    monitorThrottle.start();
+                }
+            }
         }
         onExited: monitorRestartTimer.start() // qmllint disable signal-handler-parameters
+    }
+
+    Timer {
+        id: monitorThrottle
+
+        property bool pending: false
+
+        interval: 400
+        onTriggered: {
+            if (!pending)
+                return;
+            pending = false;
+            root.refreshOnConnectionChange();
+            start();
+        }
     }
 
     Timer {

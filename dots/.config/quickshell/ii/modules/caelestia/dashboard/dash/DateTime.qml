@@ -5,6 +5,7 @@ import QtQuick.Layouts
 import Caelestia.Config
 import Caelestia.I18n
 import qs.modules.caelestia.components
+import qs.modules.caelestia.components.misc
 import qs.modules.caelestia.adapters
 
 Item {
@@ -65,6 +66,11 @@ Item {
 
             sourceComponent: StyledText {
                 text: Time.format("ss")
+
+                Ref {
+                    service: Time
+                }
+
                 color: Colours.palette.m3secondary
                 font: Tokens.font.clock.size(28).weight(Font.DemiBold).build()
             }

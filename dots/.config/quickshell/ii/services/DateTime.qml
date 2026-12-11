@@ -10,6 +10,8 @@ import Quickshell.Io
  * A nice wrapper for date and time strings.
  */
 Singleton {
+    id: root
+
     property var clock: SystemClock {
         id: clock
         precision: {
@@ -34,6 +36,11 @@ Singleton {
     readonly property string digitM0: minuteStr.charAt(0)
     readonly property string digitM1: minuteStr.charAt(1)
     property string uptime: "0h, 0m"
+    // caelestia4: the one /proc/uptime reader. SysInfo (dashboard "up %1") and the pcwidgets user card build their own
+    // uptime text from these instead of their own FileView or `cat` process. uptimeTotalMinutes changes once a minute,
+    // so minute-resolution bindings re-evaluate only then.
+    property int uptimeSeconds: 0
+    readonly property int uptimeTotalMinutes: Math.floor(uptimeSeconds / 60)
 
     Timer {
         interval: 10
@@ -43,6 +50,8 @@ Singleton {
             fileUptime.reload();
             const textUptime = fileUptime.text();
             const uptimeSeconds = Number(textUptime.split(" ")[0] ?? 0);
+            if (!isNaN(uptimeSeconds))
+                root.uptimeSeconds = Math.floor(uptimeSeconds);
 
             // Convert seconds to days, hours, and minutes
             const days = Math.floor(uptimeSeconds / 86400);

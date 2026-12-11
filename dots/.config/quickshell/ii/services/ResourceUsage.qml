@@ -5,6 +5,7 @@ import qs.modules.common
 import QtQuick
 import Quickshell
 import Quickshell.Io
+import Caelestia.Services as CS
 
 /**
  * Simple polled resource usage service with RAM, Swap, CPU and Disk usage.
@@ -31,58 +32,32 @@ Singleton {
     property list<real> memoryUsageHistory: []
     property list<real> swapUsageHistory: []
 
-    property real cpuTemp: 0
+    // caelestia4: from the plugin's Cpu service (libsensors, in process). It has no reader today; it only moves while a
+    // ServiceRef { service: Cpu } is alive somewhere (the dashboard), so a future reader adds its own ServiceRef.
+    // Was a hwmon search at startup plus, where none was found (VMs), a bash + sensors spawn on every tick.
+    readonly property real cpuTemp: CS.Cpu.temperature
 
     property int diskTick: 0
     property int consumers: 0
+    // caelestia4: readers that show the disk figure. df runs only while one exists: the desktop widget shows the disk
+    // card only without a battery. The plugin's Storage service sums every filesystem on the root's physical disk,
+    // which is not df's root-filesystem figure, so df stays as the source for it
+    property int diskConsumers: 0
+    property bool diskWanted: false // only the 0 -> 1 edge starts an immediate df (a second monitor's widget does not)
+    onDiskConsumersChanged: {
+        const wanted = root.diskConsumers > 0;
+        if (wanted && !root.diskWanted && !diskProc.running) {
+            diskProc.running = true;
+            root.diskTick = 1; // the next df comes a full disk period later, as before
+        }
+        root.diskWanted = wanted;
+    }
     property real diskTotal: 1
     property real diskUsed: 0
     property real diskFree: 0
     property real diskUsedPercentage: diskTotal > 0 ? diskUsed / diskTotal : 0
     property list<real> diskUsageHistory: []
     property string maxAvailableDiskString: kbToGbString(diskTotal)
-
-    property string thermalPath: ""
-
-    Process {
-        id: findThermalPathProc
-        running: true
-        command: ["sh", "-c", "for h in /sys/class/hwmon/hwmon*; do [ -d \"$h\" ] || continue; for l in \"$h\"/temp*_label; do [ -f \"$l\" ] || continue; if grep -qE 'Package id 0|Tctl|Tdie' \"$l\" 2>/dev/null; then inp=\"${l%_label}_input\"; [ -f \"$inp\" ] && echo \"$inp\" && exit 0; fi; done; done; for z in /sys/class/thermal/thermal_zone*; do [ -d \"$z\" ] || continue; type=$(cat \"$z/type\" 2>/dev/null); case \"$type\" in x86_pkg_temp|cpu*|TCPU) [ -f \"$z/temp\" ] && echo \"$z/temp\" && exit 0;; esac; done; for t in /sys/class/hwmon/hwmon*/temp1_input /sys/class/thermal/thermal_zone0/temp; do [ -f \"$t\" ] && echo \"$t\" && exit 0; done"]
-        stdout: StdioCollector {
-            onStreamFinished: {
-                const foundPath = text.trim();
-                if (foundPath.length > 0) {
-                    root.thermalPath = foundPath;
-                    fileTemp.reload();
-                }
-            }
-        }
-    }
-
-    FileView {
-        id: fileTemp
-        path: root.thermalPath
-        printErrors: false
-        onLoaded: {
-            const raw = parseFloat(fileTemp.text().trim());
-            if (!isNaN(raw) && raw > 0) {
-                root.cpuTemp = raw > 200 ? Math.round(raw / 100) / 10 : raw;
-            }
-        }
-    }
-
-    Process {
-        id: tempProcFallback
-        command: ["bash", "-c", "sensors 2>/dev/null | grep -E 'Package id 0|Tctl|Tdie' | grep -oP '\\+\\K[0-9.]+(?=°C)' | head -1"]
-        stdout: StdioCollector {
-            onStreamFinished: {
-                const parsed = parseFloat(text.trim());
-                if (!isNaN(parsed) && parsed > 0) {
-                    root.cpuTemp = parsed;
-                }
-            }
-        }
-    }
 
     Process {
         id: diskProc
@@ -137,18 +112,7 @@ Singleton {
             fileMeminfo.reload()
             fileStat.reload()
 
-            if (root.thermalPath.length > 0) {
-                fileTemp.reload()
-                const raw = parseFloat(fileTemp.text().trim())
-                if (!isNaN(raw) && raw > 0) {
-                    root.cpuTemp = raw > 200 ? Math.round(raw / 100) / 10 : raw
-                }
-            } else if (!findThermalPathProc.running) {
-                tempProcFallback.running = false
-                tempProcFallback.running = true
-            }
-
-            if (root.diskTick % 10 === 0) {
+            if (root.diskConsumers > 0 && root.diskTick % 10 === 0) {
                 diskProc.running = false
                 diskProc.running = true
             }

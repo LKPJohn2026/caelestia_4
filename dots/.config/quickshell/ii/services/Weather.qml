@@ -2,9 +2,9 @@ pragma Singleton
 pragma ComponentBehavior: Bound
 
 import Quickshell
-import Quickshell.Io
 import QtQuick
 import QtPositioning
+import Caelestia as C // caelestia4: Requests, the in-process HTTP client the Caelestia weather adapter uses too
 
 import qs.modules.common
 
@@ -22,6 +22,8 @@ Singleton {
     onCityChanged: {
         root.getData();
     }
+
+    property int requestSeq: 0
 
     property var location: ({
         valid: false,
@@ -99,11 +101,31 @@ Singleton {
         url += "?format=j1";
         // caelestia4: wttr.in translates the description (current_condition.lang_xx) for pcwidgets' weather card
         url += `&lang=${encodeURIComponent(Qt.locale().name.split("_")[0])}`;
-        // only take the current weather, location, asytronmy data
-        fetcher.command = ["bash", "-c",
-            "curl -s -- \"$1\" | jq '{current: .current_condition[0], location: .nearest_area[0], astronomy: .weather[0].astronomy[0]}'",
-            "bash", url];
-        fetcher.running = true;
+        // caelestia4: fetched in-process (was bash+curl+jq, three processes per refresh). Only the newest request's
+        // reply is used, so a city and a units change landing together cannot apply an older reply last
+        const seq = ++root.requestSeq;
+        C.Requests.get(url, text => {
+            if (seq !== root.requestSeq || text.length === 0)
+                return;
+            try {
+                const parsed = JSON.parse(text);
+                // only take the current weather, location, astronomy data (what the jq filter kept)
+                root.refineData({
+                    current: parsed?.current_condition?.[0] ?? null,
+                    location: parsed?.nearest_area?.[0] ?? null,
+                    astronomy: parsed?.weather?.[0]?.astronomy?.[0] ?? null
+                });
+            } catch (e) {
+                console.error(`[WeatherService] ${e.message}`);
+            }
+        }, error => {
+            // curl -s failed quietly and left the last data shown; so does this
+            if (seq === root.requestSeq)
+                console.warn(`[WeatherService] ${error}`);
+        }, {
+            // wttr.in picks its reply format by client; keep the one curl got
+            "User-Agent": "curl/8"
+        });
     }
 
     function formatCityName(cityName) {
@@ -115,24 +137,6 @@ Singleton {
         if (!root.gpsActive) return;
         console.info("[WeatherService] Starting the GPS service.");
         positionSource.start();
-    }
-
-    Process {
-        id: fetcher
-        command: ["bash", "-c", ""]
-        stdout: StdioCollector {
-            onStreamFinished: {
-                if (text.length === 0)
-                    return;
-                try {
-                    const parsedData = JSON.parse(text);
-                    root.refineData(parsedData);
-                    // console.info(`[ data: ${JSON.stringify(parsedData)}`);
-                } catch (e) {
-                    console.error(`[WeatherService] ${e.message}`);
-                }
-            }
-        }
     }
 
     PositionSource {

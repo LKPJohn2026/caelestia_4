@@ -9,8 +9,19 @@ import qs.modules.common.widgets.widgetCanvas
 import qs.modules.caelestia.background.pcwidgets
 
 AbstractBackgroundWidget {
-    Component.onCompleted: ResourceUsage.consumers++
-    Component.onDestruction: ResourceUsage.consumers--
+    Component.onCompleted: {
+        ResourceUsage.consumers++;
+        root.alive = true;
+        root.syncDiskRef();
+    }
+    Component.onDestruction: {
+        ResourceUsage.consumers--;
+        root.alive = false;
+        if (root.holdsDiskRef) {
+            root.holdsDiskRef = false;
+            ResourceUsage.diskConsumers--;
+        }
+    }
     id: root
     configEntryName: "resources"
     hoverEnabled: true
@@ -21,6 +32,18 @@ AbstractBackgroundWidget {
     property real cardWidth: (widgetWidth - cardSpacing * 2) / 3
     property bool isVertical: root.configEntry.vertical ?? false
     property bool hasBattery: Battery.available
+
+    // caelestia4: ResourceUsage runs df only while a shown disk card needs it (no battery card in its place)
+    property bool alive: false
+    property bool holdsDiskRef: false
+    readonly property bool wantsDisk: root.alive && !root.hasBattery && root.visible
+    onWantsDiskChanged: root.syncDiskRef()
+    function syncDiskRef() {
+        if (root.wantsDisk === root.holdsDiskRef)
+            return;
+        root.holdsDiskRef = root.wantsDisk;
+        ResourceUsage.diskConsumers += root.holdsDiskRef ? 1 : -1;
+    }
 
     implicitWidth: row.implicitWidth
     implicitHeight: row.implicitHeight
