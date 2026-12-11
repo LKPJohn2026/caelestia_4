@@ -45,9 +45,13 @@ Singleton {
         command: ["systemd-inhibit", "--what=idle", "--mode=block", "--who=Caelestia shell", "--why=Keep awake is on", "sh", "-c", 'shell=$(ps -o ppid= -p "$PPID" | tr -d " "); while kill -0 "$shell" 2>/dev/null; do sleep 5; done']
     }
 
-    IdleInhibitor {
-        id: idleInhibitor
-        window: PanelWindow {
+    // caelestia4: the holder window only exists while keep awake is on. Before, a layer surface (and its Qt window)
+    // sat on the first screen for the whole session even with inhibition off, where it did nothing.
+    LazyLoader {
+        id: inhibitWindowLoader
+        active: root.inhibit
+
+        PanelWindow {
             // caelestia4: follow the current screen list, so the surface is recreated after a monitor drop
             screen: Quickshell.screens[0] ?? null
             // Inhibitor requires a "visible" surface
@@ -65,5 +69,10 @@ Singleton {
                 item: null
             }
         }
+    }
+
+    IdleInhibitor {
+        id: idleInhibitor
+        window: inhibitWindowLoader.item
     }
 }

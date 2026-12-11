@@ -40,7 +40,10 @@ Item {
         id: wrapper
 
         anchors.fill: parent
-        layer.enabled: true
+        // caelestia4: the layer is a screen-sized offscreen texture; once shown it stayed allocated after the visualiser
+        // was turned off or auto-hidden. Keep it only while something is drawn (fades included), the same gate as the
+        // bars Loader and the blur that masks with this layer, so all three come and go together
+        layer.enabled: root.opacity > 0
 
         Loader {
             asynchronous: true

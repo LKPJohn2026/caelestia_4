@@ -684,7 +684,21 @@ Singleton {
         const id = root.messageIDs[index];
         root.messageIDs.splice(index, 1);
         root.messageIDs = [...root.messageIDs];
+        const message = root.messageByID[id];
         delete root.messageByID[id];
+        root.releaseMessage(message);
+    }
+
+    // caelestia4: a message taken out of the chat is destroyed, or every message of every chat stayed in memory
+    // until the shell restarts. Not at once: the list still slides its bubble out (StyledListView's remove
+    // animation) and reads it meanwhile. A reply still streaming or a command still printing writes into its
+    // message, so that one is kept, as before (one object, never shown again)
+    function releaseMessage(message) {
+        if (!message) return;
+        if (message === requester.message && requester.running && !requester.stopped) return;
+        if (message === commandExecutionProc.message && !commandExecutionProc.stoppedByUser
+                && (commandExecutionProc.running || sandboxProbe.pendingRun)) return;
+        message.destroy(1000);
     }
 
     function addApiKeyAdvice(model) {
@@ -786,8 +800,10 @@ Singleton {
 
     function clearMessages() {
         root.stopTurn(); // caelestia4: a reply or a command still running would write into the cleared chat
+        const old = root.messageIDs.map(id => root.messageByID[id]); // caelestia4: destroyed below (releaseMessage)
         root.messageIDs = [];
         root.messageByID = ({});
+        for (const message of old) root.releaseMessage(message);
         root.tokenCount.input = -1;
         root.tokenCount.output = -1;
         root.tokenCount.total = -1;
@@ -1185,6 +1201,8 @@ Singleton {
         // caelestia4: stdout and stderr, a line at a time, kept within ai.toolOutputLimit (the start and the latest
         // part): this is what the bubble shows and what the model is sent
         function addOutput(line: string) {
+            // caelestia4: a stopped command can still print after its message was destroyed (chat cleared or loaded)
+            if (!commandExecutionProc.message) return;
             Safety.outputAdd(commandExecutionProc.output, line + "\n");
             commandExecutionProc.message.functionResponse = Safety.outputText(commandExecutionProc.output);
             // caelestia4: in a fence, not <tt>: the think block's text goes through Untrusted.markdownSafe, which

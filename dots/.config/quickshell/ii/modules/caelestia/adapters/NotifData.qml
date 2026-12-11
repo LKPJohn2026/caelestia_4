@@ -111,6 +111,10 @@ QtObject {
                     CUtils.saveItem(this, Qt.resolvedUrl(cache), () => {
                         notif.image = cache;
                         notif.dummyImageLoader.active = false;
+                    }, () => {
+                        // caelestia4: a failed save used to leave this hidden layer window open for the whole life
+                        // of the notification; close it and keep showing the original image
+                        notif.dummyImageLoader.active = false;
                     });
                 }
 
@@ -121,9 +125,24 @@ QtObject {
                 asynchronous: true
                 opacity: 0
 
-                onStatusChanged: tryCache()
+                // caelestia4: an image that fails to load never becomes Ready, so tryCache never closed this hidden
+                // layer window; close it here instead
+                onStatusChanged: {
+                    if (status === Image.Error || (status === Image.Null && !notif.image))
+                        notif.dummyImageLoader.active = false;
+                    else
+                        tryCache();
+                }
                 onWidthChanged: tryCache()
                 onHeightChanged: tryCache()
+
+                // caelestia4: last guard. The image may never reach the target size, or saveItem may return early
+                // without calling back (no window, grab failed); close the hidden window after 30 s either way
+                Timer {
+                    running: true
+                    interval: 30000
+                    onTriggered: notif.dummyImageLoader.active = false
+                }
             }
         }
     }
