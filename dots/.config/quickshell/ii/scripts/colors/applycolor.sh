@@ -27,6 +27,14 @@ IFS=$'\n'
 colorlist=($colornames)     # Array of color names
 colorvalues=($colorstrings) # Array of color values
 
+# caelestia4: one sed script for every colour instead of a sed -i per colour and file (about 240 processes per colour
+# change); the same substitutions in the same order
+colorsed="$STATE_DIR/user/generated/terminal/colors.sed"
+mkdir -p "$STATE_DIR"/user/generated/terminal
+for i in "${!colorlist[@]}"; do
+  printf 's/%s #/%s/g\n' "${colorlist[$i]}" "${colorvalues[$i]#\#}"
+done >"$colorsed"
+
 apply_kitty() {  
   # Check if terminal escape sequence template exists
   if [ ! -f "$SCRIPT_DIR/terminal/kitty-theme.conf" ]; then
@@ -37,9 +45,7 @@ apply_kitty() {
   mkdir -p "$STATE_DIR"/user/generated/terminal
   cp "$SCRIPT_DIR/terminal/kitty-theme.conf" "$STATE_DIR"/user/generated/terminal/kitty-theme.conf
   # Apply colors
-  for i in "${!colorlist[@]}"; do
-    sed -i "s/${colorlist[$i]} #/${colorvalues[$i]#\#}/g" "$STATE_DIR"/user/generated/terminal/kitty-theme.conf
-  done
+  sed -i -f "$colorsed" "$STATE_DIR"/user/generated/terminal/kitty-theme.conf
 
   # Reload
   if ! pgrep -f kitty >/dev/null; then
@@ -58,9 +64,7 @@ apply_anyterm() {
   mkdir -p "$STATE_DIR"/user/generated/terminal
   cp "$SCRIPT_DIR/terminal/sequences.txt" "$STATE_DIR"/user/generated/terminal/sequences.txt
   # Apply colors
-  for i in "${!colorlist[@]}"; do
-    sed -i "s/${colorlist[$i]} #/${colorvalues[$i]#\#}/g" "$STATE_DIR"/user/generated/terminal/sequences.txt
-  done
+  sed -i -f "$colorsed" "$STATE_DIR"/user/generated/terminal/sequences.txt
 
   sed -i "s/\$alpha/$term_alpha/g" "$STATE_DIR/user/generated/terminal/sequences.txt"
 
