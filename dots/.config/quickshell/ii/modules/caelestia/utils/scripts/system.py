@@ -5,8 +5,8 @@ Usage:
   system.py updates      pending Arch repo updates (checkupdates), AUR updates (yay -Qua) and new commits for the
                          caelestia_4 clone (git fetch). Also saved to $XDG_STATE_HOME/caelestia4/updates.json
   system.py cached       the last `updates` result (or {} before the first check)
-  system.py components   Quickshell, the Caelestia QML plugin, Qt and Hyprland plugins: versions, the Qt each
-                         was built with, and whether it needs a rebuild for the installed Qt
+  system.py components   Quickshell, the Caelestia QML plugin, our Caelestia4 native module, Qt and Hyprland plugins:
+                         versions, the Qt each was built with, and whether it needs a rebuild for the installed Qt
 """
 import datetime, json, os, re, shutil, subprocess, sys
 
@@ -17,6 +17,8 @@ CACHE_FILE = os.path.join(STATE, "caelestia4/updates.json")
 REPO_FILE = os.path.join(CONFIG, "caelestia4/repo")  # written by tools/install-main.sh
 PLUGIN_DIR = os.path.join(HOME, ".local/lib/qt6/qml/Caelestia")
 PLUGIN_STAMP = os.path.join(PLUGIN_DIR, "caelestia4-build.json")  # written by tools/build-caelestia-plugin.sh
+NATIVE_DIR = os.path.join(HOME, ".local/lib/qt6/qml/Caelestia4")
+NATIVE_STAMP = os.path.join(NATIVE_DIR, "caelestia4-build.json")  # written by tools/build-caelestia4-native.sh
 
 
 def run(cmd, timeout=60, cwd=None, env=None, stderr=False):
@@ -195,6 +197,27 @@ def plugin_info(qt):
     }
 
 
+def native_info(qt):
+    """Our own native QML module (native/caelestia4, import Caelestia4.Native), from its build stamp. Its name is
+    what system-update.sh's needs() and Nexus > Plugins match."""
+    stamp = {}
+    try:
+        with open(NATIVE_STAMP) as f:
+            stamp = json.load(f)
+    except (OSError, ValueError):
+        pass
+    modules = sorted(d for d in os.listdir(NATIVE_DIR) if os.path.isdir(os.path.join(NATIVE_DIR, d)) and d != "lib") \
+        if os.path.isdir(NATIVE_DIR) else []
+    lib = os.path.join(NATIVE_DIR, "lib/libcaelestia4-native.so")
+    built_at = stamp.get("built") or (datetime.datetime.fromtimestamp(os.path.getmtime(lib)).isoformat(timespec="seconds")
+                                      if os.path.exists(lib) else "")
+    return {
+        "name": "Caelestia4 native", "version": stamp.get("version", ""), "revision": "",
+        "builtQt": stamp.get("qt", ""), "built": built_at, "installed": bool(modules), "modules": modules,
+        "needsRebuild": needs_rebuild(stamp.get("qt", ""), qt),
+    }
+
+
 def hyprland_plugins():
     code, out = run(["hyprctl", "plugin", "list", "-j"])
     try:
@@ -223,7 +246,7 @@ def main():
     elif cmd == "components":
         qt = qt_installed()
         print(json.dumps({"qtInstalled": qt, "repo": repo_path(),
-                          "components": [quickshell_info(qt), plugin_info(qt)], "hyprlandPlugins": hyprland_plugins()}))
+                          "components": [quickshell_info(qt), plugin_info(qt), native_info(qt)], "hyprlandPlugins": hyprland_plugins()}))
     else:
         print(__doc__, file=sys.stderr)
         sys.exit(2)

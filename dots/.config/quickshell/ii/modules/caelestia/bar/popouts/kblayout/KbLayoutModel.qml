@@ -16,15 +16,95 @@ Item {
     property int activeIndex: -1
     property var _xkbMap: ({})
     property bool _notifiedLimit: false
+    // caelestia4: Caelestia4.Native's HyprIpc (reads Hyprland's socket, no hyprctl fork), made at run time so a missing
+    // module cannot stop this file (and the bar's popouts) loading; null until first used, or when it is not there
+    property var _hyprIpcHolder: null
+    property bool _hyprIpcTried: false
 
     function start() {
         xkbXmlBase.running = true;
-        getKbLayoutOpt.running = true;
+        _readKbLayoutOpt();
     }
 
     function refresh() {
         _notifiedLimit = false;
-        getKbLayoutOpt.running = true;
+        _readKbLayoutOpt();
+    }
+
+    // caelestia4: HyprIpc when it is installed and Hyprland's socket is there, else null (then the hyprctl Processes)
+    function _ipc() {
+        if (!_hyprIpcTried) {
+            _hyprIpcTried = true;
+            try {
+                _hyprIpcHolder = Qt.createQmlObject("import QtQml\nimport Caelestia4.Native\nQtObject { readonly property QtObject ipc: HyprIpc }", model, "HyprIpcGuard");
+            } catch (e) {
+                _hyprIpcHolder = null;
+            }
+        }
+        const ipc = _hyprIpcHolder?.ipc ?? null;
+        return ipc && ipc.available ? ipc : null;
+    }
+
+    function _readKbLayoutOpt() {
+        const ipc = _ipc();
+        if (ipc)
+            ipc.requestJson("getoption input:kb_layout", (ok, data) => model && model._onKbLayoutOpt(ok ? data : null));
+        else
+            getKbLayoutOpt.running = true;
+    }
+
+    function _readLayoutsFromDevices() {
+        const ipc = _ipc();
+        if (ipc)
+            ipc.requestJson("devices", (ok, data) => model && model._onLayoutsFromDevices(ok ? data : null));
+        else
+            fetchLayoutsFromDevices.running = true;
+    }
+
+    function _readActiveLayouts() {
+        const ipc = _ipc();
+        if (ipc)
+            ipc.requestJson("devices", (ok, data) => model && model._onActiveLayouts(ok ? data : null));
+        else
+            fetchActiveLayouts.running = true;
+    }
+
+    // j: the parsed `getoption input:kb_layout` reply, or null when it could not be read
+    function _onKbLayoutOpt(j) {
+        const raw = (j?.str || j?.value || "").toString().trim();
+        if (raw.length) {
+            _setLayouts(raw);
+            _readActiveLayouts();
+            return;
+        }
+        _readLayoutsFromDevices();
+    }
+
+    // dev: the parsed `devices` reply, or null
+    function _onLayoutsFromDevices(dev) {
+        const kb = dev?.keyboards?.find(k => k.main) || dev?.keyboards?.[0];
+        const raw = (kb?.layout || "").trim();
+        if (raw.length)
+            _setLayouts(raw);
+        _readActiveLayouts();
+    }
+
+    function _onActiveLayouts(dev) {
+        const kb = dev?.keyboards?.find(k => k.main) || dev?.keyboards?.[0];
+        const idx = kb?.active_layout_index ?? -1;
+
+        activeIndex = idx >= 0 ? idx : -1;
+        activeLabel = (idx >= 0 && idx < layoutsModel.count) ? layoutsModel.get(idx).label : "";
+
+        _rebuildVisible();
+    }
+
+    function _parse(text) {
+        try {
+            return JSON.parse(text);
+        } catch (e) {
+            return null;
+        }
     }
 
     function switchTo(idx) {
@@ -63,7 +143,7 @@ Item {
             }
             layoutsModel.clear();
             tmp.forEach(t => layoutsModel.append(t));
-            fetchActiveLayouts.running = true;
+            _readActiveLayouts();
         }
     }
 
@@ -157,23 +237,13 @@ Item {
         }
     }
 
+    // Fallbacks for when HyprIpc is not there (see _ipc)
     Process {
         id: getKbLayoutOpt
 
         command: ["hyprctl", "-j", "getoption", "input:kb_layout"]
         stdout: StdioCollector {
-            onStreamFinished: {
-                try {
-                    const j = JSON.parse(text);
-                    const raw = (j?.str || j?.value || "").toString().trim();
-                    if (raw.length) {
-                        model._setLayouts(raw);
-                        fetchActiveLayouts.running = true;
-                        return;
-                    }
-                } catch (e) {}
-                fetchLayoutsFromDevices.running = true;
-            }
+            onStreamFinished: model._onKbLayoutOpt(model._parse(text))
         }
     }
 
@@ -182,16 +252,7 @@ Item {
 
         command: ["hyprctl", "-j", "devices"]
         stdout: StdioCollector {
-            onStreamFinished: {
-                try {
-                    const dev = JSON.parse(text);
-                    const kb = dev?.keyboards?.find(k => k.main) || dev?.keyboards?.[0];
-                    const raw = (kb?.layout || "").trim();
-                    if (raw.length)
-                        model._setLayouts(raw);
-                } catch (e) {}
-                fetchActiveLayouts.running = true;
-            }
+            onStreamFinished: model._onLayoutsFromDevices(model._parse(text))
         }
     }
 
@@ -200,27 +261,13 @@ Item {
 
         command: ["hyprctl", "-j", "devices"]
         stdout: StdioCollector {
-            onStreamFinished: {
-                try {
-                    const dev = JSON.parse(text);
-                    const kb = dev?.keyboards?.find(k => k.main) || dev?.keyboards?.[0];
-                    const idx = kb?.active_layout_index ?? -1;
-
-                    model.activeIndex = idx >= 0 ? idx : -1;
-                    model.activeLabel = (idx >= 0 && idx < layoutsModel.count) ? layoutsModel.get(idx).label : "";
-                } catch (e) {
-                    model.activeIndex = -1;
-                    model.activeLabel = "";
-                }
-
-                model._rebuildVisible();
-            }
+            onStreamFinished: model._onActiveLayouts(model._parse(text))
         }
     }
 
     Process {
         id: switchProc
 
-        onExited: fetchActiveLayouts.running = true
+        onExited: model._readActiveLayouts()
     }
 }

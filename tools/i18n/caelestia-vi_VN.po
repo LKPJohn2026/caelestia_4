@@ -3955,6 +3955,12 @@ msgstr "git fetch thất bại (mất mạng?): đang hiện lần fetch trướ
 msgid "Caelestia plugin"
 msgstr "Plugin Caelestia"
 
+msgid "Caelestia4 native module"
+msgstr "Module native Caelestia4"
+
+msgid "Not built yet"
+msgstr "Chưa được build"
+
 msgctxt "selected file"
 msgid "\"%1\" selected"
 msgstr "Đã chọn \"%1\""

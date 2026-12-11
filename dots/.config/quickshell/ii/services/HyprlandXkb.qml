@@ -19,6 +19,50 @@ Singleton {
     // For the service
     property var baseLayoutFilePath: "/usr/share/X11/xkb/rules/base.lst"
     property bool needsLayoutRefresh: false
+    // caelestia4: Caelestia4.Native's HyprIpc (reads Hyprland's socket, no hyprctl fork), made at run time so a missing
+    // module cannot stop this singleton (and the lock screen that reads it) loading; null when it is not there
+    property var _hyprIpcHolder: null
+    property bool _hyprIpcTried: false
+
+    // caelestia4: HyprIpc when it is installed and Hyprland's socket is there, else null (then the hyprctl Process)
+    function _ipc() {
+        if (!_hyprIpcTried) {
+            _hyprIpcTried = true;
+            try {
+                _hyprIpcHolder = Qt.createQmlObject("import QtQml\nimport Caelestia4.Native\nQtObject { readonly property QtObject ipc: HyprIpc }", root, "HyprIpcGuard");
+            } catch (e) {
+                _hyprIpcHolder = null;
+            }
+        }
+        const ipc = _hyprIpcHolder?.ipc ?? null;
+        return ipc && ipc.available ? ipc : null;
+    }
+
+    // Find out available layouts and current active layout. Should only be necessary on init
+    function fetchLayouts() {
+        const ipc = _ipc();
+        if (!ipc) {
+            fetchLayoutsProc.running = true;
+            return;
+        }
+        ipc.requestJson("devices", (ok, data) => {
+            if (ok)
+                root.applyDevices(data);
+            else
+                console.warn("[HyprlandXkb] Could not read Hyprland's devices");
+        });
+    }
+
+    // parsedOutput: the parsed `devices` reply
+    function applyDevices(parsedOutput) {
+        const hyprlandKeyboard = parsedOutput["keyboards"].find(kb => kb.main === true);
+        root.layoutCodes = hyprlandKeyboard["layout"].split(",");
+        root.currentLayoutName = hyprlandKeyboard["active_keymap"];
+        // console.log("[HyprlandXkb] Fetched | Layouts (multiple: " + (root.layoutCodes.length > 1) + "): "
+        //     + root.layoutCodes.join(", ") + " | Active: " + root.currentLayoutName);
+    }
+
+    Component.onCompleted: fetchLayouts()
 
     // Update the layout code according to the layout name (Hyprland gives the name not the code)
     onCurrentLayoutNameChanged: root.updateLayoutCode()
@@ -72,22 +116,14 @@ Singleton {
         }
     }
 
-    // Find out available layouts and current active layout. Should only be necessary on init
+    // Fallback for when HyprIpc is not there (see _ipc)
     Process {
         id: fetchLayoutsProc
-        running: true
         command: ["hyprctl", "-j", "devices"]
 
         stdout: StdioCollector {
             id: devicesCollector
-            onStreamFinished: {
-                const parsedOutput = JSON.parse(devicesCollector.text);
-                const hyprlandKeyboard = parsedOutput["keyboards"].find(kb => kb.main === true);
-                root.layoutCodes = hyprlandKeyboard["layout"].split(",");
-                root.currentLayoutName = hyprlandKeyboard["active_keymap"];
-                // console.log("[HyprlandXkb] Fetched | Layouts (multiple: " + (root.layoutCodes.length > 1) + "): "
-                //     + root.layoutCodes.join(", ") + " | Active: " + root.currentLayoutName);
-            }
+            onStreamFinished: root.applyDevices(JSON.parse(devicesCollector.text))
         }
     }
 
@@ -98,7 +134,7 @@ Singleton {
             if (event.name === "activelayout") {
                 if (root.needsLayoutRefresh) {
                     root.needsLayoutRefresh = false;
-                    fetchLayoutsProc.running = true;
+                    root.fetchLayouts();
                 }
 
                 // If there's only one layout, the updated layout is always the same

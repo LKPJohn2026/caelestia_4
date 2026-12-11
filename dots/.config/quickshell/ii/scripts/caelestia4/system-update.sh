@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # caelestia4: update everything with no questions besides the password: repo packages, AUR packages, then the packages
-# built from this repo and the Caelestia plugin if Qt moved to a new minor release. Nexus > Updates and the bar's popout
-# run this in a terminal, which closes by itself on success and stays open on a failure.
+# built from this repo, the Caelestia plugin and our native module if Qt moved to a new minor release. Nexus > Updates
+# and the bar's popout run this in a terminal, which closes by itself on success and stays open on a failure.
 #
 # Shaped after Omarchy's update (one run at a time, free space, no sleeping, pacman in a PID 1 scope). With the rule of
 # tools/update-sudo-rule.sh the keyrings and the repo upgrade need no password, and sudo asks only right before the AUR
@@ -252,7 +252,7 @@ repo=$(COMPONENTS="$components" python3 -c 'import json, os; print(json.loads(os
 qt_after=$(qt_minor)
 rebuilt=""
 rebuild_failed=""
-if [[ $qt_before != "$qt_after" ]] || needs "Quickshell" || needs "Caelestia plugin"; then
+if [[ $qt_before != "$qt_after" ]] || needs "Quickshell" || needs "Caelestia plugin" || needs "Caelestia4 native"; then
   heading "$(tr_ "Qt %1 to %2: rebuilding the shell" "${qt_before:-?}" "${qt_after:-?}")"
   if [[ -z $repo || ! -d $repo/packaging/caelestia4-quickshell ]]; then
     rebuild_failed=$(tr_ "The caelestia_4 clone wasn't found: rebuild Quickshell and the plugin by hand (docs/install.md).")
@@ -273,6 +273,10 @@ if [[ $qt_before != "$qt_after" ]] || needs "Quickshell" || needs "Caelestia plu
       build_local "$p" || rebuild_failed="${rebuild_failed:+$rebuild_failed, }$p"
     done
     "$repo/tools/build-caelestia-plugin.sh" {lock_fd}>&- || rebuild_failed="${rebuild_failed:+$rebuild_failed, }Caelestia plugin"
+    # Our native module (Caelestia4.Native), in a clone that has it
+    if [[ -x $repo/tools/build-caelestia4-native.sh ]]; then
+      "$repo/tools/build-caelestia4-native.sh" {lock_fd}>&- || rebuild_failed="${rebuild_failed:+$rebuild_failed, }Caelestia4 native"
+    fi
     if [[ -n $rebuild_failed ]]; then
       rebuild_failed=$(tr_ "%1 didn't build: don't restart the shell until it does (docs/install.md)." "$rebuild_failed")
     else

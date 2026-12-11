@@ -81,6 +81,28 @@ elif [[ "$(jq -r '.source // ""' "$PLUGIN_STAMP" 2>/dev/null)" != "$("$REPO/tool
   "$REPO/tools/build-caelestia-plugin.sh" || { PLUGIN_FAILED=1; warn "the Caelestia plugin wasn't rebuilt: the shell may miss what the new QML needs, so it isn't restarted"; }
 fi
 
+# ---- Caelestia4 native module (user-local, ours: native/caelestia4, import Caelestia4.Native) ----
+# caelestia4: built on the same three conditions as the plugin, before the QML is copied below. Only optional parts of
+# the shell import it, so a failed build never stops this script, the first one included; the shell isn't restarted
+# then either (PLUGIN_FAILED), as the new QML may expect it
+NATIVE_DIR="$HOME/.local/lib/qt6/qml/Caelestia4"
+NATIVE_STAMP="$NATIVE_DIR/caelestia4-build.json"
+native_qt=$(qt_minor_of "$(jq -r '.qt // ""' "$NATIVE_STAMP" 2>/dev/null)")
+native_build() { # native_build <reason for the warning>
+  "$REPO/tools/build-caelestia4-native.sh" ||
+    { PLUGIN_FAILED=1; warn "the Caelestia4 native module wasn't built: $1 (tools/build-caelestia4-native.sh), so the shell isn't restarted"; }
+}
+if [[ ! -d "$NATIVE_DIR" ]]; then
+  say "building the Caelestia4 native module"
+  native_build "what uses it stays off until it is"
+elif [[ "${C4_REBUILD_PLUGIN:-}" == 1 || ( -n "$native_qt" && -n "$qt_now" && "$native_qt" != "$qt_now" ) ]]; then
+  say "building the Caelestia4 native module again (built for Qt ${native_qt:-?}, Qt ${qt_now:-?} here)"
+  native_build "the shell won't load it until it is"
+elif [[ "$(jq -r '.source // ""' "$NATIVE_STAMP" 2>/dev/null)" != "$("$REPO/tools/build-caelestia4-native.sh" --source-id)" ]]; then
+  say "the Caelestia4 native module's source changed: building it"
+  native_build "the shell may miss what the new QML needs"
+fi
+
 # caelestia4: the shared-desktop marker (an account shared with Plasma) is gone with Plasma
 mkdir -p "$CFG/caelestia4"; rm -f "$CFG/caelestia4/shared-desktop"
 printf '%s\n' "$REPO" > "$CFG/caelestia4/repo" # caelestia4: where this clone is (Nexus > Updates checks it for new commits)

@@ -33,23 +33,64 @@ PageBase {
             root._touchpadAsked = true;
     }
 
-    Component.onCompleted: _checkTouchpadAsked()
-    // A touchpad plugged in later: look again each time the page is opened
-    onIsCurrentChanged: if (isCurrent && !touchpadScan.running)
-        touchpadScan.running = true
+    // caelestia4: Caelestia4.Native's HyprIpc (reads Hyprland's socket, no hyprctl fork), made at run time so a missing
+    // module cannot stop this page (and Nexus' page registry) loading; null when it is not there
+    property var _hyprIpcHolder: null
+    property bool _hyprIpcTried: false
 
-    // As a property: PageBase's default property takes the page's one content item
+    // caelestia4: HyprIpc when it is installed and Hyprland's socket is there, else null (then the hyprctl Process)
+    function _ipc(): var {
+        if (!_hyprIpcTried) {
+            _hyprIpcTried = true;
+            try {
+                _hyprIpcHolder = Qt.createQmlObject("import QtQml\nimport Caelestia4.Native\nQtObject { readonly property QtObject ipc: HyprIpc }", root, "HyprIpcGuard");
+            } catch (e) {
+                _hyprIpcHolder = null;
+            }
+        }
+        const ipc = _hyprIpcHolder?.ipc ?? null;
+        return ipc && ipc.available ? ipc : null;
+    }
+
+    function scanTouchpad(): void {
+        const ipc = _ipc();
+        if (!ipc) {
+            if (!touchpadScan.running)
+                touchpadScan.running = true;
+            return;
+        }
+        ipc.requestJson("devices", (ok, data) => root && root._setTouchpad(ok ? data : null));
+    }
+
+    // devices: the parsed `devices` reply, or null when it could not be read (counts as a touchpad)
+    function _setTouchpad(devices: var): void {
+        try {
+            const mice = devices.mice ?? [];
+            root.hasTouchpad = mice.some(m => /touchpad|trackpad|synaptics|glidepoint/i.test(m.name ?? ""));
+        } catch (e) {
+            root.hasTouchpad = true;
+        }
+    }
+
+    Component.onCompleted: {
+        _checkTouchpadAsked();
+        scanTouchpad();
+    }
+    // A touchpad plugged in later: look again each time the page is opened
+    onIsCurrentChanged: if (isCurrent)
+        scanTouchpad()
+
+    // As a property: PageBase's default property takes the page's one content item. Fallback for when HyprIpc is not
+    // there (see _ipc)
     readonly property Process touchpadScan: Process {
-        running: true
         command: ["hyprctl", "devices", "-j"]
         stdout: StdioCollector {
             onStreamFinished: {
+                let devices = null;
                 try {
-                    const mice = JSON.parse(text).mice ?? [];
-                    root.hasTouchpad = mice.some(m => /touchpad|trackpad|synaptics|glidepoint/i.test(m.name ?? ""));
-                } catch (e) {
-                    root.hasTouchpad = true;
-                }
+                    devices = JSON.parse(text);
+                } catch (e) {}
+                root._setTouchpad(devices);
             }
         }
     }

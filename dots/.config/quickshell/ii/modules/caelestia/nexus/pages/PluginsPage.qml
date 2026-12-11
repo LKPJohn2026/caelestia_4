@@ -14,7 +14,8 @@ import qs.modules.caelestia.nexus.common
 
 // caelestia4: Nexus > Plugins. Upstream's page is a mock-up and its plugin system (Caelestia.Plugins) is unmerged, so
 // here it shows what the shell is built from: Quickshell and the Caelestia QML plugin (both use Qt's private API and
-// need a rebuild after a Qt minor update), the Qt they run on, and loaded Hyprland plugins. Data: system.py components.
+// need a rebuild after a Qt minor update), our Caelestia4 native module (native/caelestia4), the Qt they run on, and
+// loaded Hyprland plugins. Data: system.py components.
 PageBase {
     id: root
 
@@ -39,6 +40,9 @@ PageBase {
     }
 
     function statusFor(c: var): string {
+        // caelestia4: system.py reports "installed" for the plugin and the native module only (not for Quickshell)
+        if (c.installed === false)
+            return Tr.tr("Not built yet");
         if (c.needsRebuild === true)
             return Tr.tr("Rebuild needed: built with Qt %1, Qt %2 is installed").arg(c.builtQt).arg(root.data.qtInstalled);
         if (c.needsRebuild === false)
@@ -49,11 +53,13 @@ PageBase {
         return root.repo ? Tr.tr("Qt version it was built with is unknown. Rebuild once to record it") : Tr.tr("Qt version it was built with is unknown");
     }
 
-    // Rebuild commands, run in a terminal. The plugin is installed with the shell stopped: replacing a loaded .so
-    // can crash the running shell.
+    // Rebuild commands, run in a terminal. The plugin and the native module are built into a stage first, then
+    // installed with the shell stopped: replacing a loaded .so can crash the running shell.
     function rebuildCommand(c: var): string {
         if (c.name === "Quickshell")
             return `cd '${root.repo}/packaging/caelestia4-quickshell' && makepkg -Cfsi && systemctl --user restart caelestia4-shell`;
+        if (c.name === "Caelestia4 native")
+            return `cd '${root.repo}' && PREFIX="$HOME/.cache/caelestia4/native-stage" tools/build-caelestia4-native.sh && systemctl --user stop caelestia4-shell && cmake --install build/caelestia4-native --prefix "$HOME/.local" && cp "$HOME/.cache/caelestia4/native-stage/lib/qt6/qml/Caelestia4/caelestia4-build.json" "$HOME/.local/lib/qt6/qml/Caelestia4/" && systemctl --user start caelestia4-shell`;
         return `cd '${root.repo}' && PREFIX="$HOME/.cache/caelestia4/plugin-stage" tools/build-caelestia-plugin.sh && systemctl --user stop caelestia4-shell && cmake --install build/caelestia-plugin --prefix "$HOME/.local" && cp "$HOME/.cache/caelestia4/plugin-stage/lib/qt6/qml/Caelestia/caelestia4-build.json" "$HOME/.local/lib/qt6/qml/Caelestia/" && systemctl --user start caelestia4-shell`;
     }
 
@@ -130,7 +136,8 @@ PageBase {
                     first: true
                     icon: comp.modelData.needsRebuild === true ? "warning" : "extension"
                     iconColour: comp.modelData.needsRebuild === true ? Colours.palette.m3error : Colours.palette.m3onSurfaceVariant
-                    label: comp.modelData.name === "Caelestia plugin" ? Tr.tr("Caelestia plugin") : comp.modelData.name // system.py's name
+                    // system.py's names
+                    label: comp.modelData.name === "Caelestia plugin" ? Tr.tr("Caelestia plugin") : comp.modelData.name === "Caelestia4 native" ? Tr.tr("Caelestia4 native module") : comp.modelData.name
                     value: [comp.modelData.version, comp.modelData.revision].filter(s => s).join(" · ") || root.missingValue
                     subtext: root.statusFor(comp.modelData)
                 }

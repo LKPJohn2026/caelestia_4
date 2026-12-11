@@ -7,12 +7,14 @@
 #   2. every tools/tests/<name>/ with a file named QMLRUN: its run.sh, under the same empty environment, fake HOME and
 #      offscreen platform (it makes its own shell root and private D-Bus); it passes when its output has a "SMOKE OK"
 #      line (acp-loop: the agent backend against the stub agent; it needs python3 too)
-#   3. tools/compile-check.sh [Family ...] (default CaelestiaFamily): the families compiled, never instantiated, in a
+#   3. tools/tests/native-hypr/run.sh, when it is there and has no QML or QMLRUN file (those run in 1 or 2): our native
+#      module (Caelestia4.Native) against its stub Hyprland socket, under the same empty environment; it passes on exit 0
+#   4. tools/compile-check.sh [Family ...] (default CaelestiaFamily): the families compiled, never instantiated, in a
 #      private headless sway
 # Never touches the running desktop: without sway, compile-check would connect to $WAYLAND_DISPLAY, so this refuses to
 # run it (exit 2), and it gets no WAYLAND_DISPLAY, DISPLAY or HYPRLAND_INSTANCE_SIGNATURE either way.
 # Needs: this fork's Quickshell (qs; packaging/caelestia4-quickshell), the Caelestia plugin in ~/.local/lib/qt6/qml
-# (tools/build-caelestia-plugin.sh), M3Shapes, sway, dbus-run-session, rsync, python3 (the QMLRUN tests). A missing one
+# (tools/build-caelestia-plugin.sh), our native module beside it (tools/build-caelestia4-native.sh), M3Shapes, sway, dbus-run-session, rsync, python3 (the QMLRUN tests). A missing one
 # is a failure, locally too.
 # Exit: 0 passed, 1 a check failed, 2 a check couldn't run.
 # Usage: tools/ci-qml.sh [Family ...]
@@ -31,6 +33,8 @@ fi
 qml_dir="$HOME/.local/lib/qt6/qml"
 [[ -e $qml_dir/Caelestia/qmldir ]] ||
   { echo "FAIL: no Caelestia plugin in $qml_dir (build it: tools/build-caelestia-plugin.sh)"; exit 2; }
+[[ -e $qml_dir/Caelestia4/Native/qmldir ]] ||
+  { echo "FAIL: no Caelestia4 native module in $qml_dir (build it: tools/build-caelestia4-native.sh)"; exit 2; }
 
 fail=0 cant=0
 T=$(mktemp -d "${TMPDIR:-/tmp}/c4-ci-qml.XXXXXX")
@@ -73,6 +77,27 @@ for dir in tools/tests/*/; do
     fail=1
   fi
 done
+
+# Our native module's own test (it makes its stub Hyprland socket itself), against the module checked above
+# (NATIVE_PREFIX: no second build); skipped until it lands, and not when it carries a QML or QMLRUN file (the loops
+# above ran it then)
+native_test=tools/tests/native-hypr
+if [[ -x $native_test/run.sh && ! -e $native_test/QML && ! -e $native_test/QMLRUN ]]; then
+  echo "== native-hypr ($native_test/run.sh)"
+  name=native-hypr
+  home="$T/$name/home"
+  mkdir -p "$home"/{.config,.local/state,.cache,.local/share} "$T/$name/run"; chmod 700 "$T/$name/run"
+  out=$(env -i PATH="$PATH" LANG=C.UTF-8 HOME="$home" XDG_CONFIG_HOME="$home/.config" XDG_STATE_HOME="$home/.local/state" \
+          XDG_CACHE_HOME="$home/.cache" XDG_DATA_HOME="$home/.local/share" XDG_RUNTIME_DIR="$T/$name/run" \
+          QT_QPA_PLATFORM=offscreen QML_IMPORT_PATH="$qml_dir" QS_DISABLE_CRASH_HANDLER=1 NATIVE_PREFIX="${qml_dir%/lib/qt6/qml}" \
+          timeout 600 "$native_test/run.sh" 2>&1); status=$?
+  if [[ $status -eq 0 ]]; then echo "qml: $name OK"
+  else
+    echo "FAIL: $native_test (run.sh exit $status)"
+    grep -v '^ok: ' <<<"$out" | tail -30
+    fail=1
+  fi
+fi
 
 echo "== compile-check"
 if ! command -v sway >/dev/null; then

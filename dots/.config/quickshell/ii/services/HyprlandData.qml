@@ -47,21 +47,157 @@ Singleton {
 
     // Internals
 
+    // caelestia4: the readers ask Hyprland's socket directly through HyprIpc (Caelestia4.Native) instead of forking
+    // hyprctl. This singleton feeds the bar, so the module is never imported here: a missing or broken module, or no
+    // Hyprland socket, would make the import fail and take the whole file down. It is created at run time instead, and
+    // when that fails the hyprctl processes below do the reading as before
+    property var ipc: null
+    readonly property bool usingIpc: ipc !== null
+    // requests under way per query (workspaces is two: workspaces and activeworkspace)
+    property var inFlight: ({
+            clients: 0,
+            monitors: 0,
+            layers: 0,
+            workspaces: 0
+        })
+    readonly property var queryCommands: ({
+            clients: ["clients"],
+            monitors: ["monitors"],
+            layers: ["layers"],
+            workspaces: ["workspaces", "activeworkspace"]
+        })
+
+    property bool ipcTried: false
+
+    // Once, on first use (another reader may ask before this singleton's onCompleted)
+    function ensureIpc(): void {
+        if (root.ipcTried)
+            return;
+        root.ipcTried = true;
+        root.ipc = createIpc();
+    }
+
+    function createIpc() {
+        try {
+            const bridge = Qt.createQmlObject(`import QtQml
+import Caelestia4.Native
+QtObject {
+    readonly property bool available: HyprIpc.available
+    function requestJson(cmd, cb) { HyprIpc.requestJson(cmd, cb); }
+}`, root, "HyprlandDataIpc");
+            if (bridge.available)
+                return bridge;
+            bridge.destroy();
+        } catch (e) {
+            console.log(`[HyprlandData] Caelestia4.Native unavailable, reading through hyprctl: ${e}`);
+        }
+        return null;
+    }
+
+    // For other readers (HyprlandConfigOption): sends "j/" + cmd and calls cb(ok, data, raw) like HyprIpc.requestJson.
+    // Returns false without calling cb when HyprIpc is not there, so the caller can fall back to hyprctl
+    function requestJson(cmd: string, cb): bool {
+        ensureIpc();
+        if (!root.ipc)
+            return false;
+        root.ipc.requestJson(cmd, cb);
+        return true;
+    }
+
+    function procsFor(query) {
+        return {
+            clients: [getClients],
+            monitors: [getMonitors],
+            layers: [getLayers],
+            workspaces: [getWorkspaces, getActiveWorkspace]
+        }[query];
+    }
+
+    function isRunning(query): bool {
+        ensureIpc();
+        if (root.ipc)
+            return root.inFlight[query] > 0;
+        return procsFor(query).some(proc => proc.running);
+    }
+
+    function apply(cmd: string, data): void {
+        switch (cmd) {
+        case "clients":
+            applyClients(data);
+            break;
+        case "monitors":
+            root.monitors = data;
+            break;
+        case "layers":
+            root.layers = data;
+            break;
+        case "workspaces":
+            applyWorkspaces(data);
+            break;
+        case "activeworkspace":
+            root.activeWorkspace = data;
+            break;
+        }
+    }
+
+    // Starts the query unless it is already under way (like setting running on a running Process)
+    function run(query: string): void {
+        ensureIpc();
+        if (isRunning(query))
+            return;
+        if (!root.ipc) {
+            procsFor(query).forEach(proc => proc.running = true);
+            return;
+        }
+        for (const cmd of root.queryCommands[query]) {
+            root.inFlight[query] += 1;
+            root.ipc.requestJson(cmd, (ok, data, raw) => {
+                root.inFlight[query] -= 1;
+                if (ok)
+                    root.apply(cmd, data);
+                else
+                    console.log(`[HyprlandData] Reading ${cmd} failed: ${raw.trim().slice(0, 200)}`);
+            });
+        }
+    }
+
+    function applyClients(list): void {
+        root.windowList = list;
+        let tempWinByAddress = {};
+        for (var i = 0; i < root.windowList.length; ++i) {
+            var win = root.windowList[i];
+            tempWinByAddress[win.address] = win;
+        }
+        root.windowByAddress = tempWinByAddress;
+        root.addresses = root.windowList.map(win => win.address);
+    }
+
+    function applyWorkspaces(rawWorkspaces): void {
+        // Filter out invalid workspace ids (e.g. lock-screen temp workspace 2147483647 - N)
+        root.workspaces = rawWorkspaces.filter(ws => ws.id >= 1 && ws.id <= 100);
+        let tempWorkspaceById = {};
+        for (var i = 0; i < root.workspaces.length; ++i) {
+            var ws = root.workspaces[i];
+            tempWorkspaceById[ws.id] = ws;
+        }
+        root.workspaceById = tempWorkspaceById;
+        root.workspaceIds = root.workspaces.map(ws => ws.id);
+    }
+
     function updateWindowList() {
-        getClients.running = true;
+        run("clients");
     }
 
     function updateLayers() {
-        getLayers.running = true;
+        run("layers");
     }
 
     function updateMonitors() {
-        getMonitors.running = true;
+        run("monitors");
     }
 
     function updateWorkspaces() {
-        getWorkspaces.running = true;
-        getActiveWorkspace.running = true;
+        run("workspaces");
     }
 
     function updateAll() {
@@ -139,7 +275,7 @@ Singleton {
             [address]: win
         });
         // a read already under way may have the old title: read again after it
-        if (getClients.running)
+        if (isRunning("clients"))
             queue(["clients"]);
     }
 
@@ -149,18 +285,12 @@ Singleton {
         interval: 50
         onTriggered: {
             // a query still running would miss this change: it waits for the next round
-            const procs = {
-                clients: [getClients],
-                monitors: [getMonitors],
-                layers: [getLayers],
-                workspaces: [getWorkspaces, getActiveWorkspace]
-            };
             const later = {};
             for (const q in root.pendingQueries) {
-                if (procs[q].some(proc => proc.running))
+                if (root.isRunning(q))
                     later[q] = true;
                 else
-                    procs[q].forEach(proc => proc.running = true);
+                    root.run(q);
             }
             root.pendingQueries = later;
             if (Object.keys(later).length > 0)
@@ -213,21 +343,13 @@ Singleton {
         }
     }
 
+    // Fallback readers, used only when HyprIpc is not there (see ipc above)
     Process {
         id: getClients
         command: ["hyprctl", "clients", "-j"]
         stdout: StdioCollector {
             id: clientsCollector
-            onStreamFinished: {
-                root.windowList = JSON.parse(clientsCollector.text)
-                let tempWinByAddress = {};
-                for (var i = 0; i < root.windowList.length; ++i) {
-                    var win = root.windowList[i];
-                    tempWinByAddress[win.address] = win;
-                }
-                root.windowByAddress = tempWinByAddress;
-                root.addresses = root.windowList.map(win => win.address);
-            }
+            onStreamFinished: root.applyClients(JSON.parse(clientsCollector.text))
         }
     }
 
@@ -236,9 +358,7 @@ Singleton {
         command: ["hyprctl", "monitors", "-j"]
         stdout: StdioCollector {
             id: monitorsCollector
-            onStreamFinished: {
-                root.monitors = JSON.parse(monitorsCollector.text);
-            }
+            onStreamFinished: root.monitors = JSON.parse(monitorsCollector.text)
         }
     }
 
@@ -247,9 +367,7 @@ Singleton {
         command: ["hyprctl", "layers", "-j"]
         stdout: StdioCollector {
             id: layersCollector
-            onStreamFinished: {
-                root.layers = JSON.parse(layersCollector.text);
-            }
+            onStreamFinished: root.layers = JSON.parse(layersCollector.text)
         }
     }
 
@@ -258,18 +376,7 @@ Singleton {
         command: ["hyprctl", "workspaces", "-j"]
         stdout: StdioCollector {
             id: workspacesCollector
-            onStreamFinished: {
-                var rawWorkspaces = JSON.parse(workspacesCollector.text);
-                // Filter out invalid workspace ids (e.g. lock-screen temp workspace 2147483647 - N)
-                root.workspaces = rawWorkspaces.filter(ws => ws.id >= 1 && ws.id <= 100);
-                let tempWorkspaceById = {};
-                for (var i = 0; i < root.workspaces.length; ++i) {
-                    var ws = root.workspaces[i];
-                    tempWorkspaceById[ws.id] = ws;
-                }
-                root.workspaceById = tempWorkspaceById;
-                root.workspaceIds = root.workspaces.map(ws => ws.id);
-            }
+            onStreamFinished: root.applyWorkspaces(JSON.parse(workspacesCollector.text))
         }
     }
 
@@ -278,9 +385,7 @@ Singleton {
         command: ["hyprctl", "activeworkspace", "-j"]
         stdout: StdioCollector {
             id: activeWorkspaceCollector
-            onStreamFinished: {
-                root.activeWorkspace = JSON.parse(activeWorkspaceCollector.text);
-            }
+            onStreamFinished: root.activeWorkspace = JSON.parse(activeWorkspaceCollector.text)
         }
     }
 }

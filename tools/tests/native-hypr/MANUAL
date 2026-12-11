@@ -1,0 +1,1 @@
+Needs this fork's Quickshell (qs) and our native module (Caelestia4.Native); runs offscreen against a stub Hyprland socket, plus read-only checks against a running Hyprland if there is one. tools/ci-qml.sh runs it with NATIVE_PREFIX: tools/tests/native-hypr/run.sh

@@ -29,7 +29,9 @@ import json, os, sys
 if sys.argv[1:] == ["components"]:
     print(json.dumps({"repo": os.environ["STUB_REPO"],
                       "components": [{"name": "Quickshell", "needsRebuild": os.environ.get("STUB_REBUILD") == "1"},
-                                     {"name": "Caelestia plugin", "needsRebuild": False}]}))
+                                     {"name": "Caelestia plugin", "needsRebuild": False},
+                                     {"name": "Caelestia4 native",
+                                      "needsRebuild": os.environ.get("STUB_NATIVE_REBUILD") == "1"}]}))
 PY
 
 # A clone with one package of ours to rebuild and the plugin's build script
@@ -39,7 +41,13 @@ cat >"$fake_repo/tools/build-caelestia-plugin.sh" <<'SH'
 #!/usr/bin/env bash
 echo "PLUGIN" >>"$STUB_LOG"
 SH
-chmod +x "$fake_repo/tools/build-caelestia-plugin.sh"
+# and our native module's (STUB_NATIVE_FAIL=1: it fails)
+cat >"$fake_repo/tools/build-caelestia4-native.sh" <<'SH'
+#!/usr/bin/env bash
+echo "NATIVE" >>"$STUB_LOG"
+[[ -z ${STUB_NATIVE_FAIL:-} ]]
+SH
+chmod +x "$fake_repo/tools/build-caelestia-plugin.sh" "$fake_repo/tools/build-caelestia4-native.sh"
 
 bin="$tmp/bin"
 mkdir -p "$bin"
@@ -164,7 +172,29 @@ expect "split, rebuild: asked before the build" before "^ASK" "MAKEPKG"
 expect "split, rebuild: built, installed, then the plugin" before "MAKEPKG" "ROOT: .*pacman -U --noconfirm .*caelestia4-quickshell-1-1"
 expect "split, rebuild: no debug package installed" none "debug"
 expect "split, rebuild: the plugin built" once "PLUGIN"
+expect "split, rebuild: the native module built, after the plugin" before "PLUGIN" "NATIVE"
+expect "split, rebuild: the native module built once" once "NATIVE"
 expect "split, rebuild: no prompt in the middle" none "IMPLICIT-ASK"
+
+# 3b. only the native module needs a rebuild (system.py says so): the rebuild runs, the native module built
+update native split STUB_NATIVE_REBUILD=1
+expect "native only: exit 0" code 0
+expect "native only: rebuild ran" once "MAKEPKG"
+expect "native only: the native module built" once "NATIVE"
+
+# 3c. the native module fails to build: a failure that names it, the rest still built
+update native-fail split STUB_REBUILD=1 STUB_NATIVE_FAIL=1
+expect "native failed: exit 1" code 1
+expect "native failed: the plugin still built" once "PLUGIN"
+expect "native failed: said so" bash -c "grep -q 'Caelestia4 native' '$tmp/out.native-fail' '$STUB_LOG'"
+
+# 3d. a clone from before the native module (no build script): the rest of the rebuild as before, no failure
+chmod -x "$fake_repo/tools/build-caelestia4-native.sh"
+update native-none split STUB_REBUILD=1
+chmod +x "$fake_repo/tools/build-caelestia4-native.sh"
+expect "no native script: exit 0" code 0
+expect "no native script: the plugin built" once "PLUGIN"
+expect "no native script: nothing tried" none "NATIVE"
 
 # 4. split, a new Qt minor from the repo upgrade: rebuilds too
 update qt split STUB_QT_AFTER=6.10
@@ -179,7 +209,8 @@ expect "split, AUR and rebuild: asked before the AUR step" before "^ASK" "YAY: -
 expect "split, AUR and rebuild: rebuilt" once "MAKEPKG"
 expect "split, AUR and rebuild: no prompt in the middle" none "IMPLICIT-ASK"
 
-# 6. split, refused: asked once, the AUR and the rebuild of packages skipped, the plugin still built, a failure
+# 6. split, refused: asked once, the AUR and the rebuild of packages skipped, the plugin and native module still built,
+# a failure
 update refused split STUB_AUR_PENDING=1 STUB_REBUILD=1 STUB_SUDO_REFUSE=1
 expect "split, refused: exit 1" code 1
 expect "split, refused: asked once" once "^ASK"
@@ -187,6 +218,7 @@ expect "split, refused: the repo upgrade still ran" once "ROOT: .*-Syu --noconfi
 expect "split, refused: no AUR step" none "YAY: -Sua"
 expect "split, refused: no package rebuilt" none "MAKEPKG"
 expect "split, refused: the plugin still built" once "PLUGIN"
+expect "split, refused: the native module still built" once "NATIVE"
 expect "split, refused: no prompt in the middle" none "IMPLICIT-ASK"
 expect "split, refused: a critical notification" bash -c "grep -q 'NOTIFY: .*-u critical' '$STUB_LOG'"
 

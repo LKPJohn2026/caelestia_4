@@ -154,7 +154,47 @@ PageBase {
 
     Component.onCompleted: {
         E4.HyprlandData.updateMonitors();
-        mirrorsProc.running = true;
+        readMirrors();
+    }
+
+    // caelestia4: Caelestia4.Native's HyprIpc (reads Hyprland's socket, no hyprctl fork), made at run time so a missing
+    // module cannot stop this page (and Nexus' page registry) loading; null when it is not there
+    property var _hyprIpcHolder: null
+    property bool _hyprIpcTried: false
+
+    // caelestia4: HyprIpc when it is installed and Hyprland's socket is there, else null (then the hyprctl Process)
+    function _ipc(): var {
+        if (!_hyprIpcTried) {
+            _hyprIpcTried = true;
+            try {
+                _hyprIpcHolder = Qt.createQmlObject("import QtQml\nimport Caelestia4.Native\nQtObject { readonly property QtObject ipc: HyprIpc }", root, "HyprIpcGuard");
+            } catch (e) {
+                _hyprIpcHolder = null;
+            }
+        }
+        const ipc = _hyprIpcHolder?.ipc ?? null;
+        return ipc && ipc.available ? ipc : null;
+    }
+
+    function readMirrors(): void {
+        const ipc = _ipc();
+        if (ipc)
+            ipc.requestJson("monitors all", (ok, data) => root && root._setMirrors(ok ? data : null));
+        else
+            mirrorsProc.running = true;
+    }
+
+    // all: the parsed `monitors all` reply, or null when it could not be read (no mirrors then)
+    function _setMirrors(all: var): void {
+        try {
+            // mirrorOf is the copied screen's id, not its name
+            root.mirrors = all.filter(m => m.mirrorOf && m.mirrorOf !== "none").map(m => ({
+                        name: m.name,
+                        of: all.find(o => String(o.id) === String(m.mirrorOf))?.name ?? m.mirrorOf
+                    }));
+        } catch (e) {
+            root.mirrors = [];
+        }
     }
 
     // caelestia4: the page went away (another page, or Nexus closed) before Keep: put the screens back, as Revert does
@@ -167,20 +207,16 @@ PageBase {
         NexusActions.toast(Tr.tr("The display settings went back to how they were"));
     }
 
+    // Fallback for when HyprIpc is not there (see _ipc)
     readonly property Process mirrorsProc: Process {
         command: ["hyprctl", "monitors", "all", "-j"]
         stdout: StdioCollector {
             onStreamFinished: {
+                let all = null;
                 try {
-                    // mirrorOf is the copied screen's id, not its name
-                    const all = JSON.parse(text);
-                    root.mirrors = all.filter(m => m.mirrorOf && m.mirrorOf !== "none").map(m => ({
-                                name: m.name,
-                                of: all.find(o => String(o.id) === String(m.mirrorOf))?.name ?? m.mirrorOf
-                            }));
-                } catch (e) {
-                    root.mirrors = [];
-                }
+                    all = JSON.parse(text);
+                } catch (e) {}
+                root._setMirrors(all);
             }
         }
     }
@@ -200,7 +236,7 @@ PageBase {
         interval: 1500
         onTriggered: {
             E4.HyprlandData.updateMonitors();
-            root.mirrorsProc.running = true;
+            root.readMirrors();
         }
     }
 

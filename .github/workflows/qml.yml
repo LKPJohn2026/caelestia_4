@@ -1,15 +1,15 @@
 # tools/ci-qml.sh on every push to main, every pull request, once a week and by hand: this fork's Quickshell
-# (packaging/caelestia4-quickshell) and the Caelestia plugin are built in an Arch container, then plugin-smoke, acp-loop
-# (the agent backend against the stub agent) and compile-check run as a normal user, compile-check in a private
-# headless sway. The job has read-only access and no secrets, so pull requests from forks run it the same way (no
-# pull_request_target).
-# Caches: the built Quickshell package, the installed plugin and the pinned libcava and M3Shapes builds, each keyed on
-# its sources (the build scripts and the CMake around the plugin too), on the Qt versions (the plugin uses Qt's private
-# API), on the versions of the other libraries it links (a soname bump there breaks a cached binary), and on the ISO
-# week. Pull requests only restore them; pushes to main, the weekly run and manual runs save them. The weekly run
-# restores nothing and builds everything, so an Arch update (Qt, gcc, sway) that breaks the build turns main red
-# instead of someone's first pull request; with the week in the keys its fresh build is saved as the new entry (a
-# save to a key that exists only warns and keeps the old one).
+# (packaging/caelestia4-quickshell), the Caelestia plugin and our native module (native/caelestia4) are built in an Arch
+# container, then plugin-smoke, acp-loop (the agent backend against the stub agent) and compile-check run as a normal
+# user, compile-check in a private headless sway. The job has read-only access and no secrets, so pull requests from
+# forks run it the same way (no pull_request_target).
+# Caches: the built Quickshell package, the installed plugin, the installed native module and the pinned libcava and
+# M3Shapes builds, each keyed on its sources (the build scripts and the CMake around the plugin too), on the Qt versions
+# (the plugin uses Qt's private API), on the versions of the other libraries it links (a soname bump there breaks a
+# cached binary), and on the ISO week. Pull requests only restore them; pushes to main, the weekly run and manual runs
+# save them. The weekly run restores nothing and builds everything, so an Arch update (Qt, gcc, sway) that breaks the
+# build turns main red instead of someone's first pull request; with the week in the keys its fresh build is saved as
+# the new entry (a save to a key that exists only warns and keeps the old one).
 name: QML
 
 on:
@@ -76,7 +76,8 @@ jobs:
         run: |
           qt=$(pacman -Q qt6-base qt6-declarative | tr ' \n' '-_')
           plugin=$(tools/build-caelestia-plugin.sh --source-id | tr ' ' '-')
-          [[ -n ${qt%_} && -n $plugin ]] || { echo "no Qt version or plugin source id"; exit 1; }
+          native=$(tools/build-caelestia4-native.sh --source-id | tr ' ' '-')
+          [[ -n ${qt%_} && -n $plugin && -n $native ]] || { echo "no Qt version, plugin or native module source id"; exit 1; }
           # The versions of what each cached build links besides Qt base/declarative (pacman -Q fails on a missing one)
           # shellcheck disable=SC1091,SC2154 # the PKGBUILD sets depends
           qsdeps=$( (source packaging/caelestia4-quickshell/PKGBUILD && pacman -Q "${depends[@]}") | sha256sum | cut -c1-16)
@@ -86,10 +87,11 @@ jobs:
           week=$(date -u +%G-W%V)
           echo "qt=${qt%_}" >>"$GITHUB_OUTPUT"
           echo "plugin=$plugin" >>"$GITHUB_OUTPUT"
+          echo "native=$native-$week" >>"$GITHUB_OUTPUT"
           echo "qsdeps=$qsdeps-$week" >>"$GITHUB_OUTPUT"
           echo "pinneddeps=$pinneddeps-$week" >>"$GITHUB_OUTPUT"
           echo "plugindeps=$plugindeps-$week" >>"$GITHUB_OUTPUT"
-          echo "Qt: ${qt%_}; plugin source: $plugin; links: qs $qsdeps, pinned $pinneddeps, plugin $plugindeps; week $week"
+          echo "Qt: ${qt%_}; plugin source: $plugin; native module source: $native; links: qs $qsdeps, pinned $pinneddeps, plugin $plugindeps; week $week"
 
       # libcava and M3Shapes: not in Arch's repos, built from pinned upstream sources (tools/ci/build-pinned-deps.sh)
       - name: Restore libcava and M3Shapes
@@ -161,6 +163,28 @@ jobs:
           # the source id is the plugin's tree and the translations: the top-level CMakeLists.txt, the build script (flags,
           # VERSION) and the libcava it links (the pinned build) are hashed in beside it
           key: plugin-${{ steps.keys.outputs.plugin }}-${{ hashFiles('tools/build-caelestia-plugin.sh', 'third_party/caelestia-shell/CMakeLists.txt', 'tools/ci/build-pinned-deps.sh') }}-${{ steps.keys.outputs.qt }}-${{ steps.keys.outputs.plugindeps }}
+
+      # Our own native module (native/caelestia4, import Caelestia4.Native): tools/build-caelestia4-native.sh as builder,
+      # into ~builder/.local/lib/qt6/qml/Caelestia4. It links only Qt (Core, Qml, Network); compile-check needs it
+      # before ci-qml.sh once a family imports it
+      - name: Restore Caelestia4 native module
+        id: native
+        if: env.FRESH != 'true'
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: /home/builder/.local/lib/qt6/qml/Caelestia4
+          # the source id is the module's tree and the build script (flags, VERSION); the week is in it
+          key: native-${{ steps.keys.outputs.native }}-${{ steps.keys.outputs.qt }}
+      - name: Build Caelestia4 native module (as builder)
+        if: steps.native.outputs.cache-hit != 'true'
+        run: runuser -u builder -- env HOME=/home/builder tools/build-caelestia4-native.sh
+      - name: Save Caelestia4 native module
+        if: steps.native.outputs.cache-hit != 'true' && github.event_name != 'pull_request'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: /home/builder/.local/lib/qt6/qml/Caelestia4
+          # the source id is the module's tree and the build script (flags, VERSION); the week is in it
+          key: native-${{ steps.keys.outputs.native }}-${{ steps.keys.outputs.qt }}
 
       - name: tools/ci-qml.sh (as builder)
         run: |
