@@ -16,9 +16,12 @@ layout(std140, binding = 0) uniform buf {
     vec4 color;
     int hasInverted;
     float invertedRadius;
+    float shadowSize;   // caelestia4: SDF drop-shadow reach (logical px), 0 = no shadow (std140 gap at 120)
+    int shadowFrame;    // caelestia4: 1 when the group has an inverted rect and shadows are on (@124)
     vec4 invertedOuter;
     vec4 invertedInner;
     vec4 rectData[80];
+    vec4 shadowColor;   // caelestia4: premultiplied shadow colour (@1440)
 };
 
 float sdRoundedBox(vec2 p, vec2 center, vec2 halfSize, float radius) {
@@ -72,19 +75,28 @@ void main() {
     float dArr[16];
     int owner = -2;
     float minDist = 1e10;
+    // caelestia4: canonical shadow owner. Picked from node-independent distances (unrounded deformed boxes in the
+    // group's shape order, then the unrounded frame), so every node agrees and each shadow pixel is drawn once.
+    float shBoxMin = 1e10; int shOwner = -2;
+    float shOnlyMin = 1e10; // caelestia4: nearest shadow-only rect
+    // caelestia4: each node interpolates `pixel` from its own quad, so the same pixel centre differs by float noise
+    // between nodes; on an exact tie (a bisector through pixel centres) nodes would then disagree, leaving a hole or
+    // a double shadow. Ownership is decided on this point snapped to a 1/64 px grid, identical in every node.
+    vec2 shPixel = floor(pixel * 64.0 + 0.5) / 64.0;
 
     for (int i = 0; i < rectCount; i++) {
         vec4 rect = rectData[i * 5];         // cx, cy, hw, hh
         vec4 props = rectData[i * 5 + 1];    // excludeMask(int bits), offsetX, offsetY, minEig
         vec4 invDm = rectData[i * 5 + 2];    // inverse deform matrix
-        vec4 sh = rectData[i * 5 + 3];       // screenHalfX, screenHalfY, 0, 0
+        vec4 sh = rectData[i * 5 + 3];       // screenHalfX, screenHalfY, shadowOnly (caelestia4), 0
         vec4 radii = rectData[i * 5 + 4];    // effective per-corner radii (tr, br, bl, tl)
 
         // Offset center for asymmetric deformation
         vec2 center = rect.xy + props.yz;
 
         // AABB early-out: skip rects far from this pixel
-        vec2 extent = sh.xy + vec2(smoothFactor * 1.5);
+        // caelestia4: widened to the shadow reach when shadows are on (unchanged when shadowSize == 0)
+        vec2 extent = sh.xy + vec2(shadowSize > 0.0 ? max(smoothFactor * 1.5, shadowSize + smoothFactor * 0.3) : smoothFactor * 1.5);
         if (abs(pixel.x - center.x) > extent.x || abs(pixel.y - center.y) > extent.y) {
             dArr[i] = 1e10;
             continue;
@@ -94,11 +106,25 @@ void main() {
         mat2 invDeform = mat2(invDm.xy, invDm.zw);
         vec2 transformedPixel = center + invDeform * (pixel - center);
 
+        // caelestia4: shadow ownership from the unrounded, unboosted box distance (both of those vary per node);
+        // strict < so the lower index wins a tie in every node
+        if (shadowSize > 0.0) {
+            float b = sdBox(center + invDeform * (shPixel - center), center, rect.zw) * max(props.w, 0.01);
+            if (b < shBoxMin) { shBoxMin = b; shOwner = i; }
+        }
+
         // Use pre-computed effective per-corner radii
         float d = sdRoundedBox4(transformedPixel, center, rect.zw, radii);
 
         // Use pre-computed minimum eigenvalue for SDF correction
         d *= max(props.w, 0.01);
+
+        // caelestia4: a shadow-only rect (listed for the shadow, not this node's fill) only feeds the shadow distance
+        if (sh.z != 0.0) {
+            shOnlyMin = min(shOnlyMin, d);
+            dArr[i] = 1e10;
+            continue;
+        }
 
         // Scale SDF on the axis facing a nearby border to narrow the smin blend zone
         // in that direction only, without reducing k (which would cause sharp edges).
@@ -150,6 +176,12 @@ void main() {
         }
     }
 
+    // caelestia4: the frame is a shadow-owner candidate too (unrounded, no sinks); it wins ties
+    if (shadowSize > 0.0 && shadowFrame != 0) {
+        float bf = max(sdBox(shPixel, invertedOuter.xy, invertedOuter.zw) - 1.0, -sdBox(shPixel, invertedInner.xy, invertedInner.zw));
+        if (bf <= shBoxMin) { shBoxMin = bf; shOwner = -1; }
+    }
+
     // Phase 2: hard-min baseline over all rects.
     float mergedSdf = 1e10;
     for (int i = 0; i < rectCount; i++) {
@@ -193,6 +225,8 @@ void main() {
             vec4 rect = rectData[i * 5];
             vec4 sinkProps = rectData[i * 5 + 1];
             vec2 sinkSh = rectData[i * 5 + 3].xy;
+            if (rectData[i * 5 + 3].z != 0.0) // caelestia4: shadow-only rects do not shape this node's frame
+                continue;
 
             // Screen-space center (with offset) and pre-computed AABB half-extents
             vec2 ctr = rect.xy + sinkProps.yz;
@@ -260,10 +294,39 @@ void main() {
     // blend zones to prevent gaps (mergedSdf < smoothFactor means in blend)
     // myIndex == -1: inverted rect renders border-owned pixels
     // myIndex >= 0: individual rect renders its owned pixels
-    if (owner != myIndex && mergedSdf > smoothFactor)
+    // caelestia4: fwidth before any discard. With a shadow, ownership boundaries discard inside 2x2 quads (not only
+    // past the smoothFactor band), and derivatives after a non-uniform discard are undefined.
+    float fw = fwidth(mergedSdf);
+
+    // caelestia4: SDF drop shadow matching MultiEffect{shadowEnabled; blurMax: 15} with default blur/offsets:
+    // measured edge profile fits 0.430*exp(-0.380*d) (d logical px, max err 0.026 for d>=0.5); 0.380 = 6.08/16
+    // The shadow's distance also takes the shadow-only rects (hard min, as an excluded pair combines elsewhere)
+    float shSdf = min(mergedSdf, shOnlyMin);
+    float shA = 0.0;
+    if (shadowSize > 0.0 && shOwner == myIndex && shSdf < shadowSize)
+        shA = 0.430 * exp(-(6.08 / shadowSize) * max(shSdf, 0.0));
+
+    // caelestia4: the fill keeps today's rule on today's quad: the shadow grew the quads by shadowSize, and a node
+    // must not add its partial fill (AA ring) to pixels it never covered before, or that ring is blended twice
+    // (measured +0.19 alpha). The shadow owner also keeps the pixels where it draws shadow (only the shadow there).
+    bool fillQuad = true;
+    if (shadowSize > 0.0) {
+        if (myIndex == -1) // the frame: outside the old hole, 2 x smoothing past the inner border edge
+            fillQuad = sdBox(pixel, invertedInner.xy, invertedInner.zw) > -2.0 * smoothFactor;
+        else
+            fillQuad = all(greaterThanEqual(pixel, vec2(paddedX, paddedY) + shadowSize))
+                && all(lessThanEqual(pixel, vec2(paddedX + paddedW, paddedY + paddedH) - shadowSize));
+    }
+    if (shA <= 0.0 && (!fillQuad || (owner != myIndex && mergedSdf > smoothFactor)))
         discard;
 
-    float fw = fwidth(mergedSdf);
     float alpha = 1.0 - smoothstep(-fw, fw, mergedSdf);
-    fragColor = vec4(color.rgb * alpha, alpha) * qt_Opacity;
+    if (!fillQuad)
+        alpha = 0.0; // caelestia4: past its old quad a node draws only its shadow
+    // caelestia4: the shadow sits under the fill in one premultiplied output, weighted like MultiEffect's composite:
+    // aa = c + (1-c)(1-s), out = mix(shadow, fill, aa) gives fill*c + shadow*s*(1-c)^2 (the same as (1-c) at c = 0
+    // and c = 1; in the AA ring (1-c)^2 matches the old pipeline better than (1-c), which was +0.05 inside the ring).
+    // c here is the coverage of everything that hides the shadow (shadow-only rects included)
+    float shC = smoothstep(-fw, fw, shSdf); // 1 - coverage
+    fragColor = (vec4(color.rgb * alpha, alpha) + shadowColor * (shA * shC * shC)) * qt_Opacity;
 }

@@ -123,7 +123,13 @@ void BlobShape::geometryChange(const QRectF& newGeometry, const QRectF& oldGeome
         m_pendingDy += static_cast<float>(newGeometry.y() - oldGeometry.y());
         const auto dw = std::abs(newGeometry.width() - oldGeometry.width());
         const auto dh = std::abs(newGeometry.height() - oldGeometry.height());
-        if (std::abs(m_pendingDx) > 0.5f || std::abs(m_pendingDy) > 0.5f || dw > 0.5 || dh > 0.5) {
+        // caelestia4: with the SDF drop shadow every move is broadcast at once. Shadow ownership is a strict test
+        // across nodes, so every node that lists this shape must hold the same rect; with the 0.5 px drift allowance
+        // a neighbour's repolish could refresh this shape's rect in some nodes and not in others, which shows as a
+        // one-pixel line of double or missing shadow on the ownership bisector until the next repolish
+        const float drift = m_group->shadowReach() > 0 ? 0.0f : 0.5f;
+        if (std::abs(m_pendingDx) > drift || std::abs(m_pendingDy) > drift || dw > static_cast<double>(drift)
+            || dh > static_cast<double>(drift)) {
             m_pendingDx = 0;
             m_pendingDy = 0;
             m_group->markShapeDirty(this);
@@ -187,12 +193,15 @@ void BlobShape::updatePolish() {
     m_group->ensurePhysicsUpdated();
 
     const auto pad = static_cast<float>(m_group->smoothing());
+    // caelestia4: the quad and the neighbour list also cover the SDF drop shadow's reach (0 when it is off);
+    // the fill itself (inverted-rect cache, corner fill) stays on pad
+    const float cover = pad + static_cast<float>(m_group->shadowReach());
 
-    updatePaddedBounds(pad);
+    updatePaddedBounds(cover);
 
     // Tracks shape pointers parallel to m_cachedRects for pairwise exclusion lookups
     QVector<BlobShape*> rectShapes;
-    collectNearbyRects(pad, rectShapes);
+    collectNearbyRects(pad, cover, rectShapes);
     computeExcludeMasks(rectShapes);
     cacheInvertedRect(pad);
     applyCornerFill(pad, rectShapes);
@@ -256,13 +265,18 @@ void BlobShape::writeRectData(BlobRectData& r, const QPointF& scenePos) const {
     r.screenHalfY = std::abs(m10) * r.hw + std::abs(m11) * r.hh;
 }
 
-void BlobShape::collectNearbyRects(float pad, QVector<BlobShape*>& rectShapes) {
+void BlobShape::collectNearbyRects(float pad, float cover, QVector<BlobShape*>& rectShapes) {
     m_cachedRects.clear();
     m_cachedMyIndex = -2;
 
     const QRectF myPadded(static_cast<double>(m_cachedPaddedX), static_cast<double>(m_cachedPaddedY),
         static_cast<double>(m_cachedPaddedW), static_cast<double>(m_cachedPaddedH));
     const bool inverted = isInvertedRect();
+    // caelestia4: m_cachedPadded* is padded by cover (pad + shadow reach); the fill keeps the pad-only test. Shapes
+    // that pass only the cover test (or that this shape excludes) are listed as shadow-only: the shader uses them
+    // for the shadow owner and the shadow's distance, never for this node's fill, so the fill stays as without a shadow
+    const bool shadow = m_group->shadowReach() > 0;
+    const QRectF myFillPadded = shadow ? paddedSceneRect(mapToScene(QPointF(0, 0)), pad) : myPadded;
 
     rectShapes.reserve(k_maxRects);
     m_cachedRects.reserve(k_maxRects);
@@ -278,20 +292,27 @@ void BlobShape::collectNearbyRects(float pad, QVector<BlobShape*>& rectShapes) {
         if (other->width() <= 0 || other->height() <= 0)
             continue;
 
-        if (isExcluded(other))
+        // caelestia4: with a shadow, excluded shapes stay in the list as shadow-only, so every node sees the same
+        // shadow-owner candidates; otherwise each of an excluded pair would claim the shadow in the gap and draw it
+        // over the other's fill
+        const bool excluded = isExcluded(other);
+        if (excluded && !shadow)
             continue;
 
         const QPointF otherScene = other->mapToScene(QPointF(0, 0));
 
         // An inverted rect smins against every shape, others only against overlapping ones
-        if (!inverted && !myPadded.intersects(other->paddedSceneRect(otherScene, pad)))
+        if (!inverted && !myPadded.intersects(other->paddedSceneRect(otherScene, cover)))
             continue;
+        const bool shadowOnly = excluded
+            || (shadow && !inverted && !myFillPadded.intersects(other->paddedSceneRect(otherScene, pad)));
 
         if (other == this)
             m_cachedMyIndex = static_cast<int>(m_cachedRects.size());
 
         BlobRectData r;
         other->writeRectData(r, otherScene);
+        r.shadowOnly = shadowOnly ? 1.0f : 0.0f; // caelestia4
         m_cachedRects.append(r);
         rectShapes.append(other);
     }
@@ -350,22 +371,32 @@ void BlobShape::cacheInvertedRect(float pad) {
     const float innerHW = outerHW - static_cast<float>((inv->borderLeft() + inv->borderRight()) / 2.0);
     const float innerHH = outerHH - static_cast<float>((inv->borderTop() + inv->borderBottom()) / 2.0);
 
+    const auto fillBoxes = [&] {
+        m_cachedInvertedOuter[0] = outerCX;
+        m_cachedInvertedOuter[1] = outerCY;
+        m_cachedInvertedOuter[2] = outerHW;
+        m_cachedInvertedOuter[3] = outerHH;
+
+        m_cachedInvertedInner[0] = innerCX;
+        m_cachedInvertedInner[1] = innerCY;
+        m_cachedInvertedInner[2] = innerHW;
+        m_cachedInvertedInner[3] = innerHH;
+    };
+
+    // caelestia4: with a shadow every node needs the frame's boxes for shadow ownership, even far from the border;
+    // m_cachedHasInverted keeps its meaning (it gates the stretch, the frame SDF and the corner fill)
+    if (m_group->shadowReach() > 0)
+        fillBoxes();
+
     // Only rects near the border (within 2x smoothing of the inner edge) need it
-    if (!isInvertedRect() && !isNearInvertedBorder(innerCX, innerCY, innerHW, innerHH, pad * 2.0f))
+    // caelestia4: the cached padded rect also holds the shadow reach; take it off so the test is the same as without
+    const float nearMargin = pad * 2.0f - static_cast<float>(m_group->shadowReach());
+    if (!isInvertedRect() && !isNearInvertedBorder(innerCX, innerCY, innerHW, innerHH, nearMargin))
         return;
 
     m_cachedHasInverted = true;
     m_cachedInvertedRadius = static_cast<float>(inv->radius());
-
-    m_cachedInvertedOuter[0] = outerCX;
-    m_cachedInvertedOuter[1] = outerCY;
-    m_cachedInvertedOuter[2] = outerHW;
-    m_cachedInvertedOuter[3] = outerHH;
-
-    m_cachedInvertedInner[0] = innerCX;
-    m_cachedInvertedInner[1] = innerCY;
-    m_cachedInvertedInner[2] = innerHW;
-    m_cachedInvertedInner[3] = innerHH;
+    fillBoxes();
 }
 
 void BlobShape::accumulateNeighbourFill(qsizetype index, const QVector<BlobShape*>& rectShapes, const float cornerX[4],
@@ -378,6 +409,8 @@ void BlobShape::accumulateNeighbourFill(qsizetype index, const QVector<BlobShape
         if (j == index)
             continue;
         if (excludeMask & (1u << static_cast<quint32>(j)))
+            continue;
+        if (m_cachedRects[j].shadowOnly > 0.5f) // caelestia4: not a fill neighbour in this node
             continue;
 
         const BlobShape* sj = rectShapes[j];
@@ -481,6 +514,10 @@ QSGNode* BlobShape::updatePaintNode(QSGNode* oldNode, UpdatePaintNodeData* data)
     material->m_smoothFactor = static_cast<float>(m_group->smoothing());
     material->m_myIndex = m_cachedMyIndex;
     material->m_color = m_group->color();
+    // caelestia4: SDF drop shadow (reach 0 = off)
+    material->m_shadowColor = m_group->shadowColor();
+    material->m_shadowSize = static_cast<float>(m_group->shadowReach());
+    material->m_shadowFrame = (m_group->invertedRect() && m_group->shadowReach() > 0) ? 1 : 0;
     material->m_hasInverted = m_cachedHasInverted ? 1 : 0;
     material->m_invertedRadius = m_cachedInvertedRadius;
     memcpy(material->m_invertedOuter, m_cachedInvertedOuter, sizeof(m_cachedInvertedOuter));
