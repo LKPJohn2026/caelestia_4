@@ -17,7 +17,7 @@ set(CMAKE_CXX_EXTENSIONS OFF)
 # Same layout as the vendored plugin: <prefix>/lib/qt6/qml/Caelestia4/Native, backing lib in .../Caelestia4/lib
 set(INSTALL_QMLDIR "${CMAKE_INSTALL_LIBDIR}/qt6/qml" CACHE STRING "QML install dir")
 
-find_package(Qt6 6.9 REQUIRED COMPONENTS Core Qml Network)
+find_package(Qt6 6.9 REQUIRED COMPONENTS Core Gui Qml Network Concurrent)
 
 set(QT_QML_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/qml")
 qt_standard_project_setup(REQUIRES 6.9)

@@ -7,8 +7,12 @@ qml_module(caelestia4-native
         nativeinfo.cpp
         hypripc.hpp
         hypripc.cpp
+        coloursampler.hpp
+        coloursampler.cpp
     LIBRARIES
         Qt::Network
+        Qt::Gui
+        Qt::Concurrent
 )
 
 target_compile_definitions(caelestia4-native PRIVATE CAELESTIA4_NATIVE_VERSION="${PROJECT_VERSION}")

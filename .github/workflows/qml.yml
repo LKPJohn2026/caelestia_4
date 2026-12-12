@@ -1,8 +1,8 @@
 # tools/ci-qml.sh on every push to main, every pull request, once a week and by hand: this fork's Quickshell
 # (packaging/caelestia4-quickshell), the Caelestia plugin and our native module (native/caelestia4) are built in an Arch
-# container, then plugin-smoke, acp-loop (the agent backend against the stub agent) and compile-check run as a normal
-# user, compile-check in a private headless sway. The job has read-only access and no secrets, so pull requests from
-# forks run it the same way (no pull_request_target).
+# container, then plugin-smoke, acp-loop (the agent backend against the stub agent), the native module's own tests
+# (native-hypr, native-colour) and compile-check run as a normal user, compile-check in a private headless sway. The
+# job has read-only access and no secrets, so pull requests from forks run it the same way (no pull_request_target).
 # Caches: the built Quickshell package, the installed plugin, the installed native module and the pinned libcava and
 # M3Shapes builds, each keyed on its sources (the build scripts and the CMake around the plugin too), on the Qt versions
 # (the plugin uses Qt's private API), on the versions of the other libraries it links (a soname bump there breaks a
@@ -165,7 +165,8 @@ jobs:
           key: plugin-${{ steps.keys.outputs.plugin }}-${{ hashFiles('tools/build-caelestia-plugin.sh', 'third_party/caelestia-shell/CMakeLists.txt', 'tools/ci/build-pinned-deps.sh') }}-${{ steps.keys.outputs.qt }}-${{ steps.keys.outputs.plugindeps }}
 
       # Our own native module (native/caelestia4, import Caelestia4.Native): tools/build-caelestia4-native.sh as builder,
-      # into ~builder/.local/lib/qt6/qml/Caelestia4. It links only Qt (Core, Qml, Network); compile-check needs it
+      # into ~builder/.local/lib/qt6/qml/Caelestia4. It links only Qt (Core, Gui, Qml, Network, Concurrent: all in
+      # qt6-base and qt6-declarative); compile-check needs it
       # before ci-qml.sh once a family imports it
       - name: Restore Caelestia4 native module
         id: native

@@ -1,0 +1,1 @@
+Needs this fork's Quickshell (qs) and our native module (Caelestia4.Native); runs offscreen, sampling synthetic fixtures with ColourSampler against expected.json (regenerate both with generate.py, which needs the shell's Python venv and magick). tools/ci-qml.sh runs it with NATIVE_PREFIX: tools/tests/native-colour/run.sh

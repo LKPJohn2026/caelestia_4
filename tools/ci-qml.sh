@@ -7,8 +7,10 @@
 #   2. every tools/tests/<name>/ with a file named QMLRUN: its run.sh, under the same empty environment, fake HOME and
 #      offscreen platform (it makes its own shell root and private D-Bus); it passes when its output has a "SMOKE OK"
 #      line (acp-loop: the agent backend against the stub agent; it needs python3 too)
-#   3. tools/tests/native-hypr/run.sh, when it is there and has no QML or QMLRUN file (those run in 1 or 2): our native
-#      module (Caelestia4.Native) against its stub Hyprland socket, under the same empty environment; it passes on exit 0
+#   3. tools/tests/native-hypr/run.sh and tools/tests/native-colour/run.sh, each when it is there and has no QML or
+#      QMLRUN file (those run in 1 or 2): our native module (Caelestia4.Native) against the module installed in
+#      ~/.local (NATIVE_PREFIX, no second build), under the same empty environment; native-hypr talks to its stub
+#      Hyprland socket, native-colour samples synthetic fixtures against expected.json; each passes on exit 0
 #   4. tools/compile-check.sh [Family ...] (default CaelestiaFamily): the families compiled, never instantiated, in a
 #      private headless sway
 # Never touches the running desktop: without sway, compile-check would connect to $WAYLAND_DISPLAY, so this refuses to
@@ -78,13 +80,13 @@ for dir in tools/tests/*/; do
   fi
 done
 
-# Our native module's own test (it makes its stub Hyprland socket itself), against the module checked above
-# (NATIVE_PREFIX: no second build); skipped until it lands, and not when it carries a QML or QMLRUN file (the loops
-# above ran it then)
-native_test=tools/tests/native-hypr
-if [[ -x $native_test/run.sh && ! -e $native_test/QML && ! -e $native_test/QMLRUN ]]; then
-  echo "== native-hypr ($native_test/run.sh)"
-  name=native-hypr
+# Our native module's own tests (native-hypr makes its stub Hyprland socket itself; native-colour needs only its
+# fixtures), against the module checked above (NATIVE_PREFIX: no second build); each is skipped until it lands, and
+# not run here when it carries a QML or QMLRUN file (the loops above ran it then)
+for native_test in tools/tests/native-hypr tools/tests/native-colour; do
+  [[ -x $native_test/run.sh && ! -e $native_test/QML && ! -e $native_test/QMLRUN ]] || continue
+  name=$(basename "$native_test")
+  echo "== $name ($native_test/run.sh)"
   home="$T/$name/home"
   mkdir -p "$home"/{.config,.local/state,.cache,.local/share} "$T/$name/run"; chmod 700 "$T/$name/run"
   out=$(env -i PATH="$PATH" LANG=C.UTF-8 HOME="$home" XDG_CONFIG_HOME="$home/.config" XDG_STATE_HOME="$home/.local/state" \
@@ -97,7 +99,7 @@ if [[ -x $native_test/run.sh && ! -e $native_test/QML && ! -e $native_test/QMLRU
     grep -v '^ok: ' <<<"$out" | tail -30
     fail=1
   fi
-fi
+done
 
 echo "== compile-check"
 if ! command -v sway >/dev/null; then
