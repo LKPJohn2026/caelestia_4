@@ -36,7 +36,7 @@ bool BlobMaterialShader::updateUniformData(RenderState& state, QSGMaterial* newM
     Q_UNUSED(oldMaterial);
     auto* mat = static_cast<BlobMaterial*>(newMaterial);
     QByteArray* buf = state.uniformData();
-    Q_ASSERT(buf->size() >= 1440);
+    Q_ASSERT(buf->size() >= 1456); // caelestia4: + shadowColor vec4 at 1440
 
     if (state.isMatrixDirty()) {
         const QMatrix4x4 m = state.combinedMatrix();
@@ -77,7 +77,9 @@ bool BlobMaterialShader::updateUniformData(RenderState& state, QSGMaterial* newM
     // Inverted radius (offset 116)
     memcpy(buf->data() + 116, &mat->m_invertedRadius, 4);
 
-    // Padding at 120-127 (skip)
+    // caelestia4: shadow reach (offset 120) and frame flag (offset 124), in the old std140 gap
+    memcpy(buf->data() + 120, &mat->m_shadowSize, 4);
+    memcpy(buf->data() + 124, &mat->m_shadowFrame, 4);
 
     // Inverted outer (offset 128, 16 bytes)
     memcpy(buf->data() + 128, mat->m_invertedOuter, 16);
@@ -95,13 +97,23 @@ bool BlobMaterialShader::updateUniformData(RenderState& state, QSGMaterial* newM
         memcpy(&maskAsFloat, &r.excludeMask, sizeof(float));
         const float d0[4] = { r.cx, r.cy, r.hw, r.hh };
         const float d1[4] = { maskAsFloat, r.offsetX, r.offsetY, r.minEig };
-        const float d3[4] = { r.screenHalfX, r.screenHalfY, 0.0f, 0.0f };
+        const float d3[4] = { r.screenHalfX, r.screenHalfY, r.shadowOnly, 0.0f }; // caelestia4: shadowOnly in .z
         memcpy(buf->data() + base, d0, 16);
         memcpy(buf->data() + base + 16, d1, 16);
         memcpy(buf->data() + base + 32, r.invDeform, 16);
         memcpy(buf->data() + base + 48, d3, 16);
         memcpy(buf->data() + base + 64, r.radius, 16);
     }
+
+    // caelestia4: premultiplied shadow colour (offset 1440, 16 bytes)
+    const auto sa = static_cast<float>(mat->m_shadowColor.alphaF());
+    const float shadow[4] = {
+        static_cast<float>(mat->m_shadowColor.redF()) * sa,
+        static_cast<float>(mat->m_shadowColor.greenF()) * sa,
+        static_cast<float>(mat->m_shadowColor.blueF()) * sa,
+        sa,
+    };
+    memcpy(buf->data() + 1440, shadow, 16);
 
     return true;
 }

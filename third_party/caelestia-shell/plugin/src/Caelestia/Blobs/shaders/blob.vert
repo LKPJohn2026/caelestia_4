@@ -18,9 +18,12 @@ layout(std140, binding = 0) uniform buf {
     vec4 color;
     int hasInverted;
     float invertedRadius;
+    float shadowSize;   // caelestia4: SDF drop-shadow reach (logical px), 0 = no shadow (std140 gap at 120)
+    int shadowFrame;    // caelestia4: 1 when the group has an inverted rect and shadows are on (@124)
     vec4 invertedOuter;
     vec4 invertedInner;
     vec4 rectData[80];
+    vec4 shadowColor;   // caelestia4: premultiplied shadow colour (@1440)
 };
 
 void main() {

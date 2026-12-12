@@ -51,6 +51,44 @@ void BlobGroup::setCornerFill(bool e) {
     markDirty();
 }
 
+// caelestia4: SDF drop shadow
+QColor BlobGroup::shadowColor() const {
+    return m_shadowColor;
+}
+
+void BlobGroup::setShadowColor(const QColor& c) {
+    if (m_shadowColor == c)
+        return;
+    const qreal oldReach = shadowReach();
+    m_shadowColor = c;
+    emit shadowColorChanged();
+    // The reach changes geometry and the rect lists; a colour/alpha change alone only needs new uniforms
+    if (!qFuzzyCompare(oldReach + 1.0, shadowReach() + 1.0))
+        markDirty();
+    else
+        markPaintDirty();
+}
+
+qreal BlobGroup::shadowSize() const {
+    return m_shadowSize;
+}
+
+void BlobGroup::setShadowSize(qreal s) {
+    if (qFuzzyCompare(m_shadowSize, s))
+        return;
+    const qreal oldReach = shadowReach();
+    m_shadowSize = s;
+    emit shadowSizeChanged();
+    if (!qFuzzyCompare(oldReach + 1.0, shadowReach() + 1.0))
+        markDirty();
+    else
+        markPaintDirty();
+}
+
+qreal BlobGroup::shadowReach() const {
+    return (m_shadowColor.alphaF() > 0 && m_shadowSize > 0) ? m_shadowSize : 0.0;
+}
+
 void BlobGroup::addShape(BlobShape* shape) {
     if (!shape || m_shapes.contains(shape))
         return;
@@ -97,6 +135,14 @@ void BlobGroup::markDirty() {
     }
 }
 
+void BlobGroup::markPaintDirty() {
+    // caelestia4: uniforms only (shadow colour); geometry and rect lists are unchanged
+    for (auto* shape : std::as_const(m_shapes))
+        shape->update();
+    if (m_invertedRect)
+        static_cast<BlobShape*>(m_invertedRect)->update();
+}
+
 void BlobGroup::markShapeDirty(BlobShape* source) {
     m_physicsUpdated = false;
 
@@ -104,7 +150,7 @@ void BlobGroup::markShapeDirty(BlobShape* source) {
     source->update();
 
     // Use cached padded rects to find spatial neighbors
-    const float pad = static_cast<float>(m_smoothing) * 2.0f;
+    const float pad = static_cast<float>(m_smoothing) * 2.0f + static_cast<float>(shadowReach()); // caelestia4: + reach
     const QRectF srcRect(static_cast<double>(source->m_cachedPaddedX - pad),
         static_cast<double>(source->m_cachedPaddedY - pad), static_cast<double>(source->m_cachedPaddedW + pad * 2.0f),
         static_cast<double>(source->m_cachedPaddedH + pad * 2.0f));

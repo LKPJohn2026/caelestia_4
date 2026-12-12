@@ -3,6 +3,7 @@
 #include <qsggeometry.h>
 #include <qsgnode.h>
 
+#include <algorithm> // caelestia4: std::max
 #include <cstring>
 
 #include "blobgroup.hpp"
@@ -60,7 +61,8 @@ QSGNode* BlobInvertedRect::updatePaintNode(QSGNode* oldNode, UpdatePaintNodeData
 
     // Compute inner hole boundary in local coords
     // Inset past the inner border edge by 2x smoothing to cover the blend zone
-    const float inset = pad * 2.0f;
+    // caelestia4: or by the shadow reach (+0.3 * radius for the rounded inner corners), whichever is larger
+    const float inset = std::max(pad * 2.0f, static_cast<float>(m_group->shadowReach()) + 0.3f * static_cast<float>(radius()));
     const float holeLeft = static_cast<float>(m_borderLeft) + inset;
     const float holeTop = static_cast<float>(m_borderTop) + inset;
     const float holeRight = static_cast<float>(width() - m_borderRight) - inset;
@@ -125,6 +127,10 @@ QSGNode* BlobInvertedRect::updatePaintNode(QSGNode* oldNode, UpdatePaintNodeData
     material->m_smoothFactor = pad;
     material->m_myIndex = m_cachedMyIndex;
     material->m_color = m_group->color();
+    // caelestia4: SDF drop shadow (reach 0 = off)
+    material->m_shadowColor = m_group->shadowColor();
+    material->m_shadowSize = static_cast<float>(m_group->shadowReach());
+    material->m_shadowFrame = (m_group->invertedRect() && m_group->shadowReach() > 0) ? 1 : 0;
     material->m_hasInverted = m_cachedHasInverted ? 1 : 0;
     material->m_invertedRadius = m_cachedInvertedRadius;
     memcpy(material->m_invertedOuter, m_cachedInvertedOuter, sizeof(m_cachedInvertedOuter));
