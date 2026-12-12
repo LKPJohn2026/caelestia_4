@@ -40,7 +40,12 @@ case "${1:-toggle}" in
         fi
         base="$run/caelestia4-mpvpaper-$mon"
         if [[ "$3" == on ]]; then
-            : > "$base.autopaused"; send_one "$base.sock" true
+            : > "$base.autopaused"
+            # caelestia4: a video just picked (or restored at login) may get its mpvpaper a moment after the cover
+            # began, and a mpvpaper switchwall.sh started before the marker existed isn't paused: wait up to 4 s for
+            # its socket rather than lose the pause (the shell runs one call per monitor at a time)
+            for _ in {1..40}; do [[ -S "$base.sock" ]] && break; sleep 0.1; done
+            send_one "$base.sock" true
         else
             rm -f -- "$base.autopaused"
             [[ -e "$state" ]] || send_one "$base.sock" false

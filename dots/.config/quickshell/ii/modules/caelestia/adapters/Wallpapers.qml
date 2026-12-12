@@ -88,6 +88,16 @@ Searcher {
                 proc.running = true;
             }
 
+            // caelestia4: a mpvpaper that turns up late (videoCheck) gets the current state again, in case the
+            // first call found no socket
+            readonly property bool playing: root.videoPlaying
+            onPlayingChanged: {
+                if (playing) {
+                    told = false;
+                    tell();
+                }
+            }
+
             onCoveredChanged: tell()
             Component.onCompleted: tell()
 

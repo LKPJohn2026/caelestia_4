@@ -7,8 +7,11 @@
 #  3. the toggle's `play` skips an auto-paused monitor; its `pause` reaches every monitor
 #  4. a bad monitor name (empty, or with a /) or state is refused, and nothing is sent or written
 #  5. switchwall.sh's video_opts_for starts a new mpvpaper paused on an auto-paused monitor (and only there)
-#  6. static: the Wallpapers adapter drives `auto` per screen from Hypr.hasFullscreenWindow and
-#     GlobalStates.screenLocked (with `import qs`), and Hypr's helper counts fullscreen 2 only
+#  6. `auto on` whose mpvpaper's socket turns up only after the call began still sends the pause; with no socket it
+#     gives up (bounded wait) and sends nothing
+#  7. static: the Wallpapers adapter drives `auto` per screen from Hypr.hasFullscreenWindow and
+#     GlobalStates.screenLocked (with `import qs`), re-sends when mpvpaper turns up, and Hypr's helper counts
+#     fullscreen 2 only
 # A temporary runtime and state dir and a PATH of stubs and a few real tools; no mpvpaper, Hyprland or shell is reached.
 # Usage: tools/tests/wallpaper-autopause/run.sh
 set -euo pipefail
@@ -23,7 +26,7 @@ bad() { echo "FAIL: $1"; fails=$((fails + 1)); }
 
 bin="$tmp/bin" run="$tmp/run" state="$tmp/state" log="$tmp/socat.log"
 mkdir -p "$bin" "$run" "$state"
-for t in bash sh cat mkdir dirname rm; do
+for t in bash sh cat mkdir dirname rm sleep; do
   p=$(command -v "$t") || { echo "FAIL: $t is needed"; exit 1; }
   ln -s "$p" "$bin/$t"
 done
@@ -83,10 +86,23 @@ grep -q 'caelestia4-mpvpaper-\\$monitor.autopaused' "$ii/scripts/colors/switchwa
   && ok "the login restore script checks the marker too" || bad "the restore script ignores the marker"
 
 # 6.
+: >"$log"; wp auto C-3 on & pid=$!
+sleep 0.4
+python3 -I -c 'import socket,sys; socket.socket(socket.AF_UNIX).bind(sys.argv[1])' "$run/caelestia4-mpvpaper-C-3.sock"
+wait "$pid"
+[[ "$(sent)" == "caelestia4-mpvpaper-C-3.sock true;" ]] && ok "a socket that turns up late still gets the pause" || bad "late socket sent: $(sent)"
+wp auto C-3 off; rm -f -- "$run/caelestia4-mpvpaper-C-3.sock"
+: >"$log"; start=$SECONDS; wp auto D-4 on
+[[ -z "$(sent)" && $((SECONDS - start)) -le 6 ]] && ok "no socket: a bounded wait, nothing sent" || bad "no socket: sent $(sent) after $((SECONDS - start)) s"
+rm -f -- "$run/caelestia4-mpvpaper-D-4.autopaused"
+
+# 7.
 w="$ii/modules/caelestia/adapters/Wallpapers.qml" h="$ii/modules/caelestia/adapters/Hypr.qml"
 grep -q '\[root.pauseScript, "auto", modelData.name, covered ? "on" : "off"\]' "$w" && ok "the adapter calls auto per screen" || bad "the adapter doesn't call auto"
 grep -q 'Hypr.hasFullscreenWindow(Hypr.monitorFor(modelData))' "$w" && grep -q 'E4Q.GlobalStates.screenLocked' "$w" \
   && grep -qE '^import qs as E4Q' "$w" && ok "covered: fullscreen on the monitor or locked (qs imported)" || bad "the adapter's covered rule changed"
+grep -q 'onPlayingChanged' "$w" && grep -q 'readonly property bool playing: root.videoPlaying' "$w" \
+  && ok "a late mpvpaper gets the state again" || bad "the adapter doesn't re-send when mpvpaper turns up"
 grep -q 'fullscreen > 1' <<<"$(grep -A2 'function hasFullscreenWindowOnWs' "$h")" && ok "Hypr counts fullscreen 2 only" || bad "Hypr's fullscreen rule changed"
 
 [[ $fails -eq 0 ]] && echo "wallpaper-autopause: all passed" || { echo "wallpaper-autopause: $fails failed"; exit 1; }
