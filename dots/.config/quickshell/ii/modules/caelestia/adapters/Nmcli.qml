@@ -1724,7 +1724,8 @@ Singleton {
         command: ["nmcli", "monitor"]
         environment: ({
                 LANG: "C.UTF-8",
-                LC_ALL: "C.UTF-8"
+                LC_ALL: "C.UTF-8",
+                LANGUAGE: "C.UTF-8"
             })
         stdout: SplitParser {
             // caelestia4: one connection change prints several monitor lines within a second, and each refresh
@@ -1784,7 +1785,8 @@ Singleton {
 
         environment: ({
                 LANG: "C.UTF-8",
-                LC_ALL: "C.UTF-8"
+                LC_ALL: "C.UTF-8",
+                LANGUAGE: "C.UTF-8"
             })
 
         stdout: StdioCollector {
