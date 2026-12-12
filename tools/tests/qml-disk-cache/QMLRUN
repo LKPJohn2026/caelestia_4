@@ -1,0 +1,3 @@
+Needs this fork's Quickshell (qs) with qml-disk-cache.patch; runs offscreen with env -i and a made-up home, cache and
+runtime dir, no desktop and no D-Bus. tools/ci-qml.sh runs it (run.sh, passing on its SMOKE OK line):
+tools/tests/qml-disk-cache/run.sh (QS=<qs binary> QML_IMPORT_PATH=<its lib/qt6/qml> for a build not installed)

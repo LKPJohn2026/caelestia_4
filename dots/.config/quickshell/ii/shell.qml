@@ -5,6 +5,10 @@
 // caelestia4: no widget style from qtengine (Darkly): the shell draws no widgets, and Darkly watches the colour scheme
 // file by its absolute path, which KConfig doesn't support ("Watching absolute paths is not supported")
 //@ pragma Env QT_STYLE_OVERRIDE=Fusion
+// caelestia4: QML disk cache for the shell's own files (packaging/caelestia4-quickshell/qml-disk-cache.patch): loaded
+// from a file mirror in the runtime dir, which Qt's disk cache takes, so a start no longer compiles every file again;
+// Qt checks each cached file against its source's content. Pragmas must stay above the first import line.
+//@ pragma DiskCache
 
 // Remove two slashes below and adjust the value to change the UI scale
 ////@ pragma Env QT_SCALE_FACTOR=1
