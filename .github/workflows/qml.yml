@@ -178,7 +178,10 @@ jobs:
           key: native-${{ steps.keys.outputs.native }}-${{ steps.keys.outputs.qt }}
       - name: Build Caelestia4 native module (as builder)
         if: steps.native.outputs.cache-hit != 'true'
-        run: runuser -u builder -- env HOME=/home/builder tools/build-caelestia4-native.sh
+        # a restored plugin cache leaves ~builder/.local/lib/qt6/qml owned by root; builder must create Caelestia4 in it
+        run: |
+          chown -R builder: /home/builder/.local
+          runuser -u builder -- env HOME=/home/builder tools/build-caelestia4-native.sh
       - name: Save Caelestia4 native module
         if: steps.native.outputs.cache-hit != 'true' && github.event_name != 'pull_request'
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
