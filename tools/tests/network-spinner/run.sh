@@ -51,7 +51,7 @@ else echo "ok: no warning from Network.qml, NetworkConnection.qml or CircularInd
 
 # Static: the saved-profile connect gets a result callback (null there was the bug)
 nc="$II/modules/caelestia/utils/NetworkConnection.qml"
-if grep -A6 'if (hasSavedProfile)' "$nc" | grep -q 'Nmcli.connectToNetwork(network.ssid, "", network.bssid, null)'; then
+if grep -q 'Nmcli.connectToNetwork(network.ssid, "", network.bssid, null)' <<<"$(grep -A6 'if (hasSavedProfile)' "$nc")"; then
   echo "FAIL: NetworkConnection.qml connects a saved profile with a null callback"; fail=1
 else echo "ok: the saved-profile connect has a callback"; fi
 # Every Nmcli member the popout and NetworkConnection use is in the stub and in the real Nmcli.qml
