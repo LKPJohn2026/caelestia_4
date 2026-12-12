@@ -29,10 +29,8 @@ Item {
 
     // caelestia4 (upstream 1e44367c): a title that changes by only a character or two (a counter, a clock, a
     // progress percentage) swaps without the fade, so it doesn't flicker on every update
+    // caelestia4: it's only false for the one swap, so turning bar.activeWindow.showTitle on or off fades
     property bool animateTitleChange: true
-    // caelestia4: turning bar.activeWindow.showTitle on or off always fades, whatever the last title change was
-    readonly property bool showTitle: Config.bar.activeWindow.showTitle
-    onShowTitleChanged: animateTitleChange = true
     readonly property int maxHeight: {
         const otherModules = bar.children.filter(c => c.entryId && c.item !== this && c.entryId !== "spacer");
         const otherHeight = otherModules.reduce((acc, curr) => acc + (curr.item.nonAnimHeight ?? curr.height), 0);
@@ -147,10 +145,12 @@ Item {
 
         onTextChanged: {
             // caelestia4: with the title hidden there's nothing to fade, so the distance isn't worked out
-            root.animateTitleChange = !root.showTitle || root.levenshteinGreaterThan(root.current.text, elidedText, 2);
+            root.animateTitleChange = !Config.bar.activeWindow.showTitle || root.levenshteinGreaterThan(root.current.text, elidedText, 2);
             const next = root.current === text1 ? text2 : text1;
             next.text = elidedText;
             root.current = next;
+            if (!root.animateTitleChange)
+                Qt.callLater(() => root.animateTitleChange = true); // caelestia4: suppress the fade for this swap only
         }
         onElideWidthChanged: root.current.text = elidedText
     }

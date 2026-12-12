@@ -2,7 +2,8 @@
 # caelestia4: the bar's active-window title swaps without the fade when it changes by two edits or fewer (upstream
 # 1e44367c). Runs ActiveWindow.qml's levenshteinGreaterThan under node (type annotations stripped) against a plain
 # full Levenshtein on fixed and random strings, then checks the wiring: the opacity Behavior follows
-# animateTitleChange, a title change sets it, and turning bar.activeWindow.showTitle on or off sets it back to true.
+# animateTitleChange, a title change sets it, and a later event-loop pass sets it back to true (so turning
+# bar.activeWindow.showTitle on or off fades, whatever order the bindings are notified in).
 # Nothing runs the shell. Usage: tools/tests/bar-title-distance/run.sh        Exit: 0 passed, 1 failed
 set -uo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/../../.." || exit 1
@@ -41,10 +42,11 @@ for (let k = 0; k < 5000; k++) {
 check(mismatches === 0, `matches a full Levenshtein on 5000 random pairs (${mismatches} mismatches)`);
 
 check(/Behavior on opacity \{\s*enabled: root\.animateTitleChange/.test(src), "the title's opacity Behavior follows animateTitleChange");
-check(/onTextChanged: \{[\s\S]*?root\.animateTitleChange = !root\.showTitle \|\| root\.levenshteinGreaterThan\(root\.current\.text, elidedText, 2\);/.test(src),
+check(/onTextChanged: \{[\s\S]*?root\.animateTitleChange = !Config\.bar\.activeWindow\.showTitle \|\| root\.levenshteinGreaterThan\(root\.current\.text, elidedText, 2\);/.test(src),
       "a title change sets animateTitleChange from the distance");
-check(/readonly property bool showTitle: Config\.bar\.activeWindow\.showTitle\s*\n\s*onShowTitleChanged: animateTitleChange = true/.test(src),
-      "toggling bar.activeWindow.showTitle always fades");
+check(/root\.current = next;\s*\n\s*if \(!root\.animateTitleChange\)\s*\n\s*Qt\.callLater\(\(\) => root\.animateTitleChange = true\);/.test(src),
+      "a swap without the fade sets animateTitleChange back to true on the next pass");
+check(!/onShowTitleChanged/.test(src), "no reliance on the order of showTitle notifications");
 check(!src.includes("??="), "no ??= in ActiveWindow.qml");
 process.exit(fail);
 JS
