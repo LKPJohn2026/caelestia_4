@@ -6,6 +6,7 @@
 #include <qloggingcategory.h>
 #include <qqmlengine.h>
 #include <qsharedpointer.h>
+#include <qtimer.h>
 #include <qvariant.h>
 
 #include "hyprdevices.hpp"
@@ -13,6 +14,8 @@
 namespace {
 
 Q_LOGGING_CATEGORY(lcHypr, "caelestia.services.hypr", QtInfoMsg)
+
+constexpr int kRequestTimeoutMs = 3000; // caelestia4
 
 } // namespace
 
@@ -142,8 +145,14 @@ void HyprExtras::refreshOptions() {
 
         for (const auto& o : std::as_const(options)) {
             const auto obj = o.toObject();
-            const auto key = obj.value(u"value").toString();
-            const auto value = obj.value(u"data").toObject().value(u"current").toVariant();
+            // caelestia4: Hyprland 0.57 lists { name, current, ... }; older ones { value, data: { current } }.
+            // Upstream reads only the old shape, so Hypr.options stayed empty on 0.57.
+            const bool flat = obj.contains(u"name");
+            const auto key = obj.value(flat ? u"name"_s : u"value"_s).toString();
+            const auto value =
+                (flat ? obj.value(u"current") : obj.value(u"data").toObject().value(u"current")).toVariant();
+            if (key.isEmpty())
+                continue;
             if (m_options.value(key) != value) {
                 dirty = true;
                 m_options.insert(key, value);
@@ -231,6 +240,20 @@ HyprExtras::SocketPtr HyprExtras::makeRequest(
     auto* const socket = new QLocalSocket(this);
     const auto buffer = QSharedPointer<QByteArray>::create();
 
+    // caelestia4: the callback runs exactly once, and a request Hyprland never answers fails after kRequestTimeoutMs
+    // instead of waiting (and holding its socket) for as long as the shell runs
+    auto* const timer = new QTimer(socket);
+    timer->setSingleShot(true);
+    const auto done = QSharedPointer<bool>::create(false);
+    const auto finish = [socket, timer, done, callback](bool success, QByteArray response) {
+        if (*done)
+            return;
+        *done = true;
+        timer->stop();
+        socket->deleteLater();
+        callback(success, std::move(response));
+    };
+
     QObject::connect(socket, &QLocalSocket::connected, this, [socket, request] {
         socket->write(request.toUtf8());
         socket->flush();
@@ -244,14 +267,20 @@ HyprExtras::SocketPtr HyprExtras::makeRequest(
     QObject::connect(socket, &QLocalSocket::errorOccurred, this, [=](QLocalSocket::LocalSocketError err) {
         if (err == QLocalSocket::PeerClosedError) {
             buffer->append(socket->readAll());
-            callback(true, std::move(*buffer));
+            finish(true, std::move(*buffer));
         } else {
             qCWarning(lcHypr) << "makeRequest: error making request:" << err << "| request:" << request;
-            callback(false, {});
+            finish(false, {});
         }
-        socket->deleteLater();
     });
 
+    QObject::connect(timer, &QTimer::timeout, this, [socket, finish, request] {
+        qCWarning(lcHypr) << "makeRequest: no reply within" << kRequestTimeoutMs << "ms | request:" << request;
+        finish(false, {});
+        socket->abort();
+    });
+
+    timer->start(kRequestTimeoutMs);
     socket->connectToServer(m_requestSocket);
 
     return socket;
