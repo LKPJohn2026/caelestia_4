@@ -13,11 +13,11 @@ After=graphical-session.target caelestia4-sni-watcher.service
 
 [Service]
 Type=exec
-# Qt Multimedia (FFmpeg) probes its hardware decoders the first time it is used, and VDPAU/VA-API open $DISPLAY. When
-# Xwayland has died (it can on resume, NVIDIA explicit sync), Hyprland still holds :0's socket with a full backlog,
-# so XOpenDisplay never returns and the shell hangs at start (only the dock shows). So Qt is given one that doesn't get
-# there: CUDA, which only NVIDIA's driver has, otherwise VA-API (FFmpeg opens a DRM render node before it tries X).
-ExecStart=/bin/sh -c 'export QT_FFMPEG_DECODING_HW_DEVICE_TYPES=vaapi QT_FFMPEG_ENCODING_HW_DEVICE_TYPES=vaapi; [ -d /sys/module/nvidia ] && export QT_FFMPEG_DECODING_HW_DEVICE_TYPES=cuda QT_FFMPEG_ENCODING_HW_DEVICE_TYPES=cuda; exec /usr/bin/qs -c ii'
+# Started by scripts/caelestia4/shell-start.sh in the shell's config, which chooses Qt Multimedia's hardware decoder
+# (CUDA or VA-API, so a dead Xwayland can't hang the start) and the EGL vendor list, with the reasons. If that file is
+# missing (unit and config from different installs), qs starts as before, without the EGL choice. The path is $1, so
+# the home dir is never parsed as shell code. qs is exec'd either way: it stays the main PID
+ExecStart=/bin/sh -c 'f="$$1"; [ -r "$$f" ] && exec /bin/sh "$$f"; export QT_FFMPEG_DECODING_HW_DEVICE_TYPES=vaapi QT_FFMPEG_ENCODING_HW_DEVICE_TYPES=vaapi; [ -d /sys/module/nvidia ] && export QT_FFMPEG_DECODING_HW_DEVICE_TYPES=cuda QT_FFMPEG_ENCODING_HW_DEVICE_TYPES=cuda; exec /usr/bin/qs -c ii' sh %h/.config/quickshell/ii/scripts/caelestia4/shell-start.sh
 # No transparent huge pages for the shell (systemd 260+; older ones ignore the line). Where the system has them on for
 # everything (Arch's default), the kernel keeps turning the shell's heap, mostly small objects with holes between
 # them, into 2 MB pages that count in full: measured in a VM (tools/vm/vm.sh memtest), 840 MiB at idle and rising by
