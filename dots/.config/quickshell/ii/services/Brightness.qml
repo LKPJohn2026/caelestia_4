@@ -189,7 +189,12 @@ Singleton {
     // Anti-flashbang
     property int workspaceAnimationDelay: 500
     property int contentSwitchDelay: 30
-    property string screenshotDir: `${Directories.tempBase}/brightness/antiflashbang`
+    // caelestia4: title-only changes of the focused window are throttled, not debounced: a self-retitling app
+    // would otherwise restart the capture on every event
+    property int titleChangeDelay: 300
+    // caelestia4: capture at a quarter of the output's logical size (grim -s): the mean lightness moves by ~0.02
+    // points out of 100, and the capture costs ~15 ms instead of ~0.75 s at 4K
+    readonly property real captureScale: 0.25
     function brightnessMultiplierForLightness(x: real): real {
         // I hand picked some values and fitted an exponential curve for this
         // 6.600135 + 216.360356 * e^(-0.0811129189x)
@@ -202,15 +207,27 @@ Singleton {
             id: screenScope
             required property var modelData
             property string screenName: modelData.name
-            property string screenshotPath: `${root.screenshotDir}/screenshot-${screenName}.png`
+            property string activeAddress: ""
+            // caelestia4: set when a newer capture kills the running one, so the killed run's output is dropped
+            property bool discardRun: false
             Connections {
                 enabled: Config.options.light.antiFlashbang.enable && Appearance.m3colors.darkmode
                 target: Hyprland
                 function onRawEvent(event) {
-                    if (["activewindowv2", "windowtitlev2"].includes(event.name)) {
-                        screenshotTimer.interval = root.contentSwitchDelay;
-                        screenshotTimer.restart();
-                    } else if (["workspacev2"].includes(event.name)) {
+                    // caelestia4: windowtitlev2 fires for every window, background ones included. Hyprland already
+                    // re-sends activewindowv2 when the focused window retitles, so a title change is an
+                    // activewindowv2 with the same address
+                    if (event.name === "activewindowv2") {
+                        if (event.data !== screenScope.activeAddress) {
+                            screenScope.activeAddress = event.data;
+                            screenshotTimer.interval = root.contentSwitchDelay;
+                            screenshotTimer.restart();
+                        } else if (!screenshotTimer.running) {
+                            // Only while stopped: setting the interval of a running Timer restarts it
+                            screenshotTimer.interval = root.titleChangeDelay;
+                            screenshotTimer.start();
+                        }
+                    } else if (event.name === "workspacev2") {
                         screenshotTimer.interval = root.workspaceAnimationDelay;
                         screenshotTimer.restart();
                     }
@@ -221,6 +238,8 @@ Singleton {
                 id: screenshotTimer
                 interval: 700 // This is what I have for a Hyprland ws anim
                 onTriggered: {
+                    // caelestia4: the killed run still ends with streamFinished (before the new run starts)
+                    screenScope.discardRun = screenshotProc.running;
                     screenshotProc.running = false;
                     screenshotProc.running = true;
                 }
@@ -228,18 +247,24 @@ Singleton {
 
             Process {
                 id: screenshotProc
-                command: ["bash", "-c",
-                    `mkdir -p '${StringUtils.shellSingleQuoteEscape(root.screenshotDir)}'`
-                    + ` && grim -o '${StringUtils.shellSingleQuoteEscape(screenScope.screenName)}' -`
-                    + ` | magick png:- -colorspace Gray -format "%[fx:mean*100]" info:`
+                // caelestia4: small PPM to stdout, nothing written to disk
+                command: ["sh", "-c",
+                    `grim -t ppm -s ${root.captureScale} -o '${StringUtils.shellSingleQuoteEscape(screenScope.screenName)}' -`
+                    + ` | magick ppm:- -colorspace Gray -format "%[fx:mean*100]" info:`
                 ]
                 stdout: StdioCollector {
                     id: lightnessCollector
                     onStreamFinished: {
-                        Quickshell.execDetached(["rm", screenScope.screenshotPath]); // Cleanup
-                        const lightness = lightnessCollector.text
-                        const newMultiplier = root.brightnessMultiplierForLightness(parseFloat(lightness))
-                        Brightness.getMonitorForScreen(screenScope.modelData).setBrightnessMultiplier(newMultiplier)
+                        if (screenScope.discardRun) {
+                            screenScope.discardRun = false;
+                            return;
+                        }
+                        const lightness = parseFloat(lightnessCollector.text);
+                        if (!isFinite(lightness))
+                            return; // caelestia4: grim or magick failed: keep the current multiplier
+                        const newMultiplier = root.brightnessMultiplierForLightness(Math.max(0, Math.min(100, lightness)));
+                        // caelestia4: ?. for a screen removed between the capture and its result
+                        Brightness.getMonitorForScreen(screenScope.modelData)?.setBrightnessMultiplier(newMultiplier);
                     }
                 }
             }
