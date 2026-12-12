@@ -22,6 +22,9 @@ ShaderEffect {
     signal finished
 
     visible: progress < 1
+    // caelestia4: Qt Quick's default vertex shader has only GLSL ES 100 and the transitions only 300 es, and Qt renders
+    // with OpenGL ES on NVIDIA: the plugin's own vertex shader (300 es) gives both stages a version in common
+    vertexShader: Shaders.passthrough
     fragmentShader: shader.url
 
     // the shader and its time for the next transition, at its first frame (progress 0) until start()
