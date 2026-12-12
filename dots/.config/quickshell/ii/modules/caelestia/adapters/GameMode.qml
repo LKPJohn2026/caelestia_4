@@ -13,6 +13,10 @@ Singleton {
 
     property alias enabled: props.enabled
 
+    function isOff(value: var): bool {
+        return value === 0 || value === false;
+    }
+
     function setDynamicConfs(): void {
         Hypr.extras.applyOptions({
             "animations:enabled": 0,
@@ -41,7 +45,9 @@ Singleton {
     PersistentProperties {
         id: props
 
-        property bool enabled: Hypr.options["animations:enabled"] === 0 // qmllint disable missing-property
+        // caelestia4: Hyprland 0.57's descriptions give a bool option as a JSON bool (false), older ones as 0, so
+        // both count as off; anything else (1, true, not read yet) is on
+        property bool enabled: root.isOff(Hypr.options["animations:enabled"]) // qmllint disable missing-property
 
         reloadableId: "gameMode"
     }
