@@ -1,0 +1,2 @@
+Needs Quickshell (qs); runs offscreen with env -i and a made-up home and runtime dir, no desktop and no D-Bus.
+tools/ci-qml.sh runs it (run.sh, passing on its SMOKE OK line): tools/tests/sticker-animated/run.sh
