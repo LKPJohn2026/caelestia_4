@@ -2,7 +2,6 @@ pragma ComponentBehavior: Bound
 
 import QtQuick
 import QtQuick.Controls
-import QtQuick.Effects
 import Quickshell
 import Quickshell.Hyprland
 import Quickshell.Wayland
@@ -156,18 +155,17 @@ StyledWindow {
     Item {
         anchors.fill: parent
         opacity: root.surfaceColour.a
-        layer.enabled: true
-        layer.effect: MultiEffect {
-            shadowEnabled: true
-            blurMax: 15
-            shadowColor: Qt.alpha(Colours.palette.m3shadow, Math.max(0, root.shadowOpacity))
-        }
+        // caelestia4: the blob shader draws the shadow (BlobGroup.shadowColor); a layer only flattens the overlapping
+        // blob nodes before the group opacity when the surface is translucent (no layer at all when it is opaque)
+        layer.enabled: root.surfaceColour.a < 1
 
         BlobGroup {
             id: blobGroup
 
             color: root.surfaceColour
             smoothing: root.contentItem.Config.border.smoothing
+            shadowColor: Qt.alpha(Colours.palette.m3shadow, Math.max(0, Math.min(1, root.shadowOpacity)))
+            shadowSize: 16 // the reach of the old MultiEffect { blurMax: 15 }
         }
 
         BlobInvertedRect {
