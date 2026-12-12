@@ -321,7 +321,9 @@ void VisualSource::loadBucket(const QSize& bucket) {
         if (m_fillMode == FillMode::PreserveAspectCrop && cover.size.isValid())
             m_textureSize = cover.size;
         setSourceSize(cover.transposed ? bucket.transposed() : bucket);
-        setImagePath(QUrl::fromLocalFile(path));
+        // caelestia4: the source's own URL, query and all: a file changed in place (~/.face) is asked for with a new
+        // query to load again, which the bare path would lose (the pixmap cache would hand back the old picture)
+        setImagePath(rawUrl());
     } else {
         setSourceSize(bucket);
         setImagePath(cached);
