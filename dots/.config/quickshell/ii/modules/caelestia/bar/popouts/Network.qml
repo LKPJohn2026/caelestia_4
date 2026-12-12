@@ -19,6 +19,34 @@ ColumnLayout {
     property string view: "wireless" // "wireless", "ethernet", or "both" (caelestia4: both sections when on Ethernet)
     property var passwordNetwork: null
     property bool showPasswordDialog: false
+    // caelestia4: the last resort for the spinner, a little above NM's own activation timeout (a test shortens it)
+    property int connectTimeout: 30000
+
+    function connectTo(network): void {
+        const ssid = network.ssid;
+        root.connectingToSsid = ssid;
+        connectTimer.restart();
+        NetworkConnection.handleConnect(network, null, network => {
+            if (!root) // caelestia4: the popout may be gone by the time nmcli answers
+                return;
+            // Password is required - show password dialog
+            if (root.connectingToSsid === ssid)
+                root.connectingToSsid = "";
+            root.passwordNetwork = network;
+            root.showPasswordDialog = true;
+            root.popouts.currentName = "wirelesspassword";
+        }, result => {
+            // caelestia4: a failure ends the spinner too; only a success did, so a saved profile NM failed with
+            // no-secrets spun (and redrew the bar's window every frame) for as long as the popout stayed open
+            if (root && result && !result.success && root.connectingToSsid === ssid)
+                root.connectingToSsid = "";
+        });
+    }
+
+    onConnectingToSsidChanged: {
+        if (!connectingToSsid)
+            connectTimer.stop();
+    }
 
     spacing: Tokens.spacing.small
     width: Tokens.sizes.bar.networkWidth
@@ -65,7 +93,8 @@ ColumnLayout {
             id: networkItem
 
             required property var modelData // caelestia4: end-4 WifiAccessPoint (same properties)
-            readonly property bool isConnecting: root.connectingToSsid === modelData.ssid
+            // caelestia4: or NM itself is connecting to it, which ends by itself (our own flag can end early, on nmcli's timeout)
+            readonly property bool isConnecting: root.connectingToSsid === modelData.ssid || Nmcli.connectingSsid() === modelData.ssid
             readonly property bool loading: networkItem.isConnecting
 
             visible: root.view !== "ethernet"
@@ -123,6 +152,7 @@ ColumnLayout {
                 CircularIndicator {
                     anchors.fill: parent
                     running: networkItem.loading
+                    watchName: "the bar's network popout spinner"
                 }
 
                 StateLayer {
@@ -133,16 +163,8 @@ ColumnLayout {
                         if (networkItem.modelData.active) {
                             Nmcli.disconnectFromNetwork();
                         } else {
-                            root.connectingToSsid = networkItem.modelData.ssid;
-                            NetworkConnection.handleConnect(networkItem.modelData, null, network => {
-                                // Password is required - show password dialog
-                                root.passwordNetwork = network;
-                                root.showPasswordDialog = true;
-                                root.popouts.currentName = "wirelesspassword";
-                            });
-
-                            // Clear connecting state if connection succeeds immediately (saved profile)
-                            // This is handled by the onActiveChanged connection below
+                            // Success clears the spinner in onActiveChanged below, a failure in connectTo
+                            root.connectTo(networkItem.modelData);
                         }
                     }
                 }
@@ -356,12 +378,25 @@ ColumnLayout {
             }
         }
 
+        // caelestia4: NM gave up (the pending check's timeout or a failed nmcli), whoever asked for it
+        function onConnectionFailed(ssid: string): void {
+            if (root.connectingToSsid === ssid)
+                root.connectingToSsid = "";
+        }
+
         function onScanningChanged(): void {
             if (!Nmcli.scanning)
                 scanIcon.rotation = 0;
         }
 
         target: Nmcli
+    }
+
+    Timer {
+        id: connectTimer
+
+        interval: root.connectTimeout
+        onTriggered: root.connectingToSsid = ""
     }
 
     Connections {

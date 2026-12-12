@@ -63,7 +63,12 @@ ItemList {
         onClicked: {
             if (!modelData.active) {
                 const handedToSetup = NetworkConnection.needsSetup(modelData); // caelestia4: nothing to wait for on this row then
-                NetworkConnection.handleConnect(modelData);
+                // caelestia4: a failure (no-secrets on a saved profile, a wrong or missing password) frees the row again;
+                // only a success or another pick did, so it stayed greyed out
+                NetworkConnection.handleConnect(modelData, null, null, result => {
+                    if (network && result && !result.success)
+                        network.currentSelected = false;
+                });
                 currentSelected = !handedToSetup;
                 root.networkSelected(modelData);
             } else {

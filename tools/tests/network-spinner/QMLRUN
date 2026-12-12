@@ -1,0 +1,3 @@
+Needs this fork's Quickshell (qs), dbus-run-session and the Caelestia plugin; runs offscreen with a made-up home, a stub
+Nmcli (no nmcli runs), no desktop. tools/ci-qml.sh runs it (run.sh, passing on its SMOKE OK line):
+tools/tests/network-spinner/run.sh

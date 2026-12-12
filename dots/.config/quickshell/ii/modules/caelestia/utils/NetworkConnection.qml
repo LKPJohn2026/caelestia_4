@@ -38,8 +38,9 @@ QtObject {
      * @param network The network object to connect to (must have ssid property)
      * @param session Optional Session object (for controlcenter - must have network property with showPasswordDialog and pendingNetwork)
      * @param onPasswordNeeded Optional callback function(network) called when password is needed (for bar popouts)
+     * @param onResult Optional callback function(result) with the outcome; may come more than once (a timeout, then nmcli's own)
      */
-    function handleConnect(network, session, onPasswordNeeded): void {
+    function handleConnect(network, session, onPasswordNeeded, onResult): void {
         if (!network) {
             return;
         }
@@ -51,7 +52,7 @@ QtObject {
                 if (root.needsSetup(network))
                     root.openEnterpriseSetup(network.ssid);
                 else
-                    root.handleConnect(network, session, onPasswordNeeded);
+                    root.handleConnect(network, session, onPasswordNeeded, onResult);
             });
             return;
         }
@@ -59,10 +60,10 @@ QtObject {
         if (Nmcli.active && Nmcli.active.ssid !== network.ssid) {
             Nmcli.disconnectFromNetwork();
             Qt.callLater(() => {
-                root.connectToNetwork(network, session, onPasswordNeeded);
+                root.connectToNetwork(network, session, onPasswordNeeded, onResult);
             });
         } else {
-            root.connectToNetwork(network, session, onPasswordNeeded);
+            root.connectToNetwork(network, session, onPasswordNeeded, onResult);
         }
     }
 
@@ -74,17 +75,44 @@ QtObject {
      * @param network The network object to connect to (must have ssid, isSecure, bssid properties)
      * @param session Optional Session object (for controlcenter - must have network property with showPasswordDialog and pendingNetwork)
      * @param onPasswordNeeded Optional callback function(network) called when password is needed (for bar popouts)
+     * @param onResult Optional callback function(result) with the outcome, as in handleConnect
      */
-    function connectToNetwork(network, session, onPasswordNeeded): void {
+    function connectToNetwork(network, session, onPasswordNeeded, onResult): void {
         if (!network) {
             return;
         }
+
+        // caelestia4: nmcli can report the same need for a password twice (the pending check and the process's own end)
+        let asked = false;
+        const askPassword = () => {
+            if (asked)
+                return;
+            asked = true;
+            // Handle password dialog - use session if available, otherwise use callback
+            if (session && session.network) {
+                session.network.showPasswordDialog = true;
+                session.network.pendingNetwork = network;
+            } else if (onPasswordNeeded) {
+                onPasswordNeeded(network);
+            }
+        };
 
         if (network.isSecure) {
             const hasSavedProfile = Nmcli.hasSavedProfile(network.ssid);
 
             if (hasSavedProfile) {
-                Nmcli.connectToNetwork(network.ssid, "", network.bssid, null);
+                // caelestia4: with a result callback, not null. A saved profile whose secret NM can't get (need-auth, then
+                // failed (no-secrets): the shell is no secret agent) asks for the password, and the caller hears of a
+                // failure, instead of nothing at all (the bar's spinner went on for hours)
+                Nmcli.connectToNetwork(network.ssid, "", network.bssid, result => {
+                    // caelestia4: only a WPA-PSK profile can be re-made from a password; WirelessPassword would delete
+                    // an EAP/SAE one (or one whose type isn't loaded yet), so those only hear of the failure
+                    if (result && !result.success && result.needsPassword
+                            && Nmcli.savedSecurityFor(network.ssid) === Nmcli.keyMgmtWpaPsk)
+                        askPassword();
+                    if (onResult)
+                        onResult(result);
+                });
             } else {
                 // Use password check with callback
                 Nmcli.connectToNetworkWithPasswordCheck(network.ssid, network.isSecure, result => {
@@ -97,18 +125,14 @@ QtObject {
                             Nmcli.pendingConnection = null;
                         }
 
-                        // Handle password dialog - use session if available, otherwise use callback
-                        if (session && session.network) {
-                            session.network.showPasswordDialog = true;
-                            session.network.pendingNetwork = network;
-                        } else if (onPasswordNeeded) {
-                            onPasswordNeeded(network);
-                        }
+                        askPassword();
                     }
+                    if (onResult)
+                        onResult(result);
                 }, network.bssid);
             }
         } else {
-            Nmcli.connectToNetwork(network.ssid, "", network.bssid, null);
+            Nmcli.connectToNetwork(network.ssid, "", network.bssid, onResult || null);
         }
     }
 

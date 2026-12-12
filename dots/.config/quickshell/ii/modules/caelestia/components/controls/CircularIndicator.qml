@@ -4,6 +4,7 @@ import Caelestia.Components
 import Caelestia.Config
 import qs.modules.caelestia.components
 import qs.modules.caelestia.adapters
+import qs.services as E4S // caelestia4: RedrawWatch
 
 BusyIndicator {
     id: root
@@ -29,6 +30,22 @@ BusyIndicator {
 
     property real internalStrokeWidth: strokeWidth
     property int animState
+    // caelestia4: the endless spin only while it can be seen. One left running in a hidden item or window (a popout
+    // kept loaded, a stuck "connecting") otherwise redraws its window every frame; it carries on when shown again
+    readonly property bool spinning: animState !== CircularIndicator.Stopped && visible && (Window.window?.visible ?? false)
+    // caelestia4: what RedrawWatch lists while this spins
+    property string watchName: "a loading indicator"
+    property bool reported
+
+    function report(on: bool): void {
+        if (on === root.reported)
+            return;
+        root.reported = on;
+        E4S.RedrawWatch.animating(root.watchName, on);
+    }
+
+    onSpinningChanged: root.report(spinning)
+    Component.onDestruction: root.report(false)
 
     padding: 0
     implicitWidth: implicitSize
@@ -86,7 +103,7 @@ BusyIndicator {
     }
 
     NumberAnimation {
-        running: root.animState !== CircularIndicator.Stopped
+        running: root.spinning
         loops: Animation.Infinite
         target: manager
         property: "progress"
