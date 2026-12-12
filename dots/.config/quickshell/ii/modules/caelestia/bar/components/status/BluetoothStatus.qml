@@ -50,29 +50,31 @@ Item {
                 id: device
 
                 required property BluetoothDevice modelData
+                // caelestia4: pulses only while connecting or disconnecting, for at most 30 s per state (CappedPulse)
+                readonly property int btState: modelData?.state ?? BluetoothDeviceState.Disconnected
+
+                onBtStateChanged: pulse.reset()
 
                 animate: true
                 text: Icons.getBluetoothIcon(modelData?.icon)
                 color: root.colour
                 fill: 1
 
-                SequentialAnimation on opacity {
-                    running: device.modelData?.state !== BluetoothDeviceState.Connected
-                    alwaysRunToEnd: true
-                    loops: Animation.Infinite
+                CappedPulse {
+                    id: pulse
 
-                    Anim {
-                        from: 1
-                        to: 0
-                        duration: Tokens.anim.durations.large
-                        easing: Tokens.anim.standardAccel
-                    }
-                    Anim {
-                        from: 0
-                        to: 1
-                        duration: Tokens.anim.durations.large
-                        easing: Tokens.anim.standardDecel
-                    }
+                    target: device
+                    name: "the bar's Bluetooth pulse"
+                    active: device.btState === BluetoothDeviceState.Connecting || device.btState === BluetoothDeviceState.Disconnecting
+                    alwaysRunToEnd: true
+                    fadeOut.from: 1
+                    fadeOut.to: 0
+                    fadeOut.duration: Tokens.anim.durations.large
+                    fadeOut.easing: Tokens.anim.standardAccel
+                    fadeIn.from: 0
+                    fadeIn.to: 1
+                    fadeIn.duration: Tokens.anim.durations.large
+                    fadeIn.easing: Tokens.anim.standardDecel
                 }
             }
         }

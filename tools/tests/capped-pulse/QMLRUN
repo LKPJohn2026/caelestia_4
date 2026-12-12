@@ -1,0 +1,2 @@
+Needs this fork's Quickshell (qs); runs offscreen with a made-up home, no desktop and no D-Bus. tools/ci-qml.sh runs it
+(run.sh, passing on its SMOKE OK line): tools/tests/capped-pulse/run.sh

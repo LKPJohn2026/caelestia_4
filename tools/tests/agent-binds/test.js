@@ -292,7 +292,8 @@ for (const f of ["modules/caelestia/bar/components/StatusIcons.qml", "modules/ca
     assert.ok(/visible: root\.agentInd\.busy\b/.test(icon("smart_toy")[0]));
     const hands = icon("pan_tool")[0];
     assert.ok(/visible: root\.agentInd\.hands\n/.test(hands) && /m3error/.test(hands));
-    assert.ok(/running: root\.agentInd\.handsActive/.test(hands) && /loops: Animation\.Infinite/.test(hands));
+    // caelestia4: pulsing through CappedPulse (time-limited; tools/tests/capped-pulse)
+    assert.ok(/CappedPulse \{[^}]*target: handsIcon[^}]*active: root\.agentInd\.handsActive/.test(hands));
     assert.ok(/visible: root\.agentInd\.dictation !== ""/.test(icon("mic").find(b => /agentInd/.test(b))));
     ok("the bar: the group shows the agent, its computer-use tools and dictation, and reads them only when in use");
 

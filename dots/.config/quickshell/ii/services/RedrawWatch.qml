@@ -13,7 +13,8 @@ import Quickshell.Wayland
  * second for 30 s while there's been no input for 30 s is logged once, then again only after it has calmed down:
  *   journalctl --user -u caelestia4-shell -g RedrawWatch
  * Costs one call per frame drawn anyway. Logs window names and screen numbers only (a window per screen is counted
- * per screen).
+ * per screen). Animations can't be listed from here, so the long-running ones (loading indicators, CappedPulse) report
+ * themselves through animating(); the warning names those running at the time, the likely culprits.
  */
 Singleton {
     id: root
@@ -25,9 +26,24 @@ Singleton {
     property var frames: ({})
     property var busyPeriods: ({})
     property var warned: ({})
+    property var animations: ({})
 
     function frame(name: string): void {
         root.frames[name] = (root.frames[name] ?? 0) + 1;
+    }
+
+    // a looping animation started (on) or stopped; counted per name, as several can share one
+    function animating(name: string, on: bool): void {
+        const count = (root.animations[name] ?? 0) + (on ? 1 : -1);
+        if (count > 0)
+            root.animations[name] = count;
+        else
+            delete root.animations[name];
+    }
+
+    function runningNow(): string {
+        const names = Object.keys(root.animations).map(n => root.animations[n] > 1 ? `${n} (x${root.animations[n]})` : n);
+        return names.length > 0 ? `; running now: ${names.join(", ")}` : "";
     }
 
     IdleMonitor {
@@ -55,7 +71,7 @@ Singleton {
                         root.warned[name] = true;
                         const seconds = periods * root.periodMs / 1000;
                         console.warn(`[RedrawWatch] the ${name} window is redrawing ${Math.round(fps)} times a second`
-                            + ` while idle, for ${seconds} s`);
+                            + ` while idle, for ${seconds} s${root.runningNow()}`);
                     }
                 } else {
                     if (root.warned[name] && fps <= root.maxFps)

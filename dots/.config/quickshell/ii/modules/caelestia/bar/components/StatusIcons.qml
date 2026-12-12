@@ -155,7 +155,8 @@ StyledRect {
                                     fill: 1
                                 }
 
-                                // caelestia4: the agent has computer-use tools, pulsing while one runs. Not optional
+                                // caelestia4: the agent has computer-use tools, pulsing while one runs (for at most 30 s,
+                                // then dimmed until it ends: CappedPulse). Not optional
                                 MaterialIcon {
                                     id: handsIcon
 
@@ -165,19 +166,11 @@ StyledRect {
                                     fontStyle: Tokens.font.icon.medium
                                     fill: 1
 
-                                    SequentialAnimation on opacity {
-                                        running: root.agentInd.handsActive
-                                        loops: Animation.Infinite
-                                        onRunningChanged: if (!running) handsIcon.opacity = 1
-
-                                        NumberAnimation {
-                                            to: 0.35
-                                            duration: 500
-                                        }
-                                        NumberAnimation {
-                                            to: 1
-                                            duration: 500
-                                        }
+                                    CappedPulse {
+                                        target: handsIcon
+                                        name: "the bar's agent hands pulse"
+                                        active: root.agentInd.handsActive
+                                        fadeOut.to: 0.35
                                     }
                                 }
                             }
