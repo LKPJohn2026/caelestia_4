@@ -60,7 +60,7 @@ Scope {
         onPressed: {
             const screenState = ShellState.forActive();
             if (screenState?.dashboard)
-                screenState.dashboardTab = Math.min(screenState.dashboardTab + 1, screenState.dashboardTabCount - 1);
+                screenState.dashboardTab = Math.max(0, Math.min(screenState.dashboardTab + 1, screenState.dashboardTabCount - 1)); // caelestia4: never -1 with no tabs
         }
     }
 

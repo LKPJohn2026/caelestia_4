@@ -62,8 +62,9 @@ Item {
         return allTabs.filter(tab => tab.enabled);
     }
 
-    readonly property real nonAnimWidth: Math.max(view.implicitWidth, tabs.minimumWidth) + viewWrapper.anchors.margins * 2 // caelestia4: never narrower than the tab bar needs
-    readonly property real nonAnimHeight: tabs.implicitHeight + tabs.anchors.topMargin + view.implicitHeight + viewWrapper.anchors.margins * 2
+    // caelestia4: no size at all when every tab is turned off (upstream fd630ffe)
+    readonly property real nonAnimWidth: dashboardTabs.length > 0 ? Math.max(view.implicitWidth, tabs.minimumWidth) + viewWrapper.anchors.margins * 2 : 0 // caelestia4: never narrower than the tab bar needs
+    readonly property real nonAnimHeight: dashboardTabs.length > 0 ? tabs.implicitHeight + tabs.anchors.topMargin + view.implicitHeight + viewWrapper.anchors.margins * 2 : 0
 
     implicitWidth: nonAnimWidth
     implicitHeight: nonAnimHeight
@@ -103,7 +104,7 @@ Item {
         Flickable {
             id: view
 
-            readonly property int currentIndex: root.screenState.dashboardTab
+            readonly property int currentIndex: Math.min(root.screenState.dashboardTab, repeater.count - 1) // caelestia4: clamped when tabs are turned off (upstream fd630ffe)
             readonly property Item currentItem: {
                 repeater.count; // Trigger update on count change
                 return repeater.itemAt(currentIndex);
@@ -152,6 +153,13 @@ Item {
 
                     model: ScriptModel {
                         values: root.dashboardTabs
+                    }
+
+                    // caelestia4: turning tabs off in Nexus (Todo, Timer, ...) moves a selected tab past the end back to
+                    // the last one, so the view, the tab bar and dashNext / dashPrev agree again (upstream fd630ffe)
+                    onCountChanged: {
+                        if (root.screenState.dashboardTab >= count)
+                            root.screenState.dashboardTab = Math.max(0, count - 1);
                     }
 
                     // caelestia4: each pane is at least as wide as the tab bar, its content centred. The view is never
