@@ -12,7 +12,6 @@
     "c:general.idle.*": "Caelestia's idle monitors are not ported, so nothing reads general.idle. Idle runs through hypridle with e4:caelestia.idle.* (lockMinutes, screenOffMinutes, suspendMinutes, lockBeforeSleep; RegPower.qml, scripts/caelestia4/hypridle-timeouts.sh)",
     "c:lock.*": "Read only by Caelestia's own lock screen, which caelestia4 does not port: panelFamilies/CaelestiaFamily.qml:48 loads end-4's modules/ii/lock (configured by e4:lock.*)",
     "c:paths.lockNoNotifsPic": "Read only by Caelestia's lock screen (plugin Config/userpaths.hpp:23, no QML reader), which caelestia4 does not load: CaelestiaFamily.qml:48 uses end-4's modules/ii/lock",
-    "c:utilities.gameMode.options": "Read only by upstream's daemons/GameMode.qml (b9a15ba9, plugin acd4024b), not ported: our adapters/GameMode.qml applies a fixed list",
     "e4:appearance.fakeScreenRounding": "No reader anywhere under dots/.config/quickshell/ii or dots/.config/hypr (end-4's screen-corner panel is gone). Caelestia's border (c:border.rounding) draws the screen corners",
     "e4:appearance.fonts.iconNerd": "Only Appearance.qml:249 maps it to Appearance.font.family.iconNerd, and nothing in caelestia4 reads Appearance.font.family.iconNerd (the end-4 bar that used it is gone)",
     "e4:appearance.fonts.monospace": "Mirrors c:appearance.font.mono.family; FontsPage.qml:59 (MirrorWatch) already copies the Caelestia value into it. Synced from c:appearance.font.mono.family (ServiceLoader)",

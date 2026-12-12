@@ -12705,3 +12705,12 @@ msgstr "voxtype"
 
 msgid "ydotool"
 msgstr "ydotool"
+
+msgid "Game mode settings"
+msgstr "Thiết lập chế độ game"
+
+msgid "Hyprland options the game mode toggle sets, e.g. decoration:blur:enabled 0. Turning game mode off reloads the Hyprland config"
+msgstr "Các tùy chọn Hyprland mà nút chế độ game đặt, ví dụ decoration:blur:enabled 0. Tắt chế độ game sẽ tải lại cấu hình Hyprland"
+
+msgid "Option"
+msgstr "Tùy chọn"
