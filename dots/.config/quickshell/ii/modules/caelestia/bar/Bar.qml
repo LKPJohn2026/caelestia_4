@@ -81,10 +81,16 @@ ColumnLayout {
             if (!mon || angleDelta.y === 0)
                 return;
 
+            // caelestia4: on a special workspace the wheel goes through the special workspaces with windows (up the
+            // previous, down the next, as the numbered ones), in the bar's order; it doesn't close it (a click does).
+            // One alone: nothing to go to
             const specialWs = Hypr.specialWorkspaceFor(mon)?.address;
-            if (specialWs)
-                Hypr.toggleSpecial(specialWs);
-            else if (mon.activeWorkspace && (angleDelta.y < 0 || mon.activeWorkspace.address !== "1"))
+            if (specialWs) {
+                const specials = Hypr.workspaces.values.filter(w => Hypr.isSpecialWorkspace(w) && (w.lastIpcObject?.windows ?? 0) > 0).map(w => w.name).sort();
+                const i = specials.indexOf(specialWs);
+                if (specials.length > 1 && i !== -1)
+                    Hypr.focusWorkspace(specials[(i + (angleDelta.y > 0 ? -1 : 1) + specials.length) % specials.length]);
+            } else if (mon.activeWorkspace && (angleDelta.y < 0 || mon.activeWorkspace.address !== "1"))
                 Hypr.focusWorkspace(`r${angleDelta.y > 0 ? "-" : "+"}1`);
         } else if (y < screen.height / 2 && Config.bar.scrollActions.volume) {
             // Volume scroll on top half
