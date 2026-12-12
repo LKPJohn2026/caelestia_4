@@ -41,7 +41,7 @@ _nv_primary() { # the first device of AQ_DRM_DEVICES (':'-separated) is NVIDIA's
     _first=$(readlink -f "${AQ_DRM_DEVICES%%:*}") || return 1
     _nv_card "${_first##*/}"
 }
-_nv_all() { # every DRM card (connectors such as card1-DP-1 skipped) is NVIDIA's, and there is one
+_nv_all() { # every DRM card (its connector entries skipped) is NVIDIA's, and there is one
     _any=
     for _c in "$_sys"/class/drm/card[0-9]*; do
         case ${_c##*/} in *-*) continue ;; esac

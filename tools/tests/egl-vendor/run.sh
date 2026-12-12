@@ -21,7 +21,7 @@ mksys() { # name card:vendor...
   echo 1.2.3 >"$s/module/nvidia/version"
   local cv
   for cv in "$@"; do
-    mkdir -p "$s/class/drm/${cv%%:*}/device" "$s/class/drm/${cv%%:*}-DP-1"
+    mkdir -p "$s/class/drm/${cv%%:*}/device" "$s/class/drm/${cv%%:*}-conn"
     echo "${cv#*:}" >"$s/class/drm/${cv%%:*}/device/vendor"
   done
 }
