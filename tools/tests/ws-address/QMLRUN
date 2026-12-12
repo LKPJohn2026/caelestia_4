@@ -1,0 +1,2 @@
+Needs this fork's Quickshell (qs), the Caelestia plugin and M3Shapes; runs offscreen against a fake Hyprland socket, no desktop.
+tools/ci-qml.sh runs it (run.sh, passing on its SMOKE OK line): tools/tests/ws-address/run.sh
