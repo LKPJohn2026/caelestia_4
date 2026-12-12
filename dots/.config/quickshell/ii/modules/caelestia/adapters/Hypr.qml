@@ -21,7 +21,6 @@ Singleton {
     readonly property HyprlandWorkspace focusedWorkspace: Hyprland.focusedWorkspace
     readonly property HyprlandMonitor focusedMonitor: Hyprland.focusedMonitor
     // The focused workspace's number, 0 on a named or special one (Hyprland 0.57 gives those no id)
-    readonly property int activeWsId: focusedWorkspace?.id ?? 1
     readonly property int activeWsNumber: Math.max(0, Number(focusedWorkspace?.address) || 0)
     readonly property HyprlandToplevel activeToplevel: {
         const t = Hyprland.activeToplevel;
