@@ -226,7 +226,5 @@ Singleton {
 
     HyprExtras {
         id: extras
-
-        usingLua: Hyprland.usingLua
     }
 }
