@@ -15,14 +15,15 @@ Item {
 
     required property HyprlandMonitor monitor
 
-    // caelestia4: by name. Since Hyprland 0.57 special workspaces have no number (Quickshell gives each id -1), so
-    // keyed on id every row was the same one and a click went to whichever was made last
-    readonly property string activeSpecialName: monitor?.lastIpcObject.specialWorkspace?.name ?? ""
-    readonly property var wsNames: {
+    // By address ("special:magic"): since Hyprland 0.57 special workspaces have no id (Quickshell gives each -1), so
+    // keyed on id every row showed every special's windows (upstream #2261) and a click went to the first (#2235).
+    // caelestia4: sorted, so the rows keep their order
+    readonly property string activeSpecialAddress: Hypr.specialWorkspaceFor(monitor)?.address ?? ""
+    readonly property var wsAddresses: {
         const allMonitors = !Config.bar.workspaces.perMonitor;
-        return Hypr.workspaces.values.filter(w => w.name.startsWith("special:") && (allMonitors || w.monitor === root.monitor)).map(w => w.name).sort();
+        return Hypr.workspaces.values.filter(w => Hypr.isSpecialWorkspace(w) && (allMonitors || w.monitor === root.monitor)).map(w => w.address).sort();
     }
-    readonly property int activeIdx: wsNames.indexOf(activeSpecialName)
+    readonly property int activeIdx: wsAddresses.indexOf(activeSpecialAddress)
     readonly property real maxViewY: Math.max(0, view.contentHeight - height)
 
     readonly property Workspace activeWs: {
@@ -160,14 +161,12 @@ Item {
         onContentHeightChanged: root.ensureVisible()
 
         model: ScriptModel {
-            values: root.wsNames
+            values: root.wsAddresses
         }
 
         delegate: Workspace {
-            activeWsId: 0
-            activeWsName: root.activeSpecialName
-            ws: -1
-            wsName: modelData
+            activeWsAddress: root.activeSpecialAddress
+            ws: modelData
             monitor: root.monitor
             offMonitorColour: Colours.palette.m3outline
             displayType: Config.bar.workspaces.specialDisplayType
@@ -225,8 +224,9 @@ Item {
             if (dragging)
                 return;
 
+            // caelestia4: by the row's own workspace, or its address when that is already gone (upstream does nothing)
             const ws = view.itemAt(event.x, event.y - view.y) as Workspace;
-            Hypr.toggleSpecial(ws ? Hypr.trimWsName(ws.wsName) : "special");
+            Hypr.toggleSpecial(ws ? Hypr.workspaceByAddress(ws.ws)?.name ?? ws.ws : "special");
         }
     }
 }

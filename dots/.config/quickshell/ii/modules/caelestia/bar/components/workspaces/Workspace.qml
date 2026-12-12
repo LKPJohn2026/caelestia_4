@@ -14,15 +14,12 @@ import qs.modules.caelestia.utils
 Item {
     id: root
 
-    required property var modelData // a number, or a special workspace's name
+    required property var modelData
     required property int index
-    required property int activeWsId
-    required property int ws
+    required property string activeWsAddress
+    required property string ws // the workspace's address: "3", or "special:magic" (Hyprland 0.57)
     required property HyprlandMonitor monitor
-    // caelestia4: special workspaces go by name (they have no number since Hyprland 0.57); ws is -1 for them
-    property string wsName
-    property string activeWsName
-    readonly property HyprlandWorkspace wsObj: Hypr.workspaces.values.find(w => wsName ? w.name === wsName : w.id === ws) ?? null
+    readonly property HyprlandWorkspace wsObj: Hypr.workspaceByAddress(ws) // caelestia4: one lookup, shared
 
     required property int displayType
     required property bool showWindows
@@ -31,10 +28,10 @@ Item {
     property string occupiedLabel
     property string label
 
-    readonly property list<HyprlandToplevel> toplevels: wsName ? Hypr.toplevelsForWsName(wsName, GlobalConfig.bar.workspaces.ignoredTags) : Hypr.toplevelsForWs(ws, GlobalConfig.bar.workspaces.ignoredTags)
+    readonly property list<HyprlandToplevel> toplevels: Hypr.toplevelsForWs(ws, GlobalConfig.bar.workspaces.ignoredTags)
     readonly property bool isOccupied: toplevels.length > 0
     readonly property bool hasWindows: isOccupied && showWindows && Config.bar.workspaces.maxWindowIcons > 0
-    readonly property bool focused: wsName ? activeWsName === wsName : activeWsId === ws
+    readonly property bool focused: !!ws && activeWsAddress === ws
     readonly property list<int> focusedShapeList: [MaterialShape.Slanted, MaterialShape.Oval, MaterialShape.Pill, MaterialShape.Triangle, MaterialShape.Arrow, MaterialShape.Diamond, MaterialShape.Pentagon, MaterialShape.Gem, MaterialShape.VerySunny, MaterialShape.Sunny, MaterialShape.Cookie4Sided, MaterialShape.Cookie6Sided, MaterialShape.Cookie7Sided, MaterialShape.Cookie9Sided, MaterialShape.Cookie12Sided, MaterialShape.Clover4Leaf, MaterialShape.SoftBurst, MaterialShape.Ghostish]
 
     property color offMonitorColour: Colours.palette.m3outlineVariant
@@ -132,9 +129,10 @@ Item {
                 if (label)
                     return label;
 
-                // (a special's own name: its workspace is already gone while its row fades out)
+                // caelestia4: a named or special one by its address once its workspace is gone, while its row fades
+                // out (upstream shows the whole address then, "special:magic")
                 const ws = root.wsObj;
-                const wsName = root.wsName ? Hypr.trimWsName(root.wsName)[0] : !ws || ws.name == root.ws ? root.ws : Hypr.trimWsName(ws.name)[0];
+                const wsName = Number.isInteger(Number(root.ws)) ? root.ws : Hypr.trimWsName(ws?.name ?? root.ws)[0];
 
                 const capitalisation = Config.bar.workspaces.capitalisation;
                 if (capitalisation === BarWorkspaceCapitalisation.Upper)

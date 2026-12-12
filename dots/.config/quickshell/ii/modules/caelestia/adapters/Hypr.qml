@@ -118,13 +118,9 @@ Singleton {
         return name.startsWith("special:") ? name.slice("special:".length) : name;
     }
 
-    function toplevelsForWs(ws: int, ignoredTags = []): list<HyprlandToplevel> {
-        return toplevels.values.filter(t => t.workspace && t.workspace.id === ws && !isToplevelIgnored(t, ignoredTags));
-    }
-
-    // Special workspaces by name: they have no number since Hyprland 0.57 (Quickshell gives each id -1)
-    function toplevelsForWsName(name: string, ignoredTags = []): list<HyprlandToplevel> {
-        return toplevels.values.filter(t => t.workspace && t.workspace.name === name && !isToplevelIgnored(t, ignoredTags));
+    // By address, so each special workspace has its own windows (keyed on id, every special was -1: upstream #2261)
+    function toplevelsForWs(ws: string, ignoredTags = []): list<HyprlandToplevel> {
+        return ws ? toplevels.values.filter(t => t.workspace?.address === ws && !isToplevelIgnored(t, ignoredTags)) : [];
     }
 
     function isToplevelIgnored(toplevel: HyprlandToplevel, ignoredTags = []): bool {
