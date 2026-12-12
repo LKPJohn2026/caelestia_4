@@ -60,11 +60,9 @@ QtObject {
         if (!notif.popup)
             return false;
         const monitor = Hypr.focusedMonitor;
-        const specialName = monitor?.lastIpcObject.specialWorkspace?.name;
-        if (specialName) {
-            const specialWs = Hypr.workspaces.values.find(ws => ws.name === specialName);
-            return specialWs?.toplevels.values.some(t => t.lastIpcObject.fullscreen > 1) ?? false;
-        }
+        const specialWs = Hypr.focusedSpecialWorkspace;
+        if (specialWs)
+            return specialWs.toplevels.values.some(t => t.lastIpcObject.fullscreen > 1);
         return monitor?.activeWorkspace?.toplevels.values.some(t => t.lastIpcObject.fullscreen > 1) ?? false;
     }
 
