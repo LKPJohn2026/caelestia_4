@@ -153,6 +153,15 @@ Item {
                 idx = index;
         }
 
+        // caelestia4: safety net: if the notification is destroyed while this delegate is still removing, end the
+        // removal now rather than animate over a null modelData
+        onModelDataChanged: {
+            if (modelData)
+                return;
+            removeAnim.stop();
+            wrapper.ListView.delayRemove = false;
+        }
+
         implicitWidth: notif.implicitWidth
         implicitHeight: notif.implicitHeight + (idx === 0 ? 0 : Tokens.spacing.medium)
 

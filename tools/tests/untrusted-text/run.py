@@ -187,7 +187,7 @@ check(not any(re.search(r"\burl\b", l) and not l.lstrip().startswith("//") for l
 renders = {
     "modules/caelestia/assistant/aiChat/MessageTextBlock.qml": "Untrusted.markdownSafe(modelData, { localImageDir: LatexRenderer.latexOutputPath, allowTags: allowTags })",
     "modules/caelestia/assistant/anime/BooruResponse.qml": "Untrusted.markdownSafe(root.responseData.message)",
-    "modules/caelestia/notifications/Notification.qml": "Untrusted.notificationMarkdown(root.modelData.body)",
+    "modules/caelestia/notifications/Notification.qml": "Untrusted.notificationMarkdown(root.modelData?.body ?? \"\")",
     "modules/caelestia/sidebar/Notif.qml": "Untrusted.notificationMarkdown(",
 }
 for rel, needle in renders.items():
