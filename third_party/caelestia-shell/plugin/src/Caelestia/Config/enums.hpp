@@ -20,13 +20,13 @@ namespace caelestia::shell::config {
 
 ENUM(BarWorkspaceDisplay, Shapes, Text, Icons)
 ENUM(BarWorkspaceCapitalisation, Preserve, Upper, Lower)
-// caelestia4: Kugou and QQMusic added (synced lyrics); new values go last so saved configs keep their meaning
-ENUM(LyricsBackend, Auto, Local, LRCLIB, NetEase, Kugou, QQMusic)
+ENUM(LyricsBackend, Auto, Local, LRCLIB, NetEase)
 ENUM(GpuType, Auto, Nvidia, Generic, None)
 ENUM(NotifsFullscreen, On, Off)
 ENUM(TemperatureUnit, Auto, Celsius, Fahrenheit, Kelvin)
 ENUM(DataUnit, Binary, Decimal)
 ENUM(ClockFormat, Auto, TwelveHour, TwentyFourHour)
+ENUM(FaceAuthProvider, Howdy, Visage)
 ENUM(WallpaperTransition,
     // clang-format off
     ChromaticBloom,

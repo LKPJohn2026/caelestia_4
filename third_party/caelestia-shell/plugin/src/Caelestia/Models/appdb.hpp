@@ -2,7 +2,6 @@
 
 #include <qhash.h>
 #include <qobject.h>
-#include <qpointer.h>
 #include <qqmlintegration.h>
 #include <qqmllist.h>
 #include <qregularexpression.h>
@@ -16,8 +15,7 @@ class AppEntry : public QObject {
     QML_UNCREATABLE("AppEntry instances can only be retrieved from an AppDb")
 
     // The actual DesktopEntry, but we don't have access to the type so it's a QObject
-    // caelestia4: NOTIFY, the AppDb points it at the entry a rescan made for the same id (setEntry)
-    Q_PROPERTY(QObject* entry READ entry NOTIFY entryChanged)
+    Q_PROPERTY(QObject* entry READ entry CONSTANT)
 
     Q_PROPERTY(quint32 frequency READ frequency NOTIFY frequencyChanged)
     Q_PROPERTY(QString id READ id CONSTANT)
@@ -33,7 +31,6 @@ public:
     explicit AppEntry(QObject* entry, quint32 frequency, QObject* parent = nullptr);
 
     [[nodiscard]] QObject* entry() const;
-    void setEntry(QObject* entry); // caelestia4
 
     [[nodiscard]] quint32 frequency() const;
     void setFrequency(quint32 frequency);
@@ -49,7 +46,6 @@ public:
     [[nodiscard]] QString keywords() const;
 
 signals:
-    void entryChanged(); // caelestia4
     void frequencyChanged();
     void nameChanged();
     void commentChanged();
@@ -60,10 +56,8 @@ signals:
     void keywordsChanged();
 
 private:
-    QPointer<QObject> m_entry; // caelestia4: guarded, the entry can be deleted before the AppDb drops this
+    QObject* m_entry;
     quint32 m_frequency;
-
-    void connectEntry(); // caelestia4
 };
 
 class AppDb : public QObject {

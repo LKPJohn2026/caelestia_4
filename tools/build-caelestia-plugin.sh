@@ -13,9 +13,9 @@ PREFIX="${PREFIX:-$HOME/.local}"
 source_id() { git -C "$REPO_ROOT" rev-parse HEAD:third_party/caelestia-shell/plugin HEAD:tools/i18n 2>/dev/null | tr '\n' ' ' | sed 's/ $//'; }
 [[ "${1:-}" == --source-id ]] && { source_id; exit 0; }
 
-# Vendored: caelestia-dots/shell main 4b1dae84 (v2.5.0+50, 2026-10-25); before that 2e1c51fa (v2.5.0+48), 29fcf69a (v2.5.0+39), 21a75375 (v2.5.0+20); originally v2.5.0 -> d999d487
+# Vendored: caelestia-dots/shell main acd4024b (v2.5.0+92, 2026-12-12; plugin/ only); before that 4b1dae84 (v2.5.0+50), 2e1c51fa (v2.5.0+48), 29fcf69a (v2.5.0+39), 21a75375 (v2.5.0+20); originally v2.5.0 -> d999d487
 VERSION="2.5.0"
-GIT_REVISION="4b1dae84b"
+GIT_REVISION="acd4024b2"
 
 # caelestia4: our translations (tools/i18n/caelestia-<lang>.po) go into the plugin's catalogs (trs/<lang>.po)
 TRS="$SRC/plugin/src/Caelestia/I18n/trs"

@@ -22,8 +22,6 @@ struct BlobRectData {
     // Bitmask of indices in this rect's m_cachedRects that mutually exclude (or are excluded by) this rect.
     // Used by the shader to skip smin between excluded pairs.
     quint32 excludeMask = 0;
-    // caelestia4: 1 = listed only for the SDF drop shadow (owner and distance), not for this node's fill
-    float shadowOnly = 0;
 };
 
 class BlobMaterial : public QSGMaterial {
@@ -45,10 +43,6 @@ public:
     float m_invertedOuter[4] = {};
     float m_invertedInner[4] = {};
     BlobRectData m_rects[k_maxRects] = {};
-    // caelestia4: SDF drop shadow (transparent / 0 = none)
-    QColor m_shadowColor{ Qt::transparent };
-    float m_shadowSize = 0;
-    int m_shadowFrame = 0;
 };
 
 class BlobMaterialShader : public QSGMaterialShader {
