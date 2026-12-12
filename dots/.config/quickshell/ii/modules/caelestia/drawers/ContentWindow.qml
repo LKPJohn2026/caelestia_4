@@ -30,6 +30,9 @@ StyledWindow {
     readonly property real sdfBorderOffset: 2 * fsTransitionProg // SDFs joins are not exact, so offset by 2px to ensure nothing shows
     readonly property real borderThickness: contentItem.Config.border.thickness * (1 - fsTransitionProg)
     readonly property real borderRounding: contentItem.Config.border.rounding * (1 - fsTransitionProg)
+    // caelestia4: upstream df1bf2a5's screen rounding, gone with the frame under a fullscreen window. Upstream also
+    // drops it (and the frame's rounding) in game mode when that sets decoration:rounding 0 (bcbb5d51, not ported)
+    readonly property real screenRounding: contentItem.Config.border.screenRounding * (1 - fsTransitionProg)
     readonly property real shadowOpacity: 0.7 * (1 - fsTransitionProg)
     readonly property real borderLayoutThickness: hasFullscreen ? 0 : contentItem.Config.border.thickness
 
@@ -311,6 +314,17 @@ StyledWindow {
             popouts: panels.popouts
 
             fullscreen: root.hasFullscreen
+        }
+    }
+
+    // caelestia4: outside the input mask (regions), so the corners never take a click
+    Loader {
+        anchors.fill: parent
+        asynchronous: true
+        active: root.screenRounding > 0
+
+        sourceComponent: ScreenCorners {
+            radius: root.screenRounding
         }
     }
 

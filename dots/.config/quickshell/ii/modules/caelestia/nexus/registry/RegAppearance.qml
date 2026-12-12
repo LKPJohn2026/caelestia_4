@@ -235,6 +235,19 @@ QtObject {
                 max: 80,
                 step: 1
             },
+            // caelestia4: upstream df1bf2a5 (drawers/ScreenCorners.qml)
+            "c:border.screenRounding": {
+                route: "appearance/look",
+                section: Tr.mark("Screen frame"),
+                title: Tr.mark("Screen corner radius"),
+                desc: Tr.mark("Rounds the outer corners of the screen with black corners; 0 leaves them square"),
+                keywords: [Tr.mark("screen"), Tr.mark("corners"), Tr.mark("radius"), Tr.mark("rounding"), Tr.mark("rounded"), Tr.mark("monitor")],
+                type: "int",
+                unit: "px",
+                min: 0,
+                max: 60,
+                step: 1
+            },
             "c:appearance.deformScale": {
                 route: "appearance/look",
                 section: Tr.mark("Motion"),
