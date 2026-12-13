@@ -86,7 +86,7 @@ ColumnLayout {
             // One alone: nothing to go to
             const specialWs = Hypr.specialWorkspaceFor(mon)?.address;
             if (specialWs) {
-                const specials = Hypr.workspaces.values.filter(w => Hypr.isSpecialWorkspace(w) && (w.lastIpcObject?.windows ?? 0) > 0).map(w => w.name).sort();
+                const specials = Hypr.workspaces.values.filter(w => Hypr.isListedSpecialWorkspace(w) && (w.lastIpcObject?.windows ?? 0) > 0).map(w => w.name).sort();
                 const i = specials.indexOf(specialWs);
                 if (specials.length > 1 && i !== -1)
                     Hypr.focusWorkspace(specials[(i + (angleDelta.y > 0 ? -1 : 1) + specials.length) % specials.length]);

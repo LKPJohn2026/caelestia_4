@@ -21,7 +21,7 @@ Item {
     readonly property string activeSpecialAddress: Hypr.specialWorkspaceFor(monitor)?.address ?? ""
     readonly property var wsAddresses: {
         const allMonitors = !Config.bar.workspaces.perMonitor;
-        return Hypr.workspaces.values.filter(w => Hypr.isSpecialWorkspace(w) && (allMonitors || w.monitor === root.monitor)).map(w => w.address).sort();
+        return Hypr.workspaces.values.filter(w => Hypr.isListedSpecialWorkspace(w) && (allMonitors || w.monitor === root.monitor)).map(w => w.address).sort();
     }
     readonly property int activeIdx: wsAddresses.indexOf(activeSpecialAddress)
     readonly property real maxViewY: Math.max(0, view.contentHeight - height)

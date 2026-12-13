@@ -59,6 +59,12 @@ Singleton {
         return !!ws && (ws.lastIpcObject.type === "special" || ws.name.startsWith("special:"));
     }
 
+    // caelestia4: a special workspace the bar lists and the wheel goes through: not one Super+H hid a workspace's
+    // windows on (special:hidden-<workspace>, hypr/hyprland/hidewindows.lua), which is never shown
+    function isListedSpecialWorkspace(ws: HyprlandWorkspace): bool {
+        return isSpecialWorkspace(ws) && !ws.name.startsWith("special:hidden-");
+    }
+
     // The special workspace shown on that monitor, or null
     function specialWorkspaceFor(mon: HyprlandMonitor): HyprlandWorkspace {
         return workspaceByAddress(mon?.lastIpcObject.specialWorkspace?.address ?? "");
@@ -90,7 +96,7 @@ Singleton {
     }
 
     function cycleSpecialWorkspace(direction: string): void {
-        const openSpecials = workspaces.values.filter(w => isSpecialWorkspace(w) && w.lastIpcObject.windows > 0);
+        const openSpecials = workspaces.values.filter(w => isListedSpecialWorkspace(w) && w.lastIpcObject.windows > 0);
 
         if (openSpecials.length === 0)
             return;
@@ -223,7 +229,7 @@ Singleton {
         }
 
         function listSpecialWorkspaces(): string {
-            return root.workspaces.values.filter(w => root.isSpecialWorkspace(w) && w.lastIpcObject.windows > 0).map(w => w.name).join("\n");
+            return root.workspaces.values.filter(w => root.isListedSpecialWorkspace(w) && w.lastIpcObject.windows > 0).map(w => w.name).join("\n");
         }
 
         target: "hypr"

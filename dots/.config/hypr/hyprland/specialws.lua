@@ -225,7 +225,7 @@ local function specials_in_use()
         if ws and ws.special then
             if ws.name == "special:special" then
                 scratchpad = true
-            else
+            elseif not require("hyprland.hidewindows").is_hidden(ws.name) then -- Super+H's hidden windows stay hidden
                 local id = w.focus_history_id or -1
                 local rank = id >= 0 and id or math.huge
                 if not last_id or rank < last_id then

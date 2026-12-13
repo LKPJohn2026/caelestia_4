@@ -395,6 +395,8 @@ hl.bind("CTRL + SHIFT + Escape", specialws.toggle("sysmon"), { description = "Wo
 hl.bind("CTRL + SUPER + M", specialws.toggle("music"), { description = "Workspace: Music" })
 hl.bind("SUPER + ALT + D", specialws.toggle("communication"), { description = "Workspace: Communication (Discord)" })
 hl.bind("SUPER + R", specialws.toggle("todo"), { description = "Workspace: Todo" })
+-- caelestia4: hide every window of the workspace, and show them again (hidewindows.lua)
+hl.bind("SUPER + H", function() require("hyprland.hidewindows").toggle() end, { description = "Workspace: Hide or show all its windows" })
 
 --# Cursed stuff
 --## Make window not amogus large
