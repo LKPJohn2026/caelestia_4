@@ -9,7 +9,7 @@
 #  5. switchwall.sh's video_opts_for starts a new mpvpaper paused on an auto-paused monitor (and only there)
 #  6. `auto on` whose mpvpaper's socket turns up only after the call began still sends the pause; with no socket it
 #     gives up (bounded wait) and sends nothing
-#  7. static: the Wallpapers adapter drives `auto` per screen from Hypr.hasFullscreenWindow and
+#  7. static: the Wallpapers adapter drives `auto` per screen from Hypr.wallpaperCovered and
 #     GlobalStates.screenLocked (with `import qs`), re-sends when mpvpaper turns up, and Hypr's helper counts
 #     fullscreen 2 only
 #  8. static: a video's path never becomes the adapter's still (actualCurrent): only a picture's path, or the video's
@@ -101,8 +101,8 @@ rm -f -- "$run/caelestia4-mpvpaper-D-4.autopaused"
 # 7.
 w="$ii/modules/caelestia/adapters/Wallpapers.qml" h="$ii/modules/caelestia/adapters/Hypr.qml"
 grep -q '\[root.pauseScript, "auto", modelData.name, covered ? "on" : "off"\]' "$w" && ok "the adapter calls auto per screen" || bad "the adapter doesn't call auto"
-grep -q 'Hypr.hasFullscreenWindow(Hypr.monitorFor(modelData))' "$w" && grep -q 'E4Q.GlobalStates.screenLocked' "$w" \
-  && grep -qE '^import qs as E4Q' "$w" && ok "covered: fullscreen on the monitor or locked (qs imported)" || bad "the adapter's covered rule changed"
+grep -q 'Hypr.wallpaperCovered(Hypr.monitorFor(modelData))' "$w" && grep -q 'E4Q.GlobalStates.screenLocked' "$w" \
+  && grep -qE '^import qs as E4Q' "$w" && ok "covered: the monitor's windows hide it (Hypr.wallpaperCovered) or locked (qs imported)" || bad "the adapter's covered rule changed"
 grep -q 'onPlayingChanged' "$w" && grep -q 'readonly property bool playing: root.videoPlaying' "$w" \
   && ok "a late mpvpaper gets the state again" || bad "the adapter doesn't re-send when mpvpaper turns up"
 grep -q 'fullscreen > 1' <<<"$(grep -A2 'function hasFullscreenWindowOnWs' "$h")" && ok "Hypr counts fullscreen 2 only" || bad "Hypr's fullscreen rule changed"

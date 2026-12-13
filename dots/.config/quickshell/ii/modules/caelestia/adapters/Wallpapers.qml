@@ -56,10 +56,11 @@ Searcher {
     }
 
     // caelestia4: auto-pause (upstream 795e4350, which pauses the plugin's Visual in Wallpaper.qml). Here videos are
-    // mpvpaper's (one per monitor, see above), so each screen's is paused over its IPC socket while a fullscreen window
-    // (fullscreen 2, not just maximized) is on what that monitor shows, or the session is locked (the shell's own lock,
-    // GlobalStates.screenLocked; Hyprlock doesn't set it), and played again after unless the toggle above paused it.
-    // Only while the wallpaper is a video, so nothing runs on a fullscreen toggle otherwise; each screen tells
+    // mpvpaper's (one per monitor, see above), so each screen's is paused over its IPC socket while what that monitor
+    // shows hides it (a fullscreen window, or windows covering most of the screen: Hypr.wallpaperCovered), or the
+    // session is locked (the shell's own lock, GlobalStates.screenLocked; Hyprlock doesn't set it), and played again
+    // after unless the toggle above paused it. Only while the wallpaper is a video, so nothing runs on a window change
+    // otherwise; each screen tells
     // wallpaper-pause.sh once at start (a marker left by an earlier run is cleared) and then on each change, one call
     // at a time, the last state winning
     Variants {
@@ -74,7 +75,7 @@ Searcher {
                     return false;
                 if (E4Q.GlobalStates.screenLocked)
                     return true;
-                return Hypr.hasFullscreenWindow(Hypr.monitorFor(modelData));
+                return Hypr.wallpaperCovered(Hypr.monitorFor(modelData));
             }
             property bool told
             property bool toldCovered

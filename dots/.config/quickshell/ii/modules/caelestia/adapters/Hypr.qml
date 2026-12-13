@@ -7,6 +7,7 @@ import Quickshell.Io
 import Caelestia.I18n
 import Caelestia.Services
 import qs.modules.caelestia.components.misc
+import "coverage.js" as Coverage
 
 Singleton {
     id: root
@@ -79,6 +80,19 @@ Singleton {
     function hasFullscreenWindow(mon: HyprlandMonitor): bool {
         const special = specialWorkspaceFor(mon);
         return special ? hasFullscreenWindowOnWs(special) : hasFullscreenWindowOnWs(mon?.activeWorkspace);
+    }
+
+    // caelestia4: the video wallpaper is out of sight on that monitor: a fullscreen window, or windows covering at
+    // least 90% of the room the bar leaves (tiles side by side, a maximized window, big floating ones; gaps and the
+    // rounded corners between them are the rest) on what it shows (coverage.js)
+    readonly property real coveredThreshold: 0.9
+
+    function wallpaperCovered(mon: HyprlandMonitor): bool {
+        if (!mon || hasFullscreenWindow(mon))
+            return !!mon;
+        const ws = specialWorkspaceFor(mon) ?? mon.activeWorkspace;
+        const boxes = (ws?.toplevels.values ?? []).map(t => Coverage.windowBox(t.lastIpcObject)).filter(b => b);
+        return Coverage.coveredFraction(Coverage.usableArea(mon.lastIpcObject), boxes) >= coveredThreshold;
     }
 
     // Defensive escaping since Hyprland doesn't perform sanitization
