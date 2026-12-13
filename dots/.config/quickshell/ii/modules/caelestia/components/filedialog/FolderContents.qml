@@ -211,10 +211,11 @@ Item {
             id: icon
 
             // caelestia4: a video shows its first frame too (the wallpaper pickers list videos)
-            readonly property bool showsFrame: item.modelData.isImage || (!item.modelData.isDir && item.modelData.mimeType.startsWith("video/"))
+            // caelestia4: modelData goes null while a delegate is torn down (leaving a folder), so every read checks for it
+            readonly property bool showsFrame: !!item.modelData && (item.modelData.isImage || (!item.modelData.isDir && item.modelData.mimeType.startsWith("video/")))
             readonly property string iconSource: {
                 const file = item.modelData;
-                if (showsFrame)
+                if (!file || showsFrame)
                     return "";
                 if (!file.isDir)
                     return Quickshell.iconPath(file.mimeType.replace("/", "-"), "application-x-zerosize");
@@ -239,7 +240,7 @@ Item {
                 active: icon.showsFrame
 
                 sourceComponent: Visual {
-                    source: Qt.resolvedUrl(item.modelData.path)
+                    source: item.modelData ? Qt.resolvedUrl(item.modelData.path) : ""
                     fillMode: VisualSource.PreserveAspectFit
                 }
             }

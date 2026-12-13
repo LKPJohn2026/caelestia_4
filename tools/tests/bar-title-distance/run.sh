@@ -42,7 +42,7 @@ for (let k = 0; k < 5000; k++) {
 check(mismatches === 0, `matches a full Levenshtein on 5000 random pairs (${mismatches} mismatches)`);
 
 check(/Behavior on opacity \{\s*enabled: root\.animateTitleChange/.test(src), "the title's opacity Behavior follows animateTitleChange");
-check(/onTextChanged: \{[\s\S]*?root\.animateTitleChange = !Config\.bar\.activeWindow\.showTitle \|\| root\.levenshteinGreaterThan\(root\.current\.text, elidedText, 2\);/.test(src),
+check(/onTextChanged: \{[\s\S]*?root\.animateTitleChange = !root\.Config\.bar\.activeWindow\.showTitle \|\| root\.levenshteinGreaterThan\(root\.current\.text, elidedText, 2\);/.test(src),
       "a title change sets animateTitleChange from the distance");
 check(/root\.current = next;\s*\n\s*if \(!root\.animateTitleChange\)\s*\n\s*Qt\.callLater\(\(\) => root\.animateTitleChange = true\);/.test(src),
       "a swap without the fade sets animateTitleChange back to true on the next pass");

@@ -133,8 +133,10 @@ QtObject {
     // the pool's names that are transitions here (a hand edit or an upstream rename can leave others)
     readonly property list<string> randomPool: [...new Set(random.pool.filter(n => transitions.some(t => t.id === n)))]
     readonly property string current: {
-        CUtils.dependency(Config.background.wallpaperTransition);
-        return CUtils.enumToString(Config.background, "wallpaperTransition");
+        // caelestia4: GlobalConfig, not the attached Config: a QtObject has no screen to inherit, so Config warned on
+        // every read ("Config.background accessed without a screen") and fell back to this same global value anyway
+        CUtils.dependency(GlobalConfig.background.wallpaperTransition);
+        return CUtils.enumToString(GlobalConfig.background, "wallpaperTransition");
     }
 
     function isTransition(name: string): bool {

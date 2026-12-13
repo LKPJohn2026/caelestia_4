@@ -144,8 +144,9 @@ Item {
         elideWidth: root.maxHeight - icon.height
 
         onTextChanged: {
-            // caelestia4: with the title hidden there's nothing to fade, so the distance isn't worked out
-            root.animateTitleChange = !Config.bar.activeWindow.showTitle || root.levenshteinGreaterThan(root.current.text, elidedText, 2);
+            // caelestia4: with the title hidden there's nothing to fade, so the distance isn't worked out. root.Config:
+            // a bare Config here attaches to the TextMetrics, which has no screen ("Config.bar accessed without a screen")
+            root.animateTitleChange = !root.Config.bar.activeWindow.showTitle || root.levenshteinGreaterThan(root.current.text, elidedText, 2);
             const next = root.current === text1 ? text2 : text1;
             next.text = elidedText;
             root.current = next;
