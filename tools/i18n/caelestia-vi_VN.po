@@ -409,6 +409,9 @@ msgstr "Nhận diện nhạc (%1) · chuột phải để đổi nguồn"
 msgid "Image"
 msgstr "Ảnh"
 
+msgid "Image and video files"
+msgstr "Tệp ảnh và video"
+
 msgid "Image files"
 msgstr "Tệp ảnh"
 
