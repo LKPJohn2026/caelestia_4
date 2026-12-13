@@ -12,6 +12,8 @@
 #  7. static: the Wallpapers adapter drives `auto` per screen from Hypr.hasFullscreenWindow and
 #     GlobalStates.screenLocked (with `import qs`), re-sends when mpvpaper turns up, and Hypr's helper counts
 #     fullscreen 2 only
+#  8. static: a video's path never becomes the adapter's still (actualCurrent): only a picture's path, or the video's
+#     first frame (videoStill), so the lock screen and the Nexus hero draw a picture, not a failed .mp4
 # A temporary runtime and state dir and a PATH of stubs and a few real tools; no mpvpaper, Hyprland or shell is reached.
 # Usage: tools/tests/wallpaper-autopause/run.sh
 set -euo pipefail
@@ -104,5 +106,12 @@ grep -q 'Hypr.hasFullscreenWindow(Hypr.monitorFor(modelData))' "$w" && grep -q '
 grep -q 'onPlayingChanged' "$w" && grep -q 'readonly property bool playing: root.videoPlaying' "$w" \
   && ok "a late mpvpaper gets the state again" || bad "the adapter doesn't re-send when mpvpaper turns up"
 grep -q 'fullscreen > 1' <<<"$(grep -A2 'function hasFullscreenWindowOnWs' "$h")" && ok "Hypr counts fullscreen 2 only" || bad "Hypr's fullscreen rule changed"
+
+# 8.
+assigns=$(grep -nE '^\s*actualCurrent = ' "$w" | sed 's/^[0-9]*:\s*//' | sort -u | tr '\n' '|')
+[[ "$assigns" == "actualCurrent = end4Current || fallback;|actualCurrent = path;|actualCurrent = videoStill();|" ]] \
+  && ok "the still is a picture's path or the video's first frame" || bad "the adapter's still is set from: $assigns"
+grep -q 'if (!/' <<<"$(grep -B3 '^\s*actualCurrent = path;' "$w")" && grep -q 'if (!isVideo)' <<<"$(grep -B3 '^\s*actualCurrent = end4Current' "$w")" \
+  && ok "a video's own path is never the still" || bad "a video's path can become the still"
 
 [[ $fails -eq 0 ]] && echo "wallpaper-autopause: all passed" || { echo "wallpaper-autopause: $fails failed"; exit 1; }

@@ -167,7 +167,10 @@ Searcher {
     }
 
     function setWallpaper(path: string): void {
-        actualCurrent = path;
+        // caelestia4: a video's still is its first frame, which switchwall.sh makes a moment later (videoStill); the
+        // video's own path is no picture (the lock screen, the Nexus hero and the overview drew nothing)
+        if (!/\.(mp4|webm|mkv|avi|mov)$/i.test(path))
+            actualCurrent = path;
         assignToFocusedWorkspace(path, false);
         E4.Wallpapers.apply(path);
     }
@@ -381,9 +384,27 @@ Searcher {
         onLoaded: root.readFitIndex()
     }
 
+    // caelestia4: the video wallpaper's first frame (switchwall.sh: mpvpaper_thumbnails/<video's file name>.jpg), or ""
+    // while the thumbnail path is still an earlier video's
+    function videoStill(): string {
+        if (!isVideo || !end4Thumbnail)
+            return "";
+        return end4Thumbnail.endsWith(`/${end4Current.slice(end4Current.lastIndexOf("/") + 1)}.jpg`) ? end4Thumbnail : "";
+    }
+
+    onEnd4ThumbnailChanged: {
+        if (videoStill())
+            actualCurrent = videoStill();
+    }
+
     // end-4 wrote the new wallpaper path (colours are generated after this): follow it
     onEnd4CurrentChanged: {
-        actualCurrent = end4Current || fallback;
+        // caelestia4: a video: its first frame once switchwall.sh has written that video's (onEnd4ThumbnailChanged);
+        // until then the still shown before stays
+        if (!isVideo)
+            actualCurrent = end4Current || fallback;
+        else if (videoStill())
+            actualCurrent = videoStill();
         // caelestia4: a wallpaper set elsewhere (end-4's selector, random, switchwall.sh) goes to the focused
         // workspace too; the first load at startup is not a change
         if (seenEnd4Current && end4Current && end4Current !== seenEnd4Current)
