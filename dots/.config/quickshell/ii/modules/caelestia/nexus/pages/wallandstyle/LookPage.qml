@@ -75,6 +75,10 @@ PageBase {
             setting: "c:border.rounding"
         }
 
+        StepperRow {
+            setting: "c:border.screenRounding"
+        }
+
         // caelestia4: end-4's own layer transparency, for the assistant, overlay and desktop widgets, and the frame's
         // corner smoothing
         AdvancedSection {

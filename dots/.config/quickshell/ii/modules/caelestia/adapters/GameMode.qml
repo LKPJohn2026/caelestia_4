@@ -17,17 +17,11 @@ Singleton {
         return value === 0 || value === false;
     }
 
+    // caelestia4: the options come from utilities.gameMode.options (upstream b9a15ba9); the plugin's default is the
+    // list this file used to apply. The state at start-up is still read from animations:enabled, so with a list
+    // that leaves animations on, game mode reads as off after a shell restart
     function setDynamicConfs(): void {
-        Hypr.extras.applyOptions({
-            "animations:enabled": 0,
-            "decoration:shadow:enabled": 0,
-            "decoration:blur:enabled": 0,
-            "general:gaps_in": 0,
-            "general:gaps_out": 0,
-            "general:border_size": 1,
-            "decoration:rounding": 0,
-            "general:allow_tearing": 1
-        });
+        Hypr.extras.applyOptions(GlobalConfig.utilities.gameMode.options);
     }
 
     onEnabledChanged: {

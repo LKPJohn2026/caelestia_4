@@ -98,10 +98,12 @@ RESTORE_SCRIPT="$RESTORE_SCRIPT_DIR/__restore_video_wallpaper.sh"
 THUMBNAIL_DIR="$RESTORE_SCRIPT_DIR/mpvpaper_thumbnails"
 VIDEO_OPTS="no-audio loop hwdec=auto scale=bilinear interpolation=no video-sync=display-resample panscan=1.0 video-scale-x=1.0 video-scale-y=1.0 video-align-x=0.5 video-align-y=0.5 load-scripts=no"
 # caelestia4: an mpv IPC socket per monitor (pause / play: scripts/caelestia4/wallpaper-pause.sh, the utilities' "wallpaper
-# playing" toggle) and start paused when that toggle is off
+# playing" toggle and the shell's auto-pause) and start paused when that toggle is off or that monitor is auto-paused
 video_opts_for() { # video_opts_for <monitor>
     local o="$VIDEO_OPTS input-ipc-server=${XDG_RUNTIME_DIR:-/run/user/$UID}/caelestia4-mpvpaper-$1.sock"
     [[ -e "${XDG_STATE_HOME:-$HOME/.local/state}/caelestia4/wallpaper-paused" ]] && o+=" pause=yes"
+    # and paused on a monitor the shell auto-paused (a fullscreen window over it, or the session locked)
+    [[ -e "${XDG_RUNTIME_DIR:-/run/user/$UID}/caelestia4-mpvpaper-$1.autopaused" ]] && o+=" pause=yes"
     printf '%s' "$o"
 }
 
@@ -126,6 +128,7 @@ pkill -f -9 mpvpaper
 for monitor in \$(hyprctl monitors -j | jq -r '.[] | .name'); do
     opts="$VIDEO_OPTS input-ipc-server=\${XDG_RUNTIME_DIR:-/run/user/\$UID}/caelestia4-mpvpaper-\$monitor.sock"
     [[ -e "\${XDG_STATE_HOME:-\$HOME/.local/state}/caelestia4/wallpaper-paused" ]] && opts+=" pause=yes"
+    [[ -e "\${XDG_RUNTIME_DIR:-/run/user/\$UID}/caelestia4-mpvpaper-\$monitor.autopaused" ]] && opts+=" pause=yes"
     uwsm-app -s b -- mpvpaper -o "\$opts" "\$monitor" $(printf %q "$video_path") & # caelestia4: own unit, IPC socket, remembered pause; the path quoted for this script (a preset names the file)
     sleep 0.1
 done

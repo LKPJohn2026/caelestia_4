@@ -570,6 +570,16 @@ QtObject {
                     value: true
                 }
             },
+            // caelestia4: what the game mode toggle sets (upstream b9a15ba9; adapters/GameMode.qml)
+            "c:utilities.gameMode.options": {
+                route: "hyprland/rendering",
+                section: Tr.mark("Advanced"),
+                title: Tr.mark("Game mode settings"),
+                desc: Tr.mark("Hyprland options the game mode toggle sets, e.g. decoration:blur:enabled 0. Turning game mode off reloads the Hyprland config"),
+                keywords: [Tr.mark("game mode"), Tr.mark("games"), Tr.mark("gaming"), Tr.mark("animations"), Tr.mark("blur"), Tr.mark("gaps"), Tr.mark("rounding"), Tr.mark("tearing")],
+                type: "map",
+                advanced: true
+            },
             "h:misc:render_unfocused_fps": {
                 route: "hyprland/rendering",
                 section: Tr.mark("Games in the background"),

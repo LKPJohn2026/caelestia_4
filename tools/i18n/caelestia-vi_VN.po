@@ -12705,3 +12705,18 @@ msgstr "voxtype"
 
 msgid "ydotool"
 msgstr "ydotool"
+
+msgid "Game mode settings"
+msgstr "Thiết lập chế độ game"
+
+msgid "Hyprland options the game mode toggle sets, e.g. decoration:blur:enabled 0. Turning game mode off reloads the Hyprland config"
+msgstr "Các tùy chọn Hyprland mà nút chế độ game đặt, ví dụ decoration:blur:enabled 0. Tắt chế độ game sẽ tải lại cấu hình Hyprland"
+
+msgid "Option"
+msgstr "Tùy chọn"
+
+msgid "Screen corner radius"
+msgstr "Bán kính góc màn hình"
+
+msgid "Rounds the outer corners of the screen with black corners; 0 leaves them square"
+msgstr "Bo tròn các góc ngoài của màn hình bằng góc màu đen; 0 để góc vuông"
