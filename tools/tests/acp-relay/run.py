@@ -660,9 +660,54 @@ def stub_protocol(env):
     r.close()
 
 
+def relay_interrupted_start(env):
+    # Interrupt a simulated Popen before its result reaches Relay.start.
+    # Only this subprocess signals itself. No real agent or group is created.
+    probe = """
+import os, runpy, signal, subprocess, sys, tempfile, threading
+module = runpy.run_path(sys.argv[1])
+Relay = module["Relay"]
+sys.argv = [sys.argv[1], "--max-line", "1024", "--", "unused"]
+done = threading.Event()
+calls = []
+
+# Re-enter the handler at its wakeup write. The second notification
+# must neither block nor start another cleanup.
+write = os.write
+def interrupt(fd, data):
+    os.write = write
+    signal.raise_signal(signal.SIGINT)
+    return write(fd, data)
+
+def spawn(*args, **kwargs):
+    os.write = interrupt
+    signal.raise_signal(signal.SIGTERM)
+    assert os.write is write
+    return type("Fake", (), dict(pid=42, stderr=tempfile.TemporaryFile(), wait=lambda self: 0))()
+
+def cleanup(self):
+    calls.append(self.pgid)
+    done.set()
+
+subprocess.Popen = spawn
+Relay.pump_stdin = lambda self: None
+Relay.pump_stdout = lambda self: done.wait(1)
+Relay.group_alive = lambda self: not done.is_set()
+Relay.end_group = cleanup
+try:
+    module["main"]()
+except SystemExit as exc:
+    assert exc.code == 0 and calls == [42], (exc.code, calls)
+"""
+    result = subprocess.run([sys.executable, "-I", "-c", probe, str(RELAY)], env=env.make(), cwd=env.root,
+                            stdin=subprocess.DEVNULL, capture_output=True, timeout=6)
+    check(result.returncode == 0, "signals during spawn clean up once after taking ownership", result.stderr[-300:])
+
+
 def main():
     with tempfile.TemporaryDirectory(prefix="acp-relay-") as tmp:
         env = Env(Path(tmp))
+        relay_interrupted_start(env)
         relay_usage(env)
         relay_lines(env)
         relay_stub(env)

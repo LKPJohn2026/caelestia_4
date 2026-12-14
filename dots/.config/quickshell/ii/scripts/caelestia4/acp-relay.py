@@ -281,8 +281,11 @@ class Relay:
         self.argv = argv
         self.proc = None
         self.pgid = None
-        self.stopping = threading.Event()
-        self.stop_lock = threading.RLock()       # re-entrant: a signal handler can run while main holds it
+        self.stopping = False
+        # A signal can interrupt another signal or Popen itself. Buffer the
+        # notification without locking or starting threads in the handler.
+        self.stop_read, self.stop_write = os.pipe()
+        os.set_blocking(self.stop_write, False)
 
     def start(self):
         try:
@@ -327,12 +330,16 @@ class Relay:
             time.sleep(0.05)
 
     def stop(self):
-        """Ends the agent at most once, from any thread (stdin EOF, a signal, a closed stdout)."""
-        with self.stop_lock:
-            if self.stopping.is_set():
-                return
-            self.stopping.set()
-        threading.Thread(target=self.end_group, daemon=True).start()
+        self.stopping = True
+        try:
+            os.write(self.stop_write, b"x")
+        except BlockingIOError:
+            pass  # A full pipe already contains a stop request.
+
+    def await_stop(self):
+        # One reader owns cleanup, even if EOF and several signals coincide.
+        os.read(self.stop_read, 1)
+        self.end_group()
 
     def pump_stdin(self):
         """Our stdin to the agent's. EOF means the shell's end is gone: end the agent."""
@@ -396,14 +403,16 @@ class Relay:
 
     def run(self):
         self.start()
+        # Consume even a request received during spawn, once pgid is known.
+        threading.Thread(target=self.await_stop, daemon=True).start()
         tail = StderrTail(self.proc.stderr.fileno())
         threading.Thread(target=self.pump_stdin, daemon=True).start()
         self.pump_stdout()
         code = self.proc.wait()
-        by_itself = not self.stopping.is_set()
+        by_itself = not self.stopping
         if self.group_alive():
             self.stop()
-        # Wait for the group to be gone (stop()'s thread, or the agent's own exit), at most TERM + KILL time
+        # Wait for the group to be gone (the cleanup thread, or the agent's own exit), at most TERM + KILL time
         deadline = time.monotonic() + KILL_AFTER + 2.5
         while time.monotonic() < deadline and self.group_alive():
             time.sleep(0.05)
@@ -422,10 +431,7 @@ def main():
     relay = Relay(cap, argv)
 
     def on_signal(signum, frame):
-        if relay.proc is not None:
-            relay.stop()
-        else:
-            sys.exit(128 + signum)
+        relay.stop()
 
     for sig in (signal.SIGTERM, signal.SIGINT, signal.SIGHUP):
         signal.signal(sig, on_signal)
