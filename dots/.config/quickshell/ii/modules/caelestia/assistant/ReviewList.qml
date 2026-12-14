@@ -635,6 +635,8 @@ Item {
                         visible: text !== ""
                         text: ({
                             busy: Translation.tr("Reading the local room…"),
+                            sending: Translation.tr("Waiting for the local room reply. Use Stop above to interrupt it."),
+                            saved: Translation.tr("The complete reply was saved in the room."),
                             empty: Translation.tr("No shared rooms yet. Create one with team-room.py live create."),
                             unavailable: Translation.tr("No preview available. Check the room and any waiting turns."),
                             uncertain: Translation.tr("Delivery unknown. Check the room before doing anything else."),
@@ -684,6 +686,28 @@ Item {
                         textFormat: Text.PlainText
                         text: nativeView.client.ticket?.text ?? ""
                     }
+                    StyledText {
+                        objectName: "nativeRoute"
+                        Layout.fillWidth: true
+                        wrapMode: Text.Wrap
+                        textFormat: Text.PlainText
+                        visible: nativeView.client.localMember
+                        text: Translation.tr("Local Ollama on this PC: %1, model %2. No account or cloud charge.")
+                            .arg(TeamController.httpProfile().endpoint).arg(TeamController.httpProfile().model)
+                            + "\n" + (nativeView.client.fits
+                                ? Translation.tr("Send stores the complete reply in this room. Nothing is copied.")
+                                : Translation.tr("This room turn exceeds 6,000 UTF-8 bytes. Use manual copy or start a room with fewer messages."))
+                    }
+                    Repeater {
+                        model: nativeView.client.fits ? [nativeView.client.ticket.id] : []
+                        Action {
+                            required property string modelData
+                            objectName: "nativeSend"
+                            enabled: !TeamController.round && TeamController.cleanup === "ready"
+                            text: Translation.tr("Send this turn to local Ollama")
+                            onClicked: TeamController.sendRoom(modelData)
+                        }
+                    }
                     Repeater {
                         model: nativeView.client.ticket ? [nativeView.client.ticket.id] : []
                         Action {
@@ -695,7 +719,7 @@ Item {
                     }
                     Action {
                         objectName: "nativeClose"
-                        visible: nativeView.client.phase !== "" && nativeView.client.phase !== "busy"
+                        visible: !["", "busy", "sending"].includes(nativeView.client.phase)
                         text: Translation.tr("Close shared room")
                         onClicked: nativeView.client.reset()
                     }

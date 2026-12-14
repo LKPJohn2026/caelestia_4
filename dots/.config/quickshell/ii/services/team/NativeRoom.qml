@@ -1,5 +1,6 @@
 import QtQuick
 import Quickshell
+import "plan.js" as Plan
 
 // Manual handoff only. Listing, reading and previewing never take a turn.
 // The standalone command is the only authority for reservations and cursors.
@@ -90,6 +91,59 @@ Scope {
         });
     }
 
+    readonly property bool localMember: owner.localQualified && ticket?.member === "ollama"
+    readonly property bool fits: localMember && Plan.utf8Bytes(ticket.text) <= 6000
+
+    // A preview is never a send. Only the specific Send button can exchange
+    // this immutable ticket for a worker. The worker gets no room identifiers.
+    function takeLocal(id) {
+        if (!enabledHere || phase !== "preview" || !fits || ticket.id !== id || ticket.epoch !== guard.readEpoch()) return null;
+        const t = ticket;
+        ticket = null;
+        phase = "sending";
+        return t;
+    }
+
+    function active(t) {
+        return enabledHere && phase === "sending" && t.id === String(serial) && t.epoch === guard.readEpoch();
+    }
+
+    function reserve(t, done) {
+        if (!active(t)) { done(""); return; }
+        backend.run(["live", "release", t.room, t.member, t.generation, t.preview], "", result => {
+            done(active(t) && matches(t, result) ? result.attempt : "");
+        });
+    }
+
+    // Another client may have resolved or deleted the turn while the
+    // release acknowledgement was in transit. Recheck before the grant.
+    function confirmReservation(t, attempt, done) {
+        backend.run(["live", "status", t.room], "", result => {
+            const held = result.ok && result.room === t.room && Array.isArray(result.members)
+                && result.members.some(m => m.member === t.member && m.generation === t.generation
+                    && m.attempt === attempt && m.state === "unknown");
+            done(held && active(t) ? attempt : "");
+        });
+    }
+
+    function matches(t, result) {
+        return result.ok && result.room === t.room && result.member === t.member && result.generation === t.generation
+            && result.preview === t.preview && result.text === t.text && owner.roomId(result.attempt)
+            && result.state === "unknown";
+    }
+
+    function endTurn(t, state) {
+        if (t.id !== String(serial)) return;
+        reset();
+        phase = state;
+    }
+
+    function record(t, attempt, text) {
+        backend.run(["live", "reply", t.room, t.member, t.generation, attempt], JSON.stringify({ text }), result => {
+            endTurn(t, result.ok ? "saved" : "uncertain");
+        });
+    }
+
     function release(id) {
         const t = ticket;
         if (!enabledHere || phase !== "preview" || !t || id !== t.id) return;
@@ -97,9 +151,7 @@ Scope {
         // Consume the button on both screens before any asynchronous work.
         ticket = null;
         run(["release", t.room, t.member, t.generation, t.preview], result => {
-            if (result.room !== t.room || result.member !== t.member || result.generation !== t.generation
-                    || result.preview !== t.preview || result.text !== t.text || !owner.roomId(result.attempt)
-                    || result.state !== "unknown") return false;
+            if (!matches(t, result)) return false;
             // A clipboard write can fail after the release became durable.
             // Do not read the clipboard back or invite a repeat delivery.
             try {

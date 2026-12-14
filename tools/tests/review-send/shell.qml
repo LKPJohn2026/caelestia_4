@@ -152,7 +152,117 @@ ShellRoot {
             Qt.quit();
         }
     }
+    RoomStore { id: roomStore }
+    function roomTick(room) {
+        const client = TeamController.nativeRoom;
+        const scenario = Quickshell.env("ROOM_SCENARIO");
+        const w = root.row;
+        if (step === 0 && snap.cleanup === "ready") {
+            Config.options.policies.ai = 2;
+            TeamController.showReviews();
+            client.copyText = () => root.check(false, "unexpected clipboard write");
+            AssistantReview.readAccount = () => { root.check(false, "unexpected key lookup"); return null; };
+            client.list();
+            step++;
+        } else if ([1, 5, 9].includes(step) && client.phase === "rooms") {
+            client.open(room);
+            step++;
+        } else if ([2, 6].includes(step) && client.phase === "members") {
+            const m = client.members.find(person => person.member === "ollama");
+            client.preview(m.member, m.generation);
+            step++;
+        } else if (step === 3 && client.phase === "preview" && scenario === "deleted") {
+            step = 40;
+            roomStore.run(["live", "delete", room], "", result => {
+                check(result.ok, "deleted room while preview open");
+                one(list, "nativeSend").clicked();
+                step = 41;
+            });
+        } else if (step === 41 && !TeamController.round && client.phase === "uncertain") {
+            check(!w?.passed && !w?.text, "no dispatch after room deletion");
+            console.log("SEND DONE fails=" + root.fails);
+            Qt.quit();
+        } else if (step === 3 && client.phase === "preview" && ["late", "removed"].includes(scenario)) {
+            one(list, "nativeSend").clicked();
+            step = 42;
+        } else if (step === 42 && client.late && scenario === "removed") {
+            step = 40;
+            roomStore.run(["live", "delete", room], "", result => {
+                check(result.ok, "removed room after reservation before worker grant");
+                client.late();
+                step = 41;
+            });
+        } else if (step === 42 && client.late) {
+            one(list, "reviewStop").clicked();
+            step++;
+        } else if (step === 43 && !TeamController.round) {
+            client.late();
+            client.late();
+            check(w?.ended === "stopped", "late duplicate reservation after Stop cannot send");
+            step++;
+            roomStore.run(["live", "status", room], "", result => {
+                check(result.members[0].state === "unknown", "late reservation remains unknown");
+                console.log("SEND DONE fails=" + root.fails);
+                Qt.quit();
+            });
+        } else if (step === 3 && !mark.changed && client.phase === "preview") {
+            mark.changed = true;
+            step = 30;
+            roomStore.run(["live", "post", room], JSON.stringify({ to: ["ollama"], text: "CHANGED" }), result => {
+                check(result.ok, "new message after preview");
+                one(list, "nativeSend").clicked();
+                step = 31;
+            });
+        } else if (step === 31 && !TeamController.round && client.phase === "uncertain") {
+            check(!w?.passed && !w?.text, "stale preview blocked before dispatch");
+            client.list();
+            step = 1;
+        } else if ([3, 7].includes(step) && client.phase === "preview") {
+            const button = one(list, "nativeSend");
+            check(!!button && one(list, "nativeRoute").text.includes("127.0.0.1:11434"), "explicit local room destination");
+            if (!button) return;
+            const id = client.ticket.id;
+            console.log("PREVIEW " + Qt.btoa(one(list, "nativePreview").text));
+            if (step === 7) TeamController.source = chat;
+            button.clicked();
+            TeamController.sendRoom(id);
+            if (step === 7) {
+                chat.chatToken = "other-chat";
+                check(TeamController.source === null && TeamController.round !== null, "unrelated chat changes cannot cancel room work");
+            }
+            step++;
+        } else if (step === 4 && !TeamController.round && client.phase === "saved") {
+            check(w?.passed && w.text === "FINISH" && TeamController.source === null, "room reply outside chat");
+            Config.options.policies.ai = 0;
+            check(!TeamController.snapshot().attempts.length && !TeamController.workers.length,
+                "AI off clears completed room worker and its preview");
+            Config.options.policies.ai = 2;
+            TeamController.showReviews();
+            step++;
+            roomStore.run(["live", "post", room], JSON.stringify({ to: ["ollama"], text: "ROOM-LATER" }), result => {
+                check(result.ok, "another addressed post");
+                client.list();
+            });
+        } else if (step === 8 && w?.text === "HALF") {
+            one(list, "reviewStop").clicked();
+            step++;
+        } else if (step === 9 && !TeamController.round && client.phase === "uncertain") {
+            check(w.ended === "stopped" && w.reply === "partial", "room Stop keeps only partial result");
+            client.list();
+        } else if (step === 10 && client.phase === "members") {
+            check(client.members[0].state === "unknown" && client.members[1].state === "idle"
+                && client.posts.filter(p => p.sender === "ollama").length === 1
+                && !client.posts.some(p => p.text === "HALF"), "only complete room reply persisted, pending turn blocked");
+            console.log("SEND DONE fails=" + root.fails);
+            Qt.quit();
+        }
+    }
     function tick() {
+        if (Quickshell.env("ROOM_TEST")) {
+            root.ticks++;
+            roomTick(Quickshell.env("ROOM_TEST"));
+            return;
+        }
         if (Quickshell.env("LOCAL_TEST") === "1") {
             root.ticks++;
             localTick();

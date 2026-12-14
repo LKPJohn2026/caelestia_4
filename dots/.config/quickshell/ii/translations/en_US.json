@@ -1,4 +1,9 @@
 {
+  "This room turn exceeds 6,000 UTF-8 bytes. Use manual copy or start a room with fewer messages.": "This room turn exceeds 6,000 UTF-8 bytes. Use manual copy or start a room with fewer messages.",
+  "Waiting for the local room reply. Use Stop above to interrupt it.": "Waiting for the local room reply. Use Stop above to interrupt it.",
+  "The complete reply was saved in the room.": "The complete reply was saved in the room.",
+  "Send stores the complete reply in this room. Nothing is copied.": "Send stores the complete reply in this room. Nothing is copied.",
+  "Send this turn to local Ollama": "Send this turn to local Ollama",
   "Browse shared rooms": "Browse shared rooms",
   "Reading the local room…": "Reading the local room…",
   "No shared rooms yet. Create one with team-room.py live create.": "No shared rooms yet. Create one with team-room.py live create.",

@@ -1,4 +1,9 @@
 {
+  "This room turn exceeds 6,000 UTF-8 bytes. Use manual copy or start a room with fewer messages.": "Lượt này vượt quá 6.000 byte UTF-8. Hãy sao chép thủ công hoặc tạo phòng với ít tin nhắn hơn.",
+  "Waiting for the local room reply. Use Stop above to interrupt it.": "Đang chờ câu trả lời cục bộ cho phòng. Chọn Dừng ở trên để ngắt.",
+  "The complete reply was saved in the room.": "Đã lưu câu trả lời đầy đủ vào phòng.",
+  "Send stores the complete reply in this room. Nothing is copied.": "Khi gửi, câu trả lời đầy đủ sẽ được lưu vào phòng này. Không sao chép nội dung.",
+  "Send this turn to local Ollama": "Gửi lượt này cho Ollama cục bộ",
   "Browse shared rooms": "Xem các phòng chung",
   "Reading the local room…": "Đang đọc phòng trên máy…",
   "No shared rooms yet. Create one with team-room.py live create.": "Chưa có phòng chung. Tạo phòng bằng team-room.py live create.",

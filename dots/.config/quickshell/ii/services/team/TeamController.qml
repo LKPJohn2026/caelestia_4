@@ -219,6 +219,7 @@ Singleton {
             state.rows.some(row => row?.attempt === w.attempt && row.sender === w.sender));
         for (const w of pair.members) {
             Attempts.endAttempt(book, w.attempt, "stopped", Date.now());
+            if (w.ticket?.turn && !w.recording) nativeRoom.endTurn(w.ticket.turn, "uncertain");
             w.cleanup = clean ? (w.cleanup ? "stopped" : "") : "unconfirmed";
         }
         pulse.stop();
@@ -381,7 +382,7 @@ Singleton {
         policy = next;
         historyLoad++; // a stored log read under the old policy is not shown under the new one
         if (Policy.refusal(policy, policy.revision)) page = "chat"; // no list to show with Review or the AI off
-        if (!source) return;
+        if (!source && !round && !workers.some(w => w.ticket?.turn)) return;
         if (Policy.refusal(policy, policy.revision)) clear();
         else seal("stopped");
     }
@@ -395,6 +396,10 @@ Singleton {
 
     function clear() {
         seal("interrupted");
+        forgetChat();
+    }
+
+    function forgetChat() {
         recovered = [];
         source = null;
         brief = null;
@@ -424,7 +429,7 @@ Singleton {
 
     function prepare(service, request) {
         // Admission and the post-connect grant both check the original preview.
-        if (round && (round.parallel || brief?.route)) return Attempts.refuse("busy");
+        if (round && (round.parallel || round.members[0]?.ticket)) return Attempts.refuse("busy");
         const why = Policy.refusal(policy, policy?.revision);
         if (why) return Attempts.refuse(why);
         const built = Plan.brief(request);
@@ -641,6 +646,25 @@ Singleton {
         if (why) return Attempts.refuse(why);
         if (!brief?.route || brief.started || !current(id, request)) return Attempts.refuse("stale-brief");
         if (!accountFor(brief)) return Attempts.refuse("route-changed");
+        return startStream(brief, request);
+    }
+
+    function sendRoom(id) {
+        if (singleRefusal() || !localQualified || round || cleanup !== "ready" || Attempts.liveCount(book)) return false;
+        const t = nativeRoom.takeLocal(id);
+        if (!t) return false;
+        // A previous Review preview can still own a chat listener. A room
+        // turn must not inherit it or be cancelled when that chat changes.
+        if (selectedPair) cancelPair(selectedPair.id);
+        if (source) forgetChat();
+        if (!nativeRoom.active(t)) return false;
+        const result = startStream({ id: "room-" + t.id, route: Profiles.local(), turn: t,
+            revision: policy.revision, epoch: t.epoch, binding: { text: t.text } }, null);
+        if (!result.ok) nativeRoom.endTurn(t, "unavailable");
+        return result.ok;
+    }
+
+    function startStream(ticket, request) {
         if (round || Attempts.liveCount(book)) return Attempts.refuse("busy");
         if (cleanup !== "ready") return Attempts.refuse("cleanup-pending");
         if (known && !verified(transport.registry())) {
@@ -649,13 +673,13 @@ Singleton {
             changes++;
             return Attempts.refuse("cleanup-unconfirmed");
         }
-        const ticket = brief;
+        const id = ticket.id;
         const now = Date.now();
         const opened = Attempts.openAttempt(book, { run: id + "/" + ticket.route.providerId, profileRevision: 1,
             policyRevision: policy.revision, now: now });
         if (!opened.ok) return opened;
         const w = { attempt: opened.attempt, generation: opened.generation, sender: ticket.route.providerId,
-            revision: policy.revision, link: Object.assign({}, request.link), cleanup: "", deadline: now + 60000,
+            revision: policy.revision, link: request ? Object.assign({}, request.link) : null, cleanup: "", deadline: now + 60000,
             phase: "http", answer: "", text: "", error: "", ticket: ticket };
         ticket.started = true;
         recovered = [];
@@ -663,7 +687,7 @@ Singleton {
         starts++;
         const pair = { members: workers, ready: false, epoch: ticket.epoch, pending: 1 };
         round = pair;
-        runStream(pair, w, () => current(id, request));
+        runStream(pair, w, () => ticket.turn ? nativeRoom.active(ticket.turn) : current(id, request));
         pulse.start();
         changes++;
         return { ok: true, attempt: w.attempt };
@@ -700,6 +724,24 @@ Singleton {
                     retire(w, "interrupted");
                     return false;
                 }
+                if (w.ticket.turn) return grant => {
+                    const finish = attempt => {
+                        if (round !== pair || w.retiring || w.roomAttempt) return;
+                        if (!attempt || !live(w, Date.now()) || !stillCurrent()) {
+                            grant(false);
+                            if (!w.retiring) failAdmission(pair, "route-changed");
+                            return;
+                        }
+                        w.roomAttempt = attempt;
+                        Attempts.note(book, w.attempt, "delivery", "unknown", Date.now());
+                        grant(true);
+                    };
+                    nativeRoom.reserve(w.ticket.turn, attempt => {
+                        if (round !== pair || w.retiring || w.roomAttempt) return;
+                        if (!attempt) { finish(""); return; }
+                        nativeRoom.confirmReservation(w.ticket.turn, attempt, finish);
+                    });
+                };
                 // No signal between the last check and the write. An observer
                 // could change policy synchronously in a changes handler.
                 Attempts.note(book, w.attempt, "delivery", "unknown", at);
@@ -718,6 +760,10 @@ Singleton {
                 return;
             }
             const complete = frame?.outcome === "complete" && w.text.trim() !== "";
+            if (complete && w.roomAttempt) {
+                w.recording = true;
+                nativeRoom.record(w.ticket.turn, w.roomAttempt, w.text);
+            }
             if (complete) {
                 Attempts.note(book, w.attempt, "reply", "complete", at);
             } else {
@@ -794,7 +840,8 @@ Singleton {
             changes++;
             return false;
         }
-        if (!source || (w.draftChat ? source.chatToken !== w.draftChat : !source.linkValid(w.link)) || state.generation !== w.generation || now >= w.deadline || Policy.refusal(policy, w.revision)) {
+        const linked = w.ticket?.turn || (source && (w.draftChat ? source.chatToken === w.draftChat : source.linkValid(w.link)));
+        if (!linked || state.generation !== w.generation || now >= w.deadline || Policy.refusal(policy, w.revision)) {
             Attempts.endAttempt(book, w.attempt, "interrupted", now);
             retire(w, "interrupted");
             changes++;

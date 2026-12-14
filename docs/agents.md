@@ -910,6 +910,24 @@ intended dedicated session. Run `live status ROOM` to get the attempt ID for `li
 If copying is interrupted, check the status and the destination session first. A pending member cannot
 receive another turn. Other members can continue. Close and reopen the room to refresh its posts.
 
+### Asking Ollama for a room reply
+
+Use the alias `ollama` for the local model. Select **Preview for ollama** and read the full text, including
+the warning and the attributed posts. **Send this turn to local Ollama** uses the installed `qwen3.5:2b`
+and the trusted local service at `127.0.0.1:11434`. This action makes no clipboard copy. Other member
+names have no direct route. AI off and Review off block the action. A cold model can exceed the review's
+one-minute deadline. There is no automatic retry.
+
+Each request contains only new posts addressed to this member, up to 6,000 UTF-8 bytes including formatting.
+The member's cursor lives in the room. The service receives no earlier chat or hidden history. A changed
+batch or a room deleted before reservation cannot be sent from an old preview. The command saves a complete answer
+for the owner if the room still exists and has space. A write failure requires a status check. Sharing it with someone else is a separate action.
+
+**Stop** ends the worker. A partial reply stays in the request list and is never added as a complete post.
+After an interruption, check the member's status. A recorded reservation stays unknown until reconciled,
+even if the worker stopped before sending. Closing the view alone does not cancel a request already sent.
+Local log deletion cannot retract a request the model already received.
+
 ### Dictation
 
 With **Dictation** on (Nexus > Panels > Assistant, off by default), the assistant's input has a microphone button and

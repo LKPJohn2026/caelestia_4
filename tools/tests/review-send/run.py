@@ -125,6 +125,27 @@ def launch(base, server, script="shell.qml", other=None, done="SEND DONE fails=0
     if local:
         assert "localQualified: true" in src
         env["LOCAL_TEST"] = "1"
+        if local in ("room", "late", "removed", "deleted"):
+            def live(*args, data=None):
+                return json.loads(subprocess.check_output(
+                    ["python3", "-I", str(source/"team-room.py"), "live", *args], env=env,
+                    input=json.dumps(data).encode()))
+            room = live("create")["room"]
+            live("join", room, "ollama")
+            live("join", room, "other")
+            live("post", room, data=dict(to=["other"], text="NOT-ADDRESSED"))
+            live("post", room, data=dict(to=["ollama"], text="ROOM-FIRST"))
+            env["ROOM_TEST"] = room
+            env["ROOM_SCENARIO"] = local
+            if local in ("late", "removed"):
+                # Hold a real successful reservation acknowledgement, then
+                # deliver it twice after Stop. No production test switches.
+                client = shell/"services/team/NativeRoom.qml"
+                code = client.read_text()
+                needle = 'done(active(t) && matches(t, result) ? result.attempt : "");'
+                assert code.count(needle) == 1
+                client.write_text(code.replace("    id: root", "    id: root\n    property var late: null", 1)
+                                  .replace(needle, 'if (matches(t, result)) late = () => done(result.attempt);'))
     else:
         src = src.replace("localQualified: true", "localQualified: false").replace(gate, gate.replace("false", "true"))
     if other:  # the second route's gate too, for the pair
@@ -184,10 +205,20 @@ def single(base, server, local=False):
         assert marker not in out, marker
     previews = [base64.b64decode(l.split("PREVIEW ")[1]).decode() for l in out.splitlines() if "PREVIEW " in l]
     if local:
+        if local in ("late", "removed", "deleted"):
+            assert not server.posts and not previews
+            assert not json.loads((root/"caelestia4-temp/team/state.json").read_text())["runs"]
+            return
         assert len(server.posts) == len(previews) == 2
         for body, preview in zip(server.posts, previews):
             assert body["messages"] == [dict(role="user", content=preview)] and body["model"] == "qwen3.5:2b"
-        assert "ANS-327" not in previews[0] and "ANS-327" in previews[1]
+        if local in ("room", "late", "removed", "deleted"):
+            assert "CHANGED" in previews[0] and "ROOM-FIRST" in previews[0] and "ROOM-FIRST" not in previews[1]
+            assert "ROOM-LATER" in previews[1] and "ROOM-LATER" not in previews[0]
+            assert all(x not in "".join(previews) for x in ("NOT-ADDRESSED", "FINISH", "Q-731", "ANS-327"))
+            print("ok: only unseen addressed room posts, no self echo, chat, replay or extra request")
+        else:
+            assert "ANS-327" not in previews[0] and "ANS-327" in previews[1]
         assert not json.loads((root/"caelestia4-temp/team/state.json").read_text())["runs"]
         return
     assert len(requests) == 7 and len(previews) == 7, (len(requests), len(previews))
@@ -209,13 +240,16 @@ def single(base, server, local=False):
     print("ok: no key, question or reply in the runtime or state folders, and no worker left registered")
 
 
-with tempfile.TemporaryDirectory() as tmp, http.server.ThreadingHTTPServer(("127.0.0.1", 0), LocalHandler) as stub:
-    stub.posts = []
-    threading.Thread(target=stub.serve_forever, daemon=True).start()
-    try:
-        single(Path(tmp), stub, local=True)
-    finally:
-        stub.shutdown()
+for mode in (True, "room", "late", "removed", "deleted"):
+    with tempfile.TemporaryDirectory() as tmp, http.server.ThreadingHTTPServer(("127.0.0.1", 0), LocalHandler) as stub:
+        stub.posts = []
+        threading.Thread(target=stub.serve_forever, daemon=True).start()
+        try:
+            single(Path(tmp), stub, local=mode)
+        finally:
+            stub.shutdown()
+
+
 class SplitHandler(http.server.BaseHTTPRequestHandler):
     """One reviewer of a pair. What it does depends on the marker in the text it is sent."""
     def log_message(self, *_):

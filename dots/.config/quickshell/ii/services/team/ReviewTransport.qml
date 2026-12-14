@@ -47,8 +47,16 @@ Scope {
                         });
                     } else if (job.receive && job.released && frame?.confirm === true && !job.granted) {
                         job.granted = true;
-                        if (job.receive(frame)) job.write("send\n");
-                        job.stdinEnabled = false;
+                        // Room turns must first reserve the exact preview on disk.
+                        // A delayed answer can only unblock this one live pipe.
+                        const grant = job.receive(frame);
+                        const finishGrant = allowed => {
+                            if (!job || !job.done || !job.stdinEnabled) return;
+                            if (allowed === true) job.write("send\n");
+                            job.stdinEnabled = false;
+                        };
+                        if (typeof grant === "function") grant(finishGrant);
+                        else finishGrant(grant);
                     } else if (job.receive && (job.granted || frame?.outcome) && typeof frame?.ok !== "boolean") job.receive(frame);
                     else if (typeof frame?.ok === "boolean") job.result = frame;
                 }
