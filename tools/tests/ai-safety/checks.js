@@ -59,7 +59,7 @@ const S = loadJs("services/ai/safety.js", ["visibleText", "lineCount", "charCoun
                                            "sandboxArgv", "safeAppId", "tierReasons", "outputBuffer", "outputAdd", "outputText",
                                            "parseRules", "noteLine", "parseSandboxProbe", "sandboxPrivate", "sandboxProbeScript",
                                            "cappedArgv", "outputCutMark", "outputByteCap", "utf8Length"]);
-const T = loadJs("services/ai/turn.js", ["newTurn", "noteUsage", "taint", "mayContinue", "stop", "summary", "chatTainted", "messageTaint"]);
+const T = loadJs("services/ai/turn.js", ["newTurn", "matchesApproval", "noteUsage", "taint", "mayContinue", "stop", "summary", "chatTainted", "messageTaint"]);
 const TOOLS = loadJs("services/ai/tools.js", ["definitions", "forFormat", "modes", "byName", "approvalFor"]);
 const U = loadJs("modules/common/functions/untrusted.js", ["isWebUrl", "markdownSafe", "hostName", "urlHost"]);
 {
@@ -1248,7 +1248,7 @@ const U = loadJs("modules/common/functions/untrusted.js", ["isWebUrl", "markdown
                    "createFunctionOutputMessage", "idForMessage", "Translation", "CF", "Safety", "Turn", "Quickshell", "Directories",
                    "console"];
     // every function is also reached as root.<name>, as in Ai.qml
-    const fns = ["pendingFunctionName", "takeFunctionCall", "handleFunctionCall", "approveCommand", "rejectCommand", "runCommand",
+    const fns = ["askApproval", "expireApproval", "consumeApproval", "pendingFunctionName", "takeFunctionCall", "handleFunctionCall", "approveCommand", "rejectCommand", "runCommand",
                  "turnLimits", "startTurn", "taintTurn", "continueTurn", "stopTurn", "sendUserMessage", "sandboxProbed",
                  "requestPrompt", "tierName", "noteRefusal", "notesCommand", "addNoteByHand"];
     const make = e => {
@@ -2081,7 +2081,7 @@ const U = loadJs("modules/common/functions/untrusted.js", ["isWebUrl", "markdown
     assert.ok(/visible: Ai\.turnTainted\n/.test(box) && /visible: root\.isCommand && Ai\.sandboxActive\n/.test(box));
     // the Stop button and the busy guard of the input
     const chat = read("modules/caelestia/assistant/AiChat.qml");
-    assert.ok(/icon: Ai\.busy \? "stop" : "arrow_upward"/.test(chat) && /if \(Ai\.busy\) \{\n\s*Ai\.stopTurn\(\);\n\s*return;/.test(chat));
+    assert.ok(/icon: Ai\.stoppable \? "stop" : "arrow_upward"/.test(chat) && /if \(Ai\.stoppable\) \{\n\s*Ai\.stopTurn\(\);\n\s*return;/.test(chat));
     assert.ok(/taken = Ai\.sendUserMessage\(inputText\);/.test(chat));
     // the tools come from tools.js, for the format and the mode; an Ollama model without the tools capability gets none
     {

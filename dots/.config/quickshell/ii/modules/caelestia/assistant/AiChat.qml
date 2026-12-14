@@ -515,7 +515,7 @@ Item {
         },
         { // caelestia4
             name: "stop",
-            description: Translation.tr("Stop the reply and the command that are running"),
+            description: Translation.tr("Stop the reply or command and expire pending approvals"),
             execute: () => {
                 Ai.stopTurn();
             }
@@ -2014,14 +2014,14 @@ Inline w/ backslash and round brackets \\(e^{i\\pi} + 1 = 0\\)
                         visible: !root.acpMode // caelestia4: the agent's button is the next one
                         Layout.alignment: Qt.AlignVCenter
                         isRound: true
-                        // caelestia4: while a reply or a command runs, this is the Stop button
-                        icon: Ai.busy ? "stop" : "arrow_upward"
-                        disabled: !Ai.busy && messageInputField.text.length === 0
-                        inactiveColour: Ai.busy ? Colours.palette.m3error : Colours.palette.m3primary
-                        inactiveOnColour: Ai.busy ? Colours.palette.m3onError : Colours.palette.m3onPrimary
-                        Accessible.name: Ai.busy ? Translation.tr("Stop") : Translation.tr("Send")
+                        // caelestia4: Stop also works while idle at an approval. Enter can still send a replacement.
+                        icon: Ai.stoppable ? "stop" : "arrow_upward"
+                        disabled: !Ai.stoppable && messageInputField.text.length === 0
+                        inactiveColour: Ai.stoppable ? Colours.palette.m3error : Colours.palette.m3primary
+                        inactiveOnColour: Ai.stoppable ? Colours.palette.m3onError : Colours.palette.m3onPrimary
+                        Accessible.name: Ai.stoppable ? Translation.tr("Stop") : Translation.tr("Send")
                         onClicked: {
-                            if (Ai.busy) {
+                            if (Ai.stoppable) {
                                 Ai.stopTurn();
                                 return;
                             }

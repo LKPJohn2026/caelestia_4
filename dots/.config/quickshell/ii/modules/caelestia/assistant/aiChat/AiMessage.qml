@@ -322,6 +322,13 @@ Rectangle {
             }
         }
 
+        StyledText {
+            visible: root.messageData?.approvalExpired ?? false
+            text: Translation.tr("Approval expired")
+            color: Colours.palette.m3onSurfaceVariant
+            font: CC.Tokens.font.label.medium
+        }
+
         Loader { // caelestia4: a command or config change the model asks for, waiting for Approve/Reject
             Layout.fillWidth: true
             active: root.messageData?.functionPending ?? false

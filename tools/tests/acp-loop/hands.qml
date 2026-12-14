@@ -488,6 +488,11 @@ ShellRoot {
             check(root.scriptNotes(out).length === 2, "the script ran");
             check(root.notes(out, "_systemctl").length === 2, "ydotool left alone");
             check(!AcpClient.ydotoolStopped, "no ydotool button");
+            const before = Ai.stops;
+            const stamp = JSON.stringify({ version: 1, at: AcpClient.stampAt + 4000, stopped: [] });
+            AcpClient.onStamp(stamp);
+            AcpClient.onStamp(stamp);
+            check(Ai.stops === before + 1, "a fresh external panic stops built-in work once");
         } },
         { name: "end", wait: () => !AcpClient.procAlive, run: () => {
             Quickshell.execDetached(["pkill", "-f", "--", root.other]);

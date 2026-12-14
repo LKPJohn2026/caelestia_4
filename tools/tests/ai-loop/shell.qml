@@ -32,6 +32,66 @@ ShellRoot {
     // The shell's own peak memory (kB): its child's parent is the qs process
     readonly property string peakMemory: 'sed -n "s/^VmHWM:[[:space:]]*\\([0-9]*\\) kB/\\1/p" /proc/$PPID/status'
 
+    function requestsSoFar() {
+        // A reused FileView can still return the previous snapshot immediately after reload().
+        const log = requestLog.createObject(root);
+        const lines = log.text().split("\n").filter(line => line.length > 0);
+        log.destroy();
+        return lines;
+    }
+
+    // Keep the actual card across turns. The stub's command is harmless even on a failing build.
+    function staleCard(label, options) {
+        let card, requests, messages;
+        return [
+            { name: label + " send", run: () => {
+                Ai.clearMessages();
+                Ai.sendUserMessage(options.command ? "S1 uname" : "S8 note");
+            } },
+            { name: label + " pending", wait: () => !Ai.busy && pending() !== undefined, run: () => {
+                card = pending();
+                requests = requestsSoFar().length;
+                if (options.model) {
+                    Ai.currentModelId = "gem";
+                    Ai.currentModelId = "test";
+                } else if (options.backend) {
+                    Config.options.ai.backend = "acp";
+                    Config.options.ai.backend = "builtin";
+                } else if (options.restore) {
+                    Ai.saveChat("pendingchat");
+                    Ai.loadChat("pendingchat");
+                    card = last();
+                    check(all().length === 2 && card.functionCall?.name === "save_note", label + ": loaded the saved note request");
+                } else {
+                    if (options.stop) Ai.stopTurn();
+                    check(Ai.sendUserMessage(label, options.tainted ? "notification" : ""), label + ": replacement accepted");
+                    requests++;
+                }
+                check(!card.functionPending && card.approvalExpired, label + ": card expired");
+            } },
+            { name: label + " click", wait: () => options.restore || options.backend || options.model || idleWith("plain reply"), run: () => {
+                check(Ai.turnTainted === !!options.tainted, label + ": expected taint in the new turn");
+                messages = all().length;
+                // Exercise both handlers independently of the UI flag. Even a stale pending
+                // flag must not let a decision through to the new turn's taint check.
+                if (options.reject || options.tainted) card.functionPending = true;
+                if (options.reject) Ai.rejectCommand(card);
+                else Ai.approveCommand(card);
+                check(!Ai.isBusy(), label + ": no command or request started");
+                check(all().length === messages && outputs().length === 0, label + ": no new message or tool result");
+            } },
+            { name: label + " result", wait: () => !Ai.isBusy(), run: () => {
+                check(requestsSoFar().length === requests, label + ": no automatic request");
+                sh(`test ! -s "${Ai.notesPath}" && echo empty`);
+            } },
+            { name: label + " notes", wait: () => shellCmd.ended, run: () => {
+                check(shellCmd.out === "empty\n" && Ai.notesText === "", label + ": notes file stays empty");
+                if (shellCmd.out !== "empty\n") Ai.clearNotes(true);
+            } },
+            { name: label + " cleanup", wait: () => Ai.notesText === "", run: () => { card = null; } },
+        ];
+    }
+
     property var plan: [
         // The rules folder did not exist at the start: Ai.qml makes it, and a rules file written afterwards is read
         // (a singleton is made when first used: Ai.busy makes it)
@@ -111,7 +171,7 @@ ShellRoot {
         // S4: Stop while the reply streams
         { name: "S4 send", run: () => { Ai.clearMessages(); Ai.sendUserMessage("S4 slow"); } },
         { name: "S4 streaming", wait: () => Ai.busy && last().role === "assistant" && last().content.includes("start"), run: () => {
-            check(!last().done, "S4: the reply is still coming");
+            check(!last().done && Ai.stoppable, "S4: the streaming reply is stoppable");
             Ai.stopTurn();
             root.saved.t = Date.now();
         } },
@@ -119,6 +179,14 @@ ShellRoot {
             const replies = all().filter(m => m.role === "assistant");
             check(Date.now() - root.saved.t < 3000 && replies.length === 1 && replies[0].done && !replies[0].thinking, "S4: the request ended, its message is done (" + (Date.now() - root.saved.t) + " ms)");
             check(last().role === "interface" && last().content === "Stopped.", "S4: the chat says it was stopped");
+            Ai.sendUserMessage("S4 same chat");
+        } },
+        { name: "S4 new chat", wait: () => idleWith("plain reply"), run: () => {
+            Ai.clearMessages();
+            Ai.sendUserMessage("S4 new chat");
+        } },
+        { name: "S4 new reply", wait: () => idleWith("plain reply"), run: () => {
+            check(all().length === 2, "S4: only the new exchange is visible");
         } },
 
         // S5: a tool that needs no approval can't loop: 3 follow-up requests here
@@ -191,11 +259,53 @@ ShellRoot {
             check(all().filter(m => m.role === "assistant").length === 1 && !Ai.turnTainted, "S6: nothing ran, no further request, a refusal does not taint");
         } },
 
+        // Keep the old card to simulate a queued click even after the UI hides Approve.
+        { name: "S8 Stop send", run: () => { Ai.clearMessages(); Ai.sendUserMessage("S8 note"); } },
+        { name: "S8 Stop pending", wait: () => !Ai.busy && pending() !== undefined, run: () => {
+            root.saved.oldNote = pending();
+            check(Ai.notesText === "" && root.saved.oldNote.content.includes("**Note request**"), "S8 Stop: idle with a pending note");
+            check(Ai.stoppable && !Ai.isBusy(), "S8 Stop: pending is stoppable while idle");
+            Ai.stopTurn();
+            check(!Ai.stoppable, "S8 Stop: no work or approval left to stop");
+            check(!root.saved.oldNote.functionPending, "S8 Stop: Stop expires the card");
+            check(Ai.sendUserMessage("S8 after Stop"), "S8 Stop: a follow-up is accepted");
+        } },
+        { name: "S8 Stop stale click", wait: () => idleWith("plain reply"), run: () => {
+            Ai.approveCommand(root.saved.oldNote);
+        } },
+        { name: "S8 Stop result", wait: () => !Ai.busy, run: () => {
+            check(Ai.notesText === "", "S8 Stop: stale approval leaves notes empty, got " + JSON.stringify(Ai.notesText));
+            if (Ai.notesText !== "") Ai.clearNotes(true);
+        } },
+        { name: "S8 Stop cleanup", wait: () => Ai.notesText === "", run: () => { delete root.saved.oldNote; } },
+
+        ...staleCard("S8 stale Reject", { stop: true, reject: true }),
+        ...staleCard("S8 replacement", {}),
+        ...staleCard("S8 tainted replacement", { tainted: true }),
+        ...staleCard("S8 stale command", { stop: true, command: true }),
+        ...staleCard("S8 restore", { restore: true }),
+        ...staleCard("S8 backend switch", { backend: true }),
+        ...staleCard("S8 model switch", { model: true }),
+
+        { name: "S8 reject first", run: () => { Ai.clearMessages(); Ai.sendUserMessage("S8 note"); } },
+        { name: "S8 reject then approve", wait: () => !Ai.busy && pending() !== undefined, run: () => {
+            const card = pending();
+            Ai.rejectCommand(card);
+            Ai.approveCommand(card);
+            check(!card.functionPending && !Ai.isBusy() && outputs().length === 1 && outputs()[0].functionResponse === "Note rejected by user",
+                "S8: Reject then Approve only rejects");
+        } },
+
         // S8: a note waits for approval, is saved as one line, and is in the next request's prompt
         { name: "S8 send", run: () => { Ai.clearMessages(); Ai.sendUserMessage("S8 note"); } },
         { name: "S8 pending", wait: () => !Ai.busy && pending() !== undefined, run: () => {
             check(Ai.notesText === "" && pending().content.includes("**Note request**"), "S8: nothing saved before approval");
-            Ai.approveCommand(pending());
+            const card = pending();
+            Ai.approveCommand(card);
+            Ai.rejectCommand(card);
+            Ai.approveCommand(card);
+            check(!card.functionPending && all().filter(m => m.role === "interface").length === 0 && outputs().length === 1 && outputs()[0].functionResponse === "Note saved",
+                "S8: Approve then Reject and a second Approve only saves once");
         } },
         { name: "S8 saved", wait: () => idleWith("all done") && Ai.notesText.length > 0, run: () => {
             check(/^- \d{4}-\d{2}-\d{2}: likes Helix\n$/.test(Ai.notesText), "S8: the note as one dated line: " + JSON.stringify(Ai.notesText));
@@ -401,8 +511,7 @@ ShellRoot {
 
         // What the server was sent
         { name: "requests", run: () => {
-            requestLog.reload();
-            const logged = requestLog.text().split("\n").filter(line => line.length > 0).map(line => JSON.parse(line));
+            const logged = requestsSoFar().map(line => JSON.parse(line));
             const sent = logged.filter(r => Array.isArray(r.messages)), gem = logged.filter(r => Array.isArray(r.contents));
             const first = sent[0], second = sent[1];
             check(first.stream === true && first.stream_options?.include_usage === true, "requests: usage is asked for");
@@ -420,6 +529,13 @@ ShellRoot {
             const localOff = sent.filter(r => r.messages[r.messages.length - 1].content === "S11 none")[0];
             check(localOff.model === "stubby:2b" && localOff.tools === undefined, "requests: no tools while they are off");
             check(local.model === "stubby:2b" && local.tools.length === 4, "requests: the local model with the tools capability is sent the tools");
+            const stopped = sent.filter(r => r.messages.some(m => m.content === "S4 slow"));
+            const fresh = sent.find(r => r.messages.some(m => m.content === "S4 new chat"));
+            check(stopped.length === 2 && stopped[1].messages.some(m => m.role === "assistant" && m.content === "start")
+                && stopped[1].messages.some(m => m.content === "S4 same chat"), "S4: only the explicit follow-up sends partial output");
+            check(fresh?.messages.length === 2 && fresh.messages[0].role === "system", "S4: new chat sends no partial output");
+            const afterStop = sent.filter(r => r.messages.some(m => m.content === "S8 after Stop"));
+            check(afterStop.length === 1, "S8 Stop: only the follow-up request, got " + afterStop.length);
             const noted = sent.filter(r => r.messages.some(m => m.content === "S8 again"))[0];
             check(noted.messages[0].content.includes("## Notes the user saved") && /- \d{4}-\d{2}-\d{2}: likes Helix/.test(noted.messages[0].content), "requests: the saved note is in the next chat's prompt");
             const follow = gem.filter(r => r.contents.some(c => c.parts?.[0]?.functionResponse))[0];
@@ -437,11 +553,13 @@ ShellRoot {
         onExited: Qt.callLater(() => shellCmd.ended = true) // after the output is in
     }
 
-    FileView {
+    Component {
         id: requestLog
-        path: Quickshell.env("STUB_LOG")
-        blockLoading: true
-        printErrors: false
+        FileView {
+            path: Quickshell.env("STUB_LOG")
+            blockLoading: true
+            printErrors: false
+        }
     }
 
     Timer {

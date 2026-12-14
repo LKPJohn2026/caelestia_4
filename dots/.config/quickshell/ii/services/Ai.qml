@@ -115,6 +115,42 @@ Singleton {
         return requester.running || commandExecutionProc.running || sandboxProbe.pendingRun;
     }
 
+    // Only one call can wait at a time. Keep its authority here, outside the saved transcript.
+    property var approval: null
+    readonly property bool stoppable: busy || approval !== null
+    // The sidebar need not be open when Nexus switches backends.
+    readonly property string backend: Config.options?.ai?.backend ?? "builtin"
+    onBackendChanged: root.stopTurn()
+    // A tool result must never follow a model switch to a different recipient.
+    onCurrentModelIdChanged: root.stopTurn()
+
+    function askApproval(message: AiMessageData) {
+        root.expireApproval();
+        root.approval = { chat: root.messageByID, turn: root.turn, message: message };
+        message.functionPending = true;
+    }
+
+    function expireApproval() {
+        const card = root.approval?.message;
+        root.approval = null;
+        if (card) {
+            card.approvalExpired = true;
+            card.functionPending = false;
+        }
+    }
+
+    function consumeApproval(message: AiMessageData): bool {
+        if (!Turn.matchesApproval(root.approval, root.messageByID, root.turn, message)) return false;
+        if (root.isBusy()) {
+            root.addMessage(Translation.tr("The assistant is still working. Wait for it, or stop it first."), root.interfaceRole);
+            return false;
+        }
+        // Revoke before notifying the UI or running a tool, even for two clicks in the same event.
+        root.approval = null;
+        message.functionPending = false;
+        return true;
+    }
+
     function turnLimits(): var {
         return { "maxSteps": Config.options?.ai?.maxSteps ?? 8, "maxTokens": Config.options?.ai?.maxTurnTokens ?? 0 };
     }
@@ -122,6 +158,7 @@ Singleton {
     // A turn starts with each user message. What the chat already holds from outside (a search, a command's output, a
     // file, a loaded chat) still counts: every request sends the whole chat again
     function startTurn(loaded = false) {
+        root.expireApproval();
         root.turn = Turn.newTurn(root.turnLimits());
         for (const id of root.messageIDs) {
             const why = Turn.messageTaint(root.messageByID[id]);
@@ -157,8 +194,9 @@ Singleton {
 
     // Stop: ends the request and the command that are running; the turn makes no further request
     function stopTurn() {
-        if (!root.isBusy()) return;
+        if (!root.isBusy() && !root.approval) return;
         Turn.stop(root.turn, "user");
+        root.expireApproval();
         if (sandboxProbe.pendingRun) {
             sandboxProbe.pendingRun = false; // approved, not started yet
             commandExecutionProc.message.shellNote = true;
@@ -685,6 +723,7 @@ Singleton {
         root.messageIDs.splice(index, 1);
         root.messageIDs = [...root.messageIDs];
         const message = root.messageByID[id];
+        if (root.approval?.message === message) root.expireApproval();
         delete root.messageByID[id];
         root.releaseMessage(message);
     }
@@ -1100,8 +1139,7 @@ Singleton {
     }
 
     function rejectCommand(message: AiMessageData) {
-        if (!message.functionPending) return;
-        message.functionPending = false; // User decided, no more "thinking"
+        if (!root.consumeApproval(message)) return;
         const name = root.pendingFunctionName(message);
         addFunctionOutputMessage(name, name === "set_shell_config"
             ? Translation.tr("Config change rejected by user")
@@ -1110,20 +1148,14 @@ Singleton {
     }
 
     function approveCommand(message: AiMessageData) {
-        if (!message.functionPending) return;
-        // caelestia4: one thing at a time: an answer to an older request waits until the assistant is idle
-        if (root.isBusy()) {
-            root.addMessage(Translation.tr("The assistant is still working. Wait for it, or stop it first."), root.interfaceRole);
-            return;
-        }
-        message.functionPending = false; // User decided, no more "thinking"
+        if (!root.consumeApproval(message)) return;
 
         // caelestia4: set_shell_config asks first too (a config key can hold a command the shell runs later), and
         // sets exactly the key and value the approval box showed
         const name = root.pendingFunctionName(message);
         if (name === "set_shell_config") {
             const args = message.functionCall.args;
-            // as handleFunctionCall checked (again here: a saved chat can hold a pending request from before that check)
+            // Recheck the arguments at the point of use.
             if (typeof args.key !== "string" || typeof args.value !== "string" || Safety.configKeyProblem(args.key) !== "") return;
             Config.setNestedValue(args.key, args.value);
             addFunctionOutputMessage("set_shell_config", Translation.tr("Set `%1` to `%2`").arg(args.key).arg(args.value));
@@ -1134,7 +1166,7 @@ Singleton {
         if (name === "save_note") {
             const line = Safety.noteLine(message.functionCall?.args?.text);
             if (line === "") return;
-            if (root.turn?.tainted !== false) { // as handleFunctionCall checked (a loaded chat can hold a request)
+            if (root.turn?.tainted !== false) {
                 addFunctionOutputMessage("save_note", root.noteRefusal(), true);
                 return;
             }
@@ -1307,7 +1339,7 @@ Singleton {
             const contentToAppend = `\n\n**${Translation.tr("Config change request")}**\n`;
             message.rawContent += contentToAppend;
             message.content += contentToAppend;
-            message.functionPending = true;
+            root.askApproval(message);
         } else if (name === "save_note") {
             // caelestia4: a note is sent with every later chat, so the user approves the exact line first
             if (Safety.noteLine(args.text) === "") {
@@ -1323,7 +1355,7 @@ Singleton {
             const contentToAppend = `\n\n**${Translation.tr("Note request")}**\n`;
             message.rawContent += contentToAppend;
             message.content += contentToAppend;
-            message.functionPending = true;
+            root.askApproval(message);
         } else if (name === "run_shell_command") {
             if (typeof args.command !== "string" || args.command.length === 0) { // caelestia4: a string, as the box shows it
                 addFunctionOutputMessage(name, Translation.tr("Invalid arguments. Must provide `command`."), true);
@@ -1369,7 +1401,7 @@ Singleton {
             const contentToAppend = `\n\n**${Translation.tr("Command execution request")}**` + record;
             message.rawContent += contentToAppend;
             message.content += contentToAppend;
-            message.functionPending = true; // Use thinking to indicate the command is waiting for approval
+            root.askApproval(message);
         }
         else root.addMessage(Translation.tr("Unknown function call: %1").arg(name), "assistant");
     }
@@ -1391,6 +1423,7 @@ Singleton {
                 "annotations": message.annotations,
                 "annotationSources": message.annotationSources,
                 "searchQueries": message.searchQueries, // caelestia4: a search with no sources still taints (Turn.messageTaint)
+                "approvalExpired": message.approvalExpired || message.functionPending,
                 "functionName": message.functionName,
                 "functionCall": message.functionCall,
                 "functionResponse": message.functionResponse,
@@ -1465,6 +1498,7 @@ Singleton {
                     "annotations": message.annotations,
                     "annotationSources": message.annotationSources,
                     "searchQueries": message.searchQueries ?? [], // caelestia4
+                    "approvalExpired": message.approvalExpired === true || message.functionPending === true,
                     "functionName": message.functionName,
                     "functionCall": message.functionCall,
                     "functionResponse": message.functionResponse,

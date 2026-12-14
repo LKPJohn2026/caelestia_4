@@ -5,7 +5,7 @@ const path = require("path");
 const assert = require("assert");
 const file = path.join(__dirname, "../../../dots/.config/quickshell/ii/services/ai/turn.js");
 const text = fs.readFileSync(file, "utf8");
-const names = ["newTurn", "noteUsage", "taint", "mayContinue", "stop", "summary", "chatTainted", "messageTaint", "TAINT_REASONS"];
+const names = ["newTurn", "matchesApproval", "noteUsage", "taint", "mayContinue", "stop", "summary", "chatTainted", "messageTaint", "TAINT_REASONS"];
 const T = new Function(text.replace(/^\.pragma library\s*/, "") + `\nreturn { ${names.join(", ")} };`)();
 const ok = name => console.log("ok: " + name);
 
@@ -25,6 +25,26 @@ ok("turn.js is a pure library");
     T.taint(other, "search");
     assert.deepStrictEqual(s.taintReasons, [], "two turns share nothing");
     ok("newTurn");
+}
+
+// A pending flag or a copy of a saved card cannot authorize a decision. Check identity before taint.
+{
+    const chat = {}, turn = T.newTurn(null), message = { functionPending: true };
+    const binding = { chat, turn, message };
+    assert.ok(T.matchesApproval(binding, chat, turn, message));
+    assert.ok(!T.matchesApproval(null, chat, turn, message));
+    assert.ok(!T.matchesApproval(binding, {}, turn, message));
+    assert.ok(!T.matchesApproval(binding, chat, turn, { ...message }));
+    const next = T.newTurn(null);
+    assert.ok(!T.matchesApproval(binding, chat, next, message));
+    T.taint(next, "web");
+    assert.ok(!T.matchesApproval(binding, chat, next, message));
+    message.functionPending = false;
+    assert.ok(!T.matchesApproval(binding, chat, turn, message));
+    message.functionPending = true;
+    T.stop(turn, "user");
+    assert.ok(!T.matchesApproval(binding, chat, turn, message));
+    ok("approval belongs to one live card, chat and turn");
 }
 
 // ---- step cap

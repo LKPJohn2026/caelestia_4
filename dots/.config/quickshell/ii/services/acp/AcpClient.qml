@@ -574,6 +574,9 @@ Singleton {
             return;
         }
         if (d.at <= root.stampAt) return;
+        // A helper-only panic reaches us here. The key also calls panic() directly, so ignore its
+        // echo within the same debounce window: a new built-in turn might already have started.
+        if (d.at - root.panicAt >= 3000) Ai.stopTurn();
         root.stampAt = d.at;
         const stopped = Array.isArray(d.stopped) ? d.stopped.filter(x => typeof x === "string").slice(0, 40) : [];
         const what = stopped.map(x => x === "agent" ? Translation.tr("the agent") : x === "ydotool" ? "ydotool"

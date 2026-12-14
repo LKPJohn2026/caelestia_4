@@ -337,7 +337,7 @@ assert.ok(/active: root\.service !== Ai && AcpClient\.pendingPermission\(root\.m
 assert.ok(/readonly property var modelEntry: root\.service\?\.models\?\.\[root\.messageData\?\.model\]/.test(msg));
 assert.ok(!/Ai\.models\[/.test(msg), "the header looks a model up safely");
 assert.ok(/visible: messageData\?\.role === 'assistant' && root\.service === Ai/.test(msg), "no regenerate with an agent");
-assert.ok(/icon: Ai\.busy \? "stop" : "arrow_upward"/.test(chat) && /if \(Ai\.busy\) \{\n\s*Ai\.stopTurn\(\);\n\s*return;/.test(chat));
+assert.ok(/icon: Ai\.stoppable \? "stop" : "arrow_upward"/.test(chat) && /if \(Ai\.stoppable\) \{\n\s*Ai\.stopTurn\(\);\n\s*return;/.test(chat));
 assert.ok(/taken = Ai\.sendUserMessage\(inputText\);/.test(chat));
 assert.ok(/icon: root\.acpMode && AcpClient\.busy \? "stop" : "arrow_upward"/.test(chat) && /if \(AcpClient\.busy\) \{\n\s*AcpClient\.stopTurn\(\);\n\s*return;/.test(chat));
 assert.ok(/readonly property bool acpMode: Config\.options\.ai\.backend === "acp"/.test(chat));

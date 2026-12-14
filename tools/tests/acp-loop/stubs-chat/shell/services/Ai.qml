@@ -12,6 +12,7 @@ Singleton {
     property var lines: []
     property var taints: []
     property bool busy: false
+    property bool stoppable: busy
     property bool turnTainted: false
     property real temperature: 0.5
     property bool currentModelHasApiKey: false

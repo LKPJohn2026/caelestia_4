@@ -62,6 +62,13 @@ function newTurn(limits) {
     };
 }
 
+// A live chat owns one message map and each user turn owns a fresh state object. Identity matters:
+// restored messages may have the same IDs and text, but can never inherit the right to answer a card.
+function matchesApproval(binding, chat, state, message) {
+    return !!message && message.functionPending === true && !!chat && binding?.chat === chat
+        && binding.turn === state && state?.stopped === "" && binding.message === message;
+}
+
 function count(v) {
     const n = Number(v);
     return typeof v !== "boolean" && v !== null && v !== "" && Number.isFinite(n) && n >= 0 ? n : -1;

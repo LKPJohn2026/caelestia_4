@@ -225,8 +225,12 @@ command, with every process the command started, also one it put in a session of
 with a double fork. Not ended: a program the command had another process start (`systemd-run`, `hyprctl dispatch
 exec`, a D-Bus service), which is not below the command. The time limit ends the same processes. A command that ends
 by itself leaves what it started in the background running, as it would from a terminal. What a stopped command
-printed is not sent anywhere, and a command still running when you clear the chat or load another leaves nothing in
-the new one.
+printed stays in the chat. Stop sends no further request. If you continue the same chat, the next request can
+include a partial reply or command output. A new chat starts without either.
+
+While a built-in tool waits for approval, **Stop** and `/stop` still work. You can also press Enter to send a
+replacement message. Either action expires the card, as does switching models or backends, loading a chat
+or receiving a panic event. Saved chats keep the request as history. Only the first Approve or Reject on a live card takes effect.
 
 ### What a command can do: the badge
 
