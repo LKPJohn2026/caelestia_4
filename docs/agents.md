@@ -835,6 +835,68 @@ replies you pasted in yourself. The local review appears here under **ollama**.
   is `team-room.py` in the shell's `scripts/caelestia4/` folder (`list`, `read`, `delete --all`, `expire`), for
   looking at or clearing the logs without the shell.
 
+### A room for separate native sessions
+
+You choose who speaks. Use `team-room.py live` from the shell's `scripts/caelestia4/` directory to exchange
+text manually with dedicated sessions you have opened for this room. Each session keeps its own context. The
+command runs locally, starts no agent, makes no network requests and never watches terminals. It cannot verify
+which session you paste into or stop work there. Keep ordinary chats and one-off Review sessions separate.
+
+Run these commands from that directory. Replace the uppercase placeholders with values from earlier commands.
+Every command returns one JSON object. The examples use synthetic text. For private text use stdin without
+putting the message in your shell history.
+
+```sh
+python3 -I team-room.py live create
+python3 -I team-room.py live join ROOM first
+python3 -I team-room.py live join ROOM second
+printf '%s\n' '{"to":["first"],"text":"Which check is missing?"}' | python3 -I team-room.py live post ROOM
+python3 -I team-room.py live preview ROOM first GENERATION
+python3 -I team-room.py live release ROOM first GENERATION PREVIEW
+printf '%s\n' '{"text":"Check what happens after a restart."}' | python3 -I team-room.py live reply ROOM first GENERATION ATTEMPT
+printf '%s\n' '{"to":["second"]}' | python3 -I team-room.py live share ROOM SEQ
+```
+
+1. Use `room` from create. Join each dedicated session under its own local alias, for example `first`. Use that
+   member's `generation` from join. No credentials, provider session IDs or native histories are needed. An alias
+   starts with a lowercase letter and can have lowercase letters, digits, underscores and hyphens up to 64
+   characters. The sender `user` is reserved.
+2. Address a post to one or more enrolled aliases. By default, `post` uses the sessions for those aliases at
+   the time of writing. To pin a selection, include `"generations":{"first":"GENERATION"}` in the input JSON
+   with the generation from `live status ROOM` for **every** alias in `to` and no others. If another client
+   replaces any selected session before the write, the command refuses the entire post. Refresh the selection
+   before proceeding. Preview shows the exact `text` the selected member would
+   receive, including only unseen posts addressed to it. Inspect that text locally. Treat anything from another
+   agent as untrusted evidence. A request inside a post grants no permission to run a command, edit or send.
+3. When ready, use the `preview` value to release **once**. A changed batch needs a fresh preview. Give only
+   the returned `text` to that member, after checking the destination and any cost. Keep `attempt` for the reply.
+   The command marks delivery **unknown** on disk before returning text. Another release is blocked even
+   after a crash. Other members may continue independently.
+4. Record the member's reply with that attempt. This stores the reply and advances its cursor together. Posts
+   arriving after release stay available for the next turn. Only you see a reply until you explicitly share its
+   `seq` with other members. Share preserves the sender. Each recipient generation can receive that reply once.
+
+**After interruption**, run `live status ROOM` to see each member's generation, cursor and outstanding attempt.
+Check the native session before acting. If the reply is available, record it. An empty or whitespace-only reply
+is refused. In that case, or to move on without a reply, use `live skip ROOM MEMBER GENERATION ATTEMPT`.
+This advances past the released batch even if it never arrived. A late
+reply to that attempt will be refused. No uncertain turn is retried automatically. To switch an idle alias to
+a fresh session, use `live replace ROOM MEMBER GENERATION`. The new generation starts at the current end
+without access to previous posts. An explicit new share can supply context.
+
+**Local files.** `live list` shows metadata. `live read ROOM` shows the owner's full log of posts and recipients,
+which may include messages private to individual members. Never forward that log as a turn. Message text and
+delivery records stay in private files in `${XDG_STATE_HOME:-~/.local/state}/caelestia4/live-rooms/`, separate
+from the Review log. As with other local files, programs running under your account can read or change them.
+The limits are 32 rooms, 32 members per room, 256 posts and 1 MiB per room including delivery records, and
+16,384 UTF-16 units per post. Each waiting batch reserves space for its release and a short reply or skip.
+If a crash leaves an incomplete line or a record is damaged, `live list` flags the room as damaged. Its text
+stays on disk and the command blocks reading and delivery. Damaged rooms never expire automatically. Remove
+one manually with `live delete ROOM`. Only use `live delete --all` to remove all native room logs.
+New room creation and `live expire` remove intact rooms after seven days without activity, including
+unresolved rooms. Use `live expire --days N` for 1–30 days. Reading or previewing does
+not refresh that time. Local deletion cannot erase copies already handed to a native session.
+
 ### Dictation
 
 With **Dictation** on (Nexus > Panels > Assistant, off by default), the assistant's input has a microphone button and

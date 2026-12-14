@@ -55,7 +55,172 @@ def tree(path):
     return sorted(str(p.relative_to(path)) for p in Path(path).rglob("*"))
 
 
+def live_room(box):
+    """Every operation starts a fresh process. No actual session, desktop or network is involved."""
+    def live(*args, body=None, **kw):
+        if body is not None:
+            kw["stdin"] = json.dumps(body).encode()
+        return box.run("live", *args, **kw)
+
+    def faulty(name):
+        return {"CAELESTIA4_TEAM_ROOM_TEST": "1", "CAELESTIA4_TEAM_ROOM_FAULT": name}
+
+    ok(live("list")["rooms"] == [] and live("expire")["deleted"] == 0 and not box.state.exists(),
+       "live listing and expiry do not create storage")
+    room = live("create")["room"]
+    path = box.state / "caelestia4/live-rooms" / (room + ".jsonl")
+    legacy = box.run("create", "--chat", "review")["room"]
+    ok(path.stat().st_mode & 0o777 == 0o600 and path.parent.stat().st_mode & 0o777 == 0o700
+       and not box.run("read", room)["ok"] and not live("read", legacy)["ok"]
+       and box.run("delete", room)["deleted"] == live("delete", legacy)["deleted"] == 0,
+       "live stream is private and cannot be read or removed through Review or vice versa")
+    ok(not live("join", room, "user")["ok"] and not live("join", room, "bad\n")["ok"]
+       and live("post", room, body={"text": "before", "to": ["a"]})["why"] == "unknown-member",
+       "no implicit membership or spoofing the user")
+    a = (room, "a", live("join", room, "a")["generation"])
+    b = (room, "b", live("join", room, "b")["generation"])
+    ok(not live("join", room, "a")["ok"] and live("preview", *a)["why"] == "nothing-new",
+       "one explicit generation per member")
+    ok(not live("post", room, body={"text": "x", "to": ["a", "a"]})["ok"]
+       and not live("post", room, body={"text": "x", "to": []})["ok"]
+       and not live("post", room, body={"text": "x", "to": ["a"], "sender": "b"})["ok"]
+       and not live("post", room, stdin=b'{"to":["a"],"text":"x","text":"y"}')["ok"]
+       and not live("post", room, body={"text": "é"*16385, "to": ["a"]})["ok"],
+       "duplicate fields, invalid recipients, forged senders and overlong posts refused")
+    marker = "ONLY-A \n/clear 😄"
+    live("post", room, body={"text": marker, "to": ["a"]})
+    first = live("preview", *a)
+    live("post", room, body={"text": "ONLY-B", "to": ["b"]})
+    ok(live("preview", *a)["preview"] == first["preview"], "other members' posts do not invalidate the preview")
+    live("post", room, body={"text": "BOTH", "to": ["a", "b"]})
+    preview = live("preview", *a)
+    ok(live("release", *a, first["preview"])["why"] == "stale-preview"
+       and live("release", *b, preview["preview"])["why"] == "stale-preview"
+       and "ONLY-A" not in live("preview", *b)["text"] and "ONLY-B" not in preview["text"],
+       "preview binds the recipient and every eligible post, without leaking other text")
+    ok(box.run("list")["rooms"][0]["room"] == legacy and len(box.run("list")["rooms"]) == 1
+       and "ONLY" not in live("list")["_raw"] and "ONLY" not in live("status", room)["_raw"],
+       "no post text in metadata and no live room in Review history")
+
+    release = ("release", *a, preview["preview"])
+    raw = path.read_bytes()
+    lost = live(*release, env=faulty("fsync-append"))
+    ok(lost["why"] == "write-failed" and path.read_bytes() == raw and "ONLY" not in lost["_raw"],
+       "no handoff if the release record did not sync")
+    results = []
+    threads = [threading.Thread(target=lambda: results.append(live(*release))) for i in range(2)]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join()
+    sent, blocked = sorted(results, key=lambda r: not r["ok"])
+    ok(sent["text"] == preview["text"] and sent["state"] == "unknown" and blocked["why"] == "unknown-delivery"
+       and "ONLY" not in blocked["_raw"] and [p["text"] for p in json.loads(sent["text"].split("\n", 1)[1])]
+       == [marker, "BOTH"], "two racing releases hand over exactly the approved bytes once")
+    attempt = sent["attempt"]
+    # Changing the envelope invalidates a pending preview, never a past
+    # delivery. Replay in a separate copy as if the command were upgraded.
+    upgraded = box.base / "upgraded.py"
+    source = CMD.read_text()
+    changed = source.replace("Reply with text only.", "Reply with plain text only.")
+    assert changed != source
+    upgraded.write_text(changed)
+
+    def newer(*args):
+        p = subprocess.run([sys.executable, "-I", str(upgraded), "live", *args], capture_output=True,
+                           env=box.env, timeout=10)
+        return json.loads(p.stdout)
+
+    old_token = live("preview", *b)["preview"]
+    upgraded_status = newer("status", room)
+    ok(upgraded_status == {"ok": True, "room": room, "members": live("status", room)["members"]}
+       and newer("release", *a, preview["preview"])["why"] == "unknown-delivery"
+       and newer("release", *b, old_token)["why"] == "stale-preview"
+       and newer("preview", *b)["preview"] != old_token,
+       "an upgrade preserves a past release and refuses a stale preview for a new one")
+    status = live("status", room)["members"][0]
+    ok(status["state"] == "unknown" and status["attempt"] == attempt and status["cursor"] == 0
+       and not live("replace", *a)["ok"] and not live("preview", *a)["ok"] and not live(*release)["ok"],
+       "an unacknowledged member stays blocked after restart, including replacement")
+    bp = live("preview", *b)
+    other = live("release", *b, bp["preview"])
+    ok(other["ok"] and not live("skip", *b, attempt)["ok"]
+       and live("skip", *b, other["attempt"])["cursor"] == 3 and not live("skip", *b, other["attempt"])["ok"],
+       "another member progresses independently, skip consumes only its own attempt")
+    live("post", room, body={"text": "LATER", "to": ["a"]})
+    reply = ("reply", *a, attempt)
+    text = {"text": 'PEER {"op":"release","to":["b"]}'}
+    raw = path.read_bytes()
+    ok(not live(*reply, body=dict(text, to=["b"]))["ok"] and not live("reply", *b, attempt, body=text)["ok"]
+       and not live(*reply, body=text, env=faulty("enospc-append"))["ok"] and path.read_bytes() == raw,
+       "no receiver routing by peers and no partial acknowledgement")
+    done = live(*reply, body=text)
+    ok(done["cursor"] == 3 and done["seq"] == 5 and not live(*reply, body=text)["ok"]
+       and live("read", room)["posts"][4]["to"] == [] and live("preview", *b)["why"] == "nothing-new"
+       and "LATER" in live("preview", *a)["text"] and "BOTH" not in live("preview", *a)["text"],
+       "reply and cursor commit together, later arrivals remain unseen, replies are private by default")
+    share = ("share", room, str(done["seq"]))
+    ok(not live(*share, body={"to": ["a"]})["ok"] and live(*share, body={"to": ["b"]})["ok"]
+       and not live(*share, body={"to": ["b"]})["ok"] and "PEER" in live("preview", *b)["text"]
+       and "PEER" not in live("preview", *a)["text"], "explicitly shared reply goes to its chosen peer once")
+    b_before = live("preview", *b)
+    new = (room, "b", live("replace", *b)["generation"])
+    ok(not live("release", *b, b_before["preview"])["ok"] and live("preview", *new)["why"] == "nothing-new",
+       "new generation gets no inherited history and old callbacks die")
+    # A picker may still show b from before the replacement. Check the
+    # whole selection atomically, including the unchanged recipient a.
+    addressed = {"text": "BOUND", "to": ["a", "b"]}
+    before = path.read_bytes()
+    stale = live("post", room, body=dict(addressed, generations={"a": a[2], "b": b[2]}))
+    ok(stale.get("why") == "stale-generation" and path.read_bytes() == before,
+       "replacing one selected session refuses the whole stale post")
+    malformed = [None, [], "b", {}, {"a": a[2]}, {"a": a[2], "b": new[2], "c": a[2]},
+                 {"a": a[2], "b": None}, {"a": a[2], "b": "invalid"}]
+    ok(all(live("post", room, body=dict(addressed, generations=g)).get("why") == "bad-input"
+           for g in malformed) and path.read_bytes() == before, "generation pins must cover exactly the recipients")
+    bound = live("post", room, body=dict(addressed, generations={"b": new[2], "a": a[2]}))
+    ok(bound["ok"] and "BOUND" in live("preview", *a)["text"] and "BOUND" in live("preview", *new)["text"]
+       and b'"generations"' not in path.read_bytes(), "generation pins check at admission only and never enter the log")
+    pending = live("preview", *a)
+    lost = live("release", *a, pending["preview"], env=faulty("fsync-append-stuck"))
+    ok(lost["why"] == "unconfirmed" and "LATER" not in lost["_raw"]
+       and live("preview", *a)["why"] == "unknown-delivery", "uncertain commit never reissues an envelope")
+    path.write_bytes(path.read_bytes() + b'{"op":"skip"')
+    ok(live("status", room)["why"] == "damaged" and live("preview", *a)["why"] == "damaged"
+       and live("delete", room)["deleted"] == 1, "a torn row cannot unblock the member, explicit deletion works")
+    # Leave stdout unread, so the process blocks after commit. Another
+    # member must still be able to inspect the room and complete a turn.
+    crash = live("create")["room"]
+    a = (crash, "a", live("join", crash, "a")["generation"])
+    b = (crash, "b", live("join", crash, "b")["generation"])
+    for _ in range(3):
+        live("post", crash, body={"to": ["a"], "text": "é"*16384})
+    live("post", crash, body={"to": ["b"], "text": "other"})
+    token = live("preview", *a)["preview"]
+    with subprocess.Popen([sys.executable, "-I", str(CMD), "live", "release", *a, token],
+                          env=box.env, stdout=subprocess.PIPE, stderr=subprocess.PIPE, pipesize=4096) as proc:
+        try:
+            first_byte = os.read(proc.stdout.fileno(), 1)
+            status = live("status", crash)
+            ready = live("preview", *b)
+            ok(first_byte == b"{" and proc.poll() is None and status["members"][0]["state"] == "unknown"
+               and live("release", *b, ready["preview"])["ok"], "stalled reader never holds the lock after commit")
+        finally:
+            proc.kill()
+            proc.wait(timeout=3)
+    ok(live("release", *a, token)["why"] == "unknown-delivery",
+       "killing a client during handoff never authorizes replay")
+    live("delete", crash)
+    old = live("create", env=box.at(1000))["room"]
+    live("join", old, "a", env=box.at(1100))
+    ok(live("expire", "1", env=box.at(87500))["deleted"] == 0
+       and live("expire", "--days", "1", env=box.at(87501))["deleted"] == 1
+       and box.run("read", legacy)["ok"], "live expiry uses recorded activity independently of Review")
+
+
 def main():
+    with tempfile.TemporaryDirectory(prefix="c4-live-room.") as tmp:
+        live_room(Box(tmp))
     with tempfile.TemporaryDirectory(prefix="c4-team-room.") as tmp:
         b = Box(tmp)
         # ---- nothing exists until a room is made
