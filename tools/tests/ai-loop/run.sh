@@ -37,6 +37,10 @@ grep -v '^import Quickshell\.Wayland$' "$II/services/Ai.qml" > "$shell/services/
 cp -R "$II/services/ai" "$shell/services/ai"
 # The Review preview: its state (AssistantReview.qml) and the brief it builds (services/team/plan.js)
 cp -R "$II/services/team" "$shell/services/team"
+# Single and Review run together. Only the Review transport gets the inert
+# fixture. The independent panic helper keeps its real supervisor.
+cp tools/tests/team-loop/helper.py "$shell/scripts/caelestia4/review-fixture.py"
+sed -i 's/team-workers.py/review-fixture.py/' "$shell/services/team/ReviewTransport.qml"
 cp "$II/services/AssistantReview.qml" "$shell/services/"
 cp "$II/modules/common/functions/"{StringUtils,FileUtils,ObjectUtils}.qml "$shell/modules/common/functions/"
 # curl, for the Ollama addresses only: /api/ps is answered from a file, and a chat request to localhost:11434 goes to

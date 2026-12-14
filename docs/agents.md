@@ -715,6 +715,13 @@ or for the replies of a session loaded again. If the chat changes while the prev
 message, make the answer again, send a new message, clear or load a chat), the preview closes and nothing is copied;
 open **Review** again. A brief too long to copy whole is refused, never cut.
 
+### Testing a managed review
+
+The managed HTTP route has no send control yet. The offline tests use a loopback server and a synthetic
+credential. They check that each request carries one approved brief, that a stopped reply stays partial,
+and that a lost connection never causes an automatic retry. Stopping a local process cannot confirm what
+a remote service has already received or billed.
+
 ### The review request list
 
 With **Review** on, the Assistant has a second page, **Review requests**. It lists the reviews that run, the requests

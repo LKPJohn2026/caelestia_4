@@ -9,7 +9,7 @@ import "policy.js" as Policy
 import "profiles.js" as Profiles
 
 // caelestia4: views observe this shell singleton. Only an explicit start advances
-// a preview to two simulated reviews. Neither worker has a transport to Single.
+// a preview to simulation or an isolated review. Neither uses Single for transport.
 Singleton {
     id: root
 
@@ -343,6 +343,7 @@ Singleton {
     // An explicit import into the brief `id`. Refused when that brief is no longer the selected one, when its chat,
     // link or policy revision moved (current()), and over the bounds. It sends nothing and marks nothing reviewed.
     function importReply(id, request, text) {
+        if (brief?.readAccount) return Attempts.refuse("bad-destination");
         const why = Policy.refusal(policy, brief?.revision);
         if (why) return Attempts.refuse(why);
         if (!current(id, request)) return Attempts.refuse("stale-brief");
@@ -397,6 +398,13 @@ Singleton {
     // One selected manual brief. The id identifies this preview, never a
     // message. The caller supplies the same request shape as AssistantReview.
     function plan(service, request) {
+        if (request?.destination !== "clipboard") return Attempts.refuse("bad-destination");
+        return prepare(service, request);
+    }
+
+    function prepare(service, request) {
+        // Admission and the post-connect grant both check the original preview.
+        if (round && brief?.readAccount) return Attempts.refuse("busy");
         const why = Policy.refusal(policy, policy?.revision);
         if (why) return Attempts.refuse(why);
         const built = Plan.brief(request);
@@ -421,7 +429,128 @@ Singleton {
             && source.linkValid(request.link);
     }
 
+    // The account reader is supplied by the preview owner, so discovering
+    // routes loads neither Single nor its credentials. Only its revision
+    // survives preview. Every retry starts with a new preview and attempt.
+    function httpProfile() { return Profiles.managed(); }
+
+    function planHttp(service, request, readAccount) {
+        const route = httpProfile();
+        if (ai !== 1 || !review) return Attempts.refuse(ai === 2 ? "local-only" : "disabled");
+        if (request?.destination !== route.model || typeof readAccount !== "function")
+            return Attempts.refuse("bad-destination");
+        let account;
+        try { account = readAccount(); } catch (_) { return Attempts.refuse("setup-needed"); }
+        if (!Profiles.usable(route, account)) return Attempts.refuse("setup-needed");
+        const result = prepare(service, request);
+        if (result.ok) {
+            brief.accountRevision = account.revision;
+            brief.readAccount = readAccount;
+            result.route = route;
+        }
+        return result;
+    }
+
+    function accountFor(ticket) {
+        if (!ticket?.readAccount || ai !== 1 || !review || ticket.revision !== policy.revision) return null;
+        let account;
+        try { account = ticket.readAccount(); } catch (_) { return null; }
+        return Profiles.usable(httpProfile(), account) && account.revision === ticket.accountRevision ? account : null;
+    }
+
+    function startHttp(id, request) {
+        if (ai !== 1 || !review) return Attempts.refuse(ai === 2 ? "local-only" : "disabled");
+        if (!brief?.readAccount || brief.started || !current(id, request)) return Attempts.refuse("stale-brief");
+        if (!accountFor(brief)) return Attempts.refuse("route-changed");
+        if (round || Attempts.liveCount(book)) return Attempts.refuse("busy");
+        if (cleanup !== "ready") return Attempts.refuse("cleanup-pending");
+        if (known && !verified(transport.registry())) {
+            cleanup = "unconfirmed";
+            brief = null;
+            changes++;
+            return Attempts.refuse("cleanup-unconfirmed");
+        }
+        const ticket = brief;
+        const now = Date.now();
+        const opened = Attempts.openAttempt(book, { run: id + "/mistral", profileRevision: 1,
+            policyRevision: policy.revision, now: now });
+        if (!opened.ok) return opened;
+        const w = { attempt: opened.attempt, generation: opened.generation, sender: "mistral",
+            revision: policy.revision, link: Object.assign({}, request.link), cleanup: "", deadline: now + 60000,
+            phase: "http", answer: "", text: "", error: "", ticket: ticket };
+        ticket.started = true;
+        recovered = [];
+        workers = [w];
+        starts++;
+        const pair = { members: workers, ready: false, epoch: ticket.epoch, pending: 1 };
+        round = pair;
+        transport.runHelper(["http", instance, pair.epoch, w.attempt], () => {
+            if (round !== pair) return null;
+            known = true;
+            pair.ready = true;
+            if (Attempts.status(book, w.attempt)?.ended) return null;
+            const account = accountFor(ticket);
+            if (!account || !current(id, request) || !live(w, Date.now())) {
+                w.error = "route-changed";
+                if (Attempts.endAttempt(book, w.attempt, "interrupted", Date.now()).ok) retire(w, "interrupted");
+                return null;
+            }
+            return { key: account.key, text: ticket.binding.text };
+        }, result => {
+            if (round !== pair) return;
+            pair.pending--;
+            if (Attempts.liveCount(book)) {
+                w.error = pair.ready ? "disconnected" : "launch-failed";
+                Attempts.endAttempt(book, w.attempt, "interrupted", Date.now());
+                retire(w, "interrupted");
+            }
+            settle(pair);
+        }, frame => {
+            if (round !== pair || !live(w, Date.now())) return;
+            const at = Date.now();
+            if (frame?.confirm === true) {
+                if (!current(id, request)) {
+                    w.error = "route-changed";
+                    Attempts.endAttempt(book, w.attempt, "interrupted", at);
+                    retire(w, "interrupted");
+                    return false;
+                }
+                // No signal between the last check and the write. An observer
+                // could change policy synchronously in a changes handler.
+                Attempts.note(book, w.attempt, "delivery", "unknown", at);
+                return true;
+            }
+            if (frame?.received === true) {
+                Attempts.note(book, w.attempt, "delivery", "sent", at);
+                changes++;
+                return;
+            }
+            if (typeof frame?.chunk === "string" && w.text.length + frame.chunk.length <= replyLimit) {
+                w.text += frame.chunk;
+                Attempts.note(book, w.attempt, "reply", "partial", at);
+                Attempts.note(book, w.attempt, "delivery", "sent", at);
+                changes++;
+                return;
+            }
+            const complete = frame?.outcome === "complete" && w.text.trim() !== "";
+            if (complete) {
+                Attempts.note(book, w.attempt, "reply", "complete", at);
+            } else {
+                w.error = frame?.outcome || "invalid-reply";
+                if (!w.text) Attempts.note(book, w.attempt, "reply", "missing", at);
+            }
+            const end = complete ? "finished" : "interrupted";
+            Attempts.endAttempt(book, w.attempt, end, at);
+            retire(w, end);
+            changes++;
+        });
+        pulse.start();
+        changes++;
+        return { ok: true, attempt: w.attempt };
+    }
+
     function start(id, request) {
+        if (brief?.readAccount) return Attempts.refuse("bad-destination");
         const why = Policy.refusal(policy, brief?.revision);
         if (why) return Attempts.refuse(why);
         if (!current(id, request) || brief.started) return Attempts.refuse("stale-brief");
@@ -476,6 +605,13 @@ Singleton {
         const state = Attempts.status(book, w.attempt);
         if (!state || state.ended) return false;
         if (checkedPair ? round !== checkedPair : !checkRound()) return false;
+        if (w.ticket && (!accountFor(w.ticket) || now >= w.deadline)) {
+            w.error = now >= w.deadline ? "timeout" : "route-changed";
+            Attempts.endAttempt(book, w.attempt, "interrupted", now);
+            retire(w, "interrupted");
+            changes++;
+            return false;
+        }
         if (!source || !source.linkValid(w.link) || state.generation !== w.generation || now >= w.deadline || Policy.refusal(policy, w.revision)) {
             Attempts.endAttempt(book, w.attempt, "interrupted", now);
             retire(w, "interrupted");
@@ -552,7 +688,7 @@ Singleton {
         const now = Date.now();
         let changed = false;
         for (const w of workers) {
-            if (!live(w, now, pair) || w.phase === "waiting") continue;
+            if (!live(w, now, pair) || w.phase === "waiting" || w.phase === "http") continue;
             changed = true;
             if (w.phase === "starting") {
                 const sent = delivery(w.sender) === "sent";
@@ -588,7 +724,7 @@ Singleton {
             attempts: recovered.length ? recovered.map(row => Object.assign({}, row, {
                 cleanup: cleanup === "unconfirmed" ? cleanup : row.ended === "stopped" ? "stopped" : ""
             })) : workers.map(w => Object.assign(Attempts.status(book, w.attempt),
-                { sender: w.sender, cleanup: w.cleanup, answer: w.answer, text: w.text })),
+                { sender: w.sender, cleanup: w.cleanup, answer: w.answer, text: w.text, error: w.error || "" })),
             room: room.map(post => ({ sender: post.sender, attempt: post.attempt, text: post.text, reply: post.reply, stored: post.stored })),
             log: log ? { id: log.id, state: log.state } : null,
             undeleted: undeleted.slice(),

@@ -457,7 +457,7 @@ def install():
     for before, after in [
         ('if __name__ == "__main__":', HOOKS+'\nif __name__ == "__main__":'),
         ('key = payload(fd, *args)', 'register(); key = payload(fd, *args)'),
-        ('print(key, flush=True)', 'tree(key); print(key, flush=True)'),
+        ('def simulate(key):', 'def simulate(key):\n    tree(key)'),
         ('sys.stdin.buffer.read(1)', 'time.sleep(90) if (root/"hung").exists() else sys.stdin.buffer.read(1)'),
         ('os.replace(tmp,', 'require(not (root/"fail-write").exists()); os.replace(tmp,'),
         ('children = {}', 'barrier("intent"); children = {}')]:

@@ -3,8 +3,8 @@ import Quickshell
 import Quickshell.Io
 import qs.modules.common
 
-// Only the fixed local simulation helper crosses the process boundary.
-// Never include a prompt, a reply, a decision or a worker-supplied path.
+// Only the fixed supervisor crosses the process boundary. The private
+// request is written once on stdin after admission, never passed in argv.
 Scope {
     id: root
 
@@ -20,26 +20,46 @@ Scope {
             id: job
             property var startedPair
             property var done
+            property var receive: null
+            property bool released: false
+            property bool granted: false
+            stdinEnabled: receive !== null
+            function finish(code) {
+                if (!done) return;
+                const cb = done;
+                done = null;
+                if (code !== 0) result.ok = false;
+                cb(result);
+                destroy();
+            }
             property var result: ({ ok: false })
             stdout: SplitParser {
                 onRead: data => {
                     let frame;
                     try { frame = JSON.parse(data); } catch (_) { return; }
-                    if (frame?.ready === true && job.startedPair) job.startedPair();
+                    if (frame?.ready === true && job.startedPair && !job.released) {
+                        job.released = true;
+                        const input = job.startedPair();
+                        if (job.receive) {
+                            if (input) job.write(JSON.stringify(input) + "\n");
+                            else job.stdinEnabled = false;
+                        }
+                    } else if (job.receive && job.released && frame?.confirm === true && !job.granted) {
+                        job.granted = true;
+                        if (job.receive(frame)) job.write("send\n");
+                        job.stdinEnabled = false;
+                    } else if (job.receive && (job.granted || frame?.outcome) && typeof frame?.ok !== "boolean") job.receive(frame);
                     else if (typeof frame?.ok === "boolean") job.result = frame;
                 }
             }
-            onExited: code => {
-                if (code !== 0) result.ok = false;
-                done(result);
-                destroy();
-            }
+            onExited: code => finish(code)
+            onRunningChanged: if (!running && done) finish(1)
         }
     }
 
-    function runHelper(args, ready, done) {
+    function runHelper(args, ready, done, receive = null) {
         const job = commandComponent.createObject(root, {
-            command: helper.concat(args), startedPair: ready, done: done
+            command: helper.concat(args), startedPair: ready, done: done, receive: receive
         });
         job.running = true;
     }

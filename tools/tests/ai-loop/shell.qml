@@ -738,6 +738,37 @@ ShellRoot {
             Ai.clearMessages();
         } },
 
+        { name: "isolated question", run: () => {
+            Config.options.ai.review.enabled = true;
+            TeamController.initialize();
+            Ai.sendUserMessage("isolation question");
+        } },
+        { name: "isolated review", wait: () => idleWith("plain reply") && TeamController.cleanup === "ready", run: () => {
+            const req = { action: "second-opinion", destination: TeamController.httpProfile().model,
+                question: all()[0].content, answer: last().content, link: Ai.answerLink(last()).link };
+            const p = TeamController.planHttp(Ai, req, () => Object.assign(TeamController.httpProfile(),
+                { key: "fake-test-key", revision: 1 }));
+            root.saved.single = [Ai.messageIDs.join(), Ai.turnId, Ai.currentModelId, Ai.busy].join("|");
+            check(p.ok && TeamController.startHttp(p.id, req).ok, "isolated review starts");
+        } },
+        { name: "concurrent Single", wait: () => TeamController.snapshot().attempts[0]?.text === "review-only", run: () => {
+            check(root.saved.single === [Ai.messageIDs.join(), Ai.turnId, Ai.currentModelId, Ai.busy].join("|"),
+                "review leaves Single idle and unchanged");
+            check(Ai.sendUserMessage("L5 slow"), "Single can send during review");
+        } },
+        { name: "independent stop", wait: () => Ai.busy && last()?.content === "start", run: () => {
+            const row = TeamController.snapshot().attempts[0];
+            check(!row.ended && TeamController.cancel(row.attempt).ok && Ai.busy, "review Stop leaves Single running");
+        } },
+        { name: "isolated cleanup", wait: () => !TeamController.round, run: () => {
+            check(Ai.busy && all().every(m => !m.content.includes("review-only")) &&
+                !requestsSoFar().some(l => l.includes("review-only") || l.includes("second opinion")),
+                "no review text in Single or its requests");
+            Ai.stopTurn();
+            Config.options.ai.review.enabled = false;
+        } },
+        { name: "finish independent stop", wait: () => !Ai.busy, run: () => Ai.clearMessages() },
+
         { name: "requests", run: () => {
             const logged = requestsSoFar().map(line => JSON.parse(line));
             const sent = logged.filter(r => Array.isArray(r.messages)), gem = logged.filter(r => Array.isArray(r.contents));

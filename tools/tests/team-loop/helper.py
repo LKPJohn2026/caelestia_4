@@ -20,11 +20,13 @@ count = 0
 with (folder / "lock").open("a") as lock:
     fcntl.flock(lock, fcntl.LOCK_EX)
     s = json.loads(state.read_text()) if state.exists() else dict(instance=owner, rows=[], runs=[])
-    if op == "launch":
+    if op in ("launch", "http"):
         epoch, *attempts = args
         assert not s["runs"] and not s.get("blocked")
         s.update(epoch=epoch, rows=[], runs=[dict(attempt=a, generation=1, phase="live", sender=f"fake-{c}")
                                               for a, c in zip(attempts, "ab")])
+        if op == "http":
+            s["runs"][0]["sender"] = "mistral"
     elif op == "panic" or op == "startup" or (op == "stop" and owner == s["instance"]):
         if op == "panic":
             s["epoch"] = args[0]
@@ -48,8 +50,14 @@ with (folder / "lock").open("a") as lock:
     temp.write_text(json.dumps(s))
     temp.replace(state)
 
-if op == "launch":
+if op in ("launch", "http"):
     print('{"ready":true}', flush=True)
+    if op == "http":
+        envelope = json.loads(sys.stdin.readline())
+        assert "isolation question" in envelope["text"] and "plain reply" not in envelope["text"]
+        print('{"confirm":true}', flush=True)
+        assert sys.stdin.readline() == "send\n"
+        print('{"chunk":"review-only"}', flush=True)
     parent = os.getppid()
     deadline = time.monotonic() + 65
     while time.monotonic() < deadline and os.getppid() == parent and parent > 1:

@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
-"""Own the two local Review doubles. No prompt or decision crosses this interface."""
+"""Own Review units. Private pipes carry content, the registry contains only ownership and state."""
 import contextlib
 import fcntl
 import json
 import os
 from pathlib import Path
 import re
+import runpy
 import secrets
 import select
 import signal
@@ -119,7 +120,7 @@ def validate(s):
     for name in ("runs", "rows"):
         require(type(s[name]) is list and len(s[name]) <= 2)
         for r in s[name]:
-            require(re.fullmatch(ATTEMPT, r["attempt"]) and r["sender"] in ("fake-a", "fake-b"))
+            require(re.fullmatch(ATTEMPT, r["attempt"]) and r["sender"] in ("fake-a", "fake-b", "mistral"))
             require(r["sender"] not in seen)
             seen.add(r["sender"])
             if name == "rows":
@@ -314,16 +315,80 @@ def emit(**data):
     print(json.dumps(data), flush=True)
 
 
-def launch(fd, owner, stamp, a, b):
-    require(re.fullmatch(ATTEMPT, a) and re.fullmatch(ATTEMPT, b) and int(b[1:]) == int(a[1:])+1)
+# The supervisor forwards a single approved envelope after readiness. It never
+# stores it, interprets a model reply as a control frame or replays a request.
+MAX_FRAME = 6*262144 + 16384
+
+
+def http_payload(fd, key, owner, stamp):
+    review = runpy.run_path(str(Path(SCRIPT).with_name("team-http.py")))["review"]
+    print(key, flush=True)
+    raw = sys.stdin.buffer.readline(MAX_FRAME)
+    require(raw.endswith(b"\n"))
+    request = json.loads(raw, object_pairs_hook=unique)
+    require(set(request) == {"key", "text"})
+    shell = shell_pid(now()+1)
+    with transaction(fd) as s:
+        require(guard(s, key, owner, stamp, shell, "live")["sender"] == "mistral")
+    def authorize():
+        emit(confirm=True)
+        if sys.stdin.buffer.readline(16) != b"send\n":
+            return False
+        with transaction(fd) as state:
+            guard(state, key, owner, stamp, shell, "live")
+        return True
+
+    result = review(request, lambda text: emit(chunk=text), authorize=authorize,
+                    received=lambda: emit(received=True))
+    emit(outcome=result)
+    # Keep ownership until the controller acknowledges the final frame by
+    # retiring this attempt. EOF also releases us on supervisor loss.
+    sys.stdin.buffer.readline(1)
+
+
+def relay(stream, data, until, shell, stamp):
+    # A stalled reader must not suspend the supervisor's watchdog. QML may
+    # pause indefinitely, including while an event is only partly written.
+    fd = stream.fileno()
+    view = memoryview(data)
+    os.set_blocking(fd, False)
+    try:
+        while view:
+            require(now() < until and os.getppid() == shell and epoch() == stamp)
+            if select.select([], [fd], [], .08)[1]:
+                with contextlib.suppress(BlockingIOError):
+                    view = view[os.write(fd, view):]
+    finally:
+        os.set_blocking(fd, True)
+
+
+def forward(child, stamp, shell):
+    data = bytearray()
+    until = now()+6
+    while not data.endswith(b"\n"):
+        require(now() < until and os.getppid() == shell and epoch() == stamp and child.poll() is None)
+        if select.select([0], [], [], .08)[0]:
+            part = os.read(0, 65536)
+            require(part and len(data)+len(part) < MAX_FRAME)
+            data.extend(part)
+    require(data.count(b"\n") == 1)
+    relay(child.stdin, data, until, shell, stamp)
+
+
+def launch(fd, owner, stamp, a, b=None):
+    require(re.fullmatch(ATTEMPT, a))
+    if b is not None:
+        require(re.fullmatch(ATTEMPT, b) and int(b[1:]) == int(a[1:])+1)
     shell = shell_pid(now()+1)
     require(shell == os.getppid())
     pair = [intent(token(), a, "fake-a", shell), intent(token(), b, "fake-b", shell)]
+    if b is None:
+        pair = [intent(token(), a, "mistral", shell)]
     with transaction(fd, empty(owner, stamp)) as s:
         require(s["instance"] in ("", owner) and not s["blocked"] and not s["runs"]
                 and s["high"] < int(a[1:]) and stamp == epoch())
         require(stamp != "initial" or s["epoch"] == stamp)
-        s.update(instance=owner, high=int(b[1:]), runs=pair, rows=[], epoch=stamp)
+        s.update(instance=owner, high=int((b or a)[1:]), runs=pair, rows=[], epoch=stamp)
     children = {}
     admitted = False
     try:
@@ -356,9 +421,26 @@ def launch(fd, owner, stamp, a, b):
                             child.kill()
                         child.wait(timeout=.4)
         emit(ready=True)
-        until = now()+72
+        if b is None:
+            forward(children[pair[0]["key"]], stamp, shell)
+        until = now()+(65 if b is None else 72)
+        awaiting_grant = True
         while children:
-            time.sleep(.08)
+            if b is None and not child.stdout.closed:
+                readable = select.select([child.stdout, 0] if awaiting_grant else [child.stdout], [], [], .08)[0]
+                if 0 in readable:
+                    grant = os.read(0, 16)
+                    require(grant == b"send\n")
+                    relay(child.stdin, grant, until, shell, stamp)
+                    awaiting_grant = False
+                if child.stdout in readable:
+                    block = os.read(child.stdout.fileno(), 65536)
+                    if block:
+                        relay(sys.stdout, block, until, shell, stamp)
+                    else:
+                        child.stdout.close()
+            else:
+                time.sleep(.08)
             require(now() < until and os.getppid() == shell)
             with transaction(fd) as s:
                 active = {r["key"]: r for r in s["runs"]}
@@ -506,7 +588,10 @@ def sweep(fd, until, mode, owner="", attempt="all", end="interrupted", keys=None
         if submitting or (whole and retry):
             with lock(fd, "submit", min(until-.5, now()+5.1)):
                 pass
-        ok = not verify or cleanup(submitted, whole, until, mode == "stop" and attempt != "all")
+        # A network worker may be blocked in DNS, TLS or a response read.
+        # Closing its stdin alone cannot interrupt any of those calls.
+        graceful = mode == "stop" and attempt != "all" and all(r["sender"].startswith("fake-") for r in submitted)
+        ok = not verify or cleanup(submitted, whole, until, graceful)
         with transaction(fd, until=until) as s:
             current = [r for r in s["runs"] if r["key"] in {item["key"] for item in runs}]
             if whole:
@@ -540,9 +625,14 @@ def main(mode, *args):
     if mode == "payload":
         with folder("team") as fd:
             key = payload(fd, *args)
+            with transaction(fd) as s:
+                sender = next(r["sender"] for r in s["runs"] if r["key"] == key)
+            if sender == "mistral":
+                http_payload(fd, *args)
+                return None
         simulate(key)
         return None
-    with folder("team", mode == "launch") as fd:
+    with folder("team", mode in ("launch", "http")) as fd:
         if mode == "panic":
             until = min(now()+6, float(args[0]))
             try:
@@ -564,7 +654,7 @@ def main(mode, *args):
             return sweep(fd, now()+6, mode, args[0])
         if mode == "stop":
             return sweep(fd, now()+14, mode, *args)
-        require(mode == "launch")
+        require((mode == "launch" and len(args) == 4) or (mode == "http" and len(args) == 3))
         return launch(fd, *args)
 
 

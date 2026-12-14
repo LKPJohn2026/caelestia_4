@@ -8,8 +8,8 @@
 
 const ACTIONS = ["second-opinion", "check-answer"];
 
-// Where a brief may go. Only the clipboard for now: the user pastes it wherever they choose
-const DESTINATIONS = ["clipboard"];
+// A managed preview is never interchangeable with permission to copy.
+const DESTINATIONS = ["clipboard", "mistral-medium-3-5"];
 
 // What of the answer is in the brief: none (second-opinion), all of it, or the chosen excerpt
 const SCOPES = ["none", "full", "excerpt"];
