@@ -115,6 +115,20 @@ ShellRoot {
     }
 
     property var copies: []
+    readonly property var room: TeamController.nativeRoom
+    property string first: ""
+    property string made: ""
+    property string said: ""
+    property string heldSkip: ""
+    property bool replaced: false
+    function allTexts(item) {
+        let out = [];
+        if (!item) return out;
+        if (item.visible !== false && typeof item.text === "string") out.push(item.text);
+        for (const child of item.children ?? []) out = out.concat(texts(child));
+        if (item.contentItem && (item.children ?? []).indexOf(item.contentItem) < 0) out = out.concat(texts(item.contentItem));
+        return out;
+    }
     property string expected: ""
     readonly property var steps: [
         // 1. A cold open on the list, with a hand-off staged, a dictated text waiting and two requests open
@@ -484,6 +498,178 @@ ShellRoot {
         { wait: () => TeamController.nativeRoom.phase === "uncertain", run: () => {
             root.check(root.shown(drawer.item, "nativeCopy").length === 0 && root.copies.length === 1,
                 "failed clipboard write reports uncertainty without replay");
+            root.first = root.room.rooms.length ? root.room.rooms[0] : "";
+            root.room.list();
+        } },
+
+        // ---- Writing to a room from the bar: the real command and a real room folder, nothing sent or copied ----
+        { wait: () => root.room.phase === "rooms", run: () => {
+            root.first = root.room.rooms[0];
+            const label = root.shown(drawer.item, "nativeOpen")[0].text;
+            root.check(root.room.rooms.length === 1 && label.includes(root.first.slice(0, 8)) && !label.includes(root.first) && /posts/.test(label),
+                "a room is listed by a short name, when it was made and how many posts it has");
+            root.shown(drawer.item, "roomCreate")[0].clicked();
+        } },
+        { wait: () => root.room.phase === "members" && root.room.notice === "created", run: () => {
+            root.made = root.room.selected;
+            root.check(root.made !== root.first && root.room.members.length === 0 && root.shown(drawer.item, "roomDraft").length === 0
+                && root.shown(drawer.item, "roomPost").length === 0, "New room makes an empty room: no members, so nothing to write to yet");
+            const alias = root.shown(drawer.item, "roomAlias")[0], join = root.shown(drawer.item, "roomJoin")[0];
+            const refused = ["", "Ann", "user", "9a", "a b", "a".repeat(65), "ann\n"].filter(name => { alias.text = name; return join.enabled; });
+            root.check(refused.length === 0 && !root.room.join("Ann") && !root.room.join("user"), "a member name the command would refuse is refused here first");
+            alias.text = "ann";
+            join.clicked();
+        } },
+        { wait: () => root.room.phase === "members" && root.room.members.length === 1, run: () => {
+            const alias = root.shown(drawer.item, "roomAlias")[0], join = root.shown(drawer.item, "roomJoin")[0];
+            root.check(root.room.notice === "joined" && alias.text === "", "the member was added");
+            alias.text = "ann";
+            root.check(!join.enabled, "the same name is not added twice");
+            alias.text = "bob";
+            join.clicked();
+        } },
+        { wait: () => root.room.phase === "members" && root.room.members.length === 2, run: () => {
+            const a = root.shown(drawer.item, "roomDraft")[0], b = root.shown(detached.item, "roomDraft")[0];
+            root.said = "Xin ch\u00e0o\n<b>bold</b> https://example.test \ud83d\udd0e";
+            a.text = root.said;
+            let post = root.shown(drawer.item, "roomPost")[0];
+            root.check(b.text === root.said && !post.enabled && !root.room.post(root.room.compose), "with nobody picked there is nothing to save, on either screen");
+            root.shown(drawer.item, "roomPick")[0].clicked();
+            const stale = root.room.compose;
+            root.check(root.room.picked === "ann" && root.shown(drawer.item, "roomPost")[0].enabled, "one member picked: the post can be saved");
+            root.shown(detached.item, "roomPick")[1].clicked();
+            a.text = root.said + "x";
+            a.text = root.said;
+            root.check(root.room.picked === "bob" && root.room.draft === root.said && root.room.post(stale) === false && root.room.phase === "members",
+                "a Save kept from an earlier pick does nothing, also after the draft was changed and put back");
+            // Enter is a line of the post, never a save
+            root.shown(detached.item, "roomPick")[0].clicked();
+            root.check(root.room.picked === "ann", "picking another member replaces the pick: one member only");
+            const one = root.shown(drawer.item, "roomPost")[0], two = root.shown(detached.item, "roomPost")[0];
+            one.clicked();
+            two.clicked();
+        } },
+        { wait: () => root.room.phase === "members" && root.room.notice === "posted", run: () => {
+            const posts = root.room.posts;
+            root.check(posts.length === 1 && posts[0].sender === "user" && posts[0].text === root.said && posts[0].to.length === 1 && posts[0].to[0] === "ann",
+                "two clicks on two screens saved the post once, byte for byte, for the picked member only");
+            root.check(root.room.draft === "" && root.shown(detached.item, "roomDraft")[0].text === "" && root.room.picked === ""
+                && root.room.members.every(m => m.state === "idle") && root.copies.length === 1 && !TeamController.round,
+                "saving took no turn, copied nothing, started nothing, and the pick does not carry over");
+            const shown = root.shown(drawer.item, "nativePost")[0];
+            root.check(shown.textFormat === Text.PlainText && shown.text.includes("<b>bold</b>"), "the saved post is shown as plain text");
+            const every = root.allTexts(drawer.item).join("\n");
+            root.check(!/[0-9a-f]{32}/.test(every), "no room id, generation or attempt is in any text of the view");
+            // A session replaced under the same name while the picker is open is not written to
+            const ann = root.room.members.find(m => m.member === "ann");
+            root.shown(drawer.item, "roomDraft")[0].text = "for the old ann";
+            root.shown(drawer.item, "roomPick")[0].clicked();
+            root.replaced = false;
+            root.room.backend.run(["live", "replace", root.made, "ann", ann.generation], "", r => root.replaced = r.ok === true);
+        } },
+        { wait: () => root.replaced, run: () => {
+            root.shown(drawer.item, "roomPost")[0].clicked();
+        } },
+        { wait: () => root.room.phase === "members" && root.room.notice === "refused", run: () => {
+            root.check(root.room.posts.length === 1 && root.room.draft === "for the old ann" && root.room.picked === ""
+                && root.shown(drawer.item, "roomNotice")[0].text.includes("Nothing was repeated"),
+                "a post for a member that was replaced meanwhile is refused: draft kept, nobody picked, nothing saved");
+            // What the command would refuse is refused before the call, and said
+            const box = root.shown(drawer.item, "roomDraft")[0];
+            root.shown(drawer.item, "roomPick")[1].clicked();
+            const bad = ["   \n ", "a\u0000b", "half \ud83d", "\udd0e half", "\u1ec7".repeat(16385)].filter(text => {
+                box.text = text;
+                return root.shown(drawer.item, "roomPost")[0].enabled || root.room.post(root.room.compose) !== false;
+            });
+            root.check(bad.length === 0 && root.shown(drawer.item, "roomDraftProblem").length === 1 && root.room.phase === "members",
+                "empty, NUL, half a character and one unit over the cap are refused here, in words");
+            root.said = ("d\u00f2ng m\u1ed9t\n" + "\u1ec7".repeat(16384)).slice(0, 16384);
+            box.text = root.said;
+            root.check(root.shown(drawer.item, "roomDraftProblem").length === 0, "a text at the cap is taken");
+            root.shown(drawer.item, "roomPost")[0].clicked();
+        } },
+        { wait: () => root.room.phase === "members" && root.room.notice === "posted", run: () => {
+            const last = root.room.posts[root.room.posts.length - 1];
+            root.check(root.room.posts.length === 2 && last.text === root.said && last.to[0] === "bob", "16,384 units of Vietnamese over two lines are saved exactly");
+            // Closing the view while a save runs: the draft stays, and the view says the save may have happened
+            root.shown(drawer.item, "roomDraft")[0].text = "keep me";
+            root.shown(drawer.item, "roomPick")[0].clicked();
+            root.shown(drawer.item, "roomPost")[0].clicked();
+            root.room.reset();
+        } },
+        { wait: () => root.room.notice === "interrupted", run: () => {
+            root.check(root.room.draft === "keep me" && root.room.phase === "", "a save cut off by closing the view keeps the draft and says it may have been done");
+            root.room.list();
+        } },
+        { wait: () => root.room.phase === "rooms", run: () => {
+            root.check(root.room.rooms.length === 2, "two rooms now");
+            root.room.open(root.first);
+        } },
+
+        // Closing an open turn by hand
+        { wait: () => root.room.phase === "members", run: () => {
+            const open = root.shown(drawer.item, "roomSettle");
+            root.check(open.length === 2 && root.shown(drawer.item, "roomReply").length === 0, "both members of the first room have an open turn, each with its own button");
+            open[0].clicked();
+            const a = root.room.settling;
+            root.check(a?.member === "fixture" && !root.shown(drawer.item, "roomReplySave")[0].enabled && root.shown(drawer.item, "roomSkip").length === 0,
+                "closing a turn asks first: no reply text, nothing to save; Skip needs a second click");
+            root.shown(drawer.item, "roomSkipAsk")[0].clicked();
+            root.check(root.shown(drawer.item, "roomSkip").length === 1 && root.shown(detached.item, "roomSkip").length === 1, "Skip is armed on both screens");
+            root.heldSkip = a.attempt;
+            root.shown(detached.item, "roomSettleClose")[0].clicked();
+            root.shown(drawer.item, "roomSettle")[1].clicked();
+            const b = root.room.settling;
+            root.check(b?.member === "second" && b.skip === false && b.attempt !== root.heldSkip && root.room.resolve(root.heldSkip, "skip") === false
+                && root.room.resolve(b.attempt, "skip") === false && root.room.phase === "members",
+                "the Skip armed for one member's turn cannot close another's, and a new turn starts unarmed");
+            // No closing by hand while a review or a local room turn runs
+            const quiet = TeamController.round;
+            TeamController.round = { members: [], parallel: false };
+            const blocked = !root.shown(drawer.item, "roomReplySave")[0].enabled && !root.shown(drawer.item, "roomSkipAsk")[0].enabled
+                && !root.shown(drawer.item, "roomDeleteAsk")[0].enabled && root.room.resolve(b.attempt, "reply") === false && root.room.join("zed") === false;
+            TeamController.round = quiet;
+            root.check(blocked, "while a worker runs, no turn is closed, no member added and no room deleted from here");
+            root.shown(drawer.item, "roomReply")[0].text = "second says <i>hi</i>";
+            root.shown(drawer.item, "roomReplySave")[0].clicked();
+        } },
+        { wait: () => root.room.phase === "members" && root.room.notice === "reply-saved", run: () => {
+            const last = root.room.posts[root.room.posts.length - 1];
+            root.check(last.sender === "second" && last.text === "second says <i>hi</i>" && last.to.length === 0
+                && root.room.members.find(m => m.member === "second").state === "idle" && root.room.replyDraft === "" && root.copies.length === 1,
+                "the pasted reply is saved as that member's post, for nobody, and its turn is closed");
+            root.shown(drawer.item, "roomSettle")[0].clicked();
+            root.shown(drawer.item, "roomSkipAsk")[0].clicked();
+            root.shown(drawer.item, "roomSkip")[0].clicked();
+        } },
+        { wait: () => root.room.phase === "members" && root.room.notice === "skipped", run: () => {
+            root.check(root.room.members.every(m => m.state === "idle") && root.shown(drawer.item, "roomSettle").length === 0
+                && root.room.posts[root.room.posts.length - 1].sender === "second", "Skip closes the turn and saves no post");
+            // Deleting: two clicks, and a confirmation held for a room that went away removes nothing else
+            root.shown(drawer.item, "roomDeleteAsk")[0].clicked();
+            root.check(root.shown(drawer.item, "roomDelete").length === 1 && root.shown(detached.item, "roomDelete").length === 1, "Delete asks first");
+            root.shown(detached.item, "roomDeleteCancel")[0].clicked();
+            root.check(root.shown(drawer.item, "roomDelete").length === 0 && root.room.deleteRoom(root.first) === false, "Keep the room disarms it");
+            root.shown(drawer.item, "roomDeleteAsk")[0].clicked();
+            root.replaced = false;
+            root.room.backend.run(["live", "delete", root.first], "", r => root.replaced = r.ok === true && r.deleted === 1);
+        } },
+        { wait: () => root.replaced, run: () => {
+            root.shown(drawer.item, "roomDelete")[0].clicked();
+        } },
+        { wait: () => root.room.phase === "rooms" && root.room.notice === "gone", run: () => {
+            root.check(root.room.rooms.length === 1 && root.room.rooms[0] === root.made, "a confirmation held for a room deleted elsewhere deletes nothing: the other room is still there");
+            root.room.open(root.made);
+        } },
+        { wait: () => root.room.phase === "members", run: () => {
+            root.check(root.room.posts.length === 3 && root.room.posts[2].text === "keep me" && root.room.draft === "keep me",
+                "the interrupted save had been done once; the draft was kept and nothing was saved twice");
+            root.shown(drawer.item, "roomDeleteAsk")[0].clicked();
+            root.shown(drawer.item, "roomDelete")[0].clicked();
+        } },
+        { wait: () => root.room.phase === "empty" && root.room.notice === "deleted", run: () => {
+            root.check(root.shown(drawer.item, "roomCreate").length === 1 && root.copies.length === 1 && !TeamController.round,
+                "the room and its posts are gone; in all of this nothing was copied and no worker started");
             // Leave no chat attached: this fixture's chat object goes before the controller at shutdown, and a
             // binding on a deleted object warns during teardown
             TeamController.source = null;

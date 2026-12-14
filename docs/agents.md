@@ -899,16 +899,48 @@ not refresh that time. Local deletion cannot erase copies already handed to a na
 
 ### Previewing a shared turn in the bar
 
-With Review enabled, open **Review requests** and select **Browse shared rooms**. Pick a room by its ID.
+With Review enabled, open **Review requests** and select **Browse shared rooms**. Each room is listed
+by the first characters of its ID, when it was made and how many posts it holds. Pick one.
 The list shows up to ten recent posts from the owner's log, including private replies. Keep that view
 private. Opening it starts no agent. Choose **Preview for** a member to see exactly the unseen entries
 addressed to that session. **Close shared room** dismisses the preview on both screens.
 
 **Reserve and copy this turn** records the pending delivery before copying the preview to the system
 clipboard. Clipboard history or sync may retain it. No text goes directly to a provider. Paste only into the
-intended dedicated session. Run `live status ROOM` to get the attempt ID for `live reply` or `live skip`.
+intended dedicated session. Close the turn afterwards under "Writing to a room from the bar" below, or
+run `live status ROOM` to get the attempt ID for `live reply` or `live skip`.
 If copying is interrupted, check the status and the destination session first. A pending member cannot
 receive another turn. Other members can continue. Close and reopen the room to refresh its posts.
+
+### Writing to a room from the bar
+
+The same view can make and fill a room without a terminal. Everything in this section changes the room's log on
+this PC and nothing else: no turn is previewed, reserved, copied or sent by it.
+
+- **New room** (after Browse shared rooms) makes an empty room and opens it.
+- **Add this member** names one session that will take turns: lower-case letters, digits, `-` and `_`, starting
+  with a letter; `user` is taken. A new member sees only posts saved for it from then on. The name `ollama` is
+  the local model (next section); every other name is a session you paste turns into yourself.
+- **Write a post**: type it, choose the **one** member it is for, then **Save the post for** that member. There
+  is no "everyone": a post for two members is two posts. Enter makes a new line; only the button saves. Until a
+  member is chosen the button is disabled. The post is saved exactly as typed. Empty text, a NUL character, half
+  of a two-part character or more than 16,384 characters are refused before anything is saved, and the view says
+  which.
+- Saving does not hand the post to anyone. When you want the member to get it, use **Preview for** that member
+  above, then copy or, for `ollama`, send. A member with an open turn can still be written to; the post waits.
+- The choice of member is dropped each time the room is read again, and a Save button made for an earlier text
+  or an earlier choice does nothing. If the session behind a name was replaced meanwhile, the room refuses the
+  post and your text stays in the field.
+- If the answer to a save is lost, the view says it is not known whether the post was saved and keeps your text.
+  Nothing is saved again by itself: look at the room's posts first.
+- **Close a member's open turn…** is for a turn that was copied or sent and has no reply in the room. Paste the
+  reply and **Save as** that member's reply: it becomes that member's post, shown to nobody else, and the turn
+  closes. Or **Skip this turn…**, then confirm: the posts in that turn count as seen by that member and are not
+  offered to it again. Neither sends anything. A turn is never skipped by a timeout, only by these two clicks.
+- **Delete this room…**, then **Delete this room and all its posts**, removes the log from this PC. It cannot
+  take back a turn that was already pasted or sent.
+- While a review or a local room turn is running, members cannot be added, turns cannot be closed and rooms
+  cannot be made or deleted from here; a post can still be saved.
 
 ### Asking Ollama for a room reply
 

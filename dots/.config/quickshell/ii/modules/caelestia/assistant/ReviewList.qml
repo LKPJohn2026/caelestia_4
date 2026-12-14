@@ -637,7 +637,7 @@ Item {
                             busy: Translation.tr("Reading the local room…"),
                             sending: Translation.tr("Waiting for the local room reply. Use Stop above to interrupt it."),
                             saved: Translation.tr("The complete reply was saved in the room."),
-                            empty: Translation.tr("No shared rooms yet. Create one with team-room.py live create."),
+                            empty: Translation.tr("No shared rooms yet."),
                             unavailable: Translation.tr("No preview available. Check the room and any waiting turns."),
                             uncertain: Translation.tr("Delivery unknown. Check the room before doing anything else."),
                             copied: Translation.tr("Copy requested. Check the pasted text before sending. Delivery stays unknown until you record a reply or skip it."),
@@ -652,7 +652,7 @@ Item {
                         Action {
                             required property string modelData
                             objectName: "nativeOpen"
-                            text: modelData
+                            text: roomWrite.label(modelData)
                             onClicked: nativeView.client.open(modelData)
                         }
                     }
@@ -722,6 +722,252 @@ Item {
                         visible: !["", "busy", "sending"].includes(nativeView.client.phase)
                         text: Translation.tr("Close shared room")
                         onClicked: nativeView.client.reset()
+                    }
+                }
+
+                // Writing to a shared room: make a room, name its members, save a post for one picked member, close
+                // an open turn by hand, delete the room. All of it stays in the room's log on this PC
+                // (NativeRoom.qml, lower half): no control here previews, reserves, copies or sends a turn.
+                ColumnLayout {
+                    id: roomWrite
+                    readonly property var client: TeamController.nativeRoom
+                    readonly property bool open: client.phase === "members"
+                    readonly property bool idle: !TeamController.round
+                    readonly property var waiting: open ? client.members.filter(m => m.state === "unknown") : []
+                    Layout.fillWidth: true
+                    spacing: CC.Tokens.spacing.small
+
+                    function label(room) {
+                        const facts = client.info[room];
+                        if (!facts) return Translation.tr("Room %1 (damaged: it can only be deleted)").arg(room.slice(0, 8));
+                        return Translation.tr("Room %1 · made %2 · %3 posts").arg(room.slice(0, 8))
+                            .arg(Qt.formatDateTime(new Date(facts.created * 1000), "yyyy-MM-dd hh:mm")).arg(facts.posts);
+                    }
+                    function problemText(why) {
+                        return ({
+                            "too-long": Translation.tr("This text is longer than a room post can be (%1 characters). Shorten it.").arg(client.maxText),
+                            "bad-text": Translation.tr("This text has a character a room post cannot hold. Remove it and try again.")
+                        })[why] ?? "";
+                    }
+
+                    component Field: TextArea {
+                        Layout.fillWidth: true
+                        textFormat: TextEdit.PlainText
+                        wrapMode: TextEdit.Wrap
+                        font.pixelSize: Appearance.font.pixelSize.small
+                        color: Colours.palette.m3onSurface
+                        background: Rectangle {
+                            radius: CC.Tokens.rounding.extraSmall
+                            color: Colours.tPalette.m3surfaceContainerHigh
+                        }
+                    }
+                    component Note: StyledText {
+                        Layout.fillWidth: true
+                        wrapMode: Text.Wrap
+                        textFormat: Text.PlainText
+                        font: CC.Tokens.font.body.small
+                        color: Colours.palette.m3onSurfaceVariant
+                    }
+
+                    Note {
+                        objectName: "roomNotice"
+                        visible: text !== "" && roomWrite.client.phase !== "busy"
+                        color: Colours.palette.m3onSurface
+                        text: ({
+                            "created": Translation.tr("The room was made. Add its members next."),
+                            "create-unknown": Translation.tr("Not known whether the room was made. Browse the rooms again to see."),
+                            "joined": Translation.tr("The member was added. It sees only posts saved for it from now on."),
+                            "join-unknown": Translation.tr("Not known whether the member was added. The room was read again: look at its members."),
+                            "posted": Translation.tr("The post was saved in the room. Nothing was sent: preview the member's turn when you want to hand it over."),
+                            "post-unknown": Translation.tr("Not known whether the post was saved. Your text is still here. Look at the room's posts before you save it again."),
+                            "deleted": Translation.tr("The room and its posts were deleted."),
+                            "gone": Translation.tr("That room was already gone. Nothing was deleted."),
+                            "delete-unknown": Translation.tr("Not known whether the room was deleted. Browse the rooms again to see."),
+                            "reply-saved": Translation.tr("The reply was saved in the room and the turn is closed."),
+                            "skipped": Translation.tr("The turn was skipped and is closed."),
+                            "settle-unknown": Translation.tr("Not known whether the turn was closed. The room was read again: look at the member."),
+                            "interrupted": Translation.tr("The last room action was still running when this view closed. It may have been done. Look at the room before you repeat it."),
+                            "refused": Translation.tr("The room refused that. It was read again: something in it changed. Nothing was repeated.")
+                        })[roomWrite.client.notice] ?? ""
+                    }
+                    Action {
+                        objectName: "roomCreate"
+                        visible: ["rooms", "empty"].includes(roomWrite.client.phase)
+                        enabled: roomWrite.idle
+                        text: Translation.tr("New room")
+                        onClicked: roomWrite.client.create()
+                    }
+
+                    // A post for one member
+                    Note {
+                        objectName: "roomWriteFacts"
+                        visible: roomWrite.open
+                        text: roomWrite.client.members.length
+                            ? Translation.tr("Write a post and choose the one member it is for. Saving keeps it in this room on this PC. It is not sent to anyone, and no other member sees it.")
+                            : Translation.tr("This room has no members yet. Add one below before you write.")
+                    }
+                    Field {
+                        id: roomDraft
+                        objectName: "roomDraft"
+                        visible: roomWrite.open && roomWrite.client.members.length > 0
+                        placeholderText: Translation.tr("Write the post here")
+                        Component.onCompleted: text = roomWrite.client.draft
+                        onTextChanged: roomWrite.client.setDraft(text)
+                        Connections {
+                            target: roomWrite.client
+                            function onDraftChanged() { if (roomDraft.text !== roomWrite.client.draft) roomDraft.text = roomWrite.client.draft; }
+                        }
+                    }
+                    Note {
+                        objectName: "roomDraftProblem"
+                        visible: roomDraft.visible && text !== ""
+                        color: Colours.palette.m3error
+                        text: roomWrite.problemText(roomWrite.client.textProblem(roomWrite.client.draft))
+                    }
+                    Repeater {
+                        model: roomDraft.visible ? roomWrite.client.members : []
+                        Action {
+                            required property var modelData
+                            readonly property bool chosen: roomWrite.client.picked === modelData.member
+                            objectName: "roomPick"
+                            type: chosen ? CCtl.TextButton.Filled : CCtl.TextButton.Tonal
+                            Accessible.checkable: true
+                            Accessible.checked: chosen
+                            text: (chosen ? Translation.tr("For %1 (chosen)") : Translation.tr("For %1")).arg(modelData.member)
+                                + (modelData.state === "unknown" ? " · " + Translation.tr("has an open turn: the post will wait") : "")
+                            onClicked: roomWrite.client.pick(chosen ? "" : modelData.member)
+                        }
+                    }
+                    Repeater {
+                        // One button per state of the draft and the pick: a kept one belongs to a state that is gone
+                        model: roomDraft.visible ? [roomWrite.client.compose] : []
+                        Action {
+                            required property int modelData
+                            objectName: "roomPost"
+                            enabled: roomWrite.client.picked !== "" && roomWrite.client.textProblem(roomWrite.client.draft) === ""
+                            text: roomWrite.client.picked !== "" ? Translation.tr("Save the post for %1").arg(roomWrite.client.picked)
+                                : Translation.tr("Choose who the post is for")
+                            onClicked: roomWrite.client.post(modelData)
+                        }
+                    }
+
+                    // A turn that was handed over and never closed
+                    Repeater {
+                        model: roomWrite.client.settling ? [] : roomWrite.waiting
+                        Action {
+                            required property var modelData
+                            objectName: "roomSettle"
+                            enabled: roomWrite.idle
+                            text: Translation.tr("Close %1's open turn…").arg(modelData.member)
+                            onClicked: roomWrite.client.settle(modelData.member, modelData.attempt)
+                        }
+                    }
+                    Note {
+                        objectName: "roomSettleFacts"
+                        visible: roomWrite.open && !!roomWrite.client.settling
+                        text: Translation.tr("%1 was handed a turn and the room has no reply for it. If you have its reply, paste it and save it: it is stored as %1's post and shown to nobody else. If it never got the turn or gave no reply, skip the turn: the posts in it then count as seen by %1 and are not offered to it again. Neither sends anything.").arg(roomWrite.client.settling?.member ?? "")
+                    }
+                    Field {
+                        id: roomReply
+                        objectName: "roomReply"
+                        visible: roomWrite.open && !!roomWrite.client.settling
+                        placeholderText: Translation.tr("Paste the member's reply here")
+                        Component.onCompleted: text = roomWrite.client.replyDraft
+                        onTextChanged: if (roomWrite.client.replyDraft !== text) roomWrite.client.replyDraft = text
+                        Connections {
+                            target: roomWrite.client
+                            function onReplyDraftChanged() { if (roomReply.text !== roomWrite.client.replyDraft) roomReply.text = roomWrite.client.replyDraft; }
+                        }
+                    }
+                    Note {
+                        visible: roomReply.visible && text !== ""
+                        color: Colours.palette.m3error
+                        text: roomWrite.problemText(roomWrite.client.textProblem(roomWrite.client.replyDraft))
+                    }
+                    Repeater {
+                        model: roomWrite.open && roomWrite.client.settling ? [roomWrite.client.settling.attempt] : []
+                        ColumnLayout {
+                            id: settleRow
+                            required property string modelData
+                            Layout.fillWidth: true
+                            spacing: CC.Tokens.spacing.small
+                            Action {
+                                objectName: "roomReplySave"
+                                enabled: roomWrite.idle && roomWrite.client.textProblem(roomWrite.client.replyDraft) === ""
+                                text: Translation.tr("Save as %1's reply").arg(roomWrite.client.settling?.member ?? "")
+                                onClicked: roomWrite.client.resolve(settleRow.modelData, "reply")
+                            }
+                            Action {
+                                objectName: "roomSkipAsk"
+                                visible: !roomWrite.client.settling?.skip
+                                enabled: roomWrite.idle
+                                text: Translation.tr("Skip this turn…")
+                                onClicked: roomWrite.client.armSkip(settleRow.modelData)
+                            }
+                            Action {
+                                objectName: "roomSkip"
+                                visible: !!roomWrite.client.settling?.skip
+                                enabled: roomWrite.idle
+                                text: Translation.tr("Skip: %1 is not offered these posts again").arg(roomWrite.client.settling?.member ?? "")
+                                onClicked: roomWrite.client.resolve(settleRow.modelData, "skip")
+                            }
+                            Action {
+                                objectName: "roomSettleClose"
+                                text: Translation.tr("Leave the turn open")
+                                onClicked: roomWrite.client.settling = null
+                            }
+                        }
+                    }
+
+                    // A new member
+                    Note {
+                        visible: roomWrite.open
+                        text: Translation.tr("A member is a name for one session that takes turns in this room, such as claude or codex. Lower-case letters, digits, - and _; it starts with a letter.")
+                            + (TeamController.localQualified ? " " + Translation.tr("The name ollama is the local model on this PC.") : "")
+                    }
+                    Field {
+                        id: roomAlias
+                        objectName: "roomAlias"
+                        visible: roomWrite.open
+                        placeholderText: Translation.tr("Name of the new member")
+                        Keys.onReturnPressed: event => event.accepted = true
+                        Keys.onEnterPressed: event => event.accepted = true
+                    }
+                    Action {
+                        objectName: "roomJoin"
+                        visible: roomWrite.open
+                        enabled: roomWrite.idle && roomWrite.client.aliasOk(roomAlias.text) && !roomWrite.client.members.some(m => m.member === roomAlias.text)
+                        text: Translation.tr("Add this member")
+                        onClicked: if (roomWrite.client.join(roomAlias.text)) roomAlias.text = ""
+                    }
+
+                    // Deleting the room: two clicks
+                    Action {
+                        objectName: "roomDeleteAsk"
+                        visible: roomWrite.open && roomWrite.client.armed === ""
+                        enabled: roomWrite.idle
+                        text: Translation.tr("Delete this room…")
+                        onClicked: roomWrite.client.armDelete()
+                    }
+                    Repeater {
+                        model: roomWrite.open && roomWrite.client.armed !== "" ? [roomWrite.client.armed] : []
+                        ColumnLayout {
+                            id: deleteRow
+                            required property string modelData
+                            Layout.fillWidth: true
+                            spacing: CC.Tokens.spacing.small
+                            Action {
+                                objectName: "roomDelete"
+                                enabled: roomWrite.idle
+                                text: Translation.tr("Delete this room and all its posts")
+                                onClicked: roomWrite.client.deleteRoom(deleteRow.modelData)
+                            }
+                            Action {
+                                objectName: "roomDeleteCancel"
+                                text: Translation.tr("Keep the room")
+                                onClicked: roomWrite.client.armed = ""
+                            }
+                        }
                     }
                 }
 
