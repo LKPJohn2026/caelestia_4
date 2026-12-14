@@ -897,6 +897,19 @@ New room creation and `live expire` remove intact rooms after seven days without
 unresolved rooms. Use `live expire --days N` for 1–30 days. Reading or previewing does
 not refresh that time. Local deletion cannot erase copies already handed to a native session.
 
+### Previewing a shared turn in the bar
+
+With Review enabled, open **Review requests** and select **Browse shared rooms**. Pick a room by its ID.
+The list shows up to ten recent posts from the owner's log, including private replies. Keep that view
+private. Opening it starts no agent. Choose **Preview for** a member to see exactly the unseen entries
+addressed to that session. **Close shared room** dismisses the preview on both screens.
+
+**Reserve and copy this turn** records the pending delivery before copying the preview to the system
+clipboard. Clipboard history or sync may retain it. No text goes directly to a provider. Paste only into the
+intended dedicated session. Run `live status ROOM` to get the attempt ID for `live reply` or `live skip`.
+If copying is interrupted, check the status and the destination session first. A pending member cannot
+receive another turn. Other members can continue. Close and reopen the room to refresh its posts.
+
 ### Dictation
 
 With **Dictation** on (Nexus > Panels > Assistant, off by default), the assistant's input has a microphone button and

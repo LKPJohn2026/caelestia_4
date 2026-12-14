@@ -51,6 +51,17 @@ cp "$II/modules/caelestia/assistant/"{SidebarLeftContent.qml,ReviewList.qml} "$s
 cp -R "$II/services/team" "$shell/services/team"
 cp "$II/services/AssistantReview.qml" "$shell/services/"
 
+# A standalone room fixture. Never access the desktop clipboard or a real session.
+env -i HOME="$home" XDG_STATE_HOME="$home/.local/state" PATH="$PATH" python3 -I - "$shell/scripts/caelestia4/team-room-real.py" <<'PY' || exit 2
+import json, subprocess, sys
+def live(*args, data=None):
+    return json.loads(subprocess.check_output([sys.executable, "-I", sys.argv[1], "live", *args],
+                                              input=json.dumps(data).encode()))
+room = live("create")["room"]
+live("join", room, "fixture")
+live("join", room, "second")
+live("post", room, data=dict(to=["fixture", "second"], text="<b>fixture</b>"))
+PY
 out=$(env -i PATH="$T/bin:$PATH" LANG=C.UTF-8 HOME="$home" XDG_CONFIG_HOME="$home/.config" XDG_STATE_HOME="$home/.local/state" \
   XDG_CACHE_HOME="$home/.cache" XDG_DATA_HOME="$home/.local/share" XDG_RUNTIME_DIR="$T/run" \
   QT_QPA_PLATFORM=offscreen QML_IMPORT_PATH="$plugin" QS_DISABLE_CRASH_HANDLER=1 \
@@ -60,7 +71,7 @@ fail=0
 grep -E "PASS |FAIL " <<<"$out" | sed -e 's/^.*qml: //' -e 's/^PASS /ok: /'
 grep -q 'LIST DONE fails=0' <<<"$out" || { echo "FAIL: the run did not finish clean"; grep -E 'ERROR|WARN|not a type|caused by' <<<"$out" | sed "s#$T#T#g" | tail -15; fail=1; }
 # a binding of the files under test that fails shows as a warning of its file
-if grep -E 'WARN.*(SidebarLeftContent|ReviewList|TeamController|AssistantReview)\.qml' <<<"$out" | sed "s#$T#T#g"; then
+if grep -E 'WARN.*(SidebarLeftContent|ReviewList|NativeRoom|TeamController|AssistantReview)\.qml' <<<"$out" | sed "s#$T#T#g"; then
   echo "FAIL: the files under test have warnings"; fail=1
 fi
 if [[ $fail -eq 0 ]]; then echo "SMOKE OK"; echo "review-list tests: OK"; else echo "review-list tests: FAILED"; fi

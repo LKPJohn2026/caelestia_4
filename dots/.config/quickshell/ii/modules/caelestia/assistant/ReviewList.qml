@@ -601,6 +601,106 @@ Item {
                     }
                 }
 
+                // A shared room has its own native sessions. None of these
+                // controls passes a chat, key, or provider to the command.
+                ColumnLayout {
+                    id: nativeView
+                    readonly property var client: TeamController.nativeRoom
+                    Layout.fillWidth: true
+                    spacing: CC.Tokens.spacing.small
+
+                    component Action: CCtl.TextButton {
+                        activeFocusOnTab: true
+                        border.width: activeFocus ? 2 : 0
+                        border.color: Colours.palette.m3onSurface
+                        Accessible.role: Accessible.Button
+                        Accessible.name: text
+                        Accessible.onPressAction: if (enabled) clicked()
+                        type: CCtl.TextButton.Tonal
+                        Keys.onReturnPressed: event => { if (!event.isAutoRepeat) clicked(); }
+                        Keys.onEnterPressed: event => { if (!event.isAutoRepeat) clicked(); }
+                        Keys.onSpacePressed: event => { if (!event.isAutoRepeat) clicked(); }
+                    }
+
+                    Action {
+                        objectName: "nativeList"
+                        visible: nativeView.client.phase === ""
+                        text: Translation.tr("Browse shared rooms")
+                        onClicked: nativeView.client.list()
+                    }
+                    StyledText {
+                        Layout.fillWidth: true
+                        wrapMode: Text.Wrap
+                        textFormat: Text.PlainText
+                        visible: text !== ""
+                        text: ({
+                            busy: Translation.tr("Reading the local room…"),
+                            empty: Translation.tr("No shared rooms yet. Create one with team-room.py live create."),
+                            unavailable: Translation.tr("No preview available. Check the room and any waiting turns."),
+                            uncertain: Translation.tr("Delivery unknown. Check the room before doing anything else."),
+                            copied: Translation.tr("Copy requested. Check the pasted text before sending. Delivery stays unknown until you record a reply or skip it."),
+                            rooms: Translation.tr("Choose a room. Opening it sends nothing."),
+                            members: Translation.tr("Up to ten recent posts. Unverified text. Choose a member to preview unseen messages."),
+                            preview: Translation.tr("For %1. Copy reserves this turn. Paste only into the intended session. Clipboard history may retain it.").arg(nativeView.client.ticket?.member ?? "")
+                        })[nativeView.client.phase] ?? ""
+                    }
+
+                    Repeater {
+                        model: nativeView.client.rooms
+                        Action {
+                            required property string modelData
+                            objectName: "nativeOpen"
+                            text: modelData
+                            onClicked: nativeView.client.open(modelData)
+                        }
+                    }
+                    Repeater {
+                        model: nativeView.client.phase === "members" ? nativeView.client.posts : []
+                        StyledText {
+                            required property var modelData
+                            objectName: "nativePost"
+                            Layout.fillWidth: true
+                            wrapMode: Text.Wrap
+                            textFormat: Text.PlainText
+                            text: modelData.sender + "\n" + modelData.text
+                        }
+                    }
+                    Repeater {
+                        model: nativeView.client.phase === "members" ? nativeView.client.members : []
+                        Action {
+                            required property var modelData
+                            objectName: "nativeMember"
+                            enabled: modelData.state === "idle"
+                            text: enabled ? Translation.tr("Preview for %1").arg(modelData.member)
+                                : Translation.tr("%1 · Delivery unknown").arg(modelData.member)
+                            onClicked: nativeView.client.preview(modelData.member, modelData.generation)
+                        }
+                    }
+                    StyledText {
+                        objectName: "nativePreview"
+                        visible: nativeView.client.phase === "preview"
+                        Layout.fillWidth: true
+                        wrapMode: Text.Wrap
+                        textFormat: Text.PlainText
+                        text: nativeView.client.ticket?.text ?? ""
+                    }
+                    Repeater {
+                        model: nativeView.client.ticket ? [nativeView.client.ticket.id] : []
+                        Action {
+                            required property string modelData
+                            objectName: "nativeCopy"
+                            text: Translation.tr("Reserve and copy this turn")
+                            onClicked: nativeView.client.release(modelData)
+                        }
+                    }
+                    Action {
+                        objectName: "nativeClose"
+                        visible: nativeView.client.phase !== "" && nativeView.client.phase !== "busy"
+                        text: Translation.tr("Close shared room")
+                        onClicked: nativeView.client.reset()
+                    }
+                }
+
                 // A reply for the brief copied last. Import is a click of its own; it sends nothing
                 ColumnLayout {
                     visible: root.canImport

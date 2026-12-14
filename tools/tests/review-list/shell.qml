@@ -114,6 +114,8 @@ ShellRoot {
         }
     }
 
+    property var copies: []
+    property string expected: ""
     readonly property var steps: [
         // 1. A cold open on the list, with a hand-off staged, a dictated text waiting and two requests open
         { wait: () => root.snap.cleanup === "ready", run: () => {
@@ -429,6 +431,59 @@ ShellRoot {
             TeamController.source = undefined;
             chat.chatToken = "detached";
             root.check(TeamController.changes === before, "an unavailable source disconnects the chat listener");
+            TeamController.showReviews();
+            drawer.active = true;
+            detached.active = true;
+            TeamController.nativeRoom.copyText = text => root.copies.push(text);
+            root.shown(drawer.item, "nativeList")[0].clicked();
+        } },
+        { wait: () => TeamController.nativeRoom.phase === "rooms", run: () => {
+            root.shown(drawer.item, "nativeOpen")[0].clicked();
+        } },
+        { wait: () => TeamController.nativeRoom.phase === "members", run: () => {
+            const post = root.shown(drawer.item, "nativePost")[0];
+            root.check(post.textFormat === Text.PlainText && post.text.includes("<b>fixture</b>"), "room content stays inert");
+            root.shown(drawer.item, "nativeMember")[0].clicked();
+        } },
+        { wait: () => TeamController.nativeRoom.phase === "preview", run: () => {
+            const id = TeamController.nativeRoom.ticket.id;
+            root.shown(detached.item, "nativeClose")[0].clicked();
+            TeamController.nativeRoom.release(id);
+            root.check(!root.copies.length && TeamController.nativeRoom.phase === "", "cancel revokes both room views");
+            TeamController.nativeRoom.list();
+        } },
+        { wait: () => TeamController.nativeRoom.phase === "rooms", run: () => {
+            TeamController.nativeRoom.open(TeamController.nativeRoom.rooms[0]);
+        } },
+        { wait: () => TeamController.nativeRoom.phase === "members", run: () => {
+            root.shown(detached.item, "nativeMember")[0].clicked();
+        } },
+        { wait: () => TeamController.nativeRoom.phase === "preview", run: () => {
+            const id = TeamController.nativeRoom.ticket.id;
+            root.expected = root.shown(drawer.item, "nativePreview")[0].text;
+            root.shown(detached.item, "nativeCopy")[0].clicked();
+            TeamController.nativeRoom.release(id);
+        } },
+        { wait: () => TeamController.nativeRoom.phase === "copied", run: () => {
+            root.check(root.copies.length === 1 && root.copies[0] === root.expected && root.expected.includes("<b>fixture</b>"),
+                "one manual copy of exactly the preview, across both views");
+            TeamController.nativeRoom.list();
+        } },
+        { wait: () => TeamController.nativeRoom.phase === "rooms", run: () => {
+            TeamController.nativeRoom.open(TeamController.nativeRoom.rooms[0]);
+        } },
+        { wait: () => TeamController.nativeRoom.phase === "members", run: () => {
+            root.check(!root.shown(drawer.item, "nativeMember")[0].enabled && root.copies.length === 1,
+                "reopening cannot redeliver an uncertain turn");
+            TeamController.nativeRoom.copyText = () => { throw new Error("clipboard unavailable"); };
+            root.shown(drawer.item, "nativeMember")[1].clicked();
+        } },
+        { wait: () => TeamController.nativeRoom.phase === "preview", run: () => {
+            root.shown(drawer.item, "nativeCopy")[0].clicked();
+        } },
+        { wait: () => TeamController.nativeRoom.phase === "uncertain", run: () => {
+            root.check(root.shown(drawer.item, "nativeCopy").length === 0 && root.copies.length === 1,
+                "failed clipboard write reports uncertainty without replay");
             // Leave no chat attached: this fixture's chat object goes before the controller at shutdown, and a
             // binding on a deleted object warns during teardown
             TeamController.source = null;

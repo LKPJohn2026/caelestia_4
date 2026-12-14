@@ -47,6 +47,7 @@ Singleton {
     // no attempt, request, answer or brief is ever rebuilt from it.
     // `undeleted` are logs whose delete did not confirm: the user can ask again.
     RoomStore { id: store }
+    readonly property NativeRoom nativeRoom: NativeRoom { owner: root; backend: store; guard: transport }
     property var log: null
     property var history: null // { room, posts: [{ sender, attempt, kind, text }] }
     property var undeleted: []
@@ -258,6 +259,7 @@ Singleton {
     }
 
     function seal(reason) {
+        nativeRoom.reset();
         if (selectedPair) cancelPair(selectedPair.id);
         pulse.stop();
         brief = null;
@@ -375,6 +377,7 @@ Singleton {
     function refreshPolicy() {
         const next = Policy.update(policy, ai, review);
         if (next === policy) return;
+        nativeRoom?.reset();
         policy = next;
         historyLoad++; // a stored log read under the old policy is not shown under the new one
         if (Policy.refusal(policy, policy.revision)) page = "chat"; // no list to show with Review or the AI off
