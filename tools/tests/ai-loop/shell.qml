@@ -651,6 +651,12 @@ ShellRoot {
             check(Ai.answerLink(m[2]).why === "no-question", "L8: the answer made again after its question was deleted has no question: " + Ai.answerLink(m[2]).why);
             check(m[0].turnId === root.saved.first.turnId && Ai.linkValid(root.saved.first), "L8: the first turn's question and link are left alone");
             Ai.clearMessages();
+            Ai.sendUserMessage("L9 think");
+        } },
+        { name: "L9 think", wait: () => !Ai.busy && (last()?.done ?? false) && last().part === "answer", run: () => {
+            check(last().rawContent.includes("The user is asking") && last().outcome === "partial" && !Ai.answerLink(last()).ok,
+                "L9: reasoning with no answer text is not a complete answer: " + last().outcome);
+            Ai.clearMessages();
         } },
 
         { name: "requests", run: () => {

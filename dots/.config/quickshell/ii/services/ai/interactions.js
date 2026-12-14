@@ -103,6 +103,13 @@ function append(msg, text) {
     msg.content += text;
 }
 
+// caelestia4: answer text that is not blank was added (AiMessageData.sawAnswer): thought summaries, a tool call's
+// line and error text do not count
+function answered(msg, text) {
+    if (typeof text === "string" && text.trim() !== "")
+        msg.sawAnswer = true;
+}
+
 function closeThink(st, msg) {
     if (!st.thinkOpen)
         return;
@@ -154,6 +161,7 @@ function handleDelta(st, ev, msg) {
         closeThink(st, msg);
         lastText(step).text += d.text ?? "";
         append(msg, d.text);
+        answered(msg, d.text);
         break;
     }
     case "text_annotation_delta": {
@@ -229,6 +237,7 @@ function handleEvent(st, ev, msg) {
             for (const c of ev.step.content ?? [])
                 if (c.type === "text") {
                     append(msg, c.text);
+                    answered(msg, c.text);
                     addSources(msg, c.annotations);
                 }
         return {};

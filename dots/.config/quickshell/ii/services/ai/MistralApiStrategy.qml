@@ -74,8 +74,18 @@ ApiStrategy {
 
             let newContent = "";
 
-            const responseContent = dataJson.choices[0]?.delta?.content || dataJson.message?.content;
-            const responseReasoning = dataJson.choices[0]?.delta?.reasoning || dataJson.choices[0]?.delta?.reasoning_content;
+            // caelestia4: a reasoning model sends content as a list of chunks ({type: "thinking", thinking: [...]} and
+            // {type: "text", text}) instead of a string: the text of each kind is taken out, never the list itself
+            const rawContent = dataJson.choices[0]?.delta?.content || dataJson.message?.content;
+            const textOf = (list, type) => (Array.isArray(list) ? list : []).filter(c => c?.type === type && typeof c.text === "string").map(c => c.text).join("");
+            const thinkingOf = list => (Array.isArray(list) ? list : []).filter(c => c?.type === "thinking").map(c => textOf(c.thinking, "text")).join("");
+            const structured = Array.isArray(rawContent);
+            const listed = structured ? [thinkingOf(rawContent), textOf(rawContent, "text")] : null;
+            const responseContent = structured ? listed[1] : typeof rawContent === "string" ? rawContent : "";
+            const responseReasoning = dataJson.choices[0]?.delta?.reasoning || dataJson.choices[0]?.delta?.reasoning_content
+                || (structured ? listed[0] : "");
+            // one list with both kinds: the thinking first, the text right after it (below)
+            const both = structured && listed[0].length > 0 && listed[1].length > 0;
 
             // Function call
             if (dataJson.choices[0]?.delta?.tool_calls) {
@@ -91,6 +101,12 @@ ApiStrategy {
                 return { functionCall: { name: functionName, args: functionArgs, id: functionId } };
             }
 
+            if (both) { // caelestia4: the thinking of this list goes into the think block, which the text then closes
+                const lead = isReasoning ? "" : "\n\n<think>\n\n";
+                isReasoning = true;
+                message.content += lead + responseReasoning;
+                message.rawContent += lead + responseReasoning;
+            }
             // Thinking?
             if (responseContent && responseContent.length > 0) {
                 if (isReasoning) {
@@ -109,6 +125,7 @@ ApiStrategy {
                 }
                 newContent = responseReasoning;
             }
+            if (responseContent && responseContent.trim() !== "") message.sawAnswer = true; // caelestia4
 
             // Text
             message.content += newContent;

@@ -99,6 +99,7 @@ ApiStrategy {
                     message.rawContent += endBlock;
                 }
                 newContent = responseContent;
+                if (typeof responseContent === "string" && responseContent.trim() !== "") message.sawAnswer = true; // caelestia4
             } else if (responseReasoning && responseReasoning.length > 0) {
                 if (!isReasoning) {
                     isReasoning = true;

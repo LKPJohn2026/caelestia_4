@@ -219,6 +219,9 @@ ShellRoot {
         } },
         { name: "huge", wait: () => !AcpClient.busy, run: () => {
             check(texts().includes("too large"), "a 20 MiB line: the message-too-large line");
+            const reply = all().filter(m => m.turnId === AcpClient.turnId && m.part === "answer");
+            check(reply.length === 1 && reply[0].content === "pong" && reply[0].outcome === "partial" && !AcpClient.answerLink(reply[0]).ok,
+                "link: a turn that lost a message to the size cap has no complete answer: " + reply.map(m => m.outcome).join());
             AcpClient.sendUserMessage("pong");
         } },
         { name: "huge pong", wait: () => !AcpClient.busy, run: () => {

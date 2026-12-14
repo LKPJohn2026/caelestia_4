@@ -55,9 +55,13 @@ const why = (list, id, source, c) => L.answerLink(list, id, source === undefined
         && /message\.endReasons = /.test(src("ai/MistralApiStrategy.qml")) && /return \{ failed: true \};/.test(src("ai/MistralApiStrategy.qml")), "MistralApiStrategy");
     assert.ok(/endReasons \?\? \[\]\)\.concat\(\[String\(dataJson\.candidates\[0\]\.finishReason\)\]\)/.test(src("ai/GeminiApiStrategy.qml")));
     assert.ok(/msg\.endReasons = \(msg\.endReasons \|\| \[\]\)\.concat\(\[ev\.interaction\.status\]\)/.test(src("ai/interactions.js")));
-    assert.ok(/requester\.sawEnd && Link\.cleanEnd\(message\.endReasons\) && message\.rawContent\.trim\(\) !== "" \? "complete"/.test(src("Ai.qml")));
+    assert.ok(/requester\.sawEnd && Link\.cleanEnd\(message\.endReasons\) && message\.sawAnswer \? "complete"/.test(src("Ai.qml")));
     assert.ok(/failed = true;/.test(src("ai/GeminiApiStrategy.qml")) && /typeof responseContent === "string"/.test(src("ai/GeminiApiStrategy.qml")),
         "Gemini: an unreadable buffer is a failure, and a candidate with no text adds none");
+    // Answer text is counted apart from reasoning, in every strategy; a lost agent message spoils its turn
+    for (const f of ["ai/OpenAiApiStrategy.qml", "ai/MistralApiStrategy.qml", "ai/GeminiApiStrategy.qml", "ai/interactions.js"])
+        assert.ok(/sawAnswer = true/.test(src(f)), f);
+    assert.ok(/Acp\.takeDropped\(root\.conn, p\);\s+\/\/[^\n]*\n\s+if \(root\.turnRunning\(\)\) root\.spoiledTurnId = root\.turnId;/.test(src("acp/AcpClient.qml")));
     // An agent's turn the user stopped stays stopped whatever the agent answers
     assert.ok(/stopReason === "cancelled" \|\| root\.cancelledTurnId === root\.turnId \? "stopped"/.test(src("acp/AcpClient.qml")));
     ok("OpenAI, Mistral, Gemini and Interactions replies record their end reason; a clean one is required");

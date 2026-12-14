@@ -119,6 +119,9 @@ class H(BaseHTTPRequestHandler):
         elif key in ("L6 length", "L6 content_filter"):
             # the provider cut the reply itself and says so; the usual usage and [DONE] still follow
             out = [chunk({"role": "assistant", "content": "cut by the provider"}), chunk({}, key[3:])]
+        elif key == "L9 think":
+            # reasoning, then a clean stop with no answer text at all
+            out = [chunk({"role": "assistant", "reasoning": "The user"}), chunk({"reasoning": " is asking"}), chunk({"content": ""}, "stop")]
         elif key == "L7 broken":
             # a frame that is not JSON, then a clean stop with no text: the only "text" is the broken frame
             out = ["{", chunk({}, "stop")]

@@ -149,6 +149,7 @@ ApiStrategy {
             if (typeof responseContent === "string") {
                 message.rawContent += responseContent;
                 message.content += responseContent;
+                if (responseContent.trim() !== "" && dataJson.candidates[0].content.parts[0].thought !== true) message.sawAnswer = true;
             }
             
             // Handle annotations and metadata

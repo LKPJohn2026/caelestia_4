@@ -1136,7 +1136,7 @@ Singleton {
             // came may have been cut. done alone says none of this (a stopped reply is done too)
             message.outcome = requester.failed || exitCode !== 0 ? "error"
                 : (result.deferredFunctionCall ?? requester.streamCall) ? "partial"
-                : requester.sawEnd && Link.cleanEnd(message.endReasons) && message.rawContent.trim() !== "" ? "complete"
+                : requester.sawEnd && Link.cleanEnd(message.endReasons) && message.sawAnswer ? "complete"
                 : "partial";
             root.saveChat("lastSession"); // markDone saved it before the outcome was known
 

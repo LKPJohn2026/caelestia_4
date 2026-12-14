@@ -1532,6 +1532,8 @@ Singleton {
         }
         if (p.kind === "dropped") {
             const d = Acp.takeDropped(root.conn, p);
+            // What was dropped may have been a part of the reply: nothing of the running turn is complete
+            if (root.turnRunning()) root.spoiledTurnId = root.turnId;
             root.addMessage(Translation.tr("A message from the agent was too large (%1 bytes) and was dropped").arg(p.bytes), root.interfaceRole);
             if (d?.line) root.writeLine(d.line);
             if (d?.response) root.onResponse(d.response);

@@ -40,4 +40,7 @@ QtObject {
     // caelestia4: every end reason the provider gave for this reply (finish_reason, finishReason, an interaction's
     // status), as the strategies read them; Link.cleanEnd judges them. Not saved: the outcome is
     property var endReasons: []
+    // caelestia4: the strategy added answer text that is not blank. Reasoning shown in a think block, a tool call's
+    // line and text that could not be read do not count: a reply of only those is not a complete answer. Not saved
+    property bool sawAnswer: false
 }

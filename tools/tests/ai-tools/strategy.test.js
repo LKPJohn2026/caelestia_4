@@ -144,6 +144,33 @@ function reply(S, file) {
     S.parseResponseLine(JSON.stringify({ choices: [{ index: 0, delta: {}, finish_reason: "stop" }], done_reason: "length" }), m7);
     assert.deepStrictEqual(m7.endReasons, ["stop", "length"], "both reasons of one line are kept");
     // A line that is not JSON is shown as it came, and reported: its text is not an answer
+    // Reasoning is shown, but it is not answer text: only content that is not blank is (Ai.qml's outcome needs it)
+    const m9 = { content: "", rawContent: "" };
+    S.reset();
+    S.parseResponseLine(JSON.stringify({ choices: [{ index: 0, delta: { reasoning: "The user is" } }] }), m9);
+    S.parseResponseLine(JSON.stringify({ choices: [{ index: 0, delta: { content: "" }, finish_reason: "stop" }] }), m9);
+    assert.ok(m9.content.includes("The user is") && m9.sawAnswer !== true, "a reply of reasoning only has no answer text");
+    S.parseResponseLine(JSON.stringify({ choices: [{ index: 0, delta: { content: " \n" } }] }), m9);
+    assert.ok(m9.sawAnswer !== true, "blank content is no answer text");
+    S.parseResponseLine(JSON.stringify({ choices: [{ index: 0, delta: { content: "42" } }] }), m9);
+    assert.strictEqual(m9.sawAnswer, true);
+    // Mistral: content as a list of chunks. The text of each kind is taken, never the list itself
+    const M = new Function("console", "let isReasoning = false;\n"
+        + extractFunction(fs.readFileSync(path.join(AI, "MistralApiStrategy.qml"), "utf8"), "parseResponseLine")
+        + "\nreturn { parseResponseLine };")({ log: () => {} });
+    const ma = { content: "", rawContent: "" };
+    const mline = (content, finish) => "data: " + JSON.stringify({ choices: [{ index: 0, delta: { content }, finish_reason: finish ?? null }] });
+    M.parseResponseLine(mline([{ type: "thinking", thinking: [{ type: "text", text: "Let me think" }] }]), ma);
+    assert.ok(ma.content.includes("<think>") && ma.content.includes("Let me think") && ma.sawAnswer !== true, "thinking only: " + ma.content);
+    M.parseResponseLine(mline([{ type: "thinking", thinking: [{ type: "text", text: " more" }] }, { type: "text", text: "First" }]), ma);
+    M.parseResponseLine(mline(" rest", "stop"), ma);
+    assert.ok(!ma.content.includes("[object Object]") && /Let me think more\s+<\/think>\s+First rest$/.test(ma.content), ma.content);
+    assert.strictEqual(ma.sawAnswer, true);
+    assert.deepStrictEqual(ma.endReasons, ["stop"]);
+    const mb = { content: "", rawContent: "" };
+    M.parseResponseLine(mline([{ type: "thinking", thinking: [{ type: "text", text: "only this" }] }]), mb);
+    M.parseResponseLine(mline("", "stop"), mb);
+    assert.ok(mb.sawAnswer !== true, "Mistral: a reply of thinking only has no answer text");
     const m8 = { content: "", rawContent: "" };
     assert.deepStrictEqual(S.parseResponseLine("data: {", m8), { failed: true });
     assert.strictEqual(m8.content, "data: {");
