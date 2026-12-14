@@ -30,6 +30,8 @@ mkdir -p "$shell/services" "$shell/modules/common/functions" "$T/run" \
   "$home"/{.local/state/quickshell/user/ai/chats,.cache,.local/share,.ssh,.codex,Documents,dotfiles/aws,.config/gh,.config/hypr}
 chmod 700 "$T/run"
 cp -R "$here/stubs/." "$shell/"
+mkdir -p "$shell/scripts/caelestia4"
+cp "$II/scripts/caelestia4/agent-panic.py" "$shell/scripts/caelestia4/"
 cp "$here/shell.qml" "$shell/shell.qml"
 grep -v '^import Quickshell\.Wayland$' "$II/services/Ai.qml" > "$shell/services/Ai.qml"
 cp -R "$II/services/ai" "$shell/services/ai"
@@ -94,6 +96,7 @@ if pgrep -x -a sleep | grep -E ' (3[12]\.[79]|33\.[1234])$'; then echo "FAIL: a 
 notes="$home/.local/state/quickshell/user/ai/memory/notes.md"
 if [[ $(stat -c %a "$notes" 2>/dev/null) == 600 ]]; then echo "ok: the notes file is the user's alone (0600)"; else echo "FAIL: the notes file's mode is $(stat -c %a "$notes" 2>/dev/null)"; fail=1; fi
 if grep -q 'client-gone S4 slow' "$T/requests.jsonl.events" 2>/dev/null; then echo "ok: Stop closed the connection to the server"; else echo "FAIL: the stopped request's connection stayed open"; fail=1; fi
+if ! grep -q 'client-gone S4 panic' "$T/requests.jsonl.events"; then echo "FAIL: panic left the connection open"; fail=1; fi
 # The sandbox: the socket in a dot folder was never reached. One in a visible folder is (connect() is not stopped by a
 # read-only mount): shown, and said in docs/agents.md
 if grep -q 'S7 sandbox' "$T/requests.jsonl"; then

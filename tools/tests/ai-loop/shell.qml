@@ -336,6 +336,50 @@ ShellRoot {
             check(all().map(m => m.role).join() === "user,assistant,user,assistant,user,assistant,user" && all()[0].content === "S6 uname", "S8: after two replies, another chat loads as itself: " + all().map(m => m.content.slice(0, 12)).join("|"));
         } },
 
+        // No AcpClient in this shell. Exercise the independent helper, including the first panic.
+        { name: "panic note", run: () => { Ai.clearMessages(); Ai.sendUserMessage("S8 note"); } },
+        { name: "panic pending", wait: () => !Ai.busy && pending() !== undefined, run: () => {
+            root.saved.oldNote = pending();
+            sh(`python3 -I "${Ai.panicHelper}"`);
+        } },
+        { name: "panic expired", wait: () => shellCmd.ended && !Ai.stoppable, run: () => {
+            Ai.approveCommand(root.saved.oldNote);
+            check(root.saved.oldNote.approvalExpired && !Ai.isBusy() && !Ai.notesText, "panic: first event expires idle card");
+            Ai.clearMessages();
+            Ai.sendUserMessage("S18 detach");
+        } },
+        { name: "panic command", wait: () => !Ai.busy && pending() !== undefined, run: () => {
+            Ai.approveCommand(pending());
+            root.saved.t = Date.now();
+        } },
+        { name: "panic helper", wait: () => Date.now() - root.saved.t > 500, run: () => {
+            check(Ai.isBusy(), "panic: built-in command running");
+            root.saved.requests = requestsSoFar().length;
+            sh(`python3 -I "${Ai.panicHelper}"`);
+        } },
+        { name: "panic gone", wait: () => shellCmd.ended && !Ai.isBusy(), run: () => {
+            check(outputs()[0].functionResponse.includes("[[ Stopped by the user ]]") && Ai.turn.stopped === "user"
+                && requestsSoFar().length === root.saved.requests, "panic: command stopped without follow-up");
+        } },
+
+        { name: "panic descendants", run: () => sh("pgrep -x -a sleep | grep -cE ' 33\\.[123]$'") },
+        { name: "panic detached", wait: () => shellCmd.ended, run: () => {
+            check(shellCmd.out === "0\n", "panic: no detached children remain");
+        } },
+        { name: "panic request", run: () => { Ai.clearMessages(); Ai.sendUserMessage("S4 panic"); } },
+        { name: "panic streaming", wait: () => Ai.busy && last().content.includes("start"), run: () => {
+            root.saved.requests = requestsSoFar().length;
+            sh(`python3 -I "${Ai.panicHelper}"`);
+        } },
+        { name: "panic request gone", wait: () => shellCmd.ended && !Ai.isBusy(), run: () => {
+            check(Ai.turn.stopped === "user" && requestsSoFar().length === root.saved.requests,
+                "panic: streaming request stopped without follow-up");
+            Ai.sendUserMessage("fresh after panic");
+        } },
+        { name: "panic recovery", wait: () => idleWith("plain reply"), run: () => {
+            check(Ai.turn.stopped === "", "panic: explicit new message works");
+        } },
+
         // S9: arguments that are not JSON: the model is told, nothing runs
         { name: "S9 send", run: () => { Ai.clearMessages(); Ai.sendUserMessage("S9 bad"); } },
         { name: "S9 done", wait: () => idleWith("all done"), run: () => {

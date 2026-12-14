@@ -473,11 +473,59 @@ def kill_all(pids):
             p.wait()
 
 
+def builtins(env):
+    env.reset()
+    spec = importlib.util.spec_from_file_location("agent_panic", PANIC)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    other = env.sleeper(str(PANIC), "--builtin", str(env.acp))
+    for kind, delay in (("request", "2"), ("command", "3")):
+        if kind == "command":
+            env.write_config(config())  # a stale ACP record must not mask Built-in
+        intent = ["timeout", "--kill-after=" + delay, "365d", "python3", "-I", "-S", str(PANIC),
+                  "--builtin", str(env.acp), kind, mod.generation(env.acp)]
+        pidfile = env.root / (kind + ".pids")
+        proc = subprocess.Popen(intent + [sys.executable, "-I", str(env.relay), str(pidfile)], env=env.env())
+        spawned.append(proc)
+        pids = [proc.pid] + list(map(int, wait_file(pidfile).split()))
+        started.update({q: start_ticks(q) for q in pids})
+        check(mod.builtin_kind(proc.pid, started[proc.pid] + 1, str(env.acp), True) is None,
+              "a reused " + kind + " PID is ignored")
+        check(mod.builtin_kind(proc.pid, started[proc.pid], str(env.acp), True) is None,
+              "an earlier helper leaves a fresh " + kind + " alone")
+        r, _ = env.panic()
+        stamp, _ = env.stamp()
+        check(r.returncode == 0 and wait_gone(pids, 1), kind + " and detached descendants stopped", r.stdout)
+        check(stamp and stamp["stopped"] == ["builtin-" + kind], kind + " reported without an agent", stamp)
+        check(alive(other) and not env.log("systemctl"), "unrelated process and ydotool left alone")
+        marker = env.root / (kind + ".late")
+        late = subprocess.run(intent + ["touch", str(marker)], env=env.env(), timeout=3)
+        check(late.returncode == 125 and not marker.exists(), "stale " + kind + " launch cancelled")
+        kill_all(pids)
+        proc.wait(timeout=2)
+        intent[-1] = mod.generation(env.acp)
+        check(subprocess.run(intent + ["true"], env=env.env(), timeout=3).returncode == 0,
+              "fresh " + kind + " allowed")
+        check("nothing running" in env.panic()[0].stdout, "finished " + kind + " leaves no live intent")
+
+
+def failed_rotation(env):
+    env.reset()
+    root, pids = env.agent_tree()
+    env.write_config(config(root, start_ticks(root), ydotool=False))
+    (env.acp / "builtin.epoch").mkdir()  # cannot replace a directory
+    r, _ = env.panic()
+    check(r.returncode == 1 and "cannot revoke" in r.stderr, "failed revocation is reported")
+    check(wait_gone(pids, 1), "ACP cleanup still runs if generation cannot be written")
+
+
 def main():
     t0 = time.monotonic()
     with tempfile.TemporaryDirectory(prefix="agent-panic-") as tmp:
         env = Env(Path(tmp))
         try:
+            builtins(env)
+            failed_rotation(env)
             match_table()
             real_shape(env)
             stuck_notifier(env)

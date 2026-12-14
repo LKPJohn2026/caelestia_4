@@ -801,6 +801,9 @@ while the agent has a computer-use tool. The shell answers open questions "cance
 agent, stops the built-in assistant's turn too, and denies computer-use tools until you click **Allow again**. At the
 same time `scripts/caelestia4/agent-panic.py` runs on its own, so it works when the shell hangs:
 
+- it cancels built-in approvals and delayed starts, even if you have never used an agent. Each built-in request
+  or command runs under a dedicated timeout process that identifies the job before it starts. The helper stops
+  these process trees independently of the shell. A new message can start a fresh turn;
 - it freezes, then kills, the agent and every process under it, in whatever process group or session they are (it
   checks the process is the one the shell started, so a reused pid is left alone);
 - for each computer-use server listed, it runs its stop command and ends your processes that are its `match`
@@ -812,7 +815,7 @@ same time `scripts/caelestia4/agent-panic.py` runs on its own, so it works when 
 - with computer use on and **The panic key stops ydotool** on, it stops `ydotool.service`;
 - it sends one notification, "Agent stopped", saying what was stopped.
 
-With nothing running (no agent, and no process of a listed server) the script does nothing at all: ydotool stays up,
+With no built-in work, agent or listed server running, the script still invalidates old turns. Ydotool stays up,
 no stop command runs and no notification comes. So a server that outlived its agent and is not seen as its `match`
 program (a launcher, above) is not stopped by the key: stop it yourself. The notification is sent last, after every
 kill, and it goes to the shell, which is the notification server: when the shell is stuck it is lost, and the chat

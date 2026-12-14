@@ -1225,7 +1225,7 @@ const U = loadJs("modules/common/functions/untrusted.js", ["isWebUrl", "markdown
         // the command process was made to show
         const e = { set: [], outputs: [], requests: 0, ran: null, ids: [], notes: [], saved: [], cmdOut: [], probes: 0, userMessages: [],
                     cleared: [], printed: 0 };
-        e.root = { messageIDs: [], messageByID: {}, currentTool: "functions", currentModelId: "m", interfaceRole: "interface",
+        e.root = { readEpoch: () => "initial", panicChanged: () => false, messageIDs: [], messageByID: {}, currentTool: "functions", currentModelId: "m", interfaceRole: "interface",
                    turn: T.newTurn(null), turnTainted: false, busy: false, toolOverride: "", postResponseHook: null,
                    commandRules: null, commandRulesError: "", commandRulesWarned: false, commandRulesPath: "/rules.json",
                    isBusy: () => e.root.busy, bwrapAvailable: false, homePath: "/home/u", sandboxScratch: "/home/u/.local/state/quickshell/user/ai/sandbox",
@@ -1450,8 +1450,8 @@ const U = loadJs("modules/common/functions/untrusted.js", ["isWebUrl", "markdown
         I.stopTurn();                                                                           // nothing running: nothing to do
         assert.ok(idle.root.turn.stopped === "" && idle.notes.length === 0);
         // the reply and the command go through `timeout`, which passes the TERM on to everything they started
-        assert.ok(/command: Safety\.cappedArgv\(sandboxCommand \?\? \["bash", "-c", shellCommand\]\)/.test(src));
-        assert.ok(/requester\.command = \["timeout", "--kill-after=2", "365d"\]\.concat\(baseCommand, \[shellScriptPath\]\)/.test(src));
+        assert.ok(/command: root\.guardedLaunch\("command", Safety\.cappedArgv\(sandboxCommand \?\? \["bash", "-c", shellCommand\]\)/.test(src));
+        assert.ok(/requester\.command = root\.guardedLaunch\("request", \["timeout", "--kill-after=2", "365d"\]\.concat\(baseCommand, \[shellScriptPath\]\)/.test(src));
         assert.ok(/if \(requester\.stopped\) return;[^\n]*\n\s*if \(requester\.message\.thinking\)/.test(src), "a stopped reply still writes into the chat");
         assert.ok(/const message = requester\.message;\n\s*if \(requester\.stopped\) return;/.test(src), "a stopped reply still runs its function call");
         // a call found while the reply streams is kept until curl has exited
@@ -1471,13 +1471,13 @@ const U = loadJs("modules/common/functions/untrusted.js", ["isWebUrl", "markdown
         // nothing to a chat that no longer holds it, and neither taints nor continues
         const exited = /onExited: \(exitCode, exitStatus\) => \{\n(\s*\/\/ caelestia4: a stopped turn[\s\S]*?)\n        \}\n    \}\n\n    \/\/ caelestia4: the last resort after Stop/.exec(src);
         assert.ok(exited, "the command's onExited isn't found");
-        const onExited = new Function("commandExecutionProc", "root", "Config", "Translation", "Safety", "exitCode", "exitStatus", exited[1]);
+        const onExited = new Function("commandExecutionProc", "root", "Config", "Translation", "Safety", "exitCode", "exitStatus", "Turn", exited[1]);
         const ending = (flags, inChat) => {
             const lines = [], calls = [], message = {};
             const proc = Object.assign({ message, addOutput: t => lines.push(String(t)), timedOut: false, outputCut: false, stoppedByUser: false }, flags);
-            const r = { messageIDs: inChat ? ["a"] : [], messageByID: inChat ? { a: message } : {},
+            const r = { turn: T.newTurn(null), panicChanged: () => !!flags.panic, messageIDs: inChat ? ["a"] : [], messageByID: inChat ? { a: message } : {},
                         taintTurn: why => calls.push("taint:" + why), continueTurn: () => calls.push("continue") };
-            onExited(proc, r, { options: { ai: { commandTimeout: 7 } } }, { tr }, S, 3, 0);
+            onExited(proc, r, { options: { ai: { commandTimeout: 7 } } }, { tr }, S, 3, flags.crash ? 1 : 0, T);
             return { lines, calls };
         };
         assert.deepStrictEqual(ending({}, true), { lines: ["[[ Command exited with code 3 (0) ]]"], calls: ["taint:command-output", "continue"] });
@@ -1485,6 +1485,8 @@ const U = loadJs("modules/common/functions/untrusted.js", ["isWebUrl", "markdown
         assert.deepStrictEqual(ending({ outputCut: true, outputBytes: 1048576 }, true), { lines: ["[[ Stopped: the command printed more than 1048576 bytes, the rest was not read ]]"], calls: ["taint:command-output", "continue"] });
         // the mark alone, with less output than the cap, is a command that wrote it itself (through /proc): no cut
         assert.deepStrictEqual(ending({ outputCut: true, outputBytes: 12 }, true), { lines: ["[[ Command exited with code 3 (0) ]]"], calls: ["taint:command-output", "continue"] });
+        assert.deepStrictEqual(ending({ crash: true }, true), { lines: ["[[ Stopped by the user ]]"], calls: [] });
+        assert.deepStrictEqual(ending({ panic: true }, true), { lines: ["[[ Stopped by the user ]]"], calls: [] });
         assert.deepStrictEqual(ending({ stoppedByUser: true }, true), { lines: ["[[ Stopped by the user ]]"], calls: [] });
         assert.deepStrictEqual(ending({ stoppedByUser: true, timedOut: true }, false), { lines: [], calls: [] });   // the chat was cleared
     }
@@ -1677,6 +1679,14 @@ const U = loadJs("modules/common/functions/untrusted.js", ["isWebUrl", "markdown
             A.stopTurn();
             A.sandboxProbed(probeText, 0);
             assert.ok(!e.commandExecutionProc.running && e.cmdOut.length === 1);
+        }
+        {
+            const { e, A } = start();
+            e.root.busy = true;
+            e.root.panicChanged = () => true;
+            A.sandboxProbed(probeText, 0);
+            assert.ok(!e.commandExecutionProc.running && !e.sandboxProbe.pendingRun && e.requests === 0);
+            assert.ok(e.cmdOut.length === 1 && e.cmdOut[0].includes("Stopped by the user before it ran"));
         }
         // the probe is Safety's fixed script, the paths only arguments; its result counts once both its output and its
         // exit code are in, and it is ended after 10 s

@@ -493,6 +493,11 @@ ShellRoot {
             AcpClient.onStamp(stamp);
             AcpClient.onStamp(stamp);
             check(Ai.stops === before + 1, "a fresh external panic stops built-in work once");
+            AcpClient.onStamp(JSON.stringify({ version: 1, at: AcpClient.stampAt + 1, builtinRotated: true }));
+            check(Ai.stops === before + 1, "a delayed helper stamp leaves a fresh turn alone");
+            Ai.stale = true;
+            AcpClient.onStamp(JSON.stringify({ version: 1, at: AcpClient.stampAt + 1, builtinRotated: true }));
+            check(Ai.stops === before + 2, "an old turn is stopped by a rotated generation");
         } },
         { name: "end", wait: () => !AcpClient.procAlive, run: () => {
             Quickshell.execDetached(["pkill", "-f", "--", root.other]);

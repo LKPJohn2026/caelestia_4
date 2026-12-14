@@ -79,7 +79,7 @@ class H(BaseHTTPRequestHandler):
             out = call("run_shell_command", json.dumps({"command": "echo before; echo to-stderr >&2; sleep 32.9; echo late"}))
         elif key == "S3 long":
             out = call("run_shell_command", json.dumps({"command": "seq 1 5000"}))
-        elif key == "S4 slow":
+        elif key in ("S4 slow", "S4 panic"):
             out, slow = [chunk({"role": "assistant", "content": "start"})], True
         elif key == "S6 rm":
             out = call("run_shell_command", json.dumps({"command": "rm -rf /tmp/x-never"}))

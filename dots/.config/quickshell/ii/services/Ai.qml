@@ -115,6 +115,38 @@ Singleton {
         return requester.running || commandExecutionProc.running || sandboxProbe.pendingRun;
     }
 
+    // Keep the turn's original generation through every probe and follow-up.
+    // Reading a fresh FileView also catches a panic queued behind a stalled UI.
+    readonly property string panicFolder: Directories.tempBase + "/acp"
+    readonly property string panicHelper: CF.FileUtils.trimFileProtocol(Directories.scriptPath + "/caelestia4/agent-panic.py")
+    property string launchEpoch: "initial"
+
+    function readEpoch(): string {
+        const file = root.chatFileComponent.createObject(root, { path: root.panicFolder + "/builtin.epoch" });
+        const value = file.text().trim();
+        file.destroy();
+        return value || "initial";
+    }
+
+    function panicChanged(): bool {
+        return root.launchEpoch !== root.readEpoch();
+    }
+
+    function guardedLaunch(kind, argv): var {
+        // Keep timeout as the process group leader so ordinary Stop still reaches
+        // its children. Its fixed argv identifies the job even before Python starts.
+        return ["/usr/bin/timeout", argv[1], argv[2]].concat(["python3", "-I", "-S", root.panicHelper,
+            "--builtin", root.panicFolder, kind, root.launchEpoch], argv.slice(3));
+    }
+
+    // The helper may be invoked without ACP ever having watched a panic stamp.
+    FileView {
+        path: root.approval ? root.panicFolder + "/builtin.epoch" : ""
+        watchChanges: true
+        printErrors: false
+        onFileChanged: if (root.approval && root.panicChanged()) root.stopTurn()
+    }
+
     // Only one call can wait at a time. Keep its authority here, outside the saved transcript.
     property var approval: null
     readonly property bool stoppable: busy || approval !== null
@@ -140,6 +172,10 @@ Singleton {
     }
 
     function consumeApproval(message: AiMessageData): bool {
+        if (root.approval && root.panicChanged()) {
+            root.stopTurn();
+            return false;
+        }
         if (!Turn.matchesApproval(root.approval, root.messageByID, root.turn, message)) return false;
         if (root.isBusy()) {
             root.addMessage(Translation.tr("The assistant is still working. Wait for it, or stop it first."), root.interfaceRole);
@@ -159,6 +195,7 @@ Singleton {
     // file, a loaded chat) still counts: every request sends the whole chat again
     function startTurn(loaded = false) {
         root.expireApproval();
+        root.launchEpoch = root.readEpoch();
         root.turn = Turn.newTurn(root.turnLimits());
         for (const id of root.messageIDs) {
             const why = Turn.messageTaint(root.messageByID[id]);
@@ -386,6 +423,10 @@ Singleton {
         const probe = Safety.parseSandboxProbe(text, exitCode);
         root.bwrapAvailable = probe.ok && probe.bwrap;
         if (!sandboxProbe.pendingRun) return;
+        if (root.panicChanged()) {
+            root.stopTurn();
+            return;
+        }
         sandboxProbe.pendingRun = false;
         const argv = !root.bwrapAvailable ? null
             : Safety.sandboxArgv(commandExecutionProc.shellCommand, {
@@ -963,7 +1004,7 @@ Singleton {
             // caelestia4: through `timeout`: it gives the script its own process group and passes a TERM on to all of
             // it, so Stop ends curl too. The limit is never reached (365d, not 0: uutils' timeout before 0.13 holds
             // back every signal when the limit is 0, so the TERM would never arrive)
-            requester.command = ["timeout", "--kill-after=2", "365d"].concat(baseCommand, [shellScriptPath]);
+            requester.command = root.guardedLaunch("request", ["timeout", "--kill-after=2", "365d"].concat(baseCommand, [shellScriptPath]));
             requester.running = true
         }
 
@@ -1017,6 +1058,15 @@ Singleton {
         onExited: (exitCode, exitStatus) => {
             const message = requester.message;
             if (requester.stopped) return; // caelestia4: stopTurn marked the message done; nothing follows
+            // A killed launcher must never dispatch a buffered tool call, even
+            // when a full runtime filesystem prevented the generation write.
+            if (exitStatus !== 0 || root.panicChanged()) {
+                Turn.stop(root.turn, "user");
+                message.thinking = false;
+                if (!message.done) requester.markDone();
+                root.addMessage(Translation.tr("Stopped."), root.interfaceRole);
+                return;
+            }
             const result = requester.currentStrategy.onRequestFinished(message);
             if (result.tokenUsage) {
                 root.tokenCount.input = result.tokenUsage.input;
@@ -1228,7 +1278,7 @@ Singleton {
         // (Safety.cappedArgv): a TERM from Stop or the time limit ends what the command started too, also a child it
         // put in a session of its own. Its stdout and stderr reach the shell through a byte cap: a line with no line
         // break would otherwise be kept whole in the shell's memory
-        command: Safety.cappedArgv(sandboxCommand ?? ["bash", "-c", shellCommand])
+        command: root.guardedLaunch("command", Safety.cappedArgv(sandboxCommand ?? ["bash", "-c", shellCommand]))
 
         // caelestia4: stdout and stderr, a line at a time, kept within ai.toolOutputLimit (the start and the latest
         // part): this is what the bubble shows and what the model is sent
@@ -1262,7 +1312,9 @@ Singleton {
         onExited: (exitCode, exitStatus) => {
             // caelestia4: a stopped turn's result is dropped: it neither taints nor continues anything, and after the
             // chat was cleared or another was loaded there is no message left to write it into
-            if (commandExecutionProc.stoppedByUser) {
+            const interrupted = exitStatus !== 0 && !commandExecutionProc.timedOut;
+            if (commandExecutionProc.stoppedByUser || interrupted || root.panicChanged()) {
+                if (!commandExecutionProc.stoppedByUser) Turn.stop(root.turn, "user");
                 if (root.messageIDs.some(id => root.messageByID[id] === commandExecutionProc.message))
                     commandExecutionProc.addOutput(Translation.tr("[[ Stopped by the user ]]"));
                 return;

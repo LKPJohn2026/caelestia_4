@@ -1495,6 +1495,8 @@
   "not allowed now": "hiện không được phép",
   "nothing was running": "không có gì đang chạy",
   "the agent": "agent",
+  "the built-in request": "yêu cầu của trợ lý tích hợp",
+  "the built-in command": "lệnh của trợ lý tích hợp",
   "the clipboard": "bộ nhớ tạm",
   "the screen is locked": "màn hình đang khoá",
   "this chat holds content from outside; start a new session (/new) to use computer-use tools": "cuộc trò chuyện này chứa nội dung từ bên ngoài; hãy bắt đầu phiên mới (/new) để dùng công cụ điều khiển máy tính",

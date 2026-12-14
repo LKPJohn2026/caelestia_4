@@ -11,8 +11,8 @@ What it reads: $XDG_RUNTIME_DIR/caelestia4-temp/acp/panic.json, written by AcpCl
   { "version": 1, "rootPid": N, "startedAt": TICKS, "stopYdotool": bool,
     "hands": [ { "name": "...", "stop": [argv...], "match": "..." } ] }
 It is used only when it is a regular file of ours, not writable by others, in a folder of ours. Anything else (or
-no file) means nothing runs. With nothing running (no file, or rootPid 0 and no process of a hands entry's `match`)
-it does nothing at all: no stop command, no ydotool stop, no stamp and no notification. Else every step below runs.
+no file) disables only ACP cleanup. Independently, rotate builtin.epoch and find the shell's timeout launchers
+by their fixed arguments. When idle, no stop command, ydotool stop, stamp or notification is needed.
 1. The agent. rootPid is the pid the shell knows: `timeout`'s, which runs acp-relay.py, which starts the agent in a
    session and group of its own (and Claude Code's tools and servers may make more). So one group kill is not
    enough: this walks the process tree. Only when rootPid's start time (field 22 of /proc/PID/stat) equals
@@ -33,7 +33,7 @@ it does nothing at all: no stop command, no ydotool stop, no stamp and no notifi
    such as docker or flatpak (the entry's stop command is for those).
 3. ydotool: with stopYdotool, `systemctl --user stop ydotool.service`. Never started again here.
 4. $XDG_RUNTIME_DIR/caelestia4-temp/acp/panic.stamp gets { version, at (epoch ms), stopped: [...] } (0600), so a
-   live shell can say what happened and offer to start ydotool again. `stopped` holds "agent", "hands:<name>" and
+   live shell can say what happened and offer to start ydotool again. `stopped` holds "builtin-request", "builtin-command", "agent", "hands:<name>" and
    "ydotool".
 5. One critical notification, "Agent stopped", in fixed English words (the script has no translations). It comes
    last, after every kill, so it never holds up the kill path. The notification server is the shell's: with the shell
@@ -290,9 +290,13 @@ def stop_agent(cfg):
     if not found:
         return 0
     root, group = found
+    return stop_tree(root, group, cfg["startedAt"])
+
+
+def stop_tree(root, group, started):
     keep = protected()
     table = own_pids()
-    if root not in table:
+    if root in keep or root not in table or table[root][2] != started:
         return 0
     depth = descendants(table, [root])
     starts = {p: table[p][2] for p in depth if p not in keep}
@@ -309,7 +313,7 @@ def stop_agent(cfg):
     killed = [p for p in starts if signal_if_same(p, starts[p], signal.SIGKILL)]
     # The group is rootPid's own (timeout leads one); never ours or an ancestor's
     keep_groups = {os.getpgid(0)} | {st[1] for st in map(proc_stat, keep) if st}
-    if group > 1 and group not in keep_groups:
+    if group == root and group not in keep_groups:
         try:
             os.killpg(group, signal.SIGKILL)
         except (ProcessLookupError, PermissionError):
@@ -471,7 +475,7 @@ def stop_ydotool():
 
 # --- 4. and 5. ---
 
-def write_stamp(folder, stopped):
+def write_stamp(folder, stopped, rotated):
     try:
         os.makedirs(folder, mode=0o700, exist_ok=True)
     except OSError:
@@ -480,7 +484,8 @@ def write_stamp(folder, stopped):
         return False
     path = os.path.join(folder, "panic.stamp")
     tmp = os.path.join(folder, f".panic.stamp.{os.getpid()}")
-    data = json.dumps({"version": 1, "at": int(time.time() * 1000), "stopped": stopped}).encode()
+    data = json.dumps({"version": 1, "at": int(time.time() * 1000), "stopped": stopped,
+                       "builtinRotated": rotated}).encode()
     try:
         fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600)
         try:
@@ -499,6 +504,9 @@ def write_stamp(folder, stopped):
 
 def summary(stopped):
     parts = []
+    for kind in ("request", "command"):
+        if "builtin-" + kind in stopped:
+            parts.append("the built-in " + kind)
     if "agent" in stopped:
         parts.append("the agent")
     hands = sum(1 for s in stopped if s.startswith("hands:"))
@@ -518,31 +526,115 @@ def notify(stopped):
         pass
 
 
+# Each built-in turn takes a snapshot before its first request. Panic replaces the
+# token even when no process exists yet (e.g. while bubblewrap is being probed).
+def generation(folder):
+    try:
+        with open(os.path.join(folder, "builtin.epoch"), encoding="ascii") as f:
+            return f.read(64).strip()
+    except FileNotFoundError:
+        return "initial"
+
+
+def invalidate(folder):
+    os.makedirs(folder, mode=0o700, exist_ok=True)
+    if not private_dir(folder):
+        raise PermissionError("unsafe assistant runtime folder")
+    token = os.urandom(16).hex()
+    tmp = os.path.join(folder, ".epoch-" + token)
+    with open(tmp, "x", encoding="ascii") as f:
+        try:
+            f.write(token)
+            f.flush()
+            os.replace(tmp, os.path.join(folder, "builtin.epoch"))
+        except OSError:
+            os.unlink(tmp)
+            raise
+
+
+def builtin_kind(pid, started, folder, rotated):
+    # timeout retains the launch intent in its own argv throughout the job.
+    # No PID file survives exit. Only read arguments of actual timeout leaders.
+    st = proc_stat(pid)
+    if not st or st[1] != pid or st[2] != started or proc_uid(pid) != os.getuid():
+        return None
+    try:
+        if not os.path.samefile(f"/proc/{pid}/exe", "/usr/bin/timeout"):
+            return None
+    except OSError:
+        return None
+    args = proc_args(pid)
+    if len(args) < 12 or args[2:6] != ["365d", "python3", "-I", "-S"]:
+        return None
+    if args[7:9] != ["--builtin", folder]:
+        return None
+    if os.path.realpath(args[6]) != os.path.realpath(__file__):
+        return None
+    # Another panic may have rotated again while we scanned. A turn
+    # started since then belongs to neither helper.
+    if rotated:
+        try:
+            if args[10] == generation(folder):
+                return None
+        except (OSError, UnicodeError):
+            pass  # still stop a verified launcher if the epoch became unreadable
+    if (args[1], args[9]) in (("--kill-after=2", "request"), ("--kill-after=3", "command")):
+        return args[9]
+    return None
+
+
+def stop_builtin(folder, rotated):
+    stopped = []
+    for pid, (_, group, started) in own_pids().items():
+        if group != pid:
+            continue
+        kind = builtin_kind(pid, started, folder, rotated)
+        if kind and stop_tree(pid, group, started):
+            stopped.append("builtin-" + kind)
+    return stopped
+
+
 def main():
+    if len(sys.argv) >= 6 and sys.argv[1] == "--builtin":
+        folder, kind, token = sys.argv[2:5]
+        # The parent is already visible to panic. If panic scanned before it
+        # appeared, this check rejects the old intent before any payload runs.
+        os.makedirs(runtime_dir(), mode=0o700, exist_ok=True)
+        if folder != runtime_dir() or kind not in ("request", "command") or generation(folder) != token:
+            return 125
+        os.execvp(sys.argv[5], sys.argv[5:])
     if len(sys.argv) > 1:
         print("usage: python3 -I agent-panic.py", file=sys.stderr)
         return 2
     folder = runtime_dir()
+    try:
+        invalidate(folder)
+        rotated = True
+    except OSError as error:
+        # A full or read-only runtime folder must never disable process cleanup.
+        print(f"agent-panic: cannot revoke queued starts: {error}", file=sys.stderr)
+        rotated = False
+    stopped = stop_builtin(folder, rotated)
     cfg = read_config(folder)
-    # Nothing running: no file, or no agent (rootPid 0, written when it ended) and no hands server's process. A
-    # rootPid that is set counts even when that process is gone: the shell's own panic may have ended it just now
+    # Only ACP work should trigger hands cleanup or stop ydotool. A positive
+    # rootPid counts even if the shell stopped that agent a moment ago.
     running = cfg is not None and ((is_int(cfg.get("rootPid")) and cfg["rootPid"] > 1)
                                    or bool(hands_alive(hands_entries(cfg))))
-    if not running:
+    if not running and not stopped:
         print(f"agent-panic: config={'yes' if cfg is not None else 'no'} nothing running "
               f"took={time.monotonic() - START:.1f}s")
-        return 0
-    stopped = []
-    killed = stop_agent(cfg)
+        return 0 if rotated else 1
+    killed = stop_agent(cfg) if running else 0
     if killed:
         stopped.append("agent")
-    stopped += ["hands:" + n for n in stop_hands(hands_entries(cfg))]
-    if cfg.get("stopYdotool") is True and stop_ydotool():
+    if running:
+        stopped += ["hands:" + n for n in stop_hands(hands_entries(cfg))]
+    if running and cfg.get("stopYdotool") is True and stop_ydotool():
         stopped.append("ydotool")
-    write_stamp(folder, stopped)
+    write_stamp(folder, stopped, rotated)
     notify(stopped)
-    print(f"agent-panic: config=yes killed={killed} stopped={len(stopped)} took={time.monotonic() - START:.1f}s")
-    return 0
+    print(f"agent-panic: config={'yes' if cfg is not None else 'no'} killed={killed} stopped={len(stopped)} took={time.monotonic() - START:.1f}s")
+    return 0 if rotated else 1
 
 
 if __name__ == "__main__":
