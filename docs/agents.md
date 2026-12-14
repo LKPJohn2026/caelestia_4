@@ -744,6 +744,16 @@ the page is mostly empty; it is the place where managed reviews will show up.
   tool. **Import a reply** keeps it beside the chat, labelled "Pasted by you. Not checked.". It is kept in memory on
   this PC until the chat changes, it is never sent anywhere, and it does not mark anything as reviewed. An import is
   refused if the brief is no longer the one you copied last or the chat changed since.
+- **The log of posts.** What reviewers post is also written to a log, so it is still there after the shell
+  restarts. The log is a private file on this PC, one per chat, under `~/.local/state/caelestia4/rooms/` (only you
+  can read the folder). It holds the posts and who made them: not your question, not the brief, not your answers to
+  requests, and nothing you pasted. Nothing in it is sent anywhere. **Delete this log** removes the file at once;
+  a log with no new post for 7 days is removed the next time the shell starts or a new log is made. After a restart
+  the newest log is shown under "From the stored log of an earlier session", as plain text: it cannot be answered or
+  continued, and no review or request comes back from it. If the log cannot be written, the review goes on and the
+  post is marked "not stored". With Review off nothing is logged and nothing stored is shown. The command behind it
+  is `team-room.py` in the shell's `scripts/caelestia4/` folder (`list`, `read`, `delete --all`, `expire`), for
+  looking at or clearing the logs without the shell.
 
 ### Dictation
 

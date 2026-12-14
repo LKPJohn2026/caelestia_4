@@ -31,7 +31,7 @@ mkdir -p "$shell/services" "$shell/modules/common/functions" "$T/run" \
 chmod 700 "$T/run"
 cp -R "$here/stubs/." "$shell/"
 mkdir -p "$shell/scripts/caelestia4"
-cp "$II/scripts/caelestia4/"{agent-panic.py,team-workers.py} "$shell/scripts/caelestia4/"
+cp "$II/scripts/caelestia4/"{agent-panic.py,team-workers.py,team-room.py} "$shell/scripts/caelestia4/"
 cp "$here/shell.qml" "$shell/shell.qml"
 grep -v '^import Quickshell\.Wayland$' "$II/services/Ai.qml" > "$shell/services/Ai.qml"
 cp -R "$II/services/ai" "$shell/services/ai"

@@ -37,9 +37,153 @@ Singleton {
 
     ReviewTransport { id: transport }
 
+    // caelestia4: the room's log. The log belongs to a standalone command (team-room.py, through RoomStore); this
+    // controller is one client. A chat gets one log for all its rounds, until the chat changes or the user
+    // deletes it; each post that passed the live checks is appended to it, in order, once. Storing never holds
+    // up a review, Stop or the emergency stop: every call is asynchronous and bounded, and a post that could not
+    // be stored stays in the view marked as such.
+    // `log` is the current one: { id, state, queue, busy }, state "opening" | "open" | "failed" | "closed".
+    // `history` is the newest stored log found at startup, shown read-only: text from a file is untrusted, and
+    // no attempt, request, answer or brief is ever rebuilt from it.
+    // `undeleted` are logs whose delete did not confirm: the user can ask again.
+    RoomStore { id: store }
+    property var log: null
+    property var history: null // { room, posts: [{ sender, attempt, kind, text }] }
+    property var undeleted: []
+    property int deleteFailed: 0
+    property int historyLoad: 0 // a startup read that answers after this moved is dropped
+
+    function hex(n) {
+        let id = "";
+        for (let i = 0; i < n; i++) id += Math.floor(Math.random() * 16).toString(16);
+        return id;
+    }
+    function roomId(value) { return typeof value === "string" && /^[0-9a-f]{32}$/.test(value); }
+
+    function openLog() {
+        const mine = { id: "", state: "opening", queue: [], busy: false };
+        log = mine;
+        // The header names the round by a random word made here, never by anything of the chat
+        store.run(["create", "--chat", "round-" + hex(16)], "", answer => {
+            if (mine.state !== "opening") return; // closed or deleted meanwhile: its posts stay not stored
+            mine.id = answer.ok && roomId(answer.room) ? answer.room : "";
+            mine.state = mine.id ? "open" : "failed";
+            if (!mine.id) for (const post of mine.queue) post.stored = "not-stored";
+            changes++;
+            pump(mine);
+        });
+    }
+
+    // Whether a post made earlier may still be written now: the policy revision, the emergency epoch and the chat
+    // it was made under must all still hold. A reply that finished normally keeps all three
+    function mayStore(mine, post) {
+        return log === mine && !Policy.refusal(policy, post.guard.revision) && post.guard.epoch === transport.readEpoch()
+            && !!source && source === post.guard.source && source.linkValid(post.guard.link);
+    }
+
+    // One append at a time, so the file has the posts in the order they were made. Dispatch is the point of no
+    // return: a post is checked again right before it, and an answer that never comes is "unconfirmed" (the line
+    // may be in the file), never tried again.
+    function pump(mine) {
+        if (mine.busy || mine.state !== "open") return;
+        const post = mine.queue.shift();
+        if (!post) return;
+        if (!mayStore(mine, post)) {
+            post.stored = "not-stored";
+            changes++;
+            return pump(mine);
+        }
+        mine.busy = true;
+        const body = JSON.stringify({ sender: post.sender, attempt: post.attempt,
+            kind: post.reply === "partial" ? "partial" : "reply", text: post.text });
+        store.run(["append", mine.id], body, answer => {
+            mine.busy = false;
+            const stored = answer.ok && Number.isInteger(answer.seq) && answer.seq > 0;
+            post.stored = stored ? "stored" : (answer.ok || answer.why === "no-answer" || answer.why === "unconfirmed") ? "unconfirmed" : "not-stored";
+            changes++;
+            pump(mine);
+        });
+    }
+
+    function keep(post, w) {
+        post.log = null;
+        if (!log || log.state === "failed" || log.state === "closed") {
+            post.stored = "not-stored";
+            return;
+        }
+        post.log = log;
+        post.guard = { revision: w.revision, epoch: round ? round.epoch : "", source: source, link: w.link };
+        post.stored = "pending";
+        log.queue.push(post);
+        pump(log);
+    }
+
+    function closeLog() {
+        if (!log || log.state === "closed") return;
+        log.state = "closed";
+        for (const post of log.queue) post.stored = "not-stored";
+        log.queue = [];
+    }
+
+    // The user's own click, for one named log: the current chat's, the one shown from the file, or one whose
+    // delete did not confirm. The view names the log it showed when the button was made, so a stale view cannot
+    // delete a newer one. Viewing never deletes
+    function deleteRoom(id) {
+        if (!roomId(id)) return Attempts.refuse("unknown");
+        const mine = log && log.id === id ? log : null;
+        if (!mine && !(history && history.room === id) && undeleted.indexOf(id) < 0) return Attempts.refuse("unknown");
+        if (mine) closeLog(); // nothing more is written to a log being deleted
+        historyLoad++; // a startup read still on its way must not show this log again
+        store.run(["delete", id], "", answer => {
+            if (!answer.ok) {
+                // Refused, or no answer: the file may be there or not. Keep the name so the user can ask again
+                if (undeleted.indexOf(id) < 0) undeleted = undeleted.concat([id]).slice(-8);
+                deleteFailed++;
+                changes++;
+                return;
+            }
+            undeleted = undeleted.filter(item => item !== id);
+            // Only what was in that log goes from the view; posts made since, stored elsewhere or not at all, stay
+            room = room.filter(post => !(post.log && post.log.id === id && post.stored !== "not-stored"));
+            if (mine) mine.id = "";
+            if (history && history.room === id) history = null;
+            changes++;
+        });
+        return { ok: true };
+    }
+
+    // At startup: old logs go (also with Review off: expiry creates nothing), and with Review on the newest log
+    // is read for showing. Each answer is used only if nothing changed since the question: the policy, a delete,
+    // a new chat
+    function openHistory() {
+        const load = ++historyLoad;
+        const current = () => load === historyLoad && !Policy.refusal(policy, policy.revision);
+        store.run(["expire"], "", swept => {
+            if (!swept.ok || !current()) return;
+            store.run(["list"], "", listed => {
+                if (!listed.ok || !Array.isArray(listed.rooms) || !current()) return;
+                const rooms = listed.rooms.filter(r => roomId(r?.room) && typeof r.last === "number" && r.posts > 0);
+                if (!rooms.length) return;
+                let newest = rooms[0];
+                for (const r of rooms) if (r.last > newest.last) newest = r;
+                store.run(["read", newest.room], "", got => {
+                    if (!got.ok || got.room !== newest.room || !Array.isArray(got.posts) || !current()
+                        || (log && log.id === newest.room)) return;
+                    const posts = got.posts.slice(-roomLimit);
+                    const word = value => typeof value === "string" && /^[A-Za-z0-9._-]{1,64}$/.test(value);
+                    if (!posts.every(p => word(p?.sender) && word(p.attempt) && ["reply", "partial", "notice"].indexOf(p.kind) >= 0
+                            && typeof p.text === "string" && p.text.length > 0 && p.text.length <= 16384)) return;
+                    history = { room: newest.room, posts: posts.map(p => ({ sender: p.sender, attempt: p.attempt, kind: p.kind, text: p.text })) };
+                    changes++;
+                });
+            });
+        });
+    }
+
     function initialize() {
         if (initialized) return;
         initialized = true;
+        if (history === null && log === null) openHistory();
         transport.runHelper(["startup", instance], null, result => {
             if (result.rows?.length) known = true;
             recovered = (result.rows || []).filter(row => row.end !== "finished").map(row => ({
@@ -214,6 +358,7 @@ Singleton {
         const next = Policy.update(policy, ai, review);
         if (next === policy) return;
         policy = next;
+        historyLoad++; // a stored log read under the old policy is not shown under the new one
         if (Policy.refusal(policy, policy.revision)) page = "chat"; // no list to show with Review or the AI off
         if (!source) return;
         if (Policy.refusal(policy, policy.revision)) clear();
@@ -233,6 +378,8 @@ Singleton {
         source = null;
         brief = null;
         workers = [];
+        closeLog();
+        historyLoad++;
         room = [];
         imports = [];
         // A stale view or callback may still hold an id from the previous chat.
@@ -307,6 +454,8 @@ Singleton {
         }
         const pair = { members: workers, ready: false, epoch: brief.epoch, pending: 1 };
         round = pair;
+        // One log for the chat's rounds, until the chat changes or the user deletes it
+        if (!log || log.state === "closed" || log.state === "failed") openLog();
         transport.runHelper(["launch", instance, pair.epoch, workers[0].attempt, workers[1].attempt], () => {
             if (round !== pair) return;
             known = true;
@@ -384,8 +533,11 @@ Singleton {
         w.text = bounded;
         Attempts.note(book, attempt, "reply", quality, now);
         Attempts.endAttempt(book, attempt, "finished", now);
-        room.push({ sender: w.sender, attempt: attempt, text: w.text, reply: quality });
+        // What the room gets says that a reply came, not what the user answered: the answer stays with the attempt
+        const post = { sender: w.sender, attempt: attempt, text: "Simulated reply from " + w.sender + ".", reply: quality, stored: "" };
+        room.push(post);
         if (room.length > roomLimit) room.shift();
+        keep(post, w);
         retire(w, "finished");
     }
 
@@ -437,7 +589,13 @@ Singleton {
                 cleanup: cleanup === "unconfirmed" ? cleanup : row.ended === "stopped" ? "stopped" : ""
             })) : workers.map(w => Object.assign(Attempts.status(book, w.attempt),
                 { sender: w.sender, cleanup: w.cleanup, answer: w.answer, text: w.text })),
-            room: room.map(post => Object.assign({}, post)),
+            room: room.map(post => ({ sender: post.sender, attempt: post.attempt, text: post.text, reply: post.reply, stored: post.stored })),
+            log: log ? { id: log.id, state: log.state } : null,
+            undeleted: undeleted.slice(),
+            // Stored text is shown only while Review may be used at all
+            history: history && !Policy.refusal(policy, policy.revision)
+                ? { room: history.room, posts: history.posts.map(post => Object.assign({}, post)) } : null,
+            deleteFailed: deleteFailed,
             brief: brief ? { id: brief.id, started: brief.started } : null,
             imports: imports.map(item => Object.assign({}, item)) };
     }

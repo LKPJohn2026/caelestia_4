@@ -190,7 +190,7 @@ out+=$'\n'"$tout"
 hands="$T/hands"
 cp -R "$shell" "$hands"
 cp "$here/hands.qml" "$hands/shell.qml"
-cp "$II/scripts/caelestia4/"{agent-panic.py,team-workers.py} "$hands/scripts/caelestia4/"
+cp "$II/scripts/caelestia4/"{agent-panic.py,team-workers.py,team-room.py} "$hands/scripts/caelestia4/"
 for stub in notify-send:_notify systemctl:_systemctl hands-stop:_hands_stop; do
   cat > "$T/bin/${stub%%:*}" <<STUB
 #!/usr/bin/env bash

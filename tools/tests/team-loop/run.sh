@@ -20,6 +20,7 @@ mkdir "$tmp/shell/services"
 cp -R dots/.config/quickshell/ii/services/team "$tmp/shell/services/"
 mkdir -p "$tmp/shell/scripts/caelestia4"
 cp "$here/helper.py" "$tmp/shell/scripts/caelestia4/team-workers.py"
+cp dots/.config/quickshell/ii/scripts/caelestia4/team-room.py "$tmp/shell/scripts/caelestia4/" # the real room log command
 cp dots/.config/quickshell/ii/scripts/caelestia4/agent-panic.py "$tmp/shell/scripts/caelestia4/"
 # Hold only the pulse for the stalled-shell case. The driver resumes with a click.
 sed -i '/^    id: root$/a\    property bool frozen: false
@@ -36,6 +37,24 @@ for phase in exercise reload; do
         exit 1
     fi
     grep -E 'PASS |TEAM DONE' "$tmp/out" | sed 's/^.*qml: //'
+    # The room's log on disk: private, only under the state folder, and holding the posts, never an answer, the
+    # question or the brief. The reload phase reads it and writes nothing
+    rooms="$tmp/state/caelestia4/rooms"
+    n=$(find "$rooms" -name '*.jsonl' | wc -l)
+    if [[ $phase == exercise ]]; then first=$n; sum=$(cat "$rooms"/*.jsonl | sha256sum); fi
+    if [[ $n -lt 1 || $n -ne $first || $(cat "$rooms"/*.jsonl | sha256sum) != "$sum" ]]; then
+        echo "FAIL $phase room logs: $n files (after exercise: $first), or changed by the reload"; exit 1
+    fi
+    if [[ $(stat -c %a "$rooms") != 700 ]] || [[ -n $(find "$rooms" -name '*.jsonl' ! -perm 600) ]]; then
+        echo "FAIL $phase room log modes"; exit 1
+    fi
+    if ! grep -q 'Simulated reply from fake-a' "$rooms"/*.jsonl || grep -Eiq 'allow|deny|Question|second-opinion|read-brief|"first"' "$rooms"/*.jsonl; then
+        echo "FAIL $phase room log content"; exit 1
+    fi
+    if [[ -n $(find "$tmp/state" -mindepth 1 ! -path "$tmp/state/caelestia4" ! -path "$rooms" ! -path "$rooms/*" -print -quit) ]]; then
+        echo "FAIL $phase wrote to the state folder outside the rooms"; find "$tmp/state" -mindepth 1; exit 1
+    fi
+    echo "PASS $phase room logs private, posts only ($n rooms)"
     if [[ -n $(find "$tmp/home" -mindepth 1 -print -quit) ]]; then
         echo "FAIL $phase wrote to HOME"
         find "$tmp/home" -mindepth 1

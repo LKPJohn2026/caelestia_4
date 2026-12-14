@@ -27,6 +27,24 @@ Item {
     readonly property var cards: snap?.cards ?? []
     readonly property var posts: snap?.room ?? []
     readonly property var imports: snap?.imports ?? []
+    // The room's log (TeamController): the current chat's, and the newest one found in the file at startup
+    readonly property string logId: snap?.log?.id ?? ""
+    readonly property var history: snap?.history ?? null
+    readonly property int deleteFailed: snap?.deleteFailed ?? 0
+    onDeleteFailedChanged: if (root.deleteFailed > 0) root.notice = Translation.tr("The log may not have been deleted. It may still be on this PC. You can try again.")
+    // Every log this page can delete, each with the name it had when its button was made: the current chat's,
+    // then any whose delete did not confirm. A button deletes the log it was made for, whatever is current by then
+    readonly property var deletable: {
+        const ids = (snap?.undeleted ?? []).filter(id => id !== root.logId);
+        return (root.logId !== "" ? [root.logId] : []).concat(ids);
+    }
+    readonly property string keptLine: Translation.tr("Reviewers' posts are kept on this PC in a private file. A log with no new post for 7 days is removed the next time the shell starts or a new log is made. Nothing is sent.")
+
+    function storedWord(w: string): string {
+        if (w === "not-stored") return Translation.tr("not stored");
+        if (w === "unconfirmed") return Translation.tr("storage unconfirmed");
+        return "";
+    }
     readonly property string cleanup: snap?.cleanup ?? "checking"
     readonly property string retry: Translation.tr("Stop unconfirmed. New reviews are blocked. Use the panic key to retry. This also stops other Assistant work.")
     // The brief a pasted reply would belong to: the one copied last, if it is still the selected one
@@ -154,7 +172,7 @@ Item {
 
                 StyledText {
                     objectName: "reviewListEmpty"
-                    visible: root.cleanup === "ready" && root.attempts.length === 0 && root.cards.length === 0 && root.imports.length === 0 && !root.canImport
+                    visible: root.cleanup === "ready" && root.attempts.length === 0 && root.cards.length === 0 && root.imports.length === 0 && !root.canImport && root.history === null
                     Layout.fillWidth: true
                     wrapMode: Text.Wrap
                     color: Colours.palette.m3onSurfaceVariant
@@ -267,11 +285,115 @@ Item {
                             text: post.modelData.reply === "partial" ? Translation.tr("%1 (cut short)").arg(post.modelData.sender) : post.modelData.sender
                         }
                         StyledText {
+                            objectName: "reviewPostStored"
+                            visible: text !== ""
+                            font: CC.Tokens.font.label.small
+                            color: Colours.palette.m3onSurfaceVariant
+                            text: root.storedWord(post.modelData.stored ?? "")
+                        }
+                        StyledText {
                             objectName: "reviewPost"
                             Layout.fillWidth: true
                             wrapMode: Text.Wrap
                             textFormat: Text.PlainText
                             text: post.modelData.text
+                        }
+                    }
+                }
+
+                // The log of this chat's posts: where it is kept, and the user's own delete
+                StyledText {
+                    objectName: "reviewLogLine"
+                    visible: root.deletable.length > 0 || root.history !== null
+                    Layout.fillWidth: true
+                    wrapMode: Text.Wrap
+                    font: CC.Tokens.font.label.small
+                    color: Colours.palette.m3onSurfaceVariant
+                    text: root.keptLine
+                }
+                Repeater {
+                    model: root.deletable
+
+                    CCtl.TextButton {
+                        id: reviewLogDeleteButton
+                        required property string modelData // the log this button is for
+                        objectName: "reviewLogDelete"
+                        activeFocusOnTab: true
+                        border.width: activeFocus ? 2 : 0
+                        border.color: Colours.palette.m3onSurface
+                        Accessible.role: Accessible.Button
+                        Accessible.name: text
+                        Accessible.onPressAction: reviewLogDeleteButton.clicked()
+                        type: CCtl.TextButton.Tonal
+                        text: Translation.tr("Delete this log")
+                        Keys.onReturnPressed: event => { if (!event.isAutoRepeat) reviewLogDeleteButton.clicked(); }
+                        Keys.onEnterPressed: event => { if (!event.isAutoRepeat) reviewLogDeleteButton.clicked(); }
+                        Keys.onSpacePressed: event => { if (!event.isAutoRepeat) reviewLogDeleteButton.clicked(); }
+                        onClicked: {
+                            root.notice = "";
+                            if (!TeamController.deleteRoom(reviewLogDeleteButton.modelData).ok)
+                                root.notice = Translation.tr("This is no longer current, so nothing was done.");
+                        }
+                    }
+                }
+
+                // Posts read back from the file after a restart. They are text from a file: shown as plain text,
+                // labelled, and nothing here can be answered, sent or continued
+                StyledText {
+                    objectName: "reviewHistoryLabel"
+                    visible: root.history !== null
+                    Layout.fillWidth: true
+                    wrapMode: Text.Wrap
+                    font: CC.Tokens.font.label.medium
+                    color: Colours.palette.m3onSurfaceVariant
+                    text: Translation.tr("From the stored log of an earlier session. Not checked.")
+                }
+                Repeater {
+                    model: root.history?.posts ?? []
+
+                    ColumnLayout {
+                        id: old
+                        required property var modelData
+                        Layout.fillWidth: true
+                        spacing: CC.Tokens.spacing.extraSmall / 2
+
+                        StyledText {
+                            font: CC.Tokens.font.label.medium
+                            color: Colours.palette.m3onSurfaceVariant
+                            textFormat: Text.PlainText
+                            text: old.modelData.kind === "partial" ? Translation.tr("%1 (cut short)").arg(old.modelData.sender) : old.modelData.sender
+                        }
+                        StyledText {
+                            objectName: "reviewHistoryPost"
+                            Layout.fillWidth: true
+                            wrapMode: Text.Wrap
+                            textFormat: Text.PlainText
+                            text: old.modelData.text
+                        }
+                    }
+                }
+                Repeater {
+                    model: root.history !== null ? [root.history.room] : []
+
+                    CCtl.TextButton {
+                        id: reviewHistoryDeleteButton
+                        required property string modelData // the log this button is for
+                        objectName: "reviewHistoryDelete"
+                        activeFocusOnTab: true
+                        border.width: activeFocus ? 2 : 0
+                        border.color: Colours.palette.m3onSurface
+                        Accessible.role: Accessible.Button
+                        Accessible.name: text
+                        Accessible.onPressAction: reviewHistoryDeleteButton.clicked()
+                        type: CCtl.TextButton.Tonal
+                        text: Translation.tr("Delete the stored log")
+                        Keys.onReturnPressed: event => { if (!event.isAutoRepeat) reviewHistoryDeleteButton.clicked(); }
+                        Keys.onEnterPressed: event => { if (!event.isAutoRepeat) reviewHistoryDeleteButton.clicked(); }
+                        Keys.onSpacePressed: event => { if (!event.isAutoRepeat) reviewHistoryDeleteButton.clicked(); }
+                        onClicked: {
+                            root.notice = "";
+                            if (!TeamController.deleteRoom(reviewHistoryDeleteButton.modelData).ok)
+                                root.notice = Translation.tr("This is no longer current, so nothing was done.");
                         }
                     }
                 }

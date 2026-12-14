@@ -620,5 +620,12 @@
   "Stop unconfirmed": "Stop unconfirmed",
   "Stop unconfirmed. New reviews are blocked. Use the panic key to retry. This also stops other Assistant work.": "Stop unconfirmed. New reviews are blocked. Use the panic key to retry. This also stops other Assistant work.",
   "Stopping": "Stopping",
-  "Wait for review cleanup to finish.": "Wait for review cleanup to finish."
+  "Wait for review cleanup to finish.": "Wait for review cleanup to finish.",
+  "Delete the stored log": "Delete the stored log",
+  "Delete this log": "Delete this log",
+  "From the stored log of an earlier session. Not checked.": "From the stored log of an earlier session. Not checked.",
+  "Reviewers' posts are kept on this PC in a private file. A log with no new post for 7 days is removed the next time the shell starts or a new log is made. Nothing is sent.": "Reviewers' posts are kept on this PC in a private file. A log with no new post for 7 days is removed the next time the shell starts or a new log is made. Nothing is sent.",
+  "The log may not have been deleted. It may still be on this PC. You can try again.": "The log may not have been deleted. It may still be on this PC. You can try again.",
+  "not stored": "not stored",
+  "storage unconfirmed": "storage unconfirmed"
 }

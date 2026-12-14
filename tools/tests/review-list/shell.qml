@@ -78,6 +78,29 @@ ShellRoot {
         command: [failCleanup ? "touch" : "unlink", Quickshell.env("XDG_RUNTIME_DIR") + "/unconfirmed"]
         onExited: code => root.check(code === 0, "fixture changed cleanup outcome")
     }
+    // The fixture's own look at the rooms folder (and its mode), to make the command refuse
+    Process {
+        id: roomsCmd
+        property var argv: []
+        property string out: ""
+        command: argv
+        stdout: StdioCollector { onStreamFinished: roomsCmd.out = text }
+    }
+    readonly property string run: Quickshell.env("XDG_RUNTIME_DIR")
+    readonly property string rooms: Quickshell.env("XDG_STATE_HOME") + "/caelestia4/rooms"
+    function sh(script, a, b, c) {
+        roomsCmd.out = "";
+        roomsCmd.argv = ["bash", "-c", script, "bash", a ?? "", b ?? "", c ?? ""];
+        roomsCmd.running = true;
+    }
+    // Answer both waiting requests, one Allow and one Deny; on a refusal, say what the controller held
+    function answerBoth(what) {
+        const c = root.snap.cards, r1 = TeamController.decide(c[0], "allow"), r2 = TeamController.decide(c[1], "deny");
+        if (!r1.ok || !r2.ok)
+            console.log("answerBoth: " + JSON.stringify([r1, r2, c, TeamController.workers.map(w => [w.attempt, w.decision, w.phase, w.retiring, w.cleanup, w.generation]),
+                TeamController.round ? [TeamController.round.ready, TeamController.round.pending] : null, TeamController.cleanup]));
+        root.check(r1.ok && r2.ok, what);
+    }
     function startRound() {
         const p = root.copyBrief();
         root.check(p.ok && TeamController.start(p.id, AssistantReview.planned.request).ok, "fresh explicit pair");
@@ -134,7 +157,7 @@ ShellRoot {
         } },
         // 3. The first visit to the chat makes the chat page, once; going to the list and back keeps it
         { wait: () => root.snap.attempts[1].ended === "finished", run: () => {
-            root.check(root.texts(drawer.item, "reviewPost").join() === "fake-b/deny" && root.texts(drawer.item, "reviewAttempt").length === 2, "the reviewer's post and both reviews' states are shown");
+            root.check(root.texts(drawer.item, "reviewPost").join() === "Simulated reply from fake-b." && root.texts(drawer.item, "reviewAttempt").length === 2, "the reviewer's post and both reviews' states are shown");
             root.all(drawer.item, "reviewListBack")[0].clicked();
             const made = root.all(drawer.item, "stubAiChat");
             root.check(TeamController.page === "chat" && Probe.chats === 1 && made.length === 1 && made[0].draft === "CLIP-7VOICE-7"
@@ -238,8 +261,130 @@ ShellRoot {
             root.check(TeamController.decide(root.snap.cards[0], "deny").ok, "the other review can answer");
         } },
         { wait: () => root.snap.cleanup === "ready" && root.snap.room.length === 1, run: () => {
-            root.check(root.texts(drawer.item, "reviewAttempt")[0].includes("Stopped") && root.snap.room[0].text === "fake-b/deny",
+            root.check(root.texts(drawer.item, "reviewAttempt")[0].includes("Stopped") && root.snap.room[0].text === "Simulated reply from fake-b.",
                 "the stop is verified and the sibling finishes");
+        } },
+        // The room's log in the list: where it is kept, stored once, and the user's own delete, in both views
+        { wait: () => root.snap.room.every(p => p.stored !== "pending"), run: () => {
+            root.mark.logId = root.snap.log.id;
+            root.check(root.snap.room[0].stored === "stored" && root.shown(drawer.item, "reviewLogLine").length === 1
+                && root.shown(detached.item, "reviewLogDelete").length === 1 && root.shown(drawer.item, "reviewPostStored").length === 0
+                && root.shown(drawer.item, "reviewLogDelete")[0].activeFocusOnTab, "the stored post has a kept-for line and a keyboard-accessible Delete in both views");
+            root.check(!TeamController.deleteRoom("f".repeat(32)).ok && !TeamController.deleteRoom("").ok && root.snap.room.length === 1, "a log this view does not show cannot be deleted");
+            root.shown(detached.item, "reviewLogDelete")[0].clicked();
+        } },
+        { wait: () => root.snap.room.length === 0, run: () => {
+            root.check(root.shown(drawer.item, "reviewPost").length === 0 && root.shown(detached.item, "reviewPost").length === 0
+                && root.shown(drawer.item, "reviewLogDelete").length === 0 && root.snap.log.id === "", "Delete this log empties both views");
+            roomsCmd.argv = ["bash", "-c", 'ls "$1" | grep -c "$2"; ls "$1" | grep -c jsonl; chmod 750 "$1"', "bash", Quickshell.env("XDG_STATE_HOME") + "/caelestia4/rooms", root.mark.logId];
+            roomsCmd.running = true;
+        } },
+        // The command now refuses (its folder is readable by the group): the review runs all the same
+        { wait: () => !roomsCmd.running, run: () => {
+            root.check(roomsCmd.out.trim().split("\n")[0] === "0", "the log file is gone from the disk");
+            root.mark.count = roomsCmd.out.trim().split("\n")[1];
+            chat.chatToken = "unstored";
+            root.startRound();
+        } },
+        { wait: () => root.snap.cards.length === 2, run: () => {
+            root.answerBoth("a review runs while the log cannot be written");
+        } },
+        { wait: () => root.snap.room.length === 2 && root.snap.cleanup === "ready", run: () => {
+            root.check(root.snap.room.every(p => p.stored === "not-stored") && root.snap.log.state === "failed"
+                && root.texts(drawer.item, "reviewPostStored").join() === "not stored,not stored" && root.shown(drawer.item, "reviewLogDelete").length === 0,
+                "both posts are shown and marked not stored; there is no log to delete");
+            root.mark.before = roomsCmd.out;
+            roomsCmd.argv = ["bash", "-c", 'chmod 700 "$1"; ls "$1" | grep -c jsonl', "bash", Quickshell.env("XDG_STATE_HOME") + "/caelestia4/rooms"];
+            roomsCmd.running = true;
+        } },
+        { wait: () => !roomsCmd.running, run: () => {
+            root.check(roomsCmd.out.trim() === root.mark.count, "nothing was written while the folder was refused");
+            // ---- the command answers late: a round finishes before its log exists
+            chat.chatToken = "held";
+            root.sh('touch "$1/room-hold"', root.run);
+        } },
+        { wait: () => !roomsCmd.running, run: () => root.startRound() },
+        { wait: () => root.snap.cards.length === 2, run: () => {
+            root.answerBoth("a round runs while its log is still being made");
+        } },
+        { wait: () => root.snap.room.length === 2 && root.snap.cleanup === "ready", run: () => {
+            root.check(root.snap.room.every(p => p.stored === "pending") && root.snap.log.state === "opening" && root.shown(drawer.item, "reviewLogDelete").length === 0,
+                "both replies came first: they wait for the log, and there is nothing to delete yet");
+            root.sh('rm "$1/room-hold"', root.run);
+        } },
+        { wait: () => root.snap.room.every(p => p.stored !== "pending"), run: () => {
+            root.mark.a = root.snap.log.id;
+            root.check(root.snap.room.map(p => p.stored + ":" + p.sender).join() === "stored:fake-a,stored:fake-b" && root.snap.log.state === "open",
+                "once the log exists both are stored, in the order they were made");
+            root.sh('grep -c Simulated "$2/$3.jsonl"; touch "$1/room-hold"', root.run, root.rooms, root.mark.a);
+        } },
+        // ---- a delete that answers late, with a new round and its posts in between
+        { wait: () => !roomsCmd.running, run: () => {
+            root.check(roomsCmd.out.trim() === "2", "the file has exactly those two posts");
+            root.mark.button = root.shown(drawer.item, "reviewLogDelete")[0];
+            root.mark.button.clicked();
+            root.startRound();
+            root.check(root.snap.log.id === "" && root.snap.log.state === "opening" && root.snap.room.length === 2, "the delete is on its way; a new round gets a new log");
+        } },
+        { wait: () => root.snap.cards.length === 2, run: () => {
+            root.answerBoth("the new round runs");
+        } },
+        { wait: () => root.snap.room.length === 4 && root.snap.cleanup === "ready", run: () => root.sh('rm "$1/room-hold"', root.run) },
+        { wait: () => root.snap.room.length === 2 && root.snap.room.every(p => p.stored !== "pending"), run: () => {
+            root.check(root.snap.room.every(p => p.stored === "stored") && root.snap.log.id !== root.mark.a && root.snap.log.id !== "" && root.snap.undeleted.length === 0,
+                "the delete took the old log's posts only; the new round's two posts are kept and stored in the new log");
+            root.check(!TeamController.deleteRoom(root.mark.a).ok, "the deleted log cannot be named again");
+            root.sh('ls "$2" | grep -c "$3"; cat "$2"/*.jsonl | grep -c Simulated; touch "$1/room-hold"', root.run, root.rooms, root.mark.a);
+        } },
+        // ---- a round whose log is made late, after the policy changed: its posts are not written
+        { wait: () => !roomsCmd.running, run: () => {
+            root.check(roomsCmd.out.trim().split("\n")[0] === "0", "the old log's file is gone");
+            root.mark.posts = roomsCmd.out.trim().split("\n")[1];
+            chat.chatToken = "revoked";
+            root.startRound();
+        } },
+        { wait: () => root.snap.cards.length === 2, run: () => {
+            root.answerBoth("the round runs");
+        } },
+        { wait: () => root.snap.room.length === 2 && root.snap.cleanup === "ready", run: () => {
+            root.check(root.snap.room.every(p => p.stored === "pending"), "two finished replies wait for their log");
+            // a setting moved: another policy revision, Review still allowed
+            root.mark.ai = Config.options.policies.ai;
+            Config.options.policies.ai = root.mark.ai === 1 ? 2 : 1;
+            root.sh('rm "$1/room-hold"', root.run);
+        } },
+        { wait: () => root.snap.room.every(p => p.stored !== "pending") && root.snap.log.state !== "opening" && !roomsCmd.running, run: () => {
+            root.check(root.snap.room.length === 2 && root.snap.room.every(p => p.stored === "not-stored")
+                && root.texts(drawer.item, "reviewPostStored").join() === "not stored,not stored", "after the policy changed the waiting posts are not written, and the list says so");
+            Config.options.policies.ai = root.mark.ai;
+            root.sh('cat "$2"/*.jsonl | grep -c Simulated', root.run, root.rooms);
+        } },
+        // ---- a delete whose answer never comes
+        { wait: () => !roomsCmd.running && root.snap.cleanup === "ready", run: () => {
+            root.check(roomsCmd.out.trim() === root.mark.posts, "no post reached the disk");
+            root.mark.b = root.snap.log.id;
+            root.sh('touch "$1/room-hang"', root.run);
+        } },
+        { wait: () => !roomsCmd.running, run: () => {
+            root.mark.t = Date.now();
+            root.shown(drawer.item, "reviewLogDelete")[0].clicked();
+            TeamController.panic(); // the emergency stop does not wait for the log command
+            root.check(Date.now() - root.mark.t < 500 && root.snap.undeleted.length === 0, "a jammed log command holds up neither the click nor the emergency stop");
+        } },
+        { wait: () => root.snap.undeleted.length === 1, run: () => {
+            const list = root.all(drawer.item, "reviewListLoader")[0].item.children[0];
+            root.check(root.snap.undeleted[0] === root.mark.b && Date.now() - root.mark.t < 12000 && list.notice.includes("may not have been deleted")
+                && root.shown(drawer.item, "reviewLogDelete").length === 1 && root.shown(detached.item, "reviewLogDelete").length === 1,
+                "no answer in time: the list says the log may still be there and keeps a Delete for it");
+            root.sh('rm "$1/room-hang"', root.run);
+        } },
+        { wait: () => !roomsCmd.running, run: () => root.shown(detached.item, "reviewLogDelete")[0].clicked() },
+        { wait: () => root.snap.undeleted.length === 0, run: () => {
+            root.check(root.shown(drawer.item, "reviewLogDelete").length === 0, "asking again settles it");
+            root.sh('ls "$2" | grep -c "$3"', root.run, root.rooms, root.mark.b);
+        } },
+        { wait: () => !roomsCmd.running && root.snap.cleanup === "ready", run: () => {
+            root.check(roomsCmd.out.trim() === "0", "and the file is gone");
             chat.chatToken = "third";
             root.startRound();
         } },
@@ -299,7 +444,7 @@ ShellRoot {
             if (root.step >= root.steps.length) return;
             if (!root.steps[root.step].wait()) {
                 waited += 1;
-                if (waited > 200) { root.check(false, "step " + root.step + " timed out"); console.log("LIST DONE fails=" + root.fails); Qt.quit(); }
+                if (waited > 300) { root.check(false, "step " + root.step + " timed out"); console.log("LIST DONE fails=" + root.fails); Qt.quit(); }
                 return;
             }
             waited = 0;

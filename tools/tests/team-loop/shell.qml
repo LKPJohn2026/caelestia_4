@@ -132,7 +132,10 @@ ShellRoot {
             pair();
             break;
         case 4:
-            if (cards.length !== 2) return;
+            if (cards.length !== 2 || s.room.some(post => post.stored === "pending")) return;
+            // The room's log: each post stored once, saying that a reply came and not what was answered
+            check(s.room.length === 2 && s.room.every(post => post.stored === "stored" && post.text === "Simulated reply from " + post.sender + ".")
+                && s.log.state === "open" && /^[0-9a-f]{32}$/.test(s.log.id) && s.history === null, "both posts are in the room's log, without the answers");
             check(team.decide(cards[0], "allow").ok && team.decide(cards[1], "deny").ok, "A then B");
             break;
         case 5:
@@ -280,7 +283,15 @@ ShellRoot {
             check(team.snapshot().cards.length === 2, "old stamp cannot stop a new pair");
             return finish();
         case 26:
-            if (s.cleanup !== "ready") return;
+            if (s.cleanup !== "ready" || !s.history) return;
+            // The newest stored room is shown read-only; nothing is rebuilt from it
+            check(s.history.posts.length >= 1 && s.history.posts.every(post => /^Simulated reply from fake-[ab]\.$/.test(post.text))
+                && s.log === null && !s.room.length && !s.cards.length && !s.starts && !deliveries
+                && !team.decide({ decision: "d1", attempt: s.history.posts[0].attempt }, "allow").ok,
+                "after a restart the stored posts are shown; no request, review or send comes back");
+            settings.ai.review.enabled = false;
+            check(team.snapshot().history === null, "Review off hides the stored posts");
+            settings.ai.review.enabled = true;
             check(s.attempts.length === 2 && s.attempts.every(row => row.ended === "interrupted"
                 && row.delivery === "unknown" && !row.text && !row.answer)
                 && !s.cards.length && !s.room.length && !s.starts && !deliveries,
