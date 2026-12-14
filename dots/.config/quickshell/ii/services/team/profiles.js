@@ -27,3 +27,8 @@ function paired() {
     return [managed(), { providerId: "gemini", model: "gemini-3.5-flash-lite", locality: "remote",
         endpoint: "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions", account: "gemini" }];
 }
+
+function local() {
+    return { providerId: "ollama", model: "qwen3.5:2b", locality: "local",
+        endpoint: "http://127.0.0.1:11434/api/chat" };
+}

@@ -1,4 +1,8 @@
 {
+  "Local Ollama on this PC: %1, model %2. No account or cloud charge.": "Local Ollama on this PC: %1, model %2. No account or cloud charge.",
+  "This local reviewer accepts up to 6,000 UTF-8 bytes. Shorten the brief and preview it again.": "This local reviewer accepts up to 6,000 UTF-8 bytes. Shorten the brief and preview it again.",
+  "The approved local model is missing or has changed. No other model was used.": "The approved local model is missing or has changed. No other model was used.",
+  "The connection closed. Ollama may still be processing the request on this PC.": "The connection closed. Ollama may still be processing the request on this PC.",
   "Material cookie": "Material cookie",
   "Style: Blurred": "Style: Blurred",
   "Unknown device": "Unknown device",

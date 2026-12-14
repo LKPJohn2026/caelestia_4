@@ -118,7 +118,46 @@ ShellRoot {
             }
         }
     }
+    function localTick() {
+        const w = root.row;
+        if (step === 0 && snap.cleanup === "ready") {
+            Config.options.policies.ai = 2;
+            AssistantReview.readAccount = () => { root.check(false, "unexpected key lookup"); return null; };
+            check(!TeamController.pairEnabled && AssistantReview.open(chat, answer), "local only, no parallel review");
+            const m = openSend();
+            const facts = one(box, "reviewSendFacts").text;
+            check(m.ok && facts.includes("127.0.0.1:11434") && facts.includes("qwen3.5:2b")
+                && facts.includes("No account") && !facts.includes("leaves this PC"), "local disclosure");
+            one(box, "reviewSendCancel").clicked();
+            check(AssistantReview.send(m.id) === "refused" && !TeamController.round, "cancel before send");
+            const req = Object.assign({}, m.request, { question: "界".repeat(2001) });
+            check(TeamController.planHttp(chat, req).why === "too-long", "local limit in UTF-8 bytes");
+            check(openSend().ok && clickSend(), "send to local worker");
+            step++;
+        } else if (step === 1 && !TeamController.round && w?.ended) {
+            check(w.passed && w.sender === "ollama" && one(list, "reviewReply")?.text === "FINISH", "local attribution");
+            one(box, "reviewCheckAnswer").clicked();
+            check(openSend().ok && clickSend(), "separate critique");
+            step++;
+        } else if (step === 2 && w?.text === "HALF") {
+            mark.stopAt = Date.now();
+            one(list, "reviewStop").clicked();
+            step++;
+        } else if (step === 3 && !TeamController.round) {
+            check(Date.now() - mark.stopAt < 4000 && w.ended === "stopped" && w.reply === "partial"
+                && one(list, "reviewReplyUnknown")?.text.includes("Ollama"), "stalled local review stopped");
+            Config.options.policies.ai = 0;
+            check(!TeamController.planHttp(chat, {}).ok && !TeamController.pairEnabled, "AI off");
+            console.log("SEND DONE fails=" + root.fails);
+            Qt.quit();
+        }
+    }
     function tick() {
+        if (Quickshell.env("LOCAL_TEST") === "1") {
+            root.ticks++;
+            localTick();
+            return;
+        }
         {
             const s = root.snap, w = root.row;
             root.ticks += 1;

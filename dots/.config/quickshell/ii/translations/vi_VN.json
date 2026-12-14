@@ -1,4 +1,8 @@
 {
+  "Local Ollama on this PC: %1, model %2. No account or cloud charge.": "Ollama cục bộ trên máy này: %1, mô hình %2. Không dùng tài khoản hay mất phí đám mây.",
+  "This local reviewer accepts up to 6,000 UTF-8 bytes. Shorten the brief and preview it again.": "Mô hình cục bộ này nhận tối đa 6.000 byte UTF-8. Hãy rút ngắn nội dung rồi xem trước lại.",
+  "The approved local model is missing or has changed. No other model was used.": "Mô hình cục bộ đã duyệt bị thiếu hoặc đã thay đổi. Không dùng mô hình nào khác.",
+  "The connection closed. Ollama may still be processing the request on this PC.": "Đã đóng kết nối. Ollama có thể vẫn đang xử lý yêu cầu trên máy này.",
   "Unknown function call: %1": "Hàm không xác định: %1",
   "Show next time": "Hiển thị lần sau",
   "Fidelity": "Khá giống gốc",

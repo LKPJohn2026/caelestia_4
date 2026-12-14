@@ -65,7 +65,7 @@ ShellRoot {
                 && !t.some(x => x.includes("ANSWER-327")), "second opinion: the question is shown, the answer nowhere");
             root.check(root.named(box, "reviewBrief").text === AssistantReview.preview.text && root.named(box, "reviewBrief").readOnly, "the brief is shown whole, and cannot be edited");
             root.check(!t.includes("Copied") && root.clip.length === 0, "nothing is copied by opening it");
-            // Send to a reviewer, as shipped: the route gate is closed, so the section says so and offers no Send
+            // Send to a reviewer, with both routes disabled, so the section says so and offers no Send
             let reads = 0;
             AssistantReview.readAccount = () => { reads += 1; return null; };
             Config.options.policies.ai = 1;

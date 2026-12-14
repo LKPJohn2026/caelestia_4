@@ -360,7 +360,7 @@ Singleton {
     // An explicit import into the brief `id`. Refused when that brief is no longer the selected one, when its chat,
     // link or policy revision moved (current()), and over the bounds. It sends nothing and marks nothing reviewed.
     function importReply(id, request, text) {
-        if (brief?.readAccount) return Attempts.refuse("bad-destination");
+        if (brief?.route) return Attempts.refuse("bad-destination");
         const why = Policy.refusal(policy, brief?.revision);
         if (why) return Attempts.refuse(why);
         if (!current(id, request)) return Attempts.refuse("stale-brief");
@@ -421,7 +421,7 @@ Singleton {
 
     function prepare(service, request) {
         // Admission and the post-connect grant both check the original preview.
-        if (round && (round.parallel || brief?.readAccount)) return Attempts.refuse("busy");
+        if (round && (round.parallel || brief?.route)) return Attempts.refuse("busy");
         const why = Policy.refusal(policy, policy?.revision);
         if (why) return Attempts.refuse(why);
         const built = Plan.brief(request);
@@ -447,30 +447,36 @@ Singleton {
             && source.linkValid(request.link);
     }
 
-    // The account reader is supplied by the preview owner, so discovering
-    // routes loads neither Single nor its credentials. Only its revision
-    // survives preview. Every retry starts with a new preview and attempt.
-    function httpProfile() { return Profiles.managed(); }
-
-    // The route gate. No request leaves this PC for a reviewer until the owner has authorized this exact route and
-    // the transport's contract has passed on it; then this one word changes, in a commit of its own. It is a
-    // constant on purpose: no option, no file and no environment variable can turn sending on. While it is false
-    // planHttp and startHttp refuse before the account is read, whoever calls them.
+    // One fixed single route. No fallback when its model is missing or changed.
+    // Only the installed local manifest has passed a live synthetic review.
+    readonly property bool localQualified: true
     readonly property bool httpQualified: false
+    function httpProfile() { return localQualified ? Profiles.local() : Profiles.managed(); }
+
+    function singleRefusal() {
+        if (!review || (ai !== 1 && ai !== 2)) return "disabled";
+        if (localQualified) return "";
+        if (ai === 2) return "local-only";
+        return httpQualified ? "" : "not-enabled";
+    }
 
     function planHttp(service, request, readAccount) {
+        const why = singleRefusal();
+        if (why) return Attempts.refuse(why);
         const route = httpProfile();
-        if (ai !== 1 || !review) return Attempts.refuse(ai === 2 ? "local-only" : "disabled");
-        if (!httpQualified) return Attempts.refuse("not-enabled");
-        if (request?.destination !== route.model || typeof readAccount !== "function")
-            return Attempts.refuse("bad-destination");
+        if (request?.destination !== route.model) return Attempts.refuse("bad-destination");
         let account;
-        try { account = readAccount(); } catch (_) { return Attempts.refuse("setup-needed"); }
-        if (!Profiles.usable(route, account)) return Attempts.refuse("setup-needed");
+        if (!localQualified) {
+            try { account = readAccount(); } catch (_) { return Attempts.refuse("setup-needed"); }
+            if (!Profiles.usable(route, account)) return Attempts.refuse("setup-needed");
+        }
         const result = prepare(service, request);
         if (result.ok) {
-            brief.accountRevision = account.revision;
-            brief.readAccount = readAccount;
+            brief.route = httpProfile();
+            if (!localQualified) {
+                brief.accountRevision = account.revision;
+                brief.readAccount = readAccount;
+            }
             result.route = route;
         }
         return result;
@@ -480,17 +486,20 @@ Singleton {
     // another part of the answer): the consent that preview stood for is gone with it. A started review is not
     // touched: it ends by Stop, by its reply or by a revocation, never by a preview.
     function withdraw(id) {
-        if (!brief || brief.id !== id || brief.started || !brief.readAccount) return false;
+        if (!brief || brief.id !== id || brief.started || !brief.route) return false;
         brief = null;
         changes++;
         return true;
     }
 
     function accountFor(ticket) {
-        if (!ticket?.readAccount || ai !== 1 || !review || ticket.revision !== policy.revision) return null;
+        if (!ticket?.route || !review || ticket.revision !== policy.revision) return null;
+        if (ticket.route.providerId === "ollama")
+            return localQualified && !singleRefusal() ? {} : null;
+        if (!ticket.readAccount || !httpQualified || ai !== 1) return null;
         let account;
         try { account = ticket.readAccount(); } catch (_) { return null; }
-        return Profiles.usable(ticket.route || httpProfile(), account) && account.revision === ticket.accountRevision ? account : null;
+        return Profiles.usable(ticket.route, account) && account.revision === ticket.accountRevision ? account : null;
     }
 
     // These are release gates, never user settings. Each route needs its own
@@ -617,15 +626,17 @@ Singleton {
             return;
         }
         active.forEach((w, i) => {
-            w.release({ key: accounts[i].key, text: w.ticket.binding.text });
+            const payload = { text: w.ticket.binding.text };
+            if (w.sender !== "ollama") payload.key = accounts[i].key;
+            w.release(payload);
             w.release = null;
         });
     }
 
     function startHttp(id, request) {
-        if (ai !== 1 || !review) return Attempts.refuse(ai === 2 ? "local-only" : "disabled");
-        if (!httpQualified) return Attempts.refuse("not-enabled");
-        if (!brief?.readAccount || brief.started || !current(id, request)) return Attempts.refuse("stale-brief");
+        const why = singleRefusal();
+        if (why) return Attempts.refuse(why);
+        if (!brief?.route || brief.started || !current(id, request)) return Attempts.refuse("stale-brief");
         if (!accountFor(brief)) return Attempts.refuse("route-changed");
         if (round || Attempts.liveCount(book)) return Attempts.refuse("busy");
         if (cleanup !== "ready") return Attempts.refuse("cleanup-pending");
@@ -637,10 +648,10 @@ Singleton {
         }
         const ticket = brief;
         const now = Date.now();
-        const opened = Attempts.openAttempt(book, { run: id + "/mistral", profileRevision: 1,
+        const opened = Attempts.openAttempt(book, { run: id + "/" + ticket.route.providerId, profileRevision: 1,
             policyRevision: policy.revision, now: now });
         if (!opened.ok) return opened;
-        const w = { attempt: opened.attempt, generation: opened.generation, sender: "mistral",
+        const w = { attempt: opened.attempt, generation: opened.generation, sender: ticket.route.providerId,
             revision: policy.revision, link: Object.assign({}, request.link), cleanup: "", deadline: now + 60000,
             phase: "http", answer: "", text: "", error: "", ticket: ticket };
         ticket.started = true;
@@ -657,7 +668,8 @@ Singleton {
 
     function runStream(pair, w, stillCurrent) {
         w.stillCurrent = stillCurrent;
-        transport.runHelper([pair.parallel ? "side" : "http", instance, pair.epoch, w.attempt], release => {
+        const mode = pair.parallel ? "side" : w.sender === "ollama" ? "ollama" : "http";
+        transport.runHelper([mode, instance, pair.epoch, w.attempt], release => {
             if (round !== pair || w.retiring) { release(null); return; }
             known = true;
             w.release = release;
@@ -717,7 +729,7 @@ Singleton {
     }
 
     function start(id, request) {
-        if (brief?.readAccount) return Attempts.refuse("bad-destination");
+        if (brief?.route) return Attempts.refuse("bad-destination");
         const why = Policy.refusal(policy, brief?.revision);
         if (why) return Attempts.refuse(why);
         if (!current(id, request) || brief.started) return Attempts.refuse("stale-brief");

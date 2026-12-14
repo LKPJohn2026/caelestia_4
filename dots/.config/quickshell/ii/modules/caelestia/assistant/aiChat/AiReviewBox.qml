@@ -49,6 +49,8 @@ Rectangle {
             return Translation.tr("Sending to a reviewer is not enabled in this version yet. Nothing is sent. You can copy the brief instead.");
         if (why === "local-only")
             return Translation.tr("The assistant is set to local only, so a reviewer outside this PC cannot be used.");
+        if (why === "too-long")
+            return Translation.tr("This local reviewer accepts up to 6,000 UTF-8 bytes. Shorten the brief and preview it again.");
         if (why === "setup-needed")
             return Translation.tr("No usable key for this reviewer is saved in this shell, so the brief cannot be sent.");
         if (why === "busy")
@@ -274,9 +276,11 @@ Rectangle {
                 wrapMode: Text.Wrap
                 font: CC.Tokens.font.body.small
                 color: Colours.palette.m3onSurface
-                text: Translation.tr("Goes to: %1, model %2. It leaves this PC.").arg(root.routeHost).arg(root.managed?.route?.model ?? "")
+                text: (root.managed?.route?.locality === "local"
+                    ? Translation.tr("Local Ollama on this PC: %1, model %2. No account or cloud charge.").arg(root.managed.route.endpoint).arg(root.managed.route.model)
+                    : Translation.tr("Goes to: %1, model %2. It leaves this PC.").arg(root.routeHost).arg(root.managed?.route?.model ?? "")
                     + "\n" + Translation.tr("Account: the key saved in this shell for %1. The key is not shown.").arg(root.managed?.route?.account ?? "")
-                    + "\n" + Translation.tr("Cost: not known here. That account is billed at the provider's own rate.")
+                    + "\n" + Translation.tr("Cost: not known here. That account is billed at the provider's own rate."))
                     + "\n" + Translation.tr("Shares: the brief above, exactly as shown, and nothing else of this chat.")
                     + "\n" + Translation.tr("The reply is shown in the review requests, not in this chat. It is not kept after the chat is cleared.")
             }

@@ -58,7 +58,36 @@ class Handler(http.server.BaseHTTPRequestHandler):
             pass
 
 
-def launch(base, server, script="shell.qml", other=None, done="SEND DONE fails=0"):
+class LocalHandler(Handler):
+    protocol_version = "HTTP/1.1"
+
+    def do_GET(self):
+        assert self.path == "/api/tags" and not self.headers.get("Authorization")
+        data = json.dumps(dict(models=[dict(name="qwen3.5:2b", model="qwen3.5:2b", digest=self.server.digest,
+                                            details=dict(format="gguf"))])).encode()
+        self.send_response(200)
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Length", str(len(data)))
+        self.end_headers()
+        self.wfile.write(data)
+
+    def do_POST(self):
+        assert self.path == "/api/chat" and not self.headers.get("Authorization")
+        self.server.posts.append(json.loads(self.rfile.read(int(self.headers["Content-Length"]))))
+        done = len(self.server.posts) == 1
+        self.send_response(200)
+        self.send_header("Content-Type", "application/x-ndjson")
+        self.send_header("Connection", "close")
+        self.end_headers()
+        row = dict(model="qwen3.5:2b", done=done, done_reason="stop",
+                   message=dict(role="assistant", content="FINISH" if done else "HALF"))
+        self.wfile.write(json.dumps(row).encode()+b"\n")
+        if not done:
+            self.connection.settimeout(8)
+            self.connection.recv(1)
+
+
+def launch(base, server, script="shell.qml", other=None, done="SEND DONE fails=0", local=False):
     """Builds the shell copy and runs `script` in it. other: a second loopback server, for the second route."""
     shell = base/"shell"
     root = base/"run"
@@ -93,7 +122,11 @@ def launch(base, server, script="shell.qml", other=None, done="SEND DONE fails=0
     gate = "readonly property bool httpQualified: false"
     src = controller.read_text()
     assert src.count(gate) == 1
-    src = src.replace(gate, gate.replace("false", "true"))
+    if local:
+        assert "localQualified: true" in src
+        env["LOCAL_TEST"] = "1"
+    else:
+        src = src.replace("localQualified: true", "localQualified: false").replace(gate, gate.replace("false", "true"))
     if other:  # the second route's gate too, for the pair
         assert src.count("geminiQualified: false") == 1
         src = src.replace("geminiQualified: false", "geminiQualified: true")
@@ -103,6 +136,14 @@ def launch(base, server, script="shell.qml", other=None, done="SEND DONE fails=0
     for name in ("team-workers.py", "agent-panic.py"):
         shutil.copyfile(base/name, scripts/name)
     shutil.copyfile(source/"team-room.py", scripts/"team-room.py")
+    if local:
+        path = source/"team-ollama.py"
+        server.digest = runpy.run_path(str(path))["DIGEST"]
+        route = path.read_text()
+        factory = 'http.client.HTTPConnection("127.0.0.1", 11434, timeout=45)'
+        assert route.count(factory) == 1
+        (scripts/path.name).write_text(route.replace(factory,
+            f'http.client.HTTPConnection("127.0.0.1", {server.server_port}, timeout=5)'))
     route = (source/"team-http.py").read_text()
     factory = 'http.client.HTTPSConnection("api.mistral.ai", timeout=20)'
     assert route.count(factory) == 1
@@ -136,12 +177,19 @@ def launch(base, server, script="shell.qml", other=None, done="SEND DONE fails=0
     return out, root
 
 
-def single(base, server):
-    out, root = launch(base, server)
+def single(base, server, local=False):
+    out, root = launch(base, server, local=local)
     # Nothing of the key or the chat in the shell's log
     for marker in (KEY1, KEY2, "Q-731", "ANS-327", "TAIL-915"):
         assert marker not in out, marker
     previews = [base64.b64decode(l.split("PREVIEW ")[1]).decode() for l in out.splitlines() if "PREVIEW " in l]
+    if local:
+        assert len(server.posts) == len(previews) == 2
+        for body, preview in zip(server.posts, previews):
+            assert body["messages"] == [dict(role="user", content=preview)] and body["model"] == "qwen3.5:2b"
+        assert "ANS-327" not in previews[0] and "ANS-327" in previews[1]
+        assert not json.loads((root/"caelestia4-temp/team/state.json").read_text())["runs"]
+        return
     assert len(requests) == 7 and len(previews) == 7, (len(requests), len(previews))
     for n, ((auth, body), shown) in enumerate(zip(requests, previews), 1):
         assert auth == "Bearer " + (KEY1 if n in (1, 2, 6) else KEY2), n
@@ -161,6 +209,13 @@ def single(base, server):
     print("ok: no key, question or reply in the runtime or state folders, and no worker left registered")
 
 
+with tempfile.TemporaryDirectory() as tmp, http.server.ThreadingHTTPServer(("127.0.0.1", 0), LocalHandler) as stub:
+    stub.posts = []
+    threading.Thread(target=stub.serve_forever, daemon=True).start()
+    try:
+        single(Path(tmp), stub, local=True)
+    finally:
+        stub.shutdown()
 class SplitHandler(http.server.BaseHTTPRequestHandler):
     """One reviewer of a pair. What it does depends on the marker in the text it is sent."""
     def log_message(self, *_):

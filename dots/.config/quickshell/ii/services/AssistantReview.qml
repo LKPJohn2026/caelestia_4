@@ -20,8 +20,8 @@ import "team/plan.js" as Plan
  * (services/team/TeamController.qml) for a managed preview of the same request: where it would go, on which account,
  * and the exact text. send(id) then starts one review with exactly that text, once; the controller checks again that
  * the chat, the policy, the route and the account are the ones previewed. The reply is shown in the request list,
- * never in the chat. While the route gate is closed (TeamController.httpQualified) openSend() only reports that
- * sending is not enabled, and the saved key is not read at all.
+ * never in the chat. The local profile bypasses the account reader entirely. Remote profiles require
+ * separate qualification before a key can be used.
  */
 Singleton {
     id: root

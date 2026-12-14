@@ -89,7 +89,7 @@ def exercise(base, server, other=None):
     # The route gate is closed in the shipped file. This copy opens it to reach the transport.
     gate = "readonly property bool httpQualified: false"
     assert src.count(gate) == 1
-    src = src.replace(gate, gate.replace("false", "true"))
+    src = src.replace("localQualified: true", "localQualified: false").replace(gate, gate.replace("false", "true"))
     if other:
         assert src.count("geminiQualified: false") == 1
         src = src.replace("geminiQualified: false", "geminiQualified: true")

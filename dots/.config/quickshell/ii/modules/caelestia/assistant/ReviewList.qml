@@ -99,9 +99,9 @@ Item {
         return Translation.tr("That was refused, and nothing was done.");
     }
 
-    // Reviews sent to a reviewer outside this PC (AssistantReview.send): the one sender of the managed route. Their
+    // Managed reviews include the local and remote routes. Their
     // reply is shown here from memory, under the review's line; it is never a post of the room and is not stored
-    readonly property var managedSenders: TeamController.pairRoutes().map(r => r.providerId)
+    readonly property var managedSenders: TeamController.pairRoutes().map(r => r.providerId).concat(["ollama"])
     readonly property var replies: root.attempts.filter(row => root.managedSenders.includes(row.sender))
     // Why such a review did not finish (the transport's fixed words), in a sentence. Never the provider's own text
     function errorText(why: string, delivery: string): string {
@@ -111,6 +111,7 @@ Item {
             ? Translation.tr("The saved key, the chat or a setting changed before the request was written. Nothing was sent.")
             : Translation.tr("The saved key, the chat or a setting changed while the review ran, so it was ended here.");
         const known = {
+            "model-unavailable": Translation.tr("The approved local model is missing or has changed. No other model was used."),
             "unauthorized": Translation.tr("The provider refused the saved key."),
             "rate-limit": Translation.tr("The provider refused the request for now: too many requests, or the account has no quota left."),
             "client-error": Translation.tr("The provider refused the request."),
@@ -430,7 +431,8 @@ Item {
                             wrapMode: Text.Wrap
                             font: CC.Tokens.font.body.small
                             color: Colours.palette.m3onSurfaceVariant
-                            text: Translation.tr("Stopping here does not tell the provider to stop. Whether it went on, and whether it charged for the request, is not known.")
+                            text: managedReply.modelData.sender === "ollama" ? Translation.tr("The connection closed. Ollama may still be processing the request on this PC.")
+                                : Translation.tr("Stopping here does not tell the provider to stop. Whether it went on, and whether it charged for the request, is not known.")
                         }
                         CCtl.TextButton {
                             objectName: "reviewAskAgain"

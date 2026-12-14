@@ -717,23 +717,19 @@ open **Review** again. A brief too long to copy whole is refused, never cut.
 
 ### Sending a brief to a reviewer
 
-**Not enabled yet.** The preview has a second section, **Send to a reviewer**, under Copy. In this version it only
-tells you where a brief would go and that sending is not enabled; there is no Send button and nothing leaves your
-machine. Sending is switched on in a later version, after one test request on the real service that the owner of
-this fork has agreed to. No setting, file or environment variable turns it on before that.
+With Review on, **Send to a reviewer…** opens a local preview. It uses the installed Ollama
+`qwen3.5:2b` at `http://127.0.0.1:11434/api/chat`. You need a trusted local Ollama service
+and the qualified GGUF manifest. A different model under the same name is refused. The shell
+never downloads a model, reads an API key for this route or switches to a cloud service.
+The full brief must fit in 6,000 UTF-8 bytes, including the instructions.
 
-What the section is built to do once it is enabled, and what the offline tests check today:
-
-- **Two clicks, both yours.** **Send to a reviewer…** opens the section and sends nothing. It says where the brief
-  goes (the provider's address and the model), on which account (the key saved in this shell for that provider; the
-  key is never shown), that the text leaves this PC, and that the cost is not known here: that account is billed at
-  the provider's own rate. **Send this brief** is the second click. No key press sends. The box then says only
-  that a review was started; whether the request arrived is shown in the request list.
+- **Two clicks, both yours.** Opening the section shows the model, address and lack of cloud charges.
+  Only **Send this brief** starts a review. You can cancel first with **Do not send**.
 - **Exactly what you read.** What is sent is the brief shown in the preview, character for character, as one
   message. No earlier chat, no memory or notes, no files, no tools. A second opinion carries nothing of the answer.
   A check carries the part you selected, or the whole answer.
 - **A consent does not outlive a change.** If you choose the other review or another part, close the section, edit
-  the chat, change the policy, press the panic key, or the saved key is replaced, removed or put back, the old
+  the chat, change the policy or press the panic key, the old
   Send does nothing and says so. Open the section again and read it again. If such a change comes while a review
   runs, the review is ended here, and the list says whether anything had been sent by then.
 - **One at a time, apart from your chat.** One such review runs at a time. It uses a connection of its own: your
@@ -741,11 +737,11 @@ What the section is built to do once it is enabled, and what the offline tests c
 - **The reply is in the review request list**, under the reviewer's name, as plain text marked "not checked". It is
   never added to your chat, never treated as a command or a request for approval, whatever it says, and it is not
   written to the log of posts: it is gone when the chat is cleared or the shell restarts.
-- **Stop** in the list ends it here at once and keeps the part that came, marked cut short. Stopping here does not
-  tell the provider to stop: whether it went on, and whether it charged, is not known, and the list says so.
+- **Stop** in the list ends it here at once and keeps the part that came, marked cut short. Ollama may still
+  be processing the request after the connection closes.
 - **Nothing is sent twice by itself.** A lost connection, a timeout or a refusal is shown as one fixed sentence.
   **Ask again…** opens a new preview in the chat; you read it and send it yourself.
-- **Local only** (`policies.ai` 2) and Review off refuse it, like the rest of Review.
+- **Local only** (`policies.ai` 2) allows this route. AI off or Review off blocks it.
 
 The offline tests put a loopback server where the provider would be and a made-up key in a stub key store. They
 check the bytes on the wire against the text the preview showed, each of the refusals above, a stalled reply and its
@@ -804,8 +800,7 @@ pick evidence yet.
 
 With **Review** on, the Assistant has a second page, **Review requests**. It lists the reviews that run, the requests
 that wait for your answer (who asks, exactly what for, and the answers you can give), what reviewers posted, and
-replies you pasted in yourself. For now the only reviewers are simulated ones used by the tests, so on a normal desktop
-the page is mostly empty; it is the place where managed reviews will show up.
+replies you pasted in yourself. The local review appears here under **ollama**.
 
 - **Opening it.** Click the review counts in the bar (they appear when a review runs or a request waits: one number
   for waiting requests, one for running reviews), or run `qs ipc call assistant reviews`, which also works with the bar

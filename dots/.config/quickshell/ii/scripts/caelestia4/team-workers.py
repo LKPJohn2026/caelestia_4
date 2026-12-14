@@ -120,7 +120,7 @@ def validate(s):
     for name in ("runs", "rows"):
         require(type(s[name]) is list and len(s[name]) <= 2)
         for r in s[name]:
-            require(re.fullmatch(ATTEMPT, r["attempt"]) and r["sender"] in ("fake-a", "fake-b", "mistral", "gemini"))
+            require(re.fullmatch(ATTEMPT, r["attempt"]) and r["sender"] in ("fake-a", "fake-b", "mistral", "gemini", "ollama"))
             require(r["sender"] not in seen)
             seen.add(r["sender"])
             if name == "rows":
@@ -321,16 +321,19 @@ MAX_FRAME = 6*262144 + 16384
 
 
 def http_payload(fd, key, owner, stamp):
-    review = runpy.run_path(str(Path(SCRIPT).with_name("team-http.py")))["review"]
     print(key, flush=True)
     raw = sys.stdin.buffer.readline(MAX_FRAME)
     require(raw.endswith(b"\n"))
     request = json.loads(raw, object_pairs_hook=unique)
-    require(set(request) == {"key", "text"})
     shell = shell_pid(now()+1)
     with transaction(fd) as s:
         sender = guard(s, key, owner, stamp, shell, "live")["sender"]
-        require(sender in ("mistral", "gemini"))
+        require(sender in ("mistral", "gemini", "ollama"))
+    local = sender == "ollama"
+    require(set(request) == ({"text"} if local else {"key", "text"}))
+    adapter = "team-ollama.py" if local else "team-http.py"
+    review = runpy.run_path(str(Path(SCRIPT).with_name(adapter)))["review"]
+
     def authorize():
         emit(confirm=True)
         if sys.stdin.buffer.readline(16) != b"send\n":
@@ -340,7 +343,7 @@ def http_payload(fd, key, owner, stamp):
         return True
 
     result = review(request, lambda text: emit(chunk=text), authorize=authorize,
-                    received=lambda: emit(received=True), sender=sender)
+                    received=lambda: emit(received=True), **({} if local else {"sender": sender}))
     emit(outcome=result)
     # Keep ownership until the controller acknowledges the final frame by
     # retiring this attempt. EOF also releases us on supervisor loss.
@@ -395,7 +398,7 @@ def launch(fd, owner, stamp, a, b=None, mode="launch"):
                     and s["high"] < int(a[1:]) and stamp == epoch())
             require(stamp != "initial" or s["epoch"] == stamp)
             senders = ("fake-a", "fake-b") if mode == "launch" else ("mistral", "gemini")
-            pair = [intent(token(), a, senders[0], shell)]
+            pair = [intent(token(), a, "ollama" if mode == "ollama" else senders[0], shell)]
             if b is not None:
                 pair.append(intent(token(), b, senders[1], shell))
             s.update(instance=owner, high=int((b or a)[1:]), runs=pair, rows=[], epoch=stamp)
@@ -639,12 +642,12 @@ def main(mode, *args):
             key = payload(fd, *args)
             with transaction(fd) as s:
                 sender = next(r["sender"] for r in s["runs"] if r["key"] == key)
-            if sender in ("mistral", "gemini"):
+            if sender in ("mistral", "gemini", "ollama"):
                 http_payload(fd, *args)
                 return None
         simulate(key)
         return None
-    with folder("team", mode in ("launch", "http", "reserve")) as fd:
+    with folder("team", mode in ("launch", "http", "ollama", "reserve")) as fd:
         if mode == "panic":
             until = min(now()+6, float(args[0]))
             try:
@@ -666,7 +669,7 @@ def main(mode, *args):
             return sweep(fd, now()+6, mode, args[0])
         if mode == "stop":
             return sweep(fd, now()+14, mode, *args)
-        require((mode in ("launch", "reserve") and len(args) == 4) or (mode in ("http", "side") and len(args) == 3))
+        require((mode in ("launch", "reserve") and len(args) == 4) or (mode in ("http", "ollama", "side") and len(args) == 3))
         return launch(fd, *args, mode=mode)
 
 

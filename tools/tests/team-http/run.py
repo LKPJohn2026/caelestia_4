@@ -40,7 +40,8 @@ def exercise():
     # commit that opens it changes this line too, on purpose.
     controller = (SOURCE.parents[1]/"services/team/TeamController.qml").read_text()
     assert controller.count("readonly property bool httpQualified: false") == 1 and "httpQualified: true" not in controller
-    assert controller.count('if (!httpQualified) return Attempts.refuse("not-enabled");') == 2
+    assert controller.count("readonly property bool localQualified: true") == 1
+    assert controller.count("const why = singleRefusal();") == 2
     assert controller.count("readonly property bool geminiQualified: false") == 1
     assert "pairEnabled: httpQualified && geminiQualified && review && ai === 1" in controller
     module = runpy.run_path(str(SOURCE/"team-http.py"))

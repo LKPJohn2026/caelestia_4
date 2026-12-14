@@ -42,10 +42,10 @@ cp -R "$II/services/team" "$shell/services/team"
 cp tools/tests/team-loop/helper.py "$shell/scripts/caelestia4/review-fixture.py"
 sed -i 's/team-workers.py/review-fixture.py/' "$shell/services/team/ReviewTransport.qml"
 # The route gate is closed in the shipped controller; the scenario that runs a review beside Single opens it in a
-# copy of its own. The review box below is built with the shipped one, gate closed
+# copy of its own. The review box below is built with both single routes disabled
 cp "$shell/services/team/TeamController.qml" "$T/TeamController.shipped.qml"
 grep -q 'readonly property bool httpQualified: false' "$shell/services/team/TeamController.qml" || { echo "ai-loop: the route gate is not where it was"; exit 2; }
-sed -i 's/readonly property bool httpQualified: false/readonly property bool httpQualified: true/' "$shell/services/team/TeamController.qml"
+sed -i 's/localQualified: true/localQualified: false/;s/readonly property bool httpQualified: false/readonly property bool httpQualified: true/' "$shell/services/team/TeamController.qml"
 cp "$II/services/AssistantReview.qml" "$shell/services/"
 cp "$II/modules/common/functions/"{StringUtils,FileUtils,ObjectUtils}.qml "$shell/modules/common/functions/"
 # curl, for the Ollama addresses only: /api/ps is answered from a file, and a chat request to localhost:11434 goes to
@@ -139,7 +139,7 @@ if [[ -e $plugin/Caelestia/qmldir ]]; then
   if grep -E 'WARN.*AiApprovalBox\.qml' <<<"$out" | sed "s#$T#T#g"; then echo "FAIL: the approval box has warnings"; fail=1; fi
   # The Review preview box, the same way: what it shows for each of the two reviews, and that Copy is its own click
   cp "$II/modules/caelestia/assistant/aiChat/AiReviewBox.qml" "$box/modules/caelestia/assistant/aiChat/"
-  cp "$T/TeamController.shipped.qml" "$box/services/team/TeamController.qml"
+  sed 's/localQualified: true/localQualified: false/' "$T/TeamController.shipped.qml" > "$box/services/team/TeamController.qml"
   cp "$here/review-box.qml" "$box/shell.qml"
   out=$(env -i PATH="$T/bin:$PATH" LANG=C.UTF-8 HOME="$home" XDG_CONFIG_HOME="$home/.config" XDG_STATE_HOME="$home/.local/state" \
     XDG_CACHE_HOME="$home/.cache" XDG_DATA_HOME="$home/.local/share" XDG_RUNTIME_DIR="$T/run" STUB_PORT=1 \

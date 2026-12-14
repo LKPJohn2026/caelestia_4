@@ -9,7 +9,7 @@
 const ACTIONS = ["second-opinion", "check-answer"];
 
 // A managed preview is never interchangeable with permission to copy.
-const DESTINATIONS = ["clipboard", "mistral-medium-3-5"];
+const DESTINATIONS = ["clipboard", "mistral-medium-3-5", "qwen3.5:2b"];
 
 // What of the answer is in the brief: none (second-opinion), all of it, or the chosen excerpt
 const SCOPES = ["none", "full", "excerpt"];
@@ -140,7 +140,7 @@ function brief(request) {
     const bytes = utf8Bytes(text);
     if (bytes < 0) return refuse("bad-text");
     const cap = Number.isInteger(r.maxBytes) && r.maxBytes > 0 ? r.maxBytes : DEFAULT_MAX_BYTES;
-    if (bytes > cap) return refuse("too-long");
+    if (bytes > cap || (r.destination === "qwen3.5:2b" && bytes > 6000)) return refuse("too-long");
     return {
         "ok": true,
         "why": "",
