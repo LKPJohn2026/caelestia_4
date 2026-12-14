@@ -101,8 +101,8 @@ Item {
 
     // Reviews sent to a reviewer outside this PC (AssistantReview.send): the one sender of the managed route. Their
     // reply is shown here from memory, under the review's line; it is never a post of the room and is not stored
-    readonly property string managedSender: TeamController.httpProfile().providerId
-    readonly property var replies: root.attempts.filter(row => row.sender === root.managedSender)
+    readonly property var managedSenders: TeamController.pairRoutes().map(r => r.providerId)
+    readonly property var replies: root.attempts.filter(row => root.managedSenders.includes(row.sender))
     // Why such a review did not finish (the transport's fixed words), in a sentence. Never the provider's own text
     function errorText(why: string, delivery: string): string {
         // A change of the key, the chat or a setting ends the review here. Only before the request was written does
@@ -306,6 +306,26 @@ Item {
                     }
                 }
 
+                StyledText {
+                    visible: root.replies.length === 2
+                    Layout.fillWidth: true
+                    wrapMode: Text.Wrap
+                    text: Translation.tr("Compare the two replies below. Missing or partial replies leave questions open.")
+                }
+                Repeater {
+                    // Capture this pair's attempt ids. A delayed click cannot stop a later pair.
+                    model: root.replies.length === 2 && root.replies.some(r => !r.ended)
+                        ? [root.replies.map(r => r.attempt)] : []
+                    CCtl.TextButton {
+                        required property var modelData
+                        objectName: "stopBoth"
+                        text: Translation.tr("Stop both")
+                        onClicked: {
+                            const ids = modelData.slice();
+                            for (const id of ids) TeamController.cancel(id);
+                        }
+                    }
+                }
                 // What a reviewer outside this PC replied: plain text under its sender, with what is not known
                 Repeater {
                     model: root.replies
@@ -339,12 +359,12 @@ Item {
                         }
                         StyledText {
                             objectName: "reviewReplyError"
-                            visible: managedReply.ended && managedReply.modelData.error !== ""
+                            visible: managedReply.ended && !!managedReply.modelData.error
                             Layout.fillWidth: true
                             wrapMode: Text.Wrap
                             font: CC.Tokens.font.body.small
                             color: Colours.palette.m3error
-                            text: root.errorText(managedReply.modelData.error, managedReply.modelData.delivery)
+                            text: root.errorText(managedReply.modelData.error ?? "", managedReply.modelData.delivery)
                         }
                         StyledText {
                             objectName: "reviewReplyUnknown"
@@ -361,7 +381,8 @@ Item {
                         }
                         CCtl.TextButton {
                             objectName: "reviewAskAgain"
-                            visible: managedReply.ended
+                            visible: managedReply.ended && AssistantReview.sentAttempt === managedReply.modelData.attempt
+                                && AssistantReview.sentFor !== null
                             type: CCtl.TextButton.Tonal
                             // Opens a new preview in the chat. It sends nothing
                             text: Translation.tr("Ask again…")

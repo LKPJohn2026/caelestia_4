@@ -17,6 +17,7 @@ Singleton {
             }
         }
         property QtObject ai: QtObject {
+            property QtObject review: QtObject { property bool enabled: false }
             property int toolOutputLimit: 400
             property string backend: "acp"
             property QtObject acp: QtObject {

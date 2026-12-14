@@ -6,6 +6,7 @@ import Quickshell
 // text and reason), addMessage and taintTurn is noted, and nothing is sent anywhere
 Singleton {
     id: root
+    property string chatToken: "fake-builtin"
     readonly property string interfaceRole: "interface"
     property int stops: 0
     property var sent: []

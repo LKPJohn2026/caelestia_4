@@ -202,6 +202,28 @@ Singleton {
         return Object.assign(route, { "key": key, "revision": root.accountRevision });
     }
 
+    // One revision per slot. An edit to one account must not stop the other
+    // stream. Keep this observer dormant when either route is unqualified.
+    readonly property QtObject pairAccounts: QtObject {
+        readonly property bool active: TeamController.pairEnabled && KeyringStorage.loaded
+        readonly property string first: active ? KeyringStorage.keyringData?.apiKeys?.mistral ?? "" : ""
+        readonly property string second: active ? KeyringStorage.keyringData?.apiKeys?.gemini ?? "" : ""
+        property int firstRevision: 1
+        property int secondRevision: 1
+        onFirstChanged: firstRevision++
+        onSecondChanged: secondRevision++
+    }
+
+    function pairAccount(route) {
+        if (!root.pairAccounts.active) return null;
+        const first = route.providerId === "mistral";
+        if (!first && route.providerId !== "gemini") return null;
+        return Object.assign({}, route, {
+            key: first ? root.pairAccounts.first : root.pairAccounts.second,
+            revision: first ? root.pairAccounts.firstRevision : root.pairAccounts.secondRevision
+        });
+    }
+
     // The same request as the preview's, addressed to the reviewer instead of the clipboard
     function sendRequestFor(p): var {
         return Object.assign(root.requestFor(p, p.action, p.range), { "destination": TeamController.httpProfile().model });

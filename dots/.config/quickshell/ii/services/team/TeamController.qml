@@ -252,10 +252,13 @@ Singleton {
     }
 
     function retire(w, reason) {
+        // A stop racing reservation cannot advance the registry past its sibling.
+        if (round?.reserving && w) { w.deferred = reason; return; }
         if (w && !w.retiring) stopOwned([w], w.attempt, reason);
     }
 
     function seal(reason) {
+        if (selectedPair) cancelPair(selectedPair.id);
         pulse.stop();
         brief = null;
         const ended = workers.filter(w => Attempts.endAttempt(book, w.attempt, reason, Date.now()).ok);
@@ -296,11 +299,25 @@ Singleton {
         if (!round) return false;
         const state = transport.registry();
         if (transport.readEpoch() !== round.epoch || (round.ready && (state?.instance !== instance
-                || state.blocked !== false || state.epoch !== round.epoch
-                || !Array.isArray(state.runs) || round.members.some(w => !w.retiring && !state.runs.some(run =>
-                    run?.attempt === w.attempt && run.phase === "live" && run.sender === w.sender && run.generation === w.generation))))) {
+                || state.blocked !== false || state.epoch !== round.epoch || !Array.isArray(state.runs)))) {
             seal("stopped");
             return false;
+        }
+        if (!round.ready) return false;
+        for (const w of round.members) {
+            if (w.retiring || state.runs.some(run => run?.attempt === w.attempt && run.phase === "live"
+                    && run.sender === w.sender && run.generation === w.generation)) continue;
+            // An independent supervisor can retire its failed child before
+            // its exit signal arrives. Only trust a matching terminal row.
+            if (round.parallel && state.rows?.some(r => r.attempt === w.attempt && r.sender === w.sender && r.end)) {
+                w.retiring = true;
+                w.error = "disconnected";
+                Attempts.endAttempt(book, w.attempt, "interrupted", Date.now());
+                changes++;
+            } else {
+                seal("stopped");
+                return false;
+            }
         }
         return round.ready;
     }
@@ -404,7 +421,7 @@ Singleton {
 
     function prepare(service, request) {
         // Admission and the post-connect grant both check the original preview.
-        if (round && brief?.readAccount) return Attempts.refuse("busy");
+        if (round && (round.parallel || brief?.readAccount)) return Attempts.refuse("busy");
         const why = Policy.refusal(policy, policy?.revision);
         if (why) return Attempts.refuse(why);
         const built = Plan.brief(request);
@@ -416,6 +433,7 @@ Singleton {
             if (Attempts.liveCount(book)) return Attempts.refuse("busy");
             clear();
         }
+        if (selectedPair) cancelPair(selectedPair.id);
         source = service;
         const id = nonce + "-" + (++serial);
         brief = { id: id, binding: built.binding, epoch: transport.readEpoch(), revision: policy.revision, started: false };
@@ -472,7 +490,131 @@ Singleton {
         if (!ticket?.readAccount || ai !== 1 || !review || ticket.revision !== policy.revision) return null;
         let account;
         try { account = ticket.readAccount(); } catch (_) { return null; }
-        return Profiles.usable(httpProfile(), account) && account.revision === ticket.accountRevision ? account : null;
+        return Profiles.usable(ticket.route || httpProfile(), account) && account.revision === ticket.accountRevision ? account : null;
+    }
+
+    // These are release gates, never user settings. Each route needs its own
+    // authorized live qualification before it is eligible for an actual pair.
+    readonly property bool geminiQualified: false
+    readonly property bool pairEnabled: httpQualified && geminiQualified && review && ai === 1
+    readonly property var pairPlans: Plan.pairPlanner(nonce)
+    property var selectedPair: null
+    function pairRoutes() { return Profiles.paired(); }
+
+    function pairDraft(service, revision, question, evidence, reader) {
+        const routes = pairRoutes().map(route => {
+            const account = reader(route);
+            return Object.assign({}, route, { qualified: pairEnabled,
+                accountRevision: account?.revision, available: !!Profiles.usable(route, account) });
+        });
+        return { chat: service.chatToken, revision, question, evidence, policy, epoch: transport.readEpoch(), routes };
+    }
+
+    function previewPair(service, revision, question, evidence, reader) {
+        if (!pairEnabled || !service) return Attempts.refuse("not-enabled");
+        if (round || Attempts.liveCount(book)) return Attempts.refuse("busy");
+        if (selectedPair) cancelPair(selectedPair.id);
+        if (/^\s*\//.test(question)) return Attempts.refuse("command");
+        const request = pairDraft(service, revision, question, evidence, reader);
+        if (!request.routes.every(r => r.available)) return Attempts.refuse("setup-needed");
+        const shown = pairPlans.preview(request);
+        if (shown.ok) {
+            brief = null;
+            selectedPair = { id: shown.id, service, reader };
+            changes++;
+        }
+        return shown;
+    }
+
+    function cancelPair(id) {
+        if (!selectedPair || selectedPair.id !== id) return false;
+        pairPlans.cancel(id);
+        selectedPair = null;
+        return true;
+    }
+
+    function startPair(id, service, revision, question, evidence) {
+        const selected = selectedPair;
+        if (!pairEnabled || !selected || id !== selected.id || selected.service !== service)
+            return Attempts.refuse("stale-brief");
+        selectedPair = null;
+        const request = pairDraft(service, revision, question, evidence, selected.reader);
+        const plan = pairPlans.confirm(id, request);
+        if (!plan.ok) return plan;
+        if (round || Attempts.liveCount(book)) return Attempts.refuse("busy");
+        if (cleanup !== "ready" || (known && !verified(transport.registry())))
+            return Attempts.refuse("cleanup-pending");
+        if (source && source !== service) clear();
+        source = service;
+        const now = Date.now(), run = nonce + "-" + (++serial);
+        const members = [];
+        for (const assignment of plan.assignments) {
+            const route = assignment.route;
+            const opened = Attempts.openAttempt(book, { run: run + "/" + route.providerId, profileRevision: 1,
+                policyRevision: policy.revision, now });
+            if (!opened.ok) {
+                for (const w of members) Attempts.endAttempt(book, w.attempt, "interrupted", now);
+                return opened;
+            }
+            const ticket = { route, accountRevision: route.accountRevision, readAccount: () => selected.reader(route),
+                revision: policy.revision, binding: { text: assignment.text } };
+            members.push({ attempt: opened.attempt, generation: opened.generation, sender: route.providerId,
+                revision: policy.revision, draftChat: request.chat, cleanup: "", deadline: now + 60000,
+                phase: "http", answer: "", text: "", error: "", ticket });
+        }
+        brief = null;
+        recovered = [];
+        workers = members;
+        starts += 2;
+        const pair = { members, ready: false, epoch: request.epoch, pending: 1, reserving: true, parallel: true };
+        round = pair;
+        transport.runHelper(["reserve", instance, pair.epoch, members[0].attempt, members[1].attempt], null, result => {
+            if (round !== pair) return;
+            pair.reserving = false;
+            known = true;
+            for (const w of members) {
+                if (w.deferred) retire(w, w.deferred);
+                else if (!result.ok || !pairEnabled || !accountFor(w.ticket) || source?.chatToken !== request.chat) {
+                    failAdmission(pair, result.ok ? "route-changed" : "launch-failed");
+                    break;
+                }
+            }
+            for (const w of members) {
+                if (w.retiring) continue;
+                pair.pending++;
+                runStream(pair, w, () => pairEnabled && source?.chatToken === request.chat);
+            }
+            pair.pending--;
+            settle(pair);
+        });
+        pulse.start();
+        changes++;
+        return { ok: true };
+    }
+
+    function failAdmission(pair, why) {
+        for (const w of pair.members) {
+            if (w.retiring) continue;
+            if (Attempts.endAttempt(book, w.attempt, "interrupted", Date.now()).ok) w.error = why;
+            retire(w, w.deferred || "interrupted");
+        }
+        changes++;
+    }
+
+    function admitStreams(pair) {
+        if (pair.ready || pair.reserving || pair.members.some(w => !w.retiring && !w.release)) return;
+        pair.ready = true;
+        if (!checkRound()) return;
+        const active = pair.members.filter(w => !w.retiring);
+        const accounts = active.map(w => accountFor(w.ticket));
+        if (accounts.some(a => !a) || active.some(w => !w.stillCurrent() || !live(w, Date.now(), pair))) {
+            failAdmission(pair, "route-changed");
+            return;
+        }
+        active.forEach((w, i) => {
+            w.release({ key: accounts[i].key, text: w.ticket.binding.text });
+            w.release = null;
+        });
     }
 
     function startHttp(id, request) {
@@ -502,32 +644,37 @@ Singleton {
         starts++;
         const pair = { members: workers, ready: false, epoch: ticket.epoch, pending: 1 };
         round = pair;
-        transport.runHelper(["http", instance, pair.epoch, w.attempt], () => {
-            if (round !== pair) return null;
+        runStream(pair, w, () => current(id, request));
+        pulse.start();
+        changes++;
+        return { ok: true, attempt: w.attempt };
+    }
+
+    function runStream(pair, w, stillCurrent) {
+        w.stillCurrent = stillCurrent;
+        transport.runHelper([pair.parallel ? "side" : "http", instance, pair.epoch, w.attempt], release => {
+            if (round !== pair || w.retiring) { release(null); return; }
             known = true;
-            pair.ready = true;
-            if (Attempts.status(book, w.attempt)?.ended) return null;
-            const account = accountFor(ticket);
-            if (!account || !current(id, request) || !live(w, Date.now())) {
-                w.error = "route-changed";
-                if (Attempts.endAttempt(book, w.attempt, "interrupted", Date.now()).ok) retire(w, "interrupted");
-                return null;
-            }
-            return { key: account.key, text: ticket.binding.text };
+            w.release = release;
+            admitStreams(pair);
         }, result => {
             if (round !== pair) return;
             pair.pending--;
-            if (Attempts.liveCount(book)) {
-                w.error = pair.ready ? "disconnected" : "launch-failed";
-                Attempts.endAttempt(book, w.attempt, "interrupted", Date.now());
-                retire(w, "interrupted");
-            }
+            w.release = null;
+            if (!w.retiring) {
+                if (!pair.ready) failAdmission(pair, "launch-failed");
+                else {
+                    w.error = "disconnected";
+                    Attempts.endAttempt(book, w.attempt, "interrupted", Date.now());
+                    retire(w, "interrupted");
+                }
+            } else if (!pair.ready) admitStreams(pair);
             settle(pair);
         }, frame => {
             if (round !== pair || !live(w, Date.now())) return;
             const at = Date.now();
             if (frame?.confirm === true) {
-                if (!current(id, request)) {
+                if (!stillCurrent()) {
                     w.error = "route-changed";
                     Attempts.endAttempt(book, w.attempt, "interrupted", at);
                     retire(w, "interrupted");
@@ -562,9 +709,6 @@ Singleton {
             retire(w, end);
             changes++;
         });
-        pulse.start();
-        changes++;
-        return { ok: true, attempt: w.attempt };
     }
 
     function start(id, request) {
@@ -630,7 +774,7 @@ Singleton {
             changes++;
             return false;
         }
-        if (!source || !source.linkValid(w.link) || state.generation !== w.generation || now >= w.deadline || Policy.refusal(policy, w.revision)) {
+        if (!source || (w.draftChat ? source.chatToken !== w.draftChat : !source.linkValid(w.link)) || state.generation !== w.generation || now >= w.deadline || Policy.refusal(policy, w.revision)) {
             Attempts.endAttempt(book, w.attempt, "interrupted", now);
             retire(w, "interrupted");
             changes++;
@@ -672,6 +816,7 @@ Singleton {
         const result = Attempts.endAttempt(book, attempt, "stopped", Date.now());
         if (result.ok) {
             retire(workers.find(w => w.attempt === attempt), "stopped");
+            if (round?.parallel && !round.ready) admitStreams(round);
             changes++;
         }
         return result;

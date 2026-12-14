@@ -669,5 +669,14 @@
   "This cannot be sent, and nothing was sent.": "This cannot be sent, and nothing was sent.",
   "This preview is no longer current, so nothing was sent. Open Send again.": "This preview is no longer current, so nothing was sent. Open Send again.",
   "A review was started with this brief. Whether it arrived, and the reply, are shown in the review requests, not in this chat.": "A review was started with this brief. Whether it arrived, and the reply, are shown in the review requests, not in this chat.",
-  "The saved key, the chat or a setting changed while the review ran, so it was ended here.": "The saved key, the chat or a setting changed while the review ran, so it was ended here."
+  "The saved key, the chat or a setting changed while the review ran, so it was ended here.": "The saved key, the chat or a setting changed while the review ran, so it was ended here.",
+  "Ask both": "Ask both",
+  "Send to both": "Send to both",
+  "Stop both": "Stop both",
+  "Messages starting with / are commands and cannot be sent for review.": "Messages starting with / are commands and cannot be sent for review.",
+  "Both reviewers need a saved key.": "Both reviewers need a saved key.",
+  "Enter a question that fits in the review brief.": "Enter a question that fits in the review brief.",
+  "The review changed. Preview both recipients again or cancel.": "The review changed. Preview both recipients again or cancel.",
+  "Both receive the same text below. No attachments. Cost unknown for each account.": "Both receive the same text below. No attachments. Cost unknown for each account.",
+  "Compare the two replies below. Missing or partial replies leave questions open.": "Compare the two replies below. Missing or partial replies leave questions open."
 }

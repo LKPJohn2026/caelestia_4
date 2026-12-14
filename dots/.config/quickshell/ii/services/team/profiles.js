@@ -20,3 +20,10 @@ function usable(route, current) {
         && current.account === route.account && Number.isSafeInteger(current.revision)
         && typeof current.key === "string" && /^[!-~]{1,4096}$/.test(current.key);
 }
+
+// Both profiles use the same one-message, tool-free chat completion contract.
+// Provider names, endpoints and models never come from the draft or a reply.
+function paired() {
+    return [managed(), { providerId: "gemini", model: "gemini-3.5-flash-lite", locality: "remote",
+        endpoint: "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions", account: "gemini" }];
+}

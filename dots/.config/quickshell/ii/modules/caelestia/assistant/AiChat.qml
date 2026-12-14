@@ -44,6 +44,7 @@ Item {
             AcpClient.ensureStarted();
         else if (AcpClient.busy) // an agent's turn does not go on out of sight, its Stop button and box hidden
             AcpClient.stopTurn();
+        root.cancelPairPreview();
         root.pickerKind = ""; // caelestia4: a picker lists one backend's values
     }
     Component.onCompleted: {
@@ -53,7 +54,7 @@ Item {
         root.insertDictation(Dictation.takeTranscript()); // caelestia4: one that came while no sidebar was made
         AcpClient.checkYdotool(); // caelestia4: "Start ydotool again" goes if it was started some other way
     }
-    Component.onDestruction: root.cancelDictationOnClose() // caelestia4: the drawer's content goes when it closes
+    Component.onDestruction: { root.cancelPairPreview(); root.cancelDictationOnClose(); } // caelestia4: the drawer's content goes when it closes
 
     // caelestia4: hand-offs (services/AssistantHandoff.qml). Text from outside, staged by a notification's button, a
     // crash notification or /clipboard, is put in the input and never sent. The send that takes the input next taints
@@ -216,10 +217,54 @@ Item {
         root.focusInput();
     }
 
+    // Keep the review choice until explicit dismissal, including after a
+    // failed preview. Enter must never fall through to a normal chat send.
+    property var pairPreview: null
+    property int draftRevision: 0
+    readonly property var pairTeam: E4Team.TeamController
+
+    function cancelPairPreview() {
+        if (root.pairPreview?.ok) pairTeam.cancelPair(root.pairPreview.id);
+        root.pairPreview = null;
+    }
+
+    function previewBoth() {
+        root.cancelPairPreview();
+        if (!pairTeam.pairEnabled) {
+            root.pairPreview = { ok: false, why: "disabled" };
+            return;
+        }
+        root.pairPreview = pairTeam.previewPair(root.chat, root.draftRevision, messageInputField.text, [],
+            AssistantReview.pairAccount);
+    }
+
+    function confirmBoth(id) {
+        if (!root.pairPreview?.ok || root.pairPreview.id !== id) return;
+        const sent = pairTeam.startPair(id, root.chat, root.draftRevision, messageInputField.text, []);
+        if (!sent.ok) {
+            root.pairPreview = sent;
+            return;
+        }
+        root.pairPreview = null;
+        pairTeam.showReviews();
+    }
+
+    function pairNotice(why) {
+        if (why === "command") return Translation.tr("Messages starting with / are commands and cannot be sent for review.");
+        if (why === "setup-needed") return Translation.tr("Both reviewers need a saved key.");
+        if (why === "invalid-pair") return Translation.tr("Enter a question that fits in the review brief.");
+        if (why === "busy" || why === "cleanup-pending") return Translation.tr("Wait for review cleanup to finish.");
+        return Translation.tr("The review changed. Preview both recipients again or cancel.");
+    }
+
     // caelestia4: Enter in the input and the Send buttons. The text is cleared first and put back when it was not
     // taken; a hand-off's reasons go with this send (keepHandoff), and are dropped when a command took the text. A
     // draft that a menu row's command replaced (stashedDraft) comes back once that command ran
     function submitInput() {
+        if (root.pairPreview !== null) {
+            root.previewBoth();
+            return;
+        }
         const inputText = messageInputField.text;
         const draft = root.stashedDraft;
         root.stashedDraft = null;
@@ -1716,6 +1761,66 @@ Inline w/ backslash and round brackets \\(e^{i\\pi} + 1 = 0\\)
                     }
                 }
 
+                ColumnLayout {
+                    visible: root.pairTeam.pairEnabled || root.pairPreview !== null
+                    Layout.fillWidth: true
+                    spacing: CC.Tokens.spacing.small
+                    RowLayout {
+                        QuickChip {
+                            objectName: "askBoth"
+                            visible: root.pairTeam.pairEnabled
+                            icon: "group"
+                            text: Translation.tr("Ask both")
+                            selected: root.pairPreview !== null
+                            onClicked: root.previewBoth()
+                        }
+                        QuickChip {
+                            objectName: "cancelBoth"
+                            visible: root.pairPreview !== null
+                            icon: "close"
+                            text: Translation.tr("Cancel")
+                            onClicked: root.cancelPairPreview()
+                        }
+                    }
+                    StyledText {
+                        visible: root.pairPreview !== null
+                        Layout.fillWidth: true
+                        wrapMode: Text.Wrap
+                        textFormat: Text.PlainText
+                        text: !root.pairPreview ? "" : !root.pairPreview.ok ? root.pairNotice(root.pairPreview.why)
+                            : Translation.tr("Both receive the same text below. No attachments. Cost unknown for each account.")
+                                + "\n" + root.pairPreview.assignments.map(a => a.route.model + " · " + a.route.account
+                                    + " · " + a.route.endpoint.split("/")[2]).join("\n")
+                    }
+                    ScrollView {
+                        visible: !!root.pairPreview?.ok
+                        Layout.fillWidth: true
+                        Layout.preferredHeight: Math.min(root.height / 5, pairText.implicitHeight)
+                        clip: true
+                        TextArea {
+                            id: pairText
+                            objectName: "pairBrief"
+                            readOnly: true
+                            selectByMouse: true
+                            wrapMode: TextEdit.WrapAnywhere
+                            textFormat: TextEdit.PlainText
+                            color: Colours.palette.m3onSurface
+                            background: null
+                            text: root.pairPreview?.assignments?.[0]?.text ?? ""
+                        }
+                    }
+                    Repeater {
+                        model: root.pairPreview?.ok && root.pairTeam.pairEnabled ? [root.pairPreview] : []
+                        QuickChip {
+                            required property var modelData
+                            objectName: "sendBoth"
+                            icon: "send"
+                            text: Translation.tr("Send to both")
+                            onClicked: root.confirmBoth(modelData.id)
+                        }
+                    }
+                }
+
                 ScrollView {
                     id: inputScrollView
                     Layout.fillWidth: true
@@ -1759,6 +1864,11 @@ Inline w/ backslash and round brackets \\(e^{i\\pi} + 1 = 0\\)
                         }
 
                         onTextChanged: {
+                            root.draftRevision++;
+                            if (root.pairPreview?.ok) {
+                                root.pairTeam.cancelPair(root.pairPreview.id);
+                                root.pairPreview = { ok: false, why: "changed" };
+                            }
                             // Handle suggestions
                             if (messageInputField.text.length === 0) {
                                 if (!root.keepHandoff)
@@ -1873,6 +1983,7 @@ Inline w/ backslash and round brackets \\(e^{i\\pi} + 1 = 0\\)
                         }
 
                         function accept() {
+                            if (root.pairPreview !== null) { root.previewBoth(); return; }
                             if (root.handleInput(text))
                                 text = "";
                         }

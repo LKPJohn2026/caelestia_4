@@ -64,6 +64,42 @@ ShellRoot {
     function chips(text) { return items(root.chat).filter(i => i.buttonText === text); }
     function statusItems(text) { return items(root.chat).filter(i => i.statusText === text); }
     // The mic button: the one tonal IconButton
+    function pairCheck() {
+        const button = name => items(root.chat).find(i => i.objectName === name && shown(i));
+        Config.options.ai.review.enabled = true;
+        KeyringStorage.keyringData = {apiKeys: {mistral: "fake-left", gemini: "fake-right"}};
+        const singles = Ai.sent.length, count = TeamController.recorded.length;
+        const text = "P10-MARK " + count;
+        root.input.text = text;
+        root.input.cursorPosition = 3;
+        root.chat.handoffReasons = ["clipboard"];
+        button("askBoth").clicked();
+        const old = button("sendBoth");
+        check(!!old && button("pairBrief").text.includes(text), "both previews before sending");
+        button("cancelBoth").clicked();
+        check(root.input.text === text && root.input.cursorPosition === 3 && root.chat.handoffReasons.includes("clipboard")
+            && TeamController.recorded.length === count, "cancel keeps the exact draft and sends nothing");
+        for (const command of ["/clear", "//new", "   /terminal"]) {
+            root.input.text = command;
+            button("askBoth").clicked();
+            root.chat.submitInput();
+            root.input.accept();
+            check(!button("sendBoth") && root.input.text === command, "no command in pair mode " + command);
+        }
+        root.input.text = text;
+        root.acpSend().clicked();
+        const current = button("sendBoth");
+        if (old) old.clicked();
+        check(TeamController.recorded.length === count, "old button cannot submit a new pair");
+        current.clicked();
+        const rows = TeamController.recorded.slice(count);
+        check(rows.length === 2 && rows[0].text === rows[1].text && rows[0].text.includes(text)
+            && rows[0].route.providerId !== rows[1].route.providerId && Ai.sent.length === singles,
+            "two identical assignments, zero built-in sends");
+        TeamController.showChat();
+        Config.options.ai.review.enabled = false;
+        root.input.text = "";
+    }
     function mic() { return items(root.chat).find(i => i.isRound !== undefined && i.type === 1); }
     function acpSend() {
         return items(root.chat).find(i => i.isRound !== undefined && i.type === 0 && i.visible
@@ -481,9 +517,15 @@ ShellRoot {
             root.chat.submitInput();
             check(root.input.text === "a long question", "the question is back: " + JSON.stringify(root.input.text));
             root.input.text = "";
+            root.pairCheck();
             Config.options.ai.backend = "acp";
         } },
         { name: "held draft", wait: () => root.idle(), run: () => {
+            root.pairCheck();
+            root.countPrompts("P10-MARK");
+        } },
+        { name: "pair kept out of Single", wait: () => shellCmd.ended, run: () => {
+            check(shellCmd.out.trim() === "0" && TeamController.recorded.length === 4, "no Agent prompt for either pair");
             AcpClient.heldDraft = { text: "/new", reasons: ["clipboard"], agent: "Stub" };
             root.input.text = "keep me";
             root.chat.restoreAgentDraft();

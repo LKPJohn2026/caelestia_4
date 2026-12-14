@@ -44,7 +44,30 @@ class Handler(http.server.BaseHTTPRequestHandler):
             pass
 
 
-def exercise(base, server):
+class PairHandler(Handler):
+    def do_POST(self):
+        body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+        self.server.posts.append((self.path, self.headers["Authorization"], body))
+        text = body["messages"][0]["content"]
+        left = self.server.left
+        if not left and "PAIR-4" in text:
+            self.send_error(401)
+            return
+        self.send_response(200)
+        self.send_header("Content-Type", "text/event-stream")
+        self.end_headers()
+        model = "mistral-medium-3-5" if left else "gemini-3.5-flash-lite"
+        frame = http_test["frame"]
+        if any("PAIR-"+str(n) in text for n in ((3, 6, 7) if left else (5, 7))):
+            self.wfile.write(frame("HALF", model=model))
+            self.wfile.flush()
+            self.connection.settimeout(8)
+            self.connection.recv(1)
+            return
+        self.wfile.write(frame("left" if left else "right", "stop", model)+b"data: [DONE]\n\n")
+
+
+def exercise(base, server, other=None):
     shell = base/"shell"
     root = base/"run"
     env = dict(HOME=str(base/"home"), XDG_RUNTIME_DIR=str(root), PATH=str(base/"bin")+":"+os.environ["PATH"],
@@ -56,7 +79,7 @@ def exercise(base, server):
     install()
     source = workers["SOURCE"]
     shutil.copytree(HERE.parent/"team-loop/stubs", shell)
-    shutil.copyfile(HERE/"shell.qml", shell/"shell.qml")
+    shutil.copyfile(HERE/("pair.qml" if other else "shell.qml"), shell/"shell.qml")
     shutil.copytree(source.parents[1]/"services/team", shell/"services/team")
     # Change the account exactly when the worker asks for its post-connect
     # grant. No test hooks in the installed controller or in the network code.
@@ -67,6 +90,9 @@ def exercise(base, server):
     gate = "readonly property bool httpQualified: false"
     assert src.count(gate) == 1
     src = src.replace(gate, gate.replace("false", "true"))
+    if other:
+        assert src.count("geminiQualified: false") == 1
+        src = src.replace("geminiQualified: false", "geminiQualified: true")
     controller.write_text(src.replace("    id: root", "    id: root\n    property var onGrant: null", 1)
                           .replace("if (round !== pair || !live(w, Date.now())) return;",
                                    "if (frame?.confirm && root.onGrant) root.onGrant();\n"
@@ -80,6 +106,9 @@ def exercise(base, server):
     route = (source/"team-http.py").read_text()
     factory = 'http.client.HTTPSConnection("api.mistral.ai", timeout=20)'
     assert route.count(factory) == 1
+    google = 'http.client.HTTPSConnection("generativelanguage.googleapis.com", timeout=20)'
+    assert route.count(google) == 1
+    route = route.replace(google, f'http.client.HTTPConnection("127.0.0.1", {other.server_port if other else 1}, timeout=5)')
     (scripts/"team-http.py").write_text(route.replace(factory,
         f'http.client.HTTPConnection("127.0.0.1", {server.server_port}, timeout=5)'))
     # The manager double verifies the real shell PID, including from its worker.
@@ -88,8 +117,26 @@ def exercise(base, server):
     proc = subprocess.run(cmd, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=40)
     out = proc.stdout.decode()
     assert "synthetic-test-key" not in out and "Q-731" not in out
+    if other:
+        print("\n".join(line for line in out.splitlines() if "PAIRTEXT" not in line)[-2600:])
+        assert not proc.returncode and "PAIR DONE 0" in out and "FAIL" not in out
+        previews = [base64.b64decode(l.split("PAIRTEXT ")[1]).decode() for l in out.splitlines() if "PAIRTEXT " in l]
+        assert len(previews) == 7
+        for site, sender, path, model in [
+            (server, "mistral", "/v1/chat/completions", "mistral-medium-3-5"),
+            (other, "gemini", "/v1beta/openai/chat/completions", "gemini-3.5-flash-lite")
+        ]:
+            expected = previews if site is other else [previews[0], *previews[2:]]
+            assert len(site.posts) == len(expected)
+            for (actual, auth, body), text in zip(site.posts, expected):
+                assert actual == path and auth == "Bearer test-"+sender
+                assert body["model"] == model and body["messages"] == [{"role": "user", "content": text}]
+            assert "test-"+sender not in out
+        assert not json.loads((root/"caelestia4-temp/team/state.json").read_text())["runs"]
+        print("PASS exactly the preview on each route, independent headers, no third request")
+        return
     if proc.returncode or "HTTP DONE fails=0" not in out:
-        print(out[-2600:])
+        print("\n".join(line for line in out.splitlines() if "PAIRTEXT" not in line)[-2600:])
         raise AssertionError("offscreen review failed")
     print("\n".join(l for l in out.splitlines() if "PASS " in l))
     previews = [base64.b64decode(l.split("PREVIEW ")[1]).decode() for l in out.splitlines() if "PREVIEW " in l]
@@ -117,5 +164,15 @@ with tempfile.TemporaryDirectory() as tmp, http.server.ThreadingHTTPServer(("127
         exercise(Path(tmp), server)
     finally:
         server.shutdown()
+with tempfile.TemporaryDirectory() as tmp, http.server.ThreadingHTTPServer(("127.0.0.1", 0), PairHandler) as left, \
+        http.server.ThreadingHTTPServer(("127.0.0.1", 0), PairHandler) as right:
+    for site in (left, right):
+        site.left, site.posts = site is left, []
+        threading.Thread(target=site.serve_forever, daemon=True).start()
+    try:
+        exercise(Path(tmp), left, right)
+    finally:
+        left.shutdown()
+        right.shutdown()
 print("SMOKE OK")
 print("team-http-loop tests: OK")

@@ -751,6 +751,24 @@ The offline tests put a loopback server where the provider would be and a made-u
 check the bytes on the wire against the text the preview showed, each of the refusals above, a stalled reply and its
 Stop, and that no key, question or reply is left in the runtime or state folders.
 
+### Asking two reviewers about a draft
+
+**Ask both is not available yet.** The two review routes each need a separate live check authorized by
+the owner. There is no preference to bypass either check. The offline tests open both gates in a temporary
+copy and replace the connections with two local servers.
+
+Once both routes qualify, turn on Review and choose **Ask both** in the composer before sending your question.
+Read the two destinations, models and account slots and the exact text they would receive. Only the text in
+the brief is shared. Attachments and earlier messages stay out. Text that starts with `/` is refused. Enter
+refreshes the preview. **Cancel** keeps the draft. Only **Send to both** confirms the pair.
+
+- The candidates are Mistral Medium 3.5 on api.mistral.ai and Gemini 3.5 Flash-Lite through Google's
+  [compatible chat endpoint](https://ai.google.dev/gemini-api/docs/openai). Each account may be billed separately.
+- Both workers have to be ready before either gets a brief. Delivery can still differ once they connect.
+  A provider can refuse or time out while the other replies. There is no fallback or automatic retry.
+- Compare the attributed text in the request list. **Stop** disconnects one review. **Stop both** disconnects
+  the remaining reviews. An incomplete reply stays incomplete. No third request ranks or combines the answers.
+
 ### The review request list
 
 With **Review** on, the Assistant has a second page, **Review requests**. It lists the reviews that run, the requests

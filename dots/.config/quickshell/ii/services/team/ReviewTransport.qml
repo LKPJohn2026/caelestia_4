@@ -39,11 +39,12 @@ Scope {
                     try { frame = JSON.parse(data); } catch (_) { return; }
                     if (frame?.ready === true && job.startedPair && !job.released) {
                         job.released = true;
-                        const input = job.startedPair();
-                        if (job.receive) {
+                        // A pair waits for both independent pipes before releasing either brief.
+                        job.startedPair(input => {
+                            if (!job.receive) return;
                             if (input) job.write(JSON.stringify(input) + "\n");
                             else job.stdinEnabled = false;
-                        }
+                        });
                     } else if (job.receive && job.released && frame?.confirm === true && !job.granted) {
                         job.granted = true;
                         if (job.receive(frame)) job.write("send\n");

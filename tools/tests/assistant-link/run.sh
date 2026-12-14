@@ -13,4 +13,5 @@ fi
 
 node tools/tests/assistant-link/test.js
 node tools/tests/assistant-link/plan.test.js
+node tools/tests/assistant-link/pair.test.js
 echo "assistant-link tests: OK"

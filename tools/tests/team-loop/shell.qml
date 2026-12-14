@@ -5,6 +5,7 @@ import Quickshell
 import Quickshell.Io
 import qs.modules.common
 import qs.services.team
+import "services/team/plan.js" as Plan
 
 ShellRoot {
     id: root
@@ -65,6 +66,27 @@ ShellRoot {
         check(p.ok && team.start(p.id, request()).ok, "explicit start");
     }
 
+    // A pair preview belongs to the composer, even before the chat has
+    // an answer. Pass its token through a view as a QML var, just as a
+    // retained button would. Nothing here can start either worker.
+    function previewPair() {
+        const plans = Plan.pairPlanner("test");
+        const routes = team.profiles().map(p => ({
+            providerId: p.providerId, model: p.providerId, endpoint: "https://" + p.providerId + ".invalid",
+            account: p.providerId, accountRevision: 1, qualified: true, available: true
+        }));
+        const draft = { chat: chat.chatToken, epoch: "initial", policy: team.policy, revision: 1,
+            question: "Câu hỏi 🔎", evidence: ["A", "B"], routes };
+        const old = plans.preview(draft);
+        root.saved = plans.preview(draft);
+        check(old.ok && root.saved.ok && !plans.confirm(old.id, draft).ok, "old pair button refused");
+        const result = plans.confirm(root.saved.id, draft);
+        check(result.ok && result.assignments.length === 2
+            && result.assignments.every(a => a.text === root.saved.assignments[0].text)
+            && !plans.confirm(root.saved.id, draft).ok, "one confirmation, two identical previews");
+        root.saved = undefined;
+    }
+
     function finish() {
         driver.stop();
         console.log("TEAM DONE fails=" + fails);
@@ -87,6 +109,7 @@ ShellRoot {
             detached = view.createObject(root);
             check(team.profiles().length === 2 && !team.snapshot().starts && !drawer.model.cards.length
                 && !drawer.model.attempts.length && !drawer.model.room.length && deliveries === 0, "empty shell and silent discovery");
+            previewPair();
             team.initialize();
             if (Quickshell.env("TEAM_PHASE") === "reload") {
                 step = 26;

@@ -241,6 +241,14 @@ chat="$T/chat"
 cp -R "$shell" "$chat"
 cp -R "$here/stubs-chat/shell/." "$chat/"
 cp "$here/chat.qml" "$chat/shell.qml"
+# Two qualified fakes in this copy only. Record the controller's exact
+# assignments at the dispatch boundary. team-http-loop checks both wires.
+cp "$here/../review-send/stubs/services/KeyringStorage.qml" "$chat/services/"
+sed -i '/^    id: root$/a\    property var recorded: []
+s/httpQualified: false/httpQualified: true/
+s/geminiQualified: false/geminiQualified: true/
+ /if (!plan.ok) return plan;/a\        recorded = recorded.concat(plan.assignments); return { ok: true };
+' "$chat/services/team/TeamController.qml"
 cp "$II/services/"{AssistantHandoff.qml,Dictation.qml} "$chat/services/"
 cp "$II/modules/common/functions/"{Fuzzy.qml,fuzzysort.js} "$chat/modules/common/functions/"
 cp "$II/modules/caelestia/assistant/AiChat.qml" "$chat/modules/caelestia/assistant/"

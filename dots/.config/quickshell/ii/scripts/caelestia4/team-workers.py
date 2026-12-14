@@ -120,7 +120,7 @@ def validate(s):
     for name in ("runs", "rows"):
         require(type(s[name]) is list and len(s[name]) <= 2)
         for r in s[name]:
-            require(re.fullmatch(ATTEMPT, r["attempt"]) and r["sender"] in ("fake-a", "fake-b", "mistral"))
+            require(re.fullmatch(ATTEMPT, r["attempt"]) and r["sender"] in ("fake-a", "fake-b", "mistral", "gemini"))
             require(r["sender"] not in seen)
             seen.add(r["sender"])
             if name == "rows":
@@ -329,7 +329,8 @@ def http_payload(fd, key, owner, stamp):
     require(set(request) == {"key", "text"})
     shell = shell_pid(now()+1)
     with transaction(fd) as s:
-        require(guard(s, key, owner, stamp, shell, "live")["sender"] == "mistral")
+        sender = guard(s, key, owner, stamp, shell, "live")["sender"]
+        require(sender in ("mistral", "gemini"))
     def authorize():
         emit(confirm=True)
         if sys.stdin.buffer.readline(16) != b"send\n":
@@ -339,7 +340,7 @@ def http_payload(fd, key, owner, stamp):
         return True
 
     result = review(request, lambda text: emit(chunk=text), authorize=authorize,
-                    received=lambda: emit(received=True))
+                    received=lambda: emit(received=True), sender=sender)
     emit(outcome=result)
     # Keep ownership until the controller acknowledges the final frame by
     # retiring this attempt. EOF also releases us on supervisor loss.
@@ -375,20 +376,31 @@ def forward(child, stamp, shell):
     relay(child.stdin, data, until, shell, stamp)
 
 
-def launch(fd, owner, stamp, a, b=None):
+def launch(fd, owner, stamp, a, b=None, mode="launch"):
     require(re.fullmatch(ATTEMPT, a))
     if b is not None:
         require(re.fullmatch(ATTEMPT, b) and int(b[1:]) == int(a[1:])+1)
     shell = shell_pid(now()+1)
     require(shell == os.getppid())
-    pair = [intent(token(), a, "fake-a", shell), intent(token(), b, "fake-b", shell)]
-    if b is None:
-        pair = [intent(token(), a, "mistral", shell)]
+    # Reserve both rows in one transaction. The two independent supervisors
+    # can only claim their own pending row and each gets its own stdin.
     with transaction(fd, empty(owner, stamp)) as s:
-        require(s["instance"] in ("", owner) and not s["blocked"] and not s["runs"]
-                and s["high"] < int(a[1:]) and stamp == epoch())
-        require(stamp != "initial" or s["epoch"] == stamp)
-        s.update(instance=owner, high=int((b or a)[1:]), runs=pair, rows=[], epoch=stamp)
+        if mode == "side":
+            row = next(r for r in s["runs"] if r["attempt"] == a)
+            guard(s, row["key"], owner, stamp, shell, "pending")
+            require(row["sender"] in ("mistral", "gemini"))
+            pair = [row]
+        else:
+            require(s["instance"] in ("", owner) and not s["blocked"] and not s["runs"]
+                    and s["high"] < int(a[1:]) and stamp == epoch())
+            require(stamp != "initial" or s["epoch"] == stamp)
+            senders = ("fake-a", "fake-b") if mode == "launch" else ("mistral", "gemini")
+            pair = [intent(token(), a, senders[0], shell)]
+            if b is not None:
+                pair.append(intent(token(), b, senders[1], shell))
+            s.update(instance=owner, high=int((b or a)[1:]), runs=pair, rows=[], epoch=stamp)
+    if mode == "reserve":
+        return dict(ok=True)
     children = {}
     admitted = False
     try:
@@ -627,12 +639,12 @@ def main(mode, *args):
             key = payload(fd, *args)
             with transaction(fd) as s:
                 sender = next(r["sender"] for r in s["runs"] if r["key"] == key)
-            if sender == "mistral":
+            if sender in ("mistral", "gemini"):
                 http_payload(fd, *args)
                 return None
         simulate(key)
         return None
-    with folder("team", mode in ("launch", "http")) as fd:
+    with folder("team", mode in ("launch", "http", "reserve")) as fd:
         if mode == "panic":
             until = min(now()+6, float(args[0]))
             try:
@@ -654,8 +666,8 @@ def main(mode, *args):
             return sweep(fd, now()+6, mode, args[0])
         if mode == "stop":
             return sweep(fd, now()+14, mode, *args)
-        require((mode == "launch" and len(args) == 4) or (mode == "http" and len(args) == 3))
-        return launch(fd, *args)
+        require((mode in ("launch", "reserve") and len(args) == 4) or (mode in ("http", "side") and len(args) == 3))
+        return launch(fd, *args, mode=mode)
 
 
 if __name__ == "__main__":

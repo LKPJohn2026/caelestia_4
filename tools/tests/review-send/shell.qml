@@ -123,6 +123,18 @@ ShellRoot {
             const s = root.snap, w = root.row;
             root.ticks += 1;
             if (root.step === 0 && s.cleanup === "ready") {
+                // A restart keeps status only, without the old answer needed
+                // to ask again. Two rows must stay attributed and inert.
+                TeamController.recovered = ["mistral", "gemini"].map((sender, i) => ({
+                    sender, attempt: "a" + (i + 1), generation: 1, ended: "interrupted", delivery: "unknown",
+                    reply: "missing", text: "", words: ["interrupted", "reply-missing", "delivery-unknown"]
+                }));
+                TeamController.changes++;
+                root.check(root.one(list, "reviewAskAgain") === null && root.one(list, "reviewReplyError") === null
+                    && root.shown(list, "reviewReplyUnknown").length === 2 && root.one(list, "stopBoth") === null,
+                    "recovered pair has no retry or invented error");
+                TeamController.recovered = [];
+                TeamController.changes++;
                 root.check(AssistantReview.open(chat, root.answer) && root.box !== null, "Review opens on the answer");
                 root.check(root.one(root.box, "reviewSendOpen") !== null && root.one(root.box, "reviewSendSection") === null
                     && root.one(root.box, "reviewSend") === null, "the Send section is closed until it is asked for");

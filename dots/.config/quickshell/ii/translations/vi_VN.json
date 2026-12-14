@@ -1639,5 +1639,14 @@
   "This cannot be sent, and nothing was sent.": "Không thể gửi nội dung này, và không có gì được gửi đi.",
   "This preview is no longer current, so nothing was sent. Open Send again.": "Bản xem trước này không còn hiện hành, nên không có gì được gửi đi. Hãy mở lại phần Gửi.",
   "A review was started with this brief. Whether it arrived, and the reply, are shown in the review requests, not in this chat.": "Một lượt xem lại đã được bắt đầu với bản tóm tắt này. Việc nó đã đến nơi hay chưa, và câu trả lời, hiện trong mục yêu cầu xem lại, không phải trong cuộc trò chuyện này.",
-  "The saved key, the chat or a setting changed while the review ran, so it was ended here.": "Khóa đã lưu, cuộc trò chuyện hoặc một thiết lập đã thay đổi trong khi lượt xem lại đang chạy, nên nó đã được kết thúc ở đây."
+  "The saved key, the chat or a setting changed while the review ran, so it was ended here.": "Khóa đã lưu, cuộc trò chuyện hoặc một thiết lập đã thay đổi trong khi lượt xem lại đang chạy, nên nó đã được kết thúc ở đây.",
+  "Ask both": "Hỏi cả hai",
+  "Send to both": "Gửi cho cả hai",
+  "Stop both": "Dừng cả hai",
+  "Messages starting with / are commands and cannot be sent for review.": "Tin nhắn bắt đầu bằng / là lệnh nên không thể gửi để đánh giá.",
+  "Both reviewers need a saved key.": "Cần có khóa đã lưu cho cả hai bên đánh giá.",
+  "Enter a question that fits in the review brief.": "Nhập câu hỏi đủ ngắn để đưa vào bản yêu cầu đánh giá.",
+  "The review changed. Preview both recipients again or cancel.": "Yêu cầu đã thay đổi. Hãy xem lại cả hai người nhận hoặc hủy.",
+  "Both receive the same text below. No attachments. Cost unknown for each account.": "Cả hai sẽ nhận cùng nội dung bên dưới, không kèm tệp. Chưa rõ chi phí của từng tài khoản.",
+  "Compare the two replies below. Missing or partial replies leave questions open.": "So sánh hai câu trả lời bên dưới. Nếu thiếu câu trả lời hoặc chỉ nhận được một phần, vẫn còn vấn đề chưa được giải đáp."
 }

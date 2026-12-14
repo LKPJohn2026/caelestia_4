@@ -15,6 +15,10 @@ def connection():
     return http.client.HTTPSConnection("api.mistral.ai", timeout=20)
 
 
+def google_connection():
+    return http.client.HTTPSConnection("generativelanguage.googleapis.com", timeout=20)
+
+
 def unique(pairs):
     if len(dict(pairs)) != len(pairs):
         raise ValueError
@@ -43,7 +47,7 @@ def events(response):
     raise ValueError
 
 
-def read_reply(response, emit):
+def read_reply(response, emit, model):
     if response.headers.get_content_type() != "text/event-stream":
         return "invalid-reply"
     remaining = 4096
@@ -53,7 +57,7 @@ def read_reply(response, emit):
         if event == "[DONE]":
             return "complete" if stopped and visible else "incomplete"
         obj = json.loads(event, object_pairs_hook=unique)
-        if not isinstance(obj, dict) or "error" in obj or obj.get("model") != MODEL:
+        if not isinstance(obj, dict) or "error" in obj or obj.get("model") != model:
             return "invalid-reply"
         choices = obj.get("choices")
         if choices == [] and isinstance(obj.get("usage"), dict):
@@ -88,13 +92,21 @@ def read_reply(response, emit):
     return "incomplete"
 
 
-def review(request, emit, connect=connection, authorize=lambda: True, received=lambda: None):
+def review(request, emit, connect=connection, authorize=lambda: True, received=lambda: None,
+           sender="mistral"):
+    if sender == "mistral":
+        model, path = MODEL, "/v1/chat/completions"
+    elif sender == "gemini":
+        model, path = "gemini-3.5-flash-lite", "/v1beta/openai/chat/completions"
+        connect = google_connection
+    else:
+        return "invalid"
     try:
         key, text = request["key"], request["text"]
         if (not re.fullmatch(r"[!-~]{1,4096}", key) or not text.strip() or "\x00" in text
                 or len(text.encode("utf-8")) > 262144):
             return "invalid"
-        body = json.dumps(dict(model=MODEL, messages=[dict(role="user", content=text)],
+        body = json.dumps(dict(model=model, messages=[dict(role="user", content=text)],
                                stream=True, tool_choice="none", max_tokens=768), ensure_ascii=False).encode()
         with contextlib.closing(connect()) as client:
             # A slow resolver or TLS handshake can outlive the user's consent.
@@ -103,7 +115,7 @@ def review(request, emit, connect=connection, authorize=lambda: True, received=l
             client.auto_open = False
             if not authorize():
                 return "revoked"
-            client.request("POST", "/v1/chat/completions", body, {
+            client.request("POST", path, body, {
                 "Content-Type": "application/json", "Accept": "text/event-stream",
                 "Authorization": "Bearer " + key, "Connection": "close"})
             with client.getresponse() as response:
@@ -137,7 +149,7 @@ def review(request, emit, connect=connection, authorize=lambda: True, received=l
                     if len(data) > n:
                         emit(data[:len(data)-n])
 
-                result = read_reply(response, safe_emit)
+                result = read_reply(response, safe_emit, model)
                 if result == "complete" and pending:
                     emit(pending)
                 return result
