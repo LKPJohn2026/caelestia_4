@@ -59,6 +59,7 @@ const S = loadJs("services/ai/safety.js", ["visibleText", "lineCount", "charCoun
                                            "sandboxArgv", "safeAppId", "tierReasons", "outputBuffer", "outputAdd", "outputText",
                                            "parseRules", "noteLine", "parseSandboxProbe", "sandboxPrivate", "sandboxProbeScript",
                                            "cappedArgv", "outputCutMark", "outputByteCap", "utf8Length"]);
+const LINK = loadJs("services/ai/link.js", ["entry", "answerLink", "linkValid"]); // loadChat reads saved link fields through it
 const T = loadJs("services/ai/turn.js", ["newTurn", "matchesApproval", "noteUsage", "taint", "mayContinue", "stop", "summary", "chatTainted", "messageTaint"]);
 const TOOLS = loadJs("services/ai/tools.js", ["definitions", "forFormat", "modes", "byName", "approvalFor"]);
 const U = loadJs("modules/common/functions/untrusted.js", ["isWebUrl", "markdownSafe", "hostName", "urlHost"]);
@@ -1225,7 +1226,7 @@ const U = loadJs("modules/common/functions/untrusted.js", ["isWebUrl", "markdown
         // the command process was made to show
         const e = { set: [], outputs: [], requests: 0, ran: null, ids: [], notes: [], saved: [], cmdOut: [], probes: 0, userMessages: [],
                     cleared: [], printed: 0 };
-        e.root = { readEpoch: () => "initial", panicChanged: () => false, messageIDs: [], messageByID: {}, currentTool: "functions", currentModelId: "m", interfaceRole: "interface",
+        e.root = { readEpoch: () => "initial", idForMessage: () => "t" + (e.turns = (e.turns || 0) + 1), panicChanged: () => false, messageIDs: [], messageByID: {}, currentTool: "functions", currentModelId: "m", interfaceRole: "interface",
                    turn: T.newTurn(null), turnTainted: false, busy: false, toolOverride: "", postResponseHook: null,
                    commandRules: null, commandRulesError: "", commandRulesWarned: false, commandRulesPath: "/rules.json",
                    isBusy: () => e.root.busy, bwrapAvailable: false, homePath: "/home/u", sandboxScratch: "/home/u/.local/state/quickshell/user/ai/sandbox",
@@ -2031,8 +2032,8 @@ const U = loadJs("modules/common/functions/untrusted.js", ["isWebUrl", "markdown
         const r = { messageIDs: [], messageByID: {}, clearMessages: () => {}, startTurn: loaded => { started = loaded; },
                     aiMessageComponent: { createObject: (_, o) => o },
                     chatFile: name => { opened.push(name); return { text: () => file, setText: t => { written = t; }, destroy: () => opened.push("destroyed") }; } };
-        const loadChat = new Function("root", "Safety", "getSavedChats", "console",
-            extractFunction(src, "loadChat") + "\nreturn loadChat;")(r, S, {}, { log: () => {} });
+        const loadChat = new Function("root", "Safety", "getSavedChats", "console", "Link",
+            extractFunction(src, "loadChat") + "\nreturn loadChat;")(r, S, {}, { log: () => {} }, LINK);
         loadChat("mychat ");
         const shown = JSON.stringify(Object.values(r.messageByID));
         assert.ok(!shown.includes("FAKEKEY789") && shown.includes("hello") && r.messageIDs.length === 2, shown);
@@ -2051,7 +2052,7 @@ const U = loadJs("modules/common/functions/untrusted.js", ["isWebUrl", "markdown
         let made = null;
         const r = { messageIDs: [], messageByID: {}, clearMessages: () => {}, startTurn: () => {}, aiMessageComponent: { createObject: (_, o) => (made = o) },
                     chatFile: () => ({ text: () => JSON.stringify(saved), setText: () => {}, destroy: () => {} }) };
-        new Function("root", "Safety", "getSavedChats", "console", extractFunction(src, "loadChat") + "\nreturn loadChat;")(r, S, {}, { log: () => {} })("c");
+        new Function("root", "Safety", "getSavedChats", "console", "Link", extractFunction(src, "loadChat") + "\nreturn loadChat;")(r, S, {}, { log: () => {} }, LINK)("c");
         assert.deepStrictEqual(made.searchQueries, ["weather hanoi"]);
         assert.strictEqual(T.messageTaint(made), "search");
     }

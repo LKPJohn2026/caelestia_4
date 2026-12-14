@@ -65,6 +65,7 @@ class H(BaseHTTPRequestHandler):
         key = users[-1] if users else ""
         after_tool = bool(msgs) and msgs[-1].get("role") == "tool"
         slow = False
+        cut = False
         if key == "S5 loop":
             out = call("get_shell_config", "{}")
         elif after_tool:
@@ -79,7 +80,7 @@ class H(BaseHTTPRequestHandler):
             out = call("run_shell_command", json.dumps({"command": "echo before; echo to-stderr >&2; sleep 32.9; echo late"}))
         elif key == "S3 long":
             out = call("run_shell_command", json.dumps({"command": "seq 1 5000"}))
-        elif key in ("S4 slow", "S4 panic"):
+        elif key in ("S4 slow", "S4 panic", "L5 slow"):
             out, slow = [chunk({"role": "assistant", "content": "start"})], True
         elif key == "S6 rm":
             out = call("run_shell_command", json.dumps({"command": "rm -rf /tmp/x-never"}))
@@ -112,6 +113,21 @@ class H(BaseHTTPRequestHandler):
                 c["search_results"] = [{"title": "A", "url": "https://example.com/a", "date": None}]
         elif key == "S16 clear":
             out = call("run_shell_command", json.dumps({"command": "sleep 32.7; echo late"}))
+        elif key == "L3 error":
+            # the provider answers with an error: text arrives, and it is not an answer
+            out = [{"error": {"message": "quota used up"}}]
+        elif key in ("L6 length", "L6 content_filter"):
+            # the provider cut the reply itself and says so; the usual usage and [DONE] still follow
+            out = [chunk({"role": "assistant", "content": "cut by the provider"}), chunk({}, key[3:])]
+        elif key == "L9 think":
+            # reasoning, then a clean stop with no answer text at all
+            out = [chunk({"role": "assistant", "reasoning": "The user"}), chunk({"reasoning": " is asking"}), chunk({"content": ""}, "stop")]
+        elif key == "L7 broken":
+            # a frame that is not JSON, then a clean stop with no text: the only "text" is the broken frame
+            out = ["{", chunk({}, "stop")]
+        elif key == "L4 cut":
+            # the stream ends with no finish and no [DONE]: the reply may be cut
+            out, cut = [chunk({"role": "assistant", "content": "half a rep"})], True
         else:
             out = text("plain reply")
         self.send_response(200)
@@ -119,14 +135,15 @@ class H(BaseHTTPRequestHandler):
         self.end_headers()
         try:
             for c in out:
-                self.wfile.write(b"data: " + json.dumps(c).encode() + b"\n\n")
+                self.wfile.write(b"data: " + (c if isinstance(c, str) else json.dumps(c)).encode() + b"\n\n")
                 self.wfile.flush()
             if slow:
                 for _ in range(200):
                     time.sleep(0.1)
                     self.wfile.write(b": keep-alive\n\n")
                     self.wfile.flush()
-            self.wfile.write(b"data: " + json.dumps(USAGE).encode() + b"\n\ndata: [DONE]\n\n")
+            if not cut:
+                self.wfile.write(b"data: " + json.dumps(USAGE).encode() + b"\n\ndata: [DONE]\n\n")
             self.wfile.flush()
         except (BrokenPipeError, ConnectionResetError):
             with open(LOG + ".events", "a") as f:

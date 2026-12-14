@@ -11,6 +11,7 @@ import qs.services.ai
 import "ai/safety.js" as Safety // caelestia4: config keys the model may ask for, history text around a request
 import "ai/tools.js" as Tools // caelestia4: the tools, defined once for every API format
 import "ai/turn.js" as Turn // caelestia4: one user turn: its steps, its cost, whether it read content from outside
+import "ai/link.js" as Link // caelestia4: which message is the final answer to which question
 import "ai/ollama.js" as Ollama // caelestia4: the local models: which can call tools, their context
 
 /**
@@ -147,6 +148,31 @@ Singleton {
         onFileChanged: if (root.approval && root.panicChanged()) root.stopTurn()
     }
 
+    // caelestia4: the id of the user turn under way. The question, each reply and each tool result of the turn keep
+    // it, so the final answer can be linked to its question whatever lies between them (services/ai/link.js)
+    property string turnId: ""
+
+    // The chat as link.js reads it: one plain entry per message, in order
+    function linkEntries(): var {
+        return root.messageIDs.map(id => Link.entry(String(id), root.messageByID[id]));
+    }
+
+    // This chat's token for links: made anew when the chat is cleared or another is loaded, so a link never carries
+    // over, even with the same ids and text. It is a random string and says nothing about the chat
+    property string chatToken: root.idForMessage(null)
+
+    // The link from a finished answer to its question: { ok, why, link }
+    function answerLink(message: AiMessageData): var {
+        const id = root.messageIDs.find(i => root.messageByID[i] === message);
+        return Link.answerLink(root.linkEntries(), id === undefined ? "" : String(id), "builtin", root.chatToken);
+    }
+
+    // Whether a link made earlier still holds: false once either message was edited or deleted, the answer was made
+    // again, or the chat was cleared or replaced
+    function linkValid(link): bool {
+        return Link.linkValid(link, root.linkEntries(), "builtin", root.chatToken);
+    }
+
     // Only one call can wait at a time. Keep its authority here, outside the saved transcript.
     property var approval: null
     readonly property bool stoppable: busy || approval !== null
@@ -197,6 +223,7 @@ Singleton {
         root.expireApproval();
         root.launchEpoch = root.readEpoch();
         root.turn = Turn.newTurn(root.turnLimits());
+        root.turnId = root.idForMessage(null); // every message this turn makes carries it (Link)
         for (const id of root.messageIDs) {
             const why = Turn.messageTaint(root.messageByID[id]);
             if (why !== "") Turn.taint(root.turn, loaded ? "loaded-chat" : why);
@@ -247,6 +274,7 @@ Singleton {
             requester.stopped = true;
             requester.running = false;
             requester.message.thinking = false;
+            requester.message.outcome = "stopped"; // what came so far is kept, and is never a final answer
             requester.markDone();
         }
         root.addMessage(Translation.tr("Stopped."), root.interfaceRole);
@@ -752,10 +780,12 @@ Singleton {
             "thinking": false,
             "done": true,
             "ephemeral": ephemeral,
+            "part": role === root.interfaceRole ? "note" : "", // the user's question is marked in sendUserMessage
         });
         const id = idForMessage(aiMessage);
         root.messageIDs = [...root.messageIDs, id];
         root.messageByID[id] = aiMessage;
+        return aiMessage; // caelestia4
     }
 
     function removeMessage(index) {
@@ -883,6 +913,7 @@ Singleton {
         const old = root.messageIDs.map(id => root.messageByID[id]); // caelestia4: destroyed below (releaseMessage)
         root.messageIDs = [];
         root.messageByID = ({});
+        root.chatToken = root.idForMessage(null); // caelestia4: another chat from here on: no link carries over
         for (const message of old) root.releaseMessage(message);
         root.tokenCount.input = -1;
         root.tokenCount.output = -1;
@@ -907,6 +938,9 @@ Singleton {
         property var usage: null
         property var streamCall: null
         property bool stopped: false
+        // caelestia4: for the reply's outcome (onExited): the provider said the reply is over; the reply is an error
+        property bool sawEnd: false
+        property bool failed: false
 
         function markDone() {
             requester.message.done = true;
@@ -960,7 +994,11 @@ Singleton {
                 "rawContent": "",
                 "thinking": true,
                 "done": false,
+                "part": "answer", // caelestia4: with its turn; its outcome is set when the request ends (onExited)
+                "turnId": root.turnId,
             });
+            requester.sawEnd = false;
+            requester.failed = false;
             const id = idForMessage(requester.message);
             root.messageIDs = [...root.messageIDs, id];
             root.messageByID[id] = requester.message;
@@ -1040,12 +1078,15 @@ Singleton {
                     root.tokenCount.total = result.tokenUsage.total;
                     requester.usage = result.tokenUsage;
                 }
+                if (result.failed) requester.failed = true; // caelestia4
                 if (result.finished) {
+                    requester.sawEnd = true; // caelestia4
                     requester.markDone();
                 }
 
             } catch (e) {
                 console.log("[AI] Could not parse response: ", e);
+                requester.failed = true; // caelestia4: what could not be read is shown, and is not an answer
                 requester.message.rawContent += data;
                 requester.message.content += data;
             }
@@ -1063,11 +1104,14 @@ Singleton {
             if (exitStatus !== 0 || root.panicChanged()) {
                 Turn.stop(root.turn, "user");
                 message.thinking = false;
+                message.outcome = "stopped";
                 if (!message.done) requester.markDone();
                 root.addMessage(Translation.tr("Stopped."), root.interfaceRole);
                 return;
             }
             const result = requester.currentStrategy.onRequestFinished(message);
+            if (result.finished) requester.sawEnd = true;
+            if (result.failed) requester.failed = true;
             if (result.tokenUsage) {
                 root.tokenCount.input = result.tokenUsage.input;
                 root.tokenCount.output = result.tokenUsage.output;
@@ -1085,6 +1129,16 @@ Singleton {
             Turn.noteUsage(root.turn, requester.usage, message.rawContent.length);
             const outside = Turn.messageTaint(message);
             if (outside !== "") root.taintTurn(outside);
+
+            // caelestia4: how this reply ended, for Link. "complete" only when the provider said the reply is over and
+            // gave a clean reason for it (not a length limit or a filter, whatever follows), curl ended well, there
+            // is text and no tool was asked for: a reply that goes on to a tool is a step, and one whose end never
+            // came may have been cut. done alone says none of this (a stopped reply is done too)
+            message.outcome = requester.failed || exitCode !== 0 ? "error"
+                : (result.deferredFunctionCall ?? requester.streamCall) ? "partial"
+                : requester.sawEnd && Link.cleanEnd(message.endReasons) && message.sawAnswer ? "complete"
+                : "partial";
+            root.saveChat("lastSession"); // markDone saved it before the outcome was known
 
             // caelestia4: function calls are taken only once curl has exited, so the follow-up request starts on a
             // stopped Process (and doesn't mark the next message done early). The Interactions and OpenAI strategies
@@ -1115,7 +1169,11 @@ Singleton {
             return false;
         }
         root.startTurn();
-        root.addMessage(message, "user");
+        const question = root.addMessage(message, "user");
+        if (question) { // caelestia4: the one question of this turn (Link)
+            question.part = "question";
+            question.turnId = root.turnId;
+        }
         if (taintReason !== "" && taintReason !== undefined && taintReason !== null) { // caelestia4
             const sent = root.messageByID[root.messageIDs[root.messageIDs.length - 1]];
             sent.handoffTaint = String(taintReason);
@@ -1135,11 +1193,18 @@ Singleton {
         const message = root.messageByID[id];
         if (message.role !== "assistant") return;
         if (root.isBusy()) return; // caelestia4
+        const oldTurn = message.turnId; // caelestia4: the turn whose answer is made again (below)
         // Remove all messages after this one
         for (let i = root.messageIDs.length - 1; i >= messageIndex; i--) {
             root.removeMessage(i);
         }
         root.startTurn(); // caelestia4
+        // caelestia4: the question asked again belongs to the new turn; the answer removed above took its link with
+        // it. Only that answer's own question moves, and only when it is still there, once: with it deleted, the
+        // new reply has no question (never another turn's), and other turns' links are left alone
+        const asked = oldTurn === "" ? [] : root.messageIDs.map(id => root.messageByID[id])
+            .filter(m => m?.part === "question" && m.turnId === oldTurn);
+        if (asked.length === 1) asked[0].turnId = root.turnId;
         requester.makeRequest();
     }
 
@@ -1152,6 +1217,8 @@ Singleton {
             "functionName": name,
             "functionResponse": output,
             "shellNote": shellNote,
+            "part": "tool", // caelestia4: it has the user role, and is never the question (Link)
+            "turnId": root.turnId,
             "thinking": false,
             "done": true,
             // "visibleToUser": false,
@@ -1483,6 +1550,11 @@ Singleton {
                 "providerSteps": message.providerSteps, // caelestia4: Gemini Interactions steps (thought signatures)
                 "shellNote": message.shellNote, // caelestia4
                 "handoffTaint": message.handoffTaint, // caelestia4: sent with a hand-off's text (Turn.messageTaint)
+                // caelestia4: kept for Link. A reply saved while it ran has no outcome and is never linked
+                "part": message.part,
+                "turnId": message.turnId,
+                "outcome": message.outcome,
+                "revision": message.revision,
             })
         })
     }
@@ -1560,6 +1632,12 @@ Singleton {
                     // caelestia4: as saved; anything but a hand-off's reason taints as "web" (Turn.messageTaint)
                     "handoffTaint": message.handoffTaint === undefined || message.handoffTaint === null ? ""
                         : String(message.handoffTaint),
+                    // caelestia4: as saved, read through Link.entry so only known values come back; a chat from
+                    // before these fields has none, and nothing in it is linked
+                    "part": Link.entry("", message).part,
+                    "turnId": Link.entry("", message).turnId,
+                    "outcome": Link.entry("", message).outcome,
+                    "revision": Math.max(0, Link.entry("", message).revision),
                 });
             }
             root.startTurn(true); // caelestia4: a loaded chat that holds content from outside starts tainted

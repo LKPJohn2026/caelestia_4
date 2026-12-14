@@ -56,8 +56,13 @@ ApiStrategy {
                 const errorMsg = `**Error**: ${dataJson.error.message || JSON.stringify(dataJson.error)}`;
                 message.rawContent += errorMsg;
                 message.content += errorMsg;
-                return { finished: true };
+                return { finished: true, failed: true }; // caelestia4: an error, not an answer
             }
+
+            // caelestia4: how the provider says this reply ended, kept for its outcome (Link.cleanEnd)
+            // (both, when a line carries both: one clean word must not hide a cut in the other)
+            for (const ended of [dataJson.choices?.[0]?.finish_reason, dataJson.done_reason])
+                if (typeof ended === "string" && ended !== "") message.endReasons = (message.endReasons ?? []).concat([ended]);
 
             // caelestia4: the sources the reply cites (a model that searches by itself): shown under the reply, and
             // they make the chat count as holding content from outside
@@ -94,6 +99,7 @@ ApiStrategy {
                     message.rawContent += endBlock;
                 }
                 newContent = responseContent;
+                if (typeof responseContent === "string" && responseContent.trim() !== "") message.sawAnswer = true; // caelestia4
             } else if (responseReasoning && responseReasoning.length > 0) {
                 if (!isReasoning) {
                     isReasoning = true;
@@ -126,6 +132,7 @@ ApiStrategy {
             console.log("[AI] OpenAI: Could not parse line: ", e);
             message.rawContent += line;
             message.content += line;
+            return { failed: true }; // caelestia4: what could not be read is shown, and the reply is not an answer
         }
         
         return {};

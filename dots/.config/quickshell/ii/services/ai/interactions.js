@@ -103,6 +103,13 @@ function append(msg, text) {
     msg.content += text;
 }
 
+// caelestia4: answer text that is not blank was added (AiMessageData.sawAnswer): thought summaries, a tool call's
+// line and error text do not count
+function answered(msg, text) {
+    if (typeof text === "string" && text.trim() !== "")
+        msg.sawAnswer = true;
+}
+
 function closeThink(st, msg) {
     if (!st.thinkOpen)
         return;
@@ -154,6 +161,7 @@ function handleDelta(st, ev, msg) {
         closeThink(st, msg);
         lastText(step).text += d.text ?? "";
         append(msg, d.text);
+        answered(msg, d.text);
         break;
     }
     case "text_annotation_delta": {
@@ -229,6 +237,7 @@ function handleEvent(st, ev, msg) {
             for (const c of ev.step.content ?? [])
                 if (c.type === "text") {
                     append(msg, c.text);
+                    answered(msg, c.text);
                     addSources(msg, c.annotations);
                 }
         return {};
@@ -240,6 +249,9 @@ function handleEvent(st, ev, msg) {
         return {};
     case "interaction.completed": {
         closeThink(st, msg);
+        // How it ended, for the reply's outcome (link.js cleanEnd): "completed" is whole, "incomplete" and the rest not
+        if (typeof ev.interaction?.status === "string" && ev.interaction.status !== "")
+            msg.endReasons = (msg.endReasons || []).concat([ev.interaction.status]);
         const u = ev.interaction?.usage;
         if (u) {
             st.usage = { "input": u.total_input_tokens ?? -1, "output": (u.total_output_tokens ?? 0) + (u.total_thought_tokens ?? 0), "total": u.total_tokens ?? -1 };
@@ -290,6 +302,7 @@ function finish(st, msg) {
     }
     msg.providerSteps = st.error ? [] : st.steps.filter(s => s && s.type);
     const result = { "finished": true };
+    if (st.error) result.failed = true; // the reply is an error's text, not an answer (Ai.qml: outcome "error")
     if (st.usage)
         result.tokenUsage = st.usage;
     if (!st.error && st.calls.length > 0)

@@ -102,6 +102,7 @@ ApiStrategy {
     function parseBuffer(message) {
         // console.log("[Ai] Gemini buffer: ", buffer);
         let finished = false;
+        let failed = false;
         try {
             if (buffer.length === 0) return {};
             const dataJson = JSON.parse(buffer);
@@ -118,7 +119,7 @@ ApiStrategy {
                 const errorMsg = `**Error ${dataJson.error.code}**: ${dataJson.error.message}`;
                 message.rawContent += errorMsg;
                 message.content += errorMsg;
-                return { finished: true };
+                return { finished: true, failed: true }; // caelestia4: an error, not an answer
             }
 
             // No candidates?
@@ -126,6 +127,8 @@ ApiStrategy {
             
             // Finished?
             if (dataJson.candidates[0]?.finishReason) {
+                // caelestia4: kept for the reply's outcome (Link.cleanEnd): MAX_TOKENS, SAFETY and the like are not whole
+                message.endReasons = (message.endReasons ?? []).concat([String(dataJson.candidates[0].finishReason)]);
                 finished = true;
             }
             
@@ -141,9 +144,13 @@ ApiStrategy {
             }
 
             // Normal text response
+            // caelestia4: only text is text: a candidate with no content (a bare STOP) used to add the word "undefined"
             const responseContent = dataJson.candidates[0]?.content?.parts[0]?.text
-            message.rawContent += responseContent;
-            message.content += responseContent;
+            if (typeof responseContent === "string") {
+                message.rawContent += responseContent;
+                message.content += responseContent;
+                if (responseContent.trim() !== "" && dataJson.candidates[0].content.parts[0].thought !== true) message.sawAnswer = true;
+            }
             
             // Handle annotations and metadata
             const annotationSources = dataJson.candidates[0]?.groundingMetadata?.groundingChunks?.map(chunk => {
@@ -184,10 +191,11 @@ ApiStrategy {
             console.log("[AI] Gemini: Could not parse buffer: ", e);
             message.rawContent += buffer;
             message.content += buffer;
+            failed = true; // caelestia4: what could not be read is shown, and the reply is not an answer
         } finally {
             buffer = "";
         }
-        return { finished: finished };
+        return failed ? { finished: finished, failed: true } : { finished: finished };
     }
 
     function onRequestFinished(message) {

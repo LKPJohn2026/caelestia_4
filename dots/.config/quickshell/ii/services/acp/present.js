@@ -288,6 +288,14 @@ function roleFor(kind) {
     return "assistant";
 }
 
+// What a session message is, for services/ai/link.js: the agent's text is an answer, the rest keeps its own name.
+// A kind this client does not know is nothing ("")
+function partFor(kind) {
+    if (kind === "user") return "question";
+    if (kind === "agent") return "answer";
+    return ["thought", "plan", "tool", "note"].indexOf(kind) >= 0 ? kind : "";
+}
+
 function fence(text, lang, breakFences) {
     return "```" + (lang ?? "") + "\n" + breakFences(String(text ?? "")) + "\n```";
 }

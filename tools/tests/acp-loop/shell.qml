@@ -93,6 +93,13 @@ ShellRoot {
         { name: "pong", wait: () => !AcpClient.busy, run: () => {
             const answers = all().filter(m => m.role === "assistant");
             check(answers.length === 1 && last().done && last().content === "pong", "pong: one assistant message: " + last().content);
+            // The finished reply is linked to the question it answered
+            const asked = all().filter(m => m.part === "question"), linked = AcpClient.answerLink(last());
+            check(asked.length === 1 && asked[0].content === "pong" && last().part === "answer" && last().outcome === "complete"
+                && last().turnId !== "" && last().turnId === asked[0].turnId, "link: question and reply share a turn: " + last().part + "/" + last().outcome);
+            check(linked.ok && linked.link.source === "acp" && AcpClient.linkValid(linked.link), "link: the reply answers the question: " + linked.why);
+            check(all().filter(m => m.part === "note").every(m => AcpClient.answerLink(m).why === "not-answer"), "link: our own lines are never an answer");
+            root.mark.link = linked.link;
             check(AcpClient.sessionTitle === "Pong reply request" && AcpClient.usageText === "4%", "title and context: " + AcpClient.sessionTitle + " " + AcpClient.usageText);
             countLog(["second-while-busy", '"method":"session/prompt"']);
             Config.options.ai.acp.agent = "Stub";
@@ -143,10 +150,61 @@ ShellRoot {
         { name: "slow done", wait: () => !AcpClient.busy, run: () => {
             check(Date.now() - root.t0 < 3000, "Stop ends the turn quickly: " + (Date.now() - root.t0) + " ms");
             check(last().content === "Stopped.", "the stopped line: " + last().content);
+            const cut = all().filter(m => m.part === "answer" && m.turnId === AcpClient.turnId);
+            check(cut.length > 0 && cut.every(m => m.done && m.outcome === "stopped" && AcpClient.answerLink(m).why === "not-complete"),
+                "link: what a stopped turn had written is never an answer (" + cut.length + " replies)");
             countLog(['"method":"session/cancel"']);
         } },
         { name: "cancel log", wait: () => shellCmd.ended, run: () => {
             check(counts()[0] === 1, "session/cancel sent: " + counts()[0]);
+            AcpClient.sendUserMessage("slow-lies");
+            root.mark.t = Date.now();
+        } },
+        // The agent answers the cancelled prompt "end_turn": what the user stopped is still not an answer
+        { name: "slow lies", wait: () => Date.now() - root.mark.t > 600, run: () => { AcpClient.stopTurn(); } },
+        { name: "slow lies done", wait: () => !AcpClient.busy, run: () => {
+            const cut = all().filter(m => m.part === "answer" && m.turnId === AcpClient.turnId);
+            check(cut.length > 0 && cut.every(m => m.done && m.outcome === "stopped" && !AcpClient.answerLink(m).ok),
+                "link: a stopped turn the agent calls end_turn stays stopped: " + cut.map(m => m.outcome).join());
+            AcpClient.sendUserMessage("open-tool");
+        } },
+        // A turn that "ended" with a tool call still open, a reply over the size cap, a chunk after the end, and a
+        // reply deleted while the turn ran: none of them leaves a complete answer behind
+        { name: "open tool", wait: () => !AcpClient.busy, run: () => {
+            const mine = all().filter(m => m.turnId === AcpClient.turnId);
+            const reply = mine.filter(m => m.part === "answer");
+            check(mine.some(m => m.part === "tool") && reply.length === 1 && reply[0].outcome === "partial" && !AcpClient.answerLink(reply[0]).ok,
+                "link: an answer with a tool call that never ended is not complete: " + reply.map(m => m.outcome).join());
+            AcpClient.sendUserMessage("long-reply");
+        } },
+        { name: "long reply", wait: () => !AcpClient.busy, run: () => {
+            const reply = all().filter(m => m.turnId === AcpClient.turnId && m.part === "answer");
+            check(reply.length === 1 && reply[0].outcome === "partial" && !AcpClient.answerLink(reply[0]).ok,
+                "link: a reply cut at the client's size cap is not complete: " + reply.map(m => m.outcome).join());
+            AcpClient.sendUserMessage("late-chunk");
+        } },
+        { name: "late chunk sent", wait: () => !AcpClient.busy, run: () => {
+            const reply = all().filter(m => m.turnId === AcpClient.turnId && m.part === "answer")[0];
+            root.mark.late = AcpClient.answerLink(reply);
+            root.mark.lateReply = reply;
+            check(root.mark.late.ok && reply.content === "abc", "link: the reply is complete when its turn ends: " + reply.content);
+        } },
+        { name: "late chunk", wait: () => root.mark.lateReply.content !== "abc", timeout: 4000, run: () => {
+            const reply = root.mark.lateReply;
+            check(reply.content.includes("extra") && reply.outcome === "partial" && reply.revision === 1
+                && !AcpClient.linkValid(root.mark.late.link) && !AcpClient.answerLink(reply).ok,
+                "link: text that arrives after the end kills the link: " + reply.outcome + " rev " + reply.revision);
+            AcpClient.sendUserMessage("two-replies");
+        } },
+        { name: "two replies", wait: () => all().filter(m => m.turnId === AcpClient.turnId && m.part === "answer").length === 2, run: () => {
+            const ids = AcpClient.messageIDs;
+            const second = all().filter(m => m.turnId === AcpClient.turnId && m.part === "answer")[1];
+            AcpClient.removeMessage(ids.findIndex(id => AcpClient.messageByID[id] === second));
+        } },
+        { name: "two replies done", wait: () => !AcpClient.busy, run: () => {
+            const reply = all().filter(m => m.turnId === AcpClient.turnId && m.part === "answer");
+            check(reply.length === 1 && reply[0].content === "first reply" && reply[0].outcome === "partial" && !AcpClient.answerLink(reply[0]).ok,
+                "link: with the last reply deleted mid-turn, the earlier one is not promoted: " + reply.map(m => m.outcome).join());
             AcpClient.sendUserMessage("unknown");
         } },
         { name: "unknown", wait: () => !AcpClient.busy, run: () => countLog(['"code":-32601']) },
@@ -161,6 +219,9 @@ ShellRoot {
         } },
         { name: "huge", wait: () => !AcpClient.busy, run: () => {
             check(texts().includes("too large"), "a 20 MiB line: the message-too-large line");
+            const reply = all().filter(m => m.turnId === AcpClient.turnId && m.part === "answer");
+            check(reply.length === 1 && reply[0].content === "pong" && reply[0].outcome === "partial" && !AcpClient.answerLink(reply[0]).ok,
+                "link: a turn that lost a message to the size cap has no complete answer: " + reply.map(m => m.outcome).join());
             AcpClient.sendUserMessage("pong");
         } },
         { name: "huge pong", wait: () => !AcpClient.busy, run: () => {
@@ -246,6 +307,11 @@ ShellRoot {
             check(taintLines(AcpClient.taintWords["loaded-chat"]) === 1, "and the loaded chat says so in a line: " + texts().slice(-300));
             check(taintLines("") === 1, "one taint line for the load, not one per replayed tool call: " + taintLines(""));
             check(all().some(m => m.role === "user" && m.content === "pong"), "the replay rebuilds the messages: " + all().length);
+            // A replay shows the same text under the same session id; its endings were never seen, so nothing links
+            const replayed = all().filter(m => m.part === "answer");
+            check(replayed.length > 0 && replayed.every(m => m.turnId === "" && m.outcome === "" && !AcpClient.answerLink(m).ok),
+                "link: no replayed reply is linked: " + replayed.map(m => AcpClient.answerLink(m).why).join());
+            check(!AcpClient.linkValid(root.mark.link), "link: the link from before the reload is dead");
             countLog(['"method":"session/load"', '"sessionId":"' + root.mark.sid + '"']);
         } },
         { name: "load log", wait: () => shellCmd.ended, run: () => {
@@ -305,6 +371,8 @@ ShellRoot {
         } },
         { name: "pong new", wait: () => !AcpClient.busy, run: () => {
             check(last().role === "assistant" && all().length === 2, "pong in the new session: " + all().length);
+            const fresh = AcpClient.answerLink(last());
+            check(fresh.ok && AcpClient.linkValid(fresh.link) && !AcpClient.linkValid(root.mark.link), "link: a new session links anew, the old link stays dead");
             // STUB_LOAD=0: the agent can only resume
             AcpClient.stopAgent();
             root.setStub("STUB_LOAD=0");

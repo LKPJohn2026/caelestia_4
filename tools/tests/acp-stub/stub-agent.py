@@ -20,6 +20,11 @@ What it does is chosen by the prompt's text (first word, then the rest):
                     mcpServers (shell-mcp.py) with _meta["claudecode/toolUseId"]; reports its answer as text
   shell-set-auto ID VAL   the same with no permission request (the agent's auto path); also in mode auto
   slow              400 chunks 20 ms apart; after session/cancel one more chunk, then stopReason cancelled
+  slow-lies         the same, but the prompt is answered end_turn although it was cancelled
+  open-tool         a reply, then a tool call left in_progress, then end_turn
+  long-reply        one chunk of 200001 characters (over the client's cap for a message), then end_turn
+  late-chunk        the reply "abc", end_turn, and 300 ms after the result one more chunk "extra" with no messageId
+  two-replies       two replies with their own messageIds, 1.5 s of nothing, then end_turn
   hang-cancel       chunks, and session/cancel is ignored (the client restarts it)
   unknown           update kinds plan_update, notice, xyz; an update for another session; _auth/status_update and
                     auth/status_update with a fake email; requests fs/read_text_file, terminal/create, _x/y
@@ -749,6 +754,27 @@ def run_prompt(s, rid, text):
             stop = turn_shell_set(s, rid, rest, auto=True)
         elif word == "slow":
             stop = turn_slow(s, rid)
+        elif word == "open-tool":
+            text_chunk(s["id"], "an answer before a tool that never ends", "msg_stub_" + uuid.uuid4().hex[:12])
+            update(s["id"], {"sessionUpdate": "tool_call", "toolCallId": tool_id(s), "name": "Read", "rawInput": {},
+                             "status": "in_progress", "title": "Reading", "kind": "read", "content": []})
+            stop = "end_turn"
+        elif word == "long-reply":
+            text_chunk(s["id"], "x" * 200001, "msg_stub_" + uuid.uuid4().hex[:12])
+            stop = "end_turn"
+        elif word == "late-chunk":
+            text_chunk(s["id"], "abc", "msg_stub_" + uuid.uuid4().hex[:12])
+            stop = "end_turn"
+            s["late"] = True
+        elif word == "two-replies":
+            text_chunk(s["id"], "first reply", "msg_stub_" + uuid.uuid4().hex[:12])
+            text_chunk(s["id"], "second reply", "msg_stub_" + uuid.uuid4().hex[:12])
+            time.sleep(1.5)
+            stop = "end_turn"
+        elif word == "slow-lies":
+            turn_slow(s, rid)
+            stop = "end_turn"
+            s["lie"] = True
         elif word == "hang-cancel":
             turn_slow(s, rid, hang=True)
             return
@@ -794,13 +820,16 @@ def run_prompt(s, rid, text):
         else:
             text_chunk(s["id"], "stub: " + text[:200], "msg_stub_" + uuid.uuid4().hex[:12])
             stop = "end_turn"
-        if s["cancel"].is_set() and stop == "end_turn":
+        if s["cancel"].is_set() and stop == "end_turn" and not s.pop("lie", False):
             stop = "cancelled"
         # Stored before the answer, so a client that ends the stub right after it can load the session
         s["busy"] = False
         save(s)
         usage = s.pop("result_usage", None) or {"inputTokens": 2, "outputTokens": 4, "totalTokens": 6}
         result(rid, {"stopReason": stop, "usage": usage})
+        if s.pop("late", False):
+            time.sleep(0.3)
+            update(s["id"], {"sessionUpdate": "agent_message_chunk", "content": {"type": "text", "text": "extra"}})
     finally:
         s["busy"] = False
         save(s)
