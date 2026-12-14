@@ -21,6 +21,11 @@ trap 'rm -rf -- "$T"' EXIT
 shell="$T/shell" home="$T/home"
 mkdir -p "$shell" "$T/run" "$home"/{.config,.local/state,.cache,.local/share}
 chmod 700 "$T/run"
+mkdir -p "$T/bin" "$shell/scripts/caelestia4" || exit 2
+for name in systemctl systemd-run notify-send ydotool voxtype; do
+  ln -s /usr/bin/false "$T/bin/$name" || exit 2
+done
+cp tools/tests/team-loop/helper.py "$shell/scripts/caelestia4/team-workers.py" || exit 2
 # Stub looks and controls shared with the approval and review boxes (ai-loop), then this test's own stubs
 cp -R tools/tests/ai-loop/stubs-box/. "$shell/"
 cp tools/tests/ai-loop/stubs/services/Translation.qml "$shell/services/" 2>/dev/null || { mkdir -p "$shell/services"; cp tools/tests/ai-loop/stubs/services/Translation.qml "$shell/services/"; }
@@ -31,7 +36,7 @@ cp "$II/modules/caelestia/assistant/"{SidebarLeftContent.qml,ReviewList.qml} "$s
 cp -R "$II/services/team" "$shell/services/team"
 cp "$II/services/AssistantReview.qml" "$shell/services/"
 
-out=$(env -i PATH="$PATH" LANG=C.UTF-8 HOME="$home" XDG_CONFIG_HOME="$home/.config" XDG_STATE_HOME="$home/.local/state" \
+out=$(env -i PATH="$T/bin:$PATH" LANG=C.UTF-8 HOME="$home" XDG_CONFIG_HOME="$home/.config" XDG_STATE_HOME="$home/.local/state" \
   XDG_CACHE_HOME="$home/.cache" XDG_DATA_HOME="$home/.local/share" XDG_RUNTIME_DIR="$T/run" \
   QT_QPA_PLATFORM=offscreen QML_IMPORT_PATH="$plugin" QS_DISABLE_CRASH_HANDLER=1 \
   dbus-run-session -- timeout 60 qs -p "$shell" --no-color 2>&1)

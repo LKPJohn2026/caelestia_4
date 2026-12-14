@@ -1583,5 +1583,12 @@
   "not known whether the request arrived": "không rõ yêu cầu đã đến nơi hay chưa",
   "reply cut short": "câu trả lời bị cắt ngắn",
   "reply missing": "thiếu câu trả lời",
-  "reply received": "đã nhận câu trả lời"
+  "reply received": "đã nhận câu trả lời",
+  "Checking for unfinished reviews…": "Đang kiểm tra các lượt xem lại chưa hoàn tất…",
+  "Review workers": "Tiến trình xem lại",
+  "Stop %1": "Dừng %1",
+  "Stop unconfirmed": "Chưa xác nhận đã dừng",
+  "Stop unconfirmed. New reviews are blocked. Use the panic key to retry. This also stops other Assistant work.": "Chưa xác nhận đã dừng. Các lượt xem lại mới đang bị chặn. Dùng phím khẩn cấp để thử dừng lại. Thao tác này cũng dừng các tác vụ khác của Trợ lý.",
+  "Stopping": "Đang dừng",
+  "Wait for review cleanup to finish.": "Hãy chờ dọn dẹp xong các tiến trình xem lại."
 }

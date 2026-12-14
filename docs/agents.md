@@ -728,6 +728,15 @@ the page is mostly empty; it is the place where managed reviews will show up.
 - **Looking is not answering.** Showing a request, closing the drawer, detaching the Assistant or looking from another
   monitor answers nothing. Only a click on one of the request's own answer buttons does. A click that comes too late
   (the request was answered, expired or changed) is refused, and the page says so.
+- **Stop one review.** Choose **Stop** beside its name. Its requests expire immediately in every view. The other
+  review can finish. **Stopping** means the shell is checking that the worker and its children have exited.
+  A normal stop allows up to ten seconds for cancellation. The [panic key](#the-panic-key) skips that grace
+  period and stops both reviews, including any participant in the shared room. Earlier posts stay in this view.
+- **Stop unconfirmed** means the shell could not verify that cleanup finished. New reviews stay blocked, even
+  if you turn Review off and on. Once your user service manager is reachable again, use the panic key to retry.
+  This also stops other Assistant work. The shell checks again at startup, even with Review off. After a reload,
+  unfinished reviews appear as **Interrupted**. No request, approval or room post is restored. Once cleanup
+  succeeds, you can start a fresh review. The shell never resends the old one.
 - **Your chat is left alone.** Opening the Assistant on this page does not start the selected agent and does not take
   a staged hand-off or a dictated text into the input: those wait until you go to the chat. If the chat was already
   open, going to the list and back keeps your draft, a running reply and a dictation in progress as they were.
@@ -863,6 +872,10 @@ same time `scripts/caelestia4/agent-panic.py` runs on its own, so it works when 
 - it cancels built-in approvals and delayed starts, even if you have never used an agent. Each built-in request
   or command runs under a dedicated timeout process that identifies the job before it starts. The helper stops
   these process trees independently of the shell. A new message can start a fresh turn;
+- it revokes pending reviews and stops their temporary services in `caelestia4-review.slice`. Each simulated
+  reviewer has its own pipes. The private records in `$XDG_RUNTIME_DIR/caelestia4-temp/team/` track ownership
+  and cleanup without keeping prompts or replies. A review alone never triggers computer-use stop commands
+  or stops ydotool. See [The review request list](#the-review-request-list) if a stop is unconfirmed.
 - it freezes, then kills, the agent and every process under it, in whatever process group or session they are (it
   checks the process is the one the shell started, so a reused pid is left alone);
 - for each computer-use server listed, it runs its stop command and ends your processes that are its `match`
@@ -872,9 +885,10 @@ same time `scripts/caelestia4/agent-panic.py` runs on its own, so it works when 
   script that names its path, is left alone. A server started through docker, flatpak or another launcher is not
   seen this way: give it a stop command;
 - with computer use on and **The panic key stops ydotool** on, it stops `ydotool.service`;
-- it sends one notification, "Agent stopped", saying what was stopped.
+- it sends one notification saying what was stopped. If review cleanup could not be verified, the title is
+  "Stop unconfirmed".
 
-With no built-in work, agent or listed server running, the script still invalidates old turns. Ydotool stays up,
+With no built-in work, review cleanup, agent or listed server running, the script still invalidates old turns. Ydotool stays up,
 no stop command runs and no notification comes. So a server that outlived its agent and is not seen as its `match`
 program (a launcher, above) is not stopped by the key: stop it yourself. The notification is sent last, after every
 kill, and it goes to the shell, which is the notification server: when the shell is stuck it is lost, and the chat

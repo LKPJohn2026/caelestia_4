@@ -27,6 +27,8 @@ Item {
     readonly property var cards: snap?.cards ?? []
     readonly property var posts: snap?.room ?? []
     readonly property var imports: snap?.imports ?? []
+    readonly property string cleanup: snap?.cleanup ?? "checking"
+    readonly property string retry: Translation.tr("Stop unconfirmed. New reviews are blocked. Use the panic key to retry. This also stops other Assistant work.")
     // The brief a pasted reply would belong to: the one copied last, if it is still the selected one
     readonly property var planned: AssistantReview.planned
     readonly property bool canImport: planned !== null && (snap?.brief?.id ?? "") === planned.id
@@ -47,6 +49,7 @@ Item {
             "pending": Translation.tr("Working"), "unknown": Translation.tr("State unknown"),
             "finished": Translation.tr("Finished"), "failed": Translation.tr("Failed"),
             "stopped": Translation.tr("Stopped"), "interrupted": Translation.tr("Interrupted"),
+            "stopping": Translation.tr("Stopping"), "unconfirmed": Translation.tr("Stop unconfirmed"),
             "waiting": Translation.tr("no reply yet"), "reply-missing": Translation.tr("reply missing"),
             "reply-partial": Translation.tr("reply cut short"), "reply-complete": Translation.tr("reply received"),
             "delivery-unknown": Translation.tr("not known whether the request arrived")
@@ -54,7 +57,20 @@ Item {
         return words[w] ?? w;
     }
 
+    // A stopped attempt has already lost its cards. Claim the worker has
+    // stopped only after verification. Keep the reply and delivery facts.
+    function statusLine(row: var): string {
+        const words = row.words.slice();
+        if (row.cleanup === "stopping" || row.cleanup === "unconfirmed") {
+            if (words[0] === "stopped") words[0] = row.cleanup;
+            else words.push(row.cleanup);
+        }
+        return row.sender + ": " + words.map(w => root.word(w)).join(", ");
+    }
+
     function refusalText(why: string): string {
+        if (why === "cleanup-unconfirmed") return root.retry;
+        if (why === "cleanup-pending") return Translation.tr("Wait for review cleanup to finish.");
         if (why === "stale-brief" || why === "stale-card" || why === "policy-changed" || why === "expired"
                 || why === "action-changed" || why === "attempt-ended" || why === "answered" || why === "unknown")
             return Translation.tr("This is no longer current, so nothing was done.");
@@ -62,6 +78,11 @@ Item {
         if (why === "too-many") return Translation.tr("No more replies can be kept for this chat.");
         if (why === "empty") return Translation.tr("There is no text to import.");
         return Translation.tr("That was refused, and nothing was done.");
+    }
+
+    function stopReview(attempt: string): void {
+        const result = TeamController.cancel(attempt);
+        root.notice = result.ok ? "" : root.refusalText(result.why);
     }
 
     function answer(card: var, value: string): void {
@@ -98,6 +119,18 @@ Item {
         }
 
         StyledText {
+            objectName: "reviewCleanup"
+            visible: root.cleanup === "unconfirmed" || root.cleanup === "checking"
+                || (root.cleanup === "stopping" && !root.attempts.some(row => row.ended === ""))
+            Layout.fillWidth: true
+            wrapMode: Text.Wrap
+            font: CC.Tokens.font.body.small
+            color: root.cleanup === "unconfirmed" ? Colours.palette.m3error : Colours.palette.m3onSurfaceVariant
+            text: root.cleanup === "unconfirmed" ? root.retry
+                : root.cleanup === "stopping" ? root.word("stopping") : Translation.tr("Checking for unfinished reviews…")
+        }
+
+        StyledText {
             objectName: "reviewListNotice"
             visible: root.notice !== ""
             Layout.fillWidth: true
@@ -121,7 +154,7 @@ Item {
 
                 StyledText {
                     objectName: "reviewListEmpty"
-                    visible: root.attempts.length === 0 && root.cards.length === 0 && root.imports.length === 0 && !root.canImport
+                    visible: root.cleanup === "ready" && root.attempts.length === 0 && root.cards.length === 0 && root.imports.length === 0 && !root.canImport
                     Layout.fillWidth: true
                     wrapMode: Text.Wrap
                     color: Colours.palette.m3onSurfaceVariant
@@ -186,12 +219,35 @@ Item {
                 Repeater {
                     model: root.attempts
 
-                    StyledText {
+                    RowLayout {
+                        id: reviewRow
                         required property var modelData
-                        objectName: "reviewAttempt"
                         Layout.fillWidth: true
-                        wrapMode: Text.Wrap
-                        text: modelData.sender + ": " + modelData.words.map(w => root.word(w)).join(", ")
+                        spacing: CC.Tokens.spacing.small
+
+                        StyledText {
+                            objectName: "reviewAttempt"
+                            Layout.fillWidth: true
+                            wrapMode: Text.Wrap
+                            text: root.statusLine(reviewRow.modelData)
+                        }
+                        CCtl.TextButton {
+                            id: stopButton
+                            objectName: "reviewStop"
+                            visible: reviewRow.modelData.ended === ""
+                            activeFocusOnTab: visible
+                            border.width: activeFocus ? 2 : 0
+                            border.color: Colours.palette.m3onSurface
+                            Accessible.role: Accessible.Button
+                            Accessible.name: Translation.tr("Stop %1").arg(reviewRow.modelData.sender)
+                            Accessible.onPressAction: if (visible) stopButton.clicked()
+                            type: CCtl.TextButton.Tonal
+                            text: Translation.tr("Stop")
+                            Keys.onReturnPressed: event => { if (!event.isAutoRepeat) stopButton.clicked(); }
+                            Keys.onEnterPressed: event => { if (!event.isAutoRepeat) stopButton.clicked(); }
+                            Keys.onSpacePressed: event => { if (!event.isAutoRepeat) stopButton.clicked(); }
+                            onClicked: root.stopReview(reviewRow.modelData.attempt)
+                        }
                     }
                 }
 

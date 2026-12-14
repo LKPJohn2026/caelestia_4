@@ -27,6 +27,8 @@ import qs.modules.caelestia.adapters
 Scope {
     id: root
 
+    Component.onCompleted: E4Team.TeamController.initialize()
+
     // Open/close the Caelestia launcher on the focused screen. With a prefix, (re)open it pre-filled
     // (e.g. ";" clipboard); pressing the same key again while showing that prefix closes it.
     function launcher(prefix: var): void {

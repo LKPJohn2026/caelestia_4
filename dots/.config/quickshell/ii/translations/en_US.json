@@ -613,5 +613,12 @@
   "Pin": "Pin",
   "Unpin": "Unpin",
   "Set as favorite": "Set as favorite",
-  "Remove from favorite": "Remove from favorite"
+  "Remove from favorite": "Remove from favorite",
+  "Checking for unfinished reviews…": "Checking for unfinished reviews…",
+  "Review workers": "Review workers",
+  "Stop %1": "Stop %1",
+  "Stop unconfirmed": "Stop unconfirmed",
+  "Stop unconfirmed. New reviews are blocked. Use the panic key to retry. This also stops other Assistant work.": "Stop unconfirmed. New reviews are blocked. Use the panic key to retry. This also stops other Assistant work.",
+  "Stopping": "Stopping",
+  "Wait for review cleanup to finish.": "Wait for review cleanup to finish."
 }

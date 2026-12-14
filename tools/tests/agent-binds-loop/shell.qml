@@ -83,6 +83,7 @@ ShellRoot {
     Component.onCompleted: {
         root.steps = [
             () => {
+                root.check(TeamController.initialized, "Review cleanup initializes before the drawer opens");
                 for (const name of ["assistantAgent", "assistantTerminal", "assistantDictate", "agentPanic"])
                     root.check(root.shortcut(name) !== null, "the shortcut " + name + " is registered");
                 root.check(root.shortcut("assistantDictate").description !== "", "the shortcuts have a description");

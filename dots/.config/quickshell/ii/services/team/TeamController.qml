@@ -20,6 +20,147 @@ Singleton {
     onReviewChanged: refreshPolicy()
     Component.onCompleted: refreshPolicy()
 
+    // Cleanup belongs to the shell, even after clear() removes a chat's book.
+    // A new pair waits for the supervisor AND each pending stop to settle.
+    property bool initialized: false
+    property bool known: false
+    property string cleanup: "checking"
+    property var recovered: []
+    property var round: null
+    // This id distinguishes shell instances. The helper verifies worker
+    // ownership independently by UID, cgroup and process start time.
+    readonly property string instance: {
+        let id = "";
+        for (let i = 0; i < 32; i++) id += Math.floor(Math.random() * 16).toString(16);
+        return id;
+    }
+
+    ReviewTransport { id: transport }
+
+    function initialize() {
+        if (initialized) return;
+        initialized = true;
+        transport.runHelper(["startup", instance], null, result => {
+            if (result.rows?.length) known = true;
+            recovered = (result.rows || []).filter(row => row.end !== "finished").map(row => ({
+                attempt: row.attempt, sender: row.sender, generation: 1, ended: row.end,
+                execution: row.end, delivery: "unknown", reply: "missing", open: 0,
+                text: "", answer: "", seen: false, authorized: false, passed: false,
+                words: [row.end, "reply-missing", "delivery-unknown"]
+            }));
+            cleanup = result.ok && (!known || verified(transport.registry())) ? "ready" : "unconfirmed";
+            changes++;
+        });
+    }
+
+    Component.onDestruction: {
+        if (round) transport.shutdown(instance);
+    }
+
+    function verified(state) {
+        // A verified panic sweep can rebuild a lost registry without an
+        // owner. Only a completely empty registry may be claimed on launch.
+        const recoveredEmpty = state?.instance === "" && state.high === 0 && state.rows?.length === 0;
+        return (state?.instance === instance || recoveredEmpty) && state.blocked === false
+            && Array.isArray(state.rows) && Array.isArray(state.runs) && state.runs.length === 0 && state.epoch === transport.readEpoch();
+    }
+
+    function settle(pair) {
+        if (round !== pair || pair.pending) return;
+        const state = transport.registry();
+        // The helper may have died, or a simultaneous emergency sweep may
+        // have superseded it. A stale callback is never proof of cleanup.
+        const clean = verified(state) && pair.members.every(w =>
+            state.rows.some(row => row?.attempt === w.attempt && row.sender === w.sender));
+        for (const w of pair.members) {
+            Attempts.endAttempt(book, w.attempt, "stopped", Date.now());
+            w.cleanup = clean ? (w.cleanup ? "stopped" : "") : "unconfirmed";
+        }
+        pulse.stop();
+        round = null;
+        cleanup = clean ? "ready" : "unconfirmed";
+        changes++;
+    }
+
+    function stopOwned(members, target, reason) {
+        const pair = round;
+        if (!pair || !members.length) return;
+        for (const w of members) {
+            w.retiring = true;
+            if (reason === "stopped") {
+                w.cleanup = "stopping";
+                if (w.phase === "responding") w.answer = "";
+            }
+        }
+        cleanup = "stopping";
+        pair.pending++;
+        transport.runHelper(["stop", instance, target, reason], null, result => {
+            if (round !== pair) return;
+            pair.pending--;
+            if (!result.ok) cleanup = "unconfirmed";
+            for (const w of members) {
+                if (!result.ok) w.cleanup = "unconfirmed";
+                else if (w.cleanup) w.cleanup = "stopped";
+            }
+            changes++;
+            settle(pair);
+        });
+    }
+
+    function retire(w, reason) {
+        if (w && !w.retiring) stopOwned([w], w.attempt, reason);
+    }
+
+    function seal(reason) {
+        pulse.stop();
+        brief = null;
+        const ended = workers.filter(w => Attempts.endAttempt(book, w.attempt, reason, Date.now()).ok);
+        // Before registration, revoke even a late launch by attempt number.
+        // Once registered the pair can be swept together without a grace wait.
+        if (round?.ready) stopOwned(ended, "all", reason);
+        else for (const w of ended) retire(w, reason);
+        changes++;
+    }
+
+    function panic() {
+        seal("stopped");
+        if (!round && cleanup === "unconfirmed") {
+            initialized = false;
+            cleanup = "checking";
+            initialize();
+        }
+    }
+
+    // Stamps (including the first one) are only hints. Read the current
+    // registry so a late stamp cannot revoke a later pair or clear a block.
+    function emergencyChanged(stamp) {
+        if (brief && brief.epoch !== transport.readEpoch()) {
+            brief = null;
+            changes++;
+        }
+        if (round) {
+            checkRound();
+        } else if (cleanup === "unconfirmed" && stamp?.team === "stopped"
+                && stamp.teamEpoch === transport.readEpoch() && verified(transport.registry())) {
+            cleanup = "ready";
+            for (const w of workers) if (w.cleanup) w.cleanup = "stopped";
+            changes++;
+        }
+    }
+
+    function checkRound() {
+        if (!round) return false;
+        const state = transport.registry();
+        if (transport.readEpoch() !== round.epoch || (round.ready && (state?.instance !== instance
+                || state.blocked !== false || state.epoch !== round.epoch
+                || !Array.isArray(state.runs) || round.members.some(w => !w.retiring && !state.runs.some(run =>
+                    run?.attempt === w.attempt && run.phase === "live" && run.sender === w.sender && run.generation === w.generation))))) {
+            seal("stopped");
+            return false;
+        }
+        return round.ready;
+    }
+
     property var book: Attempts.newBook({ maxLive: 2, maxAttempts: 16, maxOpen: 1 })
     property var workers: []
     property var room: []
@@ -76,18 +217,19 @@ Singleton {
         if (Policy.refusal(policy, policy.revision)) page = "chat"; // no list to show with Review or the AI off
         if (!source) return;
         if (Policy.refusal(policy, policy.revision)) clear();
-        else panic();
+        else seal("stopped");
     }
 
     // Subscribe only to the service supplied with a preview. Discovery must
     // never instantiate either chat backend.
     Connections {
-        target: root.source
+        target: root.source ? root.source : null
         function onChatTokenChanged() { root.clear(); }
     }
 
     function clear() {
-        pulse.stop();
+        seal("interrupted");
+        recovered = [];
         source = null;
         brief = null;
         workers = [];
@@ -121,13 +263,13 @@ Singleton {
         }
         source = service;
         const id = nonce + "-" + (++serial);
-        brief = { id: id, binding: built.binding, revision: policy.revision, started: false };
+        brief = { id: id, binding: built.binding, epoch: transport.readEpoch(), revision: policy.revision, started: false };
         changes++;
         return { ok: true, id: id, text: built.text, profiles: profiles() };
     }
 
     function current(id, request) {
-        return !!brief && brief.id === id && !Policy.refusal(policy, brief.revision)
+        return !!brief && brief.id === id && brief.epoch === transport.readEpoch() && !Policy.refusal(policy, brief.revision)
             && source?.chatToken === brief.binding.chat && Plan.bindingMatches(brief.binding, request)
             && source.linkValid(request.link);
     }
@@ -137,7 +279,16 @@ Singleton {
         if (why) return Attempts.refuse(why);
         if (!current(id, request) || brief.started) return Attempts.refuse("stale-brief");
         if (Attempts.liveCount(book)) return Attempts.refuse("busy");
+        if (cleanup !== "ready") return Attempts.refuse(cleanup === "unconfirmed" ? "cleanup-unconfirmed" : "cleanup-pending");
+        // A missing or damaged registry can only mean idle before first use.
+        if (known && !verified(transport.registry())) {
+            cleanup = "unconfirmed";
+            brief = null;
+            changes++;
+            return Attempts.refuse("cleanup-unconfirmed");
+        }
         brief.started = true;
+        recovered = [];
         const now = Date.now();
         workers = [];
         for (const profile of profiles()) {
@@ -151,27 +302,42 @@ Singleton {
             }
             workers.push({ attempt: opened.attempt, generation: opened.generation,
                 sender: profile.providerId, action: profile.permissions[0], revision: policy.revision,
-                deadline: now + 60000, phase: "starting", answer: "", text: "" });
+                link: Object.assign({}, request.link), cleanup: "", deadline: now + 60000, phase: "starting", answer: "", text: "" });
             starts++;
         }
+        const pair = { members: workers, ready: false, epoch: brief.epoch, pending: 1 };
+        round = pair;
+        transport.runHelper(["launch", instance, pair.epoch, workers[0].attempt, workers[1].attempt], () => {
+            if (round !== pair) return;
+            known = true;
+            pair.ready = true;
+            checkRound();
+        }, result => {
+            if (round !== pair) return;
+            pair.pending--;
+            if (Attempts.liveCount(book)) seal("stopped");
+            settle(pair);
+        });
         pulse.start();
         changes++;
         return { ok: true };
     }
 
-    function live(w, now) {
+    function live(w, now, checkedPair = null) {
         const state = Attempts.status(book, w.attempt);
         if (!state || state.ended) return false;
-        if (state.generation !== w.generation || now >= w.deadline || Policy.refusal(policy, w.revision)) {
+        if (checkedPair ? round !== checkedPair : !checkRound()) return false;
+        if (!source || !source.linkValid(w.link) || state.generation !== w.generation || now >= w.deadline || Policy.refusal(policy, w.revision)) {
             Attempts.endAttempt(book, w.attempt, "interrupted", now);
+            retire(w, "interrupted");
             changes++;
             return false;
         }
         return true;
     }
 
-    function ask(w, nativeId, now) {
-        if (!live(w, now)) return Attempts.refuse("inactive");
+    function ask(w, nativeId, now, checkedPair = null) {
+        if (!live(w, now, checkedPair)) return Attempts.refuse("inactive");
         return Attempts.request(book, { attempt: w.attempt, generation: w.generation,
             nativeId: nativeId, nativeType: "permission", action: w.action,
             answers: ["allow", "deny"], policyRevision: policy.revision, expiresAt: w.deadline, now: now });
@@ -201,51 +367,55 @@ Singleton {
     function cancel(attempt) {
         if (!review || !ai) return Attempts.refuse("disabled");
         const result = Attempts.endAttempt(book, attempt, "stopped", Date.now());
-        if (result.ok) changes++;
+        if (result.ok) {
+            retire(workers.find(w => w.attempt === attempt), "stopped");
+            changes++;
+        }
         return result;
     }
 
-    function panic() {
-        if (!source) return;
-        pulse.stop();
-        brief = null;
-        for (const w of workers) Attempts.endAttempt(book, w.attempt, "stopped", Date.now());
-        changes++;
-    }
-
-    function reply(attempt, generation, text) {
+    function reply(attempt, generation, text, checkedPair = null) {
         const w = workers.find(item => item.attempt === attempt);
         const now = Date.now();
-        if (!w || generation !== w.generation || w.phase !== "responding" || !live(w, now)) return;
-        w.text = text.slice(0, replyLimit);
+        if (!w || generation !== w.generation || w.phase !== "responding" || !live(w, now, checkedPair)) return;
+        const bounded = text.slice(0, replyLimit);
         const quality = text.length > replyLimit ? "partial" : "complete";
+        if (!live(w, Date.now(), checkedPair)) return;
+        w.text = bounded;
         Attempts.note(book, attempt, "reply", quality, now);
         Attempts.endAttempt(book, attempt, "finished", now);
         room.push({ sender: w.sender, attempt: attempt, text: w.text, reply: quality });
         if (room.length > roomLimit) room.shift();
+        retire(w, "finished");
     }
 
     // The fixture can simulate an uncertain handoff. There is no retry path.
     property var delivery: function (sender) { return "sent"; }
 
     function advance() {
+        // Share one registry and epoch check within this synchronous pulse.
+        // Clicks and callbacks outside it still read both files afresh.
+        if (!checkRound()) return;
+        const pair = round;
         const now = Date.now();
         let changed = false;
         for (const w of workers) {
-            if (!live(w, now) || w.phase === "waiting") continue;
+            if (!live(w, now, pair) || w.phase === "waiting") continue;
             changed = true;
             if (w.phase === "starting") {
                 const sent = delivery(w.sender) === "sent";
+                if (!live(w, Date.now(), pair)) continue;
                 Attempts.note(book, w.attempt, "delivery", sent ? "sent" : "unknown", now);
-                const card = sent ? ask(w, 0, now) : null;
+                const card = sent ? ask(w, 0, now, pair) : null;
                 if (!card?.ok) {
                     Attempts.endAttempt(book, w.attempt, "interrupted", now);
+                    retire(w, "interrupted");
                     continue;
                 }
                 w.decision = card.decision;
                 w.phase = "waiting";
             } else if (w.phase === "responding") {
-                reply(w.attempt, w.generation, w.sender + "/" + w.answer);
+                reply(w.attempt, w.generation, w.sender + "/" + w.answer, pair);
             }
         }
         if (!Attempts.liveCount(book)) pulse.stop();
@@ -262,9 +432,11 @@ Singleton {
     function snapshot() {
         // A binding on this counter sees in-place changes to the book. Never
         // give a drawer a mutable reference to a worker or a room entry.
-        return { version: changes, starts: starts, cards: Attempts.openDecisions(book),
-            attempts: workers.map(w => Object.assign(Attempts.status(book, w.attempt),
-                { sender: w.sender, answer: w.answer, text: w.text })),
+        return { version: changes, cleanup: cleanup, starts: starts, cards: Attempts.openDecisions(book),
+            attempts: recovered.length ? recovered.map(row => Object.assign({}, row, {
+                cleanup: cleanup === "unconfirmed" ? cleanup : row.ended === "stopped" ? "stopped" : ""
+            })) : workers.map(w => Object.assign(Attempts.status(book, w.attempt),
+                { sender: w.sender, cleanup: w.cleanup, answer: w.answer, text: w.text })),
             room: room.map(post => Object.assign({}, post)),
             brief: brief ? { id: brief.id, started: brief.started } : null,
             imports: imports.map(item => Object.assign({}, item)) };

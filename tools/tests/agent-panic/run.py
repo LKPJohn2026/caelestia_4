@@ -40,7 +40,7 @@ from pathlib import Path
 
 sys.dont_write_bytecode = True
 REPO = Path(__file__).resolve().parents[3]
-PANIC = REPO / "dots/.config/quickshell/ii/scripts/caelestia4/agent-panic.py"
+SCRIPTS = REPO / "dots/.config/quickshell/ii/scripts/caelestia4"
 failures = []
 spawned = []
 started = {}             # every pid this test started (the trees too), with its start time
@@ -149,7 +149,7 @@ class Env:
         self.run.mkdir(mode=0o700)
         self.relay.write_text(FAKE_RELAY)
         (root / "sleeper.py").write_text(SLEEPER)
-        for name in ("systemctl", "notify-send", "hands-stop"):
+        for name in ("systemctl", "systemd-run", "notify-send", "hands-stop", "ydotool", "voxtype"):
             p = self.bin / name
             p.write_text(STUB.format(py=sys.executable, name=name))
             p.chmod(0o755)
@@ -158,6 +158,7 @@ class Env:
 
     def env(self):
         return {"HOME": str(self.home), "XDG_RUNTIME_DIR": str(self.run), "LC_ALL": "C.UTF-8",
+                **{f"XDG_{key}_HOME": str(self.home / key.lower()) for key in ("CONFIG", "DATA", "CACHE", "STATE")},
                 "PATH": f"{self.bin}:/usr/local/bin:/usr/bin:/bin", "STUB_LOG": str(self.logs)}
 
     def reset(self):
@@ -330,6 +331,7 @@ def nothing_running(env):
     check(r.returncode == 0 and "nothing running" in r.stdout, "rootPid 0 and no hands server: exit 0", r.stdout)
     check(env.stamp() == (None, None), "no stamp", env.stamp())
     check(env.log("notify-send") == [], "no notification", env.log("notify-send"))
+    check(not (env.acp.parent / "team").exists() and not env.log("systemd-run"), "no Review state or unit")
     check(env.log("systemctl") == [] and env.log("hands-stop") == [], "no ydotool stop, no hands stop command",
           (env.log("systemctl"), env.log("hands-stop")))
     check(alive(bystander), "a process that only names the server in an argument is not a server that runs")
@@ -509,6 +511,20 @@ def builtins(env):
         check("nothing running" in env.panic()[0].stdout, "finished " + kind + " leaves no live intent")
 
 
+def group_writable_parent(env):
+    print("Single panic under a shell-created parent with umask 002")
+    env.reset()
+    root, pids = env.agent_tree()
+    env.write_config(config(root, start_ticks(root), ydotool=False))
+    env.acp.parent.chmod(0o775)
+    r, _ = env.panic()
+    stamp, mode = env.stamp()
+    check(r.returncode == 0 and wait_gone(pids, 1), "panic stops the ACP tree under a 0775 parent", r.stderr)
+    check(env.acp.parent.stat().st_mode & 0o777 == 0o755, "only the parent's group write bit is removed")
+    check(mode == 0o600 and stamp["builtinRotated"] and stamp["stopped"] == ["agent"]
+          and (env.acp / "builtin.epoch").is_file(), "rotation and the private ACP stamp still work", stamp)
+
+
 def failed_rotation(env):
     env.reset()
     root, pids = env.agent_tree()
@@ -519,12 +535,61 @@ def failed_rotation(env):
     check(wait_gone(pids, 1), "ACP cleanup still runs if generation cannot be written")
 
 
+def review_results(env):
+    print("Review results alone and alongside ACP and Built-in")
+    # The full helper and its trees have their own suite. Here control the
+    # sibling's response and verify the deadline, token and output boundary.
+    helper = PANIC.with_name("team-workers.py")
+    helper.write_text("""
+import json, os, sys, time
+from pathlib import Path
+cmd, deadline, epoch = sys.argv[1:]
+assert sys.flags.isolated and cmd == 'panic' and 0 < float(deadline) - time.monotonic() < 7
+acp = Path(os.environ['XDG_RUNTIME_DIR']) / 'caelestia4-temp/acp'
+assert epoch == (acp / 'builtin.epoch').read_text()
+ok = not (acp / 'panic.json').exists()
+print(json.dumps(dict(count=2, ok=ok, diagnostic='PRIVATE_MARKER')))
+sys.exit(0 if ok else 1)
+""")
+    env.reset()
+    r, took = env.panic()
+    stamp, _ = env.stamp()
+    check(r.returncode == 0 and took < 8 and stamp and stamp.get("team") == "stopped"
+          and stamp["teamCount"] == 2 and stamp["stopped"] == [], "Review alone with no ACP config", stamp)
+    check(not env.log("systemctl") and not env.log("hands-stop"), "Review alone leaves hands and ydotool alone")
+    check("PRIVATE_MARKER" not in str((stamp, r.stdout, r.stderr, env.log("notify-send"))), "fixed labels only")
+
+    env.reset()
+    root, pids = env.agent_tree()
+    env.write_config(config(root, start_ticks(root), hands=[{"name": "mixed", "stop": ["hands-stop"]}]))
+    pidfile = env.root / "mixed.pids"
+    proc = subprocess.Popen(["timeout", "--kill-after=2", "365d", "python3", "-I", "-S", str(PANIC),
+                             "--builtin", str(env.acp), "request", "initial", sys.executable, "-I",
+                             str(env.relay), str(pidfile)], env=env.env())
+    spawned.append(proc)
+    pids += [proc.pid] + list(map(int, wait_file(pidfile).split()))
+    started.update({q: start_ticks(q) for q in pids})
+    r, took = env.panic()
+    stamp, _ = env.stamp()
+    check(r.returncode == 1 and took < 8 and stamp and stamp.get("team") == "unconfirmed"
+          and stamp["stopped"] == ["builtin-request", "agent", "hands:mixed", "ydotool"],
+          "unverified Review cannot bypass Single cleanup", stamp)
+    check(wait_gone(pids, 1), "both Single trees gone")
+    check(env.log("notify-send")[0][4] == "Stop unconfirmed", "notification reports uncertainty")
+
+
 def main():
+    global PANIC
+    os.umask(0o077)
     t0 = time.monotonic()
     with tempfile.TemporaryDirectory(prefix="agent-panic-") as tmp:
         env = Env(Path(tmp))
+        PANIC = env.root / "agent-panic.py"
+        for script in (PANIC.name, "team-workers.py"):
+            shutil.copyfile(SCRIPTS / script, env.root / script)
         try:
             builtins(env)
+            group_writable_parent(env)
             failed_rotation(env)
             match_table()
             real_shape(env)
@@ -533,6 +598,7 @@ def main():
             nothing_running(env)
             hands(env)
             no_config(env)
+            review_results(env)
         finally:
             # Only what this test started, by pid and start time
             kill_all(list(started))

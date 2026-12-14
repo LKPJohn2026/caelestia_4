@@ -31,7 +31,7 @@ mkdir -p "$shell/services" "$shell/modules/common/functions" "$T/run" \
 chmod 700 "$T/run"
 cp -R "$here/stubs/." "$shell/"
 mkdir -p "$shell/scripts/caelestia4"
-cp "$II/scripts/caelestia4/agent-panic.py" "$shell/scripts/caelestia4/"
+cp "$II/scripts/caelestia4/"{agent-panic.py,team-workers.py} "$shell/scripts/caelestia4/"
 cp "$here/shell.qml" "$shell/shell.qml"
 grep -v '^import Quickshell\.Wayland$' "$II/services/Ai.qml" > "$shell/services/Ai.qml"
 cp -R "$II/services/ai" "$shell/services/ai"
@@ -43,6 +43,9 @@ cp "$II/modules/common/functions/"{StringUtils,FileUtils,ObjectUtils}.qml "$shel
 # the stand-in server, so a real Ollama on this machine is never asked. Everything else is the real curl
 real_curl=$(command -v curl)
 mkdir -p "$T/bin"
+for name in systemctl systemd-run notify-send ydotool voxtype; do
+  printf '#!/bin/sh\nexit 1\n' > "$T/bin/$name" && chmod 700 "$T/bin/$name" || exit 2
+done
 cat > "$T/bin/curl" <<CURL
 #!/usr/bin/env bash
 args=()
@@ -116,7 +119,7 @@ if [[ -e $plugin/Caelestia/qmldir ]]; then
   mkdir -p "$box/modules/caelestia/assistant/aiChat"
   cp "$II/modules/caelestia/assistant/aiChat/AiApprovalBox.qml" "$box/modules/caelestia/assistant/aiChat/"
   cp "$here/box.qml" "$box/shell.qml"
-  out=$(env -i PATH="$PATH" LANG=C.UTF-8 HOME="$home" XDG_CONFIG_HOME="$home/.config" XDG_STATE_HOME="$home/.local/state" \
+  out=$(env -i PATH="$T/bin:$PATH" LANG=C.UTF-8 HOME="$home" XDG_CONFIG_HOME="$home/.config" XDG_STATE_HOME="$home/.local/state" \
     XDG_CACHE_HOME="$home/.cache" XDG_DATA_HOME="$home/.local/share" XDG_RUNTIME_DIR="$T/run" STUB_PORT=1 \
     QT_QPA_PLATFORM=offscreen QML_IMPORT_PATH="$plugin" QS_DISABLE_CRASH_HANDLER=1 \
     dbus-run-session -- timeout 60 qs -p "$box" --no-color 2>&1)
@@ -128,7 +131,7 @@ if [[ -e $plugin/Caelestia/qmldir ]]; then
   # The Review preview box, the same way: what it shows for each of the two reviews, and that Copy is its own click
   cp "$II/modules/caelestia/assistant/aiChat/AiReviewBox.qml" "$box/modules/caelestia/assistant/aiChat/"
   cp "$here/review-box.qml" "$box/shell.qml"
-  out=$(env -i PATH="$PATH" LANG=C.UTF-8 HOME="$home" XDG_CONFIG_HOME="$home/.config" XDG_STATE_HOME="$home/.local/state" \
+  out=$(env -i PATH="$T/bin:$PATH" LANG=C.UTF-8 HOME="$home" XDG_CONFIG_HOME="$home/.config" XDG_STATE_HOME="$home/.local/state" \
     XDG_CACHE_HOME="$home/.cache" XDG_DATA_HOME="$home/.local/share" XDG_RUNTIME_DIR="$T/run" STUB_PORT=1 \
     QT_QPA_PLATFORM=offscreen QML_IMPORT_PATH="$plugin" QS_DISABLE_CRASH_HANDLER=1 \
     dbus-run-session -- timeout 60 qs -p "$box" --no-color 2>&1)

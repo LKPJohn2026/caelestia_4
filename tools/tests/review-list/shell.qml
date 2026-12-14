@@ -3,6 +3,7 @@
 // a stub that counts what making it does (services/Probe.qml). Prints PASS/FAIL lines and "LIST DONE fails=N".
 import QtQuick
 import Quickshell
+import Quickshell.Io
 import qs.modules.common
 import qs.modules.caelestia.assistant
 import qs.services
@@ -68,10 +69,31 @@ ShellRoot {
         Loader { id: detached; anchors.fill: parent; active: false; sourceComponent: SidebarLeftContent { scopeRoot: root } }
     }
     readonly property var snap: TeamController.changes >= 0 ? TeamController.snapshot() : null
+    Component.onCompleted: TeamController.initialize()
+
+    // Only the fixture's fake helper reads this marker.
+    Process {
+        id: marker
+        property bool failCleanup: false
+        command: [failCleanup ? "touch" : "unlink", Quickshell.env("XDG_RUNTIME_DIR") + "/unconfirmed"]
+        onExited: code => root.check(code === 0, "fixture changed cleanup outcome")
+    }
+    function startRound() {
+        const p = root.copyBrief();
+        root.check(p.ok && TeamController.start(p.id, AssistantReview.planned.request).ok, "fresh explicit pair");
+    }
+    function checkViews(status) {
+        for (const view of [drawer.item, detached.item]) {
+            const lines = root.texts(view, "reviewAttempt");
+            root.check(lines.length === 2 && lines.every(t => t.includes(status))
+                && root.shown(view, "reviewCard").length === 0 && root.shown(view, "reviewStop").length === 0
+                && root.shown(view, "reviewPost").length === 0, "both attempts show " + status + " without a card, Stop button or late post");
+        }
+    }
 
     readonly property var steps: [
         // 1. A cold open on the list, with a hand-off staged, a dictated text waiting and two requests open
-        { wait: () => true, run: () => {
+        { wait: () => root.snap.cleanup === "ready", run: () => {
             Probe.handoff = "CLIP-7";
             Probe.transcript = "VOICE-7";
             const p = root.copyBrief();
@@ -198,6 +220,73 @@ ShellRoot {
             Config.options.ai.review.enabled = false;
             root.check(TeamController.page === "chat" && root.all(drawer.item, "reviewListLoader")[0].item === null && !TeamController.showReviews()
                 && root.shown(drawer.item, "reviewCard").length === 0 && Probe.chats === 1, "Review off: the list is gone, the chat is back, and the list cannot be opened");
+        } },
+        { wait: () => root.snap.cleanup === "ready", run: () => {
+            Config.options.ai.review.enabled = true;
+            TeamController.showReviews();
+            detached.active = true;
+            root.startRound();
+        } },
+        { wait: () => root.snap.cards.length === 2, run: () => {
+            const stop = root.shown(drawer.item, "reviewStop");
+            const saved = root.snap.cards[0];
+            root.check(stop.length === 2 && stop[0].activeFocusOnTab, "each review has a keyboard-accessible Stop");
+            stop[0].clicked();
+            root.check(!TeamController.decide(saved, "allow").ok && root.snap.cards.length === 1
+                && root.shown(detached.item, "reviewStop").length === 1
+                && root.texts(detached.item, "reviewAttempt")[0].includes("Stopping"), "Stop seals one participant immediately in both views");
+            root.check(TeamController.decide(root.snap.cards[0], "deny").ok, "the other review can answer");
+        } },
+        { wait: () => root.snap.cleanup === "ready" && root.snap.room.length === 1, run: () => {
+            root.check(root.texts(drawer.item, "reviewAttempt")[0].includes("Stopped") && root.snap.room[0].text === "fake-b/deny",
+                "the stop is verified and the sibling finishes");
+            chat.chatToken = "third";
+            root.startRound();
+        } },
+        { wait: () => root.snap.cards.length === 2, run: () => {
+            const saved = root.snap.cards;
+            TeamController.panic();
+            root.checkViews("Stopping");
+            root.check(saved.every(c => !TeamController.decide(c, "allow").ok), "panic refuses both saved cards");
+        } },
+        { wait: () => root.snap.cleanup === "ready", run: () => {
+            root.checkViews("Stopped");
+            root.startRound();
+        } },
+        { wait: () => root.snap.cards.length === 2, run: () => {
+            marker.failCleanup = true;
+            marker.running = true;
+        } },
+        { wait: () => !marker.running, run: () => TeamController.panic() },
+        { wait: () => root.snap.cleanup === "unconfirmed" && !TeamController.round, run: () => {
+            root.checkViews("Stop unconfirmed");
+            for (const view of [drawer.item, detached.item])
+                root.check(root.shown(view, "reviewCleanup").some(i => i.text.includes("panic key")), "the refusal explains how to retry");
+            const prev = Config.options.policies.ai;
+            Config.options.policies.ai = prev === 1 ? 2 : 1;
+            Config.options.policies.ai = prev;
+            const p = root.copyBrief();
+            const starts = root.snap.starts;
+            root.check(p.ok && TeamController.start(p.id, AssistantReview.planned.request).why === "cleanup-unconfirmed"
+                && root.snap.starts === starts, "policy toggles cannot reopen admission or start workers");
+            marker.failCleanup = false;
+            marker.running = true;
+        } },
+        { wait: () => !marker.running, run: () => {
+            root.checkViews("Stop unconfirmed");
+            TeamController.panic();
+        } },
+        { wait: () => root.snap.cleanup === "ready", run: () => {
+            root.checkViews("Stopped");
+            // Exercise the undefined source seen at teardown while the
+            // runner can still check for warnings and a stale connection.
+            const before = TeamController.changes;
+            TeamController.source = undefined;
+            chat.chatToken = "detached";
+            root.check(TeamController.changes === before, "an unavailable source disconnects the chat listener");
+            // Leave no chat attached: this fixture's chat object goes before the controller at shutdown, and a
+            // binding on a deleted object warns during teardown
+            TeamController.source = null;
             console.log("LIST DONE fails=" + root.fails);
             Qt.quit();
         } }

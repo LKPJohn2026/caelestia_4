@@ -12,7 +12,8 @@ What it reads: $XDG_RUNTIME_DIR/caelestia4-temp/acp/panic.json, written by AcpCl
     "hands": [ { "name": "...", "stop": [argv...], "match": "..." } ] }
 It is used only when it is a regular file of ours, not writable by others, in a folder of ours. Anything else (or
 no file) disables only ACP cleanup. Independently, rotate builtin.epoch and find the shell's timeout launchers
-by their fixed arguments. When idle, no stop command, ydotool stop, stamp or notification is needed.
+by their fixed arguments. Start the sibling Review sweep concurrently with those checks, even if rotation failed.
+When idle, no stop command, ydotool stop, stamp or notification is needed.
 1. The agent. rootPid is the pid the shell knows: `timeout`'s, which runs acp-relay.py, which starts the agent in a
    session and group of its own (and Claude Code's tools and servers may make more). So one group kill is not
    enough: this walks the process tree. Only when rootPid's start time (field 22 of /proc/PID/stat) equals
@@ -208,7 +209,7 @@ def wait_gone(pids, seconds):
 
 def read_config(folder):
     """The checked contents of panic.json, or None"""
-    if not private_dir(folder):
+    if not private_dir(os.path.dirname(folder)) or not private_dir(folder):
         return None
     try:
         fd = os.open(os.path.join(folder, "panic.json"), os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
@@ -475,7 +476,9 @@ def stop_ydotool():
 
 # --- 4. and 5. ---
 
-def write_stamp(folder, stopped, rotated):
+def write_stamp(folder, stopped, rotated, team, count, epoch):
+    if not private_dir(os.path.dirname(folder)):
+        return False
     try:
         os.makedirs(folder, mode=0o700, exist_ok=True)
     except OSError:
@@ -484,8 +487,10 @@ def write_stamp(folder, stopped, rotated):
         return False
     path = os.path.join(folder, "panic.stamp")
     tmp = os.path.join(folder, f".panic.stamp.{os.getpid()}")
-    data = json.dumps({"version": 1, "at": int(time.time() * 1000), "stopped": stopped,
-                       "builtinRotated": rotated}).encode()
+    stamp = {"version": 1, "at": int(time.time() * 1000), "stopped": stopped, "builtinRotated": rotated}
+    if team:
+        stamp.update(team=team, teamCount=count, teamEpoch=epoch)
+    data = json.dumps(stamp).encode()
     try:
         fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600)
         try:
@@ -502,7 +507,7 @@ def write_stamp(folder, stopped, rotated):
         return False
 
 
-def summary(stopped):
+def summary(stopped, team, count):
     parts = []
     for kind in ("request", "command"):
         if "builtin-" + kind in stopped:
@@ -514,12 +519,17 @@ def summary(stopped):
         parts.append(f"{hands} computer-use tool" + ("s" if hands > 1 else ""))
     if "ydotool" in stopped:
         parts.append("ydotool")
+    if team == "stopped":
+        parts.append(f"{count} review worker" + ("s" if count > 1 else ""))
+    if team == "unconfirmed":
+        return ("Stopped: " + ", ".join(parts) + ". " if parts else "") + "Review stop unconfirmed."
     return ("Stopped: " + ", ".join(parts) + ".") if parts else "Nothing was running."
 
 
-def notify(stopped):
+def notify(stopped, team, count):
     try:
-        subprocess.run(["notify-send", "-a", "caelestia4", "-u", "critical", "Agent stopped", summary(stopped)],
+        title = "Stop unconfirmed" if team == "unconfirmed" else "Agent stopped"
+        subprocess.run(["notify-send", "-a", "caelestia4", "-u", "critical", title, summary(stopped, team, count)],
                        stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
                        timeout=max(0.5, left(NOTIFY_TIMEOUT)))
     except (OSError, subprocess.TimeoutExpired):
@@ -537,12 +547,25 @@ def generation(folder):
 
 
 def invalidate(folder):
+    parent = os.path.dirname(folder)
+    os.makedirs(parent, mode=0o700, exist_ok=True)
+    # The shell's mkdir -p under umask 002 leaves this parent group-writable.
+    # Repair only our own directory before both Single and Team check it.
+    if not private_dir(parent):
+        fd = os.open(parent, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+        try:
+            st = os.fstat(fd)
+            if st.st_uid != os.getuid() or st.st_mode & stat.S_IWOTH:
+                raise PermissionError("unsafe assistant runtime folder")
+            os.fchmod(fd, stat.S_IMODE(st.st_mode) & ~stat.S_IWGRP)
+        finally:
+            os.close(fd)
     os.makedirs(folder, mode=0o700, exist_ok=True)
     if not private_dir(folder):
         raise PermissionError("unsafe assistant runtime folder")
     token = os.urandom(16).hex()
     tmp = os.path.join(folder, ".epoch-" + token)
-    with open(tmp, "x", encoding="ascii") as f:
+    with os.fdopen(os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600), "w") as f:
         try:
             f.write(token)
             f.flush()
@@ -550,6 +573,41 @@ def invalidate(folder):
         except OSError:
             os.unlink(tmp)
             raise
+    return token
+
+
+def begin_review_stop(epoch):
+    # Keep the manager off the critical path for stopping Single. Pass this
+    # invocation's own token, even if another panic has already replaced it.
+    helper = os.path.join(os.path.dirname(os.path.realpath(__file__)), "team-workers.py")
+    try:
+        return subprocess.Popen([sys.executable, "-I", helper, "panic", str(START + BUDGET - 0.3), epoch],
+                                stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+    except OSError:
+        return None
+
+
+def review_result(proc):
+    # Only a bounded count and a positive acknowledgement may reach the UI.
+    if proc is not None:
+        try:
+            data, _ = proc.communicate(timeout=max(0.05, left(BUDGET)))
+            result = json.loads(data)
+            count = result["count"]
+            if is_int(count) and 0 <= count <= 2:
+                if proc.returncode == 0 and result["ok"] is True:
+                    return ("stopped" if count or result.get("recovered") is True else ""), count
+                return "unconfirmed", count
+        except subprocess.TimeoutExpired:
+            proc.kill()
+            proc.stdout.close()
+            try:
+                proc.wait(timeout=0.1)
+            except subprocess.TimeoutExpired:
+                pass
+        except (OSError, ValueError, TypeError, KeyError):
+            pass
+    return "unconfirmed", 0
 
 
 def builtin_kind(pid, started, folder, rotated):
@@ -608,22 +666,20 @@ def main():
         return 2
     folder = runtime_dir()
     try:
-        invalidate(folder)
+        epoch = invalidate(folder)
         rotated = True
-    except OSError as error:
+    except OSError:
         # A full or read-only runtime folder must never disable process cleanup.
-        print(f"agent-panic: cannot revoke queued starts: {error}", file=sys.stderr)
+        print("agent-panic: cannot revoke queued starts", file=sys.stderr)
+        epoch = "-"
         rotated = False
+    review = begin_review_stop(epoch)
     stopped = stop_builtin(folder, rotated)
     cfg = read_config(folder)
     # Only ACP work should trigger hands cleanup or stop ydotool. A positive
     # rootPid counts even if the shell stopped that agent a moment ago.
     running = cfg is not None and ((is_int(cfg.get("rootPid")) and cfg["rootPid"] > 1)
                                    or bool(hands_alive(hands_entries(cfg))))
-    if not running and not stopped:
-        print(f"agent-panic: config={'yes' if cfg is not None else 'no'} nothing running "
-              f"took={time.monotonic() - START:.1f}s")
-        return 0 if rotated else 1
     killed = stop_agent(cfg) if running else 0
     if killed:
         stopped.append("agent")
@@ -631,10 +687,16 @@ def main():
         stopped += ["hands:" + n for n in stop_hands(hands_entries(cfg))]
     if running and cfg.get("stopYdotool") is True and stop_ydotool():
         stopped.append("ydotool")
-    write_stamp(folder, stopped, rotated)
-    notify(stopped)
-    print(f"agent-panic: config={'yes' if cfg is not None else 'no'} killed={killed} stopped={len(stopped)} took={time.monotonic() - START:.1f}s")
-    return 0 if rotated else 1
+    team, count = review_result(review)
+    if not running and not stopped and not team:
+        print(f"agent-panic: config={'yes' if cfg is not None else 'no'} nothing running "
+              f"took={time.monotonic() - START:.1f}s")
+        return 0 if rotated else 1
+    write_stamp(folder, stopped, rotated, team, count, epoch)
+    notify(stopped, team, count)
+    print(f"agent-panic: config={'yes' if cfg is not None else 'no'} killed={killed} stopped={len(stopped)} "
+          f"team={team or 'idle'} count={count} took={time.monotonic() - START:.1f}s")
+    return 0 if rotated and team != "unconfirmed" else 1
 
 
 if __name__ == "__main__":

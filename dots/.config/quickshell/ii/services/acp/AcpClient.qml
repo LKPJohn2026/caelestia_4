@@ -6,6 +6,7 @@ import qs.modules.common.functions as CF
 import qs.modules.common
 import qs.services
 import qs.services.ai
+import qs.services.team
 import Quickshell
 import Quickshell.Io
 import QtQuick
@@ -475,6 +476,7 @@ Singleton {
     // less than 3 s ago (nothing done)
     function panic(runScript: bool): bool {
         const now = Date.now();
+        TeamController.panic();
         if (now - root.panicAt < 3000) return false;
         root.panicAt = now;
         root.handoff = null; // a hand-off under way does not open its terminal
@@ -622,6 +624,7 @@ Singleton {
         }
         if (d === null || typeof d !== "object" || d.version !== 1 || typeof d.at !== "number" || !Number.isFinite(d.at))
             return;
+        TeamController.emergencyChanged(d);
         if (root.stampAt < 0) {
             root.stampAt = d.at;
             return;
@@ -638,6 +641,11 @@ Singleton {
             : x.startsWith("hands:") ? Present.label(x.slice(6), 64) : "").filter(w => w !== "");
         root.handsBlocked = true;
         root.ydotoolStopped = stopped.indexOf("ydotool") >= 0;
+        if (d.team === "stopped" && d.teamCount > 0) what.push(Translation.tr("Review workers"));
+        if (d.team === "unconfirmed") {
+            root.say(Translation.tr("Stop unconfirmed"));
+            return;
+        }
         root.say(Translation.tr("Stopped by the panic key: %1")
             .arg(what.length > 0 ? what.join(", ") : Translation.tr("nothing was running")));
     }

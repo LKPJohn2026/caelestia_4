@@ -61,6 +61,9 @@ fi
 # here, and hands.qml starts and ends the fake one itself
 fake_lock=c4fakelock
 mkdir -p "$T/bin"
+for name in systemctl systemd-run notify-send ydotool voxtype; do
+  printf '#!/bin/sh\nexit 1\n' > "$T/bin/$name" && chmod 700 "$T/bin/$name" || exit 2
+done
 printf '#!/bin/sh\n# acp-loop: a stand-in for hyprlock, found by its process name\nwhile :; do sleep 1; done\n' \
   > "$T/bin/$fake_lock" && chmod 755 "$T/bin/$fake_lock" || exit 2
 for f in "$shell/services/acp/AcpClient.qml" "$shell/services/acp/AcpHost.qml"; do
@@ -77,7 +80,7 @@ cp tools/tests/acp-stub/stub-agent.py "$T/stub-agent.py" # in $T, so a process l
 
 run_qs() { # run_qs ROOT SECONDS [VAR=VALUE...]: qs offscreen in the made-up home, its output on stdout
   local root=$1 secs=$2; shift 2
-  env -i PATH="$PATH" LANG=C.UTF-8 HOME="$home" XDG_CONFIG_HOME="$home/.config" XDG_STATE_HOME="$home/.local/state" \
+  env -i PATH="$T/bin:$PATH" LANG=C.UTF-8 HOME="$home" XDG_CONFIG_HOME="$home/.config" XDG_STATE_HOME="$home/.local/state" \
     XDG_CACHE_HOME="$home/.cache" XDG_DATA_HOME="$home/.local/share" XDG_RUNTIME_DIR="$T/run" \
     STUB_AGENT="$T/stub-agent.py" STUB_STORE="$T/store" QT_QPA_PLATFORM=offscreen \
     QS_DISABLE_CRASH_HANDLER=1 "$@" dbus-run-session -- timeout "$secs" qs -p "$root" --no-color 2>&1
@@ -187,7 +190,7 @@ out+=$'\n'"$tout"
 hands="$T/hands"
 cp -R "$shell" "$hands"
 cp "$here/hands.qml" "$hands/shell.qml"
-cp "$II/scripts/caelestia4/agent-panic.py" "$hands/scripts/caelestia4/"
+cp "$II/scripts/caelestia4/"{agent-panic.py,team-workers.py} "$hands/scripts/caelestia4/"
 for stub in notify-send:_notify systemctl:_systemctl hands-stop:_hands_stop; do
   cat > "$T/bin/${stub%%:*}" <<STUB
 #!/usr/bin/env bash

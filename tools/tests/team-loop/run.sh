@@ -10,16 +10,26 @@ done
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 mkdir -m 700 "$tmp"/{home,run,cache,config,data,state,shell}
+mkdir -p "$tmp/bin" || exit 2
+for name in systemctl systemd-run notify-send ydotool voxtype; do
+  printf '#!/bin/sh\nexit 1\n' > "$tmp/bin/$name" && chmod 700 "$tmp/bin/$name" || exit 2
+done
 cp -R "$here/stubs/." "$tmp/shell/"
 cp "$here/shell.qml" "$tmp/shell/"
 mkdir "$tmp/shell/services"
 cp -R dots/.config/quickshell/ii/services/team "$tmp/shell/services/"
+mkdir -p "$tmp/shell/scripts/caelestia4"
+cp "$here/helper.py" "$tmp/shell/scripts/caelestia4/team-workers.py"
+cp dots/.config/quickshell/ii/scripts/caelestia4/agent-panic.py "$tmp/shell/scripts/caelestia4/"
+# Hold only the pulse for the stalled-shell case. The driver resumes with a click.
+sed -i '/^    id: root$/a\    property bool frozen: false
+s/onTriggered: root.advance()/onTriggered: if (!root.frozen) root.advance()/' "$tmp/shell/services/team/TeamController.qml"
 for phase in exercise reload; do
     status=0
-    env -i PATH="$PATH" LANG=C.UTF-8 HOME="$tmp/home" XDG_RUNTIME_DIR="$tmp/run" \
+    env -i PATH="$tmp/bin:$PATH" LANG=C.UTF-8 HOME="$tmp/home" XDG_RUNTIME_DIR="$tmp/run" \
         XDG_CONFIG_HOME="$tmp/config" XDG_DATA_HOME="$tmp/data" XDG_STATE_HOME="$tmp/state" \
         XDG_CACHE_HOME="$tmp/cache" QT_QPA_PLATFORM=offscreen QS_DISABLE_CRASH_HANDLER=1 \
-        TEAM_PHASE="$phase" dbus-run-session -- timeout 25 qs -p "$tmp/shell" --no-color >"$tmp/out" 2>&1 || status=$?
+        TEAM_PHASE="$phase" dbus-run-session -- timeout 55 qs -p "$tmp/shell" --no-color >"$tmp/out" 2>&1 || status=$?
     if [[ $status != 0 ]] || ! grep -q 'TEAM DONE fails=0$' "$tmp/out" || grep -q 'FAIL ' "$tmp/out"; then
         cat "$tmp/out"
         echo "FAIL $phase (exit $status)"

@@ -2,6 +2,7 @@
 // send method. A second shell starts after the first exits with cards open.
 import QtQuick
 import Quickshell
+import Quickshell.Io
 import qs.modules.common
 import qs.services.team
 
@@ -43,7 +44,23 @@ ShellRoot {
                 turnId: "t", questionRev: 0, answerRev: 0, outcome: "complete" } };
     }
 
+    property bool pendingPair: false
+    property bool panicDone: false
+    Process {
+        id: emergency
+        command: ["python3", "-I", Directories.scriptPath.replace(/^file:\/\//, "") + "/caelestia4/agent-panic.py"]
+        onExited: code => {
+            root.check(code === 0, "standalone panic without ACP config");
+            root.panicDone = true;
+        }
+    }
+
     function pair() {
+        if (team.cleanup !== "ready") {
+            pendingPair = true;
+            return;
+        }
+        pendingPair = false;
         const p = team.plan(chat, request());
         check(p.ok && team.start(p.id, request()).ok, "explicit start");
     }
@@ -55,6 +72,7 @@ ShellRoot {
     }
 
     function run() {
+        if (pendingPair) return pair();
         const s = team.snapshot();
         const cards = s.cards;
         const a = s.attempts[0], b = s.attempts[1];
@@ -69,7 +87,11 @@ ShellRoot {
             detached = view.createObject(root);
             check(team.profiles().length === 2 && !team.snapshot().starts && !drawer.model.cards.length
                 && !drawer.model.attempts.length && !drawer.model.room.length && deliveries === 0, "empty shell and silent discovery");
-            if (Quickshell.env("TEAM_PHASE") === "reload") return finish();
+            team.initialize();
+            if (Quickshell.env("TEAM_PHASE") === "reload") {
+                step = 26;
+                return;
+            }
             first = team.plan(chat, request());
             const other = team.plan(chat, request());
             check(first.id !== other.id && !team.current(first.id, request())
@@ -238,6 +260,31 @@ ShellRoot {
             break;
         case 23:
             if (cards.length !== 2) return;
+            team.frozen = true;
+            saved = drawer.model;
+            emergency.running = true;
+            break;
+        case 24:
+            if (!panicDone) return;
+            check(!team.decide(saved.cards[0], "allow").ok, "first click after independent panic refused before pulse");
+            team.advance();
+            team.frozen = false;
+            check([drawer, detached].every(v => !v.model.cards.length && v.model.attempts.length === 2
+                && v.model.attempts.every(row => row.ended === "stopped") && !v.model.room.length),
+                "external panic seals both views without a post");
+            pair();
+            break;
+        case 25:
+            if (cards.length !== 2) return;
+            team.emergencyChanged();
+            check(team.snapshot().cards.length === 2, "old stamp cannot stop a new pair");
+            return finish();
+        case 26:
+            if (s.cleanup !== "ready") return;
+            check(s.attempts.length === 2 && s.attempts.every(row => row.ended === "interrupted"
+                && row.delivery === "unknown" && !row.text && !row.answer)
+                && !s.cards.length && !s.room.length && !s.starts && !deliveries,
+                "recovery restores interrupted rows only");
             return finish();
         }
         step++;

@@ -23,11 +23,15 @@ trap '[[ -n $qspid ]] && kill "$qspid" 2>/dev/null; rm -rf -- "$T"' EXIT
 shell="$T/shell" home="$T/home"
 mkdir -p "$shell/modules/caelestia" "$T/run" "$home"/{.config,.local/state,.cache,.local/share}
 chmod 700 "$T/run"
+mkdir -p "$T/bin" || exit 2
+for name in systemctl systemd-run notify-send ydotool voxtype; do
+  printf '#!/bin/sh\nexit 1\n' > "$T/bin/$name" && chmod 700 "$T/bin/$name" || exit 2
+done
 cp -R "$here/stubs/." "$shell/"
 cp "$here/shell.qml" "$shell/shell.qml"
 cp "$II/modules/caelestia/KeybindBridge.qml" "$shell/modules/caelestia/"
 
-envs=(env -i PATH="$PATH" LANG=C.UTF-8 HOME="$home" XDG_CONFIG_HOME="$home/.config"
+envs=(env -i PATH="$T/bin:$PATH" LANG=C.UTF-8 HOME="$home" XDG_CONFIG_HOME="$home/.config"
   XDG_STATE_HOME="$home/.local/state" XDG_CACHE_HOME="$home/.cache" XDG_DATA_HOME="$home/.local/share"
   XDG_RUNTIME_DIR="$T/run" QT_QPA_PLATFORM=offscreen QS_DISABLE_CRASH_HANDLER=1)
 # One D-Bus session for the shell and the qs ipc calls (IPC itself goes through the runtime directory)
