@@ -1,0 +1,1 @@
+caelestia4: tools/ci-qml.sh runs the offscreen fake review controller with this fork’s Quickshell and a private D-Bus session.

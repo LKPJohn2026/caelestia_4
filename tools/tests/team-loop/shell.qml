@@ -1,0 +1,253 @@
+// caelestia4: real singleton and timers, disposable views and a chat with no
+// send method. A second shell starts after the first exits with cards open.
+import QtQuick
+import Quickshell
+import qs.modules.common
+import qs.services.team
+
+ShellRoot {
+    id: root
+
+    readonly property var team: TeamController
+    property int fails: 0
+    property int step: 0
+    property var drawer
+    property var detached
+    property var saved
+    property var first
+    property int deliveries: 0
+    property real before: 0
+
+    QtObject {
+        id: chat
+        property string chatToken: "first"
+        function linkValid(link) { return link.chat === chatToken; }
+    }
+
+    Component {
+        id: view
+        Item {
+            readonly property var model: TeamController.snapshot()
+            function answer(card, value) { return TeamController.decide(card, value); }
+        }
+    }
+
+    function check(ok, name) {
+        console.log((ok ? "PASS " : "FAIL ") + name);
+        if (!ok) fails++;
+    }
+
+    function request() {
+        return { action: "second-opinion", destination: "clipboard", question: "Question",
+            link: { source: "builtin", chat: chat.chatToken, questionId: "q", answerId: "a",
+                turnId: "t", questionRev: 0, answerRev: 0, outcome: "complete" } };
+    }
+
+    function pair() {
+        const p = team.plan(chat, request());
+        check(p.ok && team.start(p.id, request()).ok, "explicit start");
+    }
+
+    function finish() {
+        driver.stop();
+        console.log("TEAM DONE fails=" + fails);
+        Qt.quit();
+    }
+
+    function run() {
+        const s = team.snapshot();
+        const cards = s.cards;
+        const a = s.attempts[0], b = s.attempts[1];
+        const settings = Config.options;
+        switch (step) {
+        case 0:
+            check(!team.plan(chat, request()).ok && !team.start("", request()).ok
+                && !team.decide({}, "allow").ok && !team.profiles().length, "Review off");
+            settings.ai.review.enabled = true;
+            team.delivery = sender => { root.deliveries++; return "sent"; };
+            drawer = view.createObject(root);
+            detached = view.createObject(root);
+            check(team.profiles().length === 2 && !team.snapshot().starts && !drawer.model.cards.length
+                && !drawer.model.attempts.length && !drawer.model.room.length && deliveries === 0, "empty shell and silent discovery");
+            if (Quickshell.env("TEAM_PHASE") === "reload") return finish();
+            first = team.plan(chat, request());
+            const other = team.plan(chat, request());
+            check(first.id !== other.id && !team.current(first.id, request())
+                && team.current(other.id, request()), "distinct manual ids");
+            const edited = request();
+            edited.question += " changed";
+            check(!team.start(other.id, edited).ok, "changed brief refused");
+            settings.policies.ai = 2;
+            settings.policies.ai = 1;
+            check(!team.start(other.id, request()).ok, "old plan after policy round trip");
+            pair();
+            break;
+        case 1:
+            if (cards.length !== 2) return;
+            check(cards.every(c => c.nativeId === 0) && cards[0].decision !== cards[1].decision, "two native zeros");
+            const pending = team.plan(chat, request());
+            check(team.start(pending.id, request()).why === "busy" && deliveries === 2,
+                "no extra delivery when both slots are busy");
+            saved = drawer.model;
+            drawer.destroy();
+            drawer = null;
+            break;
+        case 2:
+            drawer = view.createObject(root);
+            check(JSON.stringify(drawer.model.cards) === JSON.stringify(saved.cards)
+                && JSON.stringify(drawer.model.attempts) === JSON.stringify(saved.attempts)
+                && s.starts === 2, "drawer recreated with both attempts and cards");
+            check(detached.answer(cards[1], "deny").ok && drawer.model.cards.length === 1
+                && !drawer.answer(cards[1], "allow").ok && drawer.answer(cards[0], "allow").ok
+                && !detached.model.cards.length, "B then A, one answer across both views");
+            break;
+        case 3:
+            if (!a.ended || !b.ended) return;
+            check(a.answer === "allow" && b.answer === "deny" && a.authorized && !b.authorized
+                && a.text === "fake-a/allow" && b.text === "fake-b/deny", "answers isolated");
+            check(s.room.length === 2 && s.room[0].sender === a.sender && s.room[1].sender === b.sender,
+                "room in post order");
+            pair();
+            break;
+        case 4:
+            if (cards.length !== 2) return;
+            check(team.decide(cards[0], "allow").ok && team.decide(cards[1], "deny").ok, "A then B");
+            break;
+        case 5:
+            if (!a.ended || !b.ended) return;
+            check(a.text === "fake-a/allow" && b.text === "fake-b/deny", "same results in opposite order");
+            pair();
+            break;
+        case 6:
+            if (cards.length !== 2) return;
+            check(team.cancel(a.attempt).ok && !team.decide(cards[0], "allow").ok
+                && team.decide(cards[1], "allow").ok, "cancel A while waiting");
+            break;
+        case 7:
+            if (!b.ended) return;
+            check(a.ended === "stopped" && !a.passed && b.passed && !cards.length, "B alone finished");
+            pair();
+            break;
+        case 8:
+            if (cards.length !== 2) return;
+            team.decide(cards[1], "deny");
+            team.decide(cards[0], "allow");
+            team.cancel(a.attempt);
+            const stopped = JSON.stringify(team.snapshot());
+            team.reply(a.attempt, a.generation, "late");
+            check(stopped === JSON.stringify(team.snapshot()), "late reply ignored after stop");
+            break;
+        case 9:
+            if (!b.ended) return;
+            check(a.ended === "stopped" && b.ended === "finished", "stop after reverse decisions");
+            deliveries = 0;
+            team.delivery = sender => { root.deliveries++; return sender === "fake-a" ? "unknown" : "sent"; };
+            pair();
+            break;
+        case 10:
+            if (cards.length !== 1) return;
+            check(a.delivery === "unknown" && a.ended === "interrupted", "uncertain input");
+            before = Date.now();
+            break;
+        case 11:
+            if (Date.now() - before < 350) return;
+            check(deliveries === 2 && a.delivery === "unknown", "no retry across timer ticks");
+            team.delivery = sender => "sent";
+            team.cancel(b.attempt);
+            pair();
+            break;
+        case 12:
+            if (cards.length !== 2) return;
+            let refused = true;
+            for (let i = 1; i <= 32; i++)
+                if (team.ask(team.workers[0], i, Date.now()).why !== "too-many-open") refused = false;
+            check(refused && JSON.stringify(team.snapshot().cards) === JSON.stringify(cards), "flood preserves cards");
+            check(!team.decide(Object.assign({}, cards[0], { action: "different" }), "allow").ok, "changed action");
+            team.decide(cards[0], "allow");
+            team.reply(a.attempt, a.generation, "x".repeat(team.replyLimit + 1));
+            team.workers[1].deadline = Date.now();
+            break;
+        case 13:
+            if (!b.ended) return;
+            check(a.reply === "partial" && !a.passed && a.text.length === team.replyLimit
+                && b.ended === "interrupted" && !cards.length, "reply and deadline bounds");
+            pair();
+            break;
+        case 14:
+            if (cards.length !== 2) return;
+            settings.policies.ai = 2;
+            check(!team.decide(cards[0], "allow").ok && !team.snapshot().cards.length, "policy invalidates cards");
+            pair();
+            break;
+        case 15:
+            if (cards.length !== 2) return;
+            settings.policies.ai = 0;
+            check(!team.plan(chat, request()).ok && !team.start(first.id, request()).ok
+                && !team.decide(cards[0], "allow").ok, "AI off");
+            settings.policies.ai = 1;
+            pair();
+            break;
+        case 16:
+            if (cards.length !== 2) return;
+            team.panic();
+            check(team.snapshot().attempts.every(x => x.ended === "stopped")
+                && !team.snapshot().cards.length && !team.decide(cards[0], "allow").ok, "panic expires both");
+            pair();
+            break;
+        case 17:
+            if (cards.length !== 2) return;
+            team.decide(cards[0], "allow");
+            team.decide(cards[1], "allow");
+            break;
+        case 18:
+            if (!a.ended || !b.ended) return;
+            if (s.room.length < team.roomLimit) {
+                pair();
+                step = 17;
+                return;
+            }
+            saved = s.room[0].attempt;
+            pair();
+            break;
+        case 19:
+            if (cards.length !== 2) return;
+            team.decide(cards[0], "allow");
+            team.decide(cards[1], "allow");
+            break;
+        case 20:
+            if (!a.ended || !b.ended) return;
+            check(s.room.length === team.roomLimit && s.room[0].attempt !== saved
+                && team.book.order.length <= 16, "bounded room and history");
+            first = team.plan(chat, request());
+            chat.chatToken = "second";
+            check(!team.current(first.id, request()) && !team.snapshot().room.length
+                && !team.snapshot().attempts.length, "chat clear revokes manual brief and room");
+            pair();
+            break;
+        case 21:
+            if (cards.length !== 2) return;
+            team.decide(cards[0], "allow");
+            break;
+        case 22:
+            if (!a.ended) return;
+            settings.ai.review.enabled = false;
+            check(s.room.length === 1 && !team.snapshot().room.length && !team.snapshot().cards.length
+                && !team.decide(cards[0], "allow").ok, "Review off clears room and live card");
+            settings.ai.review.enabled = true;
+            pair();
+            break;
+        case 23:
+            if (cards.length !== 2) return;
+            return finish();
+        }
+        step++;
+    }
+
+    Timer {
+        id: driver
+        running: true
+        repeat: true
+        interval: 25
+        onTriggered: root.run()
+    }
+}
