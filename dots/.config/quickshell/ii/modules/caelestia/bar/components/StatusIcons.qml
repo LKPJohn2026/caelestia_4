@@ -13,6 +13,7 @@ import qs as E4Root // caelestia4: keep (GlobalStates.agentStarted)
 import qs.modules.common as E4C // caelestia4: keep (ai options)
 import qs.services as E4S // caelestia4: keep (Dictation)
 import qs.services.acp as E4Acp // caelestia4: keep (AcpClient)
+import qs.services.team as E4Team // caelestia4: keep (TeamController: review counts)
 import "agentStatus.js" as AgentStatus
 
 StyledRect {
@@ -58,7 +59,12 @@ StyledRect {
         "busy": root.acpInUse && E4Acp.AcpClient.busy,
         "hands": root.acpInUse ? E4Acp.AcpClient.hands : null
     })
-    readonly property bool privacyShown: AgentStatus.privacyShown(root.micInUse, root.screenCaptured, root.agentInd)
+    // caelestia4: reviews (services/team/TeamController.qml), read only with Review on: how many run and how many
+    // wait for an answer, as two numbers. A click opens the Assistant on the request list
+    readonly property bool reviewOn: aiOptions.review?.enabled ?? false
+    readonly property var reviewInd: AgentStatus.reviews(root.reviewOn,
+        root.reviewOn && E4Team.TeamController.changes >= 0 ? E4Team.TeamController.snapshot() : null)
+    readonly property bool privacyShown: AgentStatus.privacyShown(root.micInUse, root.screenCaptured, root.agentInd) || root.reviewInd.shown
 
     // Entries that can shrink to nothing, spacing included
     function collapsed(entry: var): bool {
@@ -171,6 +177,44 @@ StyledRect {
                                         name: "the bar's agent hands pulse"
                                         active: root.agentInd.handsActive
                                         fadeOut.to: 0.35
+                                    }
+                                }
+
+                                // caelestia4: reviews. Requests that wait for the user's answer (in the error
+                                // colour, they need the user) and reviews that run, each with its own number
+                                Column {
+                                    id: reviewCounts
+
+                                    objectName: "barReviewCounts"
+                                    visible: root.reviewInd.shown
+                                    spacing: 0
+
+                                    MaterialIcon {
+                                        anchors.horizontalCenter: parent.horizontalCenter
+                                        text: "rate_review"
+                                        color: root.reviewInd.waiting > 0 ? Colours.palette.m3error : root.colour
+                                        fontStyle: Tokens.font.icon.medium
+                                        fill: 1
+                                    }
+                                    StyledText {
+                                        objectName: "barReviewWaiting"
+                                        anchors.horizontalCenter: parent.horizontalCenter
+                                        visible: root.reviewInd.waiting > 0
+                                        text: String(root.reviewInd.waiting)
+                                        color: Colours.palette.m3error
+                                        font: Tokens.font.label.small
+                                    }
+                                    StyledText {
+                                        objectName: "barReviewActive"
+                                        anchors.horizontalCenter: parent.horizontalCenter
+                                        visible: root.reviewInd.active > 0
+                                        text: String(root.reviewInd.active)
+                                        color: root.colour
+                                        font: Tokens.font.label.small
+                                    }
+                                    TapHandler {
+                                        // Sets the page first, then opens: the chat pages are not made by this
+                                        onTapped: if (E4Team.TeamController.showReviews()) E4Root.GlobalStates.sidebarLeftOpen = true
                                     }
                                 }
                             }

@@ -1,0 +1,1 @@
+caelestia4: tools/ci-qml.sh runs the real SidebarLeftContent.qml and ReviewList.qml offscreen, with the real TeamController and stub chat pages.

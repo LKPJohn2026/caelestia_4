@@ -21,6 +21,20 @@ function indicator(state) {
     return out;
 }
 
+// What the bar shows for reviews, from TeamController.snapshot(): `active` is the attempts still running, `waiting`
+// the cards that wait for the user's answer. Two numbers, never one sum: a card that waits needs the user, a run
+// that works does not. Anything that is not a snapshot counts as nothing
+function reviews(enabled, snapshot) {
+    var s = snapshot || {};
+    var attempts = Array.isArray(s.attempts) ? s.attempts : [], cards = Array.isArray(s.cards) ? s.cards : [];
+    var active = 0;
+    for (var i = 0; i < attempts.length; i++)
+        if (attempts[i] && attempts[i].ended === "") active += 1;
+    var out = { active: enabled === true ? active : 0, waiting: enabled === true ? cards.length : 0 };
+    out.shown = out.active > 0 || out.waiting > 0;
+    return out;
+}
+
 // The privacy group collapses only when nothing in it is on
 function privacyShown(micInUse, screenCaptured, ind) {
     return micInUse === true || screenCaptured === true || (ind ? ind.shown === true : false);

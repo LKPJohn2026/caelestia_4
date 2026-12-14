@@ -2517,7 +2517,7 @@ const U = loadJs("modules/common/functions/untrusted.js", ["isWebUrl", "markdown
         ok("no FileView on a device; the new Python scripts keep sys.path as python3 -I sets it");
     }
 
-    // 6g. The assistant IPC target: exactly agent() and panic() (C18: any process of the user can call IPC, the
+    // 6g. The assistant IPC target: exactly agent(), panic() and reviews(), which only shows a page (C18: any process of the user can call IPC, the
     // agent's own Bash too, so nothing there starts the microphone or moves a session to a terminal)
     {
         const kbSrc = read("modules/caelestia/KeybindBridge.qml");
@@ -2525,7 +2525,11 @@ const U = loadJs("modules/common/functions/untrusted.js", ["isWebUrl", "markdown
             .filter(m => /^\s*target: "assistant"$/m.test(m[2]));
         assert.strictEqual(handlers.length, 1, "one assistant IpcHandler");
         const fns = [...handlers[0][2].matchAll(/^\s*function (\w+)\(([^)]*)\)/gm)].map(m => `${m[1]}(${m[2]})`);
-        assert.deepStrictEqual(fns, ["agent()", "panic()"]);
+        assert.deepStrictEqual(fns, ["agent()", "panic()", "reviews()"]);
+        // reviews() shows the request list and nothing else: it answers no request and starts no review or agent
+        assert.ok(/function reviews\(\): void \{\n\s*root\.openReviews\(\);\n\s*\}/.test(handlers[0][2]));
+        const openReviews = /function openReviews\(\): void \{([\s\S]*?)\n    \}/.exec(kbSrc)[1];
+        assert.ok(!/decide|cancel|\.start\(|\.plan\(|importReply|AcpClient|Dictation|backend/.test(openReviews), "openReviews does more than show the list");
         assert.ok(!/^\s*(property|signal)\b/m.test(handlers[0][2]),
                   "the assistant IpcHandler has a property or signal");
         assert.ok(/function panic\(\): void \{\n\s*E4Acp\.AcpClient\.panic\(true\);\n\s*\}/.test(handlers[0][2]));

@@ -32,10 +32,48 @@ Singleton {
     property int serial: 0
     readonly property string nonce: Math.random().toString(36).slice(2)
 
+    // Which page the Assistant shows, in the drawer and in its detached window alike: "chat" or "reviews" (the
+    // request list, assistant/ReviewList.qml). It lives here, not in a view, so opening the Assistant on the list
+    // can be decided before any chat page exists: the chat pages are what start the selected agent and take a
+    // staged hand-off or a dictated text, and looking at a request must do none of that.
+    property string page: "chat"
+
+    function showReviews() {
+        if (Policy.refusal(policy, policy?.revision)) return false;
+        page = "reviews";
+        return true;
+    }
+
+    function showChat() {
+        page = "chat";
+    }
+
+    // Replies the user pasted in for the selected brief, after taking the copied brief to a tool of their own.
+    // Each is { briefId, text, source: "user-supplied" }: the shell did not see where it came from and checks
+    // nothing in it. Kept in memory only, with the brief: clear() and a new chat drop them.
+    property var imports: []
+    readonly property int importLimit: 8
+    readonly property int importChars: 65536
+
+    // An explicit import into the brief `id`. Refused when that brief is no longer the selected one, when its chat,
+    // link or policy revision moved (current()), and over the bounds. It sends nothing and marks nothing reviewed.
+    function importReply(id, request, text) {
+        const why = Policy.refusal(policy, brief?.revision);
+        if (why) return Attempts.refuse(why);
+        if (!current(id, request)) return Attempts.refuse("stale-brief");
+        if (typeof text !== "string" || text.trim() === "") return Attempts.refuse("empty");
+        if (text.length > importChars) return Attempts.refuse("too-long");
+        if (imports.length >= importLimit) return Attempts.refuse("too-many");
+        imports.push({ briefId: id, text: text, source: "user-supplied" });
+        changes++;
+        return { ok: true, why: "" };
+    }
+
     function refreshPolicy() {
         const next = Policy.update(policy, ai, review);
         if (next === policy) return;
         policy = next;
+        if (Policy.refusal(policy, policy.revision)) page = "chat"; // no list to show with Review or the AI off
         if (!source) return;
         if (Policy.refusal(policy, policy.revision)) clear();
         else panic();
@@ -54,6 +92,7 @@ Singleton {
         brief = null;
         workers = [];
         room = [];
+        imports = [];
         // A stale view or callback may still hold an id from the previous chat.
         const fresh = Attempts.newBook(book.limits);
         fresh.nextAttempt = book.nextAttempt;
@@ -226,6 +265,8 @@ Singleton {
         return { version: changes, starts: starts, cards: Attempts.openDecisions(book),
             attempts: workers.map(w => Object.assign(Attempts.status(book, w.attempt),
                 { sender: w.sender, answer: w.answer, text: w.text })),
-            room: room.map(post => Object.assign({}, post)) };
+            room: room.map(post => Object.assign({}, post)),
+            brief: brief ? { id: brief.id, started: brief.started } : null,
+            imports: imports.map(item => Object.assign({}, item)) };
     }
 }

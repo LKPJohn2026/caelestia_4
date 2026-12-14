@@ -21,6 +21,7 @@ import qs // caelestia4: keep
 import qs.modules.common as E4C // caelestia4: keep
 import qs.services as E4S // caelestia4: keep (Ai, Dictation, AssistantHandoff, Translation)
 import qs.services.acp as E4Acp // caelestia4: keep (AcpClient)
+import qs.services.team as E4Team // caelestia4: keep (TeamController: the Assistant's page)
 import qs.modules.caelestia.adapters
 
 Scope {
@@ -263,6 +264,18 @@ Scope {
 
     // caelestia4: Super+Ctrl+A opens the assistant on the agent backend, and keeps it there (ai.backend, as /backend
     // acp does; AiChat starts the agent when its backend becomes acp). The input gets the focus
+    // caelestia4: open the Assistant on the review request list (assistant/ReviewList.qml), also with the bar hidden
+    // (`qs ipc call assistant reviews`). The page is set before the drawer opens, so the chat pages are not made by
+    // this: no agent starts, and a staged hand-off or a dictated text stays where it is. Does nothing with the AI or
+    // Review off (TeamController.showReviews refuses)
+    function openReviews(): void {
+        if (!root.aiAllowed)
+            return;
+        if (!E4Team.TeamController.showReviews())
+            return;
+        root.assistant(true);
+    }
+
     function openAgent(): void {
         if (!root.aiAllowed)
             return;
@@ -400,6 +413,9 @@ Scope {
         }
         function panic(): void {
             E4Acp.AcpClient.panic(true);
+        }
+        function reviews(): void {
+            root.openReviews();
         }
     }
 

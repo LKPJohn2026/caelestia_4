@@ -607,8 +607,9 @@ shortcuts list them. Change their keys there: Nexus writes `custom/nexus-keybind
 `agent-panic.py` by itself (so it works when the shell hangs); Nexus moves both together, and turning it off there
 turns off both.
 
-The shell also answers `qs -c ii ipc call assistant agent` (the same as Super+Ctrl+A) and `assistant panic` (the
-panic key, with the script). Nothing else: any program of yours can make IPC calls, the agent's own commands too, so
+The shell also answers `qs -c ii ipc call assistant agent` (the same as Super+Ctrl+A), `assistant panic` (the
+panic key, with the script) and `assistant reviews` (opens the review request list; it answers no request and starts
+nothing). Nothing else: any program of yours can make IPC calls, the agent's own commands too, so
 there is no IPC call that starts the microphone or moves the session to a terminal. The binds' Hyprland globals
 (`quickshell:assistantTerminal`, `quickshell:assistantDictate` and the others) are just as open: any program of yours
 can dispatch them with `hyprctl dispatch global` or through Hyprland's socket. So the sidebar treats a `hyprctl` command
@@ -713,6 +714,27 @@ was stopped, failed or cut short (a length limit, a filter), for a step that led
 or for the replies of a session loaded again. If the chat changes while the preview is open (you edit or delete either
 message, make the answer again, send a new message, clear or load a chat), the preview closes and nothing is copied;
 open **Review** again. A brief too long to copy whole is refused, never cut.
+
+### The review request list
+
+With **Review** on, the Assistant has a second page, **Review requests**. It lists the reviews that run, the requests
+that wait for your answer (who asks, exactly what for, and the answers you can give), what reviewers posted, and
+replies you pasted in yourself. For now the only reviewers are simulated ones used by the tests, so on a normal desktop
+the page is mostly empty; it is the place where managed reviews will show up.
+
+- **Opening it.** Click the review counts in the bar (they appear when a review runs or a request waits: one number
+  for waiting requests, one for running reviews), or run `qs ipc call assistant reviews`, which also works with the bar
+  hidden. **Back to chat** returns.
+- **Looking is not answering.** Showing a request, closing the drawer, detaching the Assistant or looking from another
+  monitor answers nothing. Only a click on one of the request's own answer buttons does. A click that comes too late
+  (the request was answered, expired or changed) is refused, and the page says so.
+- **Your chat is left alone.** Opening the Assistant on this page does not start the selected agent and does not take
+  a staged hand-off or a dictated text into the input: those wait until you go to the chat. If the chat was already
+  open, going to the list and back keeps your draft, a running reply and a dictation in progress as they were.
+- **Pasting a reply back.** After **Copy review brief**, the page offers a box for the reply you got from the other
+  tool. **Import a reply** keeps it beside the chat, labelled "Pasted by you. Not checked.". It is kept in memory on
+  this PC until the chat changes, it is never sent anywhere, and it does not mark anything as reviewed. An import is
+  refused if the brief is no longer the one you copied last or the chat changed since.
 
 ### Dictation
 

@@ -54,7 +54,7 @@ if [[ -n $ready ]]; then
   # The assistant target's functions: exactly agent() and panic()
   fns=$(awk '/^target /{t=$2} t=="assistant" && /^  function /{print $2}' <<<"$show" |
     sed 's/(.*//' | sort | tr '\n' ' ')
-  if [[ $fns == "agent panic " ]]; then echo "ok: qs ipc show: target assistant has exactly agent and panic"
+  if [[ $fns == "agent panic reviews " ]]; then echo "ok: qs ipc show: target assistant has exactly agent, panic and reviews"
   else echo "FAIL: qs ipc show: the assistant target has: ${fns:-nothing}"; printf '%s\n' "$show" | head -20; fail=1; fi
   for f in panic agent; do
     r=$(ipc call assistant "$f") && ! grep -qi 'not found' <<<"$r" ||
@@ -67,9 +67,17 @@ if [[ -n $ready ]]; then
       echo "ok: qs ipc call assistant $f does not exist"
     else echo "FAIL: qs ipc call assistant $f worked"; fail=1; fi
   done
-  # policies.ai 0: `assistant agent` does nothing, `assistant panic` still runs (checked by test finish)
+  # `assistant reviews`: nothing with Review off; with it on, the page is set and the drawer opens, the backend and
+  # the agent untouched (checked by test reviewsOff / reviewsOn)
+  ipc call test reviewsStart >/dev/null
+  ipc call assistant reviews >/dev/null
+  ipc call test reviewsOff >/dev/null
+  ipc call assistant reviews >/dev/null
+  ipc call test reviewsOn >/dev/null
+  # policies.ai 0: `assistant agent` and `assistant reviews` do nothing, `assistant panic` still runs (checked by
+  # test finish)
   ipc call test aiOff >/dev/null
-  for f in agent panic; do ipc call assistant "$f" >/dev/null; done
+  for f in agent reviews panic; do ipc call assistant "$f" >/dev/null; done
   ipc call test finish >/dev/null
 fi
 wait "$qspid"; status=$?

@@ -1,6 +1,7 @@
 import Caelestia.Config as CC // caelestia4: Tokens as CC.Tokens (unaliased, Caelestia's Config would shadow end-4's)
 import qs.modules.caelestia.adapters // caelestia4: Colours (end-4 services below win shared names)
 import qs.services
+import qs.services.team // caelestia4: TeamController (which page is shown)
 import qs.modules.common
 import qs.modules.common.widgets
 import QtQuick
@@ -25,14 +26,32 @@ Item {
         ...(root.translatorEnabled ? [{"icon": "translate", "name": Translation.tr("Translator")}] : []),
         ...((root.animeEnabled && !root.animeCloset) ? [{"icon": "bookmark_heart", "name": Translation.tr("Anime")}] : [])
     ]
-    property int tabCount: swipeView.count
+    // caelestia4: two pages. "chat" is end-4's tabs (the AI chat, the translator, ...); "reviews" is the request list
+    // (ReviewList.qml). The word lives in TeamController, so the drawer and the detached window agree and it can be
+    // set before this item exists.
+    // The chat pages are made the first time the page is "chat", and not before: making AiChat starts the selected
+    // agent and takes a staged hand-off and a dictated text into its input, and looking at a review request must do
+    // none of that. Once made they stay, hidden while the list is shown, so the draft, a running turn and a
+    // dictation in progress are as they were when the user comes back.
+    readonly property bool listShown: TeamController.page === "reviews"
+    property bool chatMade: false
+    onListShownChanged: {
+        if (!root.listShown) root.chatMade = true;
+        // The keyboard follows the page (in the window the user is in): the hidden page must not keep it
+        if (root.Window.active) Qt.callLater(root.focusActiveItem);
+    }
+    Component.onCompleted: if (!root.listShown) root.chatMade = true
+    readonly property var swipeView: chatLoader.item?.swipe ?? null
+    property int tabCount: swipeView?.count ?? 0
 
     function focusActiveItem() {
-        swipeView.currentItem.forceActiveFocus()
+        if (root.listShown) listLoader.item?.forceActiveFocus();
+        else swipeView?.currentItem?.forceActiveFocus();
     }
 
     Keys.onPressed: (event) => {
         if (event.modifiers === Qt.ControlModifier) {
+            if (root.listShown || !swipeView) return; // caelestia4: the tabs are not on screen
             if (event.key === Qt.Key_PageDown) {
                 swipeView.incrementCurrentIndex()
                 event.accepted = true;
@@ -55,7 +74,7 @@ Item {
         RowLayout {
             id: tabBar
 
-            visible: root.tabButtonList.length > 1
+            visible: root.tabButtonList.length > 1 && !root.listShown && root.swipeView !== null // caelestia4
             Layout.fillWidth: true
             spacing: CC.Tokens.spacing.small
 
@@ -69,17 +88,47 @@ Item {
                     Layout.fillWidth: true
                     type: IconTextButton.Tonal
                     isToggle: true
-                    checked: swipeView.currentIndex === index
+                    checked: root.swipeView?.currentIndex === index
                     icon: modelData.icon
                     text: modelData.name
-                    onClicked: swipeView.setCurrentIndex(index)
+                    onClicked: root.swipeView?.setCurrentIndex(index)
                 }
             }
         }
 
-        StyledRect {
+        Loader { // caelestia4: the request list, only while it is the page
+            id: listLoader
+            objectName: "reviewListLoader"
+            active: root.listShown
+            visible: active
             Layout.fillWidth: true
             Layout.fillHeight: true
+            sourceComponent: StyledRect {
+                radius: CC.Tokens.rounding.large
+                color: Colours.tPalette.m3surfaceContainer
+
+                ReviewList {
+                    anchors.fill: parent
+                }
+            }
+        }
+
+        Loader { // caelestia4: the chat pages, made on the first visit and kept (chatMade above)
+            id: chatLoader
+            objectName: "chatPagesLoader"
+            active: root.chatMade
+            visible: active && !root.listShown
+            enabled: visible // hidden, it takes no key: a disabled item cannot hold the keyboard
+            Layout.fillWidth: true
+            Layout.fillHeight: true
+            sourceComponent: chatPages
+        }
+
+        Component {
+            id: chatPages
+
+        StyledRect {
+            readonly property alias swipe: swipeView
             implicitWidth: swipeView.implicitWidth
             implicitHeight: swipeView.implicitHeight
             radius: CC.Tokens.rounding.large
@@ -107,6 +156,8 @@ Item {
                     ...(root.animeEnabled ? [anime.createObject()] : []),
                 ]
             }
+        }
+
         }
 
         Component {

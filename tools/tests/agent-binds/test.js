@@ -14,7 +14,7 @@ const read = p => fs.readFileSync(path.join(II, p), "utf8");
 function loadJs(p, names) {
     return new Function(read(p).replace(/^\.pragma library\s*/, "") + `\nreturn { ${names.join(", ")} };`)();
 }
-const A = loadJs("modules/caelestia/bar/components/agentStatus.js", ["indicator", "privacyShown", "bindName"]);
+const A = loadJs("modules/caelestia/bar/components/agentStatus.js", ["indicator", "privacyShown", "bindName", "reviews"]);
 let n = 0;
 const ok = name => { n++; console.log("ok: " + name); };
 const code = text => text.split("\n").filter(l => !/^\s*\/\//.test(l)).join("\n"); // comment lines out
@@ -204,6 +204,25 @@ const customBefore = fs.readFileSync(path.join(hypr, "custom/keybinds.lua"), "ut
     ok("a remap in Nexus moves the panic pair together, and never writes custom/keybinds.lua");
 }
 
+// ---- agentStatus.js reviews(): running reviews and waiting requests, counted apart
+{
+    const att = ended => ({ attempt: "a", ended });
+    const snap = (live, cards, extra) => ({ attempts: [...Array(live).fill(0).map(() => att("")), att("stopped"), att("finished")].concat(extra || []),
+        cards: Array(cards).fill(0).map((_, i) => ({ decision: "d" + i })) });
+    for (const [live, cards] of [[0, 0], [2, 0], [1, 2], [0, 1]]) {
+        const s1 = snap(live, cards), frozen = JSON.stringify(s1);
+        const r1 = A.reviews(true, s1), r2 = A.reviews(true, s1);
+        assert.deepStrictEqual(r1, { active: live, waiting: cards, shown: live + cards > 0 });
+        assert.deepStrictEqual(r1, r2);
+        assert.strictEqual(JSON.stringify(s1), frozen, "the snapshot is not changed");
+        assert.deepStrictEqual(A.reviews(false, s1), { active: 0, waiting: 0, shown: false }, "Review off: nothing, whatever the snapshot");
+    }
+    for (const bad of [null, undefined, {}, { attempts: "x", cards: 3 }, { attempts: [null, 1, "a"], cards: [] }, []])
+        assert.deepStrictEqual(A.reviews(true, bad), { active: 0, waiting: 0, shown: false });
+    assert.ok(!("total" in A.reviews(true, snap(1, 2))), "never one sum");
+    ok("reviews(): active and waiting are counted apart, ended attempts are not active, Review off shows nothing");
+}
+
 // ---- KeybindBridge.qml: the four shortcuts, the hand-off connection and the `assistant` IPC target (pins; they run
 // for real in tools/tests/agent-binds-loop)
 // The { } block that opens at or after index i
@@ -240,11 +259,17 @@ const blocks = (text, opener) => {
     const ipc = blocks(text, "IpcHandler {").filter(b => /target: "assistant"/.test(b));
     assert.strictEqual(ipc.length, 1, "one assistant target");
     const fns = [...ipc[0].matchAll(/function (\w+)\(/g)].map(m => m[1]);
-    assert.deepStrictEqual(fns, ["agent", "panic"], "only agent and panic: no dictate, no terminal (C18)");
+    assert.deepStrictEqual(fns, ["agent", "panic", "reviews"], "agent, panic and reviews: no dictate, no terminal (C18)");
+    // reviews() only shows a page: it goes through openReviews, which sets the page before the drawer opens and
+    // touches neither the backend nor the agent
+    assert.ok(/function reviews\(\): void \{\s*root\.openReviews\(\);\s*\}/.test(ipc[0]));
+    const openReviews = fn("openReviews");
+    assert.ok(/if \(!root\.aiAllowed\)\s*return;\s*if \(!E4Team\.TeamController\.showReviews\(\)\)\s*return;\s*root\.assistant\(true\);/.test(openReviews));
+    assert.ok(!/backend|AcpClient|Dictation|AssistantHandoff|focusTimer/.test(openReviews), "openReviews touches nothing of Single");
     assert.ok(/function panic\(\): void \{\s*E4Acp\.AcpClient\.panic\(true\);\s*\}/.test(ipc[0]),
               "IPC panic runs the script");
     assert.ok(!/Dictation|handOffToTerminal|property/.test(ipc[0]));
-    ok("IPC target assistant: exactly agent() and panic(), panic(true)");
+    ok("IPC target assistant: exactly agent(), panic() and reviews(); panic(true)");
 
     const conn = blocks(text, "Connections {").filter(b => /target: E4S\.AssistantHandoff/.test(b));
     assert.strictEqual(conn.length, 1);
@@ -296,6 +321,13 @@ for (const f of ["modules/caelestia/bar/components/StatusIcons.qml", "modules/ca
     assert.ok(/CappedPulse \{[^}]*target: handsIcon[^}]*active: root\.agentInd\.handsActive/.test(hands));
     assert.ok(/visible: root\.agentInd\.dictation !== ""/.test(icon("mic").find(b => /agentInd/.test(b))));
     ok("the bar: the group shows the agent, its computer-use tools and dictation, and reads them only when in use");
+
+    // Reviews in the bar: two numbers, read only with Review on; the click sets the page before it opens the drawer
+    assert.ok(/reviewInd: AgentStatus\.reviews\(root\.reviewOn,\s*root\.reviewOn && E4Team\.TeamController\.changes >= 0 \? E4Team\.TeamController\.snapshot\(\) : null\)/.test(text));
+    assert.ok(/visible: root\.reviewInd\.waiting > 0\s*text: String\(root\.reviewInd\.waiting\)/.test(text) && /visible: root\.reviewInd\.active > 0\s*text: String\(root\.reviewInd\.active\)/.test(text));
+    assert.ok(/onTapped: if \(E4Team\.TeamController\.showReviews\(\)\) E4Root\.GlobalStates\.sidebarLeftOpen = true/.test(text));
+    assert.ok(!/TeamController\.(decide|cancel|start|plan|importReply|panic)\(/.test(text), "the bar answers and starts nothing");
+    ok("the bar: review counts are two numbers, and a click only opens the list");
 
     const pop = code(read("modules/caelestia/bar/popouts/Privacy.qml"));
     assert.ok(/AgentStatus\.bindName\(E4S\.HyprlandKeybinds\.keybinds, "agentPanic", "Super\+Shift\+Esc"\)/.test(pop));

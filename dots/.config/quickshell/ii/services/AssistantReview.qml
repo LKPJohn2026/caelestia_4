@@ -3,6 +3,7 @@ pragma Singleton
 import QtQuick
 import Quickshell
 import qs.modules.common
+import qs.services.team
 import "team/plan.js" as Plan
 
 /**
@@ -140,7 +141,22 @@ Singleton {
         root.writeClipboard(outgoing);
         root.copies += 1;
         root.copied = true;
+        // The copied brief becomes the selected one of the request list (TeamController.plan gives it an id of its
+        // own): a reply the user brings back can then be imported for exactly this brief. Nothing is started
+        const request = root.requestFor(p, p.action, p.range);
+        const planned = TeamController.plan(p.service, request);
+        root.planned = planned.ok ? { "id": planned.id, "request": request } : null;
         return "copied";
+    }
+
+    // The brief copied last, as the request list knows it: { id, request }, or null
+    property var planned: null
+
+    // A reply the user pasted for the brief `id` (assistant/ReviewList.qml). Refused unless that brief is still the
+    // one copied last and still current (TeamController.importReply checks the chat, the link and the policy)
+    function importReply(id: string, text: string): var {
+        if (root.planned === null || root.planned.id !== id) return { "ok": false, "why": "stale-brief" };
+        return TeamController.importReply(id, root.planned.request, text);
     }
 
     // The chat moved on (a new message, a deletion, a cleared or loaded chat, another agent): the preview goes

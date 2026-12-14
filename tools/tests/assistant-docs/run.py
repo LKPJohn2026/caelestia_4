@@ -169,13 +169,13 @@ check(row is not None and set(combo(k) for k in re.findall(r"Super\+[A-Za-z+]+",
 # ---- 3. IPC ----
 handler = re.search(r'IpcHandler\s*\{\s*target:\s*"assistant"(.*?)\n    \}', bridge, re.S)
 functions = sorted(re.findall(r"function (\w+)\(", handler.group(1))) if handler else []
-check(functions == ["agent", "panic"], f"the assistant IPC target has agent and panic ({functions})")
+check(functions == ["agent", "panic", "reviews"], f"the assistant IPC target has agent, panic and reviews ({functions})")
 binds_part = flat(part(acp, "### Key binds"))
 named = sorted(set(re.findall(r"`(?:qs -c ii ipc call )?assistant (\w+)`", binds_part)))
 check(named == functions, f"agents.md names the IPC functions there are ({named})")
 shell_part = flat(shell_md[shell_md.find("The `assistant` target"):][:800])
 check(sorted(set(re.findall(r"`(\w+)` (?:opens|stops)", shell_part))) == functions
-      and "two functions only" in shell_part, "shell.md names exactly the assistant target's functions")
+      and "three functions only" in shell_part, "shell.md names exactly the assistant target's functions")
 
 # ---- 4. option tables ----
 defaults_src = read(II / "modules/caelestia/nexus/registry/E4Defaults.js")

@@ -1,0 +1,288 @@
+pragma ComponentBehavior: Bound
+
+import Caelestia.Config as CC // caelestia4: Tokens as CC.Tokens (unaliased, Caelestia's Config would shadow end-4's)
+import qs.modules.caelestia.adapters // caelestia4: Colours (end-4 services below win shared names)
+import qs.services
+import qs.services.team
+import qs.modules.common
+import QtQuick
+import QtQuick.Controls
+import QtQuick.Layouts
+import qs.modules.caelestia.components // caelestia4: last, so StyledText is Caelestia's
+import qs.modules.caelestia.components.controls as CCtl // caelestia4: Caelestia buttons (aliased: other control names clash with end-4 widgets)
+
+// caelestia4: the review request list, the Assistant's second page (TeamController.page === "reviews"). It shows what
+// services/team/TeamController.qml holds: the reviews that run, the requests that wait for an answer, what the
+// reviewers posted, and the replies the user pasted in for a copied brief.
+// It is a view and nothing more. Showing a request does not answer it: only a click on one of the request's own
+// answer buttons does (TeamController.decide). Opening or closing this page starts no agent, touches no chat
+// message and leaves the chat's draft, a staged hand-off and a dictated text where they are: the chat pages are a
+// separate item that this page neither creates nor destroys (SidebarLeftContent.qml).
+Item {
+    id: root
+
+    // Read again whenever the controller says something changed (its version counter): the snapshot is a copy
+    readonly property var snap: TeamController.changes >= 0 ? TeamController.snapshot() : null
+    readonly property var attempts: snap?.attempts ?? []
+    readonly property var cards: snap?.cards ?? []
+    readonly property var posts: snap?.room ?? []
+    readonly property var imports: snap?.imports ?? []
+    // The brief a pasted reply would belong to: the one copied last, if it is still the selected one
+    readonly property var planned: AssistantReview.planned
+    readonly property bool canImport: planned !== null && (snap?.brief?.id ?? "") === planned.id
+    property string notice: "" // the last refusal, in words
+    // The brief the text in the import box was pasted for: set when the box gets its first text. Import names this
+    // brief, not whichever one is selected by the time of the click (another view may have copied a new brief)
+    property string boxBrief: ""
+
+    function senderOf(attempt: string): string {
+        for (const a of root.attempts)
+            if (a.attempt === attempt) return a.sender;
+        return "";
+    }
+
+    // A status word of attempts.js, in words
+    function word(w: string): string {
+        const words = ({
+            "pending": Translation.tr("Working"), "unknown": Translation.tr("State unknown"),
+            "finished": Translation.tr("Finished"), "failed": Translation.tr("Failed"),
+            "stopped": Translation.tr("Stopped"), "interrupted": Translation.tr("Interrupted"),
+            "waiting": Translation.tr("no reply yet"), "reply-missing": Translation.tr("reply missing"),
+            "reply-partial": Translation.tr("reply cut short"), "reply-complete": Translation.tr("reply received"),
+            "delivery-unknown": Translation.tr("not known whether the request arrived")
+        });
+        return words[w] ?? w;
+    }
+
+    function refusalText(why: string): string {
+        if (why === "stale-brief" || why === "stale-card" || why === "policy-changed" || why === "expired"
+                || why === "action-changed" || why === "attempt-ended" || why === "answered" || why === "unknown")
+            return Translation.tr("This is no longer current, so nothing was done.");
+        if (why === "too-long") return Translation.tr("That reply is too long to keep.");
+        if (why === "too-many") return Translation.tr("No more replies can be kept for this chat.");
+        if (why === "empty") return Translation.tr("There is no text to import.");
+        return Translation.tr("That was refused, and nothing was done.");
+    }
+
+    function answer(card: var, value: string): void {
+        const result = TeamController.decide(card, value);
+        root.notice = result.ok ? "" : root.refusalText(result.why);
+    }
+
+    function importReply(): void {
+        const result = AssistantReview.importReply(root.boxBrief, importBox.text);
+        root.notice = result.ok ? "" : root.refusalText(result.why);
+        if (result.ok) importBox.text = "";
+    }
+
+    ColumnLayout {
+        anchors.fill: parent
+        anchors.margins: CC.Tokens.padding.large
+        spacing: CC.Tokens.spacing.small
+
+        RowLayout {
+            Layout.fillWidth: true
+            spacing: CC.Tokens.spacing.small
+
+            StyledText {
+                Layout.fillWidth: true
+                font: CC.Tokens.font.title.small
+                text: Translation.tr("Review requests")
+            }
+            CCtl.TextButton {
+                objectName: "reviewListBack"
+                type: CCtl.TextButton.Tonal
+                text: Translation.tr("Back to chat")
+                onClicked: TeamController.showChat()
+            }
+        }
+
+        StyledText {
+            objectName: "reviewListNotice"
+            visible: root.notice !== ""
+            Layout.fillWidth: true
+            wrapMode: Text.Wrap
+            font: CC.Tokens.font.body.small
+            color: Colours.palette.m3error
+            text: root.notice
+        }
+
+        Flickable {
+            Layout.fillWidth: true
+            Layout.fillHeight: true
+            clip: true
+            contentWidth: width
+            contentHeight: body.implicitHeight
+
+            ColumnLayout {
+                id: body
+                width: parent.width
+                spacing: CC.Tokens.spacing.small
+
+                StyledText {
+                    objectName: "reviewListEmpty"
+                    visible: root.attempts.length === 0 && root.cards.length === 0 && root.imports.length === 0 && !root.canImport
+                    Layout.fillWidth: true
+                    wrapMode: Text.Wrap
+                    color: Colours.palette.m3onSurfaceVariant
+                    text: Translation.tr("No review is running and nothing waits for you. To ask for one, open Review on a finished answer in the chat.")
+                }
+
+                // Requests that wait for the user: who asks, exactly what for, and the answers that can be given
+                Repeater {
+                    model: root.cards
+
+                    Rectangle {
+                        id: cardBox
+                        required property var modelData
+                        objectName: "reviewCard"
+                        Layout.fillWidth: true
+                        implicitHeight: cardCol.implicitHeight + CC.Tokens.padding.medium * 2
+                        radius: CC.Tokens.rounding.medium
+                        color: Colours.palette.m3surfaceContainerHighest
+
+                        ColumnLayout {
+                            id: cardCol
+                            anchors.fill: parent
+                            anchors.margins: CC.Tokens.padding.medium
+                            spacing: CC.Tokens.spacing.small
+
+                            StyledText {
+                                Layout.fillWidth: true
+                                wrapMode: Text.Wrap
+                                font: CC.Tokens.font.label.large
+                                text: Translation.tr("%1 asks for your answer").arg(root.senderOf(cardBox.modelData.attempt))
+                            }
+                            StyledText {
+                                objectName: "reviewCardAction"
+                                Layout.fillWidth: true
+                                wrapMode: Text.WrapAnywhere
+                                textFormat: Text.PlainText
+                                font.family: Appearance.font.family.monospace
+                                font.pixelSize: Appearance.font.pixelSize.small
+                                text: typeof cardBox.modelData.action === "string" ? cardBox.modelData.action : JSON.stringify(cardBox.modelData.action, null, 2)
+                            }
+                            RowLayout {
+                                spacing: CC.Tokens.spacing.small
+
+                                Repeater {
+                                    model: cardBox.modelData.answers
+
+                                    CCtl.TextButton {
+                                        required property string modelData
+                                        objectName: "reviewCardAnswer"
+                                        type: CCtl.TextButton.Tonal
+                                        // The reviewer's own words for its answers: the two we know are translated
+                                        text: modelData === "allow" ? Translation.tr("Allow") : modelData === "deny" ? Translation.tr("Deny") : modelData
+                                        onClicked: root.answer(cardBox.modelData, modelData)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // The reviews themselves: one line of state each
+                Repeater {
+                    model: root.attempts
+
+                    StyledText {
+                        required property var modelData
+                        objectName: "reviewAttempt"
+                        Layout.fillWidth: true
+                        wrapMode: Text.Wrap
+                        text: modelData.sender + ": " + modelData.words.map(w => root.word(w)).join(", ")
+                    }
+                }
+
+                // What the reviewers posted, in order, each under its sender
+                Repeater {
+                    model: root.posts
+
+                    ColumnLayout {
+                        id: post
+                        required property var modelData
+                        Layout.fillWidth: true
+                        spacing: CC.Tokens.spacing.extraSmall / 2
+
+                        StyledText {
+                            font: CC.Tokens.font.label.medium
+                            color: Colours.palette.m3onSurfaceVariant
+                            text: post.modelData.reply === "partial" ? Translation.tr("%1 (cut short)").arg(post.modelData.sender) : post.modelData.sender
+                        }
+                        StyledText {
+                            objectName: "reviewPost"
+                            Layout.fillWidth: true
+                            wrapMode: Text.Wrap
+                            textFormat: Text.PlainText
+                            text: post.modelData.text
+                        }
+                    }
+                }
+
+                // Replies the user pasted in: labelled as theirs, never as a review that took place
+                Repeater {
+                    model: root.imports
+
+                    ColumnLayout {
+                        id: pasted
+                        required property var modelData
+                        Layout.fillWidth: true
+                        spacing: CC.Tokens.spacing.extraSmall / 2
+
+                        StyledText {
+                            objectName: "reviewImportLabel"
+                            font: CC.Tokens.font.label.medium
+                            color: Colours.palette.m3onSurfaceVariant
+                            text: Translation.tr("Pasted by you. Not checked.")
+                        }
+                        StyledText {
+                            objectName: "reviewImport"
+                            Layout.fillWidth: true
+                            wrapMode: Text.Wrap
+                            textFormat: Text.PlainText
+                            text: pasted.modelData.text
+                        }
+                    }
+                }
+
+                // A reply for the brief copied last. Import is a click of its own; it sends nothing
+                ColumnLayout {
+                    visible: root.canImport
+                    Layout.fillWidth: true
+                    spacing: CC.Tokens.spacing.small
+
+                    StyledText {
+                        Layout.fillWidth: true
+                        wrapMode: Text.Wrap
+                        font: CC.Tokens.font.body.small
+                        color: Colours.palette.m3onSurfaceVariant
+                        text: Translation.tr("You copied a review brief. If you took it to another tool, you can paste its reply here to keep it beside the chat. It is kept on this PC until the chat changes, and nothing is sent.")
+                    }
+                    TextArea {
+                        id: importBox
+                        objectName: "reviewImportBox"
+                        Layout.fillWidth: true
+                        textFormat: TextEdit.PlainText
+                        wrapMode: TextEdit.Wrap
+                        font.pixelSize: Appearance.font.pixelSize.small
+                        color: Colours.palette.m3onSurface
+                        placeholderText: Translation.tr("Paste the reply here")
+                        onTextChanged: if (text === "") root.boxBrief = ""; else if (root.boxBrief === "") root.boxBrief = root.planned?.id ?? ""
+                        background: Rectangle {
+                            radius: CC.Tokens.rounding.extraSmall
+                            color: Colours.tPalette.m3surfaceContainerHigh
+                        }
+                    }
+                    CCtl.TextButton {
+                        objectName: "reviewImportButton"
+                        type: CCtl.TextButton.Tonal
+                        disabled: importBox.text.trim() === ""
+                        text: Translation.tr("Import a reply")
+                        onClicked: root.importReply()
+                    }
+                }
+            }
+        }
+    }
+}

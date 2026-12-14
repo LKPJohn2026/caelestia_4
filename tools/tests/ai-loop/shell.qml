@@ -6,6 +6,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 import qs.services
+import qs.services.team
 import qs.modules.common
 
 ShellRoot {
@@ -690,6 +691,12 @@ ShellRoot {
             check(root.saved.clip.length === 0, "R: choosing and selecting copies nothing");
             check(AssistantReview.copy() === "copied" && AssistantReview.copied && AssistantReview.copies === 1 && root.saved.clip.length === 1
                 && root.saved.clip[0] === x.text, "R: Copy review brief hands over exactly the previewed text, once");
+            // The copied brief is now the selected one of the request list, under an id of its own; nothing started
+            const planned = AssistantReview.planned, held = TeamController.snapshot();
+            check(planned !== null && held.brief.id === planned.id && !held.brief.started && held.attempts.length === 0 && held.starts === 0, "R: the copied brief is the request list's selected brief; no review was started");
+            check(AssistantReview.importReply("someone-else", "x").why === "stale-brief" && AssistantReview.importReply(planned.id, "a pasted reply").ok
+                && TeamController.snapshot().imports.length === 1 && Ai.messageIDs.length === m.length && !Ai.busy, "R: a reply pasted for it is kept beside the chat, and the chat is untouched");
+            root.saved.planned = planned;
             AssistantReview.setRange(0, 0);
             check(!AssistantReview.copied && AssistantReview.preview.range === null, "R: a changed preview no longer says Copied");
             // The answer is edited under the open preview: it closes, and a click that still arrives copies nothing
@@ -697,6 +704,8 @@ ShellRoot {
             m[1].content = "plain reply, edited";
             m[1].revision += 1;
             check(AssistantReview.preview === null && AssistantReview.closedWhy === "changed" && AssistantReview.closedAnswer === m[1], "R: an edit closes the preview and says so");
+            check(AssistantReview.importReply(root.saved.planned.id, "late").why === "stale-brief" && TeamController.snapshot().imports.length === 1,
+                "R: after the edit a reply for the old brief is refused");
             AssistantReview.preview = stale;
             check(AssistantReview.copy() === "changed" && AssistantReview.preview === null && root.saved.clip.length === 1, "R: a stale preview copies nothing");
             check(AssistantReview.open(Ai, m[1]) && AssistantReview.preview.text.includes("R1 plain"), "R: Review opens again on the edited chat");

@@ -16,6 +16,7 @@ import qs
 import qs.modules.common
 import qs.services
 import qs.services.acp
+import qs.services.team
 import qs.modules.caelestia.assistant
 import qs.modules.caelestia.adapters
 import "services/ai/handoff.js" as Handoff
@@ -327,6 +328,19 @@ ShellRoot {
         // Where a transcript lands (AiChat.insertDictation on the real input): a space before it after a word, one
         // after it before a word, none before a space or closing punctuation; the cursor right after the text
         { name: "insert", run: () => {
+            // While the review request list is the page, this chat is hidden: a dictated text still lands, but the
+            // input does not ask for the keyboard (the next Enter would send a draft nobody sees)
+            root.input.text = "KEEP";
+            root.input.cursorPosition = 4;
+            root.input.focus = false;
+            TeamController.page = "reviews";
+            root.chat.insertDictation("late words");
+            check(root.input.text === "KEEP late words" && root.input.focus === false,
+                "dictation with the request list shown: the text lands, the hidden input does not take the keyboard");
+            TeamController.page = "chat";
+            root.chat.insertDictation("more");
+            check(root.input.text === "KEEP late words more" && root.input.focus === true, "back on the chat it takes the keyboard as before");
+            root.input.text = "";
             const cases = [
                 // [what, text, cursor, dictated, wanted text, wanted cursor]
                 ["before a word", "BEGIN END", 6, "Hello there.", "BEGIN Hello there. END", "BEGIN Hello there.".length],

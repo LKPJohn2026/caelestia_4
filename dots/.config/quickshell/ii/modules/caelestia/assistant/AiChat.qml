@@ -3,6 +3,7 @@ import qs.modules.caelestia.adapters // caelestia4: Colours (end-4 services belo
 import qs
 import qs.services
 import qs.services.acp // caelestia4: the agent backend (AcpClient)
+import qs.services.team as E4Team // caelestia4: which page is shown (focusInput)
 import qs.modules.common
 import qs.modules.common.widgets
 import qs.modules.common.functions
@@ -97,7 +98,7 @@ Item {
         if (root.handoffReasons.indexOf(staged.reason) < 0)
             root.handoffReasons = [...root.handoffReasons, staged.reason];
         messageInputField.cursorPosition = 0;
-        messageInputField.forceActiveFocus();
+        root.focusInput();
         if (added && staged.warnKey !== "")
             root.say(root.handoffWarnings[staged.warnKey] ?? Translation.tr("Check this text before sending it"));
     }
@@ -188,6 +189,15 @@ Item {
             Dictation.cancel();
     }
 
+    // caelestia4: every focus request for the input goes through here. While the review request list is shown this
+    // page is kept alive but hidden, and a late request (a dictated text arriving, a hand-off, a restored draft) must
+    // not pull the keyboard to an input nobody can see: the next Enter would send its draft. The text still lands
+    function focusInput() {
+        if (E4Team.TeamController.page === "reviews")
+            return;
+        messageInputField.forceActiveFocus();
+    }
+
     // At the cursor, with a space before it when the text there does not end in one, and one after it when it lands
     // right before a word (not before a space or closing punctuation). The cursor ends after the dictated text, before
     // that space. The input keeps it, unsent
@@ -203,7 +213,7 @@ Item {
         const tail = after.length > 0 && !/\s$/.test(text) && !closes ? " " : "";
         messageInputField.insert(at, glue + text + tail);
         messageInputField.cursorPosition = at + glue.length + text.length;
-        messageInputField.forceActiveFocus();
+        root.focusInput();
     }
 
     // caelestia4: Enter in the input and the Send buttons. The text is cleared first and put back when it was not
@@ -237,7 +247,7 @@ Item {
             root.stashedDraft = { "text": current, "reasons": root.handoffReasons };
         messageInputField.text = text;
         messageInputField.cursorPosition = messageInputField.text.length;
-        messageInputField.forceActiveFocus();
+        root.focusInput();
     }
 
     function restoreAgentDraft() {
@@ -248,7 +258,7 @@ Item {
         // sending the recovered draft cannot invoke a shell command instead.
         const escaped = draft.text.startsWith(root.commandPrefix) ? root.commandPrefix + draft.text : draft.text;
         root.restoreDraft({ text: escaped, reasons: draft.reasons });
-        messageInputField.forceActiveFocus();
+        root.focusInput();
     }
 
     function restoreDraft(draft) {
@@ -413,12 +423,12 @@ Item {
 
     onFocusChanged: focus => {
         if (focus) {
-            root.inputField.forceActiveFocus();
+            root.focusInput();
         }
     }
 
     Keys.onPressed: event => {
-        messageInputField.forceActiveFocus();
+        root.focusInput();
         if (event.modifiers === Qt.NoModifier) {
             if (event.key === Qt.Key_PageUp) {
                 messageListView.contentY = Math.max(0, messageListView.contentY - messageListView.height / 2);
@@ -1595,7 +1605,7 @@ Inline w/ backslash and round brackets \\(e^{i\\pi} + 1 = 0\\)
                 const updatedText = words.join(" ") + " ";
                 messageInputField.text = updatedText;
                 messageInputField.cursorPosition = messageInputField.text.length;
-                messageInputField.forceActiveFocus();
+                root.focusInput();
             }
 
             function acceptSelectedWord() {

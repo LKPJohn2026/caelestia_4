@@ -11,6 +11,7 @@ import qs.modules.caelestia
 import qs.modules.caelestia.adapters
 import qs.services
 import qs.services.acp
+import qs.services.team
 
 ShellRoot {
     id: root
@@ -262,7 +263,9 @@ ShellRoot {
     IpcHandler {
         target: "test"
 
-        function aiOff(): void {
+        property string callsBefore: ""
+
+        function reviewsStart(): void {
             root.check(JSON.stringify(AcpClient.calls) === '["panic(true)"]',
                        "IPC assistant panic: AcpClient.panic(true), once (no exec twin comes with IPC)");
             root.check(ShellState.state.assistant === true && Config.options.ai.backend === "acp",
@@ -270,11 +273,33 @@ ShellRoot {
             root.check(Dictation.calls.length === 0, "IPC: no dictation call reached the service");
             root.resetState();
             Config.options.ai.backend = "builtin";
+            callsBefore = JSON.stringify(AcpClient.calls);
+            TeamController.allowed = false;
+            TeamController.page = "chat";
+        }
+        function reviewsOff(): void {
+            root.check(TeamController.calls.length === 1 && TeamController.page === "chat" && ShellState.state.assistant === false,
+                       "IPC assistant reviews with Review off: nothing opens");
+            TeamController.allowed = true;
+        }
+        function reviewsOn(): void {
+            root.check(TeamController.page === "reviews" && ShellState.state.assistant === true,
+                       "IPC assistant reviews: the page is the request list and the drawer is open");
+            root.check(Config.options.ai.backend === "builtin" && JSON.stringify(AcpClient.calls) === callsBefore && Dictation.calls.length === 0,
+                       "IPC assistant reviews: no backend change, no agent call, no dictation call");
+        }
+        function aiOff(): void {
+            root.resetState();
+            TeamController.page = "chat";
+            TeamController.calls = [];
+            Config.options.ai.backend = "builtin";
             Config.options.policies.ai = 0;
         }
         function finish(): void {
             root.check(ShellState.state.assistant === false && Config.options.ai.backend === "builtin",
                        "IPC assistant agent with AI off: nothing opens, ai.backend not written");
+            root.check(TeamController.calls.length === 0 && TeamController.page === "chat",
+                       "IPC assistant reviews with AI off: not even asked");
             root.check(JSON.stringify(AcpClient.calls) === '["panic(true)"]',
                        "IPC assistant panic with AI off: still runs");
             console.log("LOOP DONE fails=" + root.fails);
