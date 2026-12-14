@@ -22,7 +22,8 @@ if [[ -z "$hits" ]]; then ok "no screen-less Config reads in QtObject/Singleton 
 
 # 1b. ActiveWindow's TextMetrics onTextChanged reads root.Config
 A=$M/bar/components/ActiveWindow.qml
-if awk '/TextMetrics \{/,/onElideWidthChanged/' "$A" | grep -vP '^\s*//' | grep -qP '(?<![\w.])Config\.'; then
+# a here-string, not a pipe into grep -q: under pipefail grep -q can exit before the writer does (ShellCheck SC2337)
+if grep -qP '(?<![\w.])Config\.' <<<"$(awk '/TextMetrics \{/,/onElideWidthChanged/' "$A" | grep -vP '^\s*//')"; then
   bad "ActiveWindow.qml: a bare Config inside TextMetrics"
 else ok "ActiveWindow.qml: TextMetrics reads root.Config"; fi
 
