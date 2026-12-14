@@ -754,5 +754,6 @@
   "This text is longer than a room post can be (%1 characters). Shorten it.": "This text is longer than a room post can be (%1 characters). Shorten it.",
   "Write a post and choose the one member it is for. Saving keeps it in this room on this PC. It is not sent to anyone, and no other member sees it.": "Write a post and choose the one member it is for. Saving keeps it in this room on this PC. It is not sent to anyone, and no other member sees it.",
   "Write the post here": "Write the post here",
-  "has an open turn: the post will wait": "has an open turn: the post will wait"
+  "has an open turn: the post will wait": "has an open turn: the post will wait",
+  "Team": "Team"
 }

@@ -1724,5 +1724,6 @@
   "This text is longer than a room post can be (%1 characters). Shorten it.": "Văn bản này dài hơn giới hạn của một bài trong phòng (%1 ký tự). Hãy rút ngắn lại.",
   "Write a post and choose the one member it is for. Saving keeps it in this room on this PC. It is not sent to anyone, and no other member sees it.": "Viết một bài và chọn đúng một thành viên mà bài dành cho. Khi lưu, bài nằm trong phòng này trên máy này. Bài không được gửi cho ai, và không thành viên nào khác thấy nó.",
   "Write the post here": "Viết bài ở đây",
-  "has an open turn: the post will wait": "đang có một lượt mở: bài sẽ chờ"
+  "has an open turn: the post will wait": "đang có một lượt mở: bài sẽ chờ",
+  "Team": "Nhóm"
 }

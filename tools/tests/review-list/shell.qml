@@ -131,6 +131,41 @@ ShellRoot {
     }
     property string expected: ""
     readonly property var steps: [
+        // 0. Nothing has run and only the chat tab is on: the Team entry leads to the list and the rooms, and back
+        { wait: () => root.snap.cleanup === "ready", run: () => {
+            drawer.active = true;
+            const entry = root.all(drawer.item, "teamEntry")[0], chatItem = root.all(drawer.item, "stubAiChat")[0];
+            const starts = root.snap.starts;
+            root.check(TeamController.page === "chat" && entry.visible && entry.activeFocusOnTab && root.shown(drawer.item, "assistantTabs").length === 0
+                && root.snap.attempts.length === 0 && root.snap.cards.length === 0, "idle, with a single tab: the Team entry is shown and can be reached by keyboard");
+            chatItem.draft = "half a\nquestion";
+            entry.clicked();
+            root.check(TeamController.page === "reviews" && root.shown(drawer.item, "reviewListBack").length === 1 && root.shown(drawer.item, "nativeList").length === 1
+                && !entry.visible, "a click opens the review requests, with the shared rooms within reach");
+            root.check(root.snap.starts === starts && root.snap.attempts.length === 0 && !TeamController.round && Probe.submits === 0 && root.copies.length === 0,
+                "it starts, sends and copies nothing");
+            root.shown(drawer.item, "reviewListBack")[0].clicked();
+            const back = root.all(drawer.item, "stubAiChat");
+            root.check(entry.visible && back.length === 1 && back[0] === chatItem && chatItem.draft === "half a\nquestion" && Probe.chats === 1 && Probe.destroyed === 0,
+                "back in the chat: the same page with the same draft, and the entry again");
+            Config.options.policies.ai = 2;
+            root.check(entry.visible, "local-only AI keeps the entry");
+            Config.options.policies.ai = 1;
+            Config.options.ai.review.enabled = false;
+            root.check(!entry.visible && !entry.activeFocusOnTab, "Review off: no entry");
+            entry.clicked();
+            root.check(TeamController.page === "chat" && chatItem.draft === "half a\nquestion", "and a late click on it opens nothing");
+            Config.options.ai.review.enabled = true;
+            root.check(entry.visible, "Review on again: the entry is back");
+            drawer.active = false;
+        } },
+        // The steps below count from a shell whose chat page was never made
+        // (the page is made without a parent, so it may go only when garbage is collected)
+        { wait: () => { gc(); return Probe.destroyed === 1 && root.snap.cleanup === "ready"; }, run: () => {
+            Probe.chats = 0;
+            Probe.agentStarts = 0;
+            Probe.destroyed = 0;
+        } },
         // 1. A cold open on the list, with a hand-off staged, a dictated text waiting and two requests open
         { wait: () => root.snap.cleanup === "ready", run: () => {
             Probe.handoff = "CLIP-7";
@@ -670,6 +705,23 @@ ShellRoot {
         { wait: () => root.room.phase === "empty" && root.room.notice === "deleted", run: () => {
             root.check(root.shown(drawer.item, "roomCreate").length === 1 && root.copies.length === 1 && !TeamController.round,
                 "the room and its posts are gone; in all of this nothing was copied and no worker started");
+            // ---- The Team entry beside several tabs: a fresh drawer, as the tabs are made with the pages
+            detached.active = false;
+            drawer.active = false;
+            TeamController.showChat();
+            Config.options.sidebar.translator.enable = true;
+            drawer.active = true;
+        } },
+        { wait: () => root.shown(drawer.item, "assistantTabs").some(t => t.width > 0 && t.height > 0) && root.shown(drawer.item, "teamEntry").some(e => e.width > 0), run: () => {
+            const entry = root.shown(drawer.item, "teamEntry")[0], tabs = root.shown(drawer.item, "assistantTabs")[0];
+            root.check(entry.width >= entry.implicitWidth && entry.x >= 0 && entry.x + entry.width <= entry.parent.width
+                && tabs.width === tabs.parent.width && (entry.y + entry.height <= tabs.y || tabs.y + tabs.height <= entry.y),
+                "with several tabs the entry has its full width and the tabs keep the whole row");
+            drawer.active = false;
+            Config.options.policies.ai = 0;
+            drawer.active = true;
+            root.check(root.all(drawer.item, "teamEntry").length === 1 && root.shown(drawer.item, "teamEntry").length === 0 && !TeamController.showReviews(),
+                "AI off: no entry, also with Review on");
             // Leave no chat attached: this fixture's chat object goes before the controller at shutdown, and a
             // binding on a deleted object warns during teardown
             TeamController.source = null;

@@ -70,9 +70,35 @@ Item {
         }
         spacing: sidebarPadding
 
+        // caelestia4: the way to the review requests and the shared rooms while nothing runs (the bar's counts show
+        // only with activity). It only turns the page: nothing is started or sent, and the chat pages stay as they
+        // are. On a row of its own, so it is there with a single tab (no tab row) and takes no width from several.
+        // Shown when showReviews() would be allowed: Review on and the AI not off
+        IconTextButton {
+            id: teamEntry
+            objectName: "teamEntry"
+            visible: !root.listShown && TeamController.review && (TeamController.ai === 1 || TeamController.ai === 2)
+            Layout.alignment: Qt.AlignRight
+            type: IconTextButton.Tonal
+            icon: "group"
+            text: Translation.tr("Team")
+            activeFocusOnTab: visible
+            border.width: activeFocus ? 2 : 0
+            border.color: Colours.palette.m3onSurface
+            Accessible.role: Accessible.Button
+            Accessible.name: text
+            Accessible.description: Translation.tr("Open review requests")
+            Accessible.onPressAction: if (visible) teamEntry.clicked()
+            Keys.onReturnPressed: event => { if (!event.isAutoRepeat) teamEntry.clicked(); }
+            Keys.onEnterPressed: event => { if (!event.isAutoRepeat) teamEntry.clicked(); }
+            Keys.onSpacePressed: event => { if (!event.isAutoRepeat) teamEntry.clicked(); }
+            onClicked: TeamController.showReviews()
+        }
+
         // caelestia4: Caelestia tonal tabs (was end-4's floating ToolbarTabBar)
         RowLayout {
             id: tabBar
+            objectName: "assistantTabs"
 
             visible: root.tabButtonList.length > 1 && !root.listShown && root.swipeView !== null // caelestia4
             Layout.fillWidth: true

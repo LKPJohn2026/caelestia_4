@@ -802,9 +802,11 @@ With **Review** on, the Assistant has a second page, **Review requests**. It lis
 that wait for your answer (who asks, exactly what for, and the answers you can give), what reviewers posted, and
 replies you pasted in yourself. The local review appears here under **ollama**.
 
-- **Opening it.** Click the review counts in the bar (they appear when a review runs or a request waits: one number
-  for waiting requests, one for running reviews), or run `qs ipc call assistant reviews`, which also works with the bar
-  hidden. **Back to chat** returns.
+- **Opening it.** Click **Team** at the top of the Assistant. It is there whenever Review is on and the AI is not off,
+  also when nothing runs, and it only turns the page: nothing is sent and your draft stays. You can also click the
+  review counts in the bar (they appear when a review runs or a request waits: one number for waiting requests, one
+  for running reviews), or run `qs ipc call assistant reviews`, which also works with the bar hidden. **Back to chat**
+  returns.
 - **Looking is not answering.** Showing a request, closing the drawer, detaching the Assistant or looking from another
   monitor answers nothing. Only a click on one of the request's own answer buttons does. A click that comes too late
   (the request was answered, expired or changed) is refused, and the page says so.
@@ -899,8 +901,9 @@ not refresh that time. Local deletion cannot erase copies already handed to a na
 
 ### Previewing a shared turn in the bar
 
-With Review enabled, open **Review requests** and select **Browse shared rooms**. Each room is listed
-by the first characters of its ID, when it was made and how many posts it holds. Pick one.
+With Review enabled, click **Team** at the top of the Assistant to open **Review requests**, then select
+**Browse shared rooms**. Each room is listed by the first characters of its ID, when it was made and how many
+posts it holds. Pick one.
 The list shows up to ten recent posts from the owner's log, including private replies. Keep that view
 private. Opening it starts no agent. Choose **Preview for** a member to see exactly the unseen entries
 addressed to that session. **Close shared room** dismisses the preview on both screens.

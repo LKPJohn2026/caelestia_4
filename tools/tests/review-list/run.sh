@@ -2,7 +2,8 @@
 # caelestia4: the Assistant's two pages run for real, offscreen: the real SidebarLeftContent.qml and ReviewList.qml
 # with the real TeamController.qml, attempts.js and AssistantReview.qml. The chat page is a stub that does to the
 # shell what making the real AiChat does (starts the agent, takes a staged hand-off and a dictated text), so the
-# run shows that opening the request list makes no chat page, and that going to the list and back keeps one.
+# run shows that opening the request list makes no chat page, and that going to the list and back keeps one. The
+# Team entry is checked idle, beside several tabs, and with Review or the AI off.
 # Needs the Caelestia plugin (Caelestia.Config): QML_IMPORT_PATH, or ~/.local/lib/qt6/qml. Offline; a temporary
 # HOME; nothing of the user's session is touched.
 # Usage: tools/tests/review-list/run.sh        Exit: 0 passed, 1 failed, 2 could not run
