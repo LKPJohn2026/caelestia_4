@@ -94,29 +94,20 @@ def wait_file(path, seconds=5):
 
 
 # The fake relay: a child in a new session, and under it a grandchild in another new session that ignores TERM.
-# Each writes its pid to the pids file; the last line ends with a newline once all three are there.
+# Only the grandchild publishes readiness, after both setsid calls. Separate appends can put the newline first.
 FAKE_RELAY = r'''
 import os, signal, sys, time
-out = sys.argv[1]
-def note(text):
-    fd = os.open(out, os.O_WRONLY | os.O_APPEND | os.O_CREAT, 0o600)
-    os.write(fd, text.encode())
-    os.close(fd)
 signal.signal(signal.SIGTERM, signal.SIG_IGN)
+relay = os.getpid()
 if os.fork() == 0:
     os.setsid()
+    child = os.getpid()
     if os.fork() == 0:
         os.setsid()
-        signal.signal(signal.SIGTERM, signal.SIG_IGN)
-        note("%d\n" % os.getpid())
-        while True:
-            time.sleep(1)
-    note("%d " % os.getpid())
-    while True:
-        time.sleep(1)
-note("%d " % os.getpid())
-while True:
-    time.sleep(1)
+        with open(sys.argv[1], "w") as out:
+            print(relay, child, os.getpid(), file=out)
+# A failed startup can leave these detached processes unknown to the driver.
+time.sleep(30)
 '''
 
 # A long-running process whose command line holds the given words; IGNORE_TERM=1 makes it ignore TERM
@@ -472,7 +463,7 @@ def kill_all(pids):
             pass
     for p in spawned:
         if p.pid in pids:
-            p.wait()
+            p.wait(timeout=2)
 
 
 def builtins(env):
@@ -603,7 +594,10 @@ def main():
             # Only what this test started, by pid and start time
             kill_all(list(started))
             for p in spawned:
-                p.wait()
+                # A direct child can fail to report readiness before it enters started.
+                if p.poll() is None:
+                    p.kill()
+                p.wait(timeout=2)
     took = time.monotonic() - t0
     check(took < 15, "the whole test ran in under 15 s", took)
     if failures:
