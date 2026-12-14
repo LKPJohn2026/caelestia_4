@@ -1648,5 +1648,18 @@
   "Enter a question that fits in the review brief.": "Nhập câu hỏi đủ ngắn để đưa vào bản yêu cầu đánh giá.",
   "The review changed. Preview both recipients again or cancel.": "Yêu cầu đã thay đổi. Hãy xem lại cả hai người nhận hoặc hủy.",
   "Both receive the same text below. No attachments. Cost unknown for each account.": "Cả hai sẽ nhận cùng nội dung bên dưới, không kèm tệp. Chưa rõ chi phí của từng tài khoản.",
-  "Compare the two replies below. Missing or partial replies leave questions open.": "So sánh hai câu trả lời bên dưới. Nếu thiếu câu trả lời hoặc chỉ nhận được một phần, vẫn còn vấn đề chưa được giải đáp."
+  "Compare the two replies below. Missing or partial replies leave questions open.": "So sánh hai câu trả lời bên dưới. Nếu thiếu câu trả lời hoặc chỉ nhận được một phần, vẫn còn vấn đề chưa được giải đáp.",
+  "%1. Checked by %2: read its reply below.": "%1. Đã được %2 kiểm tra: hãy đọc câu trả lời của họ bên dưới.",
+  "%1. Unchecked (%2: %3).": "%1. Chưa được kiểm tra (%2: %3).",
+  "A done check means that reviewer replied in full, not that the text is right. An unchecked one was not done by anyone. The replies are shown whole below and may disagree: nothing here weighs or merges them.": "Một mục đã kiểm tra nghĩa là bên xem lại đó đã trả lời đầy đủ, không có nghĩa là văn bản đúng. Một mục chưa kiểm tra thì chưa ai làm. Các câu trả lời được hiển thị nguyên vẹn bên dưới và có thể trái ngược nhau: ở đây không có gì cân nhắc hay gộp chúng lại.",
+  "Each reviewer gets your text and one check, as shown below. Only the typed text is sent: no attachments and no evidence. Cost unknown for each account.": "Mỗi bên xem lại nhận văn bản của bạn và một mục kiểm tra, như hiển thị bên dưới. Chỉ văn bản đã gõ được gửi đi: không có tệp đính kèm và không có bằng chứng. Chi phí của mỗi tài khoản không biết được.",
+  "Send the two checks": "Gửi hai mục kiểm tra",
+  "Split review": "Chia việc xem lại",
+  "Split review: which checks were done": "Chia việc xem lại: mục kiểm tra nào đã được làm",
+  "Swap checks": "Đổi mục kiểm tra",
+  "errors: what is wrong, contradictory or unsupported": "lỗi: điều gì sai, mâu thuẫn hoặc thiếu căn cứ",
+  "gaps: what is missing, unstated or untested": "thiếu sót: điều gì còn thiếu, chưa nêu hoặc chưa được thử",
+  "no complete reply": "không có câu trả lời đầy đủ",
+  "still running": "vẫn đang chạy",
+  "the reply was cut short": "câu trả lời bị cắt ngắn"
 }

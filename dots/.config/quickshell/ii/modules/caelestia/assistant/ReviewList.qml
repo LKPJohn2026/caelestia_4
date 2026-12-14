@@ -130,6 +130,27 @@ Item {
         };
         return known[why] ?? Translation.tr("The review did not finish.");
     }
+    // Split review: which check each reviewer was given, and whether it was done. A check counts as done only when
+    // the review it was given to finished with a complete reply. Rows read back after a restart carry no check, so
+    // nothing is claimed for them
+    readonly property var coverage: root.replies.filter(row => (row.check ?? "") !== "")
+    function checkName(check: string): string {
+        return check === "errors" ? Translation.tr("errors: what is wrong, contradictory or unsupported")
+            : check === "gaps" ? Translation.tr("gaps: what is missing, unstated or untested") : check;
+    }
+    function checked(row: var): bool {
+        return row.ended === "finished" && row.reply === "complete" && row.passed === true;
+    }
+    function coverageLine(row: var): string {
+        if (root.checked(row)) return Translation.tr("%1. Checked by %2: read its reply below.").arg(root.checkName(row.check)).arg(row.sender);
+        const why = row.ended === "" ? Translation.tr("still running")
+            : row.ended === "stopped" ? Translation.tr("stopped")
+            : row.reply === "partial" ? Translation.tr("the reply was cut short")
+            : row.delivery === "unknown" ? Translation.tr("not known whether the request arrived")
+            : Translation.tr("no complete reply");
+        return Translation.tr("%1. Unchecked (%2: %3).").arg(root.checkName(row.check)).arg(row.sender).arg(why);
+    }
+
     readonly property var providerRefusals: ["unauthorized", "rate-limit", "client-error", "server-error", "redirect"]
     function askAgain(): void {
         root.notice = AssistantReview.again() ? "" : Translation.tr("That answer is no longer there to review again. Open Review on an answer in the chat.");
@@ -307,10 +328,42 @@ Item {
                 }
 
                 StyledText {
-                    visible: root.replies.length === 2
+                    visible: root.replies.length === 2 && root.coverage.length === 0
                     Layout.fillWidth: true
                     wrapMode: Text.Wrap
                     text: Translation.tr("Compare the two replies below. Missing or partial replies leave questions open.")
+                }
+                // Split review: one line per check. It says who looked at what, never what the text is worth
+                StyledText {
+                    objectName: "reviewCoverageTitle"
+                    visible: root.coverage.length > 0
+                    Layout.fillWidth: true
+                    wrapMode: Text.Wrap
+                    font: CC.Tokens.font.label.medium
+                    color: Colours.palette.m3onSurfaceVariant
+                    text: Translation.tr("Split review: which checks were done")
+                }
+                Repeater {
+                    model: root.coverage
+
+                    StyledText {
+                        required property var modelData
+                        objectName: "reviewCoverage"
+                        Layout.fillWidth: true
+                        wrapMode: Text.Wrap
+                        textFormat: Text.PlainText
+                        color: root.checked(modelData) ? Colours.palette.m3onSurface : Colours.palette.m3error
+                        text: root.coverageLine(modelData)
+                    }
+                }
+                StyledText {
+                    objectName: "reviewCoverageNote"
+                    visible: root.coverage.length > 0
+                    Layout.fillWidth: true
+                    wrapMode: Text.Wrap
+                    font: CC.Tokens.font.body.small
+                    color: Colours.palette.m3onSurfaceVariant
+                    text: Translation.tr("A done check means that reviewer replied in full, not that the text is right. An unchecked one was not done by anyone. The replies are shown whole below and may disagree: nothing here weighs or merges them.")
                 }
                 Repeater {
                     // Capture this pair's attempt ids. A delayed click cannot stop a later pair.

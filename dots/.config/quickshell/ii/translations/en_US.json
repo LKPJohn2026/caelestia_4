@@ -678,5 +678,18 @@
   "Enter a question that fits in the review brief.": "Enter a question that fits in the review brief.",
   "The review changed. Preview both recipients again or cancel.": "The review changed. Preview both recipients again or cancel.",
   "Both receive the same text below. No attachments. Cost unknown for each account.": "Both receive the same text below. No attachments. Cost unknown for each account.",
-  "Compare the two replies below. Missing or partial replies leave questions open.": "Compare the two replies below. Missing or partial replies leave questions open."
+  "Compare the two replies below. Missing or partial replies leave questions open.": "Compare the two replies below. Missing or partial replies leave questions open.",
+  "%1. Checked by %2: read its reply below.": "%1. Checked by %2: read its reply below.",
+  "%1. Unchecked (%2: %3).": "%1. Unchecked (%2: %3).",
+  "A done check means that reviewer replied in full, not that the text is right. An unchecked one was not done by anyone. The replies are shown whole below and may disagree: nothing here weighs or merges them.": "A done check means that reviewer replied in full, not that the text is right. An unchecked one was not done by anyone. The replies are shown whole below and may disagree: nothing here weighs or merges them.",
+  "Each reviewer gets your text and one check, as shown below. Only the typed text is sent: no attachments and no evidence. Cost unknown for each account.": "Each reviewer gets your text and one check, as shown below. Only the typed text is sent: no attachments and no evidence. Cost unknown for each account.",
+  "Send the two checks": "Send the two checks",
+  "Split review": "Split review",
+  "Split review: which checks were done": "Split review: which checks were done",
+  "Swap checks": "Swap checks",
+  "errors: what is wrong, contradictory or unsupported": "errors: what is wrong, contradictory or unsupported",
+  "gaps: what is missing, unstated or untested": "gaps: what is missing, unstated or untested",
+  "no complete reply": "no complete reply",
+  "still running": "still running",
+  "the reply was cut short": "the reply was cut short"
 }

@@ -58,7 +58,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
             pass
 
 
-def exercise(base, server):
+def launch(base, server, script="shell.qml", other=None, done="SEND DONE fails=0"):
+    """Builds the shell copy and runs `script` in it. other: a second loopback server, for the second route."""
     shell = base/"shell"
     root = base/"run"
     env = dict(HOME=str(base/"home"), XDG_RUNTIME_DIR=str(root), PATH=str(base/"bin")+":"+os.environ["PATH"],
@@ -76,7 +77,7 @@ def exercise(base, server):
     shutil.copytree(TESTS/"review-list/stubs", shell, dirs_exist_ok=True)
     shutil.copytree(HERE/"stubs", shell, dirs_exist_ok=True)
     shutil.copyfile(TESTS/"ai-loop/stubs/services/Translation.qml", shell/"services/Translation.qml")
-    shutil.copyfile(HERE/"shell.qml", shell/"shell.qml")
+    shutil.copyfile(HERE/script, shell/"shell.qml")
     (shell/"modules/caelestia/assistant/aiChat").mkdir(parents=True, exist_ok=True)
     (shell/"modules/common/functions").mkdir(parents=True, exist_ok=True)
     (shell/"services/ai").mkdir(parents=True)
@@ -92,7 +93,11 @@ def exercise(base, server):
     gate = "readonly property bool httpQualified: false"
     src = controller.read_text()
     assert src.count(gate) == 1
-    controller.write_text(src.replace(gate, gate.replace("false", "true")))
+    src = src.replace(gate, gate.replace("false", "true"))
+    if other:  # the second route's gate too, for the pair
+        assert src.count("geminiQualified: false") == 1
+        src = src.replace("geminiQualified: false", "geminiQualified: true")
+    controller.write_text(src)
     scripts = shell/"scripts/caelestia4"
     scripts.mkdir(parents=True)
     for name in ("team-workers.py", "agent-panic.py"):
@@ -101,6 +106,10 @@ def exercise(base, server):
     route = (source/"team-http.py").read_text()
     factory = 'http.client.HTTPSConnection("api.mistral.ai", timeout=20)'
     assert route.count(factory) == 1
+    google = 'http.client.HTTPSConnection("generativelanguage.googleapis.com", timeout=20)'
+    assert route.count(google) == 1
+    # Without a second server the second route points at a closed port
+    route = route.replace(google, f'http.client.HTTPConnection("127.0.0.1", {other.server_port if other else 1}, timeout=5)')
     (scripts/"team-http.py").write_text(route.replace(
         factory, f'http.client.HTTPConnection("127.0.0.1", {server.server_port}, timeout=5)'))
     # The manager double verifies the real shell PID, including from its worker.
@@ -117,13 +126,18 @@ def exercise(base, server):
     for line in out.splitlines():
         if "PASS " in line:
             print("ok: " + line.split("PASS ", 1)[1])
-    if proc.returncode or "SEND DONE fails=0" not in out:
+    if proc.returncode or done not in out:
         print("\n".join(l for l in out.replace(str(base), "T").splitlines()
                         if any(w in l for w in ("FAIL", "ERROR", "WARN", "not a type", "STATE")))[-3000:])
         raise AssertionError("the run did not finish clean")
     warned = [l for l in out.splitlines() if "WARN" in l and any(
         f in l for f in ("AiReviewBox.qml", "AssistantReview.qml", "ReviewList.qml", "TeamController.qml"))]
     assert not warned, warned[:5]
+    return out, root
+
+
+def single(base, server):
+    out, root = launch(base, server)
     # Nothing of the key or the chat in the shell's log
     for marker in (KEY1, KEY2, "Q-731", "ANS-327", "TAIL-915"):
         assert marker not in out, marker
@@ -147,10 +161,75 @@ def exercise(base, server):
     print("ok: no key, question or reply in the runtime or state folders, and no worker left registered")
 
 
+class SplitHandler(http.server.BaseHTTPRequestHandler):
+    """One reviewer of a pair. What it does depends on the marker in the text it is sent."""
+    def log_message(self, *_):
+        pass
+
+    def do_POST(self):
+        body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+        self.server.posts.append((self.headers["Authorization"], body))
+        text = body["messages"][0]["content"]
+        left = self.server.left
+        if not left and "SPLIT-2" in text:
+            self.send_error(401)
+            return
+        self.send_response(200)
+        self.send_header("Content-Type", "text/event-stream")
+        self.end_headers()
+        model = "mistral-medium-3-5" if left else "gemini-3.5-flash-lite"
+        try:
+            if left and "SPLIT-3" in text:  # half a reply, then silence until this side hangs up
+                self.wfile.write(frame("HALF", model=model))
+                self.wfile.flush()
+                self.connection.settimeout(8)
+                self.connection.recv(1)
+                return
+            self.wfile.write(frame("LEFT-SAYS-FINE" if left else "RIGHT-SAYS-BROKEN", "stop", model)+b"data: [DONE]\n\n")
+        except OSError:
+            pass
+
+
+def split(base, left, right):
+    out, root = launch(base, left, "split.qml", right, "SPLIT DONE fails=0")
+    shown = [[base64.b64decode(part).decode() for part in l.split("SPLITTEXT ")[1].split()]
+             for l in out.splitlines() if "SPLITTEXT " in l]
+    assert len(shown) == 5 and len(left.posts) == 5 and len(right.posts) == 5, (len(shown), len(left.posts), len(right.posts))
+    for n, (first, second) in enumerate(shown):
+        for site, text, sender in ((left, first, "mistral"), (right, second, "gemini")):
+            auth, body = site.posts[n]
+            assert auth == "Bearer split-" + sender, (n, sender)
+            assert body["messages"] == [{"role": "user", "content": text}], (n, sender)  # its own preview, exactly
+    print("ok: each reviewer received exactly its own previewed text, on its own key, and nothing was sent a third time")
+    base_block = lambda text: text[text.index("Text to review:"):].split("\nEvidence ")[0]
+    for n in range(4):  # the four Split reviews
+        first, second = shown[n]
+        assert base_block(first) == base_block(second) and "SPLIT-" in base_block(first), n
+        assert first != second
+    first, second = shown[0]
+    assert "LEFT-ONLY" in first and "BOTH-SEE" in first and "RIGHT-ONLY" not in first and "NOBODY" not in first
+    assert "RIGHT-ONLY" in second and "BOTH-SEE" in second and "LEFT-ONLY" not in second and "NOBODY" not in second
+    assert "what is wrong" in first and "what is missing" not in first and "what is missing" in second and "what is wrong" not in second
+    assert "what is missing" in shown[3][0] and "what is wrong" in shown[3][1]  # swapped
+    assert shown[4][0] == shown[4][1] and "Your check" not in shown[4][0]  # the Ask both after it
+    print("ok: the same text to review for both, each with its own check and its own evidence only; swapped on request; an Ask both after it carries no check")
+    assert not json.loads((root/"caelestia4-temp/team/state.json").read_text())["runs"]
+
+
+with tempfile.TemporaryDirectory() as tmp, http.server.ThreadingHTTPServer(("127.0.0.1", 0), SplitHandler) as left, \
+        http.server.ThreadingHTTPServer(("127.0.0.1", 0), SplitHandler) as right:
+    for site in (left, right):
+        site.left, site.posts = site is left, []
+        threading.Thread(target=site.serve_forever, daemon=True).start()
+    try:
+        split(Path(tmp), left, right)
+    finally:
+        left.shutdown()
+        right.shutdown()
 with tempfile.TemporaryDirectory() as tmp, http.server.ThreadingHTTPServer(("127.0.0.1", 0), Handler) as server:
     threading.Thread(target=server.serve_forever, daemon=True).start()
     try:
-        exercise(Path(tmp), server)
+        single(Path(tmp), server)
     finally:
         server.shutdown()
 print("SMOKE OK")

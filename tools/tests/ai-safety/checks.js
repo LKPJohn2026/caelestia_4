@@ -1884,7 +1884,7 @@ const U = loadJs("modules/common/functions/untrusted.js", ["isWebUrl", "markdown
         assert.strictEqual(handleInput(r, fake(false), view, { tr: x => x })("/notes add a b"), true);
         assert.deepStrictEqual(ran, [["add", "a", "b"]]);
         // every place that sends keeps the text when it was not taken
-        assert.ok(/function accept\(\) \{\n\s*if \(root\.pairPreview !== null\) \{ root\.previewBoth\(\); return; \}\n\s*if \(root\.handleInput\(text\)\)\n\s*text = "";/.test(chat));
+        assert.ok(/function accept\(\) \{\n\s*if \(root\.pairPreview !== null\) \{ root\.refreshPair\(\); return; \}\n\s*if \(root\.handleInput\(text\)\)\n\s*text = "";/.test(chat));
         assert.ok(/messageInputField\.clear\(\);\n\s*if \(!root\.handleInput\(inputText\)\) \{?\n\s*messageInputField\.text = inputText;/.test(chat));
         // the Send buttons (built-in and agent) send through submitInput, Enter's one path
         assert.strictEqual((chat.match(/return;\n\s*\}\n\s*root\.submitInput\(\);/g) ?? []).length, 2);

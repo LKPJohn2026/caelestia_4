@@ -96,6 +96,43 @@ ShellRoot {
         check(rows.length === 2 && rows[0].text === rows[1].text && rows[0].text.includes(text)
             && rows[0].route.providerId !== rows[1].route.providerId && Ai.sent.length === singles,
             "two identical assignments, zero built-in sends");
+        // Split review: the same rules, two texts
+        TeamController.showChat();
+        const before = TeamController.recorded.length, mark = "P10-SPLIT " + before;
+        root.input.text = mark;
+        root.input.cursorPosition = 2;
+        button("splitReview").clicked();
+        const first = button("pairBrief").text, second = button("pairBriefSecond")?.text ?? "";
+        const base = t => t.slice(t.indexOf("Text to review:"));
+        check(!!button("sendBoth") && first !== second && base(first) === base(second) && first.includes(mark)
+            && first.includes("what is wrong") && second.includes("what is missing") && TeamController.recorded.length === before,
+            "split: each reviewer's own text is shown before sending, on the same text to review");
+        const stale = button("sendBoth");
+        button("splitSwap").clicked();
+        check(button("pairBrief").text === second.replace(/^/, "") && button("pairBriefSecond").text === first, "split: Swap checks shows the two texts the other way round");
+        if (stale) stale.clicked();
+        check(TeamController.recorded.length === before, "split: the Send made before the swap sends nothing");
+        root.chat.submitInput();
+        root.input.accept();
+        check(button("pairBriefSecond") !== undefined && root.chat.pairPreview?.kind === "split" && TeamController.recorded.length === before
+            && Ai.sent.length === singles && root.input.text === mark, "split: Enter makes a new split preview and sends nothing, not even to the chat");
+        root.input.text = "  /clear";
+        root.chat.submitInput();
+        check(!button("sendBoth") && root.input.text === "  /clear" && TeamController.recorded.length === before, "split: no command in split mode");
+        root.input.text = mark;
+        button("cancelBoth").clicked();
+        check(root.input.text === mark && root.chat.pairPreview === null && TeamController.recorded.length === before, "split: Cancel keeps the draft and sends nothing");
+        button("splitReview").clicked();
+        check(button("pairBrief").text.includes("what is wrong"), "split: a new Split review starts the usual way round again");
+        button("sendBoth").clicked();
+        const sent = TeamController.recorded.slice(before);
+        check(sent.length === 2 && sent[0].check === "errors" && sent[1].check === "gaps" && sent[0].text !== sent[1].text
+            && sent[0].evidence.length === 0 && sent[1].evidence.length === 0 && Ai.sent.length === singles,
+            "split: two assignments with one check each, no evidence, zero built-in sends");
+        TeamController.showChat();
+        button("askBoth").clicked();
+        check(button("pairBriefSecond") === undefined && !button("pairBrief").text.includes("Your check"), "an Ask both after a split shows one text and no check");
+        button("cancelBoth").clicked();
         TeamController.showChat();
         Config.options.ai.review.enabled = false;
         root.input.text = "";
@@ -525,7 +562,7 @@ ShellRoot {
             root.countPrompts("P10-MARK");
         } },
         { name: "pair kept out of Single", wait: () => shellCmd.ended, run: () => {
-            check(shellCmd.out.trim() === "0" && TeamController.recorded.length === 4, "no Agent prompt for either pair");
+            check(shellCmd.out.trim() === "0" && TeamController.recorded.length === 8, "no Agent prompt for either pair or split");
             AcpClient.heldDraft = { text: "/new", reasons: ["clipboard"], agent: "Stub" };
             root.input.text = "keep me";
             root.chat.restoreAgentDraft();

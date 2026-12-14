@@ -769,6 +769,37 @@ refreshes the preview. **Cancel** keeps the draft. Only **Send to both** confirm
 - Compare the attributed text in the request list. **Stop** disconnects one review. **Stop both** disconnects
   the remaining reviews. An incomplete reply stays incomplete. No third request ranks or combines the answers.
 
+
+### Split review: two reviewers, a different check each
+
+**Not available yet either**, for the same reason: it needs both routes, and neither is open. What it does once
+they are:
+
+Choose **Split review** in the composer instead of Ask both. Both reviewers get the text you typed, and each gets
+one of two fixed checks:
+
+- **errors**: say what is wrong, contradictory or unsupported in the text;
+- **gaps**: say what is missing, unstated or untested in the text.
+
+The preview shows each reviewer's destination, its check and its exact text; the two texts differ only in the
+check. **Swap checks** gives each reviewer the other check and makes a new preview. **Send the two checks** confirms
+both. Everything else is as in Ask both: Enter only refreshes the preview, a text that starts with `/` is refused,
+Cancel keeps the draft, a Send from an earlier preview does nothing, and nothing goes to your chat.
+
+The request list then says which checks were done:
+
+- A check is **Checked** only when the reviewer it was given to finished with a complete reply.
+- Otherwise it is **Unchecked**, with the reason: still running, stopped, the reply was cut short, no complete
+  reply, or not known whether the request arrived. A reviewer that fails does not take the other's check with it.
+- "Checked" means that reviewer replied in full. It does not mean the text is right. The list never adds the two up,
+  never says they agree, and never gives an all-clear. Both replies are shown whole, one under the other, and may
+  contradict each other; no further request summarizes or ranks them.
+- After a shell restart the list shows what is known about the two reviews, and claims no check for either.
+
+Only the typed text is sent. The checks are the two above and cannot be edited. Giving each reviewer its own
+evidence (pasted text only that reviewer sees) is built and tested underneath, but the composer has no way to
+pick evidence yet.
+
 ### The review request list
 
 With **Review** on, the Assistant has a second page, **Review requests**. It lists the reviews that run, the requests

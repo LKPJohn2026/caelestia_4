@@ -501,21 +501,24 @@ Singleton {
     property var selectedPair: null
     function pairRoutes() { return Profiles.paired(); }
 
-    function pairDraft(service, revision, question, evidence, reader) {
+    // split: null for Ask both, or Plan's split description (two checks, two evidence subsets) for Split review
+    function pairDraft(service, revision, question, evidence, reader, split) {
         const routes = pairRoutes().map(route => {
             const account = reader(route);
             return Object.assign({}, route, { qualified: pairEnabled,
                 accountRevision: account?.revision, available: !!Profiles.usable(route, account) });
         });
-        return { chat: service.chatToken, revision, question, evidence, policy, epoch: transport.readEpoch(), routes };
+        const asked = { chat: service.chatToken, revision, question, evidence, policy, epoch: transport.readEpoch(), routes };
+        if (split !== undefined && split !== null) asked.split = split;
+        return asked;
     }
 
-    function previewPair(service, revision, question, evidence, reader) {
+    function previewPair(service, revision, question, evidence, reader, split) {
         if (!pairEnabled || !service) return Attempts.refuse("not-enabled");
         if (round || Attempts.liveCount(book)) return Attempts.refuse("busy");
         if (selectedPair) cancelPair(selectedPair.id);
         if (/^\s*\//.test(question)) return Attempts.refuse("command");
-        const request = pairDraft(service, revision, question, evidence, reader);
+        const request = pairDraft(service, revision, question, evidence, reader, split);
         if (!request.routes.every(r => r.available)) return Attempts.refuse("setup-needed");
         const shown = pairPlans.preview(request);
         if (shown.ok) {
@@ -533,12 +536,12 @@ Singleton {
         return true;
     }
 
-    function startPair(id, service, revision, question, evidence) {
+    function startPair(id, service, revision, question, evidence, split) {
         const selected = selectedPair;
         if (!pairEnabled || !selected || id !== selected.id || selected.service !== service)
             return Attempts.refuse("stale-brief");
         selectedPair = null;
-        const request = pairDraft(service, revision, question, evidence, selected.reader);
+        const request = pairDraft(service, revision, question, evidence, selected.reader, split);
         const plan = pairPlans.confirm(id, request);
         if (!plan.ok) return plan;
         if (round || Attempts.liveCount(book)) return Attempts.refuse("busy");
@@ -558,7 +561,9 @@ Singleton {
             }
             const ticket = { route, accountRevision: route.accountRevision, readAccount: () => selected.reader(route),
                 revision: policy.revision, binding: { text: assignment.text } };
-            members.push({ attempt: opened.attempt, generation: opened.generation, sender: route.providerId,
+            // check: which of Split review's checks this reviewer was given ("" in Ask both). Coverage is read
+            // from it and from this attempt's own outcome, never from a sender's name or an earlier run
+            members.push({ check: assignment.check || "", attempt: opened.attempt, generation: opened.generation, sender: route.providerId,
                 revision: policy.revision, draftChat: request.chat, cleanup: "", deadline: now + 60000,
                 phase: "http", answer: "", text: "", error: "", ticket });
         }
@@ -887,7 +892,7 @@ Singleton {
             attempts: recovered.length ? recovered.map(row => Object.assign({}, row, {
                 cleanup: cleanup === "unconfirmed" ? cleanup : row.ended === "stopped" ? "stopped" : ""
             })) : workers.map(w => Object.assign(Attempts.status(book, w.attempt),
-                { sender: w.sender, cleanup: w.cleanup, answer: w.answer, text: w.text, error: w.error || "" })),
+                { sender: w.sender, cleanup: w.cleanup, answer: w.answer, text: w.text, error: w.error || "", check: w.check || "" })),
             room: room.map(post => ({ sender: post.sender, attempt: post.attempt, text: post.text, reply: post.reply, stored: post.stored })),
             log: log ? { id: log.id, state: log.state } : null,
             undeleted: undeleted.slice(),

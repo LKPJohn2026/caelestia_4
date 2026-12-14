@@ -228,19 +228,51 @@ Item {
         root.pairPreview = null;
     }
 
-    function previewBoth() {
+    // Which of the two pair reviews the preview is for: "both" (Ask both: one text for two reviewers) or "split"
+    // (Split review: the same text, a different check each). splitSwap: the checks the other way round
+    property string pairKind: "both"
+    property bool splitSwap: false
+    // Split review's assignment as the planner takes it, or null for Ask both. The composer has no evidence to
+    // hand out (only the typed draft is sent), so both reviewers' evidence subsets are empty
+    function splitSpec() {
+        if (root.pairKind !== "split") return null;
+        return { "checks": root.splitSwap ? ["gaps", "errors"] : ["errors", "gaps"], "subsets": [[], []] };
+    }
+    function checkName(check) {
+        return check === "errors" ? Translation.tr("errors: what is wrong, contradictory or unsupported")
+            : check === "gaps" ? Translation.tr("gaps: what is missing, unstated or untested") : "";
+    }
+
+    // A new preview of the kind chosen last: after an edit, on Enter, or when a chip asks. Every one has a new id,
+    // so a Send made for an earlier preview (another kind, the checks the other way round) does nothing
+    function refreshPair() {
         root.cancelPairPreview();
         if (!pairTeam.pairEnabled) {
             root.pairPreview = { ok: false, why: "disabled" };
             return;
         }
         root.pairPreview = pairTeam.previewPair(root.chat, root.draftRevision, messageInputField.text, [],
-            AssistantReview.pairAccount);
+            AssistantReview.pairAccount, root.splitSpec());
+    }
+    function previewBoth() {
+        root.pairKind = "both";
+        root.refreshPair();
+    }
+    function previewSplit() {
+        // A new Split review starts the usual way round; the chip pressed again on an open one keeps its order
+        if (root.pairKind !== "split" || root.pairPreview === null) root.splitSwap = false;
+        root.pairKind = "split";
+        root.refreshPair();
+    }
+    function swapSplit() {
+        if (root.pairKind !== "split") return;
+        root.splitSwap = !root.splitSwap;
+        root.refreshPair();
     }
 
     function confirmBoth(id) {
         if (!root.pairPreview?.ok || root.pairPreview.id !== id) return;
-        const sent = pairTeam.startPair(id, root.chat, root.draftRevision, messageInputField.text, []);
+        const sent = pairTeam.startPair(id, root.chat, root.draftRevision, messageInputField.text, [], root.splitSpec());
         if (!sent.ok) {
             root.pairPreview = sent;
             return;
@@ -262,7 +294,7 @@ Item {
     // draft that a menu row's command replaced (stashedDraft) comes back once that command ran
     function submitInput() {
         if (root.pairPreview !== null) {
-            root.previewBoth();
+            root.refreshPair();
             return;
         }
         const inputText = messageInputField.text;
@@ -1771,8 +1803,23 @@ Inline w/ backslash and round brackets \\(e^{i\\pi} + 1 = 0\\)
                             visible: root.pairTeam.pairEnabled
                             icon: "group"
                             text: Translation.tr("Ask both")
-                            selected: root.pairPreview !== null
+                            selected: root.pairPreview !== null && root.pairKind === "both"
                             onClicked: root.previewBoth()
+                        }
+                        QuickChip {
+                            objectName: "splitReview"
+                            visible: root.pairTeam.pairEnabled
+                            icon: "call_split"
+                            text: Translation.tr("Split review")
+                            selected: root.pairPreview !== null && root.pairKind === "split"
+                            onClicked: root.previewSplit()
+                        }
+                        QuickChip {
+                            objectName: "splitSwap"
+                            visible: !!root.pairPreview?.ok && root.pairPreview.kind === "split"
+                            icon: "swap_horiz"
+                            text: Translation.tr("Swap checks")
+                            onClicked: root.swapSplit()
                         }
                         QuickChip {
                             objectName: "cancelBoth"
@@ -1788,6 +1835,10 @@ Inline w/ backslash and round brackets \\(e^{i\\pi} + 1 = 0\\)
                         wrapMode: Text.Wrap
                         textFormat: Text.PlainText
                         text: !root.pairPreview ? "" : !root.pairPreview.ok ? root.pairNotice(root.pairPreview.why)
+                            : root.pairPreview.kind === "split"
+                                ? Translation.tr("Each reviewer gets your text and one check, as shown below. Only the typed text is sent: no attachments and no evidence. Cost unknown for each account.")
+                                    + "\n" + root.pairPreview.assignments.map(a => a.route.model + " · " + a.route.account
+                                        + " · " + a.route.endpoint.split("/")[2] + " · " + root.checkName(a.check)).join("\n")
                             : Translation.tr("Both receive the same text below. No attachments. Cost unknown for each account.")
                                 + "\n" + root.pairPreview.assignments.map(a => a.route.model + " · " + a.route.account
                                     + " · " + a.route.endpoint.split("/")[2]).join("\n")
@@ -1809,13 +1860,31 @@ Inline w/ backslash and round brackets \\(e^{i\\pi} + 1 = 0\\)
                             text: root.pairPreview?.assignments?.[0]?.text ?? ""
                         }
                     }
+                    // Split review: the second reviewer's text, which differs from the first's in its check
+                    ScrollView {
+                        visible: !!root.pairPreview?.ok && root.pairPreview.kind === "split"
+                        Layout.fillWidth: true
+                        Layout.preferredHeight: Math.min(root.height / 5, pairTextSecond.implicitHeight)
+                        clip: true
+                        TextArea {
+                            id: pairTextSecond
+                            objectName: "pairBriefSecond"
+                            readOnly: true
+                            selectByMouse: true
+                            wrapMode: TextEdit.WrapAnywhere
+                            textFormat: TextEdit.PlainText
+                            color: Colours.palette.m3onSurface
+                            background: null
+                            text: root.pairPreview?.kind === "split" ? (root.pairPreview.assignments?.[1]?.text ?? "") : ""
+                        }
+                    }
                     Repeater {
                         model: root.pairPreview?.ok && root.pairTeam.pairEnabled ? [root.pairPreview] : []
                         QuickChip {
                             required property var modelData
                             objectName: "sendBoth"
                             icon: "send"
-                            text: Translation.tr("Send to both")
+                            text: modelData.kind === "split" ? Translation.tr("Send the two checks") : Translation.tr("Send to both")
                             onClicked: root.confirmBoth(modelData.id)
                         }
                     }
@@ -1983,7 +2052,7 @@ Inline w/ backslash and round brackets \\(e^{i\\pi} + 1 = 0\\)
                         }
 
                         function accept() {
-                            if (root.pairPreview !== null) { root.previewBoth(); return; }
+                            if (root.pairPreview !== null) { root.refreshPair(); return; }
                             if (root.handleInput(text))
                                 text = "";
                         }
