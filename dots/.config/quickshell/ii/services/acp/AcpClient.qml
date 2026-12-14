@@ -47,7 +47,22 @@ Singleton {
     property bool busy: false
     property string status: "off" // off, starting, ready, error
     readonly property bool ready: status === "ready"
-    readonly property string agentName: Config.options?.ai?.acp?.agent ?? ""
+    // Nexus chooses the initial destination. Keep the recipient of this chat
+    // through startup, idle shutdown and retries until an explicit /agent.
+    readonly property string defaultAgent: Config.options?.ai?.acp?.agent ?? ""
+    property string selectedAgent: ""
+    readonly property string agentName: selectedAgent || defaultAgent
+    property bool needsSelection: false
+    property var heldDraft: null
+    onDefaultAgentChanged: root.holdQueuedDraft()
+
+    function holdQueuedDraft() {
+        if (!root.queuedText) return;
+        root.heldDraft = { text: root.queuedText, reasons: root.pendingTaints.slice(), agent: root.agentName };
+        root.queuedText = "";
+        root.pendingTaints = [];
+        root.syncState();
+    }
     readonly property string modelId: "acp:" + root.agentName
     // An entry for AiMessage's header (the name; a Material symbol, as there is no icon file for an agent)
     readonly property var models: {
@@ -239,13 +254,26 @@ Singleton {
 
     // The AI policy, asked again on each use: Nexus can change it while the agent runs
     readonly property int aiPolicy: Config.options?.policies?.ai ?? 1
-    onAiPolicyChanged: {
-        if (!root.procAlive && root.status !== "starting") return;
-        if (root.policyRefusal() === "") return;
-        root.queuedText = "";
+    onAiPolicyChanged: root.checkRecipient()
+    readonly property var configuredAgent: Present.agentConfig(Config.options?.ai?.acp?.agents,
+        root.agentName, 1, root.home).agent
+    onConfiguredAgentChanged: root.checkRecipient()
+
+    function checkRecipient() {
+        if (!root.agent || (root.status !== "starting" && root.status !== "ready" && (!root.procAlive || root.stopping))) return;
+        const changed = !Present.sameRecipient(root.agent, root.configuredAgent);
+        if (!changed && root.policyRefusal() === "") return;
+        root.needsSelection = changed;
+        root.holdQueuedDraft();
+        root.restartAfterExit = false;
         root.pendingTaints = [];
-        root.addMessage(Translation.tr("The AI policy in Nexus no longer allows this agent, so it was stopped"), root.interfaceRole);
         root.stopAgent();
+        root.addMessage(changed ? root.selectionNotice()
+            : Translation.tr("The AI policy in Nexus no longer allows this agent, so it was stopped"), root.interfaceRole);
+    }
+
+    function selectionNotice(): string {
+        return Translation.tr("This agent's settings changed. Choose an agent with /agent before sending.");
     }
 
     // The usage meter's options: shown again at once
@@ -262,15 +290,21 @@ Singleton {
 
     // "" when the policy allows the agent now, else the line that says why not
     function policyRefusal(): string {
-        const found = Present.agentConfig(Config.options?.ai?.acp?.agents, root.agentName, root.aiPolicy, root.home);
-        if (found.why === "policy-off") return Translation.tr("AI is turned off in Nexus (Panels > Assistant)");
-        if (found.why === "local-only") return Translation.tr("Local models only: this agent is not marked local");
+        const bound = root.status === "ready" || root.status === "starting";
+        if (root.needsSelection || (root.agent && !Present.sameRecipient(root.agent, root.configuredAgent)))
+            return root.selectionNotice();
+        if (root.aiPolicy === 0) return Translation.tr("AI is turned off in Nexus (Panels > Assistant)");
+        if (root.aiPolicy === 2 && !(bound ? root.agent : root.configuredAgent)?.local) return Translation.tr("Local models only: this agent is not marked local");
         return "";
     }
 
     // ---- public API
 
     function ensureStarted(): bool {
+        if (root.needsSelection) {
+            root.say(root.selectionNotice());
+            return false;
+        }
         if (root.status === "starting" || root.status === "ready") return true;
         if (root.handoff !== null) {
             // The session is on its way to a terminal: an agent started now could load it and write to it as well, and
@@ -279,13 +313,6 @@ Singleton {
             root.ownReload = "";
             root.say(Translation.tr("Wait: the session is moving to a terminal"));
             return false;
-        }
-        if (root.procAlive) {
-            // The agent before is still ending: start again once it has
-            root.restartAfterExit = true;
-            root.status = "starting";
-            root.syncState();
-            return true;
         }
         const found = Present.agentConfig(Config.options?.ai?.acp?.agents, root.agentName, Config.options?.policies?.ai ?? 1, root.home);
         if (!found.ok) {
@@ -309,12 +336,25 @@ Singleton {
             root.status = "error";
             return false;
         }
+        // Idle shutdown keeps the session. A new executable under the same name cannot inherit it silently.
+        if (root.agent && !Present.sameRecipient(root.agent, found.agent)) {
+            root.say(root.selectionNotice());
+            return false;
+        }
         const argv = Present.relayArgv(root.relayPath, Config.options?.ai?.acp?.maxLineKiB ?? 4096, found.agent.argv);
         if (argv === null) {
             root.status = "error";
             return false;
         }
+        root.selectedAgent = root.agentName;
         root.agent = found.agent;
+        if (root.procAlive) {
+            // Bind the next recipient before accepting a draft while the old process exits.
+            root.restartAfterExit = true;
+            root.status = "starting";
+            root.syncState();
+            return true;
+        }
         root.workDir = found.agent.cwd !== "" ? found.agent.cwd : root.defaultWorkDir;
         root.status = "starting";
         GlobalStates.agentStarted = true; // the bar reads busy from now on, also after /backend builtin
@@ -345,7 +385,12 @@ Singleton {
                 .arg(Present.kibOf(fits.bytes)).arg(Present.kibOf(fits.cap) - 1), root.interfaceRole);
             return false;
         }
-        if (root.status !== "ready" || root.setupPending || root.sess === null) {
+        const needsQueue = root.status !== "ready" || root.setupPending || root.sess === null;
+        if (root.heldDraft !== null && (needsQueue || root.sessionSig !== root.startSigNow())) {
+            root.say(Translation.tr("Restore the held draft before queuing another message"));
+            return false;
+        }
+        if (needsQueue) {
             if (root.queuedText !== "") {
                 root.addMessage(Translation.tr("Wait for the agent to finish, or press Stop"), root.interfaceRole);
                 return false;
@@ -366,7 +411,9 @@ Singleton {
                 root.addMessage(Translation.tr("Wait for the agent to finish, or press Stop"), root.interfaceRole);
             return false;
         }
-        if (root.sessionSig !== root.startSigNow()) return root.restartForOptions(text);
+        if (root.sessionSig !== root.startSigNow()) {
+            return root.restartForOptions(text);
+        }
         root.addLocalMessage(text, "user");
         const key = root.sendRequest("session/prompt", Acp.textPrompt(root.sess.id, text), "prompt", {});
         Acp.phaseOnPromptSent(root.sess, key);
@@ -627,13 +674,30 @@ Singleton {
     }
 
     function setAgent(name: string): bool {
+        if (root.handoff !== null) {
+            root.say(Translation.tr("Wait: the session is moving to a terminal"));
+            return false;
+        }
         if (Present.agentNames(Config.options?.ai?.acp?.agents).indexOf(name) < 0) {
             root.addMessage(Translation.tr("No agent is named %1").arg(Present.label(name)), root.interfaceRole);
             return false;
         }
-        if (name === root.agentName) return true;
+        if (name === root.selectedAgent && !root.needsSelection && Present.sameRecipient(root.agent, root.configuredAgent)) {
+            Config.options.ai.acp.agent = name;
+            return true;
+        }
+        root.holdQueuedDraft();
         root.stopAgent();
+        root.restartAfterExit = false;
+        root.needsSelection = false;
+        root.wantSession = "";
+        root.ownReload = "";
+        root.wantNew = false;
+        root.pendingTaints = [];
+        root.agent = null;
+        root.selectedAgent = name;
         Config.options.ai.acp.agent = name;
+        root.refreshSaved();
         root.clearTranscript();
         root.ensureStarted(); // once the agent before has ended, when it still runs
         return true;
@@ -791,6 +855,20 @@ Singleton {
 
     // ---- the terminal hand-off
 
+    // Check at the request and again after the asynchronous process and registry waits.
+    function canHandOff(): bool {
+        const refusal = root.policyRefusal();
+        if (refusal !== "") {
+            root.say(refusal);
+            return false;
+        }
+        if (!(Config.options?.ai?.acp?.terminalHandoff ?? true)) {
+            root.say(Translation.tr("Continuing in a terminal is off: Nexus › Assistant"));
+            return false;
+        }
+        return true;
+    }
+
     // /terminal, the chip menu and the bind: the agent's session continues in a terminal (the agent entry's terminal
     // command, "claude --resume {session}"). The sidebar's agent ends first and the CLI's registry is read after its
     // end: two programs writing one transcript fork it. A session that holds outside text is handed off only when asked
@@ -800,10 +878,7 @@ Singleton {
     // the chat
     function handOffToTerminal(fromBind): bool {
         if (root.handoff !== null) return true;
-        if (!(Config.options?.ai?.acp?.terminalHandoff ?? true)) {
-            root.say(Translation.tr("Continuing in a terminal is off: Nexus › Assistant"));
-            return false;
-        }
+        if (!root.canHandOff()) return false;
         const subj = root.handoffSubject();
         if (subj === null) {
             root.say(Translation.tr("There is no session to continue in a terminal yet: send a message first"));
@@ -877,7 +952,12 @@ Singleton {
     function finishHandoff(state: string, pid: int) {
         const h = root.handoff;
         root.handoff = null;
-        if (h === null) return;
+        if (h === null || !root.canHandOff()) return;
+        const current = Present.terminalArgv(root.agentEntry(h.agent)?.terminal, h.id, h.cwd);
+        if (h.agent !== root.agentName || JSON.stringify(current) !== JSON.stringify(h.argv)) {
+            root.say(root.selectionNotice());
+            return;
+        }
         if (state === "held") {
             root.say(Translation.tr("The agent's session is still held by a process (pid %1); try again in a few seconds")
                 .arg(pid));
@@ -1625,6 +1705,8 @@ Singleton {
     }
 
     function setupDone() {
+        root.checkRecipient();
+        if (root.status === "off" || root.status === "error") return;
         if (root.wantNew) {
             // /new or /clear came while this session was being opened
             root.openSession("");
@@ -1920,6 +2002,7 @@ Singleton {
         id: setupDirs
         property var agentCommand: []
         onExited: (exitCode, exitStatus) => {
+            root.checkRecipient();
             if (root.status !== "starting") return; // stopped meanwhile
             if (exitCode !== 0) {
                 root.addMessage(Translation.tr("The agent's folders could not be made"), root.interfaceRole);
@@ -1935,6 +2018,8 @@ Singleton {
             agentProc.workingDirectory = root.workDir;
             agentProc.command = setupDirs.agentCommand;
             root.startedAt = Date.now();
+            // A switch can arrive before onStarted. Reserve this process until its exit callback.
+            root.procAlive = true;
             agentProc.running = true;
         }
     }
@@ -2000,11 +2085,16 @@ Singleton {
         stderr: SplitParser {
             onRead: line => {}
         }
+        // FailedToStart only emits runningChanged. Normal exits already cleared procAlive in onExited.
+        onRunningChanged: if (!running && root.procAlive) root.onAgentExit(126)
         onStarted: {
-            root.procAlive = true;
             root.agentPid = agentProc.processId ?? 0;
             root.agentStartTicks = root.procStartTicks(root.agentPid);
             root.writePanicFile();
+            if (root.stopping || root.conn === null) {
+                agentProc.running = false;
+                return;
+            }
             console.log("[AcpClient] agent started");
             idleStop.restart();
             root.sendRequest("initialize", Acp.initializeParams("2"), "init", {});

@@ -1463,8 +1463,8 @@ QtObject {
             "e4:ai.acp.agent": {
                 route: "panels/assistant",
                 section: Tr.mark("AI assistant"),
-                title: Tr.mark("Agent"),
-                desc: Tr.mark("The name of the agent to use, from the list in Advanced"),
+                title: Tr.mark("Default agent"),
+                desc: Tr.mark("Choose a name from Advanced. Use /agent in chat to switch the current agent."),
                 keywords: [Tr.mark("ai"), Tr.mark("agent"), Tr.mark("acp"), Tr.mark("claude")],
                 type: "string",
                 requires: {

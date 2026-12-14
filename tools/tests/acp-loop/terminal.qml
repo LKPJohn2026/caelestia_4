@@ -138,6 +138,14 @@ ShellRoot {
                 "nothing starts the agent while the hand-off waits for its end");
             check(AcpClient.loadSession(root.mark.id) === false && lines("the session is moving to a terminal") === 2
                 && AcpClient.wantSession === "", "/load of it while it moves is refused, and nothing waits to load it");
+            Config.options.policies.ai = 0;
+        } },
+        { name: "revoke before launch", wait: () => AcpClient.handoff === null, run: () => {
+            check(lines("Continued in a terminal") === 0 && AcpClient.sessionMark(root.mark.id, "Stub", "handedOffAt") === "",
+                "policy revocation during hand-off prevents launch and leaves the session available");
+            check(!AcpClient.handOffToTerminal(), "policy revocation also blocks an idle hand-off");
+            Config.options.policies.ai = 1;
+            check(AcpClient.handOffToTerminal(), "a new explicit hand-off after policy recovery goes ahead");
         } },
         { name: "handed", wait: () => lines("Continued in a terminal") === 1, run: () => {
             check(lines("Continued in a terminal (session " + root.mark.id.slice(0, 8) + ")") === 1,

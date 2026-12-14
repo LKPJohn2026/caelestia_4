@@ -176,21 +176,24 @@ ShellRoot {
                 "blocked: denied again: " + root.lastMeta());
             AcpClient.handsBlocked = false;
             // ---- resume (an agent with no session/load) carries it too
-            root.setAgent({ "command": Config.stubCommand("STUB_LOAD=0") });
             AcpClient.stopAgent();
+            root.setAgent({ "command": Config.stubCommand("STUB_LOAD=0") });
         } },
-        { name: "resume start", wait: () => !AcpClient.procAlive, run: () => AcpClient.ensureStarted() },
+        { name: "resume start", wait: () => !AcpClient.procAlive, run: () => {
+            check(!AcpClient.ensureStarted(), "a changed command after idle shutdown needs explicit selection");
+            AcpClient.setAgent("Stub");
+        } },
         { name: "resumed", wait: () => root.idle(), run: () => root.readLog("session/resume") },
         { name: "resume meta", wait: () => shellCmd.ended, run: () => {
             check(root.lastMeta() === root.meta(root.bashAsk.concat(["mcp__handsy", "mcp__plainy"]), []),
                 "session/resume carries the _meta: " + root.lastMeta());
             // ---- an agent without claudeMeta: no _meta (changed while it runs: the next send restarts it)
-            root.setAgent({ "claudeMeta": false, "command": Config.stubCommand("") });
+            root.setAgent({ "claudeMeta": false });
             AcpClient.sendUserMessage("pong");
         } },
         { name: "no meta", wait: () => root.idle() && root.last().content === "pong"
                 && root.lines("computer-use settings changed") >= 1, run: () => {
-            root.readLog("session/load");
+            root.readLog("session/resume");
         } },
         { name: "no meta log", wait: () => shellCmd.ended, run: () => {
             check(root.lastMeta() === "null", "no _meta for an agent without claudeMeta: " + root.lastMeta());
@@ -230,13 +233,14 @@ ShellRoot {
         // ---- the queued message lost when the agent ends at its start: its taint goes with it
         { name: "exit early", wait: () => !AcpClient.procAlive, run: () => {
             root.setAgent({ "command": Config.stubCommand("STUB_EXIT_EARLY=1") });
+            AcpClient.setAgent("Stub");
             check(AcpClient.addTaint("crash-log"), "a crash-log taint taken before a start that fails");
             AcpClient.sendUserMessage("pong");
         } },
         { name: "exited", wait: () => !AcpClient.procAlive && AcpClient.status === "error", run: () => {
             check(root.lines("Your message was not sent") === 1, "the message was not sent");
             root.setAgent({ "command": Config.stubCommand("") });
-            AcpClient.ensureStarted();
+            AcpClient.setAgent("Stub");
         } },
         { name: "exited ready", wait: () => root.idle(), run: () => {
             check(!AcpClient.taintReasons.includes("crash-log"),
@@ -257,6 +261,84 @@ ShellRoot {
         { name: "policy ready", wait: () => root.idle(), run: () => {
             check(!AcpClient.taintReasons.includes("crash-log"),
                 "its taint is not added either: " + AcpClient.taintReasons);
+            AcpClient.stopAgent();
+        } },
+        { name: "draft start", wait: () => !AcpClient.procAlive, run: () => {
+            // The previous policy denial held the draft without tainting the next session.
+            check(AcpClient.heldDraft?.text === "pong", "revoked start keeps its draft");
+            AcpClient.heldDraft = null;
+            AcpClient.addTaint("clipboard");
+            check(AcpClient.sendUserMessage("held-marker"), "queued while starting");
+            Config.options.ai.acp.agent = "Missing";
+            check(AcpClient.heldDraft?.text === "held-marker" && AcpClient.heldDraft.reasons.includes("clipboard")
+                && !AcpClient.queuedText && AcpClient.agentName === "Stub", "default change holds text and reasons");
+        } },
+        { name: "draft ready", wait: () => root.idle(), run: () => root.readLog("session/prompt") },
+        { name: "draft log", wait: () => shellCmd.ended, run: () => {
+            check(!shellCmd.out.includes("held-marker"), "held draft did not reach the agent");
+            AcpClient.heldDraft = null;
+            const agents = Config.options.ai.acp.agents.slice();
+            agents[1] = Object.assign({}, agents[1], { local: true });
+            Config.options.ai.acp.agents = agents;
+            Config.options.policies.ai = 2;
+            check(!AcpClient.ready && !AcpClient.sendUserMessage("refused-marker"),
+                "a local default cannot authorize the bound non-local process");
+        } },
+        { name: "restart bound", wait: () => !AcpClient.procAlive, run: () => {
+            Config.options.policies.ai = 1;
+            check(AcpClient.ensureStarted() && AcpClient.agentName === "Stub", "restart retains the original recipient");
+        } },
+        { name: "revoke command", wait: () => root.idle(), run: () => {
+            root.setAgent({ command: "/nonexistent/changed" });
+            check(!AcpClient.ready && !AcpClient.sendUserMessage("revoked-marker"), "changed command requires explicit selection");
+            root.readLog("session/prompt");
+        } },
+        { name: "revoked log", wait: () => shellCmd.ended && !AcpClient.procAlive, run: () => {
+            check(!shellCmd.out.includes("refused-marker") && !shellCmd.out.includes("revoked-marker"),
+                "no prompt went to a revoked or replaced agent");
+        } },
+        { name: "select Stub again", run: () => {
+            root.setAgent({ command: Config.stubCommand(""), claudeMeta: false });
+            AcpClient.setAgent("Stub");
+        } },
+        { name: "replace during options restart", wait: () => root.idle(), run: () => {
+            root.setAgent({ claudeMeta: true });
+            check(AcpClient.sendUserMessage("options-marker") && AcpClient.restartAfterExit, "queued for options restart");
+            root.setAgent({ command: Config.stubCommand("STUB_LOAD=0") });
+            check(AcpClient.needsSelection && AcpClient.heldDraft?.text === "options-marker",
+                "options restart holds the draft if the command changes before exit");
+        } },
+        { name: "reselect", wait: () => !AcpClient.procAlive || root.idle(), run: () => {
+            AcpClient.heldDraft = null;
+            AcpClient.setAgent("Stub");
+        } },
+        { name: "replace during switch", wait: () => root.idle(), run: () => {
+            const agents = Config.options.ai.acp.agents;
+            Config.options.ai.acp.agents = agents.concat([{ name: "Other", command: Config.stubCommand("") }]);
+            AcpClient.setAgent("Other");
+            check(AcpClient.sendUserMessage("switch-marker") && AcpClient.restartAfterExit, "queued for switch");
+            Config.options.ai.acp.agents = agents.concat([{ name: "Other", command: Config.stubCommand("STUB_LOAD=0") }]);
+            check(AcpClient.needsSelection && AcpClient.heldDraft?.text === "switch-marker",
+                "switch holds the draft if the new command changes before exit");
+        } },
+        { name: "replacement log", wait: () => !AcpClient.procAlive || root.idle(), run: () => root.readLog("session/prompt") },
+        { name: "check replacement", wait: () => shellCmd.ended, run: () => {
+            check(!shellCmd.out.includes("options-marker") && !shellCmd.out.includes("switch-marker"),
+                "neither replacement receives a queued prompt");
+            AcpClient.stopAgent();
+        } },
+        { name: "bad directory", wait: () => !AcpClient.procAlive, run: () => {
+            Config.options.ai.acp.agents = Config.options.ai.acp.agents.concat([{
+                name: "BadDir", command: Config.stubCommand(""), cwd: "/nonexistent/acp-stub"
+            }]);
+            AcpClient.setAgent("BadDir");
+        } },
+        { name: "retry after failed spawn", wait: () => AcpClient.status === "error", run: () => {
+            check(!AcpClient.procAlive, "a failed spawn releases the process slot");
+            AcpClient.setAgent("Stub");
+        } },
+        { name: "retry ready", wait: () => root.idle(), run: () => {
+            check(root.idle() && AcpClient.agentName === "Stub", "switch after spawn failure starts Stub");
             AcpClient.stopAgent();
         } },
         { name: "end", wait: () => !AcpClient.procAlive, run: () => {} },

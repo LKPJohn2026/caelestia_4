@@ -12,7 +12,7 @@ const II = path.join(__dirname, "../../../dots/.config/quickshell/ii");
 const read = p => fs.readFileSync(path.join(II, p), "utf8");
 const lib = (p, names) => new Function(read(p).replace(/^\.pragma library$/m, "") + `\nreturn { ${names.join(", ")} };`)();
 const text = read("services/acp/present.js");
-const P = lib("services/acp/present.js", ["agentArgv", "expandHome", "relayArgv", "lineCapKiB", "agentConfig", "agentNames",
+const P = lib("services/acp/present.js", ["agentArgv", "expandHome", "relayArgv", "lineCapKiB", "agentConfig", "agentNames", "sameRecipient",
     "label", "usageText", "roleFor", "toolText", "messageContent", "toolDone", "approvalText", "readSessions",
     "sessionsText", "privateWriteArgv", "promptFits", "kibOf", "newTaints"]);
 const Safety = lib("services/ai/safety.js", ["breakFences", "capOutput", "canFence"]);
@@ -85,6 +85,10 @@ const listLike = { 0: agents[0], 1: agents[1], length: 2 }; // a list<var> as QM
 let c = P.agentConfig(agents, "Claude", 1, HOME);
 assert.ok(c.ok);
 assert.deepStrictEqual(c.agent, { name: "Claude", argv: ["/home/u/c/agent"], cwd: "", startMode: "default", login: "L", install: "I", local: false });
+assert.ok(P.sameRecipient(c.agent, { ...c.agent, login: "changed" }));
+for (const entry of [null, { ...c.agent, name: "Other" }, { ...c.agent, local: true },
+        { ...c.agent, argv: ["other"] }, { ...c.agent, cwd: "/other" }])
+    assert.ok(!P.sameRecipient(c.agent, entry), "changed or removed recipient");
 assert.strictEqual(P.agentConfig(listLike, "Local", 1, HOME).agent.cwd, "/home/u/proj");
 assert.strictEqual(P.agentConfig(agents, "Rel", 1, HOME).agent.cwd, "", "a relative folder is not used");
 assert.strictEqual(P.agentConfig(agents, "Rel", 1, HOME).agent.startMode, "default");

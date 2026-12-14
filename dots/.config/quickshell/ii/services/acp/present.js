@@ -124,6 +124,13 @@ function agentConfig(agents, name, policy, home) {
     return out;
 }
 
+// The command, working directory and locality belong to the process that
+// was launched. Cosmetic edits and changes to other entries do not revoke it.
+function sameRecipient(bound, current) {
+    return !!bound && !!current && bound.name === current.name && bound.local === current.local
+        && bound.cwd === current.cwd && JSON.stringify(bound.argv) === JSON.stringify(current.argv);
+}
+
 function agentNames(agents) {
     return asArray(agents).filter(a => isObject(a) && typeof a.name === "string" && a.name.length > 0).map(a => a.name);
 }

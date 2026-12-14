@@ -240,6 +240,17 @@ Item {
         messageInputField.forceActiveFocus();
     }
 
+    function restoreAgentDraft() {
+        const draft = AcpClient.heldDraft;
+        if (!root.acpMode || !draft || messageInputField.text.length || root.stashedDraft) return;
+        AcpClient.heldDraft = null;
+        // A queued agent command has already lost one slash. Put it back so
+        // sending the recovered draft cannot invoke a shell command instead.
+        const escaped = draft.text.startsWith(root.commandPrefix) ? root.commandPrefix + draft.text : draft.text;
+        root.restoreDraft({ text: escaped, reasons: draft.reasons });
+        messageInputField.forceActiveFocus();
+    }
+
     function restoreDraft(draft) {
         root.keepHandoff = true;
         messageInputField.text = draft.text;
@@ -1117,6 +1128,22 @@ Inline w/ backslash and round brackets \\(e^{i\\pi} + 1 = 0\\)
                         colText: Colours.palette.m3onError
                         maximumLabelWidth: Math.max(0, handsStrip.width - CC.Tokens.padding.large * 3)
                         downAction: () => AcpClient.panic(true)
+                    }
+                }
+
+                SafetyRow {
+                    id: heldDraftStrip
+                    visible: root.acpMode && AcpClient.heldDraft !== null
+                    icon: "drafts"
+                    title: Translation.tr("Unsent draft for %1").arg(root.acpMode ? AcpClient.heldDraft?.agent ?? "" : "")
+                    tone: Colours.palette.m3primary
+                    line: Translation.tr("Restore it to an empty input and check the recipient before sending.")
+
+                    ApiCommandButton {
+                        buttonText: Translation.tr("Restore draft")
+                        maximumLabelWidth: Math.max(0, heldDraftStrip.width - CC.Tokens.padding.large * 3)
+                        enabled: messageInputField.text.length === 0 && !root.stashedDraft
+                        downAction: () => root.restoreAgentDraft()
                     }
                 }
 

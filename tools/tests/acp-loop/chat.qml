@@ -469,7 +469,17 @@ ShellRoot {
             root.input.text = "";
             Config.options.ai.backend = "acp";
         } },
-        { name: "end", wait: () => root.idle(), run: () => AcpClient.stopAgent() },
+        { name: "held draft", wait: () => root.idle(), run: () => {
+            AcpClient.heldDraft = { text: "/new", reasons: ["clipboard"], agent: "Stub" };
+            root.input.text = "keep me";
+            root.chat.restoreAgentDraft();
+            check(root.input.text === "keep me" && AcpClient.heldDraft !== null, "restore never replaces a draft");
+            root.input.text = "";
+            root.chat.restoreAgentDraft();
+            check(root.input.text === "//new" && AcpClient.heldDraft === null && root.chat.handoffReasons.includes("clipboard"),
+                "restore preserves the agent slash and hand-off reason without sending");
+            AcpClient.stopAgent();
+        } },
         { name: "stopped", wait: () => !AcpClient.procAlive, run: () => {} },
     ]
 

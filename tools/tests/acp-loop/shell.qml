@@ -68,7 +68,12 @@ ShellRoot {
     }
 
     property var plan: [
-        { name: "start", run: () => check(AcpClient.ensureStarted(), "the agent starts") },
+        { name: "start", run: () => {
+            check(AcpClient.ensureStarted(), "the agent starts");
+            Config.options.ai.acp.agent = "Missing";
+            check(AcpClient.agentName === "Stub", "starting: default change keeps the launch label " + AcpClient.agentName);
+            Config.options.ai.acp.agent = "Stub";
+        } },
         { name: "ready", wait: () => AcpClient.ready && !AcpClient.busy, run: () => {
             check(AcpClient.currentMode === "default", "start mode moved to default: " + AcpClient.currentMode);
             check(!AcpClient.modes.some(m => /bypass/i.test(m.id)), "bypassPermissions is never offered");
@@ -79,6 +84,9 @@ ShellRoot {
             check(c[0] === 1, "initialize sends clientCapabilities {}: " + c[0]);
             check(c[1] === 1 && c[2] === 1, "session/new carries the caelestia4 MCP entry: " + c[1] + " " + c[2]);
             check(c[3] === 1, "the start mode is set (from auto): " + c[3]);
+            Config.options.ai.acp.agent = "Missing";
+            check(AcpClient.agentName === "Stub" && AcpClient.agent.name === "Stub" && AcpClient.modelId === "acp:Stub",
+                "ready: visible and bound agent agree " + AcpClient.agentName + "/" + AcpClient.agent.name);
             check(AcpClient.sendUserMessage("pong") === true, "pong sent");
             check(AcpClient.sendUserMessage("second-while-busy") === false, "a second message while busy is refused");
         } },
@@ -86,10 +94,12 @@ ShellRoot {
             const answers = all().filter(m => m.role === "assistant");
             check(answers.length === 1 && last().done && last().content === "pong", "pong: one assistant message: " + last().content);
             check(AcpClient.sessionTitle === "Pong reply request" && AcpClient.usageText === "4%", "title and context: " + AcpClient.sessionTitle + " " + AcpClient.usageText);
-            countLog(["second-while-busy"]);
+            countLog(["second-while-busy", '"method":"session/prompt"']);
+            Config.options.ai.acp.agent = "Stub";
         } },
         { name: "busy log", wait: () => shellCmd.ended, run: () => {
             check(counts()[0] === 0, "the refused message never reached the agent");
+            check(counts()[1] === 1, "one prompt reached Stub after a default change");
             AcpClient.sendUserMessage("think");
         } },
         { name: "think", wait: () => !AcpClient.busy, run: () => {
@@ -249,26 +259,36 @@ ShellRoot {
         } },
         { name: "hang log", wait: () => shellCmd.ended, run: () => {
             check(counts()[0] === 2, "and the session loaded again: " + counts()[0]);
+            Config.options.ai.acp.agent = "Missing";
+            check(AcpClient.agentName === "Stub", "the old agent remains visible until an explicit switch");
+            AcpClient.refreshSaved();
+            check(AcpClient.savedSessions.some(e => e.sessionId === AcpClient.sess.id)
+                && AcpClient.savedSessions.every(e => e.agent === "Stub"), "saved sessions stay with Stub");
             AcpClient.setAgent("Missing");
+            check(AcpClient.agentName === "Missing" && !AcpClient.ready, "explicit switch leaves Stub");
         } },
         { name: "missing", wait: () => AcpClient.status === "error", run: () => {
             check(last().content.includes("INSTALL-TEXT"), "an agent that is not installed: the install text: " + last().content);
             // A name no agent has (an old config): setAgent refuses it, so it is set as the config would have it
             Config.options.ai.acp.agent = "Ghost";
+            check(AcpClient.agentName === "Missing", "a failed switch never falls back to the default");
+            root.host = hostComponent.createObject(root); // a fresh client uses the new default
         } },
-        { name: "ghost", wait: () => AcpClient.agentName === "Ghost" && !AcpClient.procAlive, run: () => {
+        { name: "ghost", wait: () => root.host.agentName === "Ghost" && !root.host.procAlive, run: () => {
             root.mark.ghost = interfaceLines("No agent is named Ghost");
             // The sidebar opening and switching to the agent ask for a start in the same moment
-            check(AcpClient.ensureStarted() === false && AcpClient.ensureStarted() === false,
+            check(root.host.ensureStarted() === false && root.host.ensureStarted() === false,
                 "a name no agent has: ensureStarted refuses");
             check(interfaceLines("No agent is named Ghost") === root.mark.ghost + 1,
                 "two starts in one moment: the refusal is said once: " + (interfaceLines("No agent is named Ghost") - root.mark.ghost));
-            check(AcpClient.status === "error", "and the status is error");
+            check(root.host.status === "error", "and the status is error");
         } },
         { name: "ghost retry", wait: () => Date.now() - root.since > 1700, run: () => {
-            AcpClient.ensureStarted();
+            root.host.ensureStarted();
             check(interfaceLines("No agent is named Ghost") === root.mark.ghost + 2,
                 "a retry later than 1.5 s: said again: " + (interfaceLines("No agent is named Ghost") - root.mark.ghost));
+            root.host.destroy();
+            root.host = null;
             AcpClient.setAgent("Stub");
         } },
         { name: "back", wait: () => AcpClient.ready && !AcpClient.busy, run: () => {
@@ -289,7 +309,7 @@ ShellRoot {
             AcpClient.stopAgent();
             root.setStub("STUB_LOAD=0");
         } },
-        { name: "resume", wait: () => AcpClient.status === "off" && Date.now() - root.since > 500, run: () => AcpClient.ensureStarted() },
+        { name: "resume", wait: () => AcpClient.status === "off" && Date.now() - root.since > 500, run: () => AcpClient.setAgent("Stub") },
         { name: "resumed", wait: () => AcpClient.ready && !AcpClient.busy, run: () => {
             check(texts().includes("Earlier messages of this session are not shown"), "no loadSession: resumed, with the not-shown line");
             check(AcpClient.tainted, "a resumed session is tainted");
@@ -302,7 +322,7 @@ ShellRoot {
             // A stored id the agent does not know
             sh(["python3", "-I", "-c", "import json, sys\np = sys.argv[1]\nd = json.load(open(p))\nd['current']['sessionId'] = '00000000-0000-4000-8000-000000000000'\njson.dump(d, open(p, 'w'))", root.sessionsJson]);
         } },
-        { name: "unknown id", wait: () => shellCmd.ended && AcpClient.status === "off" && Date.now() - root.since > 500, run: () => AcpClient.ensureStarted() },
+        { name: "unknown id", wait: () => shellCmd.ended && AcpClient.status === "off" && Date.now() - root.since > 500, run: () => AcpClient.setAgent("Stub") },
         { name: "unknown id new", wait: () => AcpClient.ready && !AcpClient.busy, run: () => {
             check(!AcpClient.tainted && all().length === 0, "a stored id the agent does not know: a fresh session");
             countLog(['"method":"session/new"', '"sessionId":"00000000-0000-4000-8000-000000000000"']);
@@ -389,7 +409,7 @@ ShellRoot {
             AcpClient.stopAgent();
             root.setStub("STUB_VERSION=2");
         } },
-        { name: "version", wait: () => AcpClient.status === "off" && Date.now() - root.since > 500, run: () => AcpClient.ensureStarted() },
+        { name: "version", wait: () => AcpClient.status === "off" && Date.now() - root.since > 500, run: () => AcpClient.setAgent("Stub") },
         { name: "version stop", wait: () => AcpClient.status === "error" && !AcpClient.procAlive, run: () => {
             check(texts().includes("another ACP version"), "protocol version 2: stopped with the version line: " + last().content);
             root.setStub("");

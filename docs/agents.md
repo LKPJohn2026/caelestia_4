@@ -476,6 +476,15 @@ stopped during a turn or while a question of its waits for you. The header card 
 session's title as the agent named it (on its own line, shortened when long), and how much of its context the session
 uses. The agent's mode and model are chips under the input: a click lists the choices, and a pick runs `/mode` or
 `/model` as if typed.
+
+**Default agent** in Nexus sets the initial recipient. Editing it leaves the current agent and chat in place,
+including across restarts of that agent. To switch, use `/agent NAME` in the chat. A failed switch never sends
+your message to the previous agent. Removing the running profile or changing its command, working folder or
+local status stops it. Choose the agent explicitly before sending again, even after an idle shutdown.
+
+If the destination changes while a message is waiting for startup, the chat holds it as an unsent draft.
+Use **Restore draft** with an empty input, check the agent shown, then send. The draft stays in memory only.
+
 In this mode the chat has `/agent`, `/mode`, `/model`, `/option` (the agent's other choices, such as
 `/option effort low`), `/new`, `/load`, `/stop`, `/clear`, `/terminal` ([Continue in a
 terminal](#continue-in-a-terminal)) and `/clipboard` ([Hand-offs](#hand-offs)). A click on the agent's name opens the

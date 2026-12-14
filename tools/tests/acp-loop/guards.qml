@@ -187,8 +187,8 @@ ShellRoot {
             root.setStub("STUB_STICKY_MODE=1");
         } },
         { name: "sticky", wait: () => AcpClient.status === "off" && !AcpClient.procAlive, run: () => {
+            AcpClient.setAgent("Stub");
             AcpClient.newSession();
-            AcpClient.ensureStarted();
         } },
         { name: "sticky stop", wait: () => AcpClient.status === "error" && !AcpClient.procAlive, run: () => {
             check(texts().includes("did not move its session to a mode that asks"), "stays in Auto: stopped with its line");
@@ -198,8 +198,8 @@ ShellRoot {
         { name: "sticky log", wait: () => shellCmd.ended, run: () => {
             root.mark.modeSets = counts()[0];
             root.setStub("STUB_NO_CATEGORY=1");
+            AcpClient.setAgent("Stub");
             AcpClient.newSession();
-            AcpClient.ensureStarted();
         } },
         // ---- a mode option with no category (optional in ACP v1) and no modes field
         { name: "nocat", wait: () => AcpClient.ready && !AcpClient.busy, run: () => {

@@ -12430,8 +12430,11 @@ msgstr "Chạy cục bộ (được phép khi chỉ dùng mô hình cục bộ)"
 msgid "The built-in assistant, or a coding agent such as Claude Code over ACP. The agent runs its own tools with your rights and asks in the chat before the ones that need permission"
 msgstr "Trợ lý tích hợp sẵn, hoặc một agent lập trình như Claude Code qua ACP. Agent chạy công cụ riêng của nó với quyền của bạn và hỏi trong cuộc trò chuyện trước những việc cần xin phép"
 
-msgid "The name of the agent to use, from the list in Advanced"
-msgstr "Tên agent sẽ dùng, lấy từ danh sách trong phần Nâng cao"
+msgid "Default agent"
+msgstr "Agent mặc định"
+
+msgid "Choose a name from Advanced. Use /agent in chat to switch the current agent."
+msgstr "Chọn tên trong mục Nâng cao. Dùng /agent trong cuộc trò chuyện để đổi agent hiện tại."
 
 msgid "Work folder"
 msgstr "Thư mục làm việc"
