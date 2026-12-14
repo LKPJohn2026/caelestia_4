@@ -12,6 +12,7 @@ import QtQuick
 import "acp.js" as Acp
 import "present.js" as Present
 import "../ai/safety.js" as Safety
+import "../ai/link.js" as Link // which message is the final answer to which question
 
 /**
  * caelestia4: a coding agent (the Claude adapter first) as the sidebar's second backend, over the Agent Client
@@ -414,7 +415,11 @@ Singleton {
         if (root.sessionSig !== root.startSigNow()) {
             return root.restartForOptions(text);
         }
-        root.addLocalMessage(text, "user");
+        // The question of a new turn: what the agent sends until the prompt's result belongs to it (Link)
+        root.turnId = root.newId();
+        const question = root.addLocalMessage(text, "user");
+        question.part = "question";
+        question.turnId = root.turnId;
         const key = root.sendRequest("session/prompt", Acp.textPrompt(root.sess.id, text), "prompt", {});
         Acp.phaseOnPromptSent(root.sess, key);
         idleStop.restart();
@@ -442,6 +447,7 @@ Singleton {
         if (root.sess === null) return;
         const out = Acp.phaseOnCancel(root.sess);
         if (out.lines.length === 0) return;
+        root.cancelledTurnId = root.turnId; // closeTurnOutcome: stopped, also when the agent says otherwise
         for (const l of out.lines) root.writeLine(l);
         root.applyEffects(out.effects);
         cancelWait.restart();
@@ -1260,6 +1266,51 @@ Singleton {
         return Date.now().toString(36) + Math.random().toString(36).substr(2, 8);
     }
 
+    // The turn under way: set when a prompt is sent. Messages that arrive while it runs carry it; a session loaded
+    // again replays its messages with none, so nothing of a replay is ever linked (its endings were never seen)
+    property string turnId: ""
+
+    // The chat as link.js reads it: one plain entry per message, in order
+    function linkEntries(): var {
+        root.flushIds();
+        return root.messageIDs.map(id => Link.entry(String(id), root.messageByID[id]));
+    }
+
+    // This transcript's token for links: clearTranscript makes a new one for /new, /clear, a loaded session, another
+    // agent and a reconnect, so a link never outlives the transcript it was made in, even when the session id and the
+    // text are the same. A random string: it says nothing about the chat
+    property string chatToken: root.newId()
+
+    // The link from a finished answer to its question: { ok, why, link }
+    function answerLink(message): var {
+        return Link.answerLink(root.linkEntries(), message ? root.idOf(message) : "", "acp", root.chatToken);
+    }
+
+    function linkValid(link): bool {
+        return Link.linkValid(link, root.linkEntries(), "acp", root.chatToken);
+    }
+
+    // The turn the user stopped. An agent may still answer its prompt "end_turn" after a cancel: what the user cut
+    // short stays stopped, whatever the agent calls it
+    property string cancelledTurnId: ""
+
+    // The prompt's result is in: how each reply of the turn ended. Only the last reply of a turn that ended by itself
+    // is a complete answer; the ones before it led to a tool or to more text. A stopped turn's text is kept and is
+    // never an answer; a length limit, a refusal or an error leaves it partial
+    function closeTurnOutcome(stopReason: string, failed: bool) {
+        if (root.turnId === "") return;
+        root.flushIds();
+        let final = true;
+        for (let i = root.messageIDs.length - 1; i >= 0; i--) {
+            const m = root.messageByID[root.messageIDs[i]];
+            if (!m || m.turnId !== root.turnId || m.part !== "answer") continue;
+            m.outcome = failed ? "error"
+                : stopReason === "cancelled" || root.cancelledTurnId === root.turnId ? "stopped"
+                : stopReason === "end_turn" && final && m.rawContent.trim() !== "" ? "complete" : "partial";
+            final = false;
+        }
+    }
+
     function addLocalMessage(text, role) {
         const m = root.aiMessageComponent.createObject(root, {
             "role": role,
@@ -1267,13 +1318,15 @@ Singleton {
             "rawContent": text,
             "model": role === "assistant" ? root.modelId : "",
             "thinking": false,
-            "done": true
+            "done": true,
+            "part": role === root.interfaceRole ? "note" : "" // the user's question is marked where it is sent
         });
         const id = root.newId();
         m.objectName = id;
         root.messageByID[id] = m;
         root.addId(id);
         root.flushIds(); // a line of ours shows at once (and after what the agent sent before it)
+        return m;
     }
 
     // A new message in the list. Each copy of the list makes the sidebar's model filter it all again, so ids are
@@ -1296,6 +1349,7 @@ Singleton {
         for (const id of root.messageIDs) root.messageByID[id]?.destroy();
         root.messageIDs = [];
         root.messageByID = ({});
+        root.chatToken = root.newId(); // another transcript from here on: no link carries over
         root.keyToId = ({});
         root.idToKey = ({});
         root.openIds = [];
@@ -1329,7 +1383,11 @@ Singleton {
             "rawContent": text,
             "model": Present.roleFor(m.kind) === "assistant" ? root.modelId : "",
             "thinking": m.kind === "thought",
-            "done": m.kind === "tool" ? (!running || Present.toolDone(entry)) : !running
+            "done": m.kind === "tool" ? (!running || Present.toolDone(entry)) : !running,
+            // What it is, whatever its role (a thought, a plan and a tool card have the assistant role), and the
+            // turn it came in. Outside a running turn (a replay) there is no turn, and it is never linked
+            "part": Present.partFor(m.kind),
+            "turnId": running && root.sess.phase !== "replaying" ? root.turnId : ""
         });
         const id = root.newId();
         msg.objectName = id;
@@ -1735,6 +1793,7 @@ Singleton {
         for (const l of r.lines) root.writeLine(l);
         root.applyEffects(r.effects);
         root.finishTurnMessages();
+        root.closeTurnOutcome(r.stopReason, r.error !== null);
         if (root.discardTurn) {
             // The chat was cleared: a new session follows, and nothing of this turn is shown
         } else if (r.notice === "auth")

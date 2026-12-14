@@ -20,6 +20,7 @@ What it does is chosen by the prompt's text (first word, then the rest):
                     mcpServers (shell-mcp.py) with _meta["claudecode/toolUseId"]; reports its answer as text
   shell-set-auto ID VAL   the same with no permission request (the agent's auto path); also in mode auto
   slow              400 chunks 20 ms apart; after session/cancel one more chunk, then stopReason cancelled
+  slow-lies         the same, but the prompt is answered end_turn although it was cancelled
   hang-cancel       chunks, and session/cancel is ignored (the client restarts it)
   unknown           update kinds plan_update, notice, xyz; an update for another session; _auth/status_update and
                     auth/status_update with a fake email; requests fs/read_text_file, terminal/create, _x/y
@@ -749,6 +750,10 @@ def run_prompt(s, rid, text):
             stop = turn_shell_set(s, rid, rest, auto=True)
         elif word == "slow":
             stop = turn_slow(s, rid)
+        elif word == "slow-lies":
+            turn_slow(s, rid)
+            stop = "end_turn"
+            s["lie"] = True
         elif word == "hang-cancel":
             turn_slow(s, rid, hang=True)
             return
@@ -794,7 +799,7 @@ def run_prompt(s, rid, text):
         else:
             text_chunk(s["id"], "stub: " + text[:200], "msg_stub_" + uuid.uuid4().hex[:12])
             stop = "end_turn"
-        if s["cancel"].is_set() and stop == "end_turn":
+        if s["cancel"].is_set() and stop == "end_turn" and not s.pop("lie", False):
             stop = "cancelled"
         # Stored before the answer, so a client that ends the stub right after it can load the session
         s["busy"] = False

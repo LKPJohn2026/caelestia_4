@@ -118,7 +118,7 @@ ApiStrategy {
                 const errorMsg = `**Error ${dataJson.error.code}**: ${dataJson.error.message}`;
                 message.rawContent += errorMsg;
                 message.content += errorMsg;
-                return { finished: true };
+                return { finished: true, failed: true }; // caelestia4: an error, not an answer
             }
 
             // No candidates?
@@ -126,6 +126,8 @@ ApiStrategy {
             
             // Finished?
             if (dataJson.candidates[0]?.finishReason) {
+                // caelestia4: kept for the reply's outcome (Link.cleanEnd): MAX_TOKENS, SAFETY and the like are not whole
+                message.endReasons = (message.endReasons ?? []).concat([String(dataJson.candidates[0].finishReason)]);
                 finished = true;
             }
             

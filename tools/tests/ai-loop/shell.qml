@@ -132,6 +132,13 @@ ShellRoot {
             check(out.content.includes("<think>") && out.content.includes("```"), "S1: output shown in a fenced think block");
             check(Ai.turn.steps === 1 && Ai.turnTainted === true && Ai.turn.taintReasons.join() === "command-output", "S1: one step, tainted by the output");
             check(Ai.turn.tokens === 240, "S1: the turn's tokens add up: " + Ai.turn.tokens);
+            // The final answer is linked to the question, not to the tool output (user role) right before it
+            const m = all(), linked = Ai.answerLink(m[4]);
+            check(m.map(x => x.part).join() === "question,answer,tool,note,answer" && m.every(x => x.part === "note" || x.turnId === Ai.turnId),
+                "S1 link: each message says what it is, in one turn: " + m.map(x => x.part).join());
+            check(m[1].outcome === "partial" && m[4].outcome === "complete", "S1 link: the step that asked for the tool is partial, the reply complete: " + m[1].outcome + "," + m[4].outcome);
+            check(linked.ok && linked.link.questionId === String(Ai.messageIDs[0]) && linked.link.answerId === String(Ai.messageIDs[4]), "S1 link: the reply answers the question: " + JSON.stringify(linked.why));
+            check(Ai.answerLink(m[1]).why === "not-complete" && Ai.answerLink(m[2]).why === "not-answer" && Ai.answerLink(m[3]).why === "not-answer", "S1 link: the step, the tool output and the note are refused");
             check(all().map(m => m.role).join() === "user,assistant,user,interface,assistant", "S1: user, call, output, (the refused message's note), reply: " + all().map(m => m.role + ":" + m.content.slice(0, 60)).join(" | "));
         } },
 
@@ -554,6 +561,76 @@ ShellRoot {
         } },
 
         // What the server was sent
+        // L: a finished answer is linked to its question; the link ends with an edit, a deletion, another chat, and
+        // when the answer is made again. Stopped, failed and cut replies are never linked
+        { name: "L1 send", run: () => { Ai.clearMessages(); Ai.sendUserMessage("L1 plain"); } },
+        { name: "L1 link", wait: () => idleWith("plain reply"), run: () => {
+            const m = all();
+            root.saved.link = Ai.answerLink(m[1]).link;
+            check(root.saved.link !== null && Ai.linkValid(root.saved.link), "L1: a plain reply is linked to its question");
+            check(root.saved.link.chat === Ai.chatToken && !JSON.stringify(root.saved.link).includes("plain reply"), "L1: the link names the chat by a token and holds no message text");
+            check(root.saved.link.questionRev === 0 && root.saved.link.outcome === "complete", "L1: revisions start at 0, outcome complete");
+            m[0].revision += 1; // what AiMessage.saveMessage does on an edit
+            check(!Ai.linkValid(root.saved.link), "L1: editing the question ends the link");
+            const again = Ai.answerLink(m[1]).link;
+            check(again.questionRev === 1 && Ai.linkValid(again), "L1: a new link holds the new revision");
+            m[1].revision += 1;
+            check(!Ai.linkValid(again), "L1: editing the answer ends the link");
+            root.saved.link = Ai.answerLink(m[1]).link;
+            root.saved.turn = Ai.turnId;
+            Ai.regenerate(1);
+        } },
+        { name: "L1 again", wait: () => idleWith("plain reply") && all().length === 2 && last().outcome === "complete", run: () => {
+            const m = all();
+            check(Ai.turnId !== root.saved.turn && m[0].turnId === Ai.turnId && m[1].turnId === Ai.turnId, "L1: asked again, question and new answer share the new turn");
+            check(!Ai.linkValid(root.saved.link), "L1: the answer made again ends the old link, with the same text");
+            root.saved.link = Ai.answerLink(m[1]).link;
+            check(Ai.linkValid(root.saved.link), "L1: the new answer has a link of its own");
+            Ai.saveChat("linktest");
+            root.saved.t = Date.now();
+        } },
+        { name: "L2 load", wait: () => Date.now() - root.saved.t > 700, run: () => {
+            Ai.loadChat("linktest");
+            const m = all();
+            check(m.length === 2 && m[0].part === "question" && m[1].part === "answer" && m[1].outcome === "complete" && m[0].revision === 1,
+                "L2: the fields come back with a saved chat: " + m.map(x => x.part + ":" + x.outcome + ":" + x.revision).join());
+            check(!Ai.linkValid(root.saved.link), "L2: a loaded chat is another chat: the old link is dead");
+            const fresh = Ai.answerLink(m[1]);
+            check(fresh.ok && Ai.linkValid(fresh.link), "L2: and it can be linked anew");
+            Ai.removeMessage(0);
+            check(!Ai.linkValid(fresh.link) && Ai.answerLink(all()[0]).why === "no-question", "L2: deleting the question ends it");
+            Ai.clearMessages();
+            Ai.sendUserMessage("L3 error");
+        } },
+        { name: "L3 error", wait: () => idleWith("quota used up"), run: () => {
+            check(last().outcome === "error" && Ai.answerLink(last()).why === "not-complete", "L3: an error's text is not an answer: " + last().outcome);
+            Ai.clearMessages();
+            Ai.sendUserMessage("L4 cut");
+        } },
+        { name: "L4 cut", wait: () => idleWith("half a rep"), run: () => {
+            check(last().done && last().outcome === "partial" && Ai.answerLink(last()).why === "not-complete", "L4: a stream that just ends is partial: " + last().outcome);
+            Ai.clearMessages();
+            Ai.sendUserMessage("L5 slow");
+        } },
+        { name: "L5 stop", wait: () => Ai.busy && last().content.includes("start"), run: () => {
+            check(Ai.answerLink(last()).why === "not-done", "L5: a reply still coming is refused");
+            Ai.stopTurn();
+            const reply = all().filter(x => x.part === "answer")[0];
+            check(reply.done && reply.outcome === "stopped" && Ai.answerLink(reply).why === "not-complete", "L5: a stopped reply is done, and never linked: " + reply.outcome);
+        } },
+        { name: "L5 idle", wait: () => !Ai.isBusy(), run: () => { Ai.clearMessages(); Ai.sendUserMessage("L6 length"); } },
+        { name: "L6 length", wait: () => idleWith("cut by the provider"), run: () => {
+            check(last().outcome === "partial" && Ai.answerLink(last()).why === "not-complete", "L6: a reply cut at the length limit is partial, [DONE] or not: " + last().outcome + " " + JSON.stringify(last().endReasons));
+            Ai.clearMessages();
+            Ai.sendUserMessage("L6 content_filter");
+        } },
+        { name: "L6 filter", wait: () => idleWith("cut by the provider"), run: () => {
+            check(last().outcome === "partial" && !Ai.answerLink(last()).ok, "L6: a filtered reply is partial: " + last().outcome);
+            const old = Ai.chatToken;
+            Ai.clearMessages();
+            check(typeof old === "string" && old !== "" && Ai.chatToken !== old, "L6: a cleared chat has a new token");
+        } },
+
         { name: "requests", run: () => {
             const logged = requestsSoFar().map(line => JSON.parse(line));
             const sent = logged.filter(r => Array.isArray(r.messages)), gem = logged.filter(r => Array.isArray(r.contents));

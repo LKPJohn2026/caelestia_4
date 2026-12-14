@@ -56,8 +56,12 @@ ApiStrategy {
                 const errorMsg = `**Error**: ${dataJson.error.message || JSON.stringify(dataJson.error)}`;
                 message.rawContent += errorMsg;
                 message.content += errorMsg;
-                return { finished: true };
+                return { finished: true, failed: true }; // caelestia4: an error, not an answer
             }
+
+            // caelestia4: how the provider says this reply ended, kept for its outcome (Link.cleanEnd)
+            const ended = dataJson.choices?.[0]?.finish_reason ?? dataJson.done_reason;
+            if (typeof ended === "string" && ended !== "") message.endReasons = (message.endReasons ?? []).concat([ended]);
 
             // caelestia4: the sources the reply cites (a model that searches by itself): shown under the reply, and
             // they make the chat count as holding content from outside
