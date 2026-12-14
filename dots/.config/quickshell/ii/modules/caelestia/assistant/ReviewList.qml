@@ -13,7 +13,8 @@ import qs.modules.caelestia.components.controls as CCtl // caelestia4: Caelestia
 
 // caelestia4: the review request list, the Assistant's second page (TeamController.page === "reviews"). It shows what
 // services/team/TeamController.qml holds: the reviews that run, the requests that wait for an answer, what the
-// reviewers posted, and the replies the user pasted in for a copied brief.
+// reviewers posted, the reply of a review sent to a reviewer outside this PC, and the replies the user pasted in
+// for a copied brief.
 // It is a view and nothing more. Showing a request does not answer it: only a click on one of the request's own
 // answer buttons does (TeamController.decide). Opening or closing this page starts no agent, touches no chat
 // message and leaves the chat's draft, a staged hand-off and a dictated text where they are: the chat pages are a
@@ -96,6 +97,42 @@ Item {
         if (why === "too-many") return Translation.tr("No more replies can be kept for this chat.");
         if (why === "empty") return Translation.tr("There is no text to import.");
         return Translation.tr("That was refused, and nothing was done.");
+    }
+
+    // Reviews sent to a reviewer outside this PC (AssistantReview.send): the one sender of the managed route. Their
+    // reply is shown here from memory, under the review's line; it is never a post of the room and is not stored
+    readonly property string managedSender: TeamController.httpProfile().providerId
+    readonly property var replies: root.attempts.filter(row => row.sender === root.managedSender)
+    // Why such a review did not finish (the transport's fixed words), in a sentence. Never the provider's own text
+    function errorText(why: string, delivery: string): string {
+        // A change of the key, the chat or a setting ends the review here. Only before the request was written does
+        // that mean nothing left this PC
+        const revoked = delivery === "not-sent"
+            ? Translation.tr("The saved key, the chat or a setting changed before the request was written. Nothing was sent.")
+            : Translation.tr("The saved key, the chat or a setting changed while the review ran, so it was ended here.");
+        const known = {
+            "unauthorized": Translation.tr("The provider refused the saved key."),
+            "rate-limit": Translation.tr("The provider refused the request for now: too many requests, or the account has no quota left."),
+            "client-error": Translation.tr("The provider refused the request."),
+            "server-error": Translation.tr("The provider had an error."),
+            "redirect": Translation.tr("The provider pointed to another address. It was not followed."),
+            "dns": Translation.tr("The provider's address could not be found. Check the network."),
+            "tls": Translation.tr("A secure connection to the provider could not be made."),
+            "refused": Translation.tr("The provider did not accept the connection."),
+            "timeout": Translation.tr("No complete reply came in time."),
+            "disconnected": Translation.tr("The connection ended before the reply was complete."),
+            "incomplete": Translation.tr("The reply ended before it was complete."),
+            "too-long": Translation.tr("The reply was longer than is kept here, so it was cut."),
+            "invalid-reply": Translation.tr("The reply was not plain text in the expected form, so it is not shown as a review."),
+            "route-changed": revoked,
+            "revoked": revoked,
+            "launch-failed": Translation.tr("The review could not be started on this PC.")
+        };
+        return known[why] ?? Translation.tr("The review did not finish.");
+    }
+    readonly property var providerRefusals: ["unauthorized", "rate-limit", "client-error", "server-error", "redirect"]
+    function askAgain(): void {
+        root.notice = AssistantReview.again() ? "" : Translation.tr("That answer is no longer there to review again. Open Review on an answer in the chat.");
     }
 
     function stopReview(attempt: string): void {
@@ -265,6 +302,70 @@ Item {
                             Keys.onEnterPressed: event => { if (!event.isAutoRepeat) stopButton.clicked(); }
                             Keys.onSpacePressed: event => { if (!event.isAutoRepeat) stopButton.clicked(); }
                             onClicked: root.stopReview(reviewRow.modelData.attempt)
+                        }
+                    }
+                }
+
+                // What a reviewer outside this PC replied: plain text under its sender, with what is not known
+                Repeater {
+                    model: root.replies
+
+                    ColumnLayout {
+                        id: managedReply
+                        required property var modelData
+                        readonly property bool ended: modelData.ended !== ""
+                        Layout.fillWidth: true
+                        spacing: CC.Tokens.spacing.extraSmall / 2
+
+                        StyledText {
+                            objectName: "reviewReplyLabel"
+                            visible: managedReply.modelData.text !== ""
+                            Layout.fillWidth: true
+                            wrapMode: Text.Wrap
+                            font: CC.Tokens.font.label.medium
+                            color: Colours.palette.m3onSurfaceVariant
+                            text: (!managedReply.ended ? Translation.tr("%1 is replying").arg(managedReply.modelData.sender)
+                                : managedReply.modelData.reply === "complete" ? Translation.tr("%1 replied").arg(managedReply.modelData.sender)
+                                : Translation.tr("%1 (cut short)").arg(managedReply.modelData.sender))
+                                + " · " + Translation.tr("Not checked. It is one reviewer's text, not a fact.")
+                        }
+                        StyledText {
+                            objectName: "reviewReply"
+                            visible: managedReply.modelData.text !== ""
+                            Layout.fillWidth: true
+                            wrapMode: Text.Wrap
+                            textFormat: Text.PlainText // never markup, a link or a button, whatever the text says
+                            text: managedReply.modelData.text
+                        }
+                        StyledText {
+                            objectName: "reviewReplyError"
+                            visible: managedReply.ended && managedReply.modelData.error !== ""
+                            Layout.fillWidth: true
+                            wrapMode: Text.Wrap
+                            font: CC.Tokens.font.body.small
+                            color: Colours.palette.m3error
+                            text: root.errorText(managedReply.modelData.error, managedReply.modelData.delivery)
+                        }
+                        StyledText {
+                            objectName: "reviewReplyUnknown"
+                            // Ended without a complete reply after the request may have left (Stop, a change of the
+                            // key or a setting, the time limit, a lost connection, a reply cut here): what the
+                            // provider did then cannot be seen from here. Not when the provider itself refused
+                            visible: managedReply.ended && managedReply.modelData.reply !== "complete" && managedReply.modelData.delivery !== "not-sent"
+                                && root.providerRefusals.indexOf(managedReply.modelData.error) < 0
+                            Layout.fillWidth: true
+                            wrapMode: Text.Wrap
+                            font: CC.Tokens.font.body.small
+                            color: Colours.palette.m3onSurfaceVariant
+                            text: Translation.tr("Stopping here does not tell the provider to stop. Whether it went on, and whether it charged for the request, is not known.")
+                        }
+                        CCtl.TextButton {
+                            objectName: "reviewAskAgain"
+                            visible: managedReply.ended
+                            type: CCtl.TextButton.Tonal
+                            // Opens a new preview in the chat. It sends nothing
+                            text: Translation.tr("Ask again…")
+                            onClicked: root.askAgain()
                         }
                     }
                 }

@@ -63,6 +63,10 @@ def exercise(base, server):
     controller = shell/"services/team/TeamController.qml"
     src = controller.read_text()
     assert src.count("if (round !== pair || !live(w, Date.now())) return;") == 1
+    # The route gate is closed in the shipped file. This copy opens it to reach the transport.
+    gate = "readonly property bool httpQualified: false"
+    assert src.count(gate) == 1
+    src = src.replace(gate, gate.replace("false", "true"))
     controller.write_text(src.replace("    id: root", "    id: root\n    property var onGrant: null", 1)
                           .replace("if (round !== pair || !live(w, Date.now())) return;",
                                    "if (frame?.confirm && root.onGrant) root.onGrant();\n"

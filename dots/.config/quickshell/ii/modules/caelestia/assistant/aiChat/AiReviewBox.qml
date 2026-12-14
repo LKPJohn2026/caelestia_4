@@ -3,6 +3,7 @@ pragma ComponentBehavior: Bound
 import Caelestia.Config as CC // caelestia4: Tokens as CC.Tokens (unaliased, Caelestia's Config would shadow end-4's)
 import qs.modules.caelestia.adapters // caelestia4: Colours (end-4 services below win shared names)
 import qs.services
+import qs.services.team
 import qs.modules.common
 import qs.modules.common.functions
 import QtQuick
@@ -15,7 +16,11 @@ import "../../../../services/ai/safety.js" as Safety
 // caelestia4: the Review preview under a finished answer (services/AssistantReview.qml holds its state). It shows
 // where the brief goes (the clipboard), which of the two reviews it is, what of the chat it shares, and the brief
 // itself, word for word, as plain text that cannot be edited. Copy review brief is a click of its own, after the
-// preview. Nothing in this box sends anything or starts an agent, and it never says a review took place
+// preview, and it sends nothing. Under it, "Send to a reviewer" opens a second section that says where the brief
+// would go (provider, model, account, that it leaves this PC, that the cost is not known here) before a Send button
+// of its own: two deliberate clicks, neither of them the default action of the box, and no key press sends. The
+// box never says a review took place or that the brief arrived, only that a review was started; the rest is in
+// the request list
 Rectangle {
     id: root
 
@@ -31,6 +36,32 @@ Rectangle {
         if (why === "no-question" || why === "no-answer")
             return Translation.tr("There is no text to put in a brief.");
         return Translation.tr("This text cannot be copied as it is, so no brief is offered.");
+    }
+
+    // The managed preview (AssistantReview.openSend), or null while the Send section is closed
+    readonly property var managed: AssistantReview.managed
+    readonly property bool sendable: managed !== null && managed.ok && managed.text === briefText && briefText !== ""
+    readonly property string routeHost: (managed?.route?.endpoint ?? "").replace(/^https:\/\/([^\/]+)\/.*$/, "$1")
+
+    // Why the brief cannot be sent (TeamController's refusals), in words
+    function sendRefusalText(why: string): string {
+        if (why === "not-enabled")
+            return Translation.tr("Sending to a reviewer is not enabled in this version yet. Nothing is sent. You can copy the brief instead.");
+        if (why === "local-only")
+            return Translation.tr("The assistant is set to local only, so a reviewer outside this PC cannot be used.");
+        if (why === "setup-needed")
+            return Translation.tr("No usable key for this reviewer is saved in this shell, so the brief cannot be sent.");
+        if (why === "busy")
+            return Translation.tr("A review is running. Wait for it, or stop it in the review requests.");
+        if (why === "cleanup-pending")
+            return Translation.tr("Wait for review cleanup to finish.");
+        if (why === "cleanup-unconfirmed")
+            return Translation.tr("An earlier review was not confirmed stopped, so new reviews are blocked.");
+        if (why === "route-changed")
+            return Translation.tr("The saved key changed after this preview, so nothing was sent. Open Send again.");
+        if (why === "stale-brief")
+            return Translation.tr("This preview is no longer current, so nothing was sent. Open Send again.");
+        return Translation.tr("This cannot be sent, and nothing was sent.");
     }
 
     implicitHeight: column.implicitHeight + CC.Tokens.padding.large * 2
@@ -205,6 +236,83 @@ Rectangle {
             text: Translation.tr("%1 lines, %2 characters").arg(Safety.lineCount(root.briefText)).arg(Safety.charCount(root.briefText))
         }
 
+        StyledText {
+            objectName: "reviewSent"
+            visible: AssistantReview.sent
+            Layout.fillWidth: true
+            wrapMode: Text.Wrap
+            font: CC.Tokens.font.body.small
+            color: Colours.palette.m3tertiary
+            text: Translation.tr("A review was started with this brief. Whether it arrived, and the reply, are shown in the review requests, not in this chat.")
+        }
+        CCtl.TextButton {
+            objectName: "reviewSentOpen"
+            visible: AssistantReview.sent
+            Layout.fillWidth: true
+            type: CCtl.TextButton.Tonal
+            text: Translation.tr("Open review requests")
+            onClicked: TeamController.showReviews()
+        }
+
+        // Sending: what the user reads before the Send button, and the button
+        ColumnLayout {
+            objectName: "reviewSendSection"
+            visible: root.managed !== null
+            Layout.fillWidth: true
+            spacing: CC.Tokens.spacing.extraSmall
+
+            StyledText {
+                Layout.fillWidth: true
+                wrapMode: Text.Wrap
+                font: CC.Tokens.font.title.small
+                color: Colours.palette.m3tertiary
+                text: Translation.tr("Send to a reviewer")
+            }
+            StyledText {
+                objectName: "reviewSendFacts"
+                Layout.fillWidth: true
+                wrapMode: Text.Wrap
+                font: CC.Tokens.font.body.small
+                color: Colours.palette.m3onSurface
+                text: Translation.tr("Goes to: %1, model %2. It leaves this PC.").arg(root.routeHost).arg(root.managed?.route?.model ?? "")
+                    + "\n" + Translation.tr("Account: the key saved in this shell for %1. The key is not shown.").arg(root.managed?.route?.account ?? "")
+                    + "\n" + Translation.tr("Cost: not known here. That account is billed at the provider's own rate.")
+                    + "\n" + Translation.tr("Shares: the brief above, exactly as shown, and nothing else of this chat.")
+                    + "\n" + Translation.tr("The reply is shown in the review requests, not in this chat. It is not kept after the chat is cleared.")
+            }
+            StyledText {
+                objectName: "reviewSendRefusal"
+                visible: root.managed !== null && !root.sendable
+                Layout.fillWidth: true
+                wrapMode: Text.Wrap
+                font: CC.Tokens.font.body.small
+                color: Colours.palette.m3error
+                text: root.managed === null ? "" : root.sendRefusalText(root.managed.ok ? "stale-brief" : root.managed.why)
+            }
+            // One Send button per managed preview, made for its id and gone with it: a click can only ever send
+            // the preview this very button was shown with (AssistantReview.send checks the id again)
+            Repeater {
+                model: root.sendable ? [root.managed.id] : []
+
+                CCtl.TextButton {
+                    required property string modelData
+                    objectName: "reviewSend"
+                    Layout.fillWidth: true
+                    bottomLeftRadius: CC.Tokens.rounding.extraSmall
+                    bottomRightRadius: CC.Tokens.rounding.extraSmall
+                    text: Translation.tr("Send this brief")
+                    onClicked: AssistantReview.send(modelData)
+                }
+            }
+            CCtl.TextButton {
+                objectName: "reviewSendCancel"
+                Layout.fillWidth: true
+                type: CCtl.TextButton.Tonal
+                text: Translation.tr("Do not send")
+                onClicked: AssistantReview.closeSend()
+            }
+        }
+
         ColumnLayout {
             Layout.fillWidth: true
             spacing: CC.Tokens.spacing.extraSmall / 2
@@ -219,6 +327,15 @@ Rectangle {
                 // "Copied" only after the text was handed to the clipboard, and only until the preview changes
                 text: AssistantReview.copied ? Translation.tr("Copied") : Translation.tr("Copy review brief")
                 onClicked: AssistantReview.copy()
+            }
+            CCtl.TextButton {
+                objectName: "reviewSendOpen"
+                visible: root.briefText !== "" && root.managed === null
+                Layout.fillWidth: true
+                type: CCtl.TextButton.Tonal
+                // Opens the section below. Nothing is sent by this click
+                text: Translation.tr("Send to a reviewer…")
+                onClicked: AssistantReview.openSend()
             }
             CCtl.TextButton {
                 objectName: "reviewClose"

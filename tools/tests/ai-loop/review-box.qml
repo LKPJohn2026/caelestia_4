@@ -6,6 +6,7 @@ import QtQuick
 import Quickshell
 import qs.services
 import qs.services.ai
+import qs.services.team
 import qs.modules.common
 import qs.modules.caelestia.assistant.aiChat
 
@@ -64,6 +65,24 @@ ShellRoot {
                 && !t.some(x => x.includes("ANSWER-327")), "second opinion: the question is shown, the answer nowhere");
             root.check(root.named(box, "reviewBrief").text === AssistantReview.preview.text && root.named(box, "reviewBrief").readOnly, "the brief is shown whole, and cannot be edited");
             root.check(!t.includes("Copied") && root.clip.length === 0, "nothing is copied by opening it");
+            // Send to a reviewer, as shipped: the route gate is closed, so the section says so and offers no Send
+            let reads = 0;
+            AssistantReview.readAccount = () => { reads += 1; return null; };
+            Config.options.policies.ai = 1;
+            root.check(TeamController.httpQualified === false && root.named(box, "reviewSendOpen").visible && !root.named(box, "reviewSendSection").visible,
+                "the route gate is closed in this shell, and the Send section starts closed");
+            root.named(box, "reviewSendOpen").clicked();
+            t = root.texts(box);
+            root.check(AssistantReview.managed?.why === "not-enabled" && root.named(box, "reviewSendSection").visible
+                && t.some(x => x.startsWith("Sending to a reviewer is not enabled in this version yet. Nothing is sent."))
+                && t.some(x => x.includes("api.mistral.ai") && x.includes("It leaves this PC")) && root.named(box, "reviewSend") === null,
+                "opened, it says where a brief would go and that sending is not enabled, with no Send button");
+            const req = AssistantReview.managed.request;
+            root.check(AssistantReview.send("any") === "refused" && AssistantReview.send("") === "refused" && TeamController.planHttp(Ai, req, () => { reads += 1; return null; }).why === "not-enabled"
+                && TeamController.startHttp("any", req).why === "not-enabled" && reads === 0 && AssistantReview.sends === 0
+                && TeamController.snapshot().attempts.length === 0, "nothing can send while the gate is closed, and the saved key is never read");
+            root.named(box, "reviewSendCancel").clicked();
+            root.check(AssistantReview.managed === null && !root.named(box, "reviewSendSection").visible && root.clip.length === 0, "Do not send closes the section");
             root.named(box, "reviewCheckAnswer").clicked();
             t = root.texts(box);
             console.log("TEXTS2 " + JSON.stringify(t));

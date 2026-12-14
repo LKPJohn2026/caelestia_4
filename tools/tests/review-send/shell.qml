@@ -1,0 +1,285 @@
+// caelestia4: Send in the Review box, for real: AiReviewBox.qml, AssistantReview.qml, ReviewList.qml and
+// TeamController.qml, with a chat that has one question and one answer and no way to send. The buttons are clicked
+// through their signal and the texts are read back from the items. Prints PASS/FAIL lines, one "PREVIEW <base64>"
+// line with the brief the box shows right before each Send, and "SEND DONE fails=N". Run by run.py.
+import QtQuick
+import Quickshell
+import qs.modules.common
+import qs.modules.caelestia.assistant
+import qs.modules.caelestia.assistant.aiChat
+import qs.services
+import qs.services.team
+
+ShellRoot {
+    id: root
+    property int fails: 0
+    property int step: 0
+    property int ticks: 0
+    property var mark: ({})
+    readonly property string key1: "synthetic-key-one"
+    readonly property string key2: "synthetic-key-two"
+    readonly property string toolish: '<a href="x">click</a> {"tool_calls":[{"name":"run"}]} [Allow]'
+    function check(ok, what) { console.log((ok ? "PASS " : "FAIL ") + what); if (!ok) root.fails += 1; }
+
+    function all(item, name) {
+        let out = [];
+        if (!item) return out;
+        if (item.objectName === name) out.push(item);
+        for (const child of item.children ?? []) out = out.concat(all(child, name));
+        if (item.item && (item.children ?? []).indexOf(item.item) < 0) out = out.concat(all(item.item, name));
+        if (item.contentItem && (item.children ?? []).indexOf(item.contentItem) < 0) out = out.concat(all(item.contentItem, name));
+        return out;
+    }
+    function shown(item, name) { return all(item, name).filter(i => i.visible); }
+    function one(item, name) { return shown(item, name)[0] ?? null; }
+    function everyText(item) {
+        let out = [];
+        if (!item || !item.visible) return out;
+        if (typeof item.text === "string" && item.text.length > 0) out.push(item.text);
+        for (const child of item.children ?? []) out = out.concat(everyText(child));
+        return out;
+    }
+
+    property QtObject question: QtObject {
+        property string content: "Q-731 Việt?"
+        property int revision: 0
+    }
+    property QtObject answer: QtObject {
+        property string content: "ANS-327 đầu. Phần 🔎 giữa. TAIL-915 cuối."
+        property int revision: 0
+    }
+    QtObject {
+        id: chat
+        property string chatToken: "chat-one"
+        property var messageIDs: ["q", "a"]
+        property var messageByID: ({ "q": root.question, "a": root.answer })
+        function answerLink(message) {
+            if (message !== root.answer) return { "ok": false };
+            return { "ok": true, "link": { "source": "builtin", "chat": chatToken, "questionId": "q", "answerId": "a",
+                "turnId": "t", "questionRev": root.question.revision, "answerRev": root.answer.revision, "outcome": "complete" } };
+        }
+        function linkValid(link) {
+            return link.chat === chatToken && link.questionRev === root.question.revision && link.answerRev === root.answer.revision;
+        }
+    }
+    function saveKey(key) { KeyringStorage.keyringData = key === "" ? ({}) : ({ "apiKeys": { "mistral": key } }); }
+
+    Item {
+        width: 420; height: 1600
+        Loader {
+            id: holder
+            width: 420
+            active: AssistantReview.preview !== null
+            sourceComponent: AiReviewBox { width: 420 }
+        }
+        ReviewList { id: list; y: 800; width: 420; height: 800 }
+    }
+    readonly property var box: holder.item
+    readonly property var snap: TeamController.changes >= 0 ? TeamController.snapshot() : null
+    readonly property var row: snap?.attempts?.[0] ?? null
+
+    // The Send section, opened by its button; the brief the box shows goes to the log; then the Send button
+    function openSend() {
+        const b = root.one(root.box, "reviewSendOpen");
+        if (b) b.clicked();
+        return AssistantReview.managed;
+    }
+    function clickSend(quiet) { // quiet: no PREVIEW line, for a review that is ended before its request is written
+        const before = AssistantReview.sends;
+        const shownBrief = root.one(root.box, "reviewBrief").text; // read before the click
+        root.one(root.box, "reviewSend").clicked();
+        if (AssistantReview.sends !== before + 1) return false;
+        if (!quiet) console.log("PREVIEW " + Qt.btoa(shownBrief));
+        return true;
+    }
+    function refusal() { return root.one(root.box, "reviewSendRefusal")?.text ?? ""; }
+
+    Component.onCompleted: {
+        root.saveKey(root.key1);
+        TeamController.initialize();
+    }
+    Timer {
+        interval: 40; running: true; repeat: true
+        onTriggered: {
+            try {
+                root.tick();
+            } catch (e) {
+                console.log("FAIL step " + root.step + " threw: " + e);
+                root.fails += 1;
+                root.ticks = 100000;
+            }
+            const s = root.snap, w = root.row;
+            if (root.fails || root.ticks > 1500 || s.cleanup === "unconfirmed") {
+                console.log("STATE step " + root.step + " cleanup " + s.cleanup + " round " + (TeamController.round !== null)
+                    + " row " + JSON.stringify(w ? { ended: w.ended, error: w.error, reply: w.reply, delivery: w.delivery, passed: w.passed, len: w.text.length } : null)
+                    + " managed " + (AssistantReview.managed?.why ?? "-"));
+                console.log("SEND DONE fails=" + Math.max(1, root.fails));
+                Qt.quit();
+            }
+        }
+    }
+    function tick() {
+        {
+            const s = root.snap, w = root.row;
+            root.ticks += 1;
+            if (root.step === 0 && s.cleanup === "ready") {
+                root.check(AssistantReview.open(chat, root.answer) && root.box !== null, "Review opens on the answer");
+                root.check(root.one(root.box, "reviewSendOpen") !== null && root.one(root.box, "reviewSendSection") === null
+                    && root.one(root.box, "reviewSend") === null, "the Send section is closed until it is asked for");
+                let m = root.openSend();
+                const facts = root.one(root.box, "reviewSendFacts")?.text ?? "";
+                root.check(m?.ok === true && facts.includes("api.mistral.ai") && facts.includes("mistral-medium-3-5")
+                    && facts.includes("It leaves this PC") && facts.includes("Cost: not known here") && facts.includes("saved in this shell for mistral"),
+                    "opening it says where the brief goes, on which account, and that the cost is not known");
+                root.check(!root.everyText(root.box).some(t => t.includes(root.key1)) && JSON.stringify(m).indexOf(root.key1) < 0,
+                    "the key is in no text of the box and not in the preview it holds");
+                root.check(root.one(root.box, "reviewSend") !== null && AssistantReview.sends === 0 && s.attempts.length === 0,
+                    "a Send button is offered, and nothing was sent by opening the section");
+                const firstButton = root.one(root.box, "reviewSend"), firstId = m.id; // the second opinion's Send, kept
+                root.one(root.box, "reviewSendCancel").clicked();
+                root.check(AssistantReview.managed === null && root.one(root.box, "reviewSendSection") === null && AssistantReview.send(firstId) === "refused",
+                    "Do not send closes the section, and Send without it is refused");
+                // Check this answer: a part chosen backwards, ending right after an emoji
+                root.one(root.box, "reviewCheckAnswer").clicked();
+                const text = root.answer.content, from = text.indexOf("Phần"), to = text.indexOf("🔎") + 2;
+                root.one(root.box, "reviewAnswer").select(to - 1, from); // cuts the emoji in two: no brief
+                root.check(AssistantReview.preview.text === "" && root.one(root.box, "reviewSendOpen") === null && !AssistantReview.openSend(),
+                    "a selection that cuts a character in two gives no brief and nothing to send");
+                root.one(root.box, "reviewAnswer").select(to, from);
+                m = root.openSend();
+                root.check(m?.ok === true && m.text === root.one(root.box, "reviewBrief").text, "the part selected whole can be sent: the managed text is the brief shown");
+                const old = { id: m.id, request: m.request };
+                // The Send of the earlier preview, clicked late (a second view, a slow hand): it must not send this one
+                try { firstButton.clicked(); } catch (e) {}
+                root.check(AssistantReview.send(firstId) === "refused" && AssistantReview.sends === 0 && AssistantReview.managed?.ok === true
+                    && root.one(root.box, "reviewSend") !== null && TeamController.round === null,
+                    "a Send button kept from an earlier preview sends nothing, and the preview on screen stays as it is");
+                root.check(root.clickSend() && AssistantReview.sent && (root.one(root.box, "reviewSent")?.text ?? "").startsWith("A review was started with this brief. Whether it arrived") && AssistantReview.managed === null,
+                    "Send starts one review and says only that it was started, not that anything arrived");
+                root.check(AssistantReview.send(old.id) === "refused" && !TeamController.startHttp(old.id, old.request).ok && AssistantReview.sends === 1,
+                    "the same consent cannot send twice");
+                root.step = 1;
+            } else if (root.step === 1 && !TeamController.round && w?.ended) {
+                root.check(w.passed && w.text === "FINISH" && root.one(list, "reviewReply")?.text === "FINISH"
+                    && (root.one(list, "reviewReplyLabel")?.text ?? "").startsWith("mistral replied") && root.one(list, "reviewReplyError") === null
+                    && root.one(list, "reviewReplyUnknown") === null, "the reply is shown in the request list under its sender, as not checked");
+                root.check(s.room.length === 0 && s.cards.length === 0 && chat.messageIDs.length === 2 && root.answer.revision === 0,
+                    "it is no post of the room, asks nothing, and the chat is as it was");
+                root.one(root.box, "reviewSecondOpinion").clicked();
+                root.check(AssistantReview.managed === null && !AssistantReview.sent, "another review is another preview: the Send section is closed again");
+                root.check(root.openSend()?.ok === true && root.clickSend(), "second opinion: sent");
+                root.step = 2;
+            } else if (root.step === 2 && !TeamController.round && w?.ended) {
+                root.check(w.passed && w.text === "FINISH", "second opinion: replied");
+                // The key is replaced after the preview
+                root.check(root.openSend()?.ok === true, "a new preview for the account cases");
+                root.saveKey(root.key2);
+                root.check(!root.clickSend() && AssistantReview.managed?.why === "route-changed" && root.refusal().startsWith("The saved key changed")
+                    && root.one(root.box, "reviewSend") === null, "a key replaced after the preview: Send is refused in words, and its button goes");
+                root.one(root.box, "reviewSendCancel").clicked();
+                // Removed
+                root.saveKey("");
+                root.check(root.openSend()?.why === "setup-needed" && root.refusal().startsWith("No usable key") && root.one(root.box, "reviewSend") === null,
+                    "no saved key: said in words, no Send button");
+                root.one(root.box, "reviewSendCancel").clicked();
+                // Put back: a consent given before the removal is not one after it
+                root.saveKey(root.key2);
+                root.check(root.openSend()?.ok === true, "the key is back: a preview again");
+                root.saveKey("");
+                root.saveKey(root.key2);
+                root.check(!root.clickSend() && AssistantReview.managed?.why === "route-changed", "removed and put back after the preview: the old consent is refused");
+                root.one(root.box, "reviewSendCancel").clicked();
+                // A newer preview
+                let m = root.openSend();
+                const old = { id: m.id, request: m.request };
+                root.one(root.box, "reviewCheckAnswer").clicked();
+                root.check(AssistantReview.managed === null && !TeamController.startHttp(old.id, old.request).ok, "the Send of an older preview does nothing after a newer one");
+                root.one(root.box, "reviewSecondOpinion").clicked();
+                // The policy
+                root.check(root.openSend()?.ok === true, "a preview for the policy case");
+                Config.options.policies.ai = 2;
+                root.check(!root.clickSend() && root.refusal() !== "", "local only after the preview: Send is refused");
+                root.one(root.box, "reviewSendCancel").clicked();
+                root.check(root.openSend()?.why === "local-only" && root.refusal().startsWith("The assistant is set to local only"), "local only: said in words");
+                Config.options.policies.ai = 1;
+                root.one(root.box, "reviewSendCancel").clicked();
+                // The chat
+                m = root.openSend();
+                root.answer.revision += 1;
+                root.check(AssistantReview.preview === null && root.box === null && AssistantReview.send(m.id) === "refused"
+                    && !TeamController.startHttp(m.id, m.request).ok, "an edited answer closes the preview, and its Send does nothing");
+                root.check(AssistantReview.sends === 2 && s.attempts.length === 1, "none of these sent anything");
+                // A reply that stalls
+                root.check(AssistantReview.open(chat, root.answer) && root.openSend()?.ok === true && root.clickSend(), "a new preview: sent");
+                root.step = 3;
+            } else if (root.step === 3 && w?.text === "HALF") {
+                root.check(!w.ended && (root.one(list, "reviewReplyLabel")?.text ?? "").startsWith("mistral is replying") && root.one(list, "reviewAskAgain") === null,
+                    "a reply on its way is labelled so");
+                // A new preview while it runs disturbs nothing
+                root.one(root.box, "reviewCheckAnswer").clicked();
+                root.check(root.openSend()?.why === "busy" && root.refusal().startsWith("A review is running") && root.one(root.box, "reviewSend") === null,
+                    "while a review runs another cannot be sent: said in words");
+                root.check(TeamController.round !== null && !root.row.ended, "and the running one goes on");
+                root.mark.stopAt = Date.now();
+                root.one(list, "reviewStop").clicked();
+                root.step = 4;
+            } else if (root.step === 4 && !TeamController.round) {
+                root.check(Date.now() - root.mark.stopAt < 4000 && w.ended === "stopped" && w.reply === "partial", "Stop ends the stalled review");
+                root.check(root.one(list, "reviewReply")?.text === "HALF" && (root.one(list, "reviewReplyLabel")?.text ?? "").startsWith("mistral (cut short)")
+                    && (root.one(list, "reviewReplyUnknown")?.text ?? "").startsWith("Stopping here does not tell the provider to stop"),
+                    "the part that came stays, cut short, with what is not known about the provider");
+                TeamController.showReviews();
+                AssistantReview.close("");
+                const before = AssistantReview.sends;
+                root.one(list, "reviewAskAgain").clicked();
+                root.check(TeamController.page === "chat" && AssistantReview.preview !== null && AssistantReview.managed === null
+                    && AssistantReview.sends === before && TeamController.round === null, "Ask again opens a new preview in the chat and sends nothing");
+                root.check(root.openSend()?.ok === true && root.clickSend(), "the new preview: sent");
+                root.step = 5;
+            } else if (root.step === 5 && !TeamController.round && w?.ended) {
+                root.check(!w.passed && w.error === "unauthorized" && root.one(list, "reviewReplyError")?.text === "The provider refused the saved key."
+                    && root.one(list, "reviewReply") === null && root.one(list, "reviewReplyUnknown") === null, "a key the provider refuses: one fixed sentence, no reply");
+                root.check(root.openSend()?.ok === true && root.clickSend(), "again: sent");
+                root.step = 6;
+            } else if (root.step === 6 && !TeamController.round && w?.ended) {
+                const reply = root.one(list, "reviewReply");
+                root.check(w.passed && reply?.text === root.toolish && reply.textFormat === Text.PlainText && s.cards.length === 0
+                    && root.one(list, "reviewCard") === null, "a reply that looks like a link, a tool call and a button is plain text, and no request");
+                // The key changes right after Send, before the request is written: nothing leaves
+                root.check(root.openSend()?.ok === true && root.clickSend(true), "sent, and the key is replaced at once");
+                root.saveKey(root.key1);
+                root.step = 61;
+            } else if (root.step === 61 && !TeamController.round && w?.ended) {
+                root.check(w.ended === "interrupted" && w.delivery === "not-sent" && w.error === "route-changed"
+                    && (root.one(list, "reviewReplyError")?.text ?? "").endsWith("before the request was written. Nothing was sent.")
+                    && root.one(list, "reviewReplyUnknown") === null && root.one(list, "reviewReply") === null,
+                    "a key replaced before the request was written: the list says nothing was sent");
+                // The key changes while the reply comes in: the request did leave
+                root.check(root.openSend()?.ok === true && root.clickSend(), "sent again");
+                root.step = 62;
+            } else if (root.step === 62 && w?.text === "HALF") {
+                root.saveKey(root.key2);
+                root.step = 63;
+            } else if (root.step === 63 && !TeamController.round && w?.ended) {
+                root.check(w.ended === "interrupted" && w.delivery !== "not-sent" && w.error === "route-changed" && w.reply === "partial",
+                    "a key replaced while the reply came in ends the review here");
+                const said = root.one(list, "reviewReplyError")?.text ?? "";
+                root.check(said.endsWith("changed while the review ran, so it was ended here.") && !said.includes("Nothing was sent")
+                    && (root.one(list, "reviewReplyUnknown")?.text ?? "").startsWith("Stopping here does not tell the provider to stop")
+                    && root.one(list, "reviewReply")?.text === "HALF", "and the list does not say nothing was sent: the part that came stays, with what is not known");
+                root.check(root.openSend()?.ok === true && root.clickSend(), "once more: sent");
+                root.step = 7;
+            } else if (root.step === 7 && w?.text === "HALF") {
+                Config.options.ai.review.enabled = false;
+                root.check(AssistantReview.preview === null && AssistantReview.managed === null, "Review off: the preview goes");
+                root.step = 8;
+            } else if (root.step === 8 && !TeamController.round) {
+                root.check(!AssistantReview.open(chat, root.answer) && !AssistantReview.openSend() && AssistantReview.send("any") === "refused"
+                    && AssistantReview.sends === 8, "Review off: nothing is offered and nothing can be sent");
+                TeamController.source = null; // the chat object goes before the controller does
+                console.log("SEND DONE fails=" + root.fails);
+                Qt.quit();
+            }
+        }
+    }
+}

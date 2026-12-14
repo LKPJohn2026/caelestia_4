@@ -14,8 +14,14 @@ import "team/plan.js" as Plan
  * alone) and a check of the answer (all of it, or the part selected in the preview), and only then clicks Copy review
  * brief. copy() checks again that the chat is still the one previewed, message for message and byte for byte, and
  * only then writes the text to the clipboard. Anything else closes the preview and copies nothing.
- * Nothing here sends a message, starts an agent or a program, reads the clipboard or watches it, and nothing claims
- * that a review happened: the user pastes the brief wherever they choose. One preview at a time.
+ * Copying sends nothing, starts no agent or program, and never reads or watches the clipboard: the user pastes
+ * the brief wherever they choose. One preview at a time.
+ * Sending to a reviewer is a second, separate thing, in two clicks of its own. openSend() asks the review controller
+ * (services/team/TeamController.qml) for a managed preview of the same request: where it would go, on which account,
+ * and the exact text. send(id) then starts one review with exactly that text, once; the controller checks again that
+ * the chat, the policy, the route and the account are the ones previewed. The reply is shown in the request list,
+ * never in the chat. While the route gate is closed (TeamController.httpQualified) openSend() only reports that
+ * sending is not enabled, and the saved key is not read at all.
  */
 Singleton {
     id: root
@@ -72,6 +78,8 @@ Singleton {
     function rebuild(p, action, range) {
         const built = Plan.brief(root.requestFor(p, action, range));
         root.copied = false;
+        root.managed = null; // what would be sent is now another text: the user opens Send again and reads it
+        root.sent = false;
         root.preview = {
             "service": p.service, "source": p.source, "answer": p.answer, "question": p.question, "link": p.link,
             "action": action, "range": action === "check-answer" ? range : null,
@@ -112,6 +120,8 @@ Singleton {
         root.closedAnswer = why === "" ? null : root.preview.answer;
         root.preview = null;
         root.copied = false;
+        root.managed = null;
+        root.sent = false;
         root.closedWhy = why;
     }
 
@@ -151,6 +161,111 @@ Singleton {
 
     // The brief copied last, as the request list knows it: { id, request }, or null
     property var planned: null
+
+    // --- Sending the previewed brief to one reviewer (the managed route) ---
+
+    // The managed preview of the brief on screen, or null while the user has not asked for it:
+    // { ok, why, id, request, text, route }. route: TeamController.httpProfile() (where it goes: provider, model,
+    // endpoint, account slot). text: exactly what send() hands over. why: the controller's refusal when !ok
+    property var managed: null
+    // A managed preview that leaves the screen takes its consent with it, in the controller too
+    property string managedId: ""
+    onManagedChanged: {
+        const id = root.managed?.ok ? root.managed.id : "";
+        if (root.managedId !== "" && root.managedId !== id) TeamController.withdraw(root.managedId);
+        root.managedId = id;
+    }
+    // The attempt send() started last and the answer it was for (the box says so until the preview changes), and
+    // how many were started since the shell began (the tests read it)
+    property string sentAttempt: ""
+    // True from a successful Send until the preview changes or closes
+    property bool sent: false
+    property var sentFor: null
+    property int sends: 0
+
+    // Which saved key this is. It moves on every change of the stored keys, also on a removal or when the same key
+    // is put back, so a consent given before the change is no consent after it
+    property int accountRevision: 1
+    Connections {
+        target: KeyringStorage
+        function onKeyringDataChanged() { root.accountRevision += 1; }
+        function onLoadedChanged() { root.accountRevision += 1; }
+    }
+    // The account for the route, read from memory when the controller asks (at the preview, at Send, and again
+    // right before the request is written). A property, so a test can put a made-up account in its place. The key
+    // goes from here to the controller's worker only; nothing in this file shows, logs or keeps it
+    property var readAccount: function () {
+        if (!KeyringStorage.loaded) return null;
+        const route = TeamController.httpProfile();
+        const key = KeyringStorage.keyringData?.apiKeys?.[route.account];
+        if (typeof key !== "string" || key === "") return null;
+        return Object.assign(route, { "key": key, "revision": root.accountRevision });
+    }
+
+    // The same request as the preview's, addressed to the reviewer instead of the clipboard
+    function sendRequestFor(p): var {
+        return Object.assign(root.requestFor(p, p.action, p.range), { "destination": TeamController.httpProfile().model });
+    }
+
+    // Opens the managed preview for the brief on screen. Nothing is sent
+    function openSend(): bool {
+        const p = root.preview;
+        if (p === null || p.binding === null) return false;
+        if (!root.current()) {
+            root.close("changed");
+            return false;
+        }
+        const request = root.sendRequestFor(p);
+        const planned = TeamController.planHttp(p.service, request, () => root.readAccount());
+        root.managed = {
+            "ok": planned.ok === true, "why": planned.ok ? "" : (planned.why ?? "refused"),
+            "id": planned.ok ? planned.id : "", "request": request, "text": planned.ok ? planned.text : "",
+            "route": TeamController.httpProfile()
+        };
+        // The copied brief is no longer the selected one of the request list: one brief at a time
+        if (planned.ok) root.planned = null;
+        return planned.ok === true;
+    }
+
+    function closeSend() {
+        root.managed = null;
+    }
+
+    // Send, for the managed preview `id` and no other: "sent" (a review was started with it; whether the request
+    // arrived is the request list's to say), "changed" (the chat is no longer the one previewed: closed, nothing
+    // sent) or "refused" (no such managed preview on screen, or the controller refused: managed.why says why, and
+    // nothing was sent). The id is the one the Send button was made for: a button from an earlier preview, clicked
+    // late, names an id that is no longer on screen and sends nothing, whatever is on screen now
+    function send(id: string): string {
+        const p = root.preview, m = root.managed;
+        if (p === null || m === null || !m.ok || id === "" || m.id !== id) return "refused";
+        // What is sent is the brief the box shows, character for character, or nothing
+        if (!root.current() || m.text !== p.text
+                || !Plan.bindingMatches(p.binding, Object.assign({}, m.request, { "destination": "clipboard" }))) {
+            root.close("changed");
+            return "changed";
+        }
+        const started = TeamController.startHttp(m.id, m.request);
+        if (!started.ok) {
+            root.managed = Object.assign({}, m, { "ok": false, "why": started.why ?? "refused" });
+            return "refused";
+        }
+        root.sends += 1;
+        root.sentAttempt = started.attempt;
+        root.sentFor = { "service": p.service, "answer": p.answer };
+        root.managed = null;
+        root.sent = true;
+        return "sent";
+    }
+
+    // Ask again, from the request list: the preview of the same answer, opened anew in the chat. Nothing is sent;
+    // the user reads the new preview and sends it themselves
+    function again(): bool {
+        const last = root.sentFor;
+        if (last === null || !root.open(last.service, last.answer)) return false;
+        TeamController.showChat();
+        return true;
+    }
 
     // A reply the user pasted for the brief `id` (assistant/ReviewList.qml). Refused unless that brief is still the
     // one copied last and still current (TeamController.importReply checks the chat, the link and the policy)

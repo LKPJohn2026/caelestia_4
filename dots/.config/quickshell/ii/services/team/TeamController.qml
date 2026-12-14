@@ -434,9 +434,16 @@ Singleton {
     // survives preview. Every retry starts with a new preview and attempt.
     function httpProfile() { return Profiles.managed(); }
 
+    // The route gate. No request leaves this PC for a reviewer until the owner has authorized this exact route and
+    // the transport's contract has passed on it; then this one word changes, in a commit of its own. It is a
+    // constant on purpose: no option, no file and no environment variable can turn sending on. While it is false
+    // planHttp and startHttp refuse before the account is read, whoever calls them.
+    readonly property bool httpQualified: false
+
     function planHttp(service, request, readAccount) {
         const route = httpProfile();
         if (ai !== 1 || !review) return Attempts.refuse(ai === 2 ? "local-only" : "disabled");
+        if (!httpQualified) return Attempts.refuse("not-enabled");
         if (request?.destination !== route.model || typeof readAccount !== "function")
             return Attempts.refuse("bad-destination");
         let account;
@@ -451,6 +458,16 @@ Singleton {
         return result;
     }
 
+    // The preview owner took its managed preview back (the user closed the Send section, or chose another review or
+    // another part of the answer): the consent that preview stood for is gone with it. A started review is not
+    // touched: it ends by Stop, by its reply or by a revocation, never by a preview.
+    function withdraw(id) {
+        if (!brief || brief.id !== id || brief.started || !brief.readAccount) return false;
+        brief = null;
+        changes++;
+        return true;
+    }
+
     function accountFor(ticket) {
         if (!ticket?.readAccount || ai !== 1 || !review || ticket.revision !== policy.revision) return null;
         let account;
@@ -460,6 +477,7 @@ Singleton {
 
     function startHttp(id, request) {
         if (ai !== 1 || !review) return Attempts.refuse(ai === 2 ? "local-only" : "disabled");
+        if (!httpQualified) return Attempts.refuse("not-enabled");
         if (!brief?.readAccount || brief.started || !current(id, request)) return Attempts.refuse("stale-brief");
         if (!accountFor(brief)) return Attempts.refuse("route-changed");
         if (round || Attempts.liveCount(book)) return Attempts.refuse("busy");
