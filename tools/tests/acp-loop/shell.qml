@@ -6,6 +6,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 import qs.modules.common
+import qs.services
 import qs.services.acp
 
 ShellRoot {
@@ -188,12 +189,25 @@ ShellRoot {
             root.mark.late = AcpClient.answerLink(reply);
             root.mark.lateReply = reply;
             check(root.mark.late.ok && reply.content === "abc", "link: the reply is complete when its turn ends: " + reply.content);
+            // Review on an agent's reply: the same preview, from the agent's chat; the late chunk then closes it
+            root.mark.clip = [];
+            AssistantReview.writeClipboard = text => { root.mark.clip.push(text); };
+            check(!AssistantReview.canReview(AcpClient, reply), "review: off by default, also for an agent's reply");
+            Config.options.ai.review.enabled = true;
+            const opened = AssistantReview.open(AcpClient, reply);
+            const p = AssistantReview.preview;
+            check(opened && p.source === "acp" && p.text.includes("late-chunk") && !p.text.includes("abc"), "review: a second opinion on an agent's reply holds the question only");
+            AssistantReview.setAction("check-answer");
+            check(AssistantReview.preview.text.includes("abc") && root.mark.clip.length === 0 && AcpClient.busy === false, "review: check this answer holds the reply; nothing copied, no turn started");
         } },
         { name: "late chunk", wait: () => root.mark.lateReply.content !== "abc", timeout: 4000, run: () => {
             const reply = root.mark.lateReply;
             check(reply.content.includes("extra") && reply.outcome === "partial" && reply.revision === 1
                 && !AcpClient.linkValid(root.mark.late.link) && !AcpClient.answerLink(reply).ok,
                 "link: text that arrives after the end kills the link: " + reply.outcome + " rev " + reply.revision);
+            check(AssistantReview.preview === null && AssistantReview.closedWhy !== "" && AssistantReview.copy() !== "copied" && root.mark.clip.length === 0
+                && !AssistantReview.canReview(AcpClient, reply), "review: the reply changed under the preview, so it closed and nothing can be copied");
+            Config.options.ai.review.enabled = false;
             AcpClient.sendUserMessage("two-replies");
         } },
         { name: "two replies", wait: () => all().filter(m => m.turnId === AcpClient.turnId && m.part === "answer").length === 2, run: () => {

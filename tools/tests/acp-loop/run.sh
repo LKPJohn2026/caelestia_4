@@ -51,6 +51,7 @@ cp -R "$here/stubs/." "$shell/"
 cp "$here/shell.qml" "$shell/shell.qml"
 cp "$II/services/acp/"{AcpClient.qml,acp.js,present.js} "$shell/services/acp/"
 cp "$II/services/AppLauncher.qml" "$shell/services/" # the terminal hand-off starts uwsm-app through it
+cp "$II/services/AssistantReview.qml" "$shell/services/" && cp -R "$II/services/team" "$shell/services/team" # Review, on an agent's reply
 sed -e '/^pragma Singleton$/d' -e 's/^Singleton {$/Scope {/' "$II/services/acp/AcpClient.qml" > "$shell/services/acp/AcpHost.qml"
 if grep -q '^pragma Singleton$' "$shell/services/acp/AcpHost.qml" || ! grep -q '^Scope {$' "$shell/services/acp/AcpHost.qml"; then
   echo "acp-loop: AcpClient.qml no longer has the pragma Singleton line and the 'Singleton {' root this test changes"; exit 2

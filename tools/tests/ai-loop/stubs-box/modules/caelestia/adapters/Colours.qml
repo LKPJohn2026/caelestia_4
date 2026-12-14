@@ -6,6 +6,7 @@ Singleton {
     property QtObject palette: QtObject {
         property color m3surfaceContainerHighest: "#333333"
         property color m3onSurface: "#eeeeee"
+        property color m3onSurfaceVariant: "#cccccc"
         property color m3outline: "#999999"
         property color m3secondaryContainer: "#224466"
         property color m3onSecondaryContainer: "#ddeeff"

@@ -33,6 +33,18 @@ function visibleText(text) {
         .replace(/\n{4,}/g, m => "\n\u23CE\u00D7" + m.length + "\n");
 }
 
+// How many characters of a text do not show on screen as themselves: control characters (not the newline or the tab)
+// and the invisible ones visibleText labels. For a box that shows a text exactly as it is and says so beside it
+function hiddenCount(text) {
+    let n = 0;
+    for (const ch of String(text ?? "")) {
+        const c = ch.codePointAt(0);
+        if (ch === "\n" || ch === "\t") continue;
+        if (c < 0x20 || (c >= 0x7F && c <= 0x9F) || INVISIBLE.test(ch)) n += 1;
+    }
+    return n;
+}
+
 function lineCount(text) {
     return String(text ?? "").split("\n").length;
 }

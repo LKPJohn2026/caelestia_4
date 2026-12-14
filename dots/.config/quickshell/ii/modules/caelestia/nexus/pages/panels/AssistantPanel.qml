@@ -46,6 +46,11 @@ PageBase {
             setting: "e4:ai.tool"
         }
 
+        // caelestia4: Review on a finished answer: a preview, then Copy review brief; nothing is sent
+        ToggleRow {
+            setting: "e4:ai.review.enabled"
+        }
+
         // caelestia4: the built-in assistant's safeguards (services/Ai.qml)
         ToggleRow {
             setting: "e4:ai.sandbox.enable"

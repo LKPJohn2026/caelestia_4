@@ -16,6 +16,7 @@ Singleton {
         property QtObject ai: QtObject {
             property int toolOutputLimit: 400
             property string backend: "acp"
+            property QtObject review: QtObject { property bool enabled: false }
             property QtObject acp: QtObject {
                 property string agent: "Stub"
                 property var agents: [{ "name": "Stub", "command": "/usr/bin/env python3 -I " + Quickshell.env("STUB_AGENT"),

@@ -686,6 +686,34 @@ or environment sections, a core file, a program's command line, or another user'
 | `crashPollMin` | 10 | minutes between checks, 2 to 120 |
 | `maxChars` | 6000 | the longest text put in the input |
 
+### Review: a second opinion, or a check of an answer
+
+Off by default. Turn on **Review** in Nexus (Panels > Assistant; `ai.review.enabled`). A finished answer then has a
+**Review** button beside Copy, Edit and Delete. It works the same for the built-in assistant and for an agent.
+
+The button opens a preview under the answer. Nothing has left your machine at that point. The preview shows:
+
+- where the text goes: the clipboard, and nowhere else;
+- which review it is. **Second opinion** shares your question only; the answer is left out, so the other model
+  answers on its own. **Check this answer** shares your question and the answer. To share only a part of the answer,
+  select it in the preview;
+- the brief itself, character for character, as plain text. If it holds characters that do not show (zero-width or
+  control characters), a line under it says how many; they are copied as they are.
+
+**Copy review brief** is a second click, inside the preview. It copies exactly the text shown, and the button then
+reads **Copied**. You paste it into the model or tool you choose. The shell sends nothing, starts no agent and does
+not read the clipboard, and it never says that a review took place.
+
+Example: you ask the built-in assistant how to free disk space, and it answers with three commands. Click **Review**,
+choose **Check this answer**, select the one command you doubt, click **Copy review brief**, and paste it into another
+assistant. Its reply stays with you: nothing comes back into the chat by itself.
+
+The button is only on an answer the shell can tie to your question with certainty. It is not shown for a reply that
+was stopped, failed or cut short (a length limit, a filter), for a step that led to a tool, for a thought or a plan,
+or for the replies of a session loaded again. If the chat changes while the preview is open (you edit or delete either
+message, make the answer again, send a new message, clear or load a chat), the preview closes and nothing is copied;
+open **Review** again. A brief too long to copy whole is refused, never cut.
+
 ### Dictation
 
 With **Dictation** on (Nexus > Panels > Assistant, off by default), the assistant's input has a microphone button and

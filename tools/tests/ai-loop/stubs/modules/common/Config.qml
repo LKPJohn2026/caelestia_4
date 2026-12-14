@@ -31,6 +31,9 @@ Singleton {
             }
             // The agent backend's keys (services/acp/AcpClient.qml reads them; Ai.qml does not)
             property string backend: "builtin"
+            property QtObject review: QtObject {
+                property bool enabled: false // as shipped: no Review control
+            }
             property QtObject acp: QtObject {
                 property string agent: "Claude"
                 property var agents: []

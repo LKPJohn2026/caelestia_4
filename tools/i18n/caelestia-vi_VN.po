@@ -5575,6 +5575,12 @@ msgstr "Tiêu đề và biểu tượng"
 msgid "Tools let the AI run commands and change settings"
 msgstr "Công cụ cho phép AI chạy lệnh và thay đổi cài đặt"
 
+msgid "Review"
+msgstr "Xem lại"
+
+msgid "Show Review on a finished answer: preview a brief for a second opinion or a check, then copy it. Nothing is sent."
+msgstr "Hiện nút Xem lại trên câu trả lời đã xong: xem trước bản tóm tắt để xin ý kiến thứ hai hoặc để kiểm tra, rồi sao chép. Không có gì được gửi đi."
+
 msgid "Transitions, fitting, folder, random wallpapers, parallax"
 msgstr "Hiệu ứng chuyển, cách khớp, thư mục, hình nền ngẫu nhiên, parallax"
 

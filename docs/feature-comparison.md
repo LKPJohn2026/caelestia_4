@@ -197,6 +197,7 @@ Status legend:
 | Assistant: hand-offs from notifications, crashes and the clipboard | ✅ added 2026-12 | "Ask the agent" on notifications (not for password managers), a crash watch (on, the shell's own crashes, redacted report), `/clipboard`; pre-filled and fenced, never sent by the shell, the session marked as content from outside |
 | Assistant: dictation | ✅ added 2026-12 | through Voxtype (optional, `voxtype-bin`, off by default): the text lands in the input by Voxtype's file output, no typing into windows; mic icon in the bar |
 | Assistant: computer use | ✅ added 2026-12 | only MCP servers you add; each action asked (no "always"), refused when locked or after content from outside, a breach tripwire, an indicator in the chat and the bar, and a panic key that stops the agent, those servers and ydotool |
+| Assistant: review brief | ✅ added 2026-12 | off by default (`ai.review.enabled`): a Review button on a finished answer opens a preview of a second-opinion or check-this-answer brief; a second click copies exactly that text to the clipboard. Nothing is sent and no agent is started |
 | Left sidebar: translator, Anime (8 image boards) | ✅ E→C | |
 | Right sidebar: quick toggles, sliders, notifications, calendar, todo, timer, Wi-Fi/Bluetooth/volume/night-light dialogs | ✅ E→C | utilities drawer + dashboard + sidebar; dialogs open the Nexus pages |
 | Wallpaper selector (Ctrl+Super+T) | ✅ E→C | + videos listed |

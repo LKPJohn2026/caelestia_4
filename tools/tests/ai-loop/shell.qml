@@ -659,6 +659,76 @@ ShellRoot {
             Ai.clearMessages();
         } },
 
+        // R: Review. Off by default; on, a linked answer can be previewed and its brief copied by a click of its
+        // own. A chat that changed between the preview and the click copies nothing. The clipboard write is a
+        // stand-in here (root.saved.clip), so the test never touches a real clipboard
+        { name: "R send", run: () => {
+            root.saved.clip = [];
+            AssistantReview.writeClipboard = text => { root.saved.clip.push(text); };
+            Ai.clearMessages();
+            Ai.sendUserMessage("R1 plain");
+        } },
+        { name: "R off", wait: () => idleWith("plain reply"), run: () => {
+            const m = all();
+            check(Config.options.ai.review.enabled === false && !AssistantReview.canReview(Ai, m[1]) && AssistantReview.open(Ai, m[1]) === false
+                && AssistantReview.preview === null, "R: off by default: no Review, and open() does nothing");
+            Config.options.ai.review.enabled = true;
+            check(AssistantReview.canReview(Ai, m[1]) && !AssistantReview.canReview(Ai, m[0]), "R: on: offered for the answer, not for the question");
+            check(AssistantReview.open(Ai, m[1]) === true, "R: the preview opens");
+            const p = AssistantReview.preview;
+            check(p.action === "second-opinion" && p.text.includes("R1 plain") && !p.text.includes("plain reply"), "R: first view is the second opinion: the question, no answer");
+            check(AssistantReview.copies === 0 && root.saved.clip.length === 0 && !AssistantReview.copied, "R: opening a preview copies nothing");
+            AssistantReview.setAction("check-answer");
+            const c = AssistantReview.preview;
+            check(c.action === "check-answer" && c.text.includes("R1 plain") && c.text.includes("Answer to check (complete):") && c.text.includes("plain reply")
+                && c.text !== p.text, "R: check this answer is another brief, with the whole answer");
+            const at = m[1].content.indexOf("reply");
+            AssistantReview.setRange(at, at + 5);
+            const x = AssistantReview.preview;
+            check(x.range.start === at && x.text.includes("an excerpt chosen by the user") && x.text.includes("```text\nreply\n```") && !x.text.includes("plain reply"),
+                "R: a selection shares only that part");
+            check(root.saved.clip.length === 0, "R: choosing and selecting copies nothing");
+            check(AssistantReview.copy() === "copied" && AssistantReview.copied && AssistantReview.copies === 1 && root.saved.clip.length === 1
+                && root.saved.clip[0] === x.text, "R: Copy review brief hands over exactly the previewed text, once");
+            AssistantReview.setRange(0, 0);
+            check(!AssistantReview.copied && AssistantReview.preview.range === null, "R: a changed preview no longer says Copied");
+            // The answer is edited under the open preview: it closes, and a click that still arrives copies nothing
+            const stale = AssistantReview.preview;
+            m[1].content = "plain reply, edited";
+            m[1].revision += 1;
+            check(AssistantReview.preview === null && AssistantReview.closedWhy === "changed" && AssistantReview.closedAnswer === m[1], "R: an edit closes the preview and says so");
+            AssistantReview.preview = stale;
+            check(AssistantReview.copy() === "changed" && AssistantReview.preview === null && root.saved.clip.length === 1, "R: a stale preview copies nothing");
+            check(AssistantReview.open(Ai, m[1]) && AssistantReview.preview.text.includes("R1 plain"), "R: Review opens again on the edited chat");
+            AssistantReview.setAction("check-answer");
+            check(AssistantReview.preview.text.includes("plain reply, edited"), "R: and shows the text as it is now");
+            // Turned off under an open preview
+            Config.options.ai.review.enabled = false;
+            check(AssistantReview.preview === null && AssistantReview.copy() === "refused" && root.saved.clip.length === 1, "R: turning the option off closes it");
+            Config.options.ai.review.enabled = true;
+            AssistantReview.open(Ai, m[1]);
+            Ai.sendUserMessage("R2 next");
+        } },
+        { name: "R moved on", wait: () => idleWith("plain reply"), run: () => {
+            check(AssistantReview.preview === null, "R: a new message closes the preview");
+            const m = all();
+            AssistantReview.open(Ai, m[1]);
+            const kept = AssistantReview.preview;
+            Ai.removeMessage(0);
+            check(AssistantReview.preview === null && AssistantReview.closedWhy === "changed", "R: deleting the question closes it");
+            AssistantReview.preview = kept;
+            check(AssistantReview.copy() === "changed" && root.saved.clip.length === 1, "R: and nothing is copied for it");
+            Ai.clearMessages();
+            Ai.sendUserMessage("L6 length");
+        } },
+        { name: "R cut", wait: () => idleWith("cut by the provider"), run: () => {
+            check(!AssistantReview.canReview(Ai, last()) && AssistantReview.open(Ai, last()) === false, "R: a cut reply is not offered for review");
+            check(AssistantReview.copies === 1 && requestsSoFar().filter(l => l.includes("Answer to check") || l.includes("second opinion")).length === 0,
+                "R: one copy in all, and no brief was ever sent to a model");
+            Config.options.ai.review.enabled = false;
+            Ai.clearMessages();
+        } },
+
         { name: "requests", run: () => {
             const logged = requestsSoFar().map(line => JSON.parse(line));
             const sent = logged.filter(r => Array.isArray(r.messages)), gem = logged.filter(r => Array.isArray(r.contents));

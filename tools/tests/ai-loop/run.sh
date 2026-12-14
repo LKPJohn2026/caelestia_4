@@ -35,6 +35,9 @@ cp "$II/scripts/caelestia4/agent-panic.py" "$shell/scripts/caelestia4/"
 cp "$here/shell.qml" "$shell/shell.qml"
 grep -v '^import Quickshell\.Wayland$' "$II/services/Ai.qml" > "$shell/services/Ai.qml"
 cp -R "$II/services/ai" "$shell/services/ai"
+# The Review preview: its state (AssistantReview.qml) and the brief it builds (services/team/plan.js)
+cp -R "$II/services/team" "$shell/services/team"
+cp "$II/services/AssistantReview.qml" "$shell/services/"
 cp "$II/modules/common/functions/"{StringUtils,FileUtils,ObjectUtils}.qml "$shell/modules/common/functions/"
 # curl, for the Ollama addresses only: /api/ps is answered from a file, and a chat request to localhost:11434 goes to
 # the stand-in server, so a real Ollama on this machine is never asked. Everything else is the real curl
@@ -122,8 +125,19 @@ if [[ -e $plugin/Caelestia/qmldir ]]; then
   grep -q 'BOX DONE fails=0' <<<"$out" || { echo "FAIL: the approval box"; fail=1; }
   # a binding of the box that fails shows as a warning of its file
   if grep -E 'WARN.*AiApprovalBox\.qml' <<<"$out" | sed "s#$T#T#g"; then echo "FAIL: the approval box has warnings"; fail=1; fi
+  # The Review preview box, the same way: what it shows for each of the two reviews, and that Copy is its own click
+  cp "$II/modules/caelestia/assistant/aiChat/AiReviewBox.qml" "$box/modules/caelestia/assistant/aiChat/"
+  cp "$here/review-box.qml" "$box/shell.qml"
+  out=$(env -i PATH="$PATH" LANG=C.UTF-8 HOME="$home" XDG_CONFIG_HOME="$home/.config" XDG_STATE_HOME="$home/.local/state" \
+    XDG_CACHE_HOME="$home/.cache" XDG_DATA_HOME="$home/.local/share" XDG_RUNTIME_DIR="$T/run" STUB_PORT=1 \
+    QT_QPA_PLATFORM=offscreen QML_IMPORT_PATH="$plugin" QS_DISABLE_CRASH_HANDLER=1 \
+    dbus-run-session -- timeout 60 qs -p "$box" --no-color 2>&1)
+  [[ -n ${AI_LOOP_DEBUG:-} ]] && printf "%s\n" "$out" | sed "s#$T#T#g"
+  grep -E "PASS |FAIL " <<<"$out" | sed -e 's/^.*qml: //' -e 's/^PASS /ok: the review box: /'
+  grep -q 'REVIEW BOX DONE fails=0' <<<"$out" || { echo "FAIL: the review box"; fail=1; }
+  if grep -E 'WARN.*(AiReviewBox|AssistantReview)\.qml' <<<"$out" | sed "s#$T#T#g"; then echo "FAIL: the review box has warnings"; fail=1; fi
 else
-  echo "NOTE the Caelestia plugin is not in $plugin: the approval box was not built"
+  echo "NOTE the Caelestia plugin is not in $plugin: the approval and review boxes were not built"
 fi
 
 [[ $fail -eq 0 ]] && echo "ai-loop tests: OK" || echo "ai-loop tests: FAILED"

@@ -1494,6 +1494,15 @@ QtObject {
                     }
                 ]
             },
+            // caelestia4: the Review control on a finished answer; it only previews and copies a brief
+            "e4:ai.review.enabled": {
+                route: "panels/assistant",
+                section: Tr.mark("AI assistant"),
+                title: Tr.mark("Review"),
+                desc: Tr.mark("Show Review on a finished answer: preview a brief for a second opinion or a check, then copy it. Nothing is sent."),
+                keywords: [Tr.mark("ai"), Tr.mark("agent"), Tr.mark("check"), Tr.mark("copy")],
+                type: "bool"
+            },
             "e4:ai.sandbox.enable": {
                 route: "panels/assistant",
                 section: Tr.mark("AI assistant"),

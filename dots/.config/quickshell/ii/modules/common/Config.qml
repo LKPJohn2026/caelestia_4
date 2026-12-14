@@ -206,6 +206,11 @@ Singleton {
                     property bool cancelOnClose: true // caelestia4: closing the sidebar cancels a recording
                     property bool holdToTalk: false // caelestia4: Super+Ctrl+D records while held (needs a live check)
                 }
+                // caelestia4: the Review control on a finished answer (preview, then Copy review brief). Off by
+                // default; it never sends or starts anything
+                property JsonObject review: JsonObject {
+                    property bool enabled: false
+                }
             }
 
             property JsonObject appearance: JsonObject {

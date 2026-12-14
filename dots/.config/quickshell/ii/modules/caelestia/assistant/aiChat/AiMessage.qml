@@ -192,6 +192,22 @@ Rectangle {
                     }
                 }
 
+                AiMessageControlButton { // caelestia4: only with ai.review.enabled, on an answer linked to its question
+                    id: reviewButton
+                    objectName: "reviewButton"
+                    buttonIcon: "rate_review"
+                    visible: AssistantReview.canReview(root.service, root.messageData)
+                    activated: AssistantReview.preview?.answer === root.messageData
+                    onClicked: {
+                        if (AssistantReview.preview?.answer === root.messageData) AssistantReview.close("");
+                        else AssistantReview.open(root.service, root.messageData);
+                    }
+
+                    StyledToolTip {
+                        text: Translation.tr("Review")
+                    }
+                }
+
                 AiMessageControlButton {
                     id: copyButton
                     buttonIcon: activated ? "inventory" : "content_copy"
@@ -327,6 +343,22 @@ Rectangle {
         StyledText {
             visible: root.messageData?.approvalExpired ?? false
             text: Translation.tr("Approval expired")
+            color: Colours.palette.m3onSurfaceVariant
+            font: CC.Tokens.font.label.medium
+        }
+
+        Loader { // caelestia4: the Review preview of this answer (services/AssistantReview.qml)
+            Layout.fillWidth: true
+            active: AssistantReview.preview !== null && AssistantReview.preview.answer === root.messageData
+            visible: active
+            sourceComponent: AiReviewBox {}
+        }
+
+        StyledText { // caelestia4: a preview that closed by itself: nothing was copied
+            visible: AssistantReview.enabled && AssistantReview.closedWhy === "changed" && AssistantReview.closedAnswer === root.messageData
+            Layout.fillWidth: true
+            wrapMode: Text.Wrap
+            text: Translation.tr("The chat changed, so the preview was closed and nothing was copied. Open Review again.")
             color: Colours.palette.m3onSurfaceVariant
             font: CC.Tokens.font.label.medium
         }

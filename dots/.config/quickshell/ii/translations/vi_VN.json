@@ -1539,5 +1539,22 @@
   "Text from the clipboard": "Văn bản từ clipboard",
   "The agent can use your mouse and keyboard. %1 stops it.": "Agent có thể dùng chuột và bàn phím của bạn. %1 sẽ dừng nó.",
   "Tools": "Công cụ",
-  "The panic stopped ydotool": "Lệnh dừng khẩn cấp đã dừng ydotool"
+  "The panic stopped ydotool": "Lệnh dừng khẩn cấp đã dừng ydotool",
+  "Check this answer": "Kiểm tra câu trả lời này",
+  "Check this answer shares your question and the selected part of the answer (%1 characters).": "Kiểm tra câu trả lời này chia sẻ câu hỏi của bạn và phần đã chọn của câu trả lời (%1 ký tự).",
+  "Check this answer shares your question and the whole answer.": "Kiểm tra câu trả lời này chia sẻ câu hỏi của bạn và toàn bộ câu trả lời.",
+  "Copied": "Đã sao chép",
+  "Copy review brief": "Sao chép bản tóm tắt để xem lại",
+  "Goes to: the clipboard. Nothing is sent, and no agent is started. You paste it where you choose.": "Nơi nhận: bộ nhớ tạm. Không có gì được gửi đi và không tác tử nào được khởi động. Bạn dán nó vào nơi bạn chọn.",
+  "Review: preview": "Xem lại: xem trước",
+  "Second opinion": "Ý kiến thứ hai",
+  "Second opinion shares your question only. The answer is left out, so the reviewer answers on its own.": "Ý kiến thứ hai chỉ chia sẻ câu hỏi của bạn. Câu trả lời được bỏ ra, để bên xem lại tự trả lời.",
+  "The brief, exactly as it will be copied:": "Bản tóm tắt, đúng như sẽ được sao chép:",
+  "The chat changed, so the preview was closed and nothing was copied. Open Review again.": "Cuộc trò chuyện đã thay đổi nên bản xem trước đã đóng và không có gì được sao chép. Hãy mở Xem lại lần nữa.",
+  "There is no text to put in a brief.": "Không có văn bản nào để đưa vào bản tóm tắt.",
+  "This brief is too long to copy whole, so it is not offered. Select a shorter part of the answer.": "Bản tóm tắt này quá dài để sao chép trọn vẹn nên không được đưa ra. Hãy chọn một phần ngắn hơn của câu trả lời.",
+  "This text cannot be copied as it is, so no brief is offered.": "Văn bản này không thể sao chép nguyên vẹn nên không có bản tóm tắt nào được đưa ra.",
+  "To share only a part, select it here:": "Để chỉ chia sẻ một phần, hãy chọn phần đó ở đây:",
+  "Review": "Xem lại",
+  "This brief holds %1 characters that do not show (control or zero-width characters). They are copied as they are.": "Bản tóm tắt này có %1 ký tự không hiển thị (ký tự điều khiển hoặc ký tự có độ rộng bằng không). Chúng được sao chép nguyên vẹn."
 }
