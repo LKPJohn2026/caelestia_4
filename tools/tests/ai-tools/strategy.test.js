@@ -127,8 +127,26 @@ function reply(S, file) {
     assert.strictEqual(m3.rawContent, "Hello there");
     assert.deepStrictEqual(S.onRequestFinished(m3), {});
     const m4 = { content: "", rawContent: "" };
-    assert.deepStrictEqual(S.parseResponseLine(JSON.stringify({ error: { message: "model not found" } }), m4), { finished: true });
+    assert.deepStrictEqual(S.parseResponseLine(JSON.stringify({ error: { message: "model not found" } }), m4), { finished: true, failed: true });
     assert.strictEqual(m4.content, "**Error**: model not found");
+    // The provider's end reason is kept on the message, every one of them: a cut is still there after "stop"
+    const m5 = { content: "", rawContent: "" };
+    S.parseResponseLine(JSON.stringify({ choices: [{ index: 0, delta: { content: "half" }, finish_reason: null }] }), m5);
+    assert.strictEqual(m5.endReasons, undefined, "no reason yet");
+    S.parseResponseLine(JSON.stringify({ choices: [{ index: 0, delta: {}, finish_reason: "length" }] }), m5);
+    S.parseResponseLine(JSON.stringify({ choices: [{ index: 0, delta: {}, finish_reason: "stop" }] }), m5);
+    S.parseResponseLine(JSON.stringify({ choices: [], usage: { prompt_tokens: 1, completion_tokens: 1, total_tokens: 2 } }), m5);
+    assert.deepStrictEqual(m5.endReasons, ["length", "stop"]);
+    const m6 = { content: "", rawContent: "" };
+    S.parseResponseLine(JSON.stringify({ message: { content: "local" }, done: true, done_reason: "length", choices: [] }), m6);
+    assert.deepStrictEqual(m6.endReasons, ["length"], "a local model's done_reason");
+    const m7 = { content: "", rawContent: "" };
+    S.parseResponseLine(JSON.stringify({ choices: [{ index: 0, delta: {}, finish_reason: "stop" }], done_reason: "length" }), m7);
+    assert.deepStrictEqual(m7.endReasons, ["stop", "length"], "both reasons of one line are kept");
+    // A line that is not JSON is shown as it came, and reported: its text is not an answer
+    const m8 = { content: "", rawContent: "" };
+    assert.deepStrictEqual(S.parseResponseLine("data: {", m8), { failed: true });
+    assert.strictEqual(m8.content, "data: {");
     ok("unreadable arguments are passed on as an error; fragments are joined; plain replies and errors as before");
 }
 

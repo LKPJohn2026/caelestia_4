@@ -28,4 +28,16 @@ QtObject {
     // caelestia4: a user message sent with a hand-off's text in it (notification, crash-log, clipboard): its chat is
     // content from outside (Turn.messageTaint)
     property string handoffTaint: ""
+    // caelestia4: what links a final answer to its question (services/ai/link.js); the role cannot say it, as tool
+    // output has the user role and an agent's thoughts and plans the assistant role. part: question, answer, tool,
+    // thought, plan or note ("" in a chat saved before these fields). turnId: the user turn it belongs to. outcome:
+    // how the reply ended: complete, partial, stopped or error ("" while it runs, and when its end was never seen).
+    // revision: +1 each time the user edits the text
+    property string part: ""
+    property string turnId: ""
+    property string outcome: ""
+    property int revision: 0
+    // caelestia4: every end reason the provider gave for this reply (finish_reason, finishReason, an interaction's
+    // status), as the strategies read them; Link.cleanEnd judges them. Not saved: the outcome is
+    property var endReasons: []
 }

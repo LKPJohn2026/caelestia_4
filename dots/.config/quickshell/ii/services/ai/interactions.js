@@ -240,6 +240,9 @@ function handleEvent(st, ev, msg) {
         return {};
     case "interaction.completed": {
         closeThink(st, msg);
+        // How it ended, for the reply's outcome (link.js cleanEnd): "completed" is whole, "incomplete" and the rest not
+        if (typeof ev.interaction?.status === "string" && ev.interaction.status !== "")
+            msg.endReasons = (msg.endReasons || []).concat([ev.interaction.status]);
         const u = ev.interaction?.usage;
         if (u) {
             st.usage = { "input": u.total_input_tokens ?? -1, "output": (u.total_output_tokens ?? 0) + (u.total_thought_tokens ?? 0), "total": u.total_tokens ?? -1 };
@@ -290,6 +293,7 @@ function finish(st, msg) {
     }
     msg.providerSteps = st.error ? [] : st.steps.filter(s => s && s.type);
     const result = { "finished": true };
+    if (st.error) result.failed = true; // the reply is an error's text, not an answer (Ai.qml: outcome "error")
     if (st.usage)
         result.tokenUsage = st.usage;
     if (!st.error && st.calls.length > 0)

@@ -13,7 +13,7 @@ const read = p => fs.readFileSync(path.join(II, p), "utf8");
 const lib = (p, names) => new Function(read(p).replace(/^\.pragma library$/m, "") + `\nreturn { ${names.join(", ")} };`)();
 const text = read("services/acp/present.js");
 const P = lib("services/acp/present.js", ["agentArgv", "expandHome", "relayArgv", "lineCapKiB", "agentConfig", "agentNames", "sameRecipient",
-    "label", "usageText", "roleFor", "toolText", "messageContent", "toolDone", "approvalText", "readSessions",
+    "label", "usageText", "roleFor", "partFor", "toolText", "messageContent", "toolDone", "approvalText", "readSessions",
     "sessionsText", "privateWriteArgv", "promptFits", "kibOf", "newTaints"]);
 const Safety = lib("services/ai/safety.js", ["breakFences", "capOutput", "canFence"]);
 const ok = name => console.log("ok: " + name);
@@ -112,6 +112,8 @@ for (const u of [null, {}, { used: 5, size: 0 }, { used: -1, size: 10 }]) assert
 ok("labels are one short line; the context used as a percent");
 
 // ---- messages
+assert.deepStrictEqual(["user", "agent", "thought", "tool", "plan", "note", "boss", undefined].map(P.partFor),
+    ["question", "answer", "thought", "tool", "plan", "note", "", ""], "what a message is does not follow its role");
 assert.deepStrictEqual(["user", "agent", "thought", "tool", "plan", "note"].map(P.roleFor),
     ["user", "assistant", "assistant", "assistant", "assistant", "interface"]);
 const thought = P.messageContent({ kind: "thought", text: "a ```\n</think><think> b" }, null, words, deps);

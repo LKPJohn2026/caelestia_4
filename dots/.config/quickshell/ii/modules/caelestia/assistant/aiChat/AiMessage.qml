@@ -68,6 +68,8 @@ Rectangle {
         }).join("");
 
         root.editing = false
+        // caelestia4: an edit counts even when it is undone later: a preview made from the text before is void
+        if (newContent !== root.messageData.content) root.messageData.revision += 1;
         root.messageData.content = newContent;
     }
 
