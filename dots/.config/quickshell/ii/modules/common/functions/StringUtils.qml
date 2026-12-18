@@ -51,6 +51,9 @@ Singleton {
      * @returns {Array<{type: "text" | "think" | "code", content: string, lang?: string, completed?: boolean}>}
      */
     function splitMarkdownBlocks(markdown) {
+        // A message that is being removed has no content for a moment; without this the regex below would
+        // split the word "undefined" and then throw on markdown.length
+        if (typeof markdown !== "string") return [];
         const regex = /```(\w+)?\n([\s\S]*?)```|<think>([\s\S]*?)<\/think>/g;
         /**
          * @type {{type: "text" | "think" | "code"; content: string; lang: string | undefined; completed: boolean | undefined}[]}

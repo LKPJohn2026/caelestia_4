@@ -1660,14 +1660,16 @@ Inline w/ backslash and round brackets \\(e^{i\\pi} + 1 = 0\\)
                 TextMetrics {
                     id: selectedDescription
                     readonly property string whole: String(root.suggestionList[suggestions.selectedIndex]?.description ?? "")
-                    readonly property bool cut: whole.includes("\n")
-                        || advanceWidth > suggestionFlick.width - CC.Tokens.padding.medium * 2
                     font: CC.Tokens.font.label.small
                     text: whole.split("\n")[0]
                 }
 
                 DescriptionBox { // the highlighted row's whole description, when its own line cuts it
-                    text: selectedDescription.cut ? selectedDescription.whole : ""
+                    // Whether it is cut is worked out here, not in the TextMetrics: a TextMetrics is not an Item, so
+                    // Tokens.padding read there has no screen to scale for (and logs a warning each time)
+                    readonly property bool cut: selectedDescription.whole.includes("\n")
+                        || selectedDescription.advanceWidth > suggestionFlick.width - CC.Tokens.padding.medium * 2
+                    text: cut ? selectedDescription.whole : ""
                     showArrows: root.suggestionList.length > 1
                 }
             }
