@@ -275,4 +275,23 @@ local function toggle(special_workspace)
     end
 end
 
-return { toggle = toggle }
+-- owns("special:music", window): whether the window is one of that app workspace's own apps (Spotify, feishin...).
+-- nil for a workspace that isn't one of them (a regular one, the scratchpad, Super+H's special:hidden-N): no say.
+-- Session restore (session.lua) asks, so a window that was saved on the music workspace only because that workspace
+-- was shown when it opened goes back to a regular one. A window is anything with class / title / initial_title.
+-- config: load_config()'s table, to read cli.json once for many windows (optional)
+local function owns(workspace_name, window, config)
+    local name = type(workspace_name) == "string" and workspace_name:match("^special:(.+)$")
+    local apps = name and (config or load_config())[name]
+    if not apps then
+        return nil
+    end
+    for _, app_conf in pairs(apps) do
+        if app_conf.enable and get_clients({ window }, app_conf, name) then
+            return true
+        end
+    end
+    return false
+end
+
+return { toggle = toggle, owns = owns, load_config = load_config }

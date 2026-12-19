@@ -198,6 +198,20 @@ end
 -- ---------------------------------------------------------------- restore
 
 local pending = {} -- saved windows not placed yet
+local special_config = nil -- specialws.lua's app workspaces, read once per restore
+
+-- specialws.lua's owns(), nil (no say) if it can't be loaded
+local function load_special_config()
+    local ok, mod = pcall(require, "hyprland.specialws")
+    return ok and type(mod) == "table" and mod.owns and { mod = mod, config = mod.load_config() } or nil
+end
+
+local function owns_special(workspace_name, window)
+    if not special_config then
+        return nil
+    end
+    return special_config.mod.owns(workspace_name, window, special_config.config)
+end
 
 local function place(w)
     if not w or not w.class or #pending == 0 then
@@ -218,8 +232,23 @@ local function place(w)
         return
     end
     local e = table.remove(pending, idx)
-    if w.workspace and w.workspace.name ~= e.workspace then
-        hl.dispatch(hl.dsp.window.move({ workspace = e.workspace, window = "address:" .. w.address, follow = false }))
+    local ws = w.workspace and w.workspace.name
+    if e.workspace then
+        if ws and ws ~= e.workspace then
+            hl.dispatch(hl.dsp.window.move({ workspace = e.workspace, window = "address:" .. w.address, follow = false }))
+        end
+    elseif ws and owns_special(ws, w) == false then
+        -- Saved on an app workspace it doesn't belong to (see restore), and it opened on one: to the regular one
+        local regular = hl.get_active_workspace()
+        if regular and regular.name and not regular.name:find("^special:") then
+            hl.dispatch(hl.dsp.window.move({ workspace = regular.name, window = "address:" .. w.address, follow = false }))
+        end
+    end
+    -- An app's window rule shows its workspace (Spotify's shows special:music). Shown while the restore opens the other
+    -- apps, it takes their windows too, and the next save records them there. A restore never shows one: hide it
+    local shown = hl.get_active_special_workspace()
+    if shown and shown.name and shown.name == ws then
+        hl.dispatch(hl.dsp.workspace.toggle_special((shown.name:gsub("^special:", ""))))
     end
 end
 
@@ -238,8 +267,17 @@ local function restore()
     local focus_on_activate = hl.get_config("misc.focus_on_activate")
     hl.config({ misc = { focus_on_activate = false } })
 
+    -- An app workspace (music, communication, sysmon, todo) only takes its own apps back. Another window saved there
+    -- got there because that workspace was shown when it opened; it is restored to a regular workspace instead
+    -- (workspace nil: launched without a workspace, so it opens on the current one)
+    special_config = load_special_config()
     for _, e in ipairs(saved) do
-        pending[#pending + 1] = { class = e.class, workspace = e.workspace, title = e.title }
+        local ws = e.workspace
+        if owns_special(ws, { class = e.class, title = e.title, initial_title = e.title }) == false then
+            ws = nil
+        end
+        e.target = ws
+        pending[#pending + 1] = { class = e.class, workspace = ws, title = e.title }
     end
 
     -- Windows already open (autostarted apps) just get moved
@@ -256,7 +294,12 @@ local function restore()
         if e.cmd ~= "" and not running[e.class] then
             if MULTI_INSTANCE[e.class] or not launched[e.cmd] then
                 launched[e.cmd] = true
-                hl.exec_cmd(app(e.cmd), { workspace = e.workspace .. " silent" }) -- caelestia4: own unit under uwsm
+                -- caelestia4: own unit under uwsm
+                if e.target then
+                    hl.exec_cmd(app(e.cmd), { workspace = e.target .. " silent" })
+                else
+                    hl.exec_cmd(app(e.cmd)) -- (no nil argument: Hyprland's Lua API counts it)
+                end
             end
         end
     end
@@ -264,6 +307,7 @@ local function restore()
     hl.timer(function()
         sub:remove()
         pending = {}
+        special_config = nil
         restoring = false
         hl.config({ misc = { focus_on_activate = focus_on_activate } })
     end, { timeout = RESTORE_WINDOW, type = "oneshot" })
