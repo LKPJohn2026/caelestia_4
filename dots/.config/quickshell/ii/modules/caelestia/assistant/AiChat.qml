@@ -327,6 +327,13 @@ Item {
         root.focusInput();
     }
 
+    function discardAgentDraft(draft) {
+        // A later draft can have the same recipient and text. Only the displayed object owns this action.
+        if (!root.acpMode || !draft || AcpClient.heldDraft !== draft) return;
+        root.cancelPairPreview();
+        AcpClient.heldDraft = null;
+    }
+
     function restoreAgentDraft() {
         const draft = AcpClient.heldDraft;
         if (!root.acpMode || !draft || messageInputField.text.length || root.stashedDraft) return;
@@ -1231,6 +1238,23 @@ Inline w/ backslash and round brackets \\(e^{i\\pi} + 1 = 0\\)
                         maximumLabelWidth: Math.max(0, heldDraftStrip.width - CC.Tokens.padding.large * 3)
                         enabled: messageInputField.text.length === 0 && !root.stashedDraft
                         downAction: () => root.restoreAgentDraft()
+                    }
+                    ApiCommandButton {
+                        buttonText: Translation.tr("Discard draft")
+                        maximumLabelWidth: Math.max(0, heldDraftStrip.width - CC.Tokens.padding.large * 3)
+                        downAction: {
+                            const draft = root.acpMode ? AcpClient.heldDraft : null;
+                            return () => root.discardAgentDraft(draft);
+                        }
+                        activeFocusOnTab: true
+                        border.width: activeFocus ? 2 : 0
+                        border.color: Colours.palette.m3primary
+                        Accessible.role: Accessible.Button
+                        Accessible.name: buttonText
+                        Accessible.onPressAction: downAction()
+                        Keys.onReturnPressed: event => { if (!event.isAutoRepeat) downAction(); }
+                        Keys.onEnterPressed: event => { if (!event.isAutoRepeat) downAction(); }
+                        Keys.onSpacePressed: event => { if (!event.isAutoRepeat) downAction(); }
                     }
                 }
 
