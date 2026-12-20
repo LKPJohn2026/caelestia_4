@@ -81,9 +81,10 @@ check(layerRules["quickshell:verticalBar"] and layerRules["quickshell:verticalBa
     "the end-4 vertical bar layer (quickshell:verticalBar, the namespace VerticalBar.qml and StyledPopup use) slides in")
 check(layerRules["quickshell:dock"] and layerRules["quickshell:dock"].animation == "slide",
     "the end-4 dock layer (quickshell:dock) slides in from its own edge")
-check(layerRules["quickshell:screenframe"] and layerRules["quickshell:screenframe"].no_anim == true
-    and layerRules["quickshell:screenframe"].blur == nil,
-    "the end-4 screen frame (quickshell:screenframe) has no animation and keeps the quickshell:.* blur (as upstream end-4)")
+local ex = layerRules["caelestia-border-exclusion"]
+local qs = layerRules["quickshell:.*"]
+check(ex and ex.no_anim == true and qs and ex.blur == qs.blur and ex.ignore_alpha == qs.ignore_alpha,
+    "the end-4 screen frame (drawn in caelestia-border-exclusion) has no animation and the quickshell:.* blur (as upstream end-4)")
 
 -- values that moved: from the file they live in now
 local function from(key, file, value)

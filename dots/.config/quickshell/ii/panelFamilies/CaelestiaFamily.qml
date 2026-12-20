@@ -28,7 +28,6 @@ import qs.modules.caelestia.wallpaperSelector as CWallpaper
 import qs.modules.end4pc as E4PC
 import qs.modules.end4pc.bar as E4PCBar
 import qs.modules.end4pc.verticalBar as E4PCVerticalBar
-import qs.modules.end4pc.frame as E4PCFrame
 import qs.modules.end4pc.dock as E4PCDock
 
 Scope {
@@ -60,27 +59,21 @@ Scope {
     // Caelestia bar also follows (it hides on End4PcState.caelestiaHidden). The horizontal bar (end4pc/bar) or, for a
     // vertical preset, the vertical one (end4pc/verticalBar): End4PcState.horizontalBarActive / verticalBarActive, both
     // barActive plus the orientation, never both at once (a gap between them when a preset turns the bar on its side).
-    // The preset's own screen frame comes with either when it asks for one.
-    // The frame comes first, and the bar waits for it (End4PcState.frameReady): Hyprland stacks layer-shell exclusive
-    // zones in the order the surfaces map, so a frame strip mapped after the bar would sit between the bar and the
-    // screen edge instead of outside it. All three read only barActive, so none can ever bring the Caelestia bar back.
-    PanelLoader {
-        extraCondition: E4PC.End4PcState.barActive && Config.options.end4pc.bar.showFrame
-        component: E4PCFrame.ScreenFrame {}
-    }
+    // The preset's own screen frame (end4pc.bar.showFrame) has no loader here: it is drawn in Caelestia's per-edge
+    // exclusion windows (caelestia/drawers/Exclusions.qml, modules/end4pc/frame/FrameEdge.qml), mapped at start, so its
+    // exclusive zones always stack outside the bar's (Hyprland stacks them in mapping order) and the bar never waits for
+    // it. Both bars read only barActive, so neither can ever bring the Caelestia bar back.
     PanelLoader {
         extraCondition: E4PC.End4PcState.horizontalBarActive
-            && (!Config.options.end4pc.bar.showFrame || E4PC.End4PcState.frameReady)
         component: E4PCBar.Bar {}
     }
     PanelLoader {
         extraCondition: E4PC.End4PcState.verticalBarActive
-            && (!Config.options.end4pc.bar.showFrame || E4PC.End4PcState.frameReady)
         component: E4PCVerticalBar.VerticalBar {}
     }
     // The preset's dock: only with the end-4 bar (dockActive needs barActive, so never beside the Caelestia bar, plan
-    // D1) and only when the preset turns it on. Dock.qml makes its windows a moment after the bar's (and the frame's),
-    // so its exclusive zone stacks outside theirs.
+    // D1) and only when the preset turns it on. Dock.qml makes its windows a moment after the bar's (the frame's are
+    // older still), so its exclusive zone stacks outside the bar's.
     PanelLoader {
         extraCondition: E4PC.End4PcState.dockActive
         component: E4PCDock.Dock {}

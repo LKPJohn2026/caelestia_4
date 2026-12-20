@@ -36,13 +36,12 @@ Scope {
     property bool pinned: root.dock.pinnedOnStartup ?? false
     property bool ready: false
 
-    // The bar this dock must map after: one of the two end-4 bars loaded, and its frame made first when the preset
-    // draws one (End4PcState.frameReady, the same order the bar's own loaders keep). Read through horizontalBarActive /
+    // The bar this dock must map after: one of the two end-4 bars loaded (the frame needs no wait: it lives in
+    // Caelestia's exclusion windows, mapped at start, see frame/FrameEdge.qml). Read through horizontalBarActive /
     // verticalBarActive, not barActive: when a preset turns the bar on its side barActive stays true, but both go false
     // for End4PcState's orientation gap and the new bar maps after it. Hyprland stacks exclusive zones in mapping order,
     // so the dock must be made again after that new bar, or a dock on the new bar's edge stays outside it.
-    readonly property bool barSettled: (End4PcState.horizontalBarActive || End4PcState.verticalBarActive)
-        && (!Config.options.end4pc.bar.showFrame || End4PcState.frameReady)
+    readonly property bool barSettled: End4PcState.horizontalBarActive || End4PcState.verticalBarActive
     // Screen name -> whether its bar is hidden (Super+J), for every screen the docks go on
     readonly property var screenBars: {
         const out = {};

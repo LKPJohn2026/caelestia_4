@@ -310,13 +310,6 @@ Singleton {
         root.setBarHidden(name, hidden === "toggle" ? !root.isBarHidden(name) : hidden === true);
     }
 
-    // ---- the frame maps before the bar (CaelestiaFamily): Hyprland stacks exclusive zones in mapping order, so the
-    // bar's loader (horizontal or vertical) waits for this while end4pc.bar.showFrame is on. Written only by
-    // ScreenFrame: true a moment after its windows are made, false when it goes. Turning showFrame on while the bar is
-    // up therefore drops the bar for that moment and brings it back outside-in (no bar for a frame or two, never the
-    // Caelestia one: that side reads caelestiaHidden, which does not look at this).
-    property bool frameReady: false
-
     // Which screen edges the pointer is on, per screen ("<screen name>:<side>"), for the fork's frame and auto-hide.
     // Replaced, never mutated in place, so bindings on it update.
     property var frameHover: ({})
@@ -327,11 +320,6 @@ Singleton {
         const next = Object.assign({}, root.frameHover);
         next[key] = hovered;
         root.frameHover = next;
-    }
-    // ScreenFrame on its way out: a strip destroyed under the pointer never reports the pointer leaving, and a stale
-    // "hovered" would keep an auto-hiding bar revealed after the frame is gone
-    function clearFrameHover(): void {
-        root.frameHover = ({});
     }
     function isFrameHovered(screenName: string, side: string): bool {
         return root.frameHover[`${screenName}:${side}`] ?? false;

@@ -61,12 +61,13 @@ hl.layer_rule({ match = { namespace = "quickshell:popup" }, xray = false, ignore
 hl.layer_rule({ match = { namespace = "quickshell:reloadPopup" }, animation = "slide"})
 hl.layer_rule({ match = { namespace = "quickshell:regionSelector" }, no_anim = true})
 -- A preset's end-4 bar (modules/end4pc/bar, or modules/end4pc/verticalBar for a vertical preset) slides in from its
--- edge ("slide" with no direction takes the layer's nearest edge: top or bottom, left or right); its screen frame
--- (modules/end4pc/frame) is strips that appear in place. The frame keeps the quickshell:.* blur above, as in upstream
--- end-4: a frame colour with alpha then looks like the fork's
+-- edge ("slide" with no direction takes the layer's nearest edge: top or bottom, left or right)
 hl.layer_rule({ match = { namespace = "quickshell:bar" }, animation = "slide"})
 hl.layer_rule({ match = { namespace = "quickshell:verticalBar" }, animation = "slide"})
-hl.layer_rule({ match = { namespace = "quickshell:screenframe" }, no_anim = true})
+-- Its screen frame (modules/end4pc/frame) is drawn in Caelestia's per-edge exclusion windows (caelestia-border-exclusion,
+-- 1 px and transparent while the Caelestia bar is up), as strips that appear in place. They get the quickshell:.* blur
+-- the fork's frame windows had, as in upstream end-4: a frame colour with alpha then looks like the fork's
+hl.layer_rule({ match = { namespace = "caelestia-border-exclusion" }, no_anim = true, blur = true, ignore_alpha = 0.79})
 -- The preset's end-4 dock (modules/end4pc/dock) slides in from its own edge: "slide" with no direction takes the
 -- layer's nearest edge, so one rule covers a bottom, left or right dock (end4pc.dock.position)
 hl.layer_rule({ match = { namespace = "quickshell:dock" }, animation = "slide"})

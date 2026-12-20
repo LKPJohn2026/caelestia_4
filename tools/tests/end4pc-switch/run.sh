@@ -5,20 +5,20 @@
 #   1. a hide point (the bar, the frame, the exclusion zones, the input regions, the edge hovers, the drawer contents
 #      that clamp on the frame, the desktop widgets and visualiser) does not read End4PcState.caelestiaHidden
 #   2. one of the branches is gone: the bar's instant "end4" state, the frame scaled by frameHiddenProg (no Behavior),
-#      the zones at 0, no edge strip, the edge hovers off, the open-in-shortcut-mode API, the fullscreen path that
+#      the zones at 0 (or, while the end-4 bar is up, the end-4 frame's own edge, from frame/FrameEdge.qml loaded
+#      only then), no edge strip, the edge hovers off, the open-in-shortcut-mode API, the fullscreen path that
 #      closes the drawers, the switch clearing the old bar's hover and popouts; or an inset that no longer reduces to
 #      the pre-PR4 value with the reserved edges at 0; or the lock screen's widgets ignoring the switch
 #   3. something else gates either side: panelFamily read outside End4PcState, End4PcState.ported / hasItems /
 #      dockActive read by the Caelestia side, or the preset's end4pc block read there; or a drawer content file still
 #      clamps on the raw border.thickness
 #   4. End4PcState.ported is not true (on since the end-4 bar is ported and wired in), or the end-4 side's own switch
-#      points are gone: CaelestiaFamily's frame loader on End4PcState.barActive with showFrame, declared first, then the
-#      horizontal and the vertical bar on End4PcState.horizontalBarActive / verticalBarActive (barActive plus the
-#      orientation, a gap between them), each waiting for End4PcState.frameReady while showFrame is on (exclusive zones
-#      stack in mapping order), either bar without IPC, shortcuts or a lock gate, the dock's loader last and on
-#      End4PcState.dockActive alone (which needs barActive: never a dock beside the Caelestia bar), ScreenFrame the only
-#      writer of frameReady, and KeybindBridge's Super+J / barOpen / barClose / "bar" IPC branching on
-#      End4PcState.barActive
+#      points are gone: CaelestiaFamily's horizontal and vertical bar on End4PcState.horizontalBarActive /
+#      verticalBarActive (barActive plus the orientation, a gap between them), either bar without IPC, shortcuts or a
+#      lock gate, the dock's loader last and on End4PcState.dockActive alone (which needs barActive: never a dock beside
+#      the Caelestia bar), no window or loader of the frame's own (it is drawn in Caelestia's exclusion windows, mapped at
+#      start, so outside the bar: exclusive zones stack in mapping order) and shown only with barActive, and
+#      KeybindBridge's Super+J / barOpen / barClose / "bar" IPC branching on End4PcState.barActive
 #   5. the dynamic island's hold-back is not one gate: Caelestia's OSD drawer (osd/Wrapper.qml shouldBeActive) and its
 #      notification popups (notifications/Content.qml, the popup list's model) must read End4PcState.islandHoldsOn (with
 #      their screen and their showOverFullscreen) and nothing else of the end-4 side for it, islandHoldsOn must be
@@ -105,10 +105,28 @@ check("x: panel.x + root.insetLeft" in cw and "y: panel.y + root.insetTop" in cw
 
 ex = code(src["drawers/Exclusions.qml"])
 check("readonly property bool end4BarActive: E4PC.End4PcState.caelestiaHidden" in ex, "Exclusions: end4BarActive is the gate")
-check("exclusiveZone: root.end4BarActive ? 0 : root.bar.exclusiveZone" in ex, "Exclusions: the bar side reserves nothing")
-check("exclusiveZone: root.end4BarActive ? 0 : contentItem.Config.border.thickness" in ex,
-      "Exclusions: the other three frame edges reserve nothing")
-check(len(re.findall(r"exclusiveZone:", ex)) == 2, "Exclusions: no other exclusive zone")
+check(re.search(r'side: "left"\s*caelestiaZone: root\.bar\.exclusiveZone', ex)
+      and "property int caelestiaZone: contentItem.Config.border.thickness" in ex
+      and all(f'side: "{e}"' in ex for e in ("top", "right", "bottom")),
+      "Exclusions: with the Caelestia bar up, the bar side reserves the bar and the other three edges the frame")
+check("exclusiveZone: root.end4BarActive ? (zoneWindow.frameEdge?.zone ?? 0) : zoneWindow.caelestiaZone" in ex,
+      "Exclusions: while the end-4 bar is up, an edge reserves only the end-4 frame's own edge (0 without one)")
+check(len(re.findall(r"exclusiveZone:", ex)) == 1, "Exclusions: no other exclusive zone")
+# The end-4 frame lives in these windows (no windows of its own: each mapped window costs memory). Loaded only behind the
+# gate, it alone decides whether its strip shows (only with barActive), and the window keeps its 1 px, input-less shape
+# otherwise
+check(re.search(r"active: root\.end4BarActive\s*sourceComponent: E4PCFrame\.FrameEdge \{", ex)
+      and "readonly property bool frameShown: root.end4BarActive && (zoneWindow.frameEdge?.shown ?? false)" in ex
+      and "item: root.end4BarActive ? (zoneWindow.frameEdge?.inputItem ?? null) : null" in ex
+      and "implicitWidth: !zoneWindow.horizontal && zoneWindow.frameShown ? zoneWindow.frameEdge.drawn : 1" in ex
+      and "implicitHeight: zoneWindow.horizontal && zoneWindow.frameShown ? zoneWindow.frameEdge.drawn : 1" in ex
+      and all(re.search(rf"{a}: zoneWindow\.side === \"{a}\" \|\| \((!)?zoneWindow\.horizontal && zoneWindow\.frameShown\)", ex)
+              for a in ("left", "right", "top", "bottom")),
+      "Exclusions: the end-4 frame's edge is loaded only behind the gate; without it each window is the old 1 px one")
+fe = code(read(II + "modules/end4pc/frame/FrameEdge.qml"))
+check("readonly property bool shown: End4PcState.barActive && BarControl.frameVisibleFor(root.side)" in fe
+      and "PanelWindow" not in fe and "frameReady" not in fe,
+      "FrameEdge: shown only with barActive and the bar's frame visibility, and no window of its own")
 
 rg = code(src["drawers/Regions.qml"])
 check("readonly property bool end4BarActive: E4PC.End4PcState.caelestiaHidden" in rg, "Regions: end4BarActive is the gate")
@@ -243,30 +261,22 @@ check(all(re.search(rf"readonly property int barShown{e}: root\.orientationHeld 
       "End4PcState: during the orientation gap the reserved edges stay the leaving bar's")
 fam = code(read(II + "panelFamilies/CaelestiaFamily.qml"))
 loaders = re.findall(r"PanelLoader \{\s*extraCondition: ([^\n]*(?:\n\s*&&[^\n]*)*)\n\s*component: (E4PC\w+\.\w+) \{\}", fam)
-want = {"E4PCBar.Bar": "E4PC.End4PcState.horizontalBarActive"
-                       " && (!Config.options.end4pc.bar.showFrame || E4PC.End4PcState.frameReady)",
-        "E4PCVerticalBar.VerticalBar": "E4PC.End4PcState.verticalBarActive"
-                                       " && (!Config.options.end4pc.bar.showFrame || E4PC.End4PcState.frameReady)",
-        "E4PCFrame.ScreenFrame": "E4PC.End4PcState.barActive && Config.options.end4pc.bar.showFrame",
+want = {"E4PCBar.Bar": "E4PC.End4PcState.horizontalBarActive",
+        "E4PCVerticalBar.VerticalBar": "E4PC.End4PcState.verticalBarActive",
         "E4PCDock.Dock": "E4PC.End4PcState.dockActive"}
 got = {comp: re.sub(r"\s+", " ", cond).strip() for cond, comp in loaders}
-check(got == want, "CaelestiaFamily: the end-4 bars and frame load on End4PcState.barActive only (the horizontal or the "
-      "vertical bar by orientation, after the frame is ready; the frame with showFrame for either), the dock on "
-      "End4PcState.dockActive only"
+check(got == want, "CaelestiaFamily: the end-4 bars load on End4PcState.barActive only (the horizontal or the "
+      "vertical bar by orientation), the dock on End4PcState.dockActive only"
       + ("" if got == want else f": {got}"))
-check([comp for _, comp in loaders] == ["E4PCFrame.ScreenFrame", "E4PCBar.Bar", "E4PCVerticalBar.VerticalBar", "E4PCDock.Dock"],
-      "CaelestiaFamily: the frame's loader comes before the bars', the dock's last (strips map first, outside the bar)")
-check(len(re.findall(r"\bE4PC(Bar|VerticalBar|Frame|Dock)?\.", fam)) == 10, "CaelestiaFamily: no other end-4 loader or gate")
+check([comp for _, comp in loaders] == ["E4PCBar.Bar", "E4PCVerticalBar.VerticalBar", "E4PCDock.Dock"],
+      "CaelestiaFamily: the dock's loader comes last")
+check(len(re.findall(r"\bE4PC(Bar|VerticalBar|Frame|Dock)?\.", fam)) == 6, "CaelestiaFamily: no other end-4 loader or gate")
 # the dock is never beside the Caelestia bar: dockActive needs the end-4 bar up (and the dock constant on)
 check(re.search(r"readonly property bool dockActive: root\.dockPorted && root\.barActive && Config\.options\.end4pc\.dock\.enable\n", st)
       and re.search(r"^    readonly property bool dockPorted: true$", st, re.M),
       "End4PcState.dockActive needs the end-4 bar up (barActive), the dock constant and the preset's dock.enable")
-fr = code(read(II + "modules/end4pc/frame/ScreenFrame.qml"))
-check(re.search(r"onTriggered: End4PcState\.frameReady = true", fr)
-      and re.search(r"Component\.onDestruction: \{[^}]*End4PcState\.frameReady = false;", fr)
-      and len(re.findall(r"frameReady\s*=[^=]", "".join(code(read(os.path.join(dp, fn)))
-          for dp, _, fs in os.walk(II + "modules") for fn in fs if fn.endswith(".qml") and "End4PcState" not in fn))) == 2,
-      "End4PcState.frameReady: set by ScreenFrame alone (true once its strips are made, false when it goes)")
+check(not any(re.search(r"\bframeReady\b", code(read(p))) for p in qml) and not os.path.exists(II + "modules/end4pc/frame/ScreenFrame.qml"),
+      "no frame windows to wait for: frameReady and ScreenFrame are gone (the frame is in Caelestia's exclusion windows)")
 kb = code(read(C + "KeybindBridge.qml"))
 m = re.search(r"function barHidden\(hidden: var\): void \{(.*?)\n    \}", kb, re.S)
 check(m and re.search(r"if \(E4PC\.End4PcState\.barActive\)\s*E4PC\.End4PcState\.setFocusedBarHidden\(hidden\);\s*"

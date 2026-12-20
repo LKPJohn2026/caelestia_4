@@ -7,8 +7,10 @@
 // horizontal bar at once and brings the vertical one only after the gap (never both), whose items are made with
 // vertical: true and whose edge (left, or right with `bottom`) is reserved. Across that turn a horizontal bar's live
 // items stay horizontal, the drawers keep the leaving bar's edges until the new bar comes, and the dock is made again
-// only after the new bar; presets off turns it all off again. Bar.qml,
-// VerticalBar.qml and ScreenFrame.qml are built as scopes; their windows need layer-shell, which offscreen lacks (run.sh points them at a
+// only after the new bar; presets off turns it all off again. The frame's edge (FrameEdge.qml, drawn in Caelestia's
+// exclusion windows) shows only with the end-4 bar up and showFrame, takes input only for an edge hover and leaves no
+// edge hovered when it stops or goes. Bar.qml and
+// VerticalBar.qml are built as scopes; their windows need layer-shell, which offscreen lacks (run.sh points them at a
 // stand-in), so whether a window is made depends on the screens offscreen reports; Dock.qml the same. The dock's pin
 // writes are checked too: pins without a desktop entry are hidden and refused, the argument list for preset-import
 // --set-pins is built only from a safe preset name and app ids, and one real write goes through to the made-up HOME's
@@ -42,6 +44,8 @@ ShellRoot {
 
     property int fails: 0
     property var made: []
+    // The frame's edge made in barItems, checked again once the bar is up (destroyed with the other made objects)
+    property var frameEdge: null
 
     function check(ok, what): void {
         console.log((ok ? "PASS " : "FAIL ") + what);
@@ -246,10 +250,16 @@ ShellRoot {
     // Every bar item, alone (the plain style), plus the helpers that have no layout id
     function barItems(): void {
         check(barComp.status === Component.Ready, "Bar.qml compiles" + (barComp.status === Component.Error ? ": " + barComp.errorString() : ""));
-        check(frameComp.status === Component.Ready, "ScreenFrame.qml compiles" + (frameComp.status === Component.Error ? ": " + frameComp.errorString() : ""));
+        check(frameComp.status === Component.Ready, "FrameEdge.qml compiles" + (frameComp.status === Component.Error ? ": " + frameComp.errorString() : ""));
         check(vBarComp.status === Component.Ready, "VerticalBar.qml compiles" + (vBarComp.status === Component.Error ? ": " + vBarComp.errorString() : ""));
         make(barComp, "Bar (scope)");
-        make(frameComp, "ScreenFrame (scope)");
+        make(frameComp, "FrameEdge (top)", {
+            side: "top",
+            screen: null
+        });
+        root.frameEdge = root.made[root.made.length - 1];
+        check(root.frameEdge?.shown === false && root.frameEdge?.zone === 0 && root.frameEdge?.inputItem === null,
+            "FrameEdge: no strip, zone or input while the end-4 bar is off");
         make(bContent, "BarContent");
         make(bGroup, "BarGroup");
         make(bActiveWindow, "ActiveWindow");
@@ -466,8 +476,8 @@ ShellRoot {
         Config.options.end4pc.bar.autoHide.enable = false;
         check(E.End4PcState.reservedTop === E.End4PcState.barReservedTop && E.End4PcState.reservedTop > 0,
             "the reserved top edge is the bar's (" + E.End4PcState.reservedTop + " px; bar windows made: " + B.BarControl.windows.length + ")");
-        // ScreenFrame (made in barItems) has told the bar's loader its strips are there (they map before the bar)
-        check(E.End4PcState.frameReady === true, "ScreenFrame sets End4PcState.frameReady once its strips are made");
+        // The frame's edge (made in barItems): nothing with showFrame off, even with the bar up
+        check(root.frameEdge?.shown === false && root.frameEdge?.zone === 0, "FrameEdge: no strip with showFrame off");
         // Super+J on every screen: no visualizer levels, and the bar's own edge is no longer reserved
         const screens = CA.Screens.screens;
         if (screens.length > 0) {
@@ -483,20 +493,31 @@ ShellRoot {
             check(!E.End4PcState.everyBarHidden, "no screens: everyBarHidden is false");
         }
         // left hovered and hidden on purpose: the frame's teardown and the end-4 bar going must clear them
-        E.End4PcState.setFrameHover("e4pc-test", "top", true);
         E.End4PcState.setBarHidden("e4pc-test", true);
         Config.options.end4pc.bar.cornerStyle = 4;
         Config.options.end4pc.bar.showFrame = true;
         check(B.BarControl.frameVisibleFor("left") && B.BarControl.reservedFor("left") === Config.options.end4pc.bar.frameThickness,
             "with showFrame the frame takes its thickness on each edge");
+        const thick = Config.options.end4pc.bar.frameThickness;
+        check(root.frameEdge?.shown === true && root.frameEdge?.zone === thick && root.frameEdge?.drawn === Math.max(1, thick)
+            && root.frameEdge?.inputItem === null, "FrameEdge: with showFrame its strip shows and reserves the frame's thickness ("
+            + root.frameEdge?.zone + "), still without input");
+        // the auto-hiding bar's edge wants the hover; once it no longer does, the edge is not left hovered
+        Config.options.end4pc.bar.autoHide.enable = true;
+        check(root.frameEdge?.needsInput === true && root.frameEdge?.inputItem !== null,
+            "FrameEdge: an auto-hiding bar on its edge gives it an input region");
+        E.End4PcState.setFrameHover("", "top", true);
+        Config.options.end4pc.bar.autoHide.enable = false;
+        check(root.frameEdge?.inputItem === null && !E.End4PcState.isFrameHovered("", "top"),
+            "FrameEdge: no input once the bar stops auto-hiding, and the edge is no longer hovered");
+        E.End4PcState.setFrameHover("", "top", true);
     }
     // The order things happen in across the turn to the vertical bar (verticalBarActive, the dock's ready)
     property var events: []
     // The preset turns its bar on its side while a horizontal bar, its items and a dock are up: still an end-4 bar, but
     // for a moment neither end-4 bar (the horizontal one goes at once)
     function vertical(): void {
-        check(E.End4PcState.frameReady === false && !E.End4PcState.isFrameHovered("e4pc-test", "top"),
-            "ScreenFrame gone: frameReady is false again and no edge stays hovered");
+        check(!E.End4PcState.isFrameHovered("", "top"), "FrameEdge gone: its edge does not stay hovered");
         Config.options.end4pc.bar.cornerStyle = 0;
         Config.options.end4pc.bar.showFrame = false;
         check(E.End4PcState.horizontalBarActive, "before the turn: the horizontal bar is up");
@@ -713,7 +734,7 @@ ShellRoot {
     Component { id: dPinButton; D.DockPinButton {} }
 
     Component { id: barComp; B.Bar {} }
-    Component { id: frameComp; F.ScreenFrame {} }
+    Component { id: frameComp; F.FrameEdge {} }
     Component { id: vBarComp; V.VerticalBar {} }
     Component { id: vContent; Item { width: 60; height: 1600; V.VerticalBarContent {} } }
     Component { id: bContent; Item { width: 800; height: 50; B.BarContent {} } }

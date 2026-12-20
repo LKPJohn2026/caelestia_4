@@ -3,7 +3,7 @@
 # vertical bar, the dock, the dynamic island) built for real in Quickshell without a desktop: shell.qml creates each singleton, a
 # WorkspaceModel, each widget and each bar item, loads every layout id through BarControl's map in both bars, and
 # drives the switch (End4PcState.barActive, and a turn to the vertical bar and back) through the config. Fails on a
-# FAIL line, a run that does not finish, a QML error, or any warning that names a file under modules/end4pc. Without a compositor the bars', frame's and dock's layer-shell windows are stand-ins (below).
+# FAIL line, a run that does not finish, a QML error, or any warning that names a file under modules/end4pc. Without a compositor the bars' and dock's layer-shell windows are stand-ins (below).
 # The dock's pin write goes through for real: the made-up HOME has an installed preset named in preset-current, and
 # after the run its pin store (dock-pins.json) must hold exactly the cleaned pins shell.qml set.
 #
@@ -52,8 +52,9 @@ if [[ $(grep -c 'component: PanelWindow {' "$popup") -ne 1 ]] ||
   echo "FAIL: StyledPopup.qml no longer has exactly one 'component: PanelWindow {' (update run.sh)"; exit 1
 fi
 sed -i 's/component: PanelWindow {/component: TestPanelWindow {/' "$popup"
-# The same for the bars' windows (horizontal and vertical) and the frame's strips, one PanelWindow each (the stand-in copied next to them)
-for f in modules/end4pc/bar/Bar.qml modules/end4pc/verticalBar/VerticalBar.qml modules/end4pc/frame/ScreenFrame.qml; do
+# The same for the bars' windows (horizontal and vertical), one PanelWindow each (the stand-in copied next to them).
+# The frame has no window of its own (frame/FrameEdge.qml is drawn in Caelestia's exclusion windows)
+for f in modules/end4pc/bar/Bar.qml modules/end4pc/verticalBar/VerticalBar.qml; do
   if [[ $(grep -c 'PanelWindow' "$shell/$f") -ne 1 ]] || ! grep -qE '(component|component [A-Za-z]+): PanelWindow \{' "$shell/$f"; then
     echo "FAIL: $f no longer has exactly one PanelWindow component (update run.sh)"; exit 1
   fi
