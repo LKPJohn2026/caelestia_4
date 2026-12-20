@@ -3,6 +3,8 @@ import Caelestia.Config
 import Caelestia.I18n
 import qs.modules.caelestia.nexus.common
 import qs.modules.common as E4C // caelestia4: keep (end-4 settings)
+import qs.modules.end4pc as E4PC // caelestia4: keep (which bar is up: the preset's end-4 bar or the Caelestia one)
+import qs.services as E4S // caelestia4: keep (WorkspacePresets: the preset applied last)
 
 PageBase {
     id: root
@@ -38,6 +40,33 @@ PageBase {
             text: Tr.tr("Taskbar")
             subtext: root.summary([Config.bar.persistent ? Tr.tr("Always visible") : Config.bar.showOnHover ? Tr.tr("Reveal on hover") : Tr.tr("Reveal on drag"), Tr.trN("%n item", "%n items", Config.bar.entries.values.filter(e => e.enabled).length)])
             onClicked: root.nState.openSubPage("taskbar")
+        }
+
+        // caelestia4: which bar is on screen. Read-only: a preset decides it (presets own the end-4 bar's settings, so
+        // there is nothing to edit here), and the row takes you to the presets to change it. caelestiaHidden is the
+        // switch the Caelestia bar itself follows (End4PcState; tools/tests/end4pc-switch keeps the Caelestia side,
+        // Nexus included, on it alone), so this never disagrees with what is drawn, give or take the 200 ms gap
+        NavRow {
+            id: barInUse
+
+            // the preset applied last, named as the Presets page names it: preset-import.py's title_of() drops the
+            // source prefix (pctrade--, OWNER--REPO--) and turns "-"/"_" into spaces with capitals ("hu_tao": Hu Tao).
+            // Words are split on spaces rather than with \b\w, which in JS is ASCII-only and would capitalise a letter
+            // after a non-ASCII one
+            readonly property string presetTitle: {
+                const folder = E4S.WorkspacePresets.current.split("--").pop().replace(/[-_]+/g, " ").trim();
+                return folder.split(" ").map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(" ");
+            }
+
+            icon: "toolbar"
+            text: Tr.tr("Bar in use")
+            subtext: {
+                if (!E4PC.End4PcState.caelestiaHidden)
+                    return Tr.tr("Caelestia");
+                // TRANSLATORS: %1 = the name of the preset applied last
+                return barInUse.presetTitle ? Tr.tr("end-4 (from preset %1)").arg(barInUse.presetTitle) : Tr.tr("end-4");
+            }
+            onClicked: root.nState.navigate("appearance/presets")
         }
 
         NavRow {

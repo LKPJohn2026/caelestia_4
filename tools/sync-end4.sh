@@ -25,6 +25,12 @@ reviewed=$(cat "$MARK" 2>/dev/null || git merge-base HEAD upstream/main)
 # end-4 code removed here on purpose (2026-11: Arch-family only, no other distros or end-4's file installer; Nexus
 # instead of end-4's Settings app).
 # A pick keeps these removed even when an upstream commit adds a new file under them.
+#
+# Not listed here, and not end-4 code at all: dots/.config/quickshell/ii/modules/end4pc. It is the bar, dock, vertical
+# bar and dynamic island a preset can bring, ported by hand from pctrade/end4-pC at commit fdbcc08 (each source file says
+# so in its first line). end-4/dots-hyprland has no such folder, so a pick never touches it, and a change end-4 makes to
+# its own bar or dock (which the fork started from) is never carried into modules/end4pc by a pick. Updating it means
+# comparing against a newer end4-pC commit by hand, then updating each file's first line and the README credit.
 removed_prefixes=(
   sdata/dist-fedora/ sdata/dist-gentoo/ sdata/dist-nix/ sdata/uv/shell.nix
   sdata/subcmd-exp-merge/ sdata/subcmd-exp-update/ sdata/subcmd-uninstall/

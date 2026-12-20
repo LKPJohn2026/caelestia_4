@@ -9,13 +9,15 @@ import qs.modules.caelestia.nexus.common
 
 // caelestia4: a preset in Nexus > Wallpaper & style > Presets: a WallItem with a badge on its picture (Community,
 // Installed) and, for an installed one, Update and Uninstall buttons over it while hovered. Uninstall asks for a
-// second click (the label says so for a few seconds)
+// second click (the label says so for a few seconds). A quieter tag at the picture's bottom says which bar the preset
+// gives (end-4 bar or Caelestia bar), so nobody is surprised when applying it swaps the bar
 Item {
     id: root
 
     property alias source: wall.source
     property string text
     property string badge
+    property string barTag // "end-4 bar" / "Caelestia bar"; empty when not known (a preset not installed yet)
     property bool actions // the Update and Uninstall buttons
     property bool confirming
 
@@ -58,6 +60,28 @@ Item {
             anchors.centerIn: parent
             text: root.badge
             color: Colours.palette.m3onSecondaryContainer
+            font: Tokens.font.label.small
+        }
+    }
+
+    // At the picture's bottom left, away from the badge and the hover buttons: the bar is worth knowing but not the
+    // first thing read, so it takes muted surface colours (a little see-through) rather than the badge's accent
+    StyledRect {
+        x: Tokens.padding.small
+        y: wall.imgHeight - height - Tokens.padding.small
+
+        visible: root.barTag
+        implicitWidth: barText.implicitWidth + Tokens.padding.medium * 2
+        implicitHeight: barText.implicitHeight + Tokens.padding.extraSmall * 2
+        radius: Tokens.rounding.full
+        color: Qt.alpha(Colours.palette.m3surfaceContainer, 0.85)
+
+        StyledText {
+            id: barText
+
+            anchors.centerIn: parent
+            text: root.barTag
+            color: Colours.palette.m3onSurfaceVariant
             font: Tokens.font.label.small
         }
     }

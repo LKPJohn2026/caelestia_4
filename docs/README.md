@@ -1,6 +1,7 @@
 # Documentation
 
-- [install.md](install.md): install, first-login choices, update, undo, sharing an account with KDE Plasma
+- [install.md](install.md): install, first-login choices, presets and the bar, update, undo, sharing an account with
+  KDE Plasma
 - [uwsm.md](uwsm.md): the uwsm-managed session (systemd units, environment, app launching)
 - [agents.md](agents.md): coding agents on this desktop (the skill, its commands, turning it on and off), what the
   built-in assistant may do by itself (limits, command rules, the sandbox, notes), and the agent backend (ACP: a

@@ -6,7 +6,8 @@ preset can't set commands like apps.*): the desktop widgets end4-pC and this she
 calendar, media, custom image, user card, world clock, resources, notes, timers, to-do, image converter, visualizer) at the preset's positions, the colours
 (style, accent colour, light / dark), the wallpaper, the lock screen wallpaper, the banner (on the user card) and the avatar,
 and end4-pC's bar and dock (end4pc in the shell's config, every field checked: END4PC_FIELDS). AI, apps, Hyprland input
-and autostart are left alone, and so are the bar's weather, player and screens and the dock's ignore list (yours).
+and autostart are left alone, and so are the bar's weather and player (yours). A preset's screen list and the dock's
+ignore list are never used: end-4's bar shows on every screen the shell is on, and the dock ignores no apps.
 
 One bar is on screen at a time: end-4's bar (panelFamily "ii") only for a preset that carries one this shell can draw
 (bar_family(): presets on, the preset's panelFamily "ii", at least one bar item ported (a divisor alone is not one);
@@ -726,12 +727,13 @@ def bar_family(ii, preset, tree, unported, vertical_supported=None):
 
 
 def preset_bar(preset):
-    """--list's "bar": "end4" when the preset carries a bar the shell will draw once end-4's bar is ported whole (the
-    vertical bar too; ids never taken don't count), else "caelestia". What the preset asks for, not what applying it
-    gives today: bar_family() with SUPPORTED_ITEMS and VERTICAL_SUPPORTED decides that"""
+    """--list's "bar": "end4" when applying the preset gives end-4's bar, else "caelestia". Nexus shows it on each
+    installed preset as the bar it gives, so it asks bar_family() exactly what an apply asks (SUPPORTED_ITEMS, and
+    VERTICAL_SUPPORTED by default): a preset whose only bar item is one never ported (liveWallpaper) is tagged
+    Caelestia's, as it gets on apply. Presets off is left out ({} for ii): the tag is about the preset, not the switch"""
     try:
-        tree, info = clean_end4pc(preset, supported=BAR_ITEMS - NEVER_ITEMS)
-        family, _ = bar_family({}, preset, tree, info["unported"], vertical_supported=True)
+        tree, info = clean_end4pc(preset, supported=SUPPORTED_ITEMS)
+        family, _ = bar_family({}, preset, tree, info["unported"])
     except (AttributeError, TypeError, ValueError, RecursionError):
         return "caelestia"
     return "end4" if family == "ii" else "caelestia"
@@ -1756,8 +1758,7 @@ def list_presets(as_json):
             "previewLock": str(d / "preview-lock.png") if (d / "preview-lock.png").is_file() else "",
             "widgets": widgets,
             "missing": missing,
-            # the bar the preset carries, once end-4's bar is ported whole ("end4") or Caelestia's; applying it today
-            # may still give Caelestia's (preset_bar())
+            # the bar applying the preset gives: end-4's ("end4") or Caelestia's (preset_bar())
             "bar": bar,
         })
     if as_json:

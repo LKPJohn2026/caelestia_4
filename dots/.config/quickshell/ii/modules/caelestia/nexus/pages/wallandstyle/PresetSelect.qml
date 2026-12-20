@@ -25,6 +25,14 @@ PageBase {
     property string current
     property bool canUndo
     property var workspaces: ({}) // workspace -> preset (background.workspacePresets)
+    // preset -> the bar it gives ("end4" or "caelestia"), from --list's "bar" flag. Only installed presets have it: the
+    // catalogue does not read a preset's .json before it is installed, so those show no bar tag
+    readonly property var barOf: {
+        const map = {};
+        for (const p of root.presets)
+            map[p.name] = p.bar ?? "";
+        return map;
+    }
 
     // the workspaces a preset is given to, in order: "1, 3"
     function workspacesOf(name: string): string {
@@ -618,6 +626,15 @@ PageBase {
                     opacity: enabled ? 1 : 0.6
                     source: preset.preview ?? ""
                     badge: preset.installed ? Tr.tr("Installed") : ""
+                    barTag: {
+                        switch (root.barOf[modelData]) {
+                        case "end4":
+                            return Tr.tr("end-4 bar");
+                        case "caelestia":
+                            return Tr.tr("Caelestia bar");
+                        }
+                        return "";
+                    }
                     actions: !!preset.installed
                     // TRANSLATORS: %1 = a preset's name, %2 = the workspaces it's given to ("1, 3")
                     text: (modelData === root.current ? "✓ " : "") + (givenTo ? Tr.tr("%1 · %2").arg(credited).arg(givenTo) : credited)

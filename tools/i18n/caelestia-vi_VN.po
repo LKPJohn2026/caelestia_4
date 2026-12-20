@@ -12732,3 +12732,26 @@ msgstr "Bán kính góc màn hình"
 
 msgid "Rounds the outer corners of the screen with black corners; 0 leaves them square"
 msgstr "Bo tròn các góc ngoài của màn hình bằng góc màu đen; 0 để góc vuông"
+
+# caelestia4: which bar a preset gives (Wallpaper & style > Presets, Panels, Taskbar) (2026-12-20)
+msgid "end-4 bar"
+msgstr "thanh end-4"
+
+msgid "Caelestia bar"
+msgstr "thanh Caelestia"
+
+msgid "Bar in use"
+msgstr "Thanh đang dùng"
+
+msgid "Caelestia"
+msgstr "Caelestia"
+
+# TRANSLATORS: %1 = the name of the preset applied last
+msgid "end-4 (from preset %1)"
+msgstr "end-4 (từ preset %1)"
+
+msgid "The preset's end-4 bar is in use"
+msgstr "Đang dùng thanh end-4 của preset"
+
+msgid "The preset sets that bar. These settings are for the Caelestia bar and apply again when it comes back. To change bars, pick another preset in Wallpaper & style."
+msgstr "Preset quyết định thanh đó. Các cài đặt này dành cho thanh Caelestia và sẽ có hiệu lực lại khi thanh này quay lại. Để đổi thanh, hãy chọn preset khác trong Hình nền & phong cách."

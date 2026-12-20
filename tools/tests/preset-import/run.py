@@ -754,7 +754,10 @@ def test_end4pc_clean(mod):
     check(mod.preset_bar(benign) == "end4" and mod.preset_bar(vertical) == "end4" and mod.preset_bar(nobar) == "caelestia"
           and mod.preset_bar(doc) == "caelestia" and mod.preset_bar([]) == "caelestia"
           and mod.preset_bar(evil) == "end4",
-          "--list's bar: what the preset carries once the bar is ported (end4 / caelestia)")
+          "--list's bar: the bar applying the preset gives (end4 / caelestia)")
+    # the tag must agree with the apply: a bar whose only real item is never ported (liveWallpaper) gets Caelestia's
+    live = {"panelFamily": "ii", "bar": {"layouts": {"leftLayout": ["divisor"], "middleLayout": ["liveWallpaper"]}}}
+    check(mod.preset_bar(live) == "caelestia", "--list's bar: only unported items is tagged caelestia, as apply gives")
 
 
 def install_fixture(home, name, doc=None):

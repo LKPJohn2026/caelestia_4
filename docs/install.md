@@ -126,6 +126,38 @@ tools/greetd-setup.sh             # optional, sudo: the login screen (greetd + R
 - **Monitors**: Nexus → Display saves your layout to `~/.config/hypr/monitors.lua`; until then Hyprland uses each
   monitor's preferred mode at scale 1.
 
+## Presets and the bar
+
+A preset (Nexus → Wallpaper & style → Presets, or Ctrl+Super+P for the next one) sets the wallpaper, desktop widgets,
+colours, lock screen wallpaper and avatar. Some presets also bring end-4's bar, and with it, if the preset has them,
+end-4's dock and the dynamic island in the middle of the bar. Each installed preset says which bar it gives:
+**end-4 bar** or **Caelestia bar**.
+
+- **One bar at a time.** While a preset with end-4's bar is applied, that bar (at the top or bottom, or on the left or
+  right edge) replaces the Caelestia bar and its frame. Apply a preset without one, or turn **Use presets** off, and
+  the Caelestia bar comes back. With **A preset per workspace** on, going to a workspace applies its preset, so the
+  bar can change with it. Nexus → Panels → **Bar in use** shows which one is up and from which preset.
+- **Every screen.** End-4's bar shows on every screen the shell is on. **Screens without a bar** (Nexus → Panels →
+  Taskbar) applies only to the Caelestia bar.
+- **The dock** shows only with end-4's bar, and only if the preset turns it on. It never shows beside the Caelestia
+  bar.
+- **The island** shows media, volume, brightness, notifications and timers. It comes only with a horizontal bar that
+  has it. While it is on screen, Caelestia's own on-screen display and notification popups step aside so nothing
+  shows twice.
+- **Super+J** hides and shows whichever bar is up, on the focused screen.
+- **Taskbar settings** (Nexus → Panels → Taskbar) are for the Caelestia bar. The preset owns end-4's bar, so there is
+  no editor for it: apply another preset to change it.
+
+A preset never changes these, whatever it contains: the weather location, the media player the bar follows, anything
+AI, the apps the shell opens (terminal, browser and the like) and Hyprland options (input, autostart). Those stay
+yours. A preset's own list of screens for the bar and its dock's list of apps to ignore are never used, and the bar's
+distro button always shows your system's distro icon, never a preset's icon.
+
+**Dock pins** are kept per preset. Pin or unpin an app on the dock (right-click it) and that preset keeps your pins
+the next time it is applied, instead of its own. From a terminal: `tools/preset-import.py --set-pins NAME APP...`
+sets a preset's pins, and `tools/preset-import.py --reset-pins NAME` goes back to the preset's own pins from its next
+apply.
+
 ## Lock screen and suspend
 
 The lock screen is hyprlock, run by `scripts/caelestia4/hyprlock-guard.sh`, which starts it again if it dies while the
