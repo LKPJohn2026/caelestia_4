@@ -66,7 +66,7 @@ Scope {
             id: barLoader
             required property ShellScreen modelData
             // Not on the lock state (critique E3); hidden per screen by Super+J
-            active: !End4PcState.isBarHidden(barLoader.modelData.name)
+            active: !!barLoader.modelData && !End4PcState.isBarHidden(barLoader.modelData.name)
 
             component: PanelWindow { // Bar window
                 id: barRoot

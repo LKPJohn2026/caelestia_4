@@ -3,6 +3,9 @@
 # Offline, reads the files only (tools/tests/end4pc-load builds them for real in Quickshell). Fails on:
 #   1. a file whose first line is not the port's attribution header:
 #      "// Ported from pctrade/end4-pC fdbcc08 (GPL-3.0-or-later as upstream), <original path>; caelestia4 changes: <...>"
+#      A compiled shader (*.qsb, binary: it cannot carry a comment) is the one exception, and only with its source next
+#      to it (<name>.qsb beside <name>, e.g. areaDownsample.frag.qsb beside areaDownsample.frag): the source carries the
+#      header. The repo commits prebuilt .qsb files (no build step), as modules/caelestia/.../shaders already does
 #   2. a reference to end-4's notification service (Notifications.<member>): services/Notifications.qml makes a second
 #      NotificationServer; the port reads Caelestia's adapters instead. The headers are skipped, since one names the
 #      fork's services/Notifications.qml as its original path
@@ -14,7 +17,8 @@
 #      Config.options.end4pc.bar and .dock, the preset's copy
 #   6. End4PcState.ported not exactly `readonly property bool ported: true` (on since the horizontal bar is ported and
 #      wired in, plan D1; one constant turns the whole feature off again), or End4PcState.dockPorted not exactly
-#      `readonly property bool dockPorted: false` (no dock until PR7 ports it)
+#      `readonly property bool dockPorted: true` gating dockActive (on since the dock is ported, PR7; the same one
+#      constant for the dock alone)
 #   7. a StyledText, Text, StyledToolTip or PopupToolTip whose text is not a plain string literal (or a bare
 #      Translation.tr("...") of one) and that does not set `textFormat: Text.PlainText`. Their default, AutoText,
 #      renders anything that looks like markup, so a window title, a tray tooltip, an SSID or a song title could draw
@@ -30,7 +34,8 @@ ok() { echo "ok: $1"; }
 bad() { echo "FAIL: $1"; fail=1; }
 
 [[ -d $D ]] || { echo "FAIL: $D is missing"; exit 1; }
-mapfile -t files < <(find "$D" -type f | sort)
+mapfile -t files < <(find "$D" -type f ! -name '*.qsb' | sort)
+mapfile -t shaders < <(find "$D" -type f -name '*.qsb' | sort)
 [[ ${#files[@]} -gt 0 ]] || { echo "FAIL: no files under $D"; exit 1; }
 
 # 1. the attribution header on line 1 of every file (QML, JS, anything else that lands here)
@@ -41,6 +46,12 @@ for f in "${files[@]}"; do
 done
 if [[ -z $hits ]]; then ok "every file under modules/end4pc (${#files[@]}) starts with the attribution header"
 else bad "files without the attribution header on line 1:"$'\n'"$hits"; fi
+hits=""
+for f in "${shaders[@]}"; do
+  [[ -f ${f%.qsb} ]] || hits+="  $f"$'\n'
+done
+if [[ -z $hits ]]; then ok "every compiled shader (${#shaders[@]}) has its source, with the header, beside it"
+else bad "compiled shaders without their source beside them (the source carries the header):"$'\n'"$hits"; fi
 
 # body FILE: the file without its first line, numbered as in the file (line 1 is the header, checked above)
 body() { awk 'NR > 1 { print FILENAME ":" NR ": " $0 }' "$1"; }
@@ -79,11 +90,11 @@ if [[ -f $S ]] && [[ $(grep -cE '^[[:space:]]*readonly property bool ported: tru
   [[ $(grep -cE 'property[^:]*[[:space:]]ported[[:space:]]*:' "$S") -eq 1 ]]; then
   ok "End4PcState.ported is the constant true"
 else bad "End4PcState.qml must declare exactly 'readonly property bool ported: true'"; fi
-if [[ -f $S ]] && [[ $(grep -cE '^[[:space:]]*readonly property bool dockPorted: false[[:space:]]*$' "$S") -eq 1 ]] &&
+if [[ -f $S ]] && [[ $(grep -cE '^[[:space:]]*readonly property bool dockPorted: true[[:space:]]*$' "$S") -eq 1 ]] &&
   [[ $(grep -cE 'property[^:]*[[:space:]]dockPorted[[:space:]]*:' "$S") -eq 1 ]] &&
   grep -qE 'readonly property bool dockActive: root\.dockPorted && root\.barActive' "$S"; then
-  ok "End4PcState.dockPorted is the constant false and gates dockActive"
-else bad "End4PcState.qml must declare exactly 'readonly property bool dockPorted: false' and gate dockActive on it"; fi
+  ok "End4PcState.dockPorted is the constant true and gates dockActive"
+else bad "End4PcState.qml must declare exactly 'readonly property bool dockPorted: true' and gate dockActive on it"; fi
 
 # 7. outside text shown as plain text
 ALLOW=()

@@ -20,7 +20,8 @@
    on fixtures/benign (taken whole), fixtures/malicious (paths, shell characters, markup, unknown ids, huge numbers,
    NaN: none of it kept) and fixtures/nobar (Caelestia's bar). Applied for real: the whole tree written every time
    (a preset after another keeps nothing of the first), panelFamily "ii" for a preset with ported ids (the others
-   dropped and said) and no dock said while the dock isn't ported,
+   dropped and said), its dock with it when dock.enable is set (none for a preset that gets Caelestia's bar, and kept
+   pins winning over the preset's own),
    the owner's own bar keys untouched, --disable / --enable / --undo, the dock pins kept per preset (--set-pins,
    --reset-pins; bad pins and stores edited by hand refused), and --list's bar flag. SUPPORTED_ITEMS is pinned equal
    to BarContent.qml's itemFiles map and to End4PcState.supportedItems (plan D4), each id with its own file.
@@ -488,8 +489,9 @@ def test_end4pc_schema(mod):
     check(listed is not None and set(listed) == mod.SEPARATOR_ITEMS == {"divisor"}
           and mod.SEPARATOR_ITEMS <= mod.SUPPORTED_ITEMS and re.search(r"!root\.listHas\(root\.separatorItems, ", state),
           "End4PcState.separatorItems is exactly SEPARATOR_ITEMS (divisor) and hasItems skips them")
-    check(not {"docktoPanel", "dynamicIsland", "liveWallpaper"} & mod.SUPPORTED_ITEMS and not mod.VERTICAL_SUPPORTED
-          and not mod.DOCK_SUPPORTED, "not ported yet: the dock and docktoPanel, the island, liveWallpaper, the vertical bar")
+    check("docktoPanel" in mod.SUPPORTED_ITEMS and mod.DOCK_SUPPORTED, "the dock and docktoPanel are ported")
+    check(not {"dynamicIsland", "liveWallpaper"} & mod.SUPPORTED_ITEMS and not mod.VERTICAL_SUPPORTED,
+          "not ported yet: the island, liveWallpaper, the vertical bar")
     check(mod.REPEATABLE_ITEMS | mod.MIDDLE_ONLY_ITEMS <= mod.BAR_ITEMS, "the layout rules name known ids")
     check(("panelFamily",) in mod.OWN_II and ("end4pc",) in mod.OWN_II and mod.OWN_DEFAULTS["panelFamily"] == "caelestia"
           and mod.OWN_DEFAULTS["end4pc"] == mod.END4PC_DEFAULTS, "presets off owns panelFamily and end4pc")
@@ -628,11 +630,11 @@ def test_end4pc_clean(mod):
     tree, info = mod.clean_end4pc(core)
     check(mod.bar_family({}, core, tree, info["unported"]) == ("ii", "") and not info["unported"] and not info["bad"]
           and tree["bar"]["layouts"] == core["bar"]["layouts"], "only ported ids, real set: end-4's bar, every id kept")
-    later = {"panelFamily": "ii", "bar": {"layouts": {"leftLayout": ["docktoPanel", "liveWallpaper"],
-                                                        "middleLayout": [], "rightLayout": []}}}
+    later = {"panelFamily": "ii", "bar": {"layouts": {"leftLayout": [], "middleLayout": ["dynamicIsland", "liveWallpaper"],
+                                                        "rightLayout": []}}}
     tree, info = mod.clean_end4pc(later)
     check(mod.bar_family({}, later, tree, info["unported"]) == ("caelestia", "its bar items aren't ported yet")
-          and info["unported"] == ["docktoPanel", "liveWallpaper"],
+          and info["unported"] == ["dynamicIsland", "liveWallpaper"],
           "only ids not ported yet, real set: Caelestia's bar, the ids said")
     check(mod.clean_end4pc({"bar": "PWNED", "dock": ["x"]})[1]["bad"] == ["bar", "dock"],
           "a bar or dock that isn't an object said, and the defaults written")
@@ -655,7 +657,7 @@ def test_end4pc_clean(mod):
     check(mod.bar_family({}, dots, tree, info["unported"]) == ("caelestia", "its bar has no items")
           and tree["bar"]["layouts"]["middleLayout"] == ["divisor", "divisor"],
           "a bar of only divisors is no bar (the layouts are kept as they are)")
-    dots["bar"]["layouts"]["rightLayout"] = ["docktoPanel"]
+    dots["bar"]["layouts"]["rightLayout"] = ["liveWallpaper"]
     tree, info = mod.clean_end4pc(dots, supported=mod.SUPPORTED_ITEMS)
     check(mod.bar_family({}, dots, tree, info["unported"]) == ("caelestia", "its bar items aren't ported yet"),
           "divisors beside unported ids only: no bar, because the rest isn't ported yet")
@@ -701,12 +703,13 @@ def test_end4pc_apply(mod):
         check(ii["end4pc"]["bar"]["cornerStyle"] == 1 and ii["end4pc"]["dock"]["position"] == "left"
               and ii["end4pc"]["dock"]["pinnedApps"] == benign["dock"]["pinnedApps"], "benign: its values taken")
         lay = benign["bar"]["layouts"]
-        check(ii["panelFamily"] == "ii"
-              and ii["end4pc"]["bar"]["layouts"] == {k: [i for i in lay[k] if i != "docktoPanel"] for k in lay},
-              "benign: end-4's bar with its ported ids, in its order (docktoPanel not ported yet)")
-        check("+ end-4 bar (13 items)" in r.stdout and "bar items not ported yet: docktoPanel" in r.stdout
-              and "(not a value this shell takes)" not in r.stdout,
-              "benign: the bar said, no dock (not ported yet), docktoPanel said, nothing said to be left out")
+        check(ii["panelFamily"] == "ii" and ii["end4pc"]["bar"]["layouts"] == lay,
+              "benign: end-4's bar with every id (docktoPanel too), in its order")
+        check(ii["end4pc"]["dock"]["enable"] is True and ii["end4pc"]["dock"]["showPreviews"] is True,
+              "benign: dock.enable with an end-4 bar gives a dock (with the previews it asks for)")
+        check("+ end-4 bar (14 items), dock" in r.stdout and "(your pins)" not in r.stdout
+              and "not ported yet" not in r.stdout and "(not a value this shell takes)" not in r.stdout,
+              "benign: the bar and its dock said, nothing said to be left out or not ported")
         check("bar layout" not in r.stdout and "the dock's ignore list" in r.stdout,
               "the not-taken line names what of the bar stays the owner's")
 
@@ -732,8 +735,10 @@ def test_end4pc_apply(mod):
               "malicious: nothing of its bar or dock reaches the config")
         check(ii["panelFamily"] == "ii" and ii["end4pc"]["bar"]["layouts"]
               == {"leftLayout": ["media"], "middleLayout": ["clockWidget"], "rightLayout": []}
-              and "dock" not in re.sub(r"bar items not ported.*", "", r.stdout.split("+ end-4 bar")[1].splitlines()[0]),
-              "malicious: end-4's bar from only its two known ids, no dock said")
+              and ii["end4pc"]["dock"]["enable"] is True and ii["end4pc"]["dock"]["position"] == "bottom"
+              and ii["end4pc"]["dock"]["pinnedApps"] == ["kitty"]
+              and "+ end-4 bar (2 items), dock" in r.stdout,
+              "malicious: end-4's bar from only its two known ids, and a dock at the bottom with only the app-id pin")
         bar_lines = [ln for ln in r.stdout.splitlines() if re.match(r"  [-+] (bar|dock|Caelestia bar|end-4 bar)", ln)]
         check(bar_lines and not any("PWNED" in ln or "tracker.invalid" in ln for ln in bar_lines),
               "malicious: none of its text in what's said of the bar and dock")
@@ -741,8 +746,10 @@ def test_end4pc_apply(mod):
         install_fixture(home, "nobar")
         r = run(env, "nobar")
         ii = json.loads(config.read_text())
+        bar_line = next((ln for ln in r.stdout.splitlines() if "Caelestia bar" in ln), "")
         check(ii["panelFamily"] == "caelestia" and ii["end4pc"]["dock"]["enable"] is False
-              and "+ Caelestia bar (the preset has no end-4 bar)" in r.stdout, "nobar: Caelestia's bar and no dock")
+              and "+ Caelestia bar (the preset has no end-4 bar)" in r.stdout and "dock" not in bar_line,
+              "nobar: Caelestia's bar and no dock, though it sets dock.enable (never a dock beside Caelestia's bar)")
 
         # presets off: Caelestia's bar and the defaults, even with a preset's values in the file
         ii["panelFamily"] = "ii"
@@ -783,9 +790,8 @@ def test_end4pc_apply(mod):
         r = run(env, "benign")
         ii = json.loads(config.read_text())
         check(ii["end4pc"]["dock"]["pinnedApps"] == ["kitty", "org.gnome.Nautilus"], "apply: the kept pins over its own")
-        # benign gets end-4's bar; the dock isn't ported yet, so its kept pins wait in the tree and nothing says a dock
-        check(ii["panelFamily"] == "ii" and "dock (your pins)" not in r.stdout,
-              "apply with kept pins: end-4's bar, no dock said while the dock isn't ported")
+        check(ii["panelFamily"] == "ii" and ii["end4pc"]["dock"]["enable"] is True and "dock (your pins)" in r.stdout,
+              "apply with kept pins: end-4's bar and its dock, said to use your pins")
         run(env, "lean")
         ii = json.loads(config.read_text())
         check(ii["end4pc"]["dock"]["pinnedApps"] == defaults["dock"]["pinnedApps"], "another preset: not those pins")
@@ -809,6 +815,14 @@ def test_end4pc_apply(mod):
         run(env, "benign")
         check(r.returncode == 0 and json.loads(config.read_text())["end4pc"]["dock"]["pinnedApps"]
               == benign["dock"]["pinnedApps"], "--reset-pins: its own pins again")
+        # kept pins never bring a dock beside Caelestia's bar: nobar keeps them, but still gets no dock
+        run(env, "--set-pins", "nobar", "firefox")
+        r = run(env, "nobar")
+        ii = json.loads(config.read_text())
+        check(ii["panelFamily"] == "caelestia" and ii["end4pc"]["dock"]["enable"] is False
+              and ii["end4pc"]["dock"]["pinnedApps"] == ["firefox"] and "dock" not in r.stdout.split("Caelestia bar")[1].splitlines()[0],
+              "kept pins on a preset without an end-4 bar: written, but no dock")
+        run(env, "--reset-pins", "nobar")
 
         # a store edited by hand: bad entries left out whole, the good ones kept
         pins_file.write_text(json.dumps({"version": 1, "presets": {
@@ -886,6 +900,37 @@ def test_end4pc_apply(mod):
         r = run(env, "--set-pins", "linked", "foot")
         check(r.returncode != 0 and not pins_file.exists(), "--set-pins refuses a preset folder that links elsewhere")
         (home / ".local/share/caelestia4/presets/linked").unlink()
+
+        # which source the preset in use came from (preset-current-library): the dock keeps pins changed by hand only
+        # for a library preset, never for a folder given by path that shares an installed preset's name
+        state = home / ".local/state/caelestia4"
+        current, from_lib = state / "preset-current", state / "preset-current-library"
+        r = run(env, "benign")
+        check(r.returncode == 0 and current.read_text() == "benign\n" and from_lib.read_text() == "benign\n",
+              "a library preset applied: preset-current-library names it too")
+        same_name = root / "elsewhere" / "benign"
+        shutil.copytree(home / ".local/share/caelestia4/presets/benign", same_name)
+        r = run(env, str(same_name))
+        check(r.returncode == 0 and current.read_text() == "benign\n" and not from_lib.exists(),
+              "a folder named like an installed preset, applied by path: no preset-current-library")
+        r = run(env, "--undo")
+        check(r.returncode == 0 and from_lib.read_text() == "benign\n",
+              "--undo: preset-current-library back with the preset from the library")
+        run(env, str(same_name))
+        run(env, "benign")
+        r = run(env, "--undo")
+        check(r.returncode == 0 and current.read_text() == "benign\n" and not from_lib.exists(),
+              "--undo to the folder preset: no preset-current-library (its pins are not the library preset's)")
+        r = run(env, "--disable")
+        check(r.returncode == 0 and not current.exists() and not from_lib.exists(),
+              "--disable: neither preset-current nor preset-current-library left")
+        run(env, "--enable")
+        empty_xdg = dict(env, XDG_STATE_HOME="")
+        r = run(empty_xdg, "--set-pins", "benign", "foot")
+        check(r.returncode == 0 and json.loads((home / ".local/state/caelestia4/dock-pins.json").read_text())
+              ["presets"]["benign"] == ["foot"] and not (Path.cwd() / "caelestia4").exists(),
+              "XDG_STATE_HOME set but empty: the state under ~/.local/state, as the shell reads it")
+        run(env, "--reset-pins", "benign")
 
         # --list's bar flag
         r = run(env, "--list", "--json")

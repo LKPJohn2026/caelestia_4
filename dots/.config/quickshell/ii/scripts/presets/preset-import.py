@@ -111,14 +111,19 @@ import urllib.request
 from pathlib import Path
 
 HOME = Path.home()
-CONFIG = Path(os.environ.get("XDG_CONFIG_HOME", HOME / ".config"))  # where the shell reads and writes its config
+CONFIG = Path(os.environ.get("XDG_CONFIG_HOME") or HOME / ".config")  # where the shell reads and writes its config
 II_CONFIG = CONFIG / "illogical-impulse/config.json"
 SHELL_CONFIG = CONFIG / "caelestia/shell.json"
 LOCKWALL = CONFIG / "hypr/hyprlock/lockwall.conf"
 FACE = Path(os.environ.get("PRESET_IMPORT_FACE") or HOME / ".face")  # PRESET_IMPORT_FACE: tests only
-STATE_HOME = Path(os.environ.get("XDG_STATE_HOME", HOME / ".local/state"))
+# XDG_*_HOME set but empty counts as unset (the XDG spec; the shell's DockPins reads the same files that way), not
+# as a path relative to wherever this runs
+STATE_HOME = Path(os.environ.get("XDG_STATE_HOME") or HOME / ".local/state")
 STATE = STATE_HOME / "caelestia4/preset-backups"
 CURRENT = STATE.parent / "preset-current"  # the name of the preset applied last (kept in each backup, for --undo)
+# the same name again when that preset came from the library, missing when it came from a folder given by path (whose
+# name can be an installed preset's too): the dock keeps pins changed by hand only for a library preset (DockPins.qml)
+CURRENT_LIBRARY = STATE.parent / "preset-current-library"
 WORKSPACES = STATE.parent / "preset-workspaces.json"  # {workspace name: preset}, with background.workspacePresets on
 LAST = STATE.parent / "preset-last"  # the preset that was on when presets were turned off (--enable applies it again)
 OWN = STATE.parent / "preset-own.json"  # your own desktop, for presets off: only what presets change
@@ -139,8 +144,8 @@ def _xdg_pictures() -> str:
 PICTURES = Path(os.environ.get("PRESET_IMPORT_PICTURES")  # PRESET_IMPORT_PICTURES: tests only
                 or _xdg_pictures()
                 or HOME / "Pictures")
-LIBRARY = Path(os.environ.get("XDG_DATA_HOME", HOME / ".local/share")) / "caelestia4/presets"
-CACHE = Path(os.environ.get("XDG_CACHE_HOME", HOME / ".cache")) / "caelestia4"
+LIBRARY = Path(os.environ.get("XDG_DATA_HOME") or HOME / ".local/share") / "caelestia4/presets"
+CACHE = Path(os.environ.get("XDG_CACHE_HOME") or HOME / ".cache") / "caelestia4"
 CATALOG = CACHE / "preset-catalog.json"  # both sources' presets, as GitHub listed them last
 CATALOG_AGE = 6 * 3600  # listed again after this (or with --refresh)
 CATALOG_RETRY = 600  # a source that couldn't be listed isn't asked again before this (unless --refresh)
@@ -305,20 +310,21 @@ BAR_ITEMS = frozenset({
     "networkSpeed", "powerButton", "resources", "sysTray", "systemIcons", "updatesCount", "utilButtons", "visualizer",
     "weatherBar", "workspaces"})
 # the ids the ported bar can draw: BarContent.qml's itemFiles map in modules/end4pc/bar and End4PcState.supportedItems
-# must stay equal to this (tools/tests/preset-import pins the three). Each later port adds its ids here (docktoPanel
-# with the dock, dynamicIsland with the island); liveWallpaper is not ported
+# must stay equal to this (tools/tests/preset-import pins the three). Each later port adds its ids here (dynamicIsland
+# with the island); liveWallpaper is not ported
 SUPPORTED_ITEMS = frozenset({
-    "activeWindow", "avatar", "batteryIndicator", "bluetooth", "clockWidget", "divisor", "hyprlandXkbIndicator",
-    "launcherButton", "leftSidebarButton", "media", "networkSpeed", "powerButton", "resources", "sysTray",
-    "systemIcons", "updatesCount", "utilButtons", "visualizer", "weatherBar", "workspaces"})
+    "activeWindow", "avatar", "batteryIndicator", "bluetooth", "clockWidget", "divisor", "docktoPanel",
+    "hyprlandXkbIndicator", "launcherButton", "leftSidebarButton", "media", "networkSpeed", "powerButton", "resources",
+    "sysTray", "systemIcons", "updatesCount", "utilButtons", "visualizer", "weatherBar", "workspaces"})
 # known ids never taken from a preset (dropped without a word, as the keys Config.qml leaves out): aiUsage shows the
 # usage of outside AI services
 NEVER_ITEMS = frozenset({"aiUsage"})
 # a vertical preset gets the Caelestia bar until end-4's vertical bar is ported (then: True)
 VERTICAL_SUPPORTED = False
-# the dock isn't ported yet (then: True). Its settings are still written whole, so they take effect once it is; until
-# then the shell shows no dock (End4PcState.dockPorted) and apply doesn't say there is one
-DOCK_SUPPORTED = False
+# the dock is ported (End4PcState.dockPorted in the shell): a preset with end-4's bar and dock.enable gets its dock, and
+# apply says so. False again would keep writing the dock's settings whole but never say a dock (the shell's constant
+# is what really turns it off)
+DOCK_SUPPORTED = True
 REPEATABLE_ITEMS = frozenset({"visualizer", "divisor"})  # the only ids end4-pC lets the layouts hold more than once
 # Ids that draw nothing of their own: a layout of only these is an empty bar, so it does not get end-4's bar
 # (bar_family(); End4PcState.hasItems in the shell skips the same ids). The tray stays an item although it can be empty:
@@ -1658,7 +1664,7 @@ def uninstall(name):
     mapping = workspaces()
     if any(v == name for v in mapping.values()):
         save(WORKSPACES, {k: v for k, v in mapping.items() if v != name})
-    for f in (CURRENT, LAST):
+    for f in (CURRENT, CURRENT_LIBRARY, LAST):
         if f.is_file() and f.read_text().strip() == name:
             f.unlink()
     print(f"{name}: uninstalled (its pictures are still in {PICTURES / 'Wallpapers'})")
@@ -1813,7 +1819,7 @@ def backup():
     # to the microsecond: two presets in a second (Ctrl+Super+P) each keep theirs; still in order by name
     dest = STATE / datetime.datetime.now().strftime("%Y%m%d-%H%M%S-%f")
     dest.mkdir(parents=True)
-    for src in (II_CONFIG, SHELL_CONFIG, LOCKWALL, FACE, CURRENT):
+    for src in (II_CONFIG, SHELL_CONFIG, LOCKWALL, FACE, CURRENT, CURRENT_LIBRARY):
         if src.is_file():
             shutil.copy2(src, dest / src.name)
     # always, empty or not: the workspaces' presets before this one is given to one (an undo takes that back too)
@@ -1829,7 +1835,7 @@ def undo():
     # a setting changed since isn't taken back with the preset: the switches below the Undo button stay as they are
     bg = load(II_CONFIG).get("background", {})
     kept = {k: bg[k] for k in ("workspacePresets", "presetsEnabled") if k in bg}
-    for dst in (II_CONFIG, SHELL_CONFIG, LOCKWALL, FACE, CURRENT):
+    for dst in (II_CONFIG, SHELL_CONFIG, LOCKWALL, FACE, CURRENT, CURRENT_LIBRARY):
         src = last / dst.name
         if dst == FACE and src.is_file():
             put_face(src)
@@ -1839,7 +1845,7 @@ def undo():
             dst.unlink(missing_ok=True)  # there was none: not the preset's left on
         elif dst == LOCKWALL:
             dst.write_text(LOCKWALL_DEFAULT)
-        elif dst == CURRENT:
+        elif dst in (CURRENT, CURRENT_LIBRARY):  # (a backup from before CURRENT_LIBRARY: pins stay in memory only)
             dst.unlink(missing_ok=True)
     ii = load(II_CONFIG)
     bg = ii.setdefault("background", {})
@@ -1997,6 +2003,7 @@ def disable():
     else:
         FACE.unlink(missing_ok=True)  # there was none: not the preset's left on
     CURRENT.unlink(missing_ok=True)
+    CURRENT_LIBRARY.unlink(missing_ok=True)
     print(f"presets off: your own desktop back (from {own.get('origin', 'preset-own.json')})"
           + (f"; {current} goes back on with --enable" if current else ""))
     palette = ii.get("appearance", {}).get("palette", {})
@@ -2176,7 +2183,8 @@ def apply(preset_arg, args):
     end4pc, info = clean_end4pc(preset)
     skipped += [f"{b} (not a value this shell takes)" for b in info["bad"]] + info["moved"]
     # pins changed by hand on the dock for this installed preset win over its own (a preset run from a folder has none)
-    pins = stored_pins(name) if pdir.parent == LIBRARY.resolve() else None
+    from_library = pdir.parent == LIBRARY.resolve()
+    pins = stored_pins(name) if from_library else None
     if pins is not None:
         end4pc["dock"]["pinnedApps"] = pins
     family, why = bar_family(ii, preset, end4pc, info["unported"])
@@ -2233,6 +2241,10 @@ def apply(preset_arg, args):
     if avatar:
         put_face(avatar)
     CURRENT.write_text(name + "\n")
+    if from_library:
+        CURRENT_LIBRARY.write_text(name + "\n")
+    else:
+        CURRENT_LIBRARY.unlink(missing_ok=True)
     give_workspace(name, picked_on)
     set_wallpaper(wallpaper, mode, None if scheme == "auto" else scheme, accent)
 

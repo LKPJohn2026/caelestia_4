@@ -1,11 +1,15 @@
-// caelestia4: every file under modules/end4pc (the end-4-pC bar foundations and the horizontal bar with its frame)
+// caelestia4: every file under modules/end4pc (the end-4-pC bar foundations, the horizontal bar with its frame, and the
+// dock with its widgets and the bar's docktoPanel)
 // built for real offscreen: each singleton is created and read, a WorkspaceModel is made for the first screen (or
 // none), each widget and each bar item is created in a window and laid out for a few frames, BarContent loads every
 // layout id through its id map (and skips an unknown one), and the switch is driven: a preset's bar turns
 // End4PcState.barActive on after the gap, a vertical one does not, and presets off turns it off again. Bar.qml and
 // ScreenFrame.qml are built as scopes; their windows need layer-shell, which offscreen lacks (run.sh points them at a
-// stand-in), so whether a window is made depends on the screens offscreen reports. Nothing here dispatches to a
-// compositor or launches an app (the weather service is a stub: no request).
+// stand-in), so whether a window is made depends on the screens offscreen reports; Dock.qml the same. The dock's pin
+// writes are checked too: pins without a desktop entry are hidden and refused, the argument list for preset-import
+// --set-pins is built only from a safe preset name and app ids, and one real write goes through to the made-up HOME's
+// pin store (run.sh reads it after the run). Nothing here dispatches to a compositor or launches an app (the weather
+// service is a stub: no request).
 // Prints PASS/FAIL lines and "LOAD DONE fails=N"; run.sh also fails on any warning from an end4pc file. Run by run.sh
 pragma ComponentBehavior: Bound
 
@@ -18,6 +22,7 @@ import qs.modules.end4pc.models as M
 import qs.modules.end4pc.widgets as W
 import qs.modules.end4pc.bar as B
 import qs.modules.end4pc.frame as F
+import qs.modules.end4pc.dock as D
 import qs.modules.caelestia.adapters as CA
 
 ShellRoot {
@@ -34,14 +39,14 @@ ShellRoot {
 
     // Reading a member creates the singleton and evaluates all its bindings; the values are only sanity-checked
     function singletons(): void {
-        check(E.End4PcState.ported === true && E.End4PcState.dockPorted === false, "End4PcState.ported, not dockPorted");
+        check(E.End4PcState.ported === true && E.End4PcState.dockPorted === true, "End4PcState.ported and dockPorted");
         check(E.End4PcState.barActive === false, "End4PcState.barActive is false with no preset bar (the defaults)");
         check(E.End4PcState.caelestiaHidden === false && E.End4PcState.wanted === false,
             "End4PcState.caelestiaHidden and wanted are false with no preset bar");
-        check(E.End4PcState.dockActive === false, "End4PcState.dockActive is false");
+        check(E.End4PcState.dockActive === false, "End4PcState.dockActive is false with no preset bar");
         check(E.End4PcState.visualizerWanted === false, "End4PcState.visualizerWanted is false while the bar is off");
         check(E.End4PcState.visualizerPoints.length === 0, "End4PcState.visualizerPoints is empty while not wanted");
-        check(E.End4PcState.supportedItems.length === 20, "End4PcState.supportedItems: the 20 ported ids");
+        check(E.End4PcState.supportedItems.length === 21, "End4PcState.supportedItems: the 21 ported ids");
         check(E.End4PcState.dynamicIslandEnabled === false, "End4PcState.dynamicIslandEnabled is false (not ported)");
         check(E.End4PcState.resampled([0, 1], 3, 1000).join(",") === "0,500,1000", "End4PcState.resampled");
         check(E.End4PcState.listHas(["a", "b"], "b") && !E.End4PcState.layoutsHave("noSuchItem"),
@@ -90,6 +95,53 @@ ShellRoot {
             "End4PcBluetooth.primaryConnectedDevice is the first connected device in BlueZ order");
         check(S.End4PcNotifications.unread >= 0 && S.End4PcNotifications.popupList !== undefined,
             "End4PcNotifications");
+        check(S.TaskbarApps.togglePin === undefined, "TaskbarApps has no pin writer of its own (DockPins is the one)");
+
+        check(D.DockStyle.edgeOf("top") === "bottom" && D.DockStyle.edgeOf("left") === "left"
+            && D.DockStyle.edgeOf("$(id)") === "bottom", "DockStyle.edgeOf: bottom, left or right only");
+        check(D.DockStyle.zone > 0 && D.DockStyle.thickness > 0, "DockStyle sizes (zone " + D.DockStyle.zone + ")");
+        const oneWindow = { toplevels: [{}] };
+        Config.options.end4pc.dock.showPreviews = false;
+        check(!D.DockStyle.previewsFor(oneWindow), "DockStyle.previewsFor: no previews unless the preset asks");
+        Config.options.end4pc.dock.showPreviews = true;
+        check(D.DockStyle.previewsFor(oneWindow) && !D.DockStyle.previewsFor({ toplevels: [] }),
+            "DockStyle.previewsFor: with showPreviews, only for an app with a window");
+        Config.options.end4pc.dock.showPreviews = false;
+        check(D.DockMagnify.values !== undefined, "DockMagnify");
+    }
+
+    // The pin path (owner's rule: pins kept per preset through preset-import --set-pins, argv only; critique D1: a pin
+    // is an app id with an installed desktop entry, never a command)
+    function pins(): void {
+        const P = W.DockPins;
+        check(P.currentPreset === "e4pc-testpreset", "DockPins reads preset-current (" + P.currentPreset + ")");
+        check(P.currentLibraryPreset === "e4pc-testpreset",
+            "DockPins reads preset-current-library (the preset came from the library: " + P.currentLibraryPreset + ")");
+        check(P.fromLibrary("a", "a") && !P.fromLibrary("a", "") && !P.fromLibrary("a", "b") && !P.fromLibrary("", ""),
+            "DockPins.fromLibrary: pins kept only when preset-current-library names the preset in use");
+        for (const bad of ["", "-rf", "--disable", "../benign", "a/b", ".hidden", "a\\b", "x\ny"])
+            check(!P.pinnablePreset(bad) && P.saveCommand(bad, ["kitty"]).length === 0,
+                "DockPins: preset name " + JSON.stringify(bad) + " is refused and never reaches the argument list");
+        for (const bad of ["../../bin/sh", "poweroff;rm", "$(id)", "/usr/bin/kitty", "-x", "a..b", ""])
+            check(!P.validAppId(bad) && P.saveCommand("good", ["kitty", bad]).length === 0,
+                "DockPins: pin " + JSON.stringify(bad) + " is refused and the whole list never runs");
+        const argv = P.saveCommand("good", ["kitty", "org.kde.dolphin"]);
+        check(argv.length === 5 && argv[0] === P.script && argv[1] === "--set-pins" && argv[2] === "good"
+            && argv[3] === "kitty" && argv[4] === "org.kde.dolphin" && P.script.endsWith("/scripts/presets/preset-import.py"),
+            "DockPins.saveCommand: the script, --set-pins, the name and each pin as its own argument");
+        check(P.saveCommand("good", []).length === 3, "DockPins.saveCommand: no pins is an empty dock");
+        check(!P.canPin("no-such-app-e4pc"), "DockPins.canPin: no desktop entry, no pin");
+        const before = P.current().length;
+        P.togglePin("no-such-app-e4pc");
+        check(P.current().length === before && !P.isPinned("no-such-app-e4pc"),
+            "DockPins.togglePin refuses an app without a desktop entry");
+        // One real write: shown at once (cleaned), kept for the preset in use once it settles (run.sh reads the store)
+        P.setPins(["kitty", "org.kde.dolphin", "../../bin/sh", "kitty", "$(id)"]);
+        const now = Config.options.end4pc.dock.pinnedApps;
+        check(now.length === 2 && now[0] === "kitty" && now[1] === "org.kde.dolphin",
+            "DockPins.setPins: the cleaned list shows at once in end4pc.dock.pinnedApps");
+        P.togglePin("kitty");
+        check(!P.isPinned("kitty") && P.isPinned("org.kde.dolphin"), "DockPins.togglePin unpins");
     }
 
     function make(comp, name, props): void {
@@ -129,6 +181,28 @@ ShellRoot {
         make(wave, "WaveVisualizer");
         make(windowGlass, "WindowGlass");
         make(workspaceModel, "WorkspaceModel", { screen: Quickshell.screens.length > 0 ? Quickshell.screens[0] : null });
+
+        // the dock's widgets
+        make(wDockSep, "DockSeparator");
+        make(wBlur, "StyledBlurEffect");
+        make(wVGroup, "VerticalButtonGroup");
+        make(wGroupButton, "GroupButton");
+        make(wPreviewClose, "DockPreviewCloseButton");
+        make(wDockButton, "DockButton");
+        make(wDockIcon, "DockAppIcon");
+        make(wTooltip, "DockTooltip");
+        make(wAppButton, "DockAppButton");
+        make(wAppButtonSep, "DockAppButton (separator)");
+        make(wContextMenu, "DockContextMenu");
+        make(wDragApps, "DragApps");
+        make(wScreencopy, "SmoothScreencopyView");
+        // the dock itself
+        check(dockComp.status === Component.Ready, "Dock.qml compiles" + (dockComp.status === Component.Error ? ": " + dockComp.errorString() : ""));
+        make(dockComp, "Dock (scope)");
+        make(dActiveApps, "DockActiveApps");
+        make(dAppsButton, "DockAppsButton");
+        make(dMedia, "DockMedia");
+        make(dPinButton, "DockPinButton");
     }
 
     // The helper singleton the bar, its items and its frame share
@@ -169,6 +243,7 @@ ShellRoot {
         make(bClock, "ClockWidget");
         make(bClockPopup, "ClockWidgetPopup");
         make(bDivisor, "Divisor");
+        make(bDocktoPanel, "DocktoPanel");
         make(bXkb, "HyprlandXkbIndicator");
         make(bLauncher, "LauncherButton");
         make(bLeftSidebar, "LeftSidebarButton");
@@ -210,16 +285,29 @@ ShellRoot {
         bar.layouts.middleLayout = ["clockWidget", "weatherBar", "visualizer", "avatar"];
         bar.layouts.rightLayout = ["resources", "networkSpeed", "sysTray", "bluetooth", "batteryIndicator", "updatesCount",
             "utilButtons", "hyprlandXkbIndicator", "systemIcons", "launcherButton", "powerButton", "divisor"];
+        Config.options.end4pc.dock.enable = true;
+        Config.options.end4pc.dock.pinnedOnStartup = true;
+        Config.options.end4pc.dock.pinnedApps = ["no-such-app-e4pc", "also-missing-e4pc"];
         Config.options.panelFamily = "ii";
         Config.options.background.presetsEnabled = true;
-        check(E.End4PcState.wanted && E.End4PcState.caelestiaHidden && !E.End4PcState.barActive,
-            "switch on: the Caelestia side goes at once, the end-4 side waits for the gap");
+        check(E.End4PcState.wanted && E.End4PcState.caelestiaHidden && !E.End4PcState.barActive
+            && !E.End4PcState.dockActive, "switch on: the Caelestia side goes at once, the end-4 side (and dock) waits for the gap");
         check(E.End4PcState.dynamicIslandEnabled === false, "a layout naming the island does not turn it on (not ported)");
         make(bContentWide, "BarContent with every ported id");
     }
     function presetOnLater(): void {
-        check(E.End4PcState.barActive && E.End4PcState.caelestiaHidden && !E.End4PcState.dockActive,
-            "switch on: after the gap the end-4 bar is up (no dock: not ported)");
+        check(E.End4PcState.barActive && E.End4PcState.caelestiaHidden && E.End4PcState.dockActive,
+            "switch on: after the gap the end-4 bar is up, and the preset's dock with it");
+        // the pinned dock takes its edge (after the bar has settled), and the drawers read it through reservedBottom
+        check(E.End4PcState.dockReservedBottom === Math.round(D.DockStyle.zone) && E.End4PcState.dockReservedLeft === 0
+            && E.End4PcState.reservedBottom === E.End4PcState.barReservedBottom + E.End4PcState.dockReservedBottom,
+            "the pinned bottom dock reserves its zone (" + E.End4PcState.dockReservedBottom + " px)");
+        // pins without a desktop entry (and no window) are not drawn, in the dock nor in docktoPanel
+        const dragApps = root.made.find(o => o.objectName === "e4pcDragApps");
+        const panel = root.made.find(o => o.objectName === "e4pcDocktoPanel");
+        check(dragApps && dragApps.shownPins.length === 0 && panel && panel.shownPins.length === 0,
+            "pins without a desktop entry are hidden (dock " + dragApps?.shownPins.length + ", docktoPanel "
+            + panel?.shownPins.length + ")");
         check(E.End4PcState.reservedTop === E.End4PcState.barReservedTop && E.End4PcState.reservedTop > 0,
             "the reserved top edge is the bar's (" + E.End4PcState.reservedTop + " px; bar windows made: " + B.BarControl.windows.length + ")");
         // ScreenFrame (made in barItems) has told the bar's loader its strips are there (they map before the bar)
@@ -257,8 +345,8 @@ ShellRoot {
         Config.options.end4pc.bar.cornerStyle = 0;
         Config.options.end4pc.bar.showFrame = false;
         Config.options.background.presetsEnabled = false;
-        check(!E.End4PcState.wanted && !E.End4PcState.barActive && E.End4PcState.caelestiaHidden,
-            "presets off: the end-4 side goes at once, the Caelestia side waits for the gap");
+        check(!E.End4PcState.wanted && !E.End4PcState.barActive && E.End4PcState.caelestiaHidden
+            && !E.End4PcState.dockActive, "presets off: the end-4 side (and dock) goes at once, the Caelestia side waits for the gap");
         check(E.End4PcState.reservedTop === 0, "presets off: the reserved edges are 0 at once");
         check(Object.keys(E.End4PcState.barHiddenScreens).length === 0, "presets off: no screen stays hidden by Super+J");
     }
@@ -324,6 +412,29 @@ ShellRoot {
     Component { id: windowGlass; W.WindowGlass {} }
     Component { id: workspaceModel; M.WorkspaceModel {} }
 
+    QtObject { id: fakeApp; property string appId: "no-such-app-e4pc"; property var toplevels: [] }
+    QtObject { id: fakeSeparator; property string appId: "SEPARATOR"; property var toplevels: [] }
+    Item { id: hoverOwner; property Item lastHoveredButton: null; property bool buttonHovered: false }
+    Component { id: wDockSep; W.DockSeparator {} }
+    Component { id: wBlur; Item { width: 20; height: 20; layer.enabled: true; layer.effect: W.StyledBlurEffect {} } }
+    Component { id: wVGroup; W.VerticalButtonGroup { W.GroupButton { buttonText: "a" } W.GroupButton { buttonText: "b" } } }
+    Component { id: wGroupButton; W.GroupButton { buttonText: "x" } }
+    Component { id: wPreviewClose; W.DockPreviewCloseButton {} }
+    Component { id: wDockButton; W.DockButton { magnifiable: true; width: 50; height: 50 } }
+    Component { id: wDockIcon; W.DockAppIcon { windowCount: 2; width: 40; height: 40 } }
+    // markup in the text: shown as plain text (end4pc-static check 7); never shown here (no window offscreen)
+    Component { id: wTooltip; Item { W.DockTooltip { text: "<b>x</b>"; show: true } } }
+    Component { id: wAppButton; W.DockAppButton { appToplevel: fakeApp; appListRoot: hoverOwner; width: 50; height: 50 } }
+    Component { id: wAppButtonSep; W.DockAppButton { appToplevel: fakeSeparator; appListRoot: hoverOwner; width: 50; height: 50 } }
+    Component { id: wContextMenu; W.DockContextMenu {} }
+    Component { id: wDragApps; W.DragApps { objectName: "e4pcDragApps"; width: 400; height: 60 } }
+    Component { id: wScreencopy; W.SmoothScreencopyView { width: 100; height: 60 } }
+    Component { id: dockComp; D.Dock {} }
+    Component { id: dActiveApps; D.DockActiveApps { appListRoot: hoverOwner } }
+    Component { id: dAppsButton; D.DockAppsButton {} }
+    Component { id: dMedia; D.DockMedia {} }
+    Component { id: dPinButton; D.DockPinButton {} }
+
     Component { id: barComp; B.Bar {} }
     Component { id: frameComp; F.ScreenFrame {} }
     Component { id: bContent; Item { width: 800; height: 50; B.BarContent {} } }
@@ -340,6 +451,7 @@ ShellRoot {
     Component { id: bClock; B.ClockWidget {} }
     Component { id: bClockPopup; B.ClockWidgetPopup {} }
     Component { id: bDivisor; B.Divisor {} }
+    Component { id: bDocktoPanel; B.DocktoPanel { objectName: "e4pcDocktoPanel" } }
     Component { id: bXkb; B.HyprlandXkbIndicator {} }
     Component { id: bLauncher; B.LauncherButton {} }
     Component { id: bLeftSidebar; B.LeftSidebarButton {} }
@@ -386,8 +498,13 @@ ShellRoot {
     property Component cTrayEntry: Component { B.SysTrayMenuEntry {} }
     property Component cTrayMenu: Component { B.SysTrayMenu {} }
 
+    function dockSettled(): bool {
+        return E.End4PcState.barActive && E.End4PcState.dockActive && E.End4PcState.dockReservedBottom > 0;
+    }
+
     Timer {
         property int step: 0
+        property int waited: 0
         interval: 300
         running: true
         repeat: true
@@ -395,12 +512,19 @@ ShellRoot {
             if (step === 0) {
                 root.singletons();
                 root.barControl();
+                root.pins();
             } else if (step === 1) {
                 root.widgets();
                 root.barItems();
             } else if (step === 3) {
                 root.presetOn();
             } else if (step === 5) {
+                // The end-4 side needs the switch gap and the dock its own settle time after that (~500 ms in all):
+                // wait for them, up to ~4.5 s, instead of trusting one tick (a slow CI runner missed it)
+                if (!root.dockSettled() && waited < 15) {
+                    waited += 1;
+                    return;
+                }
                 root.presetOnLater();
             } else if (step === 7) {
                 for (const obj of root.made)

@@ -23,16 +23,17 @@ Singleton {
     // whole feature off again is this one constant: false brings back the Caelestia bar whatever the preset says.
     readonly property bool ported: true
 
-    // The dock (PR7) is not ported yet: until it is, no dock is ever counted as up, whatever end4pc.dock.enable says
-    // (the frame's hover reveal and the reserved bottom/side edges read dockActive).
-    readonly property bool dockPorted: false
+    // On since the dock is ported and wired in (modules/end4pc/dock, loaded by CaelestiaFamily on dockActive). Like
+    // `ported`, one constant turns the dock alone off again: false and no dock is ever up, whatever end4pc.dock.enable
+    // says (the frame's hover reveal and the reserved bottom/side edges read dockActive too).
+    readonly property bool dockPorted: true
 
     // The bar ids this shell can draw. Must stay equal to preset-import's SUPPORTED_ITEMS and to BarContent's itemFiles
     // map (tools/tests/preset-import pins the three together).
     readonly property list<string> supportedItems: ["activeWindow", "avatar", "batteryIndicator", "bluetooth",
-        "clockWidget", "divisor", "hyprlandXkbIndicator", "launcherButton", "leftSidebarButton", "media", "networkSpeed",
-        "powerButton", "resources", "sysTray", "systemIcons", "updatesCount", "utilButtons", "visualizer", "weatherBar",
-        "workspaces"]
+        "clockWidget", "divisor", "docktoPanel", "hyprlandXkbIndicator", "launcherButton", "leftSidebarButton", "media",
+        "networkSpeed", "powerButton", "resources", "sysTray", "systemIcons", "updatesCount", "utilButtons", "visualizer",
+        "weatherBar", "workspaces"]
 
     readonly property var layouts: Config.options.end4pc.bar.layouts
 

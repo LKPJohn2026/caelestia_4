@@ -28,6 +28,7 @@ import qs.modules.caelestia.wallpaperSelector as CWallpaper
 import qs.modules.end4pc as E4PC
 import qs.modules.end4pc.bar as E4PCBar
 import qs.modules.end4pc.frame as E4PCFrame
+import qs.modules.end4pc.dock as E4PCDock
 
 Scope {
     // Caelestia core
@@ -69,5 +70,12 @@ Scope {
         extraCondition: E4PC.End4PcState.barActive && !Config.options.end4pc.bar.vertical
             && (!Config.options.end4pc.bar.showFrame || E4PC.End4PcState.frameReady)
         component: E4PCBar.Bar {}
+    }
+    // The preset's dock: only with the end-4 bar (dockActive needs barActive, so never beside the Caelestia bar, plan
+    // D1) and only when the preset turns it on. Dock.qml makes its windows a moment after the bar's (and the frame's),
+    // so its exclusive zone stacks outside theirs.
+    PanelLoader {
+        extraCondition: E4PC.End4PcState.dockActive
+        component: E4PCDock.Dock {}
     }
 }

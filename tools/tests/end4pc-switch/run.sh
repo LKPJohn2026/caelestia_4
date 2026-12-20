@@ -14,7 +14,8 @@
 #   4. End4PcState.ported is not true (on since the end-4 bar is ported and wired in), or the end-4 side's own switch
 #      points are gone: CaelestiaFamily's bar and frame loaders on End4PcState.barActive (not vertical; the frame with
 #      showFrame, declared first, and the bar waiting for End4PcState.frameReady while showFrame is on: exclusive zones
-#      stack in mapping order), and KeybindBridge's Super+J / barOpen / barClose / "bar" IPC branching on End4PcState.barActive
+#      stack in mapping order), the dock's loader last and on End4PcState.dockActive alone (which needs barActive: never
+#      a dock beside the Caelestia bar), ScreenFrame the only writer of frameReady, and KeybindBridge's Super+J / barOpen / barClose / "bar" IPC branching on End4PcState.barActive
 # Usage: tools/tests/end4pc-switch/run.sh        Exit: 0 passed, 1 failed
 set -uo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/../../.." || exit 1
@@ -215,18 +216,24 @@ fam = code(read(II + "panelFamilies/CaelestiaFamily.qml"))
 loaders = re.findall(r"PanelLoader \{\s*extraCondition: ([^\n]*(?:\n\s*&&[^\n]*)*)\n\s*component: (E4PC\w+\.\w+) \{\}", fam)
 want = {"E4PCBar.Bar": "E4PC.End4PcState.barActive && !Config.options.end4pc.bar.vertical"
                        " && (!Config.options.end4pc.bar.showFrame || E4PC.End4PcState.frameReady)",
-        "E4PCFrame.ScreenFrame": "E4PC.End4PcState.barActive && !Config.options.end4pc.bar.vertical && Config.options.end4pc.bar.showFrame"}
+        "E4PCFrame.ScreenFrame": "E4PC.End4PcState.barActive && !Config.options.end4pc.bar.vertical && Config.options.end4pc.bar.showFrame",
+        "E4PCDock.Dock": "E4PC.End4PcState.dockActive"}
 got = {comp: re.sub(r"\s+", " ", cond).strip() for cond, comp in loaders}
 check(got == want, "CaelestiaFamily: the end-4 bar and frame load on End4PcState.barActive only (not vertical; the frame "
-      "with showFrame, the bar after the frame is ready)" + ("" if got == want else f": {got}"))
-check([comp for _, comp in loaders] == ["E4PCFrame.ScreenFrame", "E4PCBar.Bar"],
-      "CaelestiaFamily: the frame's loader comes before the bar's (its strips map first, outside the bar)")
-check(len(re.findall(r"\bE4PC(Bar|Frame)?\.", fam)) == 5, "CaelestiaFamily: no other end-4 loader or gate")
+      "with showFrame, the bar after the frame is ready), the dock on End4PcState.dockActive only"
+      + ("" if got == want else f": {got}"))
+check([comp for _, comp in loaders] == ["E4PCFrame.ScreenFrame", "E4PCBar.Bar", "E4PCDock.Dock"],
+      "CaelestiaFamily: the frame's loader comes before the bar's, the dock's last (strips map first, outside the bar)")
+check(len(re.findall(r"\bE4PC(Bar|Frame|Dock)?\.", fam)) == 7, "CaelestiaFamily: no other end-4 loader or gate")
+# the dock is never beside the Caelestia bar: dockActive needs the end-4 bar up (and the dock constant on)
+check(re.search(r"readonly property bool dockActive: root\.dockPorted && root\.barActive && Config\.options\.end4pc\.dock\.enable\n", st)
+      and re.search(r"^    readonly property bool dockPorted: true$", st, re.M),
+      "End4PcState.dockActive needs the end-4 bar up (barActive), the dock constant and the preset's dock.enable")
 fr = code(read(II + "modules/end4pc/frame/ScreenFrame.qml"))
 check(re.search(r"onTriggered: End4PcState\.frameReady = true", fr)
       and re.search(r"Component\.onDestruction: \{[^}]*End4PcState\.frameReady = false;", fr)
-      and len(re.findall(r"frameReady", code(read(state)) + "".join(code(read(os.path.join(dp, fn)))
-          for dp, _, fs in os.walk(II + "modules") for fn in fs if fn.endswith(".qml") and "End4PcState" not in fn))) == 3,
+      and len(re.findall(r"frameReady\s*=[^=]", "".join(code(read(os.path.join(dp, fn)))
+          for dp, _, fs in os.walk(II + "modules") for fn in fs if fn.endswith(".qml") and "End4PcState" not in fn))) == 2,
       "End4PcState.frameReady: set by ScreenFrame alone (true once its strips are made, false when it goes)")
 kb = code(read(C + "KeybindBridge.qml"))
 m = re.search(r"function barHidden\(hidden: var\): void \{(.*?)\n    \}", kb, re.S)
@@ -239,7 +246,8 @@ check('setDrawer("barHidden"' not in kb.replace(m.group(1) if m else "", "")
 bc = code(read(II + "modules/end4pc/bar/Bar.qml"))
 check("IpcHandler" not in bc and "GlobalShortcut" not in bc and "screenLocked" not in bc,
       "end-4 Bar.qml: no IPC or shortcuts of its own, and not unloaded on lock (critique E3)")
-check("active: !End4PcState.isBarHidden(barLoader.modelData.name)" in bc, "end-4 Bar.qml: hidden per screen only by Super+J")
+check("active: !!barLoader.modelData && !End4PcState.isBarHidden(barLoader.modelData.name)" in bc,
+      "end-4 Bar.qml: hidden per screen only by Super+J (and gone with its screen)")
 cwin = code(read(C + "drawers/ContentWindow.qml"))
 check("windows: [root].concat(E4PCBar.BarControl.windowsFor(root.screen))" in cwin,
       "ContentWindow: the end-4 bar's window joins the drawers' focus grab")
