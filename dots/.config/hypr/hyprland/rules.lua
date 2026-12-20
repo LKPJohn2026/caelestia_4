@@ -60,10 +60,12 @@ hl.layer_rule({ match = { namespace = "quickshell:overlay" }, no_anim = true, ig
 hl.layer_rule({ match = { namespace = "quickshell:popup" }, xray = false, ignore_alpha = 1}) -- No weird colour for bar tooltips (xray off should do; ignore_alpha is needed too)
 hl.layer_rule({ match = { namespace = "quickshell:reloadPopup" }, animation = "slide"})
 hl.layer_rule({ match = { namespace = "quickshell:regionSelector" }, no_anim = true})
--- A preset's end-4 bar (modules/end4pc/bar) slides in from its edge; its screen frame (modules/end4pc/frame) is strips
--- that appear in place. The frame keeps the quickshell:.* blur above, as in upstream end-4: a frame colour with alpha
--- then looks like the fork's
+-- A preset's end-4 bar (modules/end4pc/bar, or modules/end4pc/verticalBar for a vertical preset) slides in from its
+-- edge ("slide" with no direction takes the layer's nearest edge: top or bottom, left or right); its screen frame
+-- (modules/end4pc/frame) is strips that appear in place. The frame keeps the quickshell:.* blur above, as in upstream
+-- end-4: a frame colour with alpha then looks like the fork's
 hl.layer_rule({ match = { namespace = "quickshell:bar" }, animation = "slide"})
+hl.layer_rule({ match = { namespace = "quickshell:verticalBar" }, animation = "slide"})
 hl.layer_rule({ match = { namespace = "quickshell:screenframe" }, no_anim = true})
 -- The preset's end-4 dock (modules/end4pc/dock) slides in from its own edge: "slide" with no direction takes the
 -- layer's nearest edge, so one rule covers a bottom, left or right dock (end4pc.dock.position)

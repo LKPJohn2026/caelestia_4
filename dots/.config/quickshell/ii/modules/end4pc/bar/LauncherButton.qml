@@ -14,7 +14,9 @@ PcRippleButton {
     id: root
     property color contentColor: Appearance.colors.colOnLayer0
     property bool contentColorOverridden: false
-    property bool vertical: Config.options.end4pc.bar.vertical
+    // caelestia4: false unless the vertical bar makes this item with vertical: true (BarControl.verticalProps); read
+    // from the config it would flip while a switch to a vertical preset is still tearing the horizontal bar down
+    property bool vertical: false
     property bool isMaterial: Config.options.end4pc.bar.cornerStyle === 3 || Config.options.end4pc.bar.cornerStyle === 4
     readonly property var barScreen: root.QsWindow?.window?.screen ?? null
 

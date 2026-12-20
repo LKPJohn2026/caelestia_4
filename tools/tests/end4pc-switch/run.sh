@@ -12,10 +12,13 @@
 #      dockActive read by the Caelestia side, or the preset's end4pc block read there; or a drawer content file still
 #      clamps on the raw border.thickness
 #   4. End4PcState.ported is not true (on since the end-4 bar is ported and wired in), or the end-4 side's own switch
-#      points are gone: CaelestiaFamily's bar and frame loaders on End4PcState.barActive (not vertical; the frame with
-#      showFrame, declared first, and the bar waiting for End4PcState.frameReady while showFrame is on: exclusive zones
-#      stack in mapping order), the dock's loader last and on End4PcState.dockActive alone (which needs barActive: never
-#      a dock beside the Caelestia bar), ScreenFrame the only writer of frameReady, and KeybindBridge's Super+J / barOpen / barClose / "bar" IPC branching on End4PcState.barActive
+#      points are gone: CaelestiaFamily's frame loader on End4PcState.barActive with showFrame, declared first, then the
+#      horizontal and the vertical bar on End4PcState.horizontalBarActive / verticalBarActive (barActive plus the
+#      orientation, a gap between them), each waiting for End4PcState.frameReady while showFrame is on (exclusive zones
+#      stack in mapping order), either bar without IPC, shortcuts or a lock gate, the dock's loader last and on
+#      End4PcState.dockActive alone (which needs barActive: never a dock beside the Caelestia bar), ScreenFrame the only
+#      writer of frameReady, and KeybindBridge's Super+J / barOpen / barClose / "bar" IPC branching on
+#      End4PcState.barActive
 # Usage: tools/tests/end4pc-switch/run.sh        Exit: 0 passed, 1 failed
 set -uo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/../../.." || exit 1
@@ -210,21 +213,38 @@ check(not rawclamp, "the drawer contents clamp on the frame as drawn (frameThick
 # 4. switched on: ported, and the end-4 side's own switch points
 st = read(state)
 check(re.search(r"^    readonly property bool ported: true$", st, re.M), "End4PcState.ported is true")
-check(re.search(r"readonly property bool wanted: [^\n]*\n[^\n]*&& !Config\.options\.end4pc\.bar\.vertical\n", st),
-      "End4PcState.wanted: a vertical config is no end-4 bar until the vertical bar is ported")
+m = re.search(r"readonly property bool wanted: ([^\n]*\n[^\n]*)\n", st)
+check(m and "vertical" not in m.group(1),
+      "End4PcState.wanted: a vertical preset gets an end-4 bar too (the orientation only picks which one loads)")
+check(re.search(r"readonly property bool horizontalBarActive: root\.barActive && !root\.orientationHeld && !root\.settledVertical\n", st)
+      and re.search(r"readonly property bool verticalBarActive: root\.barActive && !root\.orientationHeld && root\.settledVertical\n", st)
+      and re.search(r"readonly property bool vertical: Config\.options\.end4pc\.bar\.vertical\n", st)
+      and re.search(r"onVerticalChanged: \{[\s\S]*?root\.orientationHeld = true;\s*orientationTimer\.restart\(\);", st)
+      and re.search(r"id: orientationTimer\s*interval: root\.switchGap\s*onTriggered: \{\s*root\.settledVertical = root\.vertical;"
+                    r"\s*root\.orientationHeld = false;", st)
+      and len(re.findall(r"root\.settledVertical = ", st)) == 2,
+      "End4PcState: the horizontal and the vertical bar each need barActive and the settled orientation (written only "
+      "at start and when the switchGap after a change ends), so never both end-4 bars at once")
+# The drawers keep the leaving bar's edges through the orientation gap (one move, not out to the edge and back)
+check(all(re.search(rf"readonly property int barShown{e}: root\.orientationHeld \? root\.heldReserved\.{e.lower()} : "
+                    rf"root\.barReserved{e}\n", st) for e in ("Top", "Bottom", "Left", "Right")),
+      "End4PcState: during the orientation gap the reserved edges stay the leaving bar's")
 fam = code(read(II + "panelFamilies/CaelestiaFamily.qml"))
 loaders = re.findall(r"PanelLoader \{\s*extraCondition: ([^\n]*(?:\n\s*&&[^\n]*)*)\n\s*component: (E4PC\w+\.\w+) \{\}", fam)
-want = {"E4PCBar.Bar": "E4PC.End4PcState.barActive && !Config.options.end4pc.bar.vertical"
+want = {"E4PCBar.Bar": "E4PC.End4PcState.horizontalBarActive"
                        " && (!Config.options.end4pc.bar.showFrame || E4PC.End4PcState.frameReady)",
-        "E4PCFrame.ScreenFrame": "E4PC.End4PcState.barActive && !Config.options.end4pc.bar.vertical && Config.options.end4pc.bar.showFrame",
+        "E4PCVerticalBar.VerticalBar": "E4PC.End4PcState.verticalBarActive"
+                                       " && (!Config.options.end4pc.bar.showFrame || E4PC.End4PcState.frameReady)",
+        "E4PCFrame.ScreenFrame": "E4PC.End4PcState.barActive && Config.options.end4pc.bar.showFrame",
         "E4PCDock.Dock": "E4PC.End4PcState.dockActive"}
 got = {comp: re.sub(r"\s+", " ", cond).strip() for cond, comp in loaders}
-check(got == want, "CaelestiaFamily: the end-4 bar and frame load on End4PcState.barActive only (not vertical; the frame "
-      "with showFrame, the bar after the frame is ready), the dock on End4PcState.dockActive only"
+check(got == want, "CaelestiaFamily: the end-4 bars and frame load on End4PcState.barActive only (the horizontal or the "
+      "vertical bar by orientation, after the frame is ready; the frame with showFrame for either), the dock on "
+      "End4PcState.dockActive only"
       + ("" if got == want else f": {got}"))
-check([comp for _, comp in loaders] == ["E4PCFrame.ScreenFrame", "E4PCBar.Bar", "E4PCDock.Dock"],
-      "CaelestiaFamily: the frame's loader comes before the bar's, the dock's last (strips map first, outside the bar)")
-check(len(re.findall(r"\bE4PC(Bar|Frame|Dock)?\.", fam)) == 7, "CaelestiaFamily: no other end-4 loader or gate")
+check([comp for _, comp in loaders] == ["E4PCFrame.ScreenFrame", "E4PCBar.Bar", "E4PCVerticalBar.VerticalBar", "E4PCDock.Dock"],
+      "CaelestiaFamily: the frame's loader comes before the bars', the dock's last (strips map first, outside the bar)")
+check(len(re.findall(r"\bE4PC(Bar|VerticalBar|Frame|Dock)?\.", fam)) == 10, "CaelestiaFamily: no other end-4 loader or gate")
 # the dock is never beside the Caelestia bar: dockActive needs the end-4 bar up (and the dock constant on)
 check(re.search(r"readonly property bool dockActive: root\.dockPorted && root\.barActive && Config\.options\.end4pc\.dock\.enable\n", st)
       and re.search(r"^    readonly property bool dockPorted: true$", st, re.M),
@@ -248,6 +268,20 @@ check("IpcHandler" not in bc and "GlobalShortcut" not in bc and "screenLocked" n
       "end-4 Bar.qml: no IPC or shortcuts of its own, and not unloaded on lock (critique E3)")
 check("active: !!barLoader.modelData && !End4PcState.isBarHidden(barLoader.modelData.name)" in bc,
       "end-4 Bar.qml: hidden per screen only by Super+J (and gone with its screen)")
+vb = code(read(II + "modules/end4pc/verticalBar/VerticalBar.qml"))
+check("IpcHandler" not in vb and "GlobalShortcut" not in vb and "screenLocked" not in vb,
+      "end-4 VerticalBar.qml: no IPC or shortcuts of its own (KeybindBridge owns them), and not unloaded on lock")
+check("active: !!barLoader.modelData && !End4PcState.isBarHidden(barLoader.modelData.name)" in vb
+      and "model: CA.Screens.screens" in vb,
+      "end-4 VerticalBar.qml: one per Caelestia screen, hidden per screen only by Super+J")
+check(all(re.search(rf'property: "barReserved{e}"\s*value: BarControl\.reservedFor\("{e.lower()}"\)', vb)
+          for e in ("Top", "Bottom", "Left", "Right"))
+      and "GlobalFocusGrab.addPersistent(barRoot);" in vb and "BarControl.register(barRoot);" in vb
+      and "BarControl.unregister(barRoot);" in vb,
+      "end-4 VerticalBar.qml: fills the reserved edges (left or right) and joins both focus grabs")
+check(vb.count('WlrLayershell.namespace: "quickshell:verticalBar"') == 1
+      and '"quickshell:verticalBar" : "quickshell:bar"' in code(read(II + "modules/end4pc/widgets/StyledPopup.qml")),
+      "end-4 VerticalBar.qml's layer is quickshell:verticalBar, the namespace StyledPopup looks the vertical bar up by")
 cwin = code(read(C + "drawers/ContentWindow.qml"))
 check("windows: [root].concat(E4PCBar.BarControl.windowsFor(root.screen))" in cwin,
       "ContentWindow: the end-4 bar's window joins the drawers' focus grab")

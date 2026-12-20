@@ -1,10 +1,14 @@
-// caelestia4: every file under modules/end4pc (the end-4-pC bar foundations, the horizontal bar with its frame, and the
-// dock with its widgets and the bar's docktoPanel)
+// caelestia4: every file under modules/end4pc (the end-4-pC bar foundations, the horizontal bar with its frame, the
+// vertical bar, and the dock with its widgets and the bar's docktoPanel)
 // built for real offscreen: each singleton is created and read, a WorkspaceModel is made for the first screen (or
-// none), each widget and each bar item is created in a window and laid out for a few frames, BarContent loads every
-// layout id through its id map (and skips an unknown one), and the switch is driven: a preset's bar turns
-// End4PcState.barActive on after the gap, a vertical one does not, and presets off turns it off again. Bar.qml and
-// ScreenFrame.qml are built as scopes; their windows need layer-shell, which offscreen lacks (run.sh points them at a
+// none), each widget and each bar item is created in a window and laid out for a few frames, BarContent and
+// VerticalBarContent load every layout id through BarControl's id map (and skip an unknown one), and the switch is
+// driven: a preset's bar turns End4PcState.barActive on after the gap; turning it vertical keeps barActive, drops the
+// horizontal bar at once and brings the vertical one only after the gap (never both), whose items are made with
+// vertical: true and whose edge (left, or right with `bottom`) is reserved. Across that turn a horizontal bar's live
+// items stay horizontal, the drawers keep the leaving bar's edges until the new bar comes, and the dock is made again
+// only after the new bar; presets off turns it all off again. Bar.qml,
+// VerticalBar.qml and ScreenFrame.qml are built as scopes; their windows need layer-shell, which offscreen lacks (run.sh points them at a
 // stand-in), so whether a window is made depends on the screens offscreen reports; Dock.qml the same. The dock's pin
 // writes are checked too: pins without a desktop entry are hidden and refused, the argument list for preset-import
 // --set-pins is built only from a safe preset name and app ids, and one real write goes through to the made-up HOME's
@@ -21,6 +25,7 @@ import qs.modules.end4pc.services as S
 import qs.modules.end4pc.models as M
 import qs.modules.end4pc.widgets as W
 import qs.modules.end4pc.bar as B
+import qs.modules.end4pc.verticalBar as V
 import qs.modules.end4pc.frame as F
 import qs.modules.end4pc.dock as D
 import qs.modules.caelestia.adapters as CA
@@ -228,6 +233,7 @@ ShellRoot {
     function barItems(): void {
         check(barComp.status === Component.Ready, "Bar.qml compiles" + (barComp.status === Component.Error ? ": " + barComp.errorString() : ""));
         check(frameComp.status === Component.Ready, "ScreenFrame.qml compiles" + (frameComp.status === Component.Error ? ": " + frameComp.errorString() : ""));
+        check(vBarComp.status === Component.Ready, "VerticalBar.qml compiles" + (vBarComp.status === Component.Error ? ": " + vBarComp.errorString() : ""));
         make(barComp, "Bar (scope)");
         make(frameComp, "ScreenFrame (scope)");
         make(bContent, "BarContent");
@@ -277,7 +283,7 @@ ShellRoot {
     }
 
     // The switch, driven through the config: a preset's bar with every ported id (and an unknown one) loads every item
-    // through BarContent's map; the end-4 side comes up only after the gap
+    // through BarContent (BarControl's map); the end-4 side comes up only after the gap
     function presetOn(): void {
         const bar = Config.options.end4pc.bar;
         bar.layouts.leftLayout = ["leftSidebarButton", "workspaces", "divisor", "media", "visualizer", "activeWindow",
@@ -333,13 +339,127 @@ ShellRoot {
         check(B.BarControl.frameVisibleFor("left") && B.BarControl.reservedFor("left") === Config.options.end4pc.bar.frameThickness,
             "with showFrame the frame takes its thickness on each edge");
     }
-    // After every item is gone (a horizontal item does not follow vertical live: the bar unloads instead)
+    // The order things happen in across the turn to the vertical bar (verticalBarActive, the dock's ready)
+    property var events: []
+    // The preset turns its bar on its side while a horizontal bar, its items and a dock are up: still an end-4 bar, but
+    // for a moment neither end-4 bar (the horizontal one goes at once)
     function vertical(): void {
         check(E.End4PcState.frameReady === false && !E.End4PcState.isFrameHovered("e4pc-test", "top"),
             "ScreenFrame gone: frameReady is false again and no edge stays hovered");
+        Config.options.end4pc.bar.cornerStyle = 0;
+        Config.options.end4pc.bar.showFrame = false;
+        check(E.End4PcState.horizontalBarActive, "before the turn: the horizontal bar is up");
+        // A horizontal bar with every item live, and a dock that has settled after it
+        make(barComp, "Bar (scope), live across the turn");
+        const hBar = root.made[root.made.length - 1];
+        make(bContentWide, "BarContent, live across the turn");
+        const hContent = root.made[root.made.length - 1];
+        make(dockComp, "Dock (scope), live across the turn");
+        const dock = root.made[root.made.length - 1];
+        root.dockAcross = dock;
+        root.events = [];
+        E.End4PcState.verticalBarActiveChanged.connect(() => root.events.push("verticalBar:" + E.End4PcState.verticalBarActive));
+        dock.readyChanged.connect(() => root.events.push("dockReady:" + dock.ready));
+        const topBefore = E.End4PcState.reservedTop;
+
         Config.options.end4pc.bar.vertical = true;
-        check(!E.End4PcState.wanted && !E.End4PcState.barActive, "a vertical preset bar: no end-4 bar (until PR8)");
+        check(E.End4PcState.wanted && E.End4PcState.barActive && E.End4PcState.caelestiaHidden
+            && !E.End4PcState.horizontalBarActive && !E.End4PcState.verticalBarActive,
+            "a vertical preset bar: still the end-4 bar (barActive), but neither end-4 bar during the gap");
+        // Each item of the horizontal bar keeps vertical false while that bar is torn down (BarContent passes nothing)
+        const loaders = root.itemLoaders(hContent, []);
+        const turned = [];
+        for (let i = 0; i < loaders.length; i++) {
+            const it = loaders[i].item;
+            if (it && "vertical" in it && it.vertical !== false)
+                turned.push(loaders[i].source);
+        }
+        check(loaders.length > 0 && turned.length === 0, "the horizontal bar's live items stay horizontal across the turn ("
+            + loaders.length + " items" + (turned.length ? "; turned: " + turned.join(", ") : "") + ")");
+        check(dock.barSettled === false && dock.ready === false,
+            "the dock lets go of its bar at the turn (it is made again after the new bar)");
+        // The loader lets go of the horizontal bar: its own edge goes to 0, the drawers keep it for the gap
+        root.made.splice(root.made.indexOf(hBar), 1);
+        hBar.destroy();
+        Qt.callLater(() => check(E.End4PcState.barReservedTop === 0 && E.End4PcState.reservedTop === topBefore && topBefore > 0,
+            "during the gap the drawers keep the leaving bar's edge (" + E.End4PcState.reservedTop + " px), not 0"));
+    }
+    property var dockAcross: null
+    // After the turn: the vertical bar came first, the dock was made again after it
+    function dockAfterVertical(): void {
+        const order = root.events.join(", ");
+        const bar = root.events.indexOf("verticalBar:true");
+        const dock = root.events.indexOf("dockReady:true");
+        check(root.dockAcross?.ready === true && bar >= 0 && dock > bar,
+            "the dock is made again only after the vertical bar comes (" + order + ")");
+        // and back to horizontal: again neither for the gap
         Config.options.end4pc.bar.vertical = false;
+        check(E.End4PcState.barActive && !E.End4PcState.horizontalBarActive && !E.End4PcState.verticalBarActive,
+            "back to a horizontal bar: neither end-4 bar during the gap");
+    }
+    // The vertical bar's items: the Loaders the content made (not descending into an item: its own Loaders are its own)
+    function itemLoaders(item, out): var {
+        const kids = item?.children ?? [];
+        for (let i = 0; i < kids.length; i++) {
+            const k = kids[i];
+            if (k && "sourceComponent" in k && "item" in k && "status" in k)
+                out.push(k);
+            else
+                root.itemLoaders(k, out);
+        }
+        return out;
+    }
+    function verticalLater(): void {
+        check(E.End4PcState.verticalBarActive && !E.End4PcState.horizontalBarActive && E.End4PcState.barActive,
+            "a vertical preset bar: after the gap the vertical bar is up (and only it)");
+        // the horizontal bar's content goes with its bar (it was kept a few frames to lay out across the turn)
+        for (let i = root.made.length - 1; i >= 0; i--) {
+            if (root.made[i] !== root.dockAcross) {
+                root.made[i].destroy();
+                root.made.splice(i, 1);
+            }
+        }
+        make(vBarComp, "VerticalBar (scope)");
+        const bar = Config.options.end4pc.bar;
+        bar.layouts.leftLayout = ["leftSidebarButton", "workspaces", "divisor", "media", "visualizer", "activeWindow",
+            "../../x/Evil", "avatar", "docktoPanel"];
+        bar.layouts.middleLayout = ["clockWidget", "weatherBar", "visualizer"];
+        bar.layouts.rightLayout = ["resources", "networkSpeed", "sysTray", "bluetooth", "batteryIndicator", "updatesCount",
+            "utilButtons", "hyprlandXkbIndicator", "systemIcons", "launcherButton", "powerButton", "divisor"];
+        make(vContent, "VerticalBarContent with every ported id");
+        const content = root.made[root.made.length - 1];
+        const loaders = root.itemLoaders(content, []);
+        const flat = [];
+        for (let i = 0; i < loaders.length; i++) {
+            const it = loaders[i].item;
+            if (it && "vertical" in it && it.vertical !== true)
+                flat.push(loaders[i].source);
+        }
+        // every id but the unknown one (and an empty tray, dropped like the horizontal bar does)
+        check(loaders.length >= 22 && flat.length === 0,
+            "VerticalBarContent makes each item with vertical: true (" + loaders.length + " items"
+            + (flat.length ? "; not vertical: " + flat.join(", ") : "") + ")");
+        // the bar's edge: its width on the left, nothing at the top; the drawers read it through reservedLeft
+        const width = E.End4PcAppearance.baseVerticalBarWidth;
+        check(B.BarControl.barEdge === "left" && B.BarControl.reservedFor("left") === width
+            && B.BarControl.reservedFor("top") === 0 && B.BarControl.reservedFor("right") === 0,
+            "the vertical bar reserves its width on the left (" + B.BarControl.reservedFor("left") + " px), nothing else");
+        // (the scope's Bindings; the window itself is a stand-in here, see run.sh, and is checked in the VM)
+        check(E.End4PcState.reservedLeft === width && E.End4PcState.reservedTop === 0,
+            "VerticalBar.qml's scope fills the reserved left edge (" + E.End4PcState.reservedLeft + " px; bar windows made: "
+            + B.BarControl.windows.length + ")");
+        bar.bottom = true;
+        check(B.BarControl.barEdge === "right" && E.End4PcState.reservedRight === width && E.End4PcState.reservedLeft === 0,
+            "with `bottom` the vertical bar is on the right, and the right edge is reserved (" + E.End4PcState.reservedRight + " px)");
+        bar.cornerStyle = 3;
+        check(B.BarControl.reservedFor("right") === width + E.End4PcAppearance.hyprlandGapsOut,
+            "M3: the vertical bar's gap from the edge is reserved too (" + B.BarControl.reservedFor("right") + " px)");
+        bar.cornerStyle = 0;
+        bar.bottom = false;
+    }
+    function horizontalAgain(): void {
+        check(E.End4PcState.horizontalBarActive && !E.End4PcState.verticalBarActive,
+            "back to a horizontal bar: after the gap the horizontal bar is up again (and only it)");
     }
     function presetOff(): void {
         Config.options.end4pc.bar.cornerStyle = 0;
@@ -437,6 +557,8 @@ ShellRoot {
 
     Component { id: barComp; B.Bar {} }
     Component { id: frameComp; F.ScreenFrame {} }
+    Component { id: vBarComp; V.VerticalBar {} }
+    Component { id: vContent; Item { width: 60; height: 1600; V.VerticalBarContent {} } }
     Component { id: bContent; Item { width: 800; height: 50; B.BarContent {} } }
     Component { id: bContentWide; Item { width: 1900; height: 50; B.BarContent {} } }
     Component { id: bGroup; B.BarGroup { widgetName: "clockWidget"; totalCount: 2 } }
@@ -529,14 +651,26 @@ ShellRoot {
             } else if (step === 7) {
                 for (const obj of root.made)
                     obj.destroy();
+                root.made = [];
             } else if (step === 8) {
                 root.vertical();
             } else if (step === 9) {
-                root.presetOff();
+                root.verticalLater();
             } else if (step === 11) {
+                // 900 ms after the turn: the gap (200) and the dock's own wait (300) are over
+                root.dockAfterVertical();
+            } else if (step === 12) {
+                root.horizontalAgain();
+                root.dockAcross = null;
+                for (const obj of root.made)
+                    obj.destroy();
+                root.made = [];
+            } else if (step === 13) {
+                root.presetOff();
+            } else if (step === 15) {
                 check(!E.End4PcState.caelestiaHidden, "presets off: after the gap the Caelestia side is back");
                 root.divisorsOnly();
-            } else if (step === 12) {
+            } else if (step === 16) {
                 console.log(`LOAD DONE fails=${root.fails}`);
                 Qt.quit();
             }

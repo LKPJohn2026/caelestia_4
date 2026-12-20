@@ -1,10 +1,9 @@
 #!/usr/bin/env bash
-# caelestia4: every file under modules/end4pc (the end-4-pC bar foundations, the horizontal bar and its frame, the dock)
-# built
-# for real in Quickshell without a desktop: shell.qml creates each singleton, a WorkspaceModel, each widget and each
-# bar item, loads every layout id through BarContent's map, and drives the switch (End4PcState.barActive) through the
-# config. Fails on a FAIL line, a run that does not finish, a QML error, or any warning that names a file under
-# modules/end4pc. Without a compositor the bar's, frame's and dock's layer-shell windows are stand-ins (below).
+# caelestia4: every file under modules/end4pc (the end-4-pC bar foundations, the horizontal bar and its frame, the
+# vertical bar, the dock) built for real in Quickshell without a desktop: shell.qml creates each singleton, a
+# WorkspaceModel, each widget and each bar item, loads every layout id through BarControl's map in both bars, and
+# drives the switch (End4PcState.barActive, and a turn to the vertical bar and back) through the config. Fails on a
+# FAIL line, a run that does not finish, a QML error, or any warning that names a file under modules/end4pc. Without a compositor the bars', frame's and dock's layer-shell windows are stand-ins (below).
 # The dock's pin write goes through for real: the made-up HOME has an installed preset named in preset-current, and
 # after the run its pin store (dock-pins.json) must hold exactly the cleaned pins shell.qml set.
 #
@@ -52,8 +51,8 @@ if [[ $(grep -c 'component: PanelWindow {' "$popup") -ne 1 ]] ||
   echo "FAIL: StyledPopup.qml no longer has exactly one 'component: PanelWindow {' (update run.sh)"; exit 1
 fi
 sed -i 's/component: PanelWindow {/component: TestPanelWindow {/' "$popup"
-# The same for the bar's window and the frame's strips, one PanelWindow each (the stand-in copied next to them)
-for f in modules/end4pc/bar/Bar.qml modules/end4pc/frame/ScreenFrame.qml; do
+# The same for the bars' windows (horizontal and vertical) and the frame's strips, one PanelWindow each (the stand-in copied next to them)
+for f in modules/end4pc/bar/Bar.qml modules/end4pc/verticalBar/VerticalBar.qml modules/end4pc/frame/ScreenFrame.qml; do
   if [[ $(grep -c 'PanelWindow' "$shell/$f") -ne 1 ]] || ! grep -qE '(component|component [A-Za-z]+): PanelWindow \{' "$shell/$f"; then
     echo "FAIL: $f no longer has exactly one PanelWindow component (update run.sh)"; exit 1
   fi
@@ -82,7 +81,7 @@ code=$(sed -E -e "s/\"([^\"\\\\]|\\\\.)*\"//g" -e "s/'([^'\\\\]|\\\\.)*'//g" -e 
 missing=""
 while IFS= read -r f; do
   name=$(basename "$f" .qml)
-  grep -qE "(^|[^[:alnum:]_])[EMSWBFD]\.$name([^[:alnum:]_]|\$)" <<<"$code" || missing+=" $name"
+  grep -qE "(^|[^[:alnum:]_])[EMSWBVFD]\.$name([^[:alnum:]_]|\$)" <<<"$code" || missing+=" $name"
 done < <(find "$II/modules/end4pc" -name '*.qml' | sort)
 if [[ -z $missing ]]; then echo "ok: shell.qml builds every file under modules/end4pc"
 else echo "FAIL: shell.qml does not build:$missing"; fail=1; fi

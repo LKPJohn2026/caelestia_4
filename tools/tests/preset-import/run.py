@@ -24,7 +24,8 @@
    pins winning over the preset's own),
    the owner's own bar keys untouched, --disable / --enable / --undo, the dock pins kept per preset (--set-pins,
    --reset-pins; bad pins and stores edited by hand refused), and --list's bar flag. SUPPORTED_ITEMS is pinned equal
-   to BarContent.qml's itemFiles map and to End4PcState.supportedItems (plan D4), each id with its own file.
+   to BarControl.qml's itemFiles map (both bars' only id -> file map) and to End4PcState.supportedItems (plan D4), each
+   id with its own file.
 5. Each GALLERY_DIR given (a folder of preset folders: the library, ~/.local/share/caelestia4/presets, or a clone of
    pctrade/end4-pCpresets/presets, read only) is checked: a real preset must lose no value, only fields this shell
    hasn't got (and no number brought into its range), nor any bar or dock value but the known losses (KNOWN_LOSSES).
@@ -461,22 +462,53 @@ def test_end4pc_schema(mod):
     check(mod.SUPPORTED_ITEMS <= mod.BAR_ITEMS - mod.NEVER_ITEMS, "SUPPORTED_ITEMS are known bar ids never left out")
     no_file = [i for i in sorted(mod.SUPPORTED_ITEMS) if not (END4PC_BAR_DIR / f"{i[0].upper()}{i[1:]}.qml").is_file()]
     check(not no_file, "each supported id has its file in modules/end4pc/bar" + (f": {no_file}" if no_file else ""))
-    # plan D4: the importer's set, BarContent's id -> file map (the only place a layout id becomes a URL) and
-    # End4PcState.supportedItems (the shell's re-check of a stale config) are one and the same set
-    content = (END4PC_BAR_DIR / "BarContent.qml").read_text(encoding="utf-8")
-    m = re.search(r"readonly property var itemFiles: \(\{(.*?)\}\)", content, re.S)
+    # plan D4: the importer's set, BarControl's id -> file map (the only place a layout id becomes a URL, for the
+    # horizontal and the vertical bar alike) and End4PcState.supportedItems (the shell's re-check of a stale config) are
+    # one and the same set
+    control = (END4PC_BAR_DIR / "BarControl.qml").read_text(encoding="utf-8")
+    m = re.search(r"readonly property var itemFiles: \(\{(.*?)\}\)", control, re.S)
     pairs = re.findall(r'^\s*"(\w+)": "(\w+\.qml)",?\s*$', m.group(1), re.M) if m else []
     body_lines = [ln for ln in (m.group(1).splitlines() if m else []) if ln.strip()]
     qml_map = dict(pairs)
-    check(m and len(pairs) == len(body_lines) == len(qml_map), "BarContent.qml's itemFiles is a plain id -> file map")
-    check(set(qml_map) == mod.SUPPORTED_ITEMS, "BarContent.qml's itemFiles has exactly SUPPORTED_ITEMS"
+    check(m and len(pairs) == len(body_lines) == len(qml_map), "BarControl.qml's itemFiles is a plain id -> file map")
+    check(set(qml_map) == mod.SUPPORTED_ITEMS, "BarControl.qml's itemFiles has exactly SUPPORTED_ITEMS"
           + (f": {sorted(set(qml_map) ^ mod.SUPPORTED_ITEMS)}" if set(qml_map) != mod.SUPPORTED_ITEMS else ""))
     wrong = [f"{i}: {f}" for i, f in sorted(qml_map.items()) if f != f"{i[0].upper()}{i[1:]}.qml"
              or not (END4PC_BAR_DIR / f).is_file()]
     check(not wrong, "each itemFiles entry is its id's own file, and it exists" + (f": {wrong}" if wrong else ""))
-    urls = re.findall(r"Qt\.resolvedUrl\(([^)]*)\)", re.sub(r"//[^\n]*", "", content))
-    check(urls == ["root.itemFiles[name]"] and re.search(r"if \(!root\.hasItem\(name\)\) \{.*?return \"\";", content, re.S),
-          "BarContent.qml builds a URL only from itemFiles, and an unknown id gives none")
+    nocomment = lambda t: re.sub(r"//[^\n]*", "", t)
+    urls = re.findall(r"Qt\.resolvedUrl\(([^)]*)\)", nocomment(control))
+    check(urls == ["root.itemFiles[name]"] and re.search(r"if \(!root\.hasItem\(name\)\) \{.*?return \"\";", control, re.S),
+          "BarControl.qml builds a URL only from itemFiles, and an unknown id gives none")
+    # the two bar contents turn an id into a URL only through BarControl (no path built from an id of their own)
+    vertical_dir = END4PC_BAR_DIR.parent / "verticalBar"
+    for f in (END4PC_BAR_DIR / "BarContent.qml", vertical_dir / "VerticalBarContent.qml"):
+        t = nocomment(f.read_text(encoding="utf-8"))
+        check("Qt.resolvedUrl" not in t and "itemFiles" not in t and "BarControl.getWidgetUrl(" in t,
+              f"{f.name} gets item URLs only from BarControl.getWidgetUrl")
+    vc = nocomment((vertical_dir / "VerticalBarContent.qml").read_text(encoding="utf-8"))
+    sources = re.findall(r"(?:source|setSource)\s*[:(]\s*([^\n]*)", vc)
+    check(sources == ["BarControl.getWidgetUrl(group.modelData.name),"]
+          and "BarControl.verticalProps(group.modelData.name)" in vc,
+          "VerticalBarContent loads each item from the map's URL, with vertical: true passed to the item itself")
+    # the ids the vertical bar makes with vertical: true are exactly the item files that declare the property (an
+    # initial property an item lacks would warn; one left out would draw horizontally in the vertical bar)
+    m = re.search(r"readonly property list<string> verticalItems: \[(.*?)\]", control, re.S)
+    listed = set(re.findall(r'"(\w+)"', m.group(1))) if m else None
+    def has_vertical(path):
+        # its own declaration, or its root type's (a file beside it or in modules/end4pc/widgets)
+        text = path.read_text(encoding="utf-8")
+        if re.search(r"^\s*property bool vertical\s*:", text, re.M):
+            return True
+        base = re.search(r"^(\w+) \{", text, re.M)
+        for d in (path.parent, END4PC_BAR_DIR.parent / "widgets"):
+            if base and (d / f"{base.group(1)}.qml").is_file() and d / f"{base.group(1)}.qml" != path:
+                return has_vertical(d / f"{base.group(1)}.qml")
+        return False
+    declares = {i for i, f in qml_map.items() if has_vertical(END4PC_BAR_DIR / f)}
+    check(listed == declares and listed <= mod.SUPPORTED_ITEMS,
+          "BarControl.verticalItems is exactly the items with a `vertical` property (their own or their root type's)"
+          + ("" if listed == declares else f": {sorted((listed or set()) ^ declares)}"))
     state = END4PC_STATE_QML.read_text(encoding="utf-8")
     m = re.search(r"readonly property list<string> supportedItems: \[(.*?)\]", state, re.S)
     listed = re.findall(r'"(\w+)"', m.group(1)) if m else None
@@ -490,8 +522,8 @@ def test_end4pc_schema(mod):
           and mod.SEPARATOR_ITEMS <= mod.SUPPORTED_ITEMS and re.search(r"!root\.listHas\(root\.separatorItems, ", state),
           "End4PcState.separatorItems is exactly SEPARATOR_ITEMS (divisor) and hasItems skips them")
     check("docktoPanel" in mod.SUPPORTED_ITEMS and mod.DOCK_SUPPORTED, "the dock and docktoPanel are ported")
-    check(not {"dynamicIsland", "liveWallpaper"} & mod.SUPPORTED_ITEMS and not mod.VERTICAL_SUPPORTED,
-          "not ported yet: the island, liveWallpaper, the vertical bar")
+    check(not {"dynamicIsland", "liveWallpaper"} & mod.SUPPORTED_ITEMS, "not ported yet: the island, liveWallpaper")
+    check(mod.VERTICAL_SUPPORTED is True, "the vertical bar is ported (VERTICAL_SUPPORTED)")
     check(mod.REPEATABLE_ITEMS | mod.MIDDLE_ONLY_ITEMS <= mod.BAR_ITEMS, "the layout rules name known ids")
     check(("panelFamily",) in mod.OWN_II and ("end4pc",) in mod.OWN_II and mod.OWN_DEFAULTS["panelFamily"] == "caelestia"
           and mod.OWN_DEFAULTS["end4pc"] == mod.END4PC_DEFAULTS, "presets off owns panelFamily and end4pc")
@@ -572,10 +604,12 @@ def test_end4pc_clean(mod):
           "benign: Caelestia's bar with presets off")
     vertical = {**benign, "bar": {**benign["bar"], "vertical": True}}
     vtree, vinfo = mod.clean_end4pc(vertical, supported=every)
-    check(mod.bar_family({}, vertical, vtree, [])
-          == ("caelestia", "its vertical bar isn't ported yet")
-          and mod.bar_family({}, vertical, vtree, [], vertical_supported=True)[0] == "ii",
-          "vertical: Caelestia's bar until the vertical bar is ported")
+    check(vtree["bar"]["vertical"] is True and mod.bar_family({}, vertical, vtree, []) == ("ii", "")
+          and mod.bar_family({}, vertical, vtree, [], vertical_supported=False)
+          == ("caelestia", "its vertical bar isn't ported yet"),
+          "vertical: end-4's (vertical) bar, \"ii\" (and Caelestia's only with the vertical bar switched off)")
+    check(mod.bar_family({"background": {"presetsEnabled": False}}, vertical, vtree, [])[0] == "caelestia",
+          "vertical: Caelestia's bar with presets off")
 
     tree, info = mod.clean_end4pc(benign)  # the real SUPPORTED_ITEMS
     check(all(set(tree["bar"]["layouts"][k]) <= mod.SUPPORTED_ITEMS for k in mod.LAYOUTS),
@@ -725,6 +759,18 @@ def test_end4pc_apply(mod):
               and ii["end4pc"]["bar"]["widgetStyles"] == [] and ii["end4pc"]["bar"]["showFrame"] is False
               and ii["end4pc"]["dock"]["pinnedApps"] == defaults["dock"]["pinnedApps"],
               "A then B: nothing of A's bar or dock stays (B gets the defaults, and no previews unless it asks)")
+
+        # a vertical preset (11 of the 57 in end4-pCpresets): end-4's vertical bar, panelFamily "ii" like any other
+        upright = {"panelFamily": "ii", "background": {"widgets": {}},
+                   "bar": {"vertical": True, "bottom": True,
+                           "layouts": {"leftLayout": ["workspaces"], "middleLayout": ["clockWidget"], "rightLayout": []}}}
+        install_fixture(home, "upright", upright)
+        r = run(env, "upright")
+        ii = json.loads(config.read_text())
+        check(r.returncode == 0 and ii["panelFamily"] == "ii" and ii["end4pc"]["bar"]["vertical"] is True
+              and ii["end4pc"]["bar"]["bottom"] is True and "+ end-4 bar (2 items)" in r.stdout
+              and "vertical bar isn't ported" not in r.stdout,
+              "vertical: applied, it gets end-4's (vertical, right-hand) bar: panelFamily \"ii\"")
 
         log.unlink(missing_ok=True)
         shutil.copytree(HERE / "fixtures/malicious", root / "presets/malicious")
@@ -935,7 +981,7 @@ def test_end4pc_apply(mod):
         # --list's bar flag
         r = run(env, "--list", "--json")
         listed = {p["name"]: p["bar"] for p in json.loads(r.stdout)["presets"]}
-        check(listed == {"benign": "end4", "lean": "end4", "nobar": "caelestia"},
+        check(listed == {"benign": "end4", "lean": "end4", "nobar": "caelestia", "upright": "end4"},
               f"--list --json: each preset's bar ({listed})")
     finally:
         shutil.rmtree(root, ignore_errors=True)

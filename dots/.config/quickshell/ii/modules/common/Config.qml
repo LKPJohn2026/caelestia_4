@@ -109,7 +109,7 @@ Singleton {
                     property string frameColor: "black" // a colour name (Appearance.getColorFromName)
                     property bool followFrameColor: false
                     property bool centerOnlyReserveFrame: false
-                    property bool bottom: false // bar on the bottom edge instead of the top
+                    property bool bottom: false // bar on the bottom edge instead of the top; a vertical bar on the right edge instead of the left
                     property int cornerStyle: 0 // 0 Hug, 1 Float, 2 Plain rectangle, 3 M3, 4 M3 Hug, 5 Panel, 6 Split Hug
                     property string groupColor: "layer1" // a colour name (Appearance.getColorFromName)
                     property bool floatStyleShadow: true // shadow behind the bar when cornerStyle is 1 (Float)
@@ -117,7 +117,7 @@ Singleton {
                     property list<var> widgetStyles: []
                     property bool showBackground: true
                     property bool verbose: true
-                    property bool vertical: false // vertical bar; falls back to Caelestia's bar until that bar is ported
+                    property bool vertical: false // end-4's vertical bar (modules/end4pc/verticalBar) on the left or right edge
                     property JsonObject resources: JsonObject {
                         property string style: "filled"
                         property bool showValue: false

@@ -25,6 +25,11 @@
 #      images or links in the bar. The heuristic is deliberately broad (a number or a date gets PlainText too: it costs
 #      nothing); ALLOW below names the deliberate exceptions, as "<path under modules/end4pc>:<type>:<text binding>"
 #      prefixes. It is empty: nothing in the port means to render markup
+#   8. an IpcHandler or a compositor shortcut (GlobalShortcut / CompositorGlobalShortcut) anywhere in the port:
+#      KeybindBridge owns the bar's names ("bar" IPC, barToggle/barOpen/barClose) and sends them to whichever bar is up,
+#      so a second registration would clash. Comments do not count. Also the two bar windows (bar/Bar.qml,
+#      verticalBar/VerticalBar.qml) never read screenLocked: unloading on lock would drop their exclusive zones and
+#      reflow every window under the lock (critique E3)
 # Usage: tools/tests/end4pc-static/run.sh        Exit: 0 passed, 1 failed
 set -uo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/../../.." || exit 2
@@ -162,6 +167,22 @@ sys.exit(1 if bad else 0)
 PY
 ); then ok "every text in modules/end4pc that shows a non-literal string sets textFormat: Text.PlainText"
 else bad "texts that show a non-literal string without textFormat: Text.PlainText (outside data could render as markup):"$'\n'"$hits"; fi
+
+# 8. no IPC or shortcuts of the port's own; the bar windows are not gated on the lock
+hits=""
+for f in "${files[@]}"; do
+  [[ $f == *.qml ]] || continue
+  h=$(body "$f" | sed -E 's#//.*$##' | grep -E '(^|[^[:alnum:]_])(IpcHandler|(Compositor)?GlobalShortcut)([^[:alnum:]_]|$)') && hits+="$h"$'\n'
+done
+if [[ -z $hits ]]; then ok "no IpcHandler or GlobalShortcut in modules/end4pc (KeybindBridge owns the bar's IPC and keys)"
+else bad "IpcHandler or GlobalShortcut in modules/end4pc (KeybindBridge owns them):"$'\n'"$hits"; fi
+hits=""
+for f in "$D/bar/Bar.qml" "$D/verticalBar/VerticalBar.qml"; do
+  [[ -f $f ]] || { hits+="  $f is missing"$'\n'; continue; }
+  h=$(body "$f" | sed -E 's#//.*$##' | grep -E 'screenLocked') && hits+="$h"$'\n'
+done
+if [[ -z $hits ]]; then ok "the horizontal and the vertical bar windows are not gated on the lock"
+else bad "a bar window reads screenLocked (critique E3: no unload on lock):"$'\n'"$hits"; fi
 
 if [[ $fail -eq 0 ]]; then echo "end4pc-static tests: OK"; else echo "end4pc-static tests: FAILED"; fi
 exit $fail

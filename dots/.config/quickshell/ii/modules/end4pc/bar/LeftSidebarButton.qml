@@ -16,7 +16,9 @@ import qs.modules.end4pc.widgets
 PcRippleButton {
     id: root
     property bool showPing: false
-    property bool vertical: Config.options.end4pc.bar.vertical
+    // caelestia4: false unless the vertical bar makes this item with vertical: true (BarControl.verticalProps); read
+    // from the config it would flip while a switch to a vertical preset is still tearing the horizontal bar down
+    property bool vertical: false
     property bool aiChatEnabled: Config.options.policies.ai !== 0
     property bool translatorEnabled: Config.options.sidebar.translator.enable
     property bool animeEnabled: Config.options.policies.weeb !== 0

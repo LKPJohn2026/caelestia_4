@@ -9,10 +9,9 @@ and end4-pC's bar and dock (end4pc in the shell's config, every field checked: E
 and autostart are left alone, and so are the bar's weather, player and screens and the dock's ignore list (yours).
 
 One bar is on screen at a time: end-4's bar (panelFamily "ii") only for a preset that carries one this shell can draw
-(bar_family(): presets on, the preset's panelFamily "ii", at least one bar item ported (a divisor alone is not one),
-and not vertical until the
-vertical bar is ported), else Caelestia's, and then no dock. Presets per workspace swap the bar with the preset. Presets
-off (--disable) is always Caelestia's bar. Dock pins changed by hand are kept per preset (--set-pins) and win over the
+(bar_family(): presets on, the preset's panelFamily "ii", at least one bar item ported (a divisor alone is not one);
+a vertical preset gets end-4's vertical bar), else Caelestia's, and then no dock. Presets per workspace swap the bar
+with the preset. Presets off (--disable) is always Caelestia's bar. Dock pins changed by hand are kept per preset (--set-pins) and win over the
 preset's own at each apply.
 
 Each widget's fields are checked too, whatever repo the preset came from (WIDGET_FIELDS): a field this shell hasn't got
@@ -309,7 +308,7 @@ BAR_ITEMS = frozenset({
     "dynamicIsland", "hyprlandXkbIndicator", "launcherButton", "leftSidebarButton", "liveWallpaper", "media",
     "networkSpeed", "powerButton", "resources", "sysTray", "systemIcons", "updatesCount", "utilButtons", "visualizer",
     "weatherBar", "workspaces"})
-# the ids the ported bar can draw: BarContent.qml's itemFiles map in modules/end4pc/bar and End4PcState.supportedItems
+# the ids the ported bar can draw: BarControl.qml's itemFiles map in modules/end4pc/bar and End4PcState.supportedItems
 # must stay equal to this (tools/tests/preset-import pins the three). Each later port adds its ids here (dynamicIsland
 # with the island); liveWallpaper is not ported
 SUPPORTED_ITEMS = frozenset({
@@ -319,8 +318,9 @@ SUPPORTED_ITEMS = frozenset({
 # known ids never taken from a preset (dropped without a word, as the keys Config.qml leaves out): aiUsage shows the
 # usage of outside AI services
 NEVER_ITEMS = frozenset({"aiUsage"})
-# a vertical preset gets the Caelestia bar until end-4's vertical bar is ported (then: True)
-VERTICAL_SUPPORTED = False
+# end-4's vertical bar is ported (modules/end4pc/verticalBar): a vertical preset gets it like any other end-4 bar. False
+# again would give vertical presets the Caelestia bar (the shell loads the vertical bar for any end4pc.bar.vertical)
+VERTICAL_SUPPORTED = True
 # the dock is ported (End4PcState.dockPorted in the shell): a preset with end-4's bar and dock.enable gets its dock, and
 # apply says so. False again would keep writing the dock's settings whole but never say a dock (the shell's constant
 # is what really turns it off)
@@ -706,13 +706,15 @@ def clean_end4pc(preset, supported=None):
 
 def bar_family(ii, preset, tree, unported, vertical_supported=None):
     """("ii" or "caelestia", why not end-4's bar): end-4's bar only with presets on, for a preset that carries one
-    (end4-pC's panelFamily "ii" and a bar), drawn from at least one item the shell has, and not vertical while the
-    vertical bar isn't ported (vertical_supported: VERTICAL_SUPPORTED; tests pass others). tree: clean_end4pc's"""
+    (end4-pC's panelFamily "ii" and a bar), drawn from at least one item the shell has, and vertical only while the
+    vertical bar is ported (vertical_supported: VERTICAL_SUPPORTED, now True; tests pass others). tree: clean_end4pc's"""
     vertical_ok = VERTICAL_SUPPORTED if vertical_supported is None else vertical_supported
     if not presets_on(ii):
         return "caelestia", "presets are off"
     if preset.get("panelFamily") != "ii" or not isinstance(preset.get("bar"), dict):
         return "caelestia", "the preset has no end-4 bar"
+    # Unreachable in the shell since VERTICAL_SUPPORTED is True; kept so the tests can still pin the fallback (and a
+    # future switch-off of the vertical bar falls back the same way) through vertical_supported=False
     if tree["bar"]["vertical"] and not vertical_ok:
         return "caelestia", "its vertical bar isn't ported yet"
     if not any(item not in SEPARATOR_ITEMS for name in LAYOUTS for item in tree["bar"]["layouts"][name]):

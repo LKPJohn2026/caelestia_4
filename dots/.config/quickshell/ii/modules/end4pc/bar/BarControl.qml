@@ -1,4 +1,4 @@
-// Ported from pctrade/end4-pC fdbcc08 (GPL-3.0-or-later as upstream), modules/ii/bar/Bar.qml and modules/ii/frame/ScreenFrame.qml (their shared parts); caelestia4 changes: new helper: the bar windows for the drawers' focus grab, drawer toggles, and the bar's and frame's screen edges
+// Ported from pctrade/end4-pC fdbcc08 (GPL-3.0-or-later as upstream), modules/ii/bar/Bar.qml and modules/ii/frame/ScreenFrame.qml (their shared parts); caelestia4 changes: new helper: the bar item map, the bar windows for the drawers' focus grab, drawer toggles, and the bar's and frame's screen edges
 pragma Singleton
 pragma ComponentBehavior: Bound
 
@@ -12,12 +12,75 @@ import Caelestia.Config as CC
 
 // caelestia4: what the end-4 bar, its items and its frame share with the rest of the shell. Nothing here decides
 // whether the end-4 bar is up: that is End4PcState.barActive alone (plan D1). This only says, while it is up, which
-// windows it has, how its buttons open Caelestia drawers, and how much of each screen
-// edge the bar and its frame take. (Which screens have it hidden by Super+J is End4PcState.barHiddenScreens.)
+// file each layout id loads (for the horizontal and the vertical bar), which windows it has, how its buttons open
+// Caelestia drawers, and how much of each screen edge the bar and its frame take. (Which screens have it hidden by Super+J is End4PcState.barHiddenScreens.)
 Singleton {
     id: root
 
     readonly property var bar: Config.options.end4pc.bar
+
+    // ---- the only files a layout id can load (plan D4), for the horizontal bar (BarContent) and the vertical bar
+    // (VerticalBarContent) alike: both draw the same ids, an item laying itself out vertically when it is told to
+    // (verticalItems below), so there is no second id list. id -> file in this folder (Qt.resolvedUrl resolves against
+    // this file). Must stay equal to preset-import's SUPPORTED_ITEMS and End4PcState.supportedItems (a test pins the
+    // three).
+    readonly property var itemFiles: ({
+        "activeWindow": "ActiveWindow.qml",
+        "avatar": "Avatar.qml",
+        "batteryIndicator": "BatteryIndicator.qml",
+        "bluetooth": "Bluetooth.qml",
+        "clockWidget": "ClockWidget.qml",
+        "divisor": "Divisor.qml",
+        "docktoPanel": "DocktoPanel.qml",
+        "hyprlandXkbIndicator": "HyprlandXkbIndicator.qml",
+        "launcherButton": "LauncherButton.qml",
+        "leftSidebarButton": "LeftSidebarButton.qml",
+        "media": "Media.qml",
+        "networkSpeed": "NetworkSpeed.qml",
+        "powerButton": "PowerButton.qml",
+        "resources": "Resources.qml",
+        "sysTray": "SysTray.qml",
+        "systemIcons": "SystemIcons.qml",
+        "updatesCount": "UpdatesCount.qml",
+        "utilButtons": "UtilButtons.qml",
+        "visualizer": "Visualizer.qml",
+        "weatherBar": "WeatherBar.qml",
+        "workspaces": "Workspaces.qml"
+    })
+
+    // The ids whose item has a `vertical` property (its own, or clockWidget's and resources' from BarWidgetSwitcher /
+    // BarWidgetSwitcherArea): every one today, as in the fork, which set it on any item that had one. The vertical bar
+    // passes vertical: true to each of these when it makes the item (an initial property, so the item never lays
+    // itself out horizontally first: Workspaces' grids warn when it flips). A test pins this list to the items that
+    // declare or inherit `property bool vertical`.
+    readonly property list<string> verticalItems: ["activeWindow", "avatar", "batteryIndicator", "bluetooth",
+        "clockWidget", "divisor", "docktoPanel", "hyprlandXkbIndicator", "launcherButton", "leftSidebarButton", "media",
+        "networkSpeed", "powerButton", "resources", "sysTray", "systemIcons", "updatesCount", "utilButtons", "visualizer",
+        "weatherBar", "workspaces"]
+
+    function hasItem(name: var): bool {
+        return typeof name === "string" && Object.prototype.hasOwnProperty.call(root.itemFiles, name);
+    }
+
+    // Ids already warned about, so a binding that re-runs does not repeat the warning
+    property var warnedIds: ({})
+    function getWidgetUrl(name: var): string {
+        if (!root.hasItem(name)) {
+            const key = String(name);
+            if (!root.warnedIds[key]) {
+                root.warnedIds[key] = true;
+                console.warn(`end4pc bar: skipping unknown layout id "${key}"`);
+            }
+            return "";
+        }
+        return Qt.resolvedUrl(root.itemFiles[name]);
+    }
+    // The initial properties the vertical bar gives an item it makes (an id outside the map gets none, and no URL)
+    function verticalProps(name: var): var {
+        return End4PcState.listHas(root.verticalItems, name) ? ({
+                vertical: true
+            }) : ({});
+    }
 
     // ---- the bar's windows, one per screen, for the drawers window's HyprlandFocusGrab (ShellState's note above
     // toggleInShortcutMode): with the bar window in the grab, a click on a bar button reaches the button while a
@@ -83,9 +146,12 @@ Singleton {
     // ---- the screen edges (fork Bar.qml exclusive zone and ScreenFrame.qml visibility, in one place)
 
     readonly property int cornerStyle: root.bar.cornerStyle
-    // Where the bar sits. The vertical bar is not ported (PR8): this bar loads only when end4pc.bar.vertical is false,
-    // but the frame keeps the fork's rule so it is right once it is.
+    // Where the bar sits: a vertical bar on the left, or with `bottom` on the right (the fork's reading of the key);
+    // a horizontal one at the top or bottom
     readonly property string barEdge: root.bar.vertical ? (root.bar.bottom ? "right" : "left") : (root.bar.bottom ? "bottom" : "top")
+    // M3 (3), M3 Hug (4) and Split Hug (6) wrap each section in a pill: the vertical bar then never counts as
+    // center-only (the fork's VerticalBarContent.useTabWrapper)
+    readonly property bool useTabWrapper: root.cornerStyle === 3 || root.cornerStyle === 4 || root.cornerStyle === 6
     // The fork reads the raw layouts here (not the tray-filtered ones BarContent draws)
     readonly property bool centerOnly: (root.bar.layouts.leftLayout?.length ?? 0) === 0
         && (root.bar.layouts.rightLayout?.length ?? 0) === 0
@@ -112,13 +178,20 @@ Singleton {
         }
         return false;
     }
-    readonly property bool drawnCenterOnly: !root.drawsAny(root.bar.layouts.leftLayout)
+    readonly property bool drawnCenterOnly: (!root.bar.vertical || !root.useTabWrapper)
+        && !root.drawsAny(root.bar.layouts.leftLayout)
         && !root.drawsAny(root.bar.layouts.rightLayout)
 
-    // The fork's normal bar exclusive zone (Bar.qml normalExclusiveZone plus the M3 Hug / Panel / Split Hug 4 px)
+    // The fork's normal bar exclusive zone: Bar.qml's normalExclusiveZone plus the M3 Hug / Panel / Split Hug 4 px, or
+    // for a vertical bar VerticalBar.qml's (its width, plus the gap Float (1) and M3 (3) leave inside the window)
     readonly property real barZone: {
         if (root.drawnCenterOnly && root.bar.centerOnlyReserveFrame)
             return root.bar.frameThickness;
+        // Float's and M3's gap are both hyprlandGapsOut (the fork's `hyprlandGapsOut || 5`), the one constant
+        // VerticalBar.qml's zone and edge gap read too, so the drawers' reserved edge and the window's zone stay equal
+        if (root.bar.vertical)
+            return End4PcAppearance.baseVerticalBarWidth
+                + (root.cornerStyle === 1 || root.cornerStyle === 3 ? End4PcAppearance.hyprlandGapsOut : 0);
         let zone = End4PcAppearance.baseBarHeight
             + (root.cornerStyle === 1 ? End4PcAppearance.hyprlandGapsOut : 0)
             + (root.cornerStyle === 2 ? -6 : 0);
@@ -131,12 +204,13 @@ Singleton {
     // regions and the desktop widgets sit past it). An auto-hiding bar takes nothing (it slides over the drawers'
     // room only while the pointer is on it), and neither does one Super+J hid on every screen (End4PcState.everyBarHidden:
     // the edges are one value for all screens, so with only some screens hidden the bar's room stays reserved; the
-    // single-monitor case is exact). M3 (3) floats 5 px off its edge. The frame is counted only while it is
-    // on (end4pc.bar.showFrame), on every edge it draws.
+    // single-monitor case is exact). A horizontal M3 (3) bar floats 5 px off its edge (a window margin); the vertical
+    // one keeps its gap inside the window, already in barZone. The frame is counted only while it is on
+    // (end4pc.bar.showFrame), on every edge it draws.
     function reservedFor(side: string): real {
         let px = root.frameVisibleFor(side) ? root.bar.frameThickness : 0;
-        if (side === root.barEdge && !root.bar.vertical && !root.bar.autoHide.enable && !End4PcState.everyBarHidden)
-            px += Math.max(0, root.barZone) + (root.cornerStyle === 3 ? 5 : 0);
+        if (side === root.barEdge && !root.bar.autoHide.enable && !End4PcState.everyBarHidden)
+            px += Math.max(0, root.barZone) + (root.cornerStyle === 3 && !root.bar.vertical ? 5 : 0);
         return Math.round(px);
     }
 }

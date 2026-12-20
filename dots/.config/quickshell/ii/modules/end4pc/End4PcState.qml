@@ -28,8 +28,8 @@ Singleton {
     // says (the frame's hover reveal and the reserved bottom/side edges read dockActive too).
     readonly property bool dockPorted: true
 
-    // The bar ids this shell can draw. Must stay equal to preset-import's SUPPORTED_ITEMS and to BarContent's itemFiles
-    // map (tools/tests/preset-import pins the three together).
+    // The bar ids this shell can draw. Must stay equal to preset-import's SUPPORTED_ITEMS and to BarControl's itemFiles
+    // map, which both end-4 bars load from (tools/tests/preset-import pins the three together).
     readonly property list<string> supportedItems: ["activeWindow", "avatar", "batteryIndicator", "bluetooth",
         "clockWidget", "divisor", "docktoPanel", "hyprlandXkbIndicator", "launcherButton", "leftSidebarButton", "media",
         "networkSpeed", "powerButton", "resources", "sysTray", "systemIcons", "updatesCount", "utilButtons", "visualizer",
@@ -46,12 +46,11 @@ Singleton {
         || root.anySupported(root.layouts.rightLayout)
 
     // The decision (plan D1): does the applied preset get the end-4 bar? presetsEnabled is part of it so turning presets
-    // off always brings back the Caelestia bar, whatever panelFamily the last apply left behind.
-    // The vertical bar is not ported (PR8): the importer never writes panelFamily "ii" for a vertical preset, and a
-    // stale or hand-edited vertical config must not hide the Caelestia bar while no end-4 bar loads (the loaders need
-    // !vertical too), so it counts here as no end-4 bar.
+    // off always brings back the Caelestia bar, whatever panelFamily the last apply left behind. A vertical preset gets
+    // one too (modules/end4pc/verticalBar): which of the two end-4 bars loads is horizontalBarActive /
+    // verticalBarActive below, never part of this decision.
     readonly property bool wanted: root.ported && Config.ready && Config.options.background.presetsEnabled
-        && Config.options.panelFamily === "ii" && root.hasItems && !Config.options.end4pc.bar.vertical
+        && Config.options.panelFamily === "ii" && root.hasItems
 
     // The two sides never share a frame (the owner's rule: strictly one bar). Flipping both from `wanted` at once is not
     // enough: a window that goes away is unmapped some frames after its loader lets go, while the other side draws at
@@ -68,7 +67,10 @@ Singleton {
     readonly property bool caelestiaHidden: root.wanted || root.end4Up || root.caelestiaHeld
 
     onWantedChanged: root.followWanted()
-    Component.onCompleted: root.followWanted()
+    Component.onCompleted: {
+        root.settledVertical = root.vertical;
+        root.followWanted();
+    }
     function followWanted(): void {
         if (root.wanted) {
             root.caelestiaHeld = false;
@@ -95,6 +97,43 @@ Singleton {
         onTriggered: root.caelestiaHeld = false
     }
 
+    // ---- which end-4 bar: the horizontal (modules/end4pc/bar) or the vertical one (modules/end4pc/verticalBar), by
+    // end4pc.bar.vertical. Strictly one bar holds between these two as well: a preset that turns the bar on its side
+    // while the end-4 bar stays up (one preset after another, or presets per workspace) would otherwise unload one and
+    // load the other at once, and the leaving window lingers some frames after its loader lets go (see switchGap). So
+    // for switchGap ms after `vertical` changes neither is up. barActive itself does not move (the frame and the
+    // Caelestia side stay as they are; the dock is made again after the new bar, Dock.barSettled). Only
+    // CaelestiaFamily's two bar loaders and the dock read these.
+    //
+    // The two read settledVertical, which only this file writes (at start, below, and when the gap ends), never `vertical`
+    // itself: read straight from the config, the bar that comes could turn on in the same change that turns the
+    // leaving one off, before onVerticalChanged below has set orientationHeld (QML gives no order between a binding and
+    // a handler on the same signal), and its loader would make it for that moment.
+    readonly property bool vertical: Config.options.end4pc.bar.vertical
+    property bool settledVertical: false
+    property bool orientationHeld: false
+    onVerticalChanged: {
+        // The leaving bar is still loaded here (settledVertical has not moved), so its edges are the ones to keep
+        root.heldReserved = {
+            top: root.barReservedTop,
+            bottom: root.barReservedBottom,
+            left: root.barReservedLeft,
+            right: root.barReservedRight
+        };
+        root.orientationHeld = true;
+        orientationTimer.restart();
+    }
+    Timer {
+        id: orientationTimer
+        interval: root.switchGap
+        onTriggered: {
+            root.settledVertical = root.vertical;
+            root.orientationHeld = false;
+        }
+    }
+    readonly property bool horizontalBarActive: root.barActive && !root.orientationHeld && !root.settledVertical
+    readonly property bool verticalBarActive: root.barActive && !root.orientationHeld && root.settledVertical
+
     // The dock never shows beside the Caelestia bar: a preset with a dock but no usable bar gets neither.
     readonly property bool dockActive: root.dockPorted && root.barActive && Config.options.end4pc.dock.enable
 
@@ -114,10 +153,23 @@ Singleton {
 
     // What the Caelestia side reads. Always 0 while the end-4 bar is off, whatever the writers above left behind, so
     // with the Caelestia bar up every drawer sits exactly where it always did. (The dock is never at the top.)
-    readonly property int reservedTop: root.barActive ? root.barReservedTop : 0
-    readonly property int reservedBottom: root.barActive ? root.barReservedBottom + (root.dockActive ? root.dockReservedBottom : 0) : 0
-    readonly property int reservedLeft: root.barActive ? root.barReservedLeft + (root.dockActive ? root.dockReservedLeft : 0) : 0
-    readonly property int reservedRight: root.barActive ? root.barReservedRight + (root.dockActive ? root.dockReservedRight : 0) : 0
+    // During the orientation gap no end-4 bar is loaded and the barReserved* above are 0; the drawers, desktop widgets
+    // and Background would go out to the screen edge and come back in 200 ms later. So for that moment the leaving
+    // bar's edges (heldReserved, kept by onVerticalChanged) stand in: one move, to the new bar's edges, when it comes.
+    property var heldReserved: ({
+            top: 0,
+            bottom: 0,
+            left: 0,
+            right: 0
+        })
+    readonly property int barShownTop: root.orientationHeld ? root.heldReserved.top : root.barReservedTop
+    readonly property int barShownBottom: root.orientationHeld ? root.heldReserved.bottom : root.barReservedBottom
+    readonly property int barShownLeft: root.orientationHeld ? root.heldReserved.left : root.barReservedLeft
+    readonly property int barShownRight: root.orientationHeld ? root.heldReserved.right : root.barReservedRight
+    readonly property int reservedTop: root.barActive ? root.barShownTop : 0
+    readonly property int reservedBottom: root.barActive ? root.barShownBottom + (root.dockActive ? root.dockReservedBottom : 0) : 0
+    readonly property int reservedLeft: root.barActive ? root.barShownLeft + (root.dockActive ? root.dockReservedLeft : 0) : 0
+    readonly property int reservedRight: root.barActive ? root.barShownRight + (root.dockActive ? root.dockReservedRight : 0) : 0
 
     // Plain loops: the layouts are Qt sequences (list<string>), not JS arrays.
     function listHas(list: var, id: string): bool {
@@ -210,10 +262,10 @@ Singleton {
     }
 
     // ---- the frame maps before the bar (CaelestiaFamily): Hyprland stacks exclusive zones in mapping order, so the
-    // bar's loader waits for this while end4pc.bar.showFrame is on. Written only by ScreenFrame: true a moment after
-    // its windows are made, false when it goes. Turning showFrame on while the bar is up therefore drops the bar for
-    // that moment and brings it back outside-in (no bar for a frame or two, never the Caelestia one: that side reads
-    // caelestiaHidden, which does not look at this).
+    // bar's loader (horizontal or vertical) waits for this while end4pc.bar.showFrame is on. Written only by
+    // ScreenFrame: true a moment after its windows are made, false when it goes. Turning showFrame on while the bar is
+    // up therefore drops the bar for that moment and brings it back outside-in (no bar for a frame or two, never the
+    // Caelestia one: that side reads caelestiaHidden, which does not look at this).
     property bool frameReady: false
 
     // Which screen edges the pointer is on, per screen ("<screen name>:<side>"), for the fork's frame and auto-hide.

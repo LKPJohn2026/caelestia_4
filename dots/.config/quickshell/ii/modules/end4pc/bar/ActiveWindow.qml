@@ -31,7 +31,7 @@ Item {
         return root.activeWindow?.appId ?? root.biggestWindow?.class ?? "";
     }
 
-    // Only the vertical layout shows the icon (the vertical bar, PR8); the horizontal one shows app and title
+    // Only the vertical layout shows the icon (in modules/end4pc/verticalBar); the horizontal one shows app and title
     property var mainAppIconSource: {
         if (!root.vertical)
             return "";

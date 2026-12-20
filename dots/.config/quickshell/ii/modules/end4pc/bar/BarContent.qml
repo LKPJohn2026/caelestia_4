@@ -1,4 +1,4 @@
-// Ported from pctrade/end4-pC fdbcc08 (GPL-3.0-or-later as upstream), modules/ii/bar/BarContent.qml; caelestia4 changes: items only from a fixed id-to-file map (plan D4), reads end4pc.bar and End4PcAppearance, no glass, one delegate for the three sections
+// Ported from pctrade/end4-pC fdbcc08 (GPL-3.0-or-later as upstream), modules/ii/bar/BarContent.qml; caelestia4 changes: items only from BarControl's fixed id-to-file map (plan D4), reads end4pc.bar and End4PcAppearance, no glass, one delegate for the three sections
 import QtQuick
 import QtQuick.Layouts
 import Quickshell
@@ -13,10 +13,10 @@ import qs.modules.end4pc.widgets
 
 // caelestia4: the bar's three sections (left, middle, right), each a row of BarGroups holding the preset's items.
 // - Layout ids come from the preset (Config.options.end4pc.bar.layouts) and name files, so they are checked twice
-//   (plan D4): preset-import lets through only its SUPPORTED_ITEMS, and here only an id in itemFiles below is ever
-//   turned into a URL. Any other id (a stale or hand-edited config.json) is skipped with a warning: no layout id can
-//   load an arbitrary file. itemFiles must stay equal to preset-import's SUPPORTED_ITEMS and End4PcState.supportedItems
-//   (a test pins the three).
+//   (plan D4): preset-import lets through only its SUPPORTED_ITEMS, and here only an id in BarControl.itemFiles is ever
+//   turned into a URL (the vertical bar goes through the same map, with the same ids). Any other id (a stale or
+//   hand-edited config.json) is skipped with a warning: no layout id can load an arbitrary file. itemFiles must stay
+//   equal to preset-import's SUPPORTED_ITEMS and End4PcState.supportedItems (a test pins the three).
 // - The fork's glass (WindowGlass, glass tabs and flares) is not ported; every surface paints its own colour.
 // - The fork repeated one Loader delegate six times (three sections, with and without the M3 pill wrapper); here one
 //   delegate takes a prepared entry list (id, count, visualizer mirroring) for any section.
@@ -29,47 +29,12 @@ Item {
 
     readonly property var conf: Config.options.end4pc.bar
 
-    // ---- the only files a layout id can load (plan D4). id -> file in this folder.
-    readonly property var itemFiles: ({
-        "activeWindow": "ActiveWindow.qml",
-        "avatar": "Avatar.qml",
-        "batteryIndicator": "BatteryIndicator.qml",
-        "bluetooth": "Bluetooth.qml",
-        "clockWidget": "ClockWidget.qml",
-        "divisor": "Divisor.qml",
-        "docktoPanel": "DocktoPanel.qml",
-        "hyprlandXkbIndicator": "HyprlandXkbIndicator.qml",
-        "launcherButton": "LauncherButton.qml",
-        "leftSidebarButton": "LeftSidebarButton.qml",
-        "media": "Media.qml",
-        "networkSpeed": "NetworkSpeed.qml",
-        "powerButton": "PowerButton.qml",
-        "resources": "Resources.qml",
-        "sysTray": "SysTray.qml",
-        "systemIcons": "SystemIcons.qml",
-        "updatesCount": "UpdatesCount.qml",
-        "utilButtons": "UtilButtons.qml",
-        "visualizer": "Visualizer.qml",
-        "weatherBar": "WeatherBar.qml",
-        "workspaces": "Workspaces.qml"
-    })
-
+    // ---- layout ids to files: only through BarControl's itemFiles map (plan D4), shared with the vertical bar
     function hasItem(name: var): bool {
-        return typeof name === "string" && Object.prototype.hasOwnProperty.call(root.itemFiles, name);
+        return BarControl.hasItem(name);
     }
-
-    // Ids already warned about, so a binding that re-runs does not repeat the warning
-    property var warnedIds: ({})
     function getWidgetUrl(name: var): string {
-        if (!root.hasItem(name)) {
-            const key = String(name);
-            if (!root.warnedIds[key]) {
-                root.warnedIds[key] = true;
-                console.warn(`end4pc bar: skipping unknown layout id "${key}"`);
-            }
-            return "";
-        }
-        return Qt.resolvedUrl(root.itemFiles[name]);
+        return BarControl.getWidgetUrl(name);
     }
 
     readonly property bool isMaterial: root.conf.cornerStyle === 3 || root.conf.cornerStyle === 4

@@ -12,8 +12,8 @@ import qs.modules.end4pc.widgets
 import qs.modules.caelestia.adapters as CA
 
 // caelestia4: end-4-pC's horizontal top or bottom bar, as the applied preset arranges it. It is loaded only while
-// End4PcState.barActive (and the preset's bar is not vertical), by the panel family's loader; nothing in here decides
-// between this bar and Caelestia's (plan D1). Changes from the fork:
+// End4PcState.horizontalBarActive (the end-4 bar is up and the preset's bar is not vertical), by the panel family's
+// loader; nothing in here decides between this bar and Caelestia's or the vertical one (plan D1). Changes from the fork:
 // - settings from the preset's block (Config.options.end4pc.bar, plan D2) and sizes from End4PcAppearance (critique
 //   A5), never from the owner's `bar` block;
 // - one bar per screen Caelestia's drawers are on (CA.Screens.screens), not the fork's bar.screenList;

@@ -77,6 +77,8 @@ check(idx("hyprland.shellOverrides.main") == #order, "the shell overrides (Nexus
 
 check(layerRules["quickshell:bar"] and layerRules["quickshell:bar"].animation == "slide",
     "the end-4 bar layer (quickshell:bar) slides in")
+check(layerRules["quickshell:verticalBar"] and layerRules["quickshell:verticalBar"].animation == "slide",
+    "the end-4 vertical bar layer (quickshell:verticalBar, the namespace VerticalBar.qml and StyledPopup use) slides in")
 check(layerRules["quickshell:dock"] and layerRules["quickshell:dock"].animation == "slide",
     "the end-4 dock layer (quickshell:dock) slides in from its own edge")
 check(layerRules["quickshell:screenframe"] and layerRules["quickshell:screenframe"].no_anim == true
