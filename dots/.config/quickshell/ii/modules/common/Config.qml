@@ -78,7 +78,147 @@ Singleton {
         JsonAdapter {
             id: configOptionsJsonAdapter
 
-            property string panelFamily: "caelestia" // caelestia4: unused, only the Caelestia panels exist (kept so old config files load)
+            // caelestia4: "caelestia" or "ii". Not read or written by anything yet: preset-import
+            // (scripts/presets/preset-import.py) will write it on every apply and disable, and End4PcState will read it.
+            // "ii" will mean the applied preset carries an end-4 bar, to be shown instead of Caelestia's; one bar, never both.
+            property string panelFamily: "caelestia"
+
+            // caelestia4: the applied preset's end-4 bar and dock (pctrade/end4-pC fdbcc08, its bar and dock blocks).
+            // Nothing reads or writes it yet: preset-import will write it and the end-4 bar and dock port (modules/end4pc)
+            // will read it. The owner's own `bar` and `dock` blocks below are never touched by presets. Same keys, types
+            // and defaults as the fork, except keys the shell keeps as the owner's or as constants, which are left out on
+            // purpose: bar.screenList, bar.weather, bar.media.preferredPlayer, bar.utilButtons.isRecording,
+            // bar.topLeftIcon, bar.aiUsage and dock.ignoredAppRegexes (tools/tests/end4pc-config pins this list against
+            // the fork's Config.qml). Never add the preset-only lists bar.dynamicIsland.leftWidgets/rightWidgets either:
+            // they are not fork Config.qml keys, only some presets carry them.
+            // Kept as one contiguous block so it rebases cleanly onto branches that also edit this file.
+            property JsonObject end4pc: JsonObject {
+                property JsonObject bar: JsonObject {
+                    property JsonObject autoHide: JsonObject {
+                        property bool enable: false
+                        property int hoverRegionWidth: 2
+                        property bool pushWindows: false
+                        property JsonObject showWhenPressingSuper: JsonObject {
+                            property bool enable: true
+                            property int delay: 140
+                        }
+                    }
+                    property bool showFrame: false // draw the fork's screen frame around the bar
+                    property real frameThickness: 4
+                    property string frameColor: "black" // a colour name (Appearance.getColorFromName)
+                    property bool followFrameColor: false
+                    property bool centerOnlyReserveFrame: false
+                    property bool bottom: false // bar on the bottom edge instead of the top
+                    property int cornerStyle: 0 // 0 Hug, 1 Float, 2 Plain rectangle, 3 M3, 4 M3 Hug, 5 Panel, 6 Split Hug
+                    property string groupColor: "layer1" // a colour name (Appearance.getColorFromName)
+                    property bool floatStyleShadow: true // shadow behind the bar when cornerStyle is 1 (Float)
+                    property string borderless: "pills" // segmented | transparent | pills | separated (a string, unlike bar.borderless)
+                    property list<var> widgetStyles: []
+                    property bool showBackground: true
+                    property bool verbose: true
+                    property bool vertical: false // vertical bar; falls back to Caelestia's bar until that bar is ported
+                    property JsonObject resources: JsonObject {
+                        property string style: "filled"
+                        property bool showValue: false
+                        property bool alwaysShowSwap: false
+                        property bool alwaysShowCpu: true
+                        property bool alwaysShowCpuTemp: false
+                        property bool alwaysShowDisk: false
+                        property bool alwaysShowRam: true
+                        property int memoryWarningThreshold: 95
+                        property int swapWarningThreshold: 85
+                        property int cpuWarningThreshold: 90
+                    }
+                    property JsonObject dynamicIsland: JsonObject {
+                        property string visualizerStyle: "dots" // dots | wave | none
+                        property bool showMediaControls: false
+                        property string leftWidget: "none"
+                        property string rightWidget: "none"
+                    }
+                    property JsonObject divider: JsonObject {
+                        property string style: "rect" // rect | dot | space
+                        property int spacing: 20
+                    }
+                    property JsonObject layouts: JsonObject { // bar item ids per section, filtered by preset-import
+                        property list<string> leftLayout: ["launcherButton", "workspaces", "activeWindow"]
+                        property list<string> middleLayout: ["clockWidget"]
+                        property list<string> rightLayout: ["sysTray", "utilButtons", "systemIcons", "powerButton"]
+                    }
+                    property JsonObject battery: JsonObject {
+                        property string style: "bar"
+                        property bool showPercentage: true
+                        property bool showCharging: true
+                    }
+                    property JsonObject utilButtons: JsonObject {
+                        property bool showScreenSnip: true
+                        property bool showColorPicker: true
+                        property bool showMicToggle: false
+                        property bool showKeyboardToggle: false
+                        property bool showWallpaperToggle: true
+                        property bool showDarkModeToggle: false
+                        property bool showPerformanceProfileToggle: false
+                        property bool showScreenRecord: false
+                    }
+                    property JsonObject workspaces: JsonObject {
+                        property bool monochromeIcons: true
+                        property int shown: 10
+                        property bool showAppIcons: false
+                        property string indicatorStyle: "dot" // dot | icon
+                        property string style: "default" // default | gnome | dots | ticks
+                        property bool alwaysShowNumbers: true
+                        property int showNumberDelay: 300 // milliseconds
+                        property list<string> numberMap: ["1", "2"] // shown instead of the workspace numbers
+                        property bool useNerdFont: false
+                    }
+                    property JsonObject indicators: JsonObject {
+                        property JsonObject notifications: JsonObject {
+                            property bool showUnreadCount: false
+                        }
+                    }
+                    property JsonObject tooltips: JsonObject {
+                        property bool enable: true
+                        property bool clickToShow: false
+                        property string style: "default" // default | morph
+                    }
+                    property JsonObject media: JsonObject {
+                        property bool alwaysVisible: false
+                        property bool onlyTitle: false
+                        property int maxWidth: 280
+                        property int minWidth: 100
+                        property bool showLyrics: false
+                    }
+                }
+                property JsonObject dock: JsonObject {
+                    property bool enable: false // shown only together with the end-4 bar
+                    property bool showBackground: true
+                    property string style: "float" // float | hug
+                    property string position: "bottom" // bottom | left | right
+                    property bool showBorder: true
+                    property real borderWidth: 1
+                    property string borderColor: "layer0Border"
+                    property string backgroundColor: "layer0"
+                    property real radius: 23
+                    property bool followFrameColor: false
+                    property bool showPreviews: true
+                    property bool showTooltips: true // app name on hover; shown in the preview header when previews open
+                    property bool scrollToCycleWindows: false // scroll on an app icon to focus its next or previous window
+                    property real iconSize: 33
+                    property real iconSpacing: 0
+                    property bool showPinButton: true
+                    property bool showAppsButton: true
+                    property bool showMedia: true
+                    property bool monochromeIcons: true
+                    property real height: 60
+                    property real magnification: 1.2
+                    property bool magnify: false
+                    property real hoverRegionHeight: 2
+                    property bool pinnedOnStartup: false
+                    property bool hoverToReveal: true // when false, reveals only on an empty workspace
+                    // Desktop entry ids of the pinned apps. Pins are kept per preset, not reset on apply: this key
+                    // holds the list of the preset in use (preset-import keeps each preset's own list).
+                    property list<string> pinnedApps: ["org.kde.dolphin", "kitty"]
+                }
+            }
 
             // caelestia4: behaviour settings for the Caelestia-design panel family.
             // Visual tokens (rounding, spacing, animation) live in Caelestia's ~/.config/caelestia/shell.json.
