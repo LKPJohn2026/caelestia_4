@@ -9,7 +9,8 @@ and end4-pC's bar and dock (end4pc in the shell's config, every field checked: E
 and autostart are left alone, and so are the bar's weather, player and screens and the dock's ignore list (yours).
 
 One bar is on screen at a time: end-4's bar (panelFamily "ii") only for a preset that carries one this shell can draw
-(bar_family(): presets on, the preset's panelFamily "ii", at least one bar item ported, and not vertical until the
+(bar_family(): presets on, the preset's panelFamily "ii", at least one bar item ported (a divisor alone is not one),
+and not vertical until the
 vertical bar is ported), else Caelestia's, and then no dock. Presets per workspace swap the bar with the preset. Presets
 off (--disable) is always Caelestia's bar. Dock pins changed by hand are kept per preset (--set-pins) and win over the
 preset's own at each apply.
@@ -303,15 +304,26 @@ BAR_ITEMS = frozenset({
     "dynamicIsland", "hyprlandXkbIndicator", "launcherButton", "leftSidebarButton", "liveWallpaper", "media",
     "networkSpeed", "powerButton", "resources", "sysTray", "systemIcons", "updatesCount", "utilButtons", "visualizer",
     "weatherBar", "workspaces"})
-# the ids the ported bar can draw (modules/end4pc/bar; its id map must stay equal to this). Empty until the bar is
-# ported, so until then every preset gets the Caelestia bar; each port adds its ids here
-SUPPORTED_ITEMS = frozenset()
+# the ids the ported bar can draw: BarContent.qml's itemFiles map in modules/end4pc/bar and End4PcState.supportedItems
+# must stay equal to this (tools/tests/preset-import pins the three). Each later port adds its ids here (docktoPanel
+# with the dock, dynamicIsland with the island); liveWallpaper is not ported
+SUPPORTED_ITEMS = frozenset({
+    "activeWindow", "avatar", "batteryIndicator", "bluetooth", "clockWidget", "divisor", "hyprlandXkbIndicator",
+    "launcherButton", "leftSidebarButton", "media", "networkSpeed", "powerButton", "resources", "sysTray",
+    "systemIcons", "updatesCount", "utilButtons", "visualizer", "weatherBar", "workspaces"})
 # known ids never taken from a preset (dropped without a word, as the keys Config.qml leaves out): aiUsage shows the
 # usage of outside AI services
 NEVER_ITEMS = frozenset({"aiUsage"})
 # a vertical preset gets the Caelestia bar until end-4's vertical bar is ported (then: True)
 VERTICAL_SUPPORTED = False
+# the dock isn't ported yet (then: True). Its settings are still written whole, so they take effect once it is; until
+# then the shell shows no dock (End4PcState.dockPorted) and apply doesn't say there is one
+DOCK_SUPPORTED = False
 REPEATABLE_ITEMS = frozenset({"visualizer", "divisor"})  # the only ids end4-pC lets the layouts hold more than once
+# Ids that draw nothing of their own: a layout of only these is an empty bar, so it does not get end-4's bar
+# (bar_family(); End4PcState.hasItems in the shell skips the same ids). The tray stays an item although it can be empty:
+# it fills at any moment, and the bar must not come and go with it
+SEPARATOR_ITEMS = frozenset({"divisor"})
 MIDDLE_ONLY_ITEMS = frozenset({"dynamicIsland"})  # the island sits in the middle of a horizontal bar only
 LAYOUTS = ("leftLayout", "middleLayout", "rightLayout")
 MAX_LAYOUT = 12  # ids in one layout (the longest a real preset has is 9)
@@ -697,7 +709,7 @@ def bar_family(ii, preset, tree, unported, vertical_supported=None):
         return "caelestia", "the preset has no end-4 bar"
     if tree["bar"]["vertical"] and not vertical_ok:
         return "caelestia", "its vertical bar isn't ported yet"
-    if not any(tree["bar"]["layouts"][name] for name in LAYOUTS):
+    if not any(item not in SEPARATOR_ITEMS for name in LAYOUTS for item in tree["bar"]["layouts"][name]):
         return "caelestia", "its bar items aren't ported yet" if unported else "its bar has no items"
     return "ii", ""
 
@@ -2174,7 +2186,7 @@ def apply(preset_arg, args):
     ii["end4pc"] = end4pc
     if family == "ii":
         items = sum(len(end4pc["bar"]["layouts"][k]) for k in LAYOUTS)
-        dock = ", dock" + (" (your pins)" if pins is not None else "") if end4pc["dock"]["enable"] else ""
+        dock = ", dock" + (" (your pins)" if pins is not None else "") if end4pc["dock"]["enable"] and DOCK_SUPPORTED else ""
         applied.append(f"end-4 bar ({items} items){dock}")
     else:
         applied.append(f"Caelestia bar ({why})")

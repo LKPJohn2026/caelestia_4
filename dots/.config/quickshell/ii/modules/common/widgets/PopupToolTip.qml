@@ -9,6 +9,7 @@ import Quickshell
 Item {
     id: root
     property string text: ""
+    property int textFormat: Text.AutoText // caelestia4: see StyledToolTipContent.textFormat
     property bool extraVisibleCondition: true
     property bool alternativeVisibleCondition: false
     property real horizontalPadding: 10
@@ -28,6 +29,7 @@ Item {
         id: contentItem
         anchors.centerIn: parent
         text: root.text
+        textFormat: root.textFormat
         shown: false
         Component.onCompleted: shown = true
         horizontalPadding: root.horizontalPadding

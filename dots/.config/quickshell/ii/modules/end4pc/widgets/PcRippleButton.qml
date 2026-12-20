@@ -204,6 +204,7 @@ Button {
     }
 
     contentItem: StyledText {
+        textFormat: Text.PlainText
         text: root.buttonText
     }
 }

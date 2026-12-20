@@ -40,7 +40,14 @@ real.window_rule = function(spec)
     if type(spec) == "table" and spec.name == "game-effects" then effectsAt = #order end
     return handle
 end
-for _, n in ipairs({ "layer_rule", "workspace_rule", "bind", "curve", "animation", "gesture", "monitor",
+-- the layer rules' namespaces, and what each set (a preset's end-4 bar and frame need theirs)
+local layerRules = {}
+real.layer_rule = function(spec)
+    local ns = type(spec) == "table" and type(spec.match) == "table" and spec.match.namespace
+    if ns then layerRules[ns] = spec end
+    return handle
+end
+for _, n in ipairs({ "workspace_rule", "bind", "curve", "animation", "gesture", "monitor",
     "env", "exec_cmd", "dispatch", "device", "permission", "unbind" }) do
     real[n] = function() return handle end
 end
@@ -67,6 +74,12 @@ check(idx("hyprland.variables") < idx("hyprland.execs") and idx("custom.variable
 check(effectsAt and effectsAt >= idx("custom.gaming") and effectsAt < idx("custom.keybinds"),
     "the game effect rule comes after custom/gaming.lua (a game added there gets the effects)")
 check(idx("hyprland.shellOverrides.main") == #order, "the shell overrides (Nexus) load last: Nexus wins over custom/")
+
+check(layerRules["quickshell:bar"] and layerRules["quickshell:bar"].animation == "slide",
+    "the end-4 bar layer (quickshell:bar) slides in")
+check(layerRules["quickshell:screenframe"] and layerRules["quickshell:screenframe"].no_anim == true
+    and layerRules["quickshell:screenframe"].blur == nil,
+    "the end-4 screen frame (quickshell:screenframe) has no animation and keeps the quickshell:.* blur (as upstream end-4)")
 
 -- values that moved: from the file they live in now
 local function from(key, file, value)

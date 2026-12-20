@@ -12,6 +12,7 @@ import qs.modules.caelestia.adapters
 import qs.services
 import qs.services.acp
 import qs.services.team
+import qs.modules.end4pc as E4PC
 
 ShellRoot {
     id: root
@@ -87,6 +88,27 @@ ShellRoot {
                 for (const name of ["assistantAgent", "assistantTerminal", "assistantDictate", "agentPanic"])
                     root.check(root.shortcut(name) !== null, "the shortcut " + name + " is registered");
                 root.check(root.shortcut("assistantDictate").description !== "", "the shortcuts have a description");
+            },
+            // Super+J and its aliases go to the bar that is up: Caelestia's (ScreenState.barHidden) or, while
+            // End4PcState.barActive, the preset's end-4 bar on the focused screen (End4PcState), never both
+            () => {
+                E4PC.End4PcState.barActive = false;
+                E4PC.End4PcState.calls = [];
+                ShellState.state.barHidden = false;
+                kb.barHidden("toggle");
+                root.check(ShellState.state.barHidden === true && E4PC.End4PcState.calls.length === 0,
+                    "Super+J with the Caelestia bar: barHidden toggles, the end-4 bar is not touched");
+                kb.barHidden(false);
+                root.check(ShellState.state.barHidden === false, "barOpen with the Caelestia bar: shown");
+                E4PC.End4PcState.barActive = true;
+                kb.barHidden("toggle");
+                kb.barHidden(true);
+                kb.barHidden(false);
+                root.check(ShellState.state.barHidden === false
+                    && JSON.stringify(E4PC.End4PcState.calls) === JSON.stringify(["toggle", true, false]),
+                    "Super+J / barClose / barOpen with the end-4 bar: its focused screen, barHidden untouched");
+                E4PC.End4PcState.barActive = false;
+                E4PC.End4PcState.calls = [];
             },
             // Super+Ctrl+A: the agent backend, kept; the drawer opens; the input gets the focus once it exists
             () => {

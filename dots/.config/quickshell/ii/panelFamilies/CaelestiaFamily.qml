@@ -25,6 +25,9 @@ import qs.modules.caelestia.assistant as CAssistant
 import qs.modules.ii.lock
 import qs.modules.caelestia.overlay
 import qs.modules.caelestia.wallpaperSelector as CWallpaper
+import qs.modules.end4pc as E4PC
+import qs.modules.end4pc.bar as E4PCBar
+import qs.modules.end4pc.frame as E4PCFrame
 
 Scope {
     // Caelestia core
@@ -50,4 +53,21 @@ Scope {
     PanelLoader { component: Lock {} }
     PanelLoader { component: Overlay {} }
     PanelLoader { component: CWallpaper.WallpaperSelector {} } // Ctrl+Super+T (end-4 Wallpapers service, Caelestia style)
+
+    // A preset's end-4-pC bar (modules/end4pc, plan D1): loaded only while End4PcState.barActive, the one switch the
+    // Caelestia bar also follows (it hides on End4PcState.caelestiaHidden). The vertical bar is not ported (PR8), so
+    // a vertical preset keeps the Caelestia bar. The preset's own screen frame comes with the bar when it asks for one.
+    // The frame comes first, and the bar waits for it (End4PcState.frameReady): Hyprland stacks layer-shell exclusive
+    // zones in the order the surfaces map, so a frame strip mapped after the bar would sit between the bar and the
+    // screen edge instead of outside it. Both read only barActive, so neither can ever bring the Caelestia bar back.
+    PanelLoader {
+        extraCondition: E4PC.End4PcState.barActive && !Config.options.end4pc.bar.vertical
+            && Config.options.end4pc.bar.showFrame
+        component: E4PCFrame.ScreenFrame {}
+    }
+    PanelLoader {
+        extraCondition: E4PC.End4PcState.barActive && !Config.options.end4pc.bar.vertical
+            && (!Config.options.end4pc.bar.showFrame || E4PC.End4PcState.frameReady)
+        component: E4PCBar.Bar {}
+    }
 }

@@ -6,6 +6,7 @@
 # (shell.qml). Then the `assistant` IPC target through `qs ipc` on this test instance only: `show` lists exactly
 # agent and panic (C18), `call assistant panic` is panic(true), dictate and terminal do not exist. With policies.ai 0
 # (no AI) the agent keys, `call assistant agent` and a staged hand-off do nothing (the panic key still works).
+# Super+J and its aliases reach the bar that is up (stub End4PcState).
 # Isolation: a temporary shell root with a copy of KeybindBridge.qml and stub services (stubs/: no agent, no Voxtype,
 # no Hyprland), offscreen, env -i, a made-up HOME and runtime directory (so `qs ipc` can only reach this instance), a
 # private D-Bus. Run by tools/ci-qml.sh (QMLRUN). Prints "SMOKE OK" when all passed.

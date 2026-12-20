@@ -8,7 +8,8 @@
 //   Super (tap)      searchToggleRelease (+Interrupt) -> Caelestia launcher (merged with end-4 search)
 //   Super+V / Super+.  overviewClipboardToggle / overviewEmojiToggle -> launcher pre-filled with ";" / ":"
 //   Super+A/B/O      sidebarLeftToggle(+Open/Close/ToggleDetach) -> Assistant drawer (end-4 AI / translator)
-//   Super+J          barToggle -> hide/show the bar (ScreenState.barHidden)
+//   Super+J          barToggle -> hide/show the bar on the focused screen (ScreenState.barHidden, or the preset's
+//                    end-4 bar through End4PcState while End4PcState.barActive)
 //   Super+Ctrl+A / Super+Ctrl+Shift+A / Super+Ctrl+D / Super+Shift+Esc  assistantAgent / assistantTerminal /
 //                    assistantDictate / agentPanic -> the agent, its terminal hand-off, dictation, the panic key
 // Alt+Tab (workspaces) is overview/Overview.qml, Super+Tab (windows) windowSwitcher/WindowSwitcher.qml. Cheatsheet, region tools, left sidebar, lock… are the
@@ -23,6 +24,7 @@ import qs.services as E4S // caelestia4: keep (Ai, Dictation, AssistantHandoff, 
 import qs.services.acp as E4Acp // caelestia4: keep (AcpClient)
 import qs.services.team as E4Team // caelestia4: keep (TeamController: the Assistant's page)
 import qs.modules.caelestia.adapters
+import qs.modules.end4pc as E4PC // caelestia4: keep (which bar is up, and Super+J on the preset's end-4 bar)
 
 Scope {
     id: root
@@ -115,12 +117,23 @@ Scope {
         s[name] = value === "toggle" ? !s[name] : value;
     }
 
-    // Super+J: hide/show the bar on the focused screen (end-4 "barToggle"). Hidden = like Caelestia's
-    // non-persistent bar: only the frame edge, and hovering the edge still reveals it.
+    // Super+J, barOpen/barClose and the "bar" IPC: hide/show the bar on the focused screen. hidden: true, false or
+    // "toggle". These names are registered here only: the end-4 bar has no IpcHandler or shortcuts of its own, so
+    // whichever bar is up (End4PcState.barActive, the one switch) gets them.
+    //  - Caelestia's bar: ScreenState.barHidden, like its non-persistent bar (only the frame edge; hovering the edge
+    //    still reveals it).
+    //  - the preset's end-4 bar: unloaded on that screen only (End4PcState's per-screen set, critique E4).
+    function barHidden(hidden: var): void {
+        if (E4PC.End4PcState.barActive)
+            E4PC.End4PcState.setFocusedBarHidden(hidden);
+        else
+            root.setDrawer("barHidden", hidden);
+    }
+
     GlobalShortcut {
         name: "barToggle"
         description: "Toggles the bar"
-        onPressed: root.setDrawer("barHidden", "toggle")
+        onPressed: root.barHidden("toggle")
     }
 
     GlobalShortcut {
@@ -427,13 +440,13 @@ Scope {
     GlobalShortcut {
         name: "barOpen"
         description: "Shows the bar"
-        onPressed: root.setDrawer("barHidden", false)
+        onPressed: root.barHidden(false)
     }
 
     GlobalShortcut {
         name: "barClose"
         description: "Hides the bar"
-        onPressed: root.setDrawer("barHidden", true)
+        onPressed: root.barHidden(true)
     }
 
     GlobalShortcut {
@@ -453,13 +466,13 @@ Scope {
         target: "bar"
 
         function toggle(): void {
-            root.setDrawer("barHidden", "toggle");
+            root.barHidden("toggle");
         }
         function open(): void {
-            root.setDrawer("barHidden", false);
+            root.barHidden(false);
         }
         function close(): void {
-            root.setDrawer("barHidden", true);
+            root.barHidden(true);
         }
     }
 

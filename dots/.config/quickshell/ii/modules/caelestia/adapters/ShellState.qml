@@ -57,10 +57,10 @@ Singleton {
         return wrapper ? wrapper.openInShortcutMode(drawer, open) : false;
     }
 
-    // Caveat for the end-4 bar's buttons (PR6): the dashboard, sidebar, launcher, session and assistant hold a
-    // HyprlandFocusGrab on the drawers window only (ContentWindow.qml), so a click on a button in another window clears
-    // the grab, which closes the drawer before this runs, and the toggle then opens it again. PR6 adds the end-4 bar's
-    // window to that grab's windows, so the click reaches the button with the drawer still open.
+    // For the end-4 bar's buttons: the dashboard, sidebar, launcher, session and assistant hold a HyprlandFocusGrab
+    // (ContentWindow.qml). A click in a window outside it clears the grab, which closes the drawer before this runs, and
+    // the toggle would then open it again; so the end-4 bar's window on that screen is in the grab's windows
+    // (BarControl.windowsFor), and the click reaches the button with the drawer still open.
     function toggleInShortcutMode(screen: ShellScreen, drawer: string): bool {
         const s = forScreen(screen);
         return typeof s[drawer] === "boolean" && openInShortcutMode(screen, drawer, !s[drawer]);

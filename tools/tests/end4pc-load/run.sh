@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
-# caelestia4: every file under modules/end4pc (the end-4-pC bar and dock foundations) built for real in Quickshell
-# without a desktop: shell.qml creates each singleton, a WorkspaceModel and each widget, and checks the gate stays shut
-# (End4PcState.ported is false). Fails on a FAIL line, a run that does not finish, a QML error, or any warning that
-# names a file under modules/end4pc. Nothing loads these files in the real shell yet, so this is their only run.
+# caelestia4: every file under modules/end4pc (the end-4-pC bar foundations, the horizontal bar and its frame) built
+# for real in Quickshell without a desktop: shell.qml creates each singleton, a WorkspaceModel, each widget and each
+# bar item, loads every layout id through BarContent's map, and drives the switch (End4PcState.barActive) through the
+# config. Fails on a FAIL line, a run that does not finish, a QML error, or any warning that names a file under
+# modules/end4pc. Without a compositor the bar's and frame's layer-shell windows are stand-ins (below).
 #
 # Isolation: a temporary copy of the shell (submodules filled, the stub over it) under /var/tmp, the offscreen Qt platform (no
 # compositor), env -i, a made-up HOME and runtime directory, a private D-Bus session. No Hyprland signature, so the
@@ -32,10 +33,12 @@ source tools/lib-fill-submodules.sh
 fill_submodules "$shell" || exit 2
 # Only the services the end4pc files use (and what those need): the rest of qs.services needs a compositor
 # (PanelWindow) to load at all. A service an end4pc file starts using must be added here.
-keep=(AppLauncher AppSearch Battery BluetoothStatus HyprlandData MprisController Network SystemInfo Translation)
+keep=(AppLauncher AppSearch Audio Battery BluetoothStatus DateTime GlobalFocusGrab HyprlandData HyprlandXkb
+  MprisController Network ResourceUsage SystemInfo Todo TrayService Translation)
 args=()
 for k in "${keep[@]}"; do args+=(! -name "$k.qml"); done
 find "$shell/services" -maxdepth 1 -name '*.qml' "${args[@]}" -delete
+# stubs/: the stand-in window, and services that would reach out (Weather: a stub, so no request to wttr.in)
 cp -R "$here/stubs/." "$shell/"
 cp "$here/shell.qml" "$shell/shell.qml"
 # StyledPopup's popup window is a PanelWindow, which offscreen has no backend for: in the copy only, it becomes the
@@ -46,6 +49,14 @@ if [[ $(grep -c 'component: PanelWindow {' "$popup") -ne 1 ]] ||
   echo "FAIL: StyledPopup.qml no longer has exactly one 'component: PanelWindow {' (update run.sh)"; exit 1
 fi
 sed -i 's/component: PanelWindow {/component: TestPanelWindow {/' "$popup"
+# The same for the bar's window and the frame's strips, one PanelWindow each (the stand-in copied next to them)
+for f in modules/end4pc/bar/Bar.qml modules/end4pc/frame/ScreenFrame.qml; do
+  if [[ $(grep -c 'PanelWindow' "$shell/$f") -ne 1 ]] || ! grep -qE '(component|component [A-Za-z]+): PanelWindow \{' "$shell/$f"; then
+    echo "FAIL: $f no longer has exactly one PanelWindow component (update run.sh)"; exit 1
+  fi
+  sed -i -E 's/: PanelWindow \{/: TestPanelWindow {/' "$shell/$f"
+  cp "$here/stubs/modules/end4pc/widgets/TestPanelWindow.qml" "$(dirname "$shell/$f")/"
+done
 
 fail=0
 # Every file under modules/end4pc is built by shell.qml: a new one must be added there, or it would go untested
@@ -55,7 +66,7 @@ code=$(sed -E -e "s/\"([^\"\\\\]|\\\\.)*\"//g" -e "s/'([^'\\\\]|\\\\.)*'//g" -e 
 missing=""
 while IFS= read -r f; do
   name=$(basename "$f" .qml)
-  grep -qE "(^|[^[:alnum:]_])[EMSW]\.$name([^[:alnum:]_]|\$)" <<<"$code" || missing+=" $name"
+  grep -qE "(^|[^[:alnum:]_])[EMSWBF]\.$name([^[:alnum:]_]|\$)" <<<"$code" || missing+=" $name"
 done < <(find "$II/modules/end4pc" -name '*.qml' | sort)
 if [[ -z $missing ]]; then echo "ok: shell.qml builds every file under modules/end4pc"
 else echo "FAIL: shell.qml does not build:$missing"; fail=1; fi

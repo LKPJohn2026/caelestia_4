@@ -12,8 +12,15 @@
 #   4. code that breaks on Qt sequences or old QML engines: ??=, flatMap, Array.isArray
 #   5. a read of the owner's bar or dock block (Config.options.bar. / Config.options.dock.): the port reads
 #      Config.options.end4pc.bar and .dock, the preset's copy
-#   6. End4PcState.ported not exactly `readonly property bool ported: false` (the gate stays shut until the bar is
-#      ported and wired in, plan D1)
+#   6. End4PcState.ported not exactly `readonly property bool ported: true` (on since the horizontal bar is ported and
+#      wired in, plan D1; one constant turns the whole feature off again), or End4PcState.dockPorted not exactly
+#      `readonly property bool dockPorted: false` (no dock until PR7 ports it)
+#   7. a StyledText, Text, StyledToolTip or PopupToolTip whose text is not a plain string literal (or a bare
+#      Translation.tr("...") of one) and that does not set `textFormat: Text.PlainText`. Their default, AutoText,
+#      renders anything that looks like markup, so a window title, a tray tooltip, an SSID or a song title could draw
+#      images or links in the bar. The heuristic is deliberately broad (a number or a date gets PlainText too: it costs
+#      nothing); ALLOW below names the deliberate exceptions, as "<path under modules/end4pc>:<type>:<text binding>"
+#      prefixes. It is empty: nothing in the port means to render markup
 # Usage: tools/tests/end4pc-static/run.sh        Exit: 0 passed, 1 failed
 set -uo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/../../.." || exit 2
@@ -68,10 +75,82 @@ forbid "read of the owner's bar or dock config" 'Config\.options\.(bar|dock)\.'
 
 # 6. the gate's constant
 S=$D/End4PcState.qml
-if [[ -f $S ]] && [[ $(grep -cE '^[[:space:]]*readonly property bool ported: false[[:space:]]*$' "$S") -eq 1 ]] &&
+if [[ -f $S ]] && [[ $(grep -cE '^[[:space:]]*readonly property bool ported: true[[:space:]]*$' "$S") -eq 1 ]] &&
   [[ $(grep -cE 'property[^:]*[[:space:]]ported[[:space:]]*:' "$S") -eq 1 ]]; then
-  ok "End4PcState.ported is the constant false"
-else bad "End4PcState.qml must declare exactly 'readonly property bool ported: false'"; fi
+  ok "End4PcState.ported is the constant true"
+else bad "End4PcState.qml must declare exactly 'readonly property bool ported: true'"; fi
+if [[ -f $S ]] && [[ $(grep -cE '^[[:space:]]*readonly property bool dockPorted: false[[:space:]]*$' "$S") -eq 1 ]] &&
+  [[ $(grep -cE 'property[^:]*[[:space:]]dockPorted[[:space:]]*:' "$S") -eq 1 ]] &&
+  grep -qE 'readonly property bool dockActive: root\.dockPorted && root\.barActive' "$S"; then
+  ok "End4PcState.dockPorted is the constant false and gates dockActive"
+else bad "End4PcState.qml must declare exactly 'readonly property bool dockPorted: false' and gate dockActive on it"; fi
+
+# 7. outside text shown as plain text
+ALLOW=()
+if hits=$(python3 - "$D" "${ALLOW[@]}" <<'PY'
+import os, re, sys
+root, allow = sys.argv[1], sys.argv[2:]
+OPEN = re.compile(r'(?:^|[\s:])(StyledText|Text|StyledToolTip|PopupToolTip)\s*\{', re.M)
+# text: "literal" / 'literal' / Translation.tr("literal"), nothing appended
+SAFE = re.compile(r"""^(?:"[^"\\]*"|'[^'\\]*'|Translation\.tr\("[^"\\]*"\))\s*;?\s*$""")
+bad = []
+for dp, _, fs in os.walk(root):
+    for fn in sorted(fs):
+        if not fn.endswith('.qml'):
+            continue
+        path = os.path.join(dp, fn)
+        rel = os.path.relpath(path, root)
+        src = open(path, encoding='utf-8').read()
+        for m in OPEN.finditer(src):
+            # the block's own lines (depth 1), nested objects left out; strings kept, // comments dropped
+            j, depth, quote, top = m.end() - 1, 0, None, []
+            while j < len(src):
+                c = src[j]
+                if quote:
+                    if c == '\\':
+                        j += 2
+                        continue
+                    if c == quote:
+                        quote = None
+                    if depth == 1:
+                        top.append(c)
+                elif c in '"\'':
+                    quote = c
+                    if depth == 1:
+                        top.append(c)
+                elif src.startswith('//', j):
+                    k = src.find('\n', j)
+                    j = len(src) if k < 0 else k
+                    continue
+                elif c == '{':
+                    depth += 1
+                    if depth == 2:
+                        top.append('{...}')
+                elif c == '}':
+                    depth -= 1
+                    if depth == 0:
+                        break
+                elif depth == 1:
+                    top.append(c)
+                j += 1
+            body = ''.join(top)
+            if re.search(r'(^|[\s;{])textFormat\s*:\s*Text\.PlainText\b', body):
+                continue
+            t = re.search(r'(?:^|[\s;{])text\s*:\s*([^\n;]*)', body)
+            val = t.group(1).strip() if t else None
+            if val is not None and SAFE.match(val):
+                continue
+            key = f'{rel}:{m.group(1)}:{val}'
+            if any(key.startswith(a) for a in allow):
+                continue
+            line = src.count('\n', 0, m.start(1)) + 1
+            shown = val if val is not None else '(set from outside the block)'
+            bad.append(f'  {rel}:{line}: {m.group(1)} text: {shown}')
+print('\n'.join(bad))
+sys.exit(1 if bad else 0)
+PY
+); then ok "every text in modules/end4pc that shows a non-literal string sets textFormat: Text.PlainText"
+else bad "texts that show a non-literal string without textFormat: Text.PlainText (outside data could render as markup):"$'\n'"$hits"; fi
 
 if [[ $fail -eq 0 ]]; then echo "end4pc-static tests: OK"; else echo "end4pc-static tests: FAILED"; fi
 exit $fail

@@ -51,6 +51,7 @@ Rectangle {
             Item { Layout.fillWidth: true }
 
             StyledText {
+                textFormat: Text.PlainText
                 text: root.valueText !== "" ? root.valueText : `${Math.round(root.value * 100)}%`
                 font.pixelSize: Appearance.font.pixelSize.large || 18
                 font.weight: Font.Bold
@@ -65,6 +66,7 @@ Rectangle {
             spacing: 1
 
             StyledText {
+                textFormat: Text.PlainText
                 text: root.label
                 font.pixelSize: Appearance.font.pixelSize.small
                 font.weight: Font.Medium
@@ -74,6 +76,7 @@ Rectangle {
             }
 
             StyledText {
+                textFormat: Text.PlainText
                 text: root.sublabel
                 font.pixelSize: Appearance.font.pixelSize.smallest || 10
                 color: root.sublabelColor

@@ -25,6 +25,7 @@ Item {
         width: implicitSize
         height: implicitSize
         StyledText {
+            textFormat: Text.PlainText
             anchors.centerIn: parent
             text: Math.round(root.value * 100)
             font.pixelSize: 12

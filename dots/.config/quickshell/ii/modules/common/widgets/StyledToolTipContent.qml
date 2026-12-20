@@ -7,6 +7,9 @@ import QtQuick.Layouts
 Item {
     id: root
     required property string text
+    // caelestia4: a caller showing text from outside (a tray item's tooltip, a device name) sets Text.PlainText so
+    // markup in it is shown as typed, never rendered; the default keeps end-4's AutoText
+    property alias textFormat: tooltipTextObject.textFormat
     property bool shown: false
     property real horizontalPadding: 10
     property real verticalPadding: 5

@@ -16,12 +16,14 @@
    could find pictures in, the presets folder itself): nothing a link points at reaches the library or Pictures.
 4. end4pc, the preset's end-4 bar and dock: END4PC_DEFAULTS is Config.qml's end4pc (through
    tools/tests/end4pc-config) and END4PC_FIELDS has its keys with fitting kinds; the cleaners run through the imported
-   module with every bar id ported (apply runs as a subprocess, where SUPPORTED_ITEMS is the real, still empty, set)
+   module with every bar id ported, and with the real SUPPORTED_ITEMS (what apply, a subprocess, uses)
    on fixtures/benign (taken whole), fixtures/malicious (paths, shell characters, markup, unknown ids, huge numbers,
    NaN: none of it kept) and fixtures/nobar (Caelestia's bar). Applied for real: the whole tree written every time
-   (a preset after another keeps nothing of the first), panelFamily "caelestia" and no dock while nothing is ported,
+   (a preset after another keeps nothing of the first), panelFamily "ii" for a preset with ported ids (the others
+   dropped and said) and no dock said while the dock isn't ported,
    the owner's own bar keys untouched, --disable / --enable / --undo, the dock pins kept per preset (--set-pins,
-   --reset-pins; bad pins and stores edited by hand refused), and --list's bar flag.
+   --reset-pins; bad pins and stores edited by hand refused), and --list's bar flag. SUPPORTED_ITEMS is pinned equal
+   to BarContent.qml's itemFiles map and to End4PcState.supportedItems (plan D4), each id with its own file.
 5. Each GALLERY_DIR given (a folder of preset folders: the library, ~/.local/share/caelestia4/presets, or a clone of
    pctrade/end4-pCpresets/presets, read only) is checked: a real preset must lose no value, only fields this shell
    hasn't got (and no number brought into its range), nor any bar or dock value but the known losses (KNOWN_LOSSES).
@@ -390,6 +392,7 @@ def test_gallery(mod, dirs):
 END4PC_TEST = REPO / "tools/tests/end4pc-config/run.py"
 APPEARANCE_QML = REPO / "dots/.config/quickshell/ii/modules/common/Appearance.qml"
 END4PC_BAR_DIR = REPO / "dots/.config/quickshell/ii/modules/end4pc/bar"
+END4PC_STATE_QML = REPO / "dots/.config/quickshell/ii/modules/end4pc/End4PcState.qml"
 # what the cleaners may lose of a real preset on purpose (the gallery check): one installed preset has a widget style
 # for the bar style "false", which end4-pC itself never matches
 KNOWN_LOSSES = re.compile(r"bar\.widgetStyles\[\d+\]\.mode")
@@ -457,6 +460,36 @@ def test_end4pc_schema(mod):
     check(mod.SUPPORTED_ITEMS <= mod.BAR_ITEMS - mod.NEVER_ITEMS, "SUPPORTED_ITEMS are known bar ids never left out")
     no_file = [i for i in sorted(mod.SUPPORTED_ITEMS) if not (END4PC_BAR_DIR / f"{i[0].upper()}{i[1:]}.qml").is_file()]
     check(not no_file, "each supported id has its file in modules/end4pc/bar" + (f": {no_file}" if no_file else ""))
+    # plan D4: the importer's set, BarContent's id -> file map (the only place a layout id becomes a URL) and
+    # End4PcState.supportedItems (the shell's re-check of a stale config) are one and the same set
+    content = (END4PC_BAR_DIR / "BarContent.qml").read_text(encoding="utf-8")
+    m = re.search(r"readonly property var itemFiles: \(\{(.*?)\}\)", content, re.S)
+    pairs = re.findall(r'^\s*"(\w+)": "(\w+\.qml)",?\s*$', m.group(1), re.M) if m else []
+    body_lines = [ln for ln in (m.group(1).splitlines() if m else []) if ln.strip()]
+    qml_map = dict(pairs)
+    check(m and len(pairs) == len(body_lines) == len(qml_map), "BarContent.qml's itemFiles is a plain id -> file map")
+    check(set(qml_map) == mod.SUPPORTED_ITEMS, "BarContent.qml's itemFiles has exactly SUPPORTED_ITEMS"
+          + (f": {sorted(set(qml_map) ^ mod.SUPPORTED_ITEMS)}" if set(qml_map) != mod.SUPPORTED_ITEMS else ""))
+    wrong = [f"{i}: {f}" for i, f in sorted(qml_map.items()) if f != f"{i[0].upper()}{i[1:]}.qml"
+             or not (END4PC_BAR_DIR / f).is_file()]
+    check(not wrong, "each itemFiles entry is its id's own file, and it exists" + (f": {wrong}" if wrong else ""))
+    urls = re.findall(r"Qt\.resolvedUrl\(([^)]*)\)", re.sub(r"//[^\n]*", "", content))
+    check(urls == ["root.itemFiles[name]"] and re.search(r"if \(!root\.hasItem\(name\)\) \{.*?return \"\";", content, re.S),
+          "BarContent.qml builds a URL only from itemFiles, and an unknown id gives none")
+    state = END4PC_STATE_QML.read_text(encoding="utf-8")
+    m = re.search(r"readonly property list<string> supportedItems: \[(.*?)\]", state, re.S)
+    listed = re.findall(r'"(\w+)"', m.group(1)) if m else None
+    check(listed is not None and len(listed) == len(set(listed)) and set(listed) == mod.SUPPORTED_ITEMS,
+          "End4PcState.supportedItems is exactly SUPPORTED_ITEMS"
+          + (f": {sorted(set(listed or []) ^ mod.SUPPORTED_ITEMS)}" if set(listed or []) != mod.SUPPORTED_ITEMS else ""))
+    # the ids that are not a bar on their own: the importer's and the shell's re-check skip the same ones
+    m = re.search(r"readonly property list<string> separatorItems: \[(.*?)\]", state, re.S)
+    listed = re.findall(r'"(\w+)"', m.group(1)) if m else None
+    check(listed is not None and set(listed) == mod.SEPARATOR_ITEMS == {"divisor"}
+          and mod.SEPARATOR_ITEMS <= mod.SUPPORTED_ITEMS and re.search(r"!root\.listHas\(root\.separatorItems, ", state),
+          "End4PcState.separatorItems is exactly SEPARATOR_ITEMS (divisor) and hasItems skips them")
+    check(not {"docktoPanel", "dynamicIsland", "liveWallpaper"} & mod.SUPPORTED_ITEMS and not mod.VERTICAL_SUPPORTED
+          and not mod.DOCK_SUPPORTED, "not ported yet: the dock and docktoPanel, the island, liveWallpaper, the vertical bar")
     check(mod.REPEATABLE_ITEMS | mod.MIDDLE_ONLY_ITEMS <= mod.BAR_ITEMS, "the layout rules name known ids")
     check(("panelFamily",) in mod.OWN_II and ("end4pc",) in mod.OWN_II and mod.OWN_DEFAULTS["panelFamily"] == "caelestia"
           and mod.OWN_DEFAULTS["end4pc"] == mod.END4PC_DEFAULTS, "presets off owns panelFamily and end4pc")
@@ -586,7 +619,21 @@ def test_end4pc_clean(mod):
     check(mod.bar_family({}, evil, tree, info["unported"])[0] == "ii",
           "malicious, every id ported: end-4's bar from what's left (cleaned), as the preset asks")
     tree, info = mod.clean_end4pc(evil)
-    check(mod.bar_family({}, evil, tree, info["unported"])[0] == "caelestia", "malicious, real set: Caelestia's bar")
+    check(mod.bar_family({}, evil, tree, info["unported"])[0] == "ii"
+          and tree["bar"]["layouts"] == {"leftLayout": ["media"], "middleLayout": ["clockWidget"], "rightLayout": []},
+          "malicious, real set: end-4's bar from the two known ids left (media, clockWidget)")
+    core = {"panelFamily": "ii", "bar": {"layouts": {"leftLayout": ["workspaces", "divisor", "media"],
+                                                       "middleLayout": ["clockWidget"],
+                                                       "rightLayout": ["sysTray", "systemIcons", "divisor"]}}}
+    tree, info = mod.clean_end4pc(core)
+    check(mod.bar_family({}, core, tree, info["unported"]) == ("ii", "") and not info["unported"] and not info["bad"]
+          and tree["bar"]["layouts"] == core["bar"]["layouts"], "only ported ids, real set: end-4's bar, every id kept")
+    later = {"panelFamily": "ii", "bar": {"layouts": {"leftLayout": ["docktoPanel", "liveWallpaper"],
+                                                        "middleLayout": [], "rightLayout": []}}}
+    tree, info = mod.clean_end4pc(later)
+    check(mod.bar_family({}, later, tree, info["unported"]) == ("caelestia", "its bar items aren't ported yet")
+          and info["unported"] == ["docktoPanel", "liveWallpaper"],
+          "only ids not ported yet, real set: Caelestia's bar, the ids said")
     check(mod.clean_end4pc({"bar": "PWNED", "dock": ["x"]})[1]["bad"] == ["bar", "dock"],
           "a bar or dock that isn't an object said, and the defaults written")
 
@@ -602,6 +649,21 @@ def test_end4pc_clean(mod):
     tree, info = mod.clean_end4pc(doc, supported=every)
     check(mod.bar_family({}, doc, tree, info["unported"]) == ("caelestia", "its bar has no items") and not info["bad"],
           "a bar of only aiUsage (never taken) is no bar")
+    # divisors draw only the dots between items: a layout of them alone is no bar, with or without unported ids beside
+    dots = {"panelFamily": "ii", "bar": {"layouts": {"leftLayout": ["divisor"], "middleLayout": ["divisor", "divisor"]}}}
+    tree, info = mod.clean_end4pc(dots, supported=mod.SUPPORTED_ITEMS)
+    check(mod.bar_family({}, dots, tree, info["unported"]) == ("caelestia", "its bar has no items")
+          and tree["bar"]["layouts"]["middleLayout"] == ["divisor", "divisor"],
+          "a bar of only divisors is no bar (the layouts are kept as they are)")
+    dots["bar"]["layouts"]["rightLayout"] = ["docktoPanel"]
+    tree, info = mod.clean_end4pc(dots, supported=mod.SUPPORTED_ITEMS)
+    check(mod.bar_family({}, dots, tree, info["unported"]) == ("caelestia", "its bar items aren't ported yet"),
+          "divisors beside unported ids only: no bar, because the rest isn't ported yet")
+    for real in ("visualizer", "sysTray"):
+        one = {"panelFamily": "ii", "bar": {"layouts": {"leftLayout": ["divisor", real]}}}
+        tree, info = mod.clean_end4pc(one, supported=mod.SUPPORTED_ITEMS)
+        check(mod.bar_family({}, one, tree, info["unported"]) == ("ii", ""),
+              f"a divisor and {real} is a bar ({real} is a real item, even while it draws nothing)")
     check(mod.preset_bar(benign) == "end4" and mod.preset_bar(vertical) == "end4" and mod.preset_bar(nobar) == "caelestia"
           and mod.preset_bar(doc) == "caelestia" and mod.preset_bar([]) == "caelestia"
           and mod.preset_bar(evil) == "end4",
@@ -638,11 +700,13 @@ def test_end4pc_apply(mod):
               "benign: the whole end4pc tree written")
         check(ii["end4pc"]["bar"]["cornerStyle"] == 1 and ii["end4pc"]["dock"]["position"] == "left"
               and ii["end4pc"]["dock"]["pinnedApps"] == benign["dock"]["pinnedApps"], "benign: its values taken")
-        check(ii["panelFamily"] == "caelestia" and ii["end4pc"]["dock"]["enable"] is False
-              and all(v == [] for v in ii["end4pc"]["bar"]["layouts"].values()),
-              "benign: Caelestia's bar and no dock while no bar item is ported")
-        check("+ Caelestia bar (its bar items aren't ported yet)" in r.stdout and "bar items not ported yet: " in r.stdout
-              and "(not a value this shell takes)" not in r.stdout, "benign: the bar said, nothing said to be left out")
+        lay = benign["bar"]["layouts"]
+        check(ii["panelFamily"] == "ii"
+              and ii["end4pc"]["bar"]["layouts"] == {k: [i for i in lay[k] if i != "docktoPanel"] for k in lay},
+              "benign: end-4's bar with its ported ids, in its order (docktoPanel not ported yet)")
+        check("+ end-4 bar (13 items)" in r.stdout and "bar items not ported yet: docktoPanel" in r.stdout
+              and "(not a value this shell takes)" not in r.stdout,
+              "benign: the bar said, no dock (not ported yet), docktoPanel said, nothing said to be left out")
         check("bar layout" not in r.stdout and "the dock's ignore list" in r.stdout,
               "the not-taken line names what of the bar stays the owner's")
 
@@ -666,8 +730,10 @@ def test_end4pc_apply(mod):
         ii = json.loads(text)
         check(r.returncode == 0 and "PWNED" not in text and "tracker.invalid" not in text and "(a+)" not in text,
               "malicious: nothing of its bar or dock reaches the config")
-        check(ii["panelFamily"] == "caelestia" and ii["end4pc"]["dock"]["enable"] is False,
-              "malicious: Caelestia's bar and no dock")
+        check(ii["panelFamily"] == "ii" and ii["end4pc"]["bar"]["layouts"]
+              == {"leftLayout": ["media"], "middleLayout": ["clockWidget"], "rightLayout": []}
+              and "dock" not in re.sub(r"bar items not ported.*", "", r.stdout.split("+ end-4 bar")[1].splitlines()[0]),
+              "malicious: end-4's bar from only its two known ids, no dock said")
         bar_lines = [ln for ln in r.stdout.splitlines() if re.match(r"  [-+] (bar|dock|Caelestia bar|end-4 bar)", ln)]
         check(bar_lines and not any("PWNED" in ln or "tracker.invalid" in ln for ln in bar_lines),
               "malicious: none of its text in what's said of the bar and dock")
@@ -717,10 +783,9 @@ def test_end4pc_apply(mod):
         r = run(env, "benign")
         ii = json.loads(config.read_text())
         check(ii["end4pc"]["dock"]["pinnedApps"] == ["kitty", "org.gnome.Nautilus"], "apply: the kept pins over its own")
-        # benign gets Caelestia's bar while nothing is ported: the dock stays off, its kept pins are still in the tree
-        # (harmless, and ready for when the bar is drawn)
-        check(ii["panelFamily"] == "caelestia" and ii["end4pc"]["dock"]["enable"] is False,
-              "apply with kept pins and Caelestia's bar: the dock still off")
+        # benign gets end-4's bar; the dock isn't ported yet, so its kept pins wait in the tree and nothing says a dock
+        check(ii["panelFamily"] == "ii" and "dock (your pins)" not in r.stdout,
+              "apply with kept pins: end-4's bar, no dock said while the dock isn't ported")
         run(env, "lean")
         ii = json.loads(config.read_text())
         check(ii["end4pc"]["dock"]["pinnedApps"] == defaults["dock"]["pinnedApps"], "another preset: not those pins")

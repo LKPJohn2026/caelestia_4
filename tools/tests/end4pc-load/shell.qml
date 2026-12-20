@@ -1,7 +1,11 @@
-// caelestia4: every file under modules/end4pc (the end-4-pC bar and dock foundations, PR3) built for real offscreen:
-// each singleton is created and read, a WorkspaceModel is made for the first screen (or none), and each widget is
-// created in a window and laid out for a few frames. The gate stays shut (End4PcState.ported is false), so barActive,
-// dockActive and the visualiser are off, and nothing here dispatches to a compositor or launches an app.
+// caelestia4: every file under modules/end4pc (the end-4-pC bar foundations and the horizontal bar with its frame)
+// built for real offscreen: each singleton is created and read, a WorkspaceModel is made for the first screen (or
+// none), each widget and each bar item is created in a window and laid out for a few frames, BarContent loads every
+// layout id through its id map (and skips an unknown one), and the switch is driven: a preset's bar turns
+// End4PcState.barActive on after the gap, a vertical one does not, and presets off turns it off again. Bar.qml and
+// ScreenFrame.qml are built as scopes; their windows need layer-shell, which offscreen lacks (run.sh points them at a
+// stand-in), so whether a window is made depends on the screens offscreen reports. Nothing here dispatches to a
+// compositor or launches an app (the weather service is a stub: no request).
 // Prints PASS/FAIL lines and "LOAD DONE fails=N"; run.sh also fails on any warning from an end4pc file. Run by run.sh
 pragma ComponentBehavior: Bound
 
@@ -12,6 +16,9 @@ import qs.modules.end4pc as E
 import qs.modules.end4pc.services as S
 import qs.modules.end4pc.models as M
 import qs.modules.end4pc.widgets as W
+import qs.modules.end4pc.bar as B
+import qs.modules.end4pc.frame as F
+import qs.modules.caelestia.adapters as CA
 
 ShellRoot {
     id: root
@@ -27,13 +34,15 @@ ShellRoot {
 
     // Reading a member creates the singleton and evaluates all its bindings; the values are only sanity-checked
     function singletons(): void {
-        check(E.End4PcState.ported === false, "End4PcState.ported is false");
-        check(E.End4PcState.barActive === false, "End4PcState.barActive is false while not ported");
-        check(E.End4PcState.caelestiaHidden === false && E.End4PcState.wanted === false, "End4PcState.caelestiaHidden and wanted are false while not ported");
-        check(E.End4PcState.dockActive === false, "End4PcState.dockActive is false while not ported");
-        check(E.End4PcState.visualizerWanted === false, "End4PcState.visualizerWanted is false while not ported");
+        check(E.End4PcState.ported === true && E.End4PcState.dockPorted === false, "End4PcState.ported, not dockPorted");
+        check(E.End4PcState.barActive === false, "End4PcState.barActive is false with no preset bar (the defaults)");
+        check(E.End4PcState.caelestiaHidden === false && E.End4PcState.wanted === false,
+            "End4PcState.caelestiaHidden and wanted are false with no preset bar");
+        check(E.End4PcState.dockActive === false, "End4PcState.dockActive is false");
+        check(E.End4PcState.visualizerWanted === false, "End4PcState.visualizerWanted is false while the bar is off");
         check(E.End4PcState.visualizerPoints.length === 0, "End4PcState.visualizerPoints is empty while not wanted");
-        check(E.End4PcState.supportedItems.length === 0, "End4PcState.supportedItems is empty");
+        check(E.End4PcState.supportedItems.length === 20, "End4PcState.supportedItems: the 20 ported ids");
+        check(E.End4PcState.dynamicIslandEnabled === false, "End4PcState.dynamicIslandEnabled is false (not ported)");
         check(E.End4PcState.resampled([0, 1], 3, 1000).join(",") === "0,500,1000", "End4PcState.resampled");
         check(E.End4PcState.listHas(["a", "b"], "b") && !E.End4PcState.layoutsHave("noSuchItem"),
             "End4PcState.listHas / layoutsHave");
@@ -122,6 +131,148 @@ ShellRoot {
         make(workspaceModel, "WorkspaceModel", { screen: Quickshell.screens.length > 0 ? Quickshell.screens[0] : null });
     }
 
+    // The helper singleton the bar, its items and its frame share
+    function barControl(): void {
+        E.End4PcState.setBarHidden("e4pc-test", true);
+        check(E.End4PcState.isBarHidden("e4pc-test") && !E.End4PcState.isBarHidden("e4pc-other"),
+            "End4PcState: Super+J hides the end-4 bar on one screen");
+        E.End4PcState.setBarHidden("e4pc-test", false);
+        check(!E.End4PcState.isBarHidden("e4pc-test"), "End4PcState: and shows it again");
+        E.End4PcState.setFocusedBarHidden("toggle");
+        check(Object.keys(E.End4PcState.barHiddenScreens).length === 0, "End4PcState: no focused monitor, nothing hidden");
+        check(B.BarControl.drawerAllowed("session") === true, "BarControl.drawerAllowed: any drawer but a turned-off sidebar");
+        check(B.BarControl.windowsFor(null).length === 0, "BarControl.windowsFor: none for no screen");
+        check(B.BarControl.frameVisibleFor("left") === false, "BarControl: no frame with showFrame off");
+        check(B.BarControl.drawerOpen(null, "session") === false && B.BarControl.toggleDrawer(null, "session") === false,
+            "BarControl: no drawer without a screen");
+        check(B.BarControl.reservedFor("top") > 0 && B.BarControl.reservedFor("bottom") === 0
+            && B.BarControl.reservedFor("left") === 0, "BarControl.reservedFor: the top bar takes its edge only ("
+            + B.BarControl.reservedFor("top") + ")");
+    }
+
+    // Every bar item, alone (the plain style), plus the helpers that have no layout id
+    function barItems(): void {
+        check(barComp.status === Component.Ready, "Bar.qml compiles" + (barComp.status === Component.Error ? ": " + barComp.errorString() : ""));
+        check(frameComp.status === Component.Ready, "ScreenFrame.qml compiles" + (frameComp.status === Component.Error ? ": " + frameComp.errorString() : ""));
+        make(barComp, "Bar (scope)");
+        make(frameComp, "ScreenFrame (scope)");
+        make(bContent, "BarContent");
+        make(bGroup, "BarGroup");
+        make(bActiveWindow, "ActiveWindow");
+        make(bAvatar, "Avatar");
+        make(bAvatarPopup, "AvatarPopup");
+        make(bBattery, "BatteryIndicator");
+        make(bBatteryGlyph, "BatteryGlyph");
+        make(bBatteryPopup, "BatteryPopup");
+        make(bBluetooth, "Bluetooth");
+        make(bBluetoothPopup, "BluetoothPopup");
+        make(bClock, "ClockWidget");
+        make(bClockPopup, "ClockWidgetPopup");
+        make(bDivisor, "Divisor");
+        make(bXkb, "HyprlandXkbIndicator");
+        make(bLauncher, "LauncherButton");
+        make(bLeftSidebar, "LeftSidebarButton");
+        make(bMedia, "Media");
+        make(bMediaM, "Media material");
+        make(bMediaV, "Media vertical");
+        make(bNetwork, "NetworkSpeed");
+        make(bNetworkPopup, "NetworkSpeedPopup");
+        make(bNotifCount, "NotificationUnreadCount");
+        make(bPower, "PowerButton");
+        make(bResource, "Resource", { iconName: "memory", percentage: 0.4 });
+        make(bResources, "Resources");
+        make(bResourcesPopup, "ResourcesPopup");
+        make(bValueRow, "StyledPopupValueRow", { icon: "memory", label: "RAM", value: "4 GB" });
+        make(bSystemIcons, "SystemIcons");
+        make(bTray, "SysTray");
+        make(bUpdates, "UpdatesCount");
+        make(bUtilButtons, "UtilButtons");
+        make(bUtilButton, "UtilButton");
+        make(bCircleUtil, "CircleUtilButton");
+        make(bVis, "Visualizer");
+        make(bVisV, "Visualizer vertical");
+        make(bWeather, "WeatherBar");
+        make(bWeatherCard, "WeatherCard");
+        make(bWeatherPopup, "WeatherPopup");
+        make(bWs, "Workspaces");
+        make(bWsAlt, "WorkspacesAlt (in a stand-in host)");
+        // required tray objects cannot be made offscreen: compiled only
+        for (const [c, n] of [[cTrayItem, "SysTrayItem"], [cTrayEntry, "SysTrayMenuEntry"], [cTrayMenu, "SysTrayMenu"]])
+            check(c.status === Component.Ready, n + " compiles" + (c.status === Component.Error ? ": " + c.errorString() : ""));
+    }
+
+    // The switch, driven through the config: a preset's bar with every ported id (and an unknown one) loads every item
+    // through BarContent's map; the end-4 side comes up only after the gap
+    function presetOn(): void {
+        const bar = Config.options.end4pc.bar;
+        bar.layouts.leftLayout = ["leftSidebarButton", "workspaces", "divisor", "media", "visualizer", "activeWindow",
+            "../../x/Evil", "dynamicIsland"];
+        bar.layouts.middleLayout = ["clockWidget", "weatherBar", "visualizer", "avatar"];
+        bar.layouts.rightLayout = ["resources", "networkSpeed", "sysTray", "bluetooth", "batteryIndicator", "updatesCount",
+            "utilButtons", "hyprlandXkbIndicator", "systemIcons", "launcherButton", "powerButton", "divisor"];
+        Config.options.panelFamily = "ii";
+        Config.options.background.presetsEnabled = true;
+        check(E.End4PcState.wanted && E.End4PcState.caelestiaHidden && !E.End4PcState.barActive,
+            "switch on: the Caelestia side goes at once, the end-4 side waits for the gap");
+        check(E.End4PcState.dynamicIslandEnabled === false, "a layout naming the island does not turn it on (not ported)");
+        make(bContentWide, "BarContent with every ported id");
+    }
+    function presetOnLater(): void {
+        check(E.End4PcState.barActive && E.End4PcState.caelestiaHidden && !E.End4PcState.dockActive,
+            "switch on: after the gap the end-4 bar is up (no dock: not ported)");
+        check(E.End4PcState.reservedTop === E.End4PcState.barReservedTop && E.End4PcState.reservedTop > 0,
+            "the reserved top edge is the bar's (" + E.End4PcState.reservedTop + " px; bar windows made: " + B.BarControl.windows.length + ")");
+        // ScreenFrame (made in barItems) has told the bar's loader its strips are there (they map before the bar)
+        check(E.End4PcState.frameReady === true, "ScreenFrame sets End4PcState.frameReady once its strips are made");
+        // Super+J on every screen: no visualizer levels, and the bar's own edge is no longer reserved
+        const screens = CA.Screens.screens;
+        if (screens.length > 0) {
+            for (let i = 0; i < screens.length; i++)
+                E.End4PcState.setBarHidden(screens[i].name, true);
+            check(E.End4PcState.everyBarHidden && !E.End4PcState.visualizerWanted && B.BarControl.reservedFor("top") === 0,
+                "every screen's bar hidden: no visualizer, the top edge is not reserved (" + B.BarControl.reservedFor("top") + ")");
+            E.End4PcState.setBarHidden(screens[0].name, false);
+            check(!E.End4PcState.everyBarHidden && B.BarControl.reservedFor("top") > 0,
+                "one screen shows its bar again: its edge is reserved again");
+        } else {
+            check(!E.End4PcState.everyBarHidden, "no screens: everyBarHidden is false");
+        }
+        // left hovered and hidden on purpose: the frame's teardown and the end-4 bar going must clear them
+        E.End4PcState.setFrameHover("e4pc-test", "top", true);
+        E.End4PcState.setBarHidden("e4pc-test", true);
+        Config.options.end4pc.bar.cornerStyle = 4;
+        Config.options.end4pc.bar.showFrame = true;
+        check(B.BarControl.frameVisibleFor("left") && B.BarControl.reservedFor("left") === Config.options.end4pc.bar.frameThickness,
+            "with showFrame the frame takes its thickness on each edge");
+    }
+    // After every item is gone (a horizontal item does not follow vertical live: the bar unloads instead)
+    function vertical(): void {
+        check(E.End4PcState.frameReady === false && !E.End4PcState.isFrameHovered("e4pc-test", "top"),
+            "ScreenFrame gone: frameReady is false again and no edge stays hovered");
+        Config.options.end4pc.bar.vertical = true;
+        check(!E.End4PcState.wanted && !E.End4PcState.barActive, "a vertical preset bar: no end-4 bar (until PR8)");
+        Config.options.end4pc.bar.vertical = false;
+    }
+    function presetOff(): void {
+        Config.options.end4pc.bar.cornerStyle = 0;
+        Config.options.end4pc.bar.showFrame = false;
+        Config.options.background.presetsEnabled = false;
+        check(!E.End4PcState.wanted && !E.End4PcState.barActive && E.End4PcState.caelestiaHidden,
+            "presets off: the end-4 side goes at once, the Caelestia side waits for the gap");
+        check(E.End4PcState.reservedTop === 0, "presets off: the reserved edges are 0 at once");
+        check(Object.keys(E.End4PcState.barHiddenScreens).length === 0, "presets off: no screen stays hidden by Super+J");
+    }
+    // A layout of divisors alone draws nothing: it is not an end-4 bar (preset-import's SEPARATOR_ITEMS)
+    function divisorsOnly(): void {
+        const layouts = Config.options.end4pc.bar.layouts;
+        layouts.leftLayout = ["divisor"];
+        layouts.middleLayout = ["divisor", "divisor"];
+        layouts.rightLayout = [];
+        check(E.End4PcState.hasItems === false, "End4PcState.hasItems: divisors alone are no items");
+        layouts.rightLayout = ["divisor", "visualizer"];
+        check(E.End4PcState.hasItems === true, "End4PcState.hasItems: a divisor and the visualizer are");
+    }
+
     FloatingWindow {
         id: win
         implicitWidth: 600
@@ -173,6 +324,68 @@ ShellRoot {
     Component { id: windowGlass; W.WindowGlass {} }
     Component { id: workspaceModel; M.WorkspaceModel {} }
 
+    Component { id: barComp; B.Bar {} }
+    Component { id: frameComp; F.ScreenFrame {} }
+    Component { id: bContent; Item { width: 800; height: 50; B.BarContent {} } }
+    Component { id: bContentWide; Item { width: 1900; height: 50; B.BarContent {} } }
+    Component { id: bGroup; B.BarGroup { widgetName: "clockWidget"; totalCount: 2 } }
+    Component { id: bActiveWindow; B.ActiveWindow {} }
+    Component { id: bAvatar; B.Avatar {} }
+    Component { id: bAvatarPopup; B.AvatarPopup {} }
+    Component { id: bBattery; B.BatteryIndicator {} }
+    Component { id: bBatteryGlyph; B.BatteryGlyph { style: "circle" } }
+    Component { id: bBatteryPopup; B.BatteryPopup {} }
+    Component { id: bBluetooth; B.Bluetooth {} }
+    Component { id: bBluetoothPopup; B.BluetoothPopup {} }
+    Component { id: bClock; B.ClockWidget {} }
+    Component { id: bClockPopup; B.ClockWidgetPopup {} }
+    Component { id: bDivisor; B.Divisor {} }
+    Component { id: bXkb; B.HyprlandXkbIndicator {} }
+    Component { id: bLauncher; B.LauncherButton {} }
+    Component { id: bLeftSidebar; B.LeftSidebarButton {} }
+    Component { id: bMedia; B.Media {} }
+    Component { id: bMediaM; B.Media { isMaterial: true } }
+    Component { id: bMediaV; B.Media { vertical: true } }
+    Component { id: bNetwork; B.NetworkSpeed {} }
+    Component { id: bNetworkPopup; B.NetworkSpeedPopup {} }
+    Component { id: bNotifCount; B.NotificationUnreadCount {} }
+    Component { id: bPower; B.PowerButton {} }
+    Component { id: bResource; B.Resource {} }
+    Component { id: bResources; B.Resources {} }
+    Component { id: bResourcesPopup; B.ResourcesPopup {} }
+    Component { id: bValueRow; B.StyledPopupValueRow {} }
+    Component { id: bSystemIcons; B.SystemIcons {} }
+    Component { id: bTray; B.SysTray {} }
+    Component { id: bUpdates; B.UpdatesCount {} }
+    Component { id: bUtilButtons; B.UtilButtons {} }
+    Component { id: bUtilButton; B.UtilButton { iconText: "mic" } }
+    Component { id: bCircleUtil; B.CircleUtilButton { Item {} } }
+    Component { id: bVis; B.Visualizer { mirrored: true } }
+    Component { id: bVisV; B.Visualizer { vertical: true } }
+    Component { id: bWeather; B.WeatherBar {} }
+    Component { id: bWeatherCard; B.WeatherCard { title: "UV"; value: "1" } }
+    Component { id: bWeatherPopup; B.WeatherPopup {} }
+    Component { id: bWs; B.Workspaces {} }
+    Component {
+        id: bWsAlt
+        Item {
+            id: hostItem
+            property bool vertical: false
+            property real slotLength: 16
+            property bool containsMouse: false
+            property int hoverIndex: 0
+            property int workspaceIndexInGroup: 1
+            property bool contentColorOverridden: false
+            property color contentColor: "white"
+            property real barThickness: 40
+            M.WorkspaceModel { id: wm2; screen: Quickshell.screens.length > 0 ? Quickshell.screens[0] : null }
+            B.WorkspacesAlt { host: hostItem; model: wm2 }
+        }
+    }
+    property Component cTrayItem: Component { B.SysTrayItem {} }
+    property Component cTrayEntry: Component { B.SysTrayMenuEntry {} }
+    property Component cTrayMenu: Component { B.SysTrayMenu {} }
+
     Timer {
         property int step: 0
         interval: 300
@@ -181,12 +394,25 @@ ShellRoot {
         onTriggered: {
             if (step === 0) {
                 root.singletons();
+                root.barControl();
             } else if (step === 1) {
                 root.widgets();
-            } else if (step === 4) {
+                root.barItems();
+            } else if (step === 3) {
+                root.presetOn();
+            } else if (step === 5) {
+                root.presetOnLater();
+            } else if (step === 7) {
                 for (const obj of root.made)
                     obj.destroy();
-            } else if (step === 6) {
+            } else if (step === 8) {
+                root.vertical();
+            } else if (step === 9) {
+                root.presetOff();
+            } else if (step === 11) {
+                check(!E.End4PcState.caelestiaHidden, "presets off: after the gap the Caelestia side is back");
+                root.divisorsOnly();
+            } else if (step === 12) {
                 console.log(`LOAD DONE fails=${root.fails}`);
                 Qt.quit();
             }

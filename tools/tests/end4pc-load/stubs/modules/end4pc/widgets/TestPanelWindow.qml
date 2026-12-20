@@ -3,8 +3,9 @@ import Quickshell
 
 // Test-only stand-in for PanelWindow, copied over the shell copy by run.sh: offscreen there is no layer-shell backend,
 // and a file that names PanelWindow fails to load at all ("No PanelWindow backend loaded"). run.sh points StyledPopup's
-// window at this type instead, so the rest of the file is checked. It has the PanelWindow members StyledPopup sets;
-// the popup is never shown in the test, so this window is never made.
+// window, the end-4 bar's window and the frame's strips at this type instead, so the rest of each file is checked. It
+// has the PanelWindow members they set; the popup is never shown, and offscreen there is no screen the bar and frame
+// are made for, so no such window is made in the test.
 FloatingWindow {
     component Edges: QtObject {
         property bool left

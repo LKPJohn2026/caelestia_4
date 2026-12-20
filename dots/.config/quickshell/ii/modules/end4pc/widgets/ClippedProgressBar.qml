@@ -26,6 +26,7 @@ ProgressBar {
         width: valueBarWidth
         height: valueBarHeight
         StyledText {
+            textFormat: Text.PlainText
             anchors.centerIn: parent
             font: root.font
             text: root.text

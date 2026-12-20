@@ -13,6 +13,7 @@ import qs.modules.caelestia.adapters
 import qs.modules.caelestia.bar
 import qs.modules.common as E4C // caelestia4: keep
 import qs.modules.end4pc as E4PC // caelestia4: keep (the one switch between the Caelestia and the end-4 bar)
+import qs.modules.end4pc.bar as E4PCBar // caelestia4: keep (the end-4 bar's window joins the focus grab)
 
 StyledWindow {
     id: root
@@ -140,7 +141,10 @@ StyledWindow {
                 return true;
             return false;
         }
-        windows: [root]
+        // caelestia4: the preset's end-4 bar window on this screen is part of the grab (none while it is not up), so a
+        // click on one of its buttons reaches the button instead of clearing the grab first (ShellState's note above
+        // toggleInShortcutMode)
+        windows: [root].concat(E4PCBar.BarControl.windowsFor(root.screen))
         onCleared: {
             root.screenState.launcher = false;
             root.screenState.session = false;

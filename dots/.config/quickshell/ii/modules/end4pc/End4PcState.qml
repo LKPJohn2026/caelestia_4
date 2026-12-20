@@ -19,26 +19,38 @@ import qs.modules.caelestia.adapters as CA
 Singleton {
     id: root
 
-    // Stays false until the horizontal bar is ported and wired in. A change that lands before that cannot hide the
-    // Caelestia bar while no end-4 bar exists to replace it. Turning the whole feature off again is this one constant.
-    readonly property bool ported: false
+    // On since the horizontal bar is ported and wired in (modules/end4pc/bar, loaded by CaelestiaFamily). Turning the
+    // whole feature off again is this one constant: false brings back the Caelestia bar whatever the preset says.
+    readonly property bool ported: true
 
-    // The bar ids this shell can draw. Must stay equal to preset-import's SUPPORTED_ITEMS and to the bar's id-to-file
-    // map (a test pins the three together once the bar lands). Empty until then, like SUPPORTED_ITEMS.
-    readonly property list<string> supportedItems: []
+    // The dock (PR7) is not ported yet: until it is, no dock is ever counted as up, whatever end4pc.dock.enable says
+    // (the frame's hover reveal and the reserved bottom/side edges read dockActive).
+    readonly property bool dockPorted: false
+
+    // The bar ids this shell can draw. Must stay equal to preset-import's SUPPORTED_ITEMS and to BarContent's itemFiles
+    // map (tools/tests/preset-import pins the three together).
+    readonly property list<string> supportedItems: ["activeWindow", "avatar", "batteryIndicator", "bluetooth",
+        "clockWidget", "divisor", "hyprlandXkbIndicator", "launcherButton", "leftSidebarButton", "media", "networkSpeed",
+        "powerButton", "resources", "sysTray", "systemIcons", "updatesCount", "utilButtons", "visualizer", "weatherBar",
+        "workspaces"]
 
     readonly property var layouts: Config.options.end4pc.bar.layouts
 
     // Re-checked here although preset-import already filtered the ids: a stale or hand-edited config.json must not turn
-    // the end-4 bar on with nothing it can draw.
+    // the end-4 bar on with nothing it can draw. A divisor draws only a dot between items, so a layout of divisors alone
+    // is an empty bar (preset-import's SEPARATOR_ITEMS, the same ids). The tray counts although it may be empty: it can
+    // fill at any moment, and the bar must not come and go with it.
     readonly property bool hasItems: root.anySupported(root.layouts.leftLayout)
         || root.anySupported(root.layouts.middleLayout)
         || root.anySupported(root.layouts.rightLayout)
 
     // The decision (plan D1): does the applied preset get the end-4 bar? presetsEnabled is part of it so turning presets
     // off always brings back the Caelestia bar, whatever panelFamily the last apply left behind.
+    // The vertical bar is not ported (PR8): the importer never writes panelFamily "ii" for a vertical preset, and a
+    // stale or hand-edited vertical config must not hide the Caelestia bar while no end-4 bar loads (the loaders need
+    // !vertical too), so it counts here as no end-4 bar.
     readonly property bool wanted: root.ported && Config.ready && Config.options.background.presetsEnabled
-        && Config.options.panelFamily === "ii" && root.hasItems
+        && Config.options.panelFamily === "ii" && root.hasItems && !Config.options.end4pc.bar.vertical
 
     // The two sides never share a frame (the owner's rule: strictly one bar). Flipping both from `wanted` at once is not
     // enough: a window that goes away is unmapped some frames after its loader lets go, while the other side draws at
@@ -83,7 +95,7 @@ Singleton {
     }
 
     // The dock never shows beside the Caelestia bar: a preset with a dock but no usable bar gets neither.
-    readonly property bool dockActive: root.barActive && Config.options.end4pc.dock.enable
+    readonly property bool dockActive: root.dockPorted && root.barActive && Config.options.end4pc.dock.enable
 
     // ---- the screen edges the end-4 bar and dock take (critique E2)
     //
@@ -115,10 +127,11 @@ Singleton {
         }
         return false;
     }
+    readonly property list<string> separatorItems: ["divisor"]
     function anySupported(list: var): bool {
         const n = list?.length ?? 0;
         for (let i = 0; i < n; i++) {
-            if (root.listHas(root.supportedItems, list[i]))
+            if (root.listHas(root.supportedItems, list[i]) && !root.listHas(root.separatorItems, list[i]))
                 return true;
         }
         return false;
@@ -135,7 +148,9 @@ Singleton {
     property bool barCenterOnly: false
     property bool diSessionOpen: false
     property string osdIndicatorType: "volume"
-    readonly property bool dynamicIslandEnabled: root.layoutsHave("dynamicIsland")
+    // Only an island the bar can draw (it is not ported until PR9): a hand-edited layout naming it changes nothing.
+    readonly property bool dynamicIslandEnabled: root.listHas(root.supportedItems, "dynamicIsland")
+        && root.layoutsHave("dynamicIsland")
     // The fork held the bar back for 3 s after start while its own lock screen came up. This shell's lock is not the
     // fork's, so nothing waits on it.
     readonly property bool startupLockPending: false
@@ -148,6 +163,58 @@ Singleton {
     property real dropShelfY: 0
     property bool equalizerOpen: false
 
+    // ---- Super+J on the end-4 bar (critique E4): hidden on one screen, the way barToggle hides Caelestia's bar on the
+    // focused screen only. Screen names; replaced, never changed in place, so the bindings on it update. Read by the
+    // end-4 Bar.qml's per-screen loader; written by KeybindBridge's barToggle/barOpen/barClose and the "bar" IPC, and
+    // only while barActive (KeybindBridge sends them to Caelestia's ScreenState.barHidden otherwise).
+    property var barHiddenScreens: ({})
+    function isBarHidden(screenName: string): bool {
+        return root.barHiddenScreens[screenName] === true;
+    }
+    function setBarHidden(screenName: string, hidden: bool): void {
+        if (!screenName || root.isBarHidden(screenName) === hidden)
+            return;
+        const next = Object.assign({}, root.barHiddenScreens);
+        if (hidden)
+            next[screenName] = true;
+        else
+            delete next[screenName];
+        root.barHiddenScreens = next;
+    }
+    // Forgotten when the end-4 bar goes: a screen hidden under one preset must not come back hidden under the next
+    // one (or the next time this preset is applied), long after anyone remembers pressing Super+J.
+    onBarActiveChanged: {
+        if (!root.barActive)
+            root.barHiddenScreens = ({});
+    }
+    // Every screen has its bar hidden (on one monitor: the bar is hidden). Then nothing draws the visualizer, and the
+    // bar's own edge is no longer reserved (BarControl.reservedFor). The reserved edges stay one value for all screens
+    // (the drawers and desktop widgets read them without a screen, PR4): with several monitors and only some of them
+    // hidden, the hidden ones keep the bar's room empty until it comes back. A plain loop: the list is a Qt sequence.
+    readonly property bool everyBarHidden: {
+        const screens = CA.Screens.screens;
+        const n = screens?.length ?? 0;
+        if (n === 0)
+            return false;
+        for (let i = 0; i < n; i++) {
+            if (!root.isBarHidden(screens[i]?.name ?? ""))
+                return false;
+        }
+        return true;
+    }
+    // KeybindBridge's entry (hidden: true, false or "toggle"), on the screen Hyprland has focused
+    function setFocusedBarHidden(hidden: var): void {
+        const name = CA.Hypr.focusedMonitor?.name ?? "";
+        root.setBarHidden(name, hidden === "toggle" ? !root.isBarHidden(name) : hidden === true);
+    }
+
+    // ---- the frame maps before the bar (CaelestiaFamily): Hyprland stacks exclusive zones in mapping order, so the
+    // bar's loader waits for this while end4pc.bar.showFrame is on. Written only by ScreenFrame: true a moment after
+    // its windows are made, false when it goes. Turning showFrame on while the bar is up therefore drops the bar for
+    // that moment and brings it back outside-in (no bar for a frame or two, never the Caelestia one: that side reads
+    // caelestiaHidden, which does not look at this).
+    property bool frameReady: false
+
     // Which screen edges the pointer is on, per screen ("<screen name>:<side>"), for the fork's frame and auto-hide.
     // Replaced, never mutated in place, so bindings on it update.
     property var frameHover: ({})
@@ -159,6 +226,11 @@ Singleton {
         next[key] = hovered;
         root.frameHover = next;
     }
+    // ScreenFrame on its way out: a strip destroyed under the pointer never reports the pointer leaving, and a stale
+    // "hovered" would keep an auto-hiding bar revealed after the frame is gone
+    function clearFrameHover(): void {
+        root.frameHover = ({});
+    }
     function isFrameHovered(screenName: string, side: string): bool {
         return root.frameHover[`${screenName}:${side}`] ?? false;
     }
@@ -167,10 +239,11 @@ Singleton {
 
     // The fork ran its own cava process for the bar. Here the levels come from Caelestia's cava (CA.Audio.cava, shared
     // with the desktop visualiser), and only while the end-4 bar is on screen, a layout or the island draws them,
-    // something plays and the screen is not locked. Otherwise the service is not held and nothing is computed.
+    // something plays, the screen is not locked and at least one screen still shows the bar (Super+J). Otherwise the
+    // service is not held and nothing is computed.
     // The island needs levels for the "wave" style, and for "dots" only when it hides its media controls (the fork's
     // rule in mediaControls/MediaControls.qml: with controls shown the dots do not draw levels).
-    readonly property bool visualizerWanted: root.barActive
+    readonly property bool visualizerWanted: root.barActive && !root.everyBarHidden
         && (root.layoutsHave("visualizer")
             || (root.dynamicIslandEnabled
                 && (Config.options.end4pc.bar.dynamicIsland.visualizerStyle === "wave"

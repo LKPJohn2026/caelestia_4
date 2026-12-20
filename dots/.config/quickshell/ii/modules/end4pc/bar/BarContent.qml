@@ -1,0 +1,487 @@
+// Ported from pctrade/end4-pC fdbcc08 (GPL-3.0-or-later as upstream), modules/ii/bar/BarContent.qml; caelestia4 changes: items only from a fixed id-to-file map (plan D4), reads end4pc.bar and End4PcAppearance, no glass, one delegate for the three sections
+import QtQuick
+import QtQuick.Layouts
+import Quickshell
+import Quickshell.Services.SystemTray
+import qs
+import qs.services
+import qs.modules.common
+import qs.modules.common.widgets
+import qs.modules.common.functions
+import qs.modules.end4pc
+import qs.modules.end4pc.widgets
+
+// caelestia4: the bar's three sections (left, middle, right), each a row of BarGroups holding the preset's items.
+// - Layout ids come from the preset (Config.options.end4pc.bar.layouts) and name files, so they are checked twice
+//   (plan D4): preset-import lets through only its SUPPORTED_ITEMS, and here only an id in itemFiles below is ever
+//   turned into a URL. Any other id (a stale or hand-edited config.json) is skipped with a warning: no layout id can
+//   load an arbitrary file. itemFiles must stay equal to preset-import's SUPPORTED_ITEMS and End4PcState.supportedItems
+//   (a test pins the three).
+// - The fork's glass (WindowGlass, glass tabs and flares) is not ported; every surface paints its own colour.
+// - The fork repeated one Loader delegate six times (three sections, with and without the M3 pill wrapper); here one
+//   delegate takes a prepared entry list (id, count, visualizer mirroring) for any section.
+// - The fork's preset-only dynamicIsland.leftWidgets/rightWidgets lists are not keys here; the island's side widgets
+//   (leftWidget/rightWidget) go through the same map.
+Item {
+    id: root
+    implicitHeight: End4PcAppearance.barHeight
+    width: parent.width
+
+    readonly property var conf: Config.options.end4pc.bar
+
+    // ---- the only files a layout id can load (plan D4). id -> file in this folder.
+    readonly property var itemFiles: ({
+        "activeWindow": "ActiveWindow.qml",
+        "avatar": "Avatar.qml",
+        "batteryIndicator": "BatteryIndicator.qml",
+        "bluetooth": "Bluetooth.qml",
+        "clockWidget": "ClockWidget.qml",
+        "divisor": "Divisor.qml",
+        "hyprlandXkbIndicator": "HyprlandXkbIndicator.qml",
+        "launcherButton": "LauncherButton.qml",
+        "leftSidebarButton": "LeftSidebarButton.qml",
+        "media": "Media.qml",
+        "networkSpeed": "NetworkSpeed.qml",
+        "powerButton": "PowerButton.qml",
+        "resources": "Resources.qml",
+        "sysTray": "SysTray.qml",
+        "systemIcons": "SystemIcons.qml",
+        "updatesCount": "UpdatesCount.qml",
+        "utilButtons": "UtilButtons.qml",
+        "visualizer": "Visualizer.qml",
+        "weatherBar": "WeatherBar.qml",
+        "workspaces": "Workspaces.qml"
+    })
+
+    function hasItem(name: var): bool {
+        return typeof name === "string" && Object.prototype.hasOwnProperty.call(root.itemFiles, name);
+    }
+
+    // Ids already warned about, so a binding that re-runs does not repeat the warning
+    property var warnedIds: ({})
+    function getWidgetUrl(name: var): string {
+        if (!root.hasItem(name)) {
+            const key = String(name);
+            if (!root.warnedIds[key]) {
+                root.warnedIds[key] = true;
+                console.warn(`end4pc bar: skipping unknown layout id "${key}"`);
+            }
+            return "";
+        }
+        return Qt.resolvedUrl(root.itemFiles[name]);
+    }
+
+    readonly property bool isMaterial: root.conf.cornerStyle === 3 || root.conf.cornerStyle === 4
+    readonly property bool isMaterialHug: root.conf.cornerStyle === 4
+    readonly property bool isSplitHug: root.conf.cornerStyle === 6
+    readonly property bool hasTabs: root.isMaterialHug || root.isSplitHug
+    readonly property bool useTabWrapper: root.isMaterial || root.isSplitHug
+    readonly property real splitGroupSpacing: root.conf.borderless === "transparent" ? -7 : root.conf.borderless === "segmented" ? -1 : 2
+    readonly property real rowSpacing: root.conf.borderless === "transparent" ? -7
+        : (root.conf.borderless === "segmented" && root.isPanel) ? 3
+        : root.conf.borderless === "segmented" ? -1
+        : root.isPanel ? 4 : 2
+    readonly property color materialPillBgColor: (root.conf.followFrameColor && root.conf.frameColor)
+        ? Appearance.getColorFromName(root.conf.frameColor)
+        : End4PcAppearance.colUiBackground
+    readonly property color frameFill: root.conf.followFrameColor
+        ? Appearance.getColorFromName(root.conf.frameColor)
+        : End4PcAppearance.colUiBackground
+    readonly property real centerPillX: centerPill.x
+    readonly property real centerPillWidth: centerPill.width
+    readonly property bool isPanel: root.conf.cornerStyle === 5
+    readonly property real sideMargin: root.hasTabs ? 0
+        : (root.useTabWrapper ? End4PcAppearance.gapsOut : (root.conf.cornerStyle === 1 || root.conf.cornerStyle === 5 ? 4 : 8))
+    // The island is PR9: until its id is in itemFiles, a layout naming it does not turn on its side widgets either
+    readonly property bool diEnabled: End4PcState.dynamicIslandEnabled && root.hasItem("dynamicIsland")
+
+    readonly property bool trayHasItems: SystemTray.items.values.length > 0
+
+    // A layout (a Qt sequence, list<string>) to a plain JS array of the ids this bar draws: known ids only, and no
+    // tray while it is empty. Plain loops, no Array methods on the Qt sequence.
+    function filterLayout(layout: var): var {
+        const out = [];
+        const n = layout?.length ?? 0;
+        for (let i = 0; i < n; i++) {
+            const name = layout[i];
+            if (!root.hasItem(name)) {
+                root.getWidgetUrl(name); // warns once
+                continue;
+            }
+            if (name === "sysTray" && !root.trayHasItems)
+                continue;
+            out.push(name);
+        }
+        return out;
+    }
+
+    readonly property var effectiveLeftLayout: filterLayout(root.conf.layouts.leftLayout)
+    readonly property var effectiveMiddleLayout: filterLayout(root.conf.layouts.middleLayout)
+    readonly property var effectiveRightLayout: filterLayout(root.conf.layouts.rightLayout)
+
+    // One entry per item of a section, for the shared delegate: its id, the section's count (for the group's end
+    // radii) and whether it is a mirrored visualizer (every second visualizer in a section is mirrored, as in the fork)
+    function entries(layout: var, material: bool): var {
+        const out = [];
+        let visualizers = 0;
+        for (let i = 0; i < layout.length; i++) {
+            out.push({
+                name: layout[i],
+                total: layout.length,
+                mirrored: visualizers % 2 === 1,
+                material: material
+            });
+            if (layout[i] === "visualizer")
+                visualizers++;
+        }
+        return out;
+    }
+
+    function shouldPaintMaterialPill(name: string): bool {
+        if (!root.isMaterial)
+            return false;
+        switch (name) {
+        case "workspaces":
+        case "divisor":
+        case "powerButton":
+        case "docktoPanel":
+        case "leftSidebarButton":
+        case "activeWindow":
+        case "dynamicIsland":
+        case "avatar":
+            return false;
+        default:
+            return true;
+        }
+    }
+
+    function getMaterialPillColor(name: string): color {
+        if (!root.isMaterial)
+            return Appearance.colors.colPrimaryContainer;
+        switch (name) {
+        case "media":
+        case "sysTray":
+            return Appearance.colors.colSecondaryContainer;
+        case "resources":
+            return Appearance.colors.colTertiaryContainer;
+        case "systemIcons":
+            return Appearance.colors.colPrimary;
+        default:
+            return Appearance.colors.colPrimaryContainer;
+        }
+    }
+
+    property var screen: root.QsWindow?.window?.screen ?? null
+    property real useShortenedForm: (End4PcAppearance.barHellaShortenScreenWidthThreshold >= screen?.width) ? 2 : (End4PcAppearance.barShortenScreenWidthThreshold >= screen?.width) ? 1 : 0
+
+    // The one delegate of every section: a BarGroup around the item's Loader. modelData is an entries() entry.
+    Component {
+        id: groupDelegate
+        BarGroup {
+            id: group
+            required property var modelData
+            required property int index
+            Layout.fillHeight: true
+            currentIndex: group.index
+            widgetName: group.modelData.name
+            totalCount: group.modelData.total
+            paintBackground: group.modelData.name !== "dynamicIsland"
+            paintMaterialPill: group.modelData.material && root.shouldPaintMaterialPill(group.modelData.name)
+            bgColor: group.modelData.material ? root.getMaterialPillColor(group.modelData.name) : Appearance.colors.colPrimaryContainer
+            Loader {
+                Layout.fillHeight: true
+                source: root.getWidgetUrl(group.modelData.name)
+                // Only the visualizer: Qt Quick Controls (the bar's buttons) have a read-only `mirrored` of their own
+                onLoaded: {
+                    if (item && group.modelData.name === "visualizer")
+                        item.mirrored = group.modelData.mirrored;
+                }
+            }
+        }
+    }
+
+    Rectangle {
+        id: barBackground
+        anchors.fill: parent
+        anchors.margins: root.conf.cornerStyle === 1 ? End4PcAppearance.hyprlandGapsOut : 0
+        color: (!root.centerOnly && root.conf.showBackground && root.conf.cornerStyle !== 2 && !root.useTabWrapper)
+            ? root.frameFill : "transparent"
+        radius: root.conf.cornerStyle === 1 ? Appearance.rounding.windowRounding : 0
+        border.width: (!root.centerOnly && root.conf.cornerStyle === 1) ? 1 : 0
+        border.color: root.conf.cornerStyle === 1 && !root.conf.showBackground ? "transparent" : ColorUtils.transparentize(Appearance.colors.colLayer0Border, 0.8)
+    }
+
+    // center-only: no left or right items, the middle is drawn as one pill hanging off the edge
+    readonly property bool centerOnly: root.effectiveLeftLayout.length === 0
+        && root.effectiveRightLayout.length === 0
+
+    Binding {
+        target: End4PcState
+        property: "barCenterOnly"
+        value: root.centerOnly
+        restoreMode: Binding.RestoreBindingOrValue
+    }
+
+    RoundCorner {
+        id: leftPillCorner
+        visible: root.centerOnly && root.conf.showBackground && root.conf.cornerStyle === 0
+        x: root.centerPillX - implicitSize
+        implicitSize: Appearance.rounding.screenRounding
+        color: root.frameFill
+        corner: root.conf.bottom ? RoundCorner.CornerEnum.BottomRight : RoundCorner.CornerEnum.TopRight
+        anchors.top: root.conf.bottom ? undefined : parent.top
+        anchors.bottom: root.conf.bottom ? parent.bottom : undefined
+    }
+
+    Rectangle {
+        id: centerPill
+        visible: root.centerOnly && root.conf.showBackground && root.conf.cornerStyle !== 2
+        anchors.verticalCenter: parent.verticalCenter
+        anchors.horizontalCenter: parent.horizontalCenter
+        width: root.diEnabled
+            ? (root.conf.cornerStyle === 1 ? middleRow.implicitWidth + 8 : middleRow.implicitWidth - 4)
+            : middleRow.implicitWidth + 10
+        height: root.diEnabled ? parent.height : parent.height - (root.conf.cornerStyle === 1 ? End4PcAppearance.hyprlandGapsOut * 2 : 0)
+        color: root.useTabWrapper ? "transparent" : root.frameFill
+        radius: root.conf.cornerStyle === 1 || root.useTabWrapper ? Appearance.rounding.windowRounding : 0
+        border.width: root.conf.cornerStyle === 1 ? 1 : 0
+        border.color: Appearance.colors.colLayer0Border
+
+        bottomLeftRadius: root.conf.cornerStyle === 0 && !root.conf.bottom ? Appearance.rounding.screenRounding : radius
+        bottomRightRadius: root.conf.cornerStyle === 0 && !root.conf.bottom ? Appearance.rounding.screenRounding : radius
+        topLeftRadius: root.conf.cornerStyle === 0 && root.conf.bottom ? Appearance.rounding.screenRounding : radius
+        topRightRadius: root.conf.cornerStyle === 0 && root.conf.bottom ? Appearance.rounding.screenRounding : radius
+    }
+
+    RoundCorner {
+        id: rightPillCorner
+        visible: root.centerOnly && root.conf.showBackground && root.conf.cornerStyle === 0
+        x: root.centerPillX + root.centerPillWidth
+        implicitSize: Appearance.rounding.screenRounding
+        color: root.frameFill
+        corner: root.conf.bottom ? RoundCorner.CornerEnum.BottomLeft : RoundCorner.CornerEnum.TopLeft
+        anchors.top: root.conf.bottom ? undefined : parent.top
+        anchors.bottom: root.conf.bottom ? parent.bottom : undefined
+    }
+
+    Item {
+        id: contentContainer
+        anchors.fill: barBackground
+
+        // Left
+        Item {
+            anchors.left: parent.left
+            anchors.leftMargin: root.sideMargin
+            anchors.top: parent.top
+            anchors.bottom: parent.bottom
+            width: root.useTabWrapper ? (leftMaterialPill.width + (root.hasTabs && root.effectiveLeftLayout.length > 0 ? leftRightOutwardCorner.implicitSize : 0)) : leftRow.implicitWidth
+
+            // Material pill wrapper
+            Rectangle {
+                id: leftMaterialPill
+                visible: root.useTabWrapper && root.effectiveLeftLayout.length > 0
+                anchors.left: root.hasTabs ? parent.left : undefined
+                anchors.top: (root.hasTabs && !root.conf.bottom) ? parent.top : undefined
+                anchors.bottom: (root.hasTabs && root.conf.bottom) ? parent.bottom : undefined
+                anchors.centerIn: root.hasTabs ? undefined : parent
+                width: leftMaterialRow.implicitWidth + (root.hasTabs ? 16 : 10)
+                height: root.hasTabs ? parent.height : leftMaterialRow.implicitHeight
+                radius: root.hasTabs ? 0 : Appearance.rounding.full
+                color: root.materialPillBgColor
+
+                topLeftRadius: root.hasTabs ? 0 : radius
+                bottomLeftRadius: root.hasTabs ? 0 : radius
+                topRightRadius: (root.hasTabs && root.conf.bottom) ? Appearance.rounding.screenRounding : (root.hasTabs ? 0 : radius)
+                bottomRightRadius: (root.hasTabs && !root.conf.bottom) ? Appearance.rounding.screenRounding : (root.hasTabs ? 0 : radius)
+
+                RowLayout {
+                    id: leftMaterialRow
+                    anchors.centerIn: parent
+                    spacing: root.isSplitHug ? root.splitGroupSpacing : 3
+
+                    Repeater {
+                        model: root.useTabWrapper ? root.entries(root.effectiveLeftLayout, true) : []
+                        delegate: groupDelegate
+                    }
+                }
+            }
+
+            RoundCorner {
+                id: leftRightOutwardCorner
+                visible: root.hasTabs && root.effectiveLeftLayout.length > 0
+                anchors.left: leftMaterialPill.right
+                anchors.top: !root.conf.bottom ? parent.top : undefined
+                anchors.bottom: root.conf.bottom ? parent.bottom : undefined
+                implicitSize: Appearance.rounding.screenRounding
+                color: root.materialPillBgColor
+                corner: !root.conf.bottom ? RoundCorner.CornerEnum.TopLeft : RoundCorner.CornerEnum.BottomLeft
+            }
+
+            // Non-material layout
+            RowLayout {
+                id: leftRow
+                visible: !root.useTabWrapper
+                anchors.fill: parent
+                spacing: root.rowSpacing
+
+                Repeater {
+                    model: root.useTabWrapper ? [] : root.entries(root.effectiveLeftLayout, false)
+                    delegate: groupDelegate
+                }
+            }
+        }
+
+        // Center
+        Item {
+            id: absoluteCenter
+            anchors.centerIn: parent
+            width: root.useTabWrapper ? (centerMaterialPill.width + (root.hasTabs && root.effectiveMiddleLayout.length > 0 ? (centerLeftOutwardCorner.implicitSize + centerRightOutwardCorner.implicitSize) : 0)) : middleRow.implicitWidth
+            height: parent.height
+
+            // Dynamic island: left
+            Loader {
+                id: diLeftWidget
+                anchors.right: absoluteCenter.left
+                anchors.rightMargin: 8
+                anchors.verticalCenter: absoluteCenter.verticalCenter
+                active: root.diEnabled && root.conf.dynamicIsland.leftWidget !== "none" && root.hasItem(root.conf.dynamicIsland.leftWidget)
+                source: active ? root.getWidgetUrl(root.conf.dynamicIsland.leftWidget) : ""
+            }
+
+            // Dynamic island: right
+            Loader {
+                id: diRightWidget
+                anchors.left: absoluteCenter.right
+                anchors.leftMargin: 8
+                anchors.verticalCenter: absoluteCenter.verticalCenter
+                active: root.diEnabled && root.conf.dynamicIsland.rightWidget !== "none" && root.hasItem(root.conf.dynamicIsland.rightWidget)
+                source: active ? root.getWidgetUrl(root.conf.dynamicIsland.rightWidget) : ""
+            }
+
+            RoundCorner {
+                id: centerLeftOutwardCorner
+                visible: root.hasTabs && root.effectiveMiddleLayout.length > 0
+                anchors.right: centerMaterialPill.left
+                anchors.top: !root.conf.bottom ? parent.top : undefined
+                anchors.bottom: root.conf.bottom ? parent.bottom : undefined
+                implicitSize: Appearance.rounding.screenRounding
+                color: root.materialPillBgColor
+                corner: !root.conf.bottom ? RoundCorner.CornerEnum.TopRight : RoundCorner.CornerEnum.BottomRight
+            }
+
+            // Material pill wrapper
+            Rectangle {
+                id: centerMaterialPill
+                visible: root.useTabWrapper && root.effectiveMiddleLayout.length > 0
+                anchors.centerIn: parent
+                width: centerMaterialRow.implicitWidth + (root.hasTabs ? 16 : 10)
+                height: root.hasTabs ? parent.height : centerMaterialRow.implicitHeight
+                radius: root.hasTabs ? 0 : Appearance.rounding.full
+                color: root.materialPillBgColor
+
+                topLeftRadius: (root.hasTabs && root.conf.bottom) ? Appearance.rounding.screenRounding : (root.hasTabs ? 0 : radius)
+                topRightRadius: (root.hasTabs && root.conf.bottom) ? Appearance.rounding.screenRounding : (root.hasTabs ? 0 : radius)
+                bottomLeftRadius: (root.hasTabs && !root.conf.bottom) ? Appearance.rounding.screenRounding : (root.hasTabs ? 0 : radius)
+                bottomRightRadius: (root.hasTabs && !root.conf.bottom) ? Appearance.rounding.screenRounding : (root.hasTabs ? 0 : radius)
+
+                RowLayout {
+                    id: centerMaterialRow
+                    anchors.centerIn: parent
+                    spacing: root.isSplitHug ? root.splitGroupSpacing : 3
+
+                    Repeater {
+                        model: root.useTabWrapper ? root.entries(root.effectiveMiddleLayout, true) : []
+                        delegate: groupDelegate
+                    }
+                }
+            }
+
+            RoundCorner {
+                id: centerRightOutwardCorner
+                visible: root.hasTabs && root.effectiveMiddleLayout.length > 0
+                anchors.left: centerMaterialPill.right
+                anchors.top: !root.conf.bottom ? parent.top : undefined
+                anchors.bottom: root.conf.bottom ? parent.bottom : undefined
+                implicitSize: Appearance.rounding.screenRounding
+                color: root.materialPillBgColor
+                corner: !root.conf.bottom ? RoundCorner.CornerEnum.TopLeft : RoundCorner.CornerEnum.BottomLeft
+            }
+
+            // Non-material layout
+            RowLayout {
+                id: middleRow
+                visible: !root.useTabWrapper
+                anchors.fill: parent
+                spacing: root.rowSpacing
+
+                Repeater {
+                    model: root.useTabWrapper ? [] : root.entries(root.effectiveMiddleLayout, false)
+                    delegate: groupDelegate
+                }
+            }
+        }
+
+        // Right
+        Item {
+            anchors.right: parent.right
+            anchors.rightMargin: root.sideMargin
+            anchors.top: parent.top
+            anchors.bottom: parent.bottom
+            width: root.useTabWrapper ? (rightMaterialPill.width + (root.hasTabs && root.effectiveRightLayout.length > 0 ? rightLeftOutwardCorner.implicitSize : 0)) : rightRow.implicitWidth
+
+            RoundCorner {
+                id: rightLeftOutwardCorner
+                visible: root.hasTabs && root.effectiveRightLayout.length > 0
+                anchors.right: rightMaterialPill.left
+                anchors.top: !root.conf.bottom ? parent.top : undefined
+                anchors.bottom: root.conf.bottom ? parent.bottom : undefined
+                implicitSize: Appearance.rounding.screenRounding
+                color: root.materialPillBgColor
+                corner: !root.conf.bottom ? RoundCorner.CornerEnum.TopRight : RoundCorner.CornerEnum.BottomRight
+            }
+
+            // Material pill wrapper
+            Rectangle {
+                id: rightMaterialPill
+                visible: root.useTabWrapper && root.effectiveRightLayout.length > 0
+                anchors.right: root.hasTabs ? parent.right : undefined
+                anchors.top: (root.hasTabs && !root.conf.bottom) ? parent.top : undefined
+                anchors.bottom: (root.hasTabs && root.conf.bottom) ? parent.bottom : undefined
+                anchors.centerIn: root.hasTabs ? undefined : parent
+                width: rightMaterialRow.implicitWidth + (root.hasTabs ? 16 : 10)
+                height: root.hasTabs ? parent.height : rightMaterialRow.implicitHeight
+                radius: root.hasTabs ? 0 : Appearance.rounding.full
+                color: root.materialPillBgColor
+
+                topRightRadius: root.hasTabs ? 0 : radius
+                bottomRightRadius: root.hasTabs ? 0 : radius
+                topLeftRadius: (root.hasTabs && root.conf.bottom) ? Appearance.rounding.screenRounding : (root.hasTabs ? 0 : radius)
+                bottomLeftRadius: (root.hasTabs && !root.conf.bottom) ? Appearance.rounding.screenRounding : (root.hasTabs ? 0 : radius)
+
+                RowLayout {
+                    id: rightMaterialRow
+                    anchors.centerIn: parent
+                    spacing: root.isSplitHug ? root.splitGroupSpacing : 3
+
+                    Repeater {
+                        model: root.useTabWrapper ? root.entries(root.effectiveRightLayout, true) : []
+                        delegate: groupDelegate
+                    }
+                }
+            }
+
+            // Non-material layout
+            RowLayout {
+                id: rightRow
+                visible: !root.useTabWrapper
+                anchors.fill: parent
+                spacing: root.rowSpacing
+
+                Repeater {
+                    model: root.useTabWrapper ? [] : root.entries(root.effectiveRightLayout, false)
+                    delegate: groupDelegate
+                }
+            }
+        }
+    }
+}
