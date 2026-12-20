@@ -78,19 +78,20 @@ Singleton {
         JsonAdapter {
             id: configOptionsJsonAdapter
 
-            // caelestia4: "caelestia" or "ii". Not read or written by anything yet: preset-import
-            // (scripts/presets/preset-import.py) will write it on every apply and disable, and End4PcState will read it.
-            // "ii" will mean the applied preset carries an end-4 bar, to be shown instead of Caelestia's; one bar, never both.
+            // caelestia4: "caelestia" or "ii". Written only by preset-import (scripts/presets/preset-import.py), on every
+            // apply, --disable and --undo; End4PcState will read it. "ii" means the applied preset carries an end-4 bar the
+            // shell can draw, shown instead of Caelestia's; one bar, never both. Nothing reads it yet.
             property string panelFamily: "caelestia"
 
             // caelestia4: the applied preset's end-4 bar and dock (pctrade/end4-pC fdbcc08, its bar and dock blocks).
-            // Nothing reads or writes it yet: preset-import will write it and the end-4 bar and dock port (modules/end4pc)
-            // will read it. The owner's own `bar` and `dock` blocks below are never touched by presets. Same keys, types
-            // and defaults as the fork, except keys the shell keeps as the owner's or as constants, which are left out on
-            // purpose: bar.screenList, bar.weather, bar.media.preferredPlayer, bar.utilButtons.isRecording,
-            // bar.topLeftIcon, bar.aiUsage and dock.ignoredAppRegexes (tools/tests/end4pc-config pins this list against
-            // the fork's Config.qml). Never add the preset-only lists bar.dynamicIsland.leftWidgets/rightWidgets either:
-            // they are not fork Config.qml keys, only some presets carry them.
+            // preset-import writes the whole block on every apply (defaults filled in, so nothing of one preset stays for
+            // the next); the end-4 bar and dock port (modules/end4pc) will read it. The owner's own `bar` and `dock`
+            // blocks below are never touched by presets. Same keys, types and defaults as the fork, except keys the shell
+            // keeps as the owner's or as constants, which are left out on purpose: bar.screenList, bar.weather,
+            // bar.media.preferredPlayer, bar.utilButtons.isRecording, bar.topLeftIcon, bar.aiUsage and
+            // dock.ignoredAppRegexes (tools/tests/end4pc-config pins this list against the fork's Config.qml). Never add
+            // the preset-only lists bar.dynamicIsland.leftWidgets/rightWidgets either: they are not fork Config.qml keys,
+            // only some presets carry them.
             // Kept as one contiguous block so it rebases cleanly onto branches that also edit this file.
             property JsonObject end4pc: JsonObject {
                 property JsonObject bar: JsonObject {

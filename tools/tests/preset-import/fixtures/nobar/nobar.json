@@ -1,0 +1,18 @@
+{
+  "panelFamily": "waffle",
+  "appearance": {
+    "palette": {
+      "type": "auto"
+    }
+  },
+  "background": {
+    "widgets": {
+      "clock": {"enable": true, "x": 200, "y": 150}
+    }
+  },
+  "bar": {
+    "layouts": {"leftLayout": ["workspaces"], "middleLayout": ["clockWidget"], "rightLayout": ["sysTray"]},
+    "cornerStyle": 3
+  },
+  "dock": {"enable": true, "position": "left", "pinnedApps": ["kitty"]}
+}

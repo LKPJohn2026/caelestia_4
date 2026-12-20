@@ -81,5 +81,48 @@
         "enable": true
       }
     }
+  },
+  "panelFamily": "ii",
+  "bar": {
+    "bottom": true,
+    "borderless": "segmented",
+    "cornerStyle": 1,
+    "frameColor": "layer0",
+    "frameThickness": 8,
+    "groupColor": "tertiaryContainer",
+    "showFrame": true,
+    "vertical": false,
+    "screenList": [],
+    "topLeftIcon": "spark",
+    "divider": {"spacing": 14, "style": "dot"},
+    "dynamicIsland": {"leftWidget": "updatesCount", "rightWidget": "sysTray", "showMediaControls": true,
+                      "visualizerStyle": "wave"},
+    "layouts": {
+      "leftLayout": ["leftSidebarButton", "divisor", "media", "weatherBar"],
+      "middleLayout": ["visualizer", "workspaces", "docktoPanel", "visualizer"],
+      "rightLayout": ["networkSpeed", "sysTray", "divisor", "batteryIndicator", "systemIcons", "clockWidget"]
+    },
+    "media": {"onlyTitle": true, "showLyrics": true, "preferredPlayer": "audacious"},
+    "resources": {"alwaysShowCpuTemp": true, "style": "outline", "cpuWarningThreshold": 80},
+    "tooltips": {"clickToShow": true, "enable": true, "style": "morph"},
+    "utilButtons": {"showDarkModeToggle": true, "showScreenRecord": true, "isRecording": false},
+    "weather": {"city": "Santa Rosa City", "enable": false},
+    "aiUsage": {"tokenLimit": 1000000, "updateInterval": 60},
+    "widgetStyles": [
+      {"color": "errorContainer", "mode": "segmented", "widget": "powerButton"},
+      {"borderColor": "transparent", "color": "transparent", "mode": "pills", "radius": 4, "widget": "systemIcons"},
+      {"color": "transparent", "mode": "pills", "widget": "aiUsage"}
+    ],
+    "workspaces": {"indicatorStyle": "icon", "showAppIcons": true, "shown": 5, "style": "ticks", "numberMap": ["一", "二"]}
+  },
+  "dock": {
+    "enable": true,
+    "position": "left",
+    "style": "hug",
+    "iconSize": 30,
+    "magnification": 1.4,
+    "showPreviews": true,
+    "ignoredAppRegexes": [],
+    "pinnedApps": ["org.kde.dolphin", "discord", "com.obsproject.studio", "zen-twilight", "dev.zed.zed"]
   }
 }

@@ -71,5 +71,41 @@
   },
   "hyprland": {
     "exec-once": ["touch $PWNED"]
+  },
+  "panelFamily": "ii",
+  "bar": {
+    "borderless": "<img src=\"https://tracker.invalid/b.png\">",
+    "cornerStyle": 99,
+    "bottom": "yes",
+    "vertical": "PWNED",
+    "frameColor": "$(touch $PWNED)",
+    "groupColor": "layer0; touch $PWNED",
+    "frameThickness": 1e400,
+    "screenList": ["PWNED-screen"],
+    "topLeftIcon": "../../../etc/PWNED",
+    "dynamicIsland": {"leftWidget": "../../../tmp/PWNED", "rightWidget": "Foo/../PWNED",
+                      "leftWidgets": ["../PWNED"], "rightWidgets": ["sysTray"]},
+    "layouts": {
+      "leftLayout": ["../../../tmp/PWNED", "Foo/../PWNED", "notAWidget", "dynamicIsland", 42, {"id": "media"}, "media"],
+      "middleLayout": ["media", "clockWidget", "clockWidget"],
+      "rightLayout": "sysTray",
+      "centerLayout": ["sysTray"]
+    },
+    "media": {"preferredPlayer": "$(touch $PWNED)", "maxWidth": -50},
+    "weather": {"city": "https://tracker.invalid/PWNED", "enable": true},
+    "utilButtons": {"isRecording": true, "showScreenRecord": "PWNED"},
+    "aiUsage": {"tokenLimit": 1, "updateInterval": 1},
+    "tooltips": {"style": "<b>PWNED</b>"},
+    "widgetStyles": "PWNED",
+    "workspaces": {"shown": 1000000, "numberMap": ["<img src=\"https://tracker.invalid/n.png\">"],
+                   "style": "PWNED", "showNumberDelay": 2.5}
+  },
+  "dock": {
+    "enable": true,
+    "position": "top",
+    "style": "PWNED",
+    "iconSize": "big",
+    "ignoredAppRegexes": ["(a+)+$", "["],
+    "pinnedApps": ["../../bin/sh", "poweroff;rm -rf ~", "$(touch $PWNED)", "kitty", "/usr/bin/PWNED", "a..b", ""]
   }
 }

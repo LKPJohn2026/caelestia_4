@@ -4,7 +4,16 @@
 A preset is end4-pC's whole config.json plus its pictures. Only what this shell can show is taken (a whitelist, so a
 preset can't set commands like apps.*): the desktop widgets end4-pC and this shell share (pcwidgets: clock, weather,
 calendar, media, custom image, user card, world clock, resources, notes, timers, to-do, image converter, visualizer) at the preset's positions, the colours
-(style, accent colour, light / dark), the wallpaper, the lock screen wallpaper, the banner (on the user card) and the avatar. The bar layout, AI, apps, Hyprland input and autostart are left alone.
+(style, accent colour, light / dark), the wallpaper, the lock screen wallpaper, the banner (on the user card) and the avatar,
+and end4-pC's bar and dock (end4pc in the shell's config, every field checked: END4PC_FIELDS). AI, apps, Hyprland input
+and autostart are left alone, and so are the bar's weather, player and screens and the dock's ignore list (yours).
+
+One bar is on screen at a time: end-4's bar (panelFamily "ii") only for a preset that carries one this shell can draw
+(bar_family(): presets on, the preset's panelFamily "ii", at least one bar item ported, and not vertical until the
+vertical bar is ported), else Caelestia's, and then no dock. Presets per workspace swap the bar with the preset. Presets
+off (--disable) is always Caelestia's bar. Dock pins changed by hand are kept per preset (--set-pins) and win over the
+preset's own at each apply.
+
 Each widget's fields are checked too, whatever repo the preset came from (WIDGET_FIELDS): a field this shell hasn't got
 is left out, a value of the wrong kind is left out and said, a number outside the range Nexus allows for that field
 is brought back to its end and said, and a picture is only a name, looked for in the folders
@@ -52,6 +61,11 @@ preset file, the same preview.png, or the same name with a picture in common) is
                                              avatar, banner, colours, light / dark) and presets refused until --enable
   tools/preset-import.py --enable            presets on: your desktop as it is now kept as your own, and the preset that
                                              was on when they were turned off applied again
+  tools/preset-import.py --set-pins NAME [APP...]
+                                             these app ids (desktop entry names) kept as installed preset NAME's dock
+                                             pins, used over its own from its next apply (none given: an empty dock);
+                                             ~/.local/state/caelestia4/dock-pins.json
+  tools/preset-import.py --reset-pins NAME   NAME's own dock pins again from its next apply
 
 With background.workspacePresets on (Nexus > Wallpaper & style > Presets), a preset applied (Nexus,
 Ctrl+Super+P, here) is the workspace's it was picked on from then on: preset-workspaces.json, next to preset-current;
@@ -84,10 +98,12 @@ import json
 import os
 import re
 import shutil
+import stat
 import subprocess
 import sys
 import tempfile
 import time
+import unicodedata
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -223,6 +239,166 @@ OWN_DEFAULTS = {"background.lockWall": "", "sidebar.bannerImage": "", "appearanc
                 "background.desktopClock.enabled": False}
 
 
+# --- the preset's end-4 bar and dock -----------------------------------------------------------------------------------
+# One bar on screen at a time: the shell draws end-4's bar (modules/end4pc) only while panelFamily is "ii", and
+# Caelestia's bar otherwise. apply() writes "ii" only for a preset that carries a bar this shell can draw (bar_family()),
+# and always writes the whole end4pc tree with every leaf filled in: a key left out of the file keeps its last value in
+# the running shell's JsonAdapter, so one preset's dock position or layout would stay on for the next preset.
+#
+# Config.qml's end4pc defaults, leaf for leaf. A copy, because this script is deployed without tools/; the preset-import
+# test checks it against Config.qml (refresh it with: python3 -I tools/tests/end4pc-config/run.py --emit-defaults)
+END4PC_DEFAULTS = {
+    "bar": {
+        "autoHide": {
+            "enable": False, "hoverRegionWidth": 2, "pushWindows": False,
+            "showWhenPressingSuper": {"delay": 140, "enable": True},
+        },
+        "battery": {"showCharging": True, "showPercentage": True, "style": "bar"}, "borderless": "pills",
+        "bottom": False, "centerOnlyReserveFrame": False, "cornerStyle": 0,
+        "divider": {"spacing": 20, "style": "rect"},
+        "dynamicIsland": {
+            "leftWidget": "none", "rightWidget": "none", "showMediaControls": False, "visualizerStyle": "dots",
+        },
+        "floatStyleShadow": True, "followFrameColor": False, "frameColor": "black", "frameThickness": 4,
+        "groupColor": "layer1", "indicators": {"notifications": {"showUnreadCount": False}},
+        "layouts": {
+            "leftLayout": ["launcherButton", "workspaces", "activeWindow"], "middleLayout": ["clockWidget"],
+            "rightLayout": ["sysTray", "utilButtons", "systemIcons", "powerButton"],
+        },
+        "media": {"alwaysVisible": False, "maxWidth": 280, "minWidth": 100, "onlyTitle": False, "showLyrics": False},
+        "resources": {
+            "alwaysShowCpu": True, "alwaysShowCpuTemp": False, "alwaysShowDisk": False, "alwaysShowRam": True,
+            "alwaysShowSwap": False, "cpuWarningThreshold": 90, "memoryWarningThreshold": 95, "showValue": False,
+            "style": "filled", "swapWarningThreshold": 85,
+        },
+        "showBackground": True, "showFrame": False,
+        "tooltips": {"clickToShow": False, "enable": True, "style": "default"},
+        "utilButtons": {
+            "showColorPicker": True, "showDarkModeToggle": False, "showKeyboardToggle": False,
+            "showMicToggle": False, "showPerformanceProfileToggle": False, "showScreenRecord": False,
+            "showScreenSnip": True, "showWallpaperToggle": True,
+        },
+        "verbose": True, "vertical": False, "widgetStyles": [],
+        "workspaces": {
+            "alwaysShowNumbers": True, "indicatorStyle": "dot", "monochromeIcons": True, "numberMap": ["1", "2"],
+            "showAppIcons": False, "showNumberDelay": 300, "shown": 10, "style": "default", "useNerdFont": False,
+        },
+    },
+    "dock": {
+        "backgroundColor": "layer0", "borderColor": "layer0Border", "borderWidth": 1, "enable": False,
+        "followFrameColor": False, "height": 60, "hoverRegionHeight": 2, "hoverToReveal": True, "iconSize": 33,
+        "iconSpacing": 0, "magnification": 1.2, "magnify": False, "monochromeIcons": True,
+        "pinnedApps": ["org.kde.dolphin", "kitty"], "pinnedOnStartup": False, "position": "bottom", "radius": 23,
+        "scrollToCycleWindows": False, "showAppsButton": True, "showBackground": True, "showBorder": True,
+        "showMedia": True, "showPinButton": True, "showPreviews": True, "showTooltips": True, "style": "float",
+    },
+}
+# where a preset that doesn't set a key gets something other than Config.qml's default: window previews in the dock
+# take a screencopy per window, and only a few presets ask for them
+END4PC_PRESET_DEFAULTS = {("dock", "showPreviews"): False}
+# every bar item id end4-pC knows (the widget list of its bar settings, modules/ii/settings/pages/BarConfig.qml at
+# fdbcc08). Anything else in a layout is never a bar item, whatever repo the preset came from
+BAR_ITEMS = frozenset({
+    "activeWindow", "aiUsage", "avatar", "batteryIndicator", "bluetooth", "clockWidget", "divisor", "docktoPanel",
+    "dynamicIsland", "hyprlandXkbIndicator", "launcherButton", "leftSidebarButton", "liveWallpaper", "media",
+    "networkSpeed", "powerButton", "resources", "sysTray", "systemIcons", "updatesCount", "utilButtons", "visualizer",
+    "weatherBar", "workspaces"})
+# the ids the ported bar can draw (modules/end4pc/bar; its id map must stay equal to this). Empty until the bar is
+# ported, so until then every preset gets the Caelestia bar; each port adds its ids here
+SUPPORTED_ITEMS = frozenset()
+# known ids never taken from a preset (dropped without a word, as the keys Config.qml leaves out): aiUsage shows the
+# usage of outside AI services
+NEVER_ITEMS = frozenset({"aiUsage"})
+# a vertical preset gets the Caelestia bar until end-4's vertical bar is ported (then: True)
+VERTICAL_SUPPORTED = False
+REPEATABLE_ITEMS = frozenset({"visualizer", "divisor"})  # the only ids end4-pC lets the layouts hold more than once
+MIDDLE_ONLY_ITEMS = frozenset({"dynamicIsland"})  # the island sits in the middle of a horizontal bar only
+LAYOUTS = ("leftLayout", "middleLayout", "rightLayout")
+MAX_LAYOUT = 12  # ids in one layout (the longest a real preset has is 9)
+# colour names: Appearance.getColorFromName's, the only names the end-4 bar and dock resolve
+COLOR_NAMES = ("primary", "secondary", "tertiary", "primaryContainer", "secondaryContainer", "tertiaryContainer",
+               "layer0", "layer1", "layer0Border", "black")
+# a widget style's colours are looked up as Appearance.colors["col" + Name], so only names that exist there
+STYLE_COLORS = COLOR_NAMES + ("transparent", "error", "errorContainer", "surfaceContainer")
+BORDERLESS = ("pills", "segmented", "separated", "transparent")
+# a dock pin: an app id (a desktop entry's name without .desktop). Pins are only ever launched through their desktop
+# entry, never run as a command; still, nothing that could be a path or carry shell characters
+APP_ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9._+-]{0,127}")
+MAX_PINS = 32
+MAX_STYLES = 64
+# what a preset's end4pc value may be, as WIDGET_FIELDS has it for widgets, plus:
+#   ("enum", values): one of these values, of the same type (cornerStyle 1, never 1.0 or True)
+#   ("int", lo, hi): a whole number, brought into lo..hi (an int property in Config.qml)
+#   ids (a layout, checked id by id against BAR_ITEMS), pins (dock pins, app by app), styles (widgetStyles, entry by
+#   entry), labels (workspace names: at most 20 short lines of plain text, shown as they are)
+WIDGET_STYLE_FIELDS = {"widget": ("enum", tuple(sorted(BAR_ITEMS))), "mode": ("enum", BORDERLESS),
+                       "color": ("enum", STYLE_COLORS), "borderColor": ("enum", STYLE_COLORS),
+                       "radius": ("num", 0, 100), "borderWidth": ("num", 0, 20), "padding": ("num", 0, 40)}
+BAR_FIELDS = {
+    "autoHide": {"enable": "bool", "hoverRegionWidth": ("int", 0, 50), "pushWindows": "bool",
+                 "showWhenPressingSuper": {"delay": ("int", 0, 2000), "enable": "bool"}},
+    "battery": {"showCharging": "bool", "showPercentage": "bool",
+                "style": ("enum", ("bar", "ios", "macos", "windows", "ring", "icon", "number"))},
+    "borderless": ("enum", BORDERLESS),
+    "bottom": "bool",
+    "centerOnlyReserveFrame": "bool",
+    "cornerStyle": ("enum", (0, 1, 2, 3, 4, 5, 6)),
+    "divider": {"spacing": ("int", 0, 200), "style": ("enum", ("rect", "dot", "space"))},
+    # the island's side widgets are names of bar files: the four end4-pC offers for each side, nothing else
+    "dynamicIsland": {"leftWidget": ("enum", ("none", "clockWidget", "weatherBar", "updatesCount")),
+                      "rightWidget": ("enum", ("none", "systemIcons", "sysTray", "utilButtons")),
+                      "showMediaControls": "bool", "visualizerStyle": ("enum", ("wave", "dots", "none"))},
+    "floatStyleShadow": "bool",
+    "followFrameColor": "bool",
+    "frameColor": ("enum", COLOR_NAMES),
+    "frameThickness": ("num", 0, 32),
+    "groupColor": ("enum", COLOR_NAMES),
+    "indicators": {"notifications": {"showUnreadCount": "bool"}},
+    "layouts": {name: "ids" for name in LAYOUTS},
+    "media": {"alwaysVisible": "bool", "maxWidth": ("int", 50, 1000), "minWidth": ("int", 0, 1000),
+              "onlyTitle": "bool", "showLyrics": "bool"},
+    "resources": {"alwaysShowCpu": "bool", "alwaysShowCpuTemp": "bool", "alwaysShowDisk": "bool",
+                  "alwaysShowRam": "bool", "alwaysShowSwap": "bool", "cpuWarningThreshold": ("int", 0, 100),
+                  "memoryWarningThreshold": ("int", 0, 100), "showValue": "bool",
+                  "style": ("enum", ("filled", "outline", "text")), "swapWarningThreshold": ("int", 0, 100)},
+    "showBackground": "bool",
+    "showFrame": "bool",
+    "tooltips": {"clickToShow": "bool", "enable": "bool", "style": ("enum", ("default", "morph"))},
+    "utilButtons": {k: "bool" for k in ("showColorPicker", "showDarkModeToggle", "showKeyboardToggle", "showMicToggle",
+                                        "showPerformanceProfileToggle", "showScreenRecord", "showScreenSnip",
+                                        "showWallpaperToggle")},
+    "verbose": "bool",
+    "vertical": "bool",
+    "widgetStyles": "styles",
+    "workspaces": {"alwaysShowNumbers": "bool", "indicatorStyle": ("enum", ("dot", "icon")), "monochromeIcons": "bool",
+                   "numberMap": "labels", "showAppIcons": "bool", "showNumberDelay": ("int", 0, 5000),
+                   "shown": ("int", 1, 20), "style": ("enum", ("default", "gnome", "dots", "ticks")),
+                   "useNerdFont": "bool"},
+}
+DOCK_FIELDS = {
+    "backgroundColor": ("enum", COLOR_NAMES), "borderColor": ("enum", COLOR_NAMES), "borderWidth": ("num", 0, 10),
+    "enable": "bool", "followFrameColor": "bool", "height": ("num", 30, 200), "hoverRegionHeight": ("num", 0, 50),
+    "hoverToReveal": "bool", "iconSize": ("num", 16, 128), "iconSpacing": ("num", 0, 64),
+    "magnification": ("num", 1, 3), "magnify": "bool", "monochromeIcons": "bool", "pinnedApps": "pins",
+    "pinnedOnStartup": "bool", "position": ("enum", ("bottom", "left", "right")), "radius": ("num", 0, 100),
+    "scrollToCycleWindows": "bool", "showAppsButton": "bool", "showBackground": "bool", "showBorder": "bool",
+    "showMedia": "bool", "showPinButton": "bool", "showPreviews": "bool", "showTooltips": "bool",
+    "style": ("enum", ("float", "hug")),
+}
+END4PC_FIELDS = {"bar": BAR_FIELDS, "dock": DOCK_FIELDS}
+# what presets off puts back for the bar: always the Caelestia bar and the defaults tree (disable() writes these, never
+# a value kept as "your own": nothing but a preset sets them)
+PRESET_BAR = {("panelFamily",): "caelestia", ("end4pc",): END4PC_DEFAULTS}
+OWN_II += tuple(PRESET_BAR)
+OWN_DEFAULTS.update({".".join(path): default for path, default in PRESET_BAR.items()})
+# dock pins the owner changed by hand, kept per installed preset (outside config.json, so an apply doesn't reset them):
+# {"version": 1, "presets": {preset name: [app id, ...]}}. apply() prefers them over the preset's own pinnedApps.
+# Written by --set-pins / --reset-pins (the end-4 dock calls those), read by stored_pins(); both check every pin alike
+DOCK_PINS = STATE.parent / "dock-pins.json"
+MAX_PIN_PRESETS = 500
+MAX_PINS_FILE = 1 << 20  # bytes: 500 presets of 32 long pins fit in well under this
+
+
 class NetError(Exception):
     """GitHub couldn't be reached, or said no: one line, for the person and for Nexus (code: GitHub's, if it answered;
     limited: its limit of listings)"""
@@ -288,10 +464,16 @@ def save(path, data):
     path.parent.mkdir(parents=True, exist_ok=True)
     # a tmp of this process's own: --thumbs and --catalog (no lock) may write the same cache file as an install
     tmp = path.with_name(f".{path.name}.{os.getpid()}.tmp")
-    with open(tmp, "w", encoding="utf-8") as f:
-        json.dump(data, f, ensure_ascii=False, indent=2)
-        f.write("\n")
-    os.replace(tmp, path)
+    try:
+        with open(tmp, "w", encoding="utf-8") as f:
+            json.dump(data, f, ensure_ascii=False, indent=2)
+            f.write("\n")
+        os.replace(tmp, path)
+    except BaseException:
+        # the rename failed (a folder in the way, a full disk) or never came: no half-written tmp left behind
+        with contextlib.suppress(OSError):
+            tmp.unlink()
+        raise
 
 
 def put_face(src):
@@ -324,6 +506,13 @@ def good_value(kind, v):
     def plain(s, limit, lines=False):
         return isinstance(s, str) and len(s) <= limit \
             and all(ord(c) >= 32 and c != "\x7f" or (lines and c in "\n\t") for c in s)
+    if isinstance(kind, tuple) and kind[0] == "enum":
+        # the same type as well: True == 1 and 1.0 == 1 in Python, but not in what the shell does with them
+        return any(type(v) is type(x) and v == x for x in kind[1])
+    # ("int", lo, hi): a whole number; the range is clean_widget's. A whole float (5.0) is refused, as the shell's int
+    # properties are written by JsonAdapter as ints; only a preset edited by hand would carry one
+    if isinstance(kind, tuple) and kind[0] == "int":
+        return isinstance(v, int) and not isinstance(v, bool) and -MAX_NUMBER <= v <= MAX_NUMBER
     if isinstance(kind, tuple):  # ("num", lo, hi): the range is clean_widget's
         kind = kind[0]
     if kind == "bool":
@@ -344,6 +533,21 @@ def good_value(kind, v):
             isinstance(z, str) and TIMEZONE.fullmatch(z) and ".." not in z for z in v)
     if kind == "picture":
         return isinstance(v, str)
+    # end4pc lists: the length here, each entry by clean_end4pc (one bad id or pin doesn't cost the rest)
+    if kind == "ids":
+        return isinstance(v, list) and len(v) <= MAX_LAYOUT
+    if kind == "pins":
+        return isinstance(v, list) and len(v) <= MAX_PINS
+    if kind == "styles":
+        return isinstance(v, list) and len(v) <= MAX_STYLES
+    if kind == "labels":
+        # workspace names, shown as they are: short single lines of plain text, as "text" is. Also no control or
+        # format characters and no line or paragraph separators (Unicode Cc, Cf, Zl, Zp): Qt lays U+2028 out as a
+        # line break, and a direction override or a zero-width character would make a label read other than it is
+        return isinstance(v, list) and len(v) <= 20 and all(
+            isinstance(s, str) and len(s) <= 16 and good_value("text", s)
+            and not any(unicodedata.category(c) in ("Cc", "Cf", "Zl", "Zp") for c in s)
+            for s in v)
     return False
 
 
@@ -367,12 +571,254 @@ def clean_widget(key, entry, fields=None, where=None):
                 bad.append(f"{where}.{k}")
         elif good_value(kind, v):
             out[k] = list(v) if isinstance(v, list) else v
-            if isinstance(kind, tuple) and not kind[1] <= v <= kind[2]:
+            if isinstance(kind, tuple) and kind[0] in ("num", "int") and not kind[1] <= v <= kind[2]:
                 out[k] = kind[1] if v < kind[1] else kind[2]
                 moved.append(f"{where}.{k} ({v} is outside {kind[1]} to {kind[2]}: {out[k]} instead)")
         else:
             bad.append(f"{where}.{k}")
     return out, bad, moved
+
+
+def merge_into(into, over):
+    """over's leaves onto into, nested dicts merged key by key"""
+    for k, v in over.items():
+        if isinstance(v, dict) and isinstance(into.get(k), dict):
+            merge_into(into[k], v)
+        else:
+            into[k] = v
+
+
+def pin_key(name):
+    """A preset name the pin store may be keyed by: an installed preset's folder name"""
+    return safe_name(name) and len(name.encode()) <= MAX_NAME_BYTES
+
+
+def clean_pins(pins):
+    """(the entries of a pin list that are app ids, without repeats; the indexes of those that aren't). (None, []) for
+    something that isn't a list of at most MAX_PINS. The preset's pinnedApps, the pin store and --set-pins all go
+    through this, so a pin is held to the same rule wherever it comes from"""
+    if not good_value("pins", pins):
+        return None, []
+    kept, bad = [], []
+    for i, p in enumerate(pins):
+        if isinstance(p, str) and APP_ID.fullmatch(p) and ".." not in p:
+            if p not in kept:
+                kept.append(p)
+        else:
+            bad.append(i)
+    return kept, bad
+
+
+def clean_styles(styles, bad, moved):
+    """bar.widgetStyles entry by entry (WIDGET_STYLE_FIELDS): an entry needs a known widget and bar style to be kept,
+    and the first one for a widget and style wins, as in end4-pC. What's left out goes into bad and moved"""
+    out, keys = [], set()
+    for i, entry in enumerate(styles):
+        where = f"bar.widgetStyles[{i}]"
+        if not isinstance(entry, dict):
+            bad.append(where)
+            continue
+        if isinstance(entry.get("widget"), str) and entry["widget"] in NEVER_ITEMS:
+            continue  # the style of a bar item never taken: quietly, as the item itself
+        style, more, more_moved = clean_widget("widgetStyles", entry, WIDGET_STYLE_FIELDS, where)
+        bad += more
+        moved += more_moved
+        key = (style.get("widget"), style.get("mode"))
+        if None in key:
+            if not more:
+                bad.append(where)
+            continue
+        if key not in keys:
+            keys.add(key)
+            out.append(style)
+    return out
+
+
+def clean_end4pc(preset, supported=None):
+    """(the preset's bar and dock as the shell's end4pc, info). The tree is whole: END4PC_DEFAULTS (with
+    END4PC_PRESET_DEFAULTS) under every value the preset sets well, so nothing of the last preset stays. The layouts
+    are always the preset's own (none: empty), never Config.qml's example, and hold only ids in supported
+    (SUPPORTED_ITEMS; tests pass others). info: {"bad": paths left out (as clean_widget says them; list entries by
+    index, so nothing of the preset's text is echoed), "moved": numbers brought into range, "unported": ids the shell
+    knows but can't draw yet}"""
+    supported = SUPPORTED_ITEMS if supported is None else supported
+    tree = copy.deepcopy(END4PC_DEFAULTS)
+    for path, value in END4PC_PRESET_DEFAULTS.items():
+        put(tree, path, copy.deepcopy(value))
+    bad, moved, unported, clean = [], [], [], {}
+    for part, fields in END4PC_FIELDS.items():
+        given = preset.get(part, MISSING)
+        if given is MISSING:
+            continue
+        if not isinstance(given, dict):
+            bad.append(part)
+            continue
+        clean[part], more, more_moved = clean_widget(part, given, fields, part)
+        bad += more
+        moved += more_moved
+    if (pins := dig(clean, ("dock", "pinnedApps"))) is not MISSING:
+        clean["dock"]["pinnedApps"], wrong = clean_pins(pins)
+        bad += [f"dock.pinnedApps[{i}]" for i in wrong]
+    if (styles := dig(clean, ("bar", "widgetStyles"))) is not MISSING:
+        clean["bar"]["widgetStyles"] = clean_styles(styles, bad, moved)
+    layouts, seen = {}, set()
+    for name in LAYOUTS:
+        raw = dig(clean, ("bar", "layouts", name))
+        layouts[name] = []
+        for i, item in enumerate([] if raw is MISSING else raw):
+            where = f"bar.layouts.{name}[{i}]"
+            if not isinstance(item, str) or item not in BAR_ITEMS:
+                bad.append(where)  # not a bar item: a path, a file name, anything else
+                continue
+            if item in NEVER_ITEMS:
+                continue
+            if item in MIDDLE_ONLY_ITEMS and name != "middleLayout" or item in seen and item not in REPEATABLE_ITEMS:
+                bad.append(where)
+                continue
+            seen.add(item)
+            if item not in supported:
+                if item not in unported:
+                    unported.append(item)
+                continue
+            layouts[name].append(item)
+    merge_into(tree, clean)
+    tree["bar"]["layouts"] = layouts
+    return tree, {"bad": bad, "moved": moved, "unported": unported}
+
+
+def bar_family(ii, preset, tree, unported, vertical_supported=None):
+    """("ii" or "caelestia", why not end-4's bar): end-4's bar only with presets on, for a preset that carries one
+    (end4-pC's panelFamily "ii" and a bar), drawn from at least one item the shell has, and not vertical while the
+    vertical bar isn't ported (vertical_supported: VERTICAL_SUPPORTED; tests pass others). tree: clean_end4pc's"""
+    vertical_ok = VERTICAL_SUPPORTED if vertical_supported is None else vertical_supported
+    if not presets_on(ii):
+        return "caelestia", "presets are off"
+    if preset.get("panelFamily") != "ii" or not isinstance(preset.get("bar"), dict):
+        return "caelestia", "the preset has no end-4 bar"
+    if tree["bar"]["vertical"] and not vertical_ok:
+        return "caelestia", "its vertical bar isn't ported yet"
+    if not any(tree["bar"]["layouts"][name] for name in LAYOUTS):
+        return "caelestia", "its bar items aren't ported yet" if unported else "its bar has no items"
+    return "ii", ""
+
+
+def preset_bar(preset):
+    """--list's "bar": "end4" when the preset carries a bar the shell will draw once end-4's bar is ported whole (the
+    vertical bar too; ids never taken don't count), else "caelestia". What the preset asks for, not what applying it
+    gives today: bar_family() with SUPPORTED_ITEMS and VERTICAL_SUPPORTED decides that"""
+    try:
+        tree, info = clean_end4pc(preset, supported=BAR_ITEMS - NEVER_ITEMS)
+        family, _ = bar_family({}, preset, tree, info["unported"], vertical_supported=True)
+    except (AttributeError, TypeError, ValueError, RecursionError):
+        return "caelestia"
+    return "end4" if family == "ii" else "caelestia"
+
+
+# --- dock pins kept per preset (DOCK_PINS) -----------------------------------------------------------------------------
+
+class PinStoreUnread(Exception):
+    """DOCK_PINS is there but couldn't be read as a pin store: writers refuse rather than replace it"""
+
+
+def load_pin_store():
+    """The pin store's raw "presets" entries, unchecked ({} when there's no file). Raises PinStoreUnread when there is
+    something at DOCK_PINS that isn't a readable pin store of version 1 (unreadable, a folder, too big, broken)"""
+    if not os.path.lexists(DOCK_PINS):
+        return {}
+    try:
+        # opened without waiting (a pipe swapped in would otherwise block every apply), then checked on that very
+        # descriptor: a plain file of a sane size, not a device or a pipe that would never end
+        fd = os.open(DOCK_PINS, os.O_RDONLY | os.O_NONBLOCK | os.O_CLOEXEC)
+        with os.fdopen(fd, "rb") as f:
+            st = os.fstat(f.fileno())
+            if not stat.S_ISREG(st.st_mode) or st.st_size > MAX_PINS_FILE:
+                raise ValueError("not a small plain file")
+            doc = json.loads(f.read(MAX_PINS_FILE + 1).decode("utf-8"))
+    except (OSError, ValueError, RecursionError) as e:
+        raise PinStoreUnread(f"not read ({type(e).__name__})") from None
+    # the type as well: True and 1.0 equal 1 in Python
+    version = doc.get("version") if isinstance(doc, dict) else None
+    presets = doc.get("presets") if type(version) is int and version == 1 else None
+    if not isinstance(presets, dict):
+        raise PinStoreUnread("not a pin store of version 1")
+    return presets
+
+
+def read_pin_store():
+    """{preset name: [app id, ...]} from DOCK_PINS. Every entry is checked as --set-pins checks it; one that fails
+    (a file edited by hand) is left out whole, said on stderr, and that preset keeps its own pins. A store that can't
+    be read at all: every preset its own pins (and the writers refuse until it's fixed)"""
+    try:
+        presets = load_pin_store()
+    except PinStoreUnread as e:
+        print(f"{DOCK_PINS}: {e}: each preset's own dock pins", file=sys.stderr)
+        return {}
+    out, dropped = {}, 0
+    for name, pins in presets.items():
+        kept, bad = clean_pins(pins)
+        if not pin_key(name) or kept is None or bad or len(out) >= MAX_PIN_PRESETS:
+            dropped += 1
+            continue
+        out[name] = kept
+    if dropped:
+        print(f"{DOCK_PINS}: {dropped} entries left out (not a preset name with app ids)", file=sys.stderr)
+    return out
+
+
+def stored_pins(name):
+    """The dock pins kept for this installed preset, or None (then the preset's own)"""
+    return read_pin_store().get(name) if pin_key(name) else None
+
+
+def write_pin_store(change):
+    """change(presets) on the store's raw entries, then saved, under the store's lock. Only the entry change() touches
+    is new: every other one is written back as it was, even one the reader leaves out, so a write for one preset never
+    loses another's pins (a hand edit gone wrong stays for the owner to fix). A store that is there but can't be read
+    is never replaced: refused in one line, with the file as it was. change() returns False for nothing to write"""
+    with held("dock-pins.lock"):
+        try:
+            presets = load_pin_store()
+        except PinStoreUnread as e:
+            sys.exit(f"{DOCK_PINS}: {e}; left as it is, and no pins changed (fix or move it, then again)")
+        if change(presets) is False:
+            return False
+        try:
+            save(DOCK_PINS, {"version": 1, "presets": presets})
+        except OSError as e:
+            sys.exit(f"{DOCK_PINS}: not written ({type(e).__name__}); no pins changed")
+    return True
+
+
+def set_pins(name, apps):
+    """--set-pins: these app ids (none: an empty dock) kept as this installed preset's pins, applied over its own from
+    the next apply on. Refused whole if any of them isn't an app id. The dock shows its own change at once; this keeps
+    it for later"""
+    # a folder of the library itself, as apply() takes pins for: not a link out of it, whose pins would never be used
+    if not pin_key(name) or not (LIBRARY / name).is_dir() or (LIBRARY / name).resolve() != LIBRARY.resolve() / name:
+        sys.exit(f"no installed preset {name} (installed ones: tools/preset-import.py --list)")
+    kept, bad = clean_pins(list(apps))
+    if kept is None:
+        sys.exit(f"at most {MAX_PINS} pins")
+    if bad:  # by position: the value itself may be anything, and isn't echoed
+        sys.exit("not an app id: pin " + ", ".join(str(i + 1) for i in bad))
+
+    def change(presets):
+        presets.pop(name, None)
+        if len(presets) >= MAX_PIN_PRESETS:
+            sys.exit(f"pins are kept for {MAX_PIN_PRESETS} presets at most (--reset-pins one first)")
+        presets[name] = kept
+    write_pin_store(change)
+    print(f"dock pins of {name}: {len(kept)} kept (used from the next apply)")
+
+
+def reset_pins(name):
+    """--reset-pins: this preset's own pins again from the next apply"""
+    if not pin_key(name):
+        sys.exit(f"no preset {name}")
+    if not write_pin_store(lambda presets: presets.pop(name, None) is not None):
+        print(f"no dock pins kept for {name}")
+        return
+    print(f"dock pins of {name}: the preset's own from the next apply")
 
 
 def preset_json(pdir):
@@ -1273,9 +1719,12 @@ def list_presets(as_json):
     presets = []
     for d, js in installed():
         try:
-            widgets, missing = widgets_of(load(js))
-        except (OSError, ValueError, AttributeError):  # edited by hand, or being copied by --update: listed all the same
-            widgets, missing = [], []
+            doc = load(js)
+            widgets, missing = widgets_of(doc)
+            bar = preset_bar(doc)
+        except (OSError, ValueError, AttributeError, RecursionError):
+            # edited by hand, or being copied by --update: listed all the same
+            widgets, missing, bar = [], [], "caelestia"
         presets.append({
             "name": d.name,
             "title": title_of(d.name),
@@ -1284,6 +1733,9 @@ def list_presets(as_json):
             "previewLock": str(d / "preview-lock.png") if (d / "preview-lock.png").is_file() else "",
             "widgets": widgets,
             "missing": missing,
+            # the bar the preset carries, once end-4's bar is ported whole ("end4") or Caelestia's; applying it today
+            # may still give Caelestia's (preset_bar())
+            "bar": bar,
         })
     if as_json:
         current = CURRENT.read_text().strip() if CURRENT.is_file() else ""
@@ -1379,7 +1831,12 @@ def undo():
             dst.unlink(missing_ok=True)
     ii = load(II_CONFIG)
     bg = ii.setdefault("background", {})
-    if any(bg.get(k, MISSING) != v for k, v in kept.items()):
+    # a backup from before presets set the bar has no panelFamily or end4pc: written out as the Caelestia bar and the
+    # defaults, since the running shell would keep (and write back) the preset's for a key gone from the file
+    bar_missing = [path for path in PRESET_BAR if dig(ii, path) is MISSING]
+    for path in bar_missing:
+        put(ii, path, copy.deepcopy(PRESET_BAR[path]))
+    if any(bg.get(k, MISSING) != v for k, v in kept.items()) or bar_missing:
         bg.update(kept)
         save(II_CONFIG, ii)
     if (last / WORKSPACES.name).is_file():  # a backup from before presets per workspace has none: left as it is
@@ -1498,6 +1955,9 @@ def disable():
         key = ".".join(path)
         if path == ("background", "widgets"):
             put(ii, path, own_widgets(dig(ii, path), own["ii"].get(key)))
+        elif path in PRESET_BAR:
+            # always the Caelestia bar and the defaults: only presets set these, so a kept value can only be a preset's
+            put(ii, path, copy.deepcopy(PRESET_BAR[path]))
         elif key == "background.wallpaperPath":
             wp = own["ii"].get(key)
             if wp and Path(wp).is_file():
@@ -1699,6 +2159,28 @@ def apply(preset_arg, args):
     if mode:
         applied.append(f"{mode} mode")
 
+    # the bar: end-4's as the preset arranges it, or Caelestia's, never both (bar_family()). The whole end4pc tree is
+    # written either way, so the next preset starts from the defaults and not from this one's values
+    end4pc, info = clean_end4pc(preset)
+    skipped += [f"{b} (not a value this shell takes)" for b in info["bad"]] + info["moved"]
+    # pins changed by hand on the dock for this installed preset win over its own (a preset run from a folder has none)
+    pins = stored_pins(name) if pdir.parent == LIBRARY.resolve() else None
+    if pins is not None:
+        end4pc["dock"]["pinnedApps"] = pins
+    family, why = bar_family(ii, preset, end4pc, info["unported"])
+    if family != "ii":
+        end4pc["dock"]["enable"] = False  # the dock only ever goes with end-4's bar
+    ii["panelFamily"] = family
+    ii["end4pc"] = end4pc
+    if family == "ii":
+        items = sum(len(end4pc["bar"]["layouts"][k]) for k in LAYOUTS)
+        dock = ", dock" + (" (your pins)" if pins is not None else "") if end4pc["dock"]["enable"] else ""
+        applied.append(f"end-4 bar ({items} items){dock}")
+    else:
+        applied.append(f"Caelestia bar ({why})")
+    if info["unported"]:
+        skipped.append("bar items not ported yet: " + ", ".join(info["unported"]))
+
     shell = load(SHELL_CONFIG) if SHELL_CONFIG.is_file() else {}
     sbg = shell.setdefault("background", {})
     # one visualiser: the preset's (the visualizer widget, on or off), not Caelestia's bars as well
@@ -1715,7 +2197,8 @@ def apply(preset_arg, args):
         applied.append(f"lock wallpaper {lockwall.name}")
     if avatar:
         applied.append(f"avatar {avatar.name}")
-    skipped += ["bar layout, AI, apps, Hyprland options (not taken from presets)"]
+    skipped += ["the bar's weather, player and screens, the dock's ignore list, AI, apps, Hyprland options "
+                "(not taken from presets)"]
 
     print(f"preset {name}:")
     for a in applied:
@@ -1769,9 +2252,12 @@ def main():
     ap.add_argument("--remove-source", metavar="OWNER/REPO")
     ap.add_argument("--enable", action="store_true")
     ap.add_argument("--disable", action="store_true")
+    ap.add_argument("--set-pins", nargs="+", metavar=("NAME", "APP"))
+    ap.add_argument("--reset-pins", metavar="NAME")
     args = ap.parse_args()
     commands = [c for c in ("preset", "step", "workspace", "undo", "sync", "list", "save_layout", "forget", "catalog",
-                            "install", "update", "uninstall", "enable", "disable", "add_source", "remove_source") if getattr(args, c)]
+                            "install", "update", "uninstall", "enable", "disable", "add_source", "remove_source", "set_pins",
+                            "reset_pins") if getattr(args, c)]
     commands += ["thumbs"] if args.thumbs is not None else []
     if len(commands) > 1:
         ap.error(f"one at a time: {', '.join('--' + c.replace('_', '-') for c in commands)}")
@@ -1786,6 +2272,12 @@ def main():
             return thumbs(args.thumbs)
     except NetError as e:
         sys.exit(str(e))
+
+    # the dock's pins kept per preset: a file of their own with a lock of its own, beside applies (on or off)
+    if args.set_pins:
+        return set_pins(args.set_pins[0], args.set_pins[1:])
+    if args.reset_pins:
+        return reset_pins(args.reset_pins)
 
     # downloads one after another (two of the same preset would share its staging folder), beside applies and switches
     try:

@@ -14,9 +14,17 @@
    its field's range is brought to the nearest end and said.
 3. --sync on a fake clone with links in it (a wallpaper, a preset folder, a file in a preset, a sibling folder a preset
    could find pictures in, the presets folder itself): nothing a link points at reaches the library or Pictures.
-4. Each GALLERY_DIR given (a folder of preset folders: the library, ~/.local/share/caelestia4/presets, or a clone of
+4. end4pc, the preset's end-4 bar and dock: END4PC_DEFAULTS is Config.qml's end4pc (through
+   tools/tests/end4pc-config) and END4PC_FIELDS has its keys with fitting kinds; the cleaners run through the imported
+   module with every bar id ported (apply runs as a subprocess, where SUPPORTED_ITEMS is the real, still empty, set)
+   on fixtures/benign (taken whole), fixtures/malicious (paths, shell characters, markup, unknown ids, huge numbers,
+   NaN: none of it kept) and fixtures/nobar (Caelestia's bar). Applied for real: the whole tree written every time
+   (a preset after another keeps nothing of the first), panelFamily "caelestia" and no dock while nothing is ported,
+   the owner's own bar keys untouched, --disable / --enable / --undo, the dock pins kept per preset (--set-pins,
+   --reset-pins; bad pins and stores edited by hand refused), and --list's bar flag.
+5. Each GALLERY_DIR given (a folder of preset folders: the library, ~/.local/share/caelestia4/presets, or a clone of
    pctrade/end4-pCpresets/presets, read only) is checked: a real preset must lose no value, only fields this shell
-   hasn't got (and no number brought into its range).
+   hasn't got (and no number brought into its range), nor any bar or dock value but the known losses (KNOWN_LOSSES).
 
 Never touches the desktop, the real HOME or the network.
 """
@@ -377,6 +385,473 @@ def test_gallery(mod, dirs):
         check(n > 0 and not lost, f"{n} presets, no value lost" + "".join(f"\n         {x}" for x in lost[:20]))
 
 
+# --- end4pc: the preset's end-4 bar and dock ---------------------------------------------------------------------------
+
+END4PC_TEST = REPO / "tools/tests/end4pc-config/run.py"
+APPEARANCE_QML = REPO / "dots/.config/quickshell/ii/modules/common/Appearance.qml"
+END4PC_BAR_DIR = REPO / "dots/.config/quickshell/ii/modules/end4pc/bar"
+# what the cleaners may lose of a real preset on purpose (the gallery check): one installed preset has a widget style
+# for the bar style "false", which end4-pC itself never matches
+KNOWN_LOSSES = re.compile(r"bar\.widgetStyles\[\d+\]\.mode")
+
+
+def end4pc_config():
+    """tools/tests/end4pc-config/run.py as a module: end4pc_defaults() and end4pc_options() read Config.qml"""
+    spec = importlib.util.spec_from_file_location("end4pc_config", END4PC_TEST)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def leaves(tree, where=""):
+    """{"bar.x.y": value} for a nested dict"""
+    out = {}
+    for k, v in tree.items():
+        if isinstance(v, dict):
+            out.update(leaves(v, f"{where}{k}."))
+        else:
+            out[f"{where}{k}"] = v
+    return out
+
+
+def kind_fits(kind, qml_type, default):
+    """A field kind in END4PC_FIELDS is one a Config.qml property of this type (and default) holds"""
+    if isinstance(kind, tuple) and kind[0] == "enum":
+        types = {type(x) for x in kind[1]}
+        return (types == {str} and qml_type == "string" or types == {int} and qml_type == "int") and default in kind[1]
+    if isinstance(kind, tuple):
+        return {"int": "int", "num": "real"}[kind[0]] == qml_type and kind[1] <= default <= kind[2]
+    return {"bool": "bool", "ids": "list<string>", "pins": "list<string>", "labels": "list<string>",
+            "styles": "list<var>"}.get(kind) == qml_type
+
+
+def test_end4pc_schema(mod):
+    print("== end4pc: END4PC_DEFAULTS and END4PC_FIELDS against Config.qml")
+    cfg = end4pc_config()
+    check(mod.END4PC_DEFAULTS == cfg.end4pc_defaults(),
+          "END4PC_DEFAULTS is Config.qml's end4pc, leaf for leaf (refresh: tools/tests/end4pc-config/run.py "
+          "--emit-defaults)")
+    opts = cfg.end4pc_options()
+    fields = leaves(mod.END4PC_FIELDS)
+    check(set(fields) == set(opts), "END4PC_FIELDS has every end4pc key of Config.qml and no other"
+          + "".join(f"\n         {k}" for k in sorted(set(fields) ^ set(opts))))
+    wrong = [k for k in sorted(set(fields) & set(opts)) if not kind_fits(fields[k], *opts[k])]
+    check(not wrong, "each field's kind fits its QML type, and the default is a value the field takes"
+          + "".join(f"\n         {k}: {fields[k]} for {opts[k]}" for k in wrong))
+    tree, info = mod.clean_end4pc({"bar": mod.END4PC_DEFAULTS["bar"], "dock": mod.END4PC_DEFAULTS["dock"]},
+                                  supported=mod.BAR_ITEMS)
+    check(not info["bad"] and not info["moved"] and tree == mod.END4PC_DEFAULTS,
+          "Config.qml's defaults pass the cleaners whole")
+    check(all(dict.get(mod.END4PC_DEFAULTS, p[0]) is not None for p in mod.END4PC_PRESET_DEFAULTS)
+          and all(mod.dig(mod.END4PC_FIELDS, p) == "bool" for p in mod.END4PC_PRESET_DEFAULTS),
+          "END4PC_PRESET_DEFAULTS names end4pc fields")
+    # colour names: the switch in Appearance.getColorFromName, and the col* properties a widget style looks up
+    text = APPEARANCE_QML.read_text(encoding="utf-8")
+    m = re.search(r"function getColorFromName\(name\) \{(.*?)\n    \}", text, re.S)
+    cases = set(re.findall(r'case "(\w+)":', m.group(1))) if m else set()
+    check(set(mod.COLOR_NAMES) == cases, f"COLOR_NAMES are getColorFromName's names ({sorted(cases)})")
+    props = set(re.findall(r"property color col(\w+)", text))
+    missing = [c for c in mod.STYLE_COLORS if c != "transparent" and c[0].upper() + c[1:] not in props
+               and c != "black"]
+    check(not missing, f"each widget style colour is an Appearance colour ({missing or 'all'})")
+    check(mod.SUPPORTED_ITEMS <= mod.BAR_ITEMS - mod.NEVER_ITEMS, "SUPPORTED_ITEMS are known bar ids never left out")
+    no_file = [i for i in sorted(mod.SUPPORTED_ITEMS) if not (END4PC_BAR_DIR / f"{i[0].upper()}{i[1:]}.qml").is_file()]
+    check(not no_file, "each supported id has its file in modules/end4pc/bar" + (f": {no_file}" if no_file else ""))
+    check(mod.REPEATABLE_ITEMS | mod.MIDDLE_ONLY_ITEMS <= mod.BAR_ITEMS, "the layout rules name known ids")
+    check(("panelFamily",) in mod.OWN_II and ("end4pc",) in mod.OWN_II and mod.OWN_DEFAULTS["panelFamily"] == "caelestia"
+          and mod.OWN_DEFAULTS["end4pc"] == mod.END4PC_DEFAULTS, "presets off owns panelFamily and end4pc")
+
+
+def test_end4pc_values(mod):
+    print("== end4pc: values")
+    corner = ("enum", (0, 1, 2, 3, 4, 5, 6))
+    good = [(corner, 0), (corner, 6), (("enum", mod.BORDERLESS), "transparent"), (("int", 1, 20), 5),
+            (("int", 1, 20), 10**6), ("ids", ["media"] * 12), ("ids", []), ("pins", ["x"] * 32), ("styles", []),
+            ("labels", ["1", "二", "I"]), ("labels", [])]
+    bad = [(corner, 99), (corner, 1.0), (corner, True), (corner, "1"), (corner, math.nan), (corner, None),
+           (("enum", mod.BORDERLESS), "<img>"), (("enum", mod.BORDERLESS), ["pills"]), (("enum", mod.COLOR_NAMES), "$(id)"),
+           (("int", 1, 20), 2.5), (("int", 1, 20), True), (("int", 1, 20), 10**400), (("int", 1, 20), math.inf),
+           ("ids", ["media"] * 13), ("ids", "media"), ("pins", ["x"] * 33), ("pins", "kitty"), ("styles", [{}] * 65),
+           ("styles", {}), ("labels", ["<img src=x>"]), ("labels", ["&#60;b&#62;"]), ("labels", ["a\nb"]),
+           ("labels", ["x" * 17]), ("labels", ["1"] * 21), ("labels", [1]), ("labels", "12"),
+           # not one plain line: separators Qt breaks on, a C1 control, a direction override, zero-width characters
+           ("labels", ["a\u2028b"]), ("labels", ["a\u2029b"]), ("labels", ["\x85x"]), ("labels", ["\u202eevil"]),
+           ("labels", ["\u200b" * 16]), ("labels", ["a\ufeff"]), ("labels", ["a\tb"])]
+    check(all(mod.good_value(k, v) for k, v in good), f"{len(good)} good values taken")
+    taken = [(k, v) for k, v in bad if mod.good_value(k, v)]
+    check(not taken, f"{len(bad)} bad values refused" + (f" (taken: {taken})" if taken else ""))
+    kept, wrong = mod.clean_pins(["kitty", "org.kde.dolphin", "../../bin/sh", "poweroff;rm", "$(id)", "/bin/sh",
+                                  "a..b", "", "-rf", ".hidden", "x" * 129, 5, None, "kitty", "code-oss", "c++"])
+    check(kept == ["kitty", "org.kde.dolphin", "code-oss", "c++"] and wrong == list(range(2, 13)),
+          "pins: app ids kept once, paths, shell characters and the rest left out by index")
+    check(mod.clean_pins(["kitty"] * 33) == (None, []) and mod.clean_pins("kitty") == (None, []),
+          "pins: more than 32, or not a list, refused whole")
+    bad_, moved = [], []
+    many = [{"widget": "media", "mode": "pills", "color": "primary"}] * 64
+    check(len(mod.clean_styles(many, bad_, moved)) == 1 and not bad_, "styles: one entry per widget and bar style")
+    _, info = mod.clean_end4pc({"bar": {"widgetStyles": many + [{}]}})
+    check(info["bad"] == ["bar.widgetStyles"], "styles: more than 64 refused whole")
+    styles = mod.clean_styles([
+        {"widget": "powerButton", "mode": "pills", "color": "errorContainer", "radius": 500, "exec": "id"},
+        {"widget": "../x", "mode": "pills"}, {"widget": "media", "mode": "false"}, {"widget": "media"},
+        {"widget": "aiUsage", "mode": "pills"}, {"widget": ["media"], "mode": "pills"}, "PWNED",
+        {"widget": "media", "mode": "pills", "color": "$(id)", "borderColor": "colPrimary", "padding": math.nan}],
+        bad_, moved)
+    check(styles == [{"widget": "powerButton", "mode": "pills", "color": "errorContainer", "radius": 100},
+                     {"widget": "media", "mode": "pills"}],
+          "styles: unknown fields dropped quietly, bad colours and numbers dropped, radius brought into range")
+    check(bad_ == ["bar.widgetStyles[1].widget", "bar.widgetStyles[2].mode", "bar.widgetStyles[3]",
+                   "bar.widgetStyles[5].widget", "bar.widgetStyles[6]", "bar.widgetStyles[7].color",
+                   "bar.widgetStyles[7].borderColor", "bar.widgetStyles[7].padding"] and len(moved) == 1,
+          "styles: each bad entry said by index, aiUsage's quietly left out")
+
+
+def fixture(name):
+    return json.loads((HERE / "fixtures" / name / f"{name}.json").read_text(encoding="utf-8"))
+
+
+def test_end4pc_clean(mod):
+    print("== end4pc: the cleaners on the fixtures")
+    every = mod.BAR_ITEMS - mod.NEVER_ITEMS
+    benign = fixture("benign")
+    tree, info = mod.clean_end4pc(benign, supported=every)
+    check(not info["bad"] and not info["moved"] and not info["unported"], "benign: nothing left out with every id ported")
+    lay = tree["bar"]["layouts"]
+    check(lay == benign["bar"]["layouts"], "benign: the layouts whole, visualizer and divisor twice")
+    expect = leaves(mod.END4PC_DEFAULTS)
+    expect["dock.showPreviews"] = False
+    for path, value in leaves({"bar": benign["bar"], "dock": benign["dock"]}).items():
+        if path in expect:
+            expect[path] = value
+    expect["bar.widgetStyles"] = benign["bar"]["widgetStyles"][:2]
+    got = leaves(tree)
+    check(got == expect, "benign: every value it sets taken, every other one the default"
+          + "".join(f"\n         {k}: {got.get(k)!r} != {expect.get(k)!r}" for k in sorted(set(got) | set(expect))
+                    if got.get(k) != expect.get(k)))
+    check("screenList" not in tree["bar"] and "weather" not in tree["bar"] and "aiUsage" not in tree["bar"]
+          and "topLeftIcon" not in tree["bar"] and "preferredPlayer" not in tree["bar"]["media"]
+          and "isRecording" not in tree["bar"]["utilButtons"] and "ignoredAppRegexes" not in tree["dock"],
+          "benign: the keys never taken from presets left out")
+    check(mod.bar_family({}, benign, tree, info["unported"]) == ("ii", ""), "benign: end-4's bar once its ids are ported")
+    check(mod.bar_family({"background": {"presetsEnabled": False}}, benign, tree, [])[0] == "caelestia",
+          "benign: Caelestia's bar with presets off")
+    vertical = {**benign, "bar": {**benign["bar"], "vertical": True}}
+    vtree, vinfo = mod.clean_end4pc(vertical, supported=every)
+    check(mod.bar_family({}, vertical, vtree, [])
+          == ("caelestia", "its vertical bar isn't ported yet")
+          and mod.bar_family({}, vertical, vtree, [], vertical_supported=True)[0] == "ii",
+          "vertical: Caelestia's bar until the vertical bar is ported")
+
+    tree, info = mod.clean_end4pc(benign)  # the real SUPPORTED_ITEMS
+    check(all(set(tree["bar"]["layouts"][k]) <= mod.SUPPORTED_ITEMS for k in mod.LAYOUTS),
+          "benign, real set: no id the shell can't draw reaches the layouts")
+    check(set(info["unported"]) == set(sum(benign["bar"]["layouts"].values(), [])) - mod.SUPPORTED_ITEMS,
+          "benign, real set: the ids not ported yet said, each once")
+    if not mod.SUPPORTED_ITEMS:
+        check(mod.bar_family({}, benign, tree, info["unported"]) == ("caelestia", "its bar items aren't ported yet"),
+              "benign, real set: Caelestia's bar while nothing is ported")
+
+    evil = fixture("malicious")
+    evil["bar"]["cornerStyle"] = math.nan
+    tree, info = mod.clean_end4pc(evil, supported=every)
+    text = json.dumps(tree)
+    check("PWNED" not in text and "tracker.invalid" not in text and "NaN" not in text and "Infinity" not in text
+          and "(a+)" not in text, "malicious: no command, path, URL, regex, NaN or inf in end4pc")
+    check(tree["bar"]["layouts"] == {"leftLayout": ["media"], "middleLayout": ["clockWidget"], "rightLayout": []},
+          "malicious: only known ids, once each, the island nowhere but the middle")
+    check(tree["dock"]["pinnedApps"] == ["kitty"] and tree["dock"]["position"] == "bottom"
+          and tree["dock"]["style"] == "float" and tree["dock"]["iconSize"] == 33,
+          "malicious: dock pins only app ids; top, a style and a size of the wrong kind left at their defaults")
+    check(tree["bar"]["cornerStyle"] == 0 and tree["bar"]["borderless"] == "pills" and tree["bar"]["vertical"] is False
+          and tree["bar"]["frameColor"] == "black" and tree["bar"]["dynamicIsland"]["leftWidget"] == "none"
+          and tree["bar"]["dynamicIsland"]["rightWidget"] == "none" and tree["bar"]["workspaces"]["numberMap"] == ["1", "2"]
+          and tree["bar"]["widgetStyles"] == [] and tree["bar"]["frameThickness"] == 4,
+          "malicious: bad enums, markup, NaN and inf left at their defaults")
+    check(tree["bar"]["workspaces"]["shown"] == 20 and tree["bar"]["media"]["maxWidth"] == 50,
+          "malicious: whole numbers out of range brought to their ends")
+    check("leftWidgets" not in tree["bar"]["dynamicIsland"] and "centerLayout" not in tree["bar"]["layouts"],
+          "malicious: keys end4pc hasn't got left out")
+    for said in ("bar.cornerStyle", "bar.borderless", "bar.vertical", "bar.frameColor", "bar.groupColor",
+                 "bar.frameThickness", "bar.dynamicIsland.leftWidget", "bar.dynamicIsland.rightWidget",
+                 "bar.layouts.leftLayout[0]", "bar.layouts.leftLayout[1]", "bar.layouts.leftLayout[2]",
+                 "bar.layouts.leftLayout[3]", "bar.layouts.leftLayout[4]", "bar.layouts.leftLayout[5]",
+                 "bar.layouts.middleLayout[2]", "bar.layouts.rightLayout", "bar.widgetStyles",
+                 "bar.workspaces.numberMap", "bar.workspaces.style", "bar.workspaces.showNumberDelay",
+                 "bar.utilButtons.showScreenRecord", "bar.tooltips.style", "dock.position", "dock.style",
+                 "dock.iconSize", "dock.pinnedApps[0]", "dock.pinnedApps[1]", "dock.pinnedApps[2]",
+                 "dock.pinnedApps[4]", "dock.pinnedApps[5]", "dock.pinnedApps[6]"):
+        check(said in info["bad"], f"malicious: {said} said to be left out")
+    check("bar.layouts.leftLayout[6]" not in info["bad"] and not any("PWNED" in b for b in info["bad"]),
+          "malicious: the reports name places, never the preset's text")
+    check(mod.bar_family({}, evil, tree, info["unported"])[0] == "ii",
+          "malicious, every id ported: end-4's bar from what's left (cleaned), as the preset asks")
+    tree, info = mod.clean_end4pc(evil)
+    check(mod.bar_family({}, evil, tree, info["unported"])[0] == "caelestia", "malicious, real set: Caelestia's bar")
+    check(mod.clean_end4pc({"bar": "PWNED", "dock": ["x"]})[1]["bad"] == ["bar", "dock"],
+          "a bar or dock that isn't an object said, and the defaults written")
+
+    nobar = fixture("nobar")
+    tree, info = mod.clean_end4pc(nobar, supported=every)
+    check(mod.bar_family({}, nobar, tree, info["unported"]) == ("caelestia", "the preset has no end-4 bar"),
+          "nobar: panelFamily waffle gives Caelestia's bar, whatever its bar holds")
+    for doc in ({"panelFamily": "ii"}, {"panelFamily": "ii", "bar": []}, {"bar": benign["bar"]}):
+        tree, info = mod.clean_end4pc(doc, supported=every)
+        check(mod.bar_family({}, doc, tree, info["unported"])[0] == "caelestia",
+              f"no end-4 bar: {sorted(doc)} gives Caelestia's bar")
+    doc = {"panelFamily": "ii", "bar": {"layouts": {"leftLayout": ["aiUsage"]}}}
+    tree, info = mod.clean_end4pc(doc, supported=every)
+    check(mod.bar_family({}, doc, tree, info["unported"]) == ("caelestia", "its bar has no items") and not info["bad"],
+          "a bar of only aiUsage (never taken) is no bar")
+    check(mod.preset_bar(benign) == "end4" and mod.preset_bar(vertical) == "end4" and mod.preset_bar(nobar) == "caelestia"
+          and mod.preset_bar(doc) == "caelestia" and mod.preset_bar([]) == "caelestia"
+          and mod.preset_bar(evil) == "end4",
+          "--list's bar: what the preset carries once the bar is ported (end4 / caelestia)")
+
+
+def install_fixture(home, name, doc=None):
+    """A fixture (or doc as its json) installed into the fake HOME's library, so apply finds its kept pins"""
+    dst = home / ".local/share/caelestia4/presets" / name
+    dst.mkdir(parents=True, exist_ok=True)
+    (dst / "meta.json").write_text('{"mode": "dark"}\n')
+    (dst / f"{name}.json").write_text(json.dumps(doc if doc is not None else fixture(name)))
+    return dst
+
+
+def test_end4pc_apply(mod):
+    print("== end4pc: applied in a fake HOME (apply, presets off and on, undo, kept pins)")
+    root, home, env, log = sandbox()
+    config = home / ".config/illogical-impulse/config.json"
+    pins_file = home / ".local/state/caelestia4/dock-pins.json"
+    defaults = mod.END4PC_DEFAULTS
+    try:
+        # the owner's own bar settings, which no preset may touch
+        own = {"apps": {"terminal": "kitty"}, "bar": {"weather": {"city": "Hue", "enable": True}, "borderless": False},
+               "media": {"preferredPlayer": "spotify"}}
+        config.write_text(json.dumps(own))
+        benign = fixture("benign")
+        install_fixture(home, "benign")
+        r = run(env, "benign")
+        ii = json.loads(config.read_text())
+        check(r.returncode == 0, f"benign applies (exit {r.returncode}){': ' + r.stderr.strip() if r.returncode else ''}")
+        check(ii["bar"] == own["bar"] and ii["media"] == own["media"], "the owner's bar, weather and player untouched")
+        check(set(leaves(ii["end4pc"])) == set(leaves(defaults)),
+              "benign: the whole end4pc tree written")
+        check(ii["end4pc"]["bar"]["cornerStyle"] == 1 and ii["end4pc"]["dock"]["position"] == "left"
+              and ii["end4pc"]["dock"]["pinnedApps"] == benign["dock"]["pinnedApps"], "benign: its values taken")
+        check(ii["panelFamily"] == "caelestia" and ii["end4pc"]["dock"]["enable"] is False
+              and all(v == [] for v in ii["end4pc"]["bar"]["layouts"].values()),
+              "benign: Caelestia's bar and no dock while no bar item is ported")
+        check("+ Caelestia bar (its bar items aren't ported yet)" in r.stdout and "bar items not ported yet: " in r.stdout
+              and "(not a value this shell takes)" not in r.stdout, "benign: the bar said, nothing said to be left out")
+        check("bar layout" not in r.stdout and "the dock's ignore list" in r.stdout,
+              "the not-taken line names what of the bar stays the owner's")
+
+        # A then B: B sets fewer keys, and gets the defaults for the rest, not A's
+        lean = {"panelFamily": "ii", "background": {"widgets": {}},
+                "bar": {"layouts": {"leftLayout": ["media"], "middleLayout": [], "rightLayout": []}},
+                "dock": {"enable": True}}
+        install_fixture(home, "lean", lean)
+        r = run(env, "lean")
+        ii = json.loads(config.read_text())
+        check(ii["end4pc"]["bar"]["cornerStyle"] == defaults["bar"]["cornerStyle"]
+              and ii["end4pc"]["dock"]["position"] == "bottom" and ii["end4pc"]["dock"]["showPreviews"] is False
+              and ii["end4pc"]["bar"]["widgetStyles"] == [] and ii["end4pc"]["bar"]["showFrame"] is False
+              and ii["end4pc"]["dock"]["pinnedApps"] == defaults["dock"]["pinnedApps"],
+              "A then B: nothing of A's bar or dock stays (B gets the defaults, and no previews unless it asks)")
+
+        log.unlink(missing_ok=True)
+        shutil.copytree(HERE / "fixtures/malicious", root / "presets/malicious")
+        r = run(env, str(root / "presets/malicious"))  # from a folder: NaN and the like are the cleaners' tests
+        text = config.read_text()
+        ii = json.loads(text)
+        check(r.returncode == 0 and "PWNED" not in text and "tracker.invalid" not in text and "(a+)" not in text,
+              "malicious: nothing of its bar or dock reaches the config")
+        check(ii["panelFamily"] == "caelestia" and ii["end4pc"]["dock"]["enable"] is False,
+              "malicious: Caelestia's bar and no dock")
+        bar_lines = [ln for ln in r.stdout.splitlines() if re.match(r"  [-+] (bar|dock|Caelestia bar|end-4 bar)", ln)]
+        check(bar_lines and not any("PWNED" in ln or "tracker.invalid" in ln for ln in bar_lines),
+              "malicious: none of its text in what's said of the bar and dock")
+
+        install_fixture(home, "nobar")
+        r = run(env, "nobar")
+        ii = json.loads(config.read_text())
+        check(ii["panelFamily"] == "caelestia" and ii["end4pc"]["dock"]["enable"] is False
+              and "+ Caelestia bar (the preset has no end-4 bar)" in r.stdout, "nobar: Caelestia's bar and no dock")
+
+        # presets off: Caelestia's bar and the defaults, even with a preset's values in the file
+        ii["panelFamily"] = "ii"
+        ii["end4pc"]["dock"]["position"] = "left"
+        config.write_text(json.dumps(ii))
+        r = run(env, "--disable")
+        ii = json.loads(config.read_text())
+        check(r.returncode == 0 and ii["panelFamily"] == "caelestia" and ii["end4pc"] == defaults,
+              "--disable: Caelestia's bar and the whole defaults tree")
+        check(ii["bar"] == own["bar"] and ii["media"] == own["media"], "--disable: the owner's bar settings untouched")
+        r = run(env, "--enable")
+        ii = json.loads(config.read_text())
+        check(r.returncode == 0 and "nobar again" in r.stdout and ii["end4pc"]["dock"]["pinnedApps"] == ["kitty"],
+              "--enable: the preset that was on applied again, its end4pc with it")
+
+        run(env, "benign")
+        before = json.loads(config.read_text())
+        run(env, "lean")
+        r = run(env, "--undo")
+        ii = json.loads(config.read_text())
+        check(r.returncode == 0 and ii["end4pc"] == before["end4pc"] and ii["panelFamily"] == before["panelFamily"],
+              "--undo: the end4pc and panelFamily from before the last apply")
+        # a backup from before presets set the bar: the keys come back as Caelestia's bar and the defaults
+        backups = sorted((home / ".local/state/caelestia4/preset-backups").iterdir())
+        old = json.loads((backups[-1] / "config.json").read_text())
+        old.pop("panelFamily", None)
+        old.pop("end4pc", None)
+        (backups[-1] / "config.json").write_text(json.dumps(old))
+        r = run(env, "--undo")
+        ii = json.loads(config.read_text())
+        check(r.returncode == 0 and ii["panelFamily"] == "caelestia" and ii["end4pc"] == defaults,
+              "--undo to a backup without them: Caelestia's bar and the defaults written out")
+
+        # the dock pins kept per preset
+        r = run(env, "--set-pins", "benign", "kitty", "org.gnome.Nautilus", "kitty")
+        check(r.returncode == 0 and json.loads(pins_file.read_text()) == {
+            "version": 1, "presets": {"benign": ["kitty", "org.gnome.Nautilus"]}}, "--set-pins: kept, once each")
+        r = run(env, "benign")
+        ii = json.loads(config.read_text())
+        check(ii["end4pc"]["dock"]["pinnedApps"] == ["kitty", "org.gnome.Nautilus"], "apply: the kept pins over its own")
+        # benign gets Caelestia's bar while nothing is ported: the dock stays off, its kept pins are still in the tree
+        # (harmless, and ready for when the bar is drawn)
+        check(ii["panelFamily"] == "caelestia" and ii["end4pc"]["dock"]["enable"] is False,
+              "apply with kept pins and Caelestia's bar: the dock still off")
+        run(env, "lean")
+        ii = json.loads(config.read_text())
+        check(ii["end4pc"]["dock"]["pinnedApps"] == defaults["dock"]["pinnedApps"], "another preset: not those pins")
+        kept = pins_file.read_text()
+        for bad in (["../../bin/sh"], ["poweroff;rm"], ["kitty", "$(id)"], ["/usr/bin/kitty"], ["a..b"],
+                    ["x"] * 33, [""]):
+            r = run(env, "--set-pins", "benign", *bad)
+            check(r.returncode != 0 and pins_file.read_text() == kept,
+                  f"--set-pins refuses {bad[0][:20]!r}{' x33' if len(bad) == 33 else ''}, and keeps the file as it was")
+        r = run(env, "--set-pins", "benign", "poweroff;rm")
+        check("poweroff" not in r.stdout + r.stderr, "--set-pins: a refused pin isn't echoed")
+        for name in ("not-installed", "../benign", ".hidden"):
+            r = run(env, "--set-pins", name, "kitty")
+            check(r.returncode != 0 and pins_file.read_text() == kept, f"--set-pins refuses preset {name!r}")
+        r = run(env, "--set-pins", "benign")
+        check(r.returncode == 0 and json.loads(pins_file.read_text())["presets"]["benign"] == [],
+              "--set-pins with no app: an empty dock kept")
+        run(env, "benign")
+        check(json.loads(config.read_text())["end4pc"]["dock"]["pinnedApps"] == [], "apply: the empty dock kept")
+        r = run(env, "--reset-pins", "benign")
+        run(env, "benign")
+        check(r.returncode == 0 and json.loads(config.read_text())["end4pc"]["dock"]["pinnedApps"]
+              == benign["dock"]["pinnedApps"], "--reset-pins: its own pins again")
+
+        # a store edited by hand: bad entries left out whole, the good ones kept
+        pins_file.write_text(json.dumps({"version": 1, "presets": {
+            "benign": ["kitty", "../../bin/sh"], "lean": ["firefox"], "../x": ["kitty"], "nobar": "kitty",
+            "x" * 300: ["kitty"], "big": ["kitty"] * 33}}))
+        r = run(env, "lean")
+        ii = json.loads(config.read_text())
+        check(ii["end4pc"]["dock"]["pinnedApps"] == ["firefox"] and "entries left out" in r.stderr,
+              "a store edited by hand: the good entry used, the bad ones said")
+        run(env, "benign")
+        check(json.loads(config.read_text())["end4pc"]["dock"]["pinnedApps"] == benign["dock"]["pinnedApps"],
+              "a store edited by hand: a preset with a bad pin keeps its own pins")
+        for content in ("not json", json.dumps({"version": 2, "presets": {"benign": ["firefox"]}}),
+                        json.dumps(["benign"]), " " * (2 << 20),
+                        json.dumps({"version": True, "presets": {"benign": ["firefox"]}}),
+                        json.dumps({"version": 1.0, "presets": {"benign": ["firefox"]}})):
+            pins_file.write_text(content)
+            r = run(env, "benign")
+            check(r.returncode == 0 and json.loads(config.read_text())["end4pc"]["dock"]["pinnedApps"]
+                  == benign["dock"]["pinnedApps"], f"a broken store ({content[:12].strip() or 'huge'!r}): its own pins")
+        pins_file.unlink()
+        pins_file.symlink_to("/dev/zero")
+        r = run(env, "benign")
+        check(r.returncode == 0 and json.loads(config.read_text())["end4pc"]["dock"]["pinnedApps"]
+              == benign["dock"]["pinnedApps"], "a store that is a link to a device: not read (and no hang)")
+        pins_file.unlink()
+        os.mkfifo(pins_file)
+        r = run(env, "benign")  # opened without waiting for a writer: run()'s timeout would fail this otherwise
+        check(r.returncode == 0 and json.loads(config.read_text())["end4pc"]["dock"]["pinnedApps"]
+              == benign["dock"]["pinnedApps"], "a store that is a pipe: not read (and no hang)")
+        pins_file.unlink()
+
+        # writers never lose another preset's pins: a store that can't be read is refused and left as it is
+        run(env, "--set-pins", "benign", "kitty")
+        run(env, "--set-pins", "lean", "firefox")
+        good = pins_file.read_text()
+        check(json.loads(good)["presets"] == {"benign": ["kitty"], "lean": ["firefox"]}, "--set-pins: two presets kept")
+        for broken in ("not json", json.dumps({"version": 2, "presets": {}}), " " * (2 << 20)):
+            pins_file.write_text(broken)
+            for args in (("--set-pins", "benign", "foot"), ("--reset-pins", "lean")):
+                r = run(env, *args)
+                check(r.returncode != 0 and pins_file.read_text() == broken and "Traceback" not in r.stderr,
+                      f"{args[0]} on a broken store ({broken[:10].strip() or 'huge'!r}): refused, the file as it was")
+        pins_file.write_text(good)
+        if os.geteuid() != 0:  # root reads a mode-000 file anyway
+            pins_file.chmod(0)
+            r = run(env, "--set-pins", "benign", "foot")
+            pins_file.chmod(0o644)
+            check(r.returncode != 0 and pins_file.read_text() == good and "Traceback" not in r.stderr,
+                  "--set-pins on an unreadable store: refused, the other preset's pins kept")
+        # an entry the reader leaves out (edited by hand) is written back as it was, not dropped, by a write for
+        # another preset
+        pins_file.write_text(json.dumps({"version": 1, "presets": {"lean": ["../x", "firefox"], "benign": ["kitty"]}}))
+        r = run(env, "--set-pins", "nobar", "foot")
+        check(r.returncode == 0 and json.loads(pins_file.read_text())["presets"] == {
+            "lean": ["../x", "firefox"], "benign": ["kitty"], "nobar": ["foot"]},
+              "--set-pins: another preset's entry that fails the check stays for the owner to fix")
+        r = run(env, "--reset-pins", "nobar")
+        check(r.returncode == 0 and json.loads(pins_file.read_text())["presets"] == {
+            "lean": ["../x", "firefox"], "benign": ["kitty"]}, "--reset-pins: only that preset's entry goes")
+        pins_file.unlink()
+        # a folder where the store goes: one line, no traceback, no temp file left behind
+        pins_file.mkdir()
+        r = run(env, "--set-pins", "benign", "foot")
+        left = sorted(p.name for p in pins_file.parent.iterdir() if p.name.endswith(".tmp"))
+        check(r.returncode != 0 and "Traceback" not in r.stderr and len(r.stderr.strip().splitlines()) == 1
+              and not left and pins_file.is_dir(), f"--set-pins with a folder in the store's place: refused ({left})")
+        pins_file.rmdir()
+
+        # a preset folder that is a link out of the library: apply never uses pins for it, so --set-pins refuses it
+        outside = root / "linked-src" / "linked"
+        shutil.copytree(home / ".local/share/caelestia4/presets/benign", outside)
+        (outside / "benign.json").rename(outside / "linked.json")
+        (home / ".local/share/caelestia4/presets/linked").symlink_to(outside)
+        r = run(env, "--set-pins", "linked", "foot")
+        check(r.returncode != 0 and not pins_file.exists(), "--set-pins refuses a preset folder that links elsewhere")
+        (home / ".local/share/caelestia4/presets/linked").unlink()
+
+        # --list's bar flag
+        r = run(env, "--list", "--json")
+        listed = {p["name"]: p["bar"] for p in json.loads(r.stdout)["presets"]}
+        check(listed == {"benign": "end4", "lean": "end4", "nobar": "caelestia"},
+              f"--list --json: each preset's bar ({listed})")
+    finally:
+        shutil.rmtree(root, ignore_errors=True)
+
+
+def test_end4pc_gallery(mod, dirs):
+    every = mod.BAR_ITEMS - mod.NEVER_ITEMS
+    for d in dirs:
+        print(f"== end4pc: real presets in {d}")
+        n, lost = 0, []
+        for pdir in sorted(Path(d).iterdir()):
+            js = mod.preset_json(pdir) if pdir.is_dir() else None
+            if not js:
+                continue
+            try:
+                doc = json.loads(js.read_text(encoding="utf-8"))
+            except (OSError, ValueError):
+                continue  # test_gallery says it
+            n += 1
+            _, info = mod.clean_end4pc(doc, supported=every)
+            lost += [f"{pdir.name}: {b}" for b in info["bad"] + info["moved"] + info["unported"]
+                     if not KNOWN_LOSSES.fullmatch(b)]
+        check(n > 0 and not lost, f"{n} presets, no bar or dock value lost but the known ones"
+              + "".join(f"\n         {x}" for x in lost[:20]))
+
+
 def main():
     root, _, env, _ = sandbox()
     try:
@@ -384,11 +859,16 @@ def main():
         test_schema(mod)
         test_ranges(mod)
         test_values(mod)
+        test_end4pc_schema(mod)
+        test_end4pc_values(mod)
+        test_end4pc_clean(mod)
     finally:
         shutil.rmtree(root, ignore_errors=True)
     test_apply()
+    test_end4pc_apply(mod)
     test_sync()
     test_gallery(mod, sys.argv[1:])
+    test_end4pc_gallery(mod, sys.argv[1:])
     print(f"preset-import tests: {'OK' if not failures else f'{len(failures)} FAILED'}")
     sys.exit(1 if failures else 0)
 
