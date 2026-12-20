@@ -498,8 +498,13 @@ ShellRoot {
     property Component cTrayEntry: Component { B.SysTrayMenuEntry {} }
     property Component cTrayMenu: Component { B.SysTrayMenu {} }
 
+    function dockSettled(): bool {
+        return E.End4PcState.barActive && E.End4PcState.dockActive && E.End4PcState.dockReservedBottom > 0;
+    }
+
     Timer {
         property int step: 0
+        property int waited: 0
         interval: 300
         running: true
         repeat: true
@@ -514,6 +519,12 @@ ShellRoot {
             } else if (step === 3) {
                 root.presetOn();
             } else if (step === 5) {
+                // The end-4 side needs the switch gap and the dock its own settle time after that (~500 ms in all):
+                // wait for them, up to ~4.5 s, instead of trusting one tick (a slow CI runner missed it)
+                if (!root.dockSettled() && waited < 15) {
+                    waited += 1;
+                    return;
+                }
                 root.presetOnLater();
             } else if (step === 7) {
                 for (const obj of root.made)
