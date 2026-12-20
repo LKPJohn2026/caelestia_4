@@ -1,0 +1,77 @@
+#!/usr/bin/env bash
+# caelestia4: static checks on modules/end4pc, the end-4-pC bar and dock code ported from pctrade/end4-pC (GPL-3).
+# Offline, reads the files only (tools/tests/end4pc-load builds them for real in Quickshell). Fails on:
+#   1. a file whose first line is not the port's attribution header:
+#      "// Ported from pctrade/end4-pC fdbcc08 (GPL-3.0-or-later as upstream), <original path>; caelestia4 changes: <...>"
+#   2. a reference to end-4's notification service (Notifications.<member>): services/Notifications.qml makes a second
+#      NotificationServer; the port reads Caelestia's adapters instead. The headers are skipped, since one names the
+#      fork's services/Notifications.qml as its original path
+#   3. a way to run something other than through AppLauncher with a desktop entry (critique D1, B3): a desktop entry's
+#      or action's own .execute(), Quickshell's fuzzy heuristicLookup, a shell (sh -c, bash -c), a command -v probe, or
+#      a public-IP lookup (api.ipify)
+#   4. code that breaks on Qt sequences or old QML engines: ??=, flatMap, Array.isArray
+#   5. a read of the owner's bar or dock block (Config.options.bar. / Config.options.dock.): the port reads
+#      Config.options.end4pc.bar and .dock, the preset's copy
+#   6. End4PcState.ported not exactly `readonly property bool ported: false` (the gate stays shut until the bar is
+#      ported and wired in, plan D1)
+# Usage: tools/tests/end4pc-static/run.sh        Exit: 0 passed, 1 failed
+set -uo pipefail
+cd "$(dirname "${BASH_SOURCE[0]}")/../../.." || exit 2
+D=dots/.config/quickshell/ii/modules/end4pc
+fail=0
+ok() { echo "ok: $1"; }
+bad() { echo "FAIL: $1"; fail=1; }
+
+[[ -d $D ]] || { echo "FAIL: $D is missing"; exit 1; }
+mapfile -t files < <(find "$D" -type f | sort)
+[[ ${#files[@]} -gt 0 ]] || { echo "FAIL: no files under $D"; exit 1; }
+
+# 1. the attribution header on line 1 of every file (QML, JS, anything else that lands here)
+header='^// Ported from pctrade/end4-pC fdbcc08 \(GPL-3\.0-or-later as upstream\), [^;[:space:]][^;]*; caelestia4 changes: [^[:space:]]'
+hits=""
+for f in "${files[@]}"; do
+  grep -qE "$header" <<<"$(head -n 1 -- "$f")" || hits+="  $f"$'\n'
+done
+if [[ -z $hits ]]; then ok "every file under modules/end4pc (${#files[@]}) starts with the attribution header"
+else bad "files without the attribution header on line 1:"$'\n'"$hits"; fi
+
+# body FILE: the file without its first line, numbered as in the file (line 1 is the header, checked above)
+body() { awk 'NR > 1 { print FILENAME ":" NR ": " $0 }' "$1"; }
+# forbid REASON REGEX: no line after the header in any file matches the extended regex
+forbid() {
+  local reason=$1 re=$2 hits="" f
+  for f in "${files[@]}"; do
+    f=$(body "$f" | grep -E -e "$re") && hits+="$f"$'\n'
+  done
+  if [[ -z $hits ]]; then ok "no $reason"; else bad "$reason:"$'\n'"$hits"; fi
+}
+
+# 2. end-4's notification service ("End4PcNotifications." is the port's own view and does not match)
+forbid "reference to end-4's Notifications service" '(^|[^[:alnum:]_])Notifications\.'
+forbid "import of end-4's Notifications file" 'services/Notifications(\.qml)?"'
+
+# 3. launches and lookups that bypass AppLauncher, shells, probes, the public-IP lookup
+forbid ".execute( call (launch through AppLauncher)" '\.execute[[:space:]]*\('
+forbid "heuristicLookup (a pin must name its desktop entry)" 'heuristicLookup'
+forbid "sh -c (or dash, zsh, ksh, fish -c)" '(^|[^[:alnum:]_])(da|z|k|fi)?sh"?[[:space:]]*,?[[:space:]]*"?-c([^[:alnum:]_]|$)'
+forbid "bash -c" '(^|[^[:alnum:]_])bash"?[[:space:]]*,?[[:space:]]*"?-c([^[:alnum:]_]|$)'
+forbid "command -v probe" 'command[[:space:]]+-v'
+forbid "public-IP lookup (api.ipify)" 'ipify'
+
+# 4. Qt sequence and engine pitfalls
+forbid "??= (logical nullish assignment)" '\?\?='
+forbid "flatMap (Qt sequences have none)" 'flatMap'
+forbid "Array.isArray (false on Qt sequences)" 'Array\.isArray'
+
+# 5. the owner's bar and dock blocks
+forbid "read of the owner's bar or dock config" 'Config\.options\.(bar|dock)\.'
+
+# 6. the gate's constant
+S=$D/End4PcState.qml
+if [[ -f $S ]] && [[ $(grep -cE '^[[:space:]]*readonly property bool ported: false[[:space:]]*$' "$S") -eq 1 ]] &&
+  [[ $(grep -cE 'property[^:]*[[:space:]]ported[[:space:]]*:' "$S") -eq 1 ]]; then
+  ok "End4PcState.ported is the constant false"
+else bad "End4PcState.qml must declare exactly 'readonly property bool ported: false'"; fi
+
+if [[ $fail -eq 0 ]]; then echo "end4pc-static tests: OK"; else echo "end4pc-static tests: FAILED"; fi
+exit $fail
