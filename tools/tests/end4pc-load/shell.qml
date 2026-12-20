@@ -29,6 +29,7 @@ ShellRoot {
     function singletons(): void {
         check(E.End4PcState.ported === false, "End4PcState.ported is false");
         check(E.End4PcState.barActive === false, "End4PcState.barActive is false while not ported");
+        check(E.End4PcState.caelestiaHidden === false && E.End4PcState.wanted === false, "End4PcState.caelestiaHidden and wanted are false while not ported");
         check(E.End4PcState.dockActive === false, "End4PcState.dockActive is false while not ported");
         check(E.End4PcState.visualizerWanted === false, "End4PcState.visualizerWanted is false while not ported");
         check(E.End4PcState.visualizerPoints.length === 0, "End4PcState.visualizerPoints is empty while not wanted");
@@ -40,6 +41,15 @@ ShellRoot {
         check(E.End4PcState.isFrameHovered("test", "top") && !E.End4PcState.isFrameHovered("test", "left"),
             "End4PcState frame hover");
         E.End4PcState.setFrameHover("test", "top", false);
+        // The reserved edges the Caelestia drawers move in by read 0 while the end-4 bar is off, even when a writer
+        // (the bar or dock, later) left a size behind
+        E.End4PcState.barReservedTop = 40;
+        E.End4PcState.dockReservedBottom = 60;
+        check(E.End4PcState.reservedTop === 0 && E.End4PcState.reservedBottom === 0
+            && E.End4PcState.reservedLeft === 0 && E.End4PcState.reservedRight === 0,
+            "End4PcState reserved edges are 0 while the end-4 bar is off");
+        E.End4PcState.barReservedTop = 0;
+        E.End4PcState.dockReservedBottom = 0;
 
         check(E.End4PcAppearance.barHeight > 0 && E.End4PcAppearance.verticalBarWidth > 0,
             "End4PcAppearance sizes: barHeight " + E.End4PcAppearance.barHeight + ", verticalBarWidth "

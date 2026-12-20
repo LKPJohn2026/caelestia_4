@@ -7,6 +7,7 @@ import qs.modules.caelestia.components.controls
 import qs.modules.caelestia.bar as Bar
 import qs.modules.caelestia.bar.popouts as BarPopouts
 import qs.modules.common as E4C // caelestia4: keep
+import qs.modules.end4pc as E4PC // caelestia4: keep (the one switch between the Caelestia and the end-4 bar)
 
 CustomMouseArea {
     id: root
@@ -27,38 +28,96 @@ CustomMouseArea {
     // caelestia4: presets on = the top edge opens no dashboard, by hover or drag; Super+M still does
     readonly property bool presetsOn: E4C.Config.options.background.presetsEnabled
 
+    // caelestia4 (plan D1, PR4): while a preset's end-4 bar is up, the Caelestia bar and frame are gone, and so are
+    // their edges: no hover or drag opens the bar, launcher, utilities, sidebar or a bar popout. Drawers open from the
+    // keyboard (Shortcuts, KeybindBridge, the drawers IPC) and from the end-4 bar's buttons (openInShortcutMode), and
+    // every drawer that opens then is in shortcut mode, since no hover will close it.
+    readonly property bool end4BarActive: E4PC.End4PcState.caelestiaHidden
+    // The frame as this screen's Config has it (critique A6: Caelestia's Config is per screen), 0 while it is hidden
+    readonly property real edgeThickness: Config.border.thickness * (end4BarActive ? 0 : 1)
+    readonly property real minEdge: end4BarActive ? 0 : Config.border.minThickness
+    // What the end-4 bar and dock take on each edge (critique E2): the drawers sit past it. 0 while it is off
+    readonly property real reservedTop: E4PC.End4PcState.reservedTop
+    readonly property real reservedBottom: E4PC.End4PcState.reservedBottom
+    readonly property real reservedLeft: E4PC.End4PcState.reservedLeft
+    readonly property real reservedRight: E4PC.End4PcState.reservedRight
+    // Where the drawer area starts (as Panels is laid out): the frame or the Caelestia bar, plus the reserved edge
+    readonly property real insetTop: borderThickness + reservedTop
+    readonly property real insetLeft: bar.implicitWidth + reservedLeft
+
+    // caelestia4 (critique E1): opens (or closes) a drawer the way a shortcut does, for a click in another window such
+    // as an end-4 bar button. Hover and drag decide shortcut mode from this window's last pointer position, which is
+    // stale for a click elsewhere, so such a drawer could close at once or never: the drawer's shortcut flag is set
+    // first, so only the keyboard, a click outside or a second click closes it. Only the drawers below; returns
+    // whether the name was one of them. Callers outside go through ShellState.openInShortcutMode(screen, drawer, open).
+    function openInShortcutMode(drawer: string, open: bool): bool {
+        switch (drawer) {
+        case "dashboard":
+            root.dashboardShortcutActive = open;
+            break;
+        case "osd":
+            root.osdShortcutActive = open;
+            break;
+        case "utilities":
+            root.utilitiesShortcutActive = open;
+            break;
+        case "sidebar":
+            root.sidebarShortcutActive = open;
+            break;
+        case "launcher":
+        case "session":
+        case "assistant":
+            break; // no hover closes these
+        default:
+            return false;
+        }
+        root.screenState[drawer] = open;
+        return true;
+    }
+
+    // caelestia4 (plan D1): at the switch, drop what the Caelestia bar left behind: a hover that would show it again
+    // when it comes back, and an open bar popout or tray menu, which would otherwise stay beside the end-4 bar until
+    // the pointer moves (the bar they belong to is unloaded at once). closeTray first, while the bar may still exist.
+    // A detached popout (window info, the "any" panel) is not the bar's and stays.
+    onEnd4BarActiveChanged: {
+        bar.closeTray();
+        bar.isHovered = false;
+        if (!popouts.isDetached)
+            popouts.hasCurrent = false;
+    }
+
     function withinPanelHeight(panel: Item, x: real, y: real): bool {
-        const panelY = root.borderThickness + panel.y;
+        const panelY = root.insetTop + panel.y;
         return y >= panelY - Config.border.rounding && y <= panelY + panel.height + Config.border.rounding;
     }
 
     function withinPanelWidth(panel: Item, x: real, y: real): bool {
-        const panelX = bar.implicitWidth + panel.x;
+        const panelX = root.insetLeft + panel.x;
         return x >= panelX - Config.border.rounding && x <= panelX + panel.width + Config.border.rounding;
     }
 
     function inLeftPanel(panel: Item, x: real, y: real): bool {
-        return x < bar.implicitWidth + panel.x + panel.width && withinPanelHeight(panel, x, y);
+        return x < root.insetLeft + panel.x + panel.width && withinPanelHeight(panel, x, y);
     }
 
     function inRightPanel(panel: Item, x: real, y: real): bool {
-        return x > Math.min(width - Config.border.minThickness, bar.implicitWidth + panel.x) && withinPanelHeight(panel, x, y);
+        return x > Math.min(width - root.reservedRight - root.minEdge, root.insetLeft + panel.x) && withinPanelHeight(panel, x, y);
     }
 
     function inTopPanel(panel: Item, x: real, y: real): bool {
         const panelHeight = panel.height * (1 - (panel.offsetScale ?? 0)); // qmllint disable missing-property
-        return y < Math.max(Config.border.minThickness, Config.border.thickness + panelHeight) && withinPanelWidth(panel, x, y);
+        return y < root.reservedTop + Math.max(root.minEdge, root.edgeThickness + panelHeight) && withinPanelWidth(panel, x, y);
     }
 
     function inBottomPanel(panel: Item, x: real, y: real, isCorner = false): bool {
         const panelHeight = panel.height * (1 - (panel.offsetScale ?? 0)); // qmllint disable missing-property
-        return y > height - Math.max(Config.border.minThickness, Config.border.thickness + panelHeight) - (isCorner ? Config.border.rounding : 0) && withinPanelWidth(panel, x, y);
+        return y > height - root.reservedBottom - Math.max(root.minEdge, root.edgeThickness + panelHeight) - (isCorner ? Config.border.rounding : 0) && withinPanelWidth(panel, x, y);
     }
 
     function onWheel(event: WheelEvent): void {
         if (fullscreen)
             return;
-        if (event.x < bar.implicitWidth) {
+        if (!end4BarActive && event.x < bar.implicitWidth) {
             bar.handleWheel(event.y, event.angleDelta);
         }
     }
@@ -109,12 +168,12 @@ CustomMouseArea {
             return;
         }
 
-        // Show bar in non-exclusive mode on hover
-        if (!screenState.bar && Config.bar.showOnHover && x < bar.clampedWidth)
+        // Show bar in non-exclusive mode on hover (caelestia4: not while the end-4 bar replaces it)
+        if (!end4BarActive && !screenState.bar && Config.bar.showOnHover && x < bar.clampedWidth)
             bar.isHovered = true;
 
         // Show/hide bar on drag
-        if (pressed && dragStart.x < bar.clampedWidth) {
+        if (!end4BarActive && pressed && dragStart.x < bar.clampedWidth) {
             if (dragX > Config.bar.dragThreshold)
                 screenState.bar = true;
             else if (dragX < -Config.bar.dragThreshold)
@@ -135,12 +194,12 @@ CustomMouseArea {
                 root.panels.osd.hovered = true;
             }
 
-            const showSidebar = pressed && dragStart.x > Math.min(width - Config.border.minThickness, bar.implicitWidth + panels.sidebar.x);
+            const showSidebar = !end4BarActive && pressed && dragStart.x > Math.min(width - minEdge - reservedRight, insetLeft + panels.sidebar.x);
 
             // Show sidebar on hover (top-right corner, bounded by notification panel height)
-            if (Config.sidebar.showOnHover && Config.sidebar.enabled) {
-                const sidebarTriggerY = Math.max(Config.sidebar.minHoverThreshold, panels.notifications.y + panels.notifications.height + borderThickness);
-                const showSidebarHover = x > Math.min(width - Config.border.minThickness, bar.implicitWidth + panels.sidebar.x) && y <= sidebarTriggerY;
+            if (!end4BarActive && Config.sidebar.showOnHover && Config.sidebar.enabled) {
+                const sidebarTriggerY = Math.max(Config.sidebar.minHoverThreshold, panels.notifications.y + panels.notifications.height + insetTop);
+                const showSidebarHover = x > Math.min(width - minEdge - reservedRight, insetLeft + panels.sidebar.x) && y <= sidebarTriggerY;
                 if (showSidebarHover && !screenState.sidebar)
                     screenState.sidebar = true;
             }
@@ -182,10 +241,11 @@ CustomMouseArea {
                     screenState.session = false;
             }
 
-            // Show/hide sidebar on hover
+            // Show/hide sidebar on hover (caelestia4: the hover opening is off while the end-4 bar is up; the sidebar is in
+            // shortcut mode then, so the branches below leave it open)
             if (Config.sidebar.showOnHover && Config.sidebar.enabled && !pressed) {
-                const sidebarTriggerY = Math.max(Config.sidebar.minHoverThreshold, panels.notifications.y + panels.notifications.height + borderThickness);
-                const showSidebarHover = x > Math.min(width - Config.border.minThickness, bar.implicitWidth + panels.sidebar.x) && y <= sidebarTriggerY;
+                const sidebarTriggerY = Math.max(Config.sidebar.minHoverThreshold, panels.notifications.y + panels.notifications.height + insetTop);
+                const showSidebarHover = !end4BarActive && x > Math.min(width - minEdge - reservedRight, insetLeft + panels.sidebar.x) && y <= sidebarTriggerY;
                 if (showSidebarHover && !screenState.sidebar) {
                     screenState.sidebar = true;
                 } else if (!sidebarShortcutActive) {
@@ -203,8 +263,11 @@ CustomMouseArea {
                 screenState.sidebar = false;
         }
 
-        // Show launcher on hover, or show/hide on drag if hover is disabled
-        if (Config.launcher.showOnHover) {
+        // Show launcher on hover, or show/hide on drag if hover is disabled (caelestia4: neither while the end-4 bar is
+        // up: the bottom edge may be its bar or dock)
+        if (end4BarActive) {
+            // the keyboard and the end-4 bar's buttons open it
+        } else if (Config.launcher.showOnHover) {
             if (!screenState.launcher && inBottomPanel(panels.launcher, x, y))
                 screenState.launcher = true;
         } else if (pressed && inBottomPanel(panels.launcher, dragStart.x, dragStart.y) && withinPanelWidth(panels.launcher, x, y)) {
@@ -233,8 +296,10 @@ CustomMouseArea {
                 screenState.dashboard = false;
         }
 
-        // Show utilities on hover
-        const showUtilities = inBottomPanel(panels.utilities, x, y, true);
+        // Show utilities on hover (caelestia4: while the end-4 bar is up, hover never opens it, since the bottom edge may
+        // be the end-4 bar or dock; but once a shortcut has opened it, hovering it hands it over to hover as before, so
+        // moving away closes it. It is not in the focus grab, so without this only the shortcut again would close it)
+        const showUtilities = inBottomPanel(panels.utilities, x, y, true) && (!end4BarActive || screenState.utilities);
 
         // Always update visibility based on hover if not in shortcut mode
         if (!utilitiesShortcutActive) {
@@ -244,8 +309,8 @@ CustomMouseArea {
             utilitiesShortcutActive = false;
         }
 
-        // Show popouts on hover
-        if (x < bar.implicitWidth) {
+        // Show popouts on hover (caelestia4: there is no Caelestia bar to show them from while the end-4 bar is up)
+        if (!end4BarActive && x < bar.implicitWidth) {
             bar.checkPopout(y);
         } else if ((!popouts.currentName.startsWith("traymenu") || ((popouts.current as StackView)?.depth ?? 0) <= 1) && !inLeftPanel(panels.popoutsWrapper, x, y)) {
             popouts.hasCurrent = false;
@@ -261,8 +326,10 @@ CustomMouseArea {
                 if (!root.presetsOn) // caelestia4: no hover to hand it over to
                     root.dashboardShortcutActive = false;
                 root.osdShortcutActive = false;
-                root.utilitiesShortcutActive = false;
-                root.sidebarShortcutActive = false;
+                if (!root.end4BarActive) { // caelestia4: nor while the end-4 bar is up
+                    root.utilitiesShortcutActive = false;
+                    root.sidebarShortcutActive = false;
+                }
 
                 // Also hide dashboard and OSD if they're not being hovered
                 const inDashboardArea = root.inTopPanel(root.panels.dashboard, root.mouseX, root.mouseY);
@@ -308,7 +375,7 @@ CustomMouseArea {
             if (root.screenState.utilities) {
                 // Utilities became visible, immediately check if this should be shortcut mode
                 const inUtilitiesArea = root.inBottomPanel(root.panels.utilities, root.mouseX, root.mouseY);
-                if (!inUtilitiesArea) {
+                if (!inUtilitiesArea || root.end4BarActive) { // caelestia4: end-4 bar up: only a shortcut opens it
                     root.utilitiesShortcutActive = true;
                 }
             } else {
@@ -321,7 +388,7 @@ CustomMouseArea {
             if (root.screenState.sidebar) {
                 // Sidebar became visible, immediately check if this should be shortcut mode
                 const inSidebarArea = root.inRightPanel(root.panels.sidebar, root.mouseX, root.mouseY) || root.inRightPanel(root.panels.sessionWrapper, root.mouseX, root.mouseY) || root.inRightPanel(root.panels.utilities, root.mouseX, root.mouseY);
-                if (!inSidebarArea)
+                if (!inSidebarArea || root.end4BarActive) // caelestia4: end-4 bar up: only a shortcut opens it
                     root.sidebarShortcutActive = true;
             } else {
                 // Sidebar hidden, clear shortcut flag

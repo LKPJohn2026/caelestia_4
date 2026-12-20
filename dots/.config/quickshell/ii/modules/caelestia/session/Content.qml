@@ -4,6 +4,7 @@ import QtQuick
 import Quickshell
 import Caelestia
 import Caelestia.Config
+import qs.modules.end4pc as E4PC // caelestia4: keep (the end-4 bar switch: the frame is hidden while it is up)
 import Caelestia.I18n
 import Caelestia.Services
 import qs.modules.caelestia.components
@@ -16,10 +17,14 @@ import qs.modules.common.functions as E4F // caelestia4: keep
 Column {
     id: root
 
+    // caelestia4 (plan PR4): the frame as drawn on this screen (critique A6: Caelestia's Config is per screen): 0 while
+    // a preset's end-4 bar replaces the Caelestia bar and frame. border.thickness itself stays the owner's setting.
+    readonly property real frameThickness: Config.border.thickness * (E4PC.End4PcState.caelestiaHidden ? 0 : 1)
+
     required property ScreenState screenState
 
     padding: Tokens.padding.large
-    rightPadding: CUtils.clamp(padding - Config.border.thickness, 0, padding)
+    rightPadding: CUtils.clamp(padding - root.frameThickness, 0, padding)
     spacing: Tokens.spacing.large
 
     // caelestia4: end-4's session-screen warnings (package manager running / download in progress), refreshed on open

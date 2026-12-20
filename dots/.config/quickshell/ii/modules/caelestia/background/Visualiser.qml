@@ -8,6 +8,7 @@ import Caelestia.Config
 import Caelestia.Services
 import qs.modules.caelestia.components
 import qs.modules.caelestia.adapters
+import qs.modules.end4pc as E4PC // caelestia4: keep (the end-4 bar switch: which bar and edges to keep clear of)
 
 Item {
     id: root
@@ -61,9 +62,15 @@ Item {
                 VisualiserBars {
                     id: bars
 
+                    // caelestia4 (critique E8): clear of the frame and the Caelestia bar, or, while a preset's end-4 bar is
+                    // up (frame and bar gone, the bar's exclusive zone 0), of what the end-4 bar and dock take
+                    readonly property real frame: Config.border.thickness * (E4PC.End4PcState.caelestiaHidden ? 0 : 1)
+
                     anchors.fill: parent
-                    anchors.margins: Config.border.thickness
-                    anchors.leftMargin: (ShellState.componentsFor(root.screen)?.bar?.exclusiveZone ?? 0) + Tokens.spacing.small * Config.background.visualiser.spacing
+                    anchors.topMargin: frame + E4PC.End4PcState.reservedTop
+                    anchors.bottomMargin: frame + E4PC.End4PcState.reservedBottom
+                    anchors.rightMargin: frame + E4PC.End4PcState.reservedRight
+                    anchors.leftMargin: (E4PC.End4PcState.caelestiaHidden ? E4PC.End4PcState.reservedLeft : (ShellState.componentsFor(root.screen)?.bar?.exclusiveZone ?? 0)) + Tokens.spacing.small * Config.background.visualiser.spacing
 
                     values: Audio.cava.values
                     primaryColor: Qt.alpha(Colours.palette.m3primary, 0.7)

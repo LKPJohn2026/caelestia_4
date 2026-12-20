@@ -5,6 +5,7 @@ import QtQuick.Layouts
 import QtQuick.Shapes
 import Caelestia
 import Caelestia.Config
+import qs.modules.end4pc as E4PC // caelestia4: keep (the end-4 bar switch: the frame is hidden while it is up)
 import Caelestia.I18n
 import qs.modules.caelestia.components
 import qs.modules.caelestia.components.controls
@@ -13,6 +14,10 @@ import qs.modules.caelestia.adapters
 
 Loader {
     id: root
+
+    // caelestia4 (plan PR4): the frame as drawn on this screen (critique A6: Caelestia's Config is per screen): 0 while
+    // a preset's end-4 bar replaces the Caelestia bar and frame. border.thickness itself stays the owner's setting.
+    readonly property real frameThickness: root.Config.border.thickness * (E4PC.End4PcState.caelestiaHidden ? 0 : 1)
 
     required property var props
     required property matrix4x4 deformMatrix
@@ -36,8 +41,8 @@ Loader {
         Item {
             anchors.fill: parent
             anchors.margins: -Tokens.padding.large
-            anchors.rightMargin: -Tokens.padding.large - Config.border.thickness
-            anchors.bottomMargin: -Tokens.padding.large - Config.border.thickness
+            anchors.rightMargin: -Tokens.padding.large - root.frameThickness
+            anchors.bottomMargin: -Tokens.padding.large - root.frameThickness
             opacity: 0.5
 
             StyledRect {
@@ -58,7 +63,7 @@ Loader {
                 // Bottom left
                 ShapePath {
                     startX: -root.Config.border.smoothing * 2
-                    startY: shape.height - root.Config.border.thickness
+                    startY: shape.height - root.frameThickness
                     strokeWidth: 0
                     fillGradient: LinearGradient {
                         orientation: LinearGradient.Horizontal
@@ -88,7 +93,7 @@ Loader {
                     }
                     PathLine {
                         relativeX: 0
-                        relativeY: root.Config.border.smoothing + root.Config.border.thickness
+                        relativeY: root.Config.border.smoothing + root.frameThickness
                     }
                     PathLine {
                         relativeX: -root.Config.border.smoothing * 2
@@ -98,7 +103,7 @@ Loader {
 
                 // Top right curve
                 ShapePath {
-                    startX: shape.width - root.Config.border.smoothing - root.Config.border.thickness + (1 - root.deformMatrix.m11) * shape.width / 2
+                    startX: shape.width - root.Config.border.smoothing - root.frameThickness + (1 - root.deformMatrix.m11) * shape.width / 2
                     strokeWidth: 0
                     fillGradient: LinearGradient {
                         orientation: LinearGradient.Vertical
@@ -127,7 +132,7 @@ Loader {
                         relativeY: -root.Config.border.smoothing
                     }
                     PathLine {
-                        relativeX: root.Config.border.thickness
+                        relativeX: root.frameThickness
                         relativeY: 0
                     }
                     PathLine {

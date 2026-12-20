@@ -48,6 +48,24 @@ Singleton {
         return null;
     }
 
+    // caelestia4 (critique E1): open or close a drawer on a screen the way a shortcut does, for a click in another
+    // window (the end-4 bar's buttons). Goes through that screen's Interactions, which marks the drawer as opened by a
+    // shortcut so the stale pointer position in the drawers window neither closes it at once nor keeps it open.
+    // Returns false for a name that is not one of its drawers, or when the screen has no drawers window.
+    function openInShortcutMode(screen: ShellScreen, drawer: string, open: bool): bool {
+        const wrapper = componentsFor(screen)?.interactionWrapper;
+        return wrapper ? wrapper.openInShortcutMode(drawer, open) : false;
+    }
+
+    // Caveat for the end-4 bar's buttons (PR6): the dashboard, sidebar, launcher, session and assistant hold a
+    // HyprlandFocusGrab on the drawers window only (ContentWindow.qml), so a click on a button in another window clears
+    // the grab, which closes the drawer before this runs, and the toggle then opens it again. PR6 adds the end-4 bar's
+    // window to that grab's windows, so the click reaches the button with the drawer still open.
+    function toggleInShortcutMode(screen: ShellScreen, drawer: string): bool {
+        const s = forScreen(screen);
+        return typeof s[drawer] === "boolean" && openInShortcutMode(screen, drawer, !s[drawer]);
+    }
+
     function componentsFor(screen: ShellScreen): Components {
         for (const c of components.instances)
             if (c.modelData === screen)

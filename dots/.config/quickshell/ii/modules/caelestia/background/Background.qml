@@ -10,6 +10,7 @@ import qs.modules.caelestia.adapters
 import qs as E4Q // caelestia4: keep
 import qs.modules.common as E4C // caelestia4: keep (end-4 background widgets / parallax settings)
 import qs.modules.common.widgets.widgetCanvas as E4Canvas // caelestia4: keep
+import qs.modules.end4pc as E4PC // caelestia4: keep (the end-4 bar switch: which bar and edges to keep clear of)
 
 Variants {
     model: Screens.screens.filter(s => GlobalConfig.forScreen(s.name).background.enabled)
@@ -145,10 +146,17 @@ Variants {
             y: win.snapToDevice((wallLayer.y + wallLayer.extraH / 2) * factor)
 
             // the room beside the bar and the border, so a preset's widgets against an edge aren't under them
+            // (critique E8: while a preset's end-4 bar is up, Caelestia's bar and frame are gone and the room is what
+            // the end-4 bar and dock leave instead; the widgets move a little whenever the bar switches, as expected)
             PcWidgetsLoader {
+                // this screen's frame as drawn (Caelestia's Config is per screen), 0 while the end-4 bar is up
+                readonly property real frame: Config.border.thickness * (E4PC.End4PcState.caelestiaHidden ? 0 : 1)
+
                 anchors.fill: parent
-                anchors.margins: win.snapToDevice(Config.border.thickness)
-                anchors.leftMargin: win.snapToDevice(Tokens.sizes.bar.innerWidth + Math.max(Tokens.padding.small, Config.border.thickness))
+                anchors.topMargin: win.snapToDevice(frame + E4PC.End4PcState.reservedTop)
+                anchors.bottomMargin: win.snapToDevice(frame + E4PC.End4PcState.reservedBottom)
+                anchors.rightMargin: win.snapToDevice(frame + E4PC.End4PcState.reservedRight)
+                anchors.leftMargin: win.snapToDevice(E4PC.End4PcState.caelestiaHidden ? E4PC.End4PcState.reservedLeft : Tokens.sizes.bar.innerWidth + Math.max(Tokens.padding.small, Config.border.thickness))
                 wallpaperItem: wallpaper
             }
         }
@@ -159,8 +167,13 @@ Variants {
             asynchronous: true
             active: Config.background.desktopClock.enabled
 
+            // caelestia4 (critique E8): beside the Caelestia bar, or past the end-4 bar and dock while that is up (the
+            // reserved edges are 0 otherwise)
             anchors.margins: Tokens.padding.extraLargeIncreased
-            anchors.leftMargin: Tokens.padding.extraLargeIncreased + Tokens.sizes.bar.innerWidth + Math.max(Tokens.padding.small, Config.border.thickness)
+            anchors.topMargin: Tokens.padding.extraLargeIncreased + E4PC.End4PcState.reservedTop
+            anchors.bottomMargin: Tokens.padding.extraLargeIncreased + E4PC.End4PcState.reservedBottom
+            anchors.rightMargin: Tokens.padding.extraLargeIncreased + E4PC.End4PcState.reservedRight
+            anchors.leftMargin: Tokens.padding.extraLargeIncreased + (E4PC.End4PcState.caelestiaHidden ? E4PC.End4PcState.reservedLeft : Tokens.sizes.bar.innerWidth + Math.max(Tokens.padding.small, Config.border.thickness))
 
             state: Config.background.desktopClock.position
             states: [

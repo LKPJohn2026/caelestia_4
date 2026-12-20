@@ -6,6 +6,7 @@ import qs.modules.common
 import qs.modules.common.functions
 import qs.modules.caelestia.adapters as CA
 import qs.modules.caelestia.background as CB
+import qs.modules.end4pc as E4PC
 
 // caelestia4: what the lock screen sits on. Hyprland's session_lock_xray is off (hyprland/general.lua), so nothing of
 // the desktop is drawn under the lock surface, not even the background layer: the wallpaper and the desktop widgets
@@ -36,12 +37,19 @@ Item {
         sourceSize.height: root.height * (root.screen?.devicePixelRatio ?? 1)
     }
 
-    // as on the desktop (Background.qml): the room beside the bar and the border
+    // as on the desktop (Background.qml): the room beside the bar and the border, or, while a preset's end-4 bar is up
+    // (Caelestia's bar and frame gone, critique E8), the room the end-4 bar and dock leave, so the widgets stay put
+    // when the screen locks
     CB.PcWidgetsLoader {
-        anchors.fill: parent
-        anchors.margins: root.borderThickness
-        anchors.leftMargin: Tokens.sizes.bar.innerWidth + Math.max(Tokens.padding.small, root.borderThickness)
+        // the frame as drawn on the desktop: 0 while the end-4 bar is up (the reserved edges are 0 otherwise)
+        readonly property real frame: root.borderThickness * (E4PC.End4PcState.caelestiaHidden ? 0 : 1)
+
         enabled: false
+        anchors.fill: parent
+        anchors.topMargin: frame + E4PC.End4PcState.reservedTop
+        anchors.bottomMargin: frame + E4PC.End4PcState.reservedBottom
+        anchors.rightMargin: frame + E4PC.End4PcState.reservedRight
+        anchors.leftMargin: E4PC.End4PcState.caelestiaHidden ? E4PC.End4PcState.reservedLeft : Tokens.sizes.bar.innerWidth + Math.max(Tokens.padding.small, root.borderThickness)
         wallpaperItem: wallpaper
     }
 }

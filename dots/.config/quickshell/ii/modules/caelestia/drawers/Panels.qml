@@ -20,7 +20,12 @@ Item {
     required property ShellScreen screen
     required property ScreenState screenState
     required property Bar.BarWrapper bar
-    required property real borderThickness
+    // caelestia4 (critique E2): where the drawer area starts from each screen edge (ContentWindow's inset*): the frame
+    // or the Caelestia bar, plus what the end-4 bar and dock take while they are up
+    required property real insetTop
+    required property real insetBottom
+    required property real insetLeft
+    required property real insetRight
 
     readonly property alias osd: osd
     readonly property alias osdWrapper: osdWrapper
@@ -37,8 +42,10 @@ Item {
     readonly property alias assistant: assistant // caelestia4
 
     anchors.fill: parent
-    anchors.margins: borderThickness
-    anchors.leftMargin: bar.implicitWidth
+    anchors.topMargin: insetTop
+    anchors.bottomMargin: insetBottom
+    anchors.leftMargin: insetLeft
+    anchors.rightMargin: insetRight
 
     Item {
         id: osdWrapper
@@ -122,7 +129,7 @@ Item {
         id: popoutsWrapper
 
         screen: root.screen
-        borderThickness: root.borderThickness
+        borderThickness: root.insetTop // caelestia4: its y is taken from the window's top, so the whole top inset
     }
 
     Utilities.Wrapper {

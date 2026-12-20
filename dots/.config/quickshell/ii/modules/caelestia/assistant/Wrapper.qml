@@ -10,12 +10,17 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import Caelestia
 import Caelestia.Config
+import qs.modules.end4pc as E4PC // caelestia4: keep (the end-4 bar switch: the frame is hidden while it is up)
 import qs.modules.caelestia.components
 import qs as E4G // caelestia4: keep (GlobalStates)
 import qs.modules.common as E4C // caelestia4: keep
 
 Item {
     id: root
+
+    // caelestia4 (plan PR4): the frame as drawn on this screen (critique A6: Caelestia's Config is per screen): 0 while
+    // a preset's end-4 bar replaces the Caelestia bar and frame. border.thickness itself stays the owner's setting.
+    readonly property real frameThickness: Config.border.thickness * (E4PC.End4PcState.caelestiaHidden ? 0 : 1)
 
     required property ScreenState screenState
 
@@ -48,7 +53,7 @@ Item {
         anchors.topMargin: Tokens.padding.large
         anchors.bottomMargin: Tokens.padding.large
         anchors.rightMargin: Tokens.padding.large
-        anchors.leftMargin: CUtils.clamp(Tokens.padding.large - Config.border.thickness, 0, Tokens.padding.large)
+        anchors.leftMargin: CUtils.clamp(Tokens.padding.large - root.frameThickness, 0, Tokens.padding.large)
 
         active: root.shouldBeActive || root.visible
         focus: root.shouldBeActive

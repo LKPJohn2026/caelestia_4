@@ -5,6 +5,7 @@ import Quickshell
 import Quickshell.Widgets
 import Caelestia
 import Caelestia.Config
+import qs.modules.end4pc as E4PC // caelestia4: keep (the end-4 bar switch: the frame is hidden while it is up)
 import qs.modules.caelestia.components
 import qs.modules.caelestia.components.containers
 import qs.modules.caelestia.components.widgets
@@ -14,12 +15,18 @@ import qs.modules.caelestia.utilities as Utilities
 Item {
     id: root
 
+    // caelestia4 (plan PR4): the frame as drawn on this screen (critique A6: Caelestia's Config is per screen): 0 while
+    // a preset's end-4 bar replaces the Caelestia bar and frame. border.thickness itself stays the owner's setting.
+    readonly property real frameThickness: Config.border.thickness * (E4PC.End4PcState.caelestiaHidden ? 0 : 1)
+    // what the end-4 bar and dock take at the top and bottom of the screen (critique E2), 0 while it is off
+    readonly property real reservedEdges: E4PC.End4PcState.reservedTop + E4PC.End4PcState.reservedBottom
+
     required property ScreenState screenState
     required property Item osdPanel
     required property Item sessionPanel
     required property Item utilitiesPanel
     readonly property int padding: Tokens.padding.large
-    readonly property int clampedPadding: CUtils.clamp(padding - Config.border.thickness, 0, padding)
+    readonly property int clampedPadding: CUtils.clamp(padding - root.frameThickness, 0, padding)
 
     anchors.top: parent.top
     anchors.bottom: parent.bottom
@@ -48,12 +55,12 @@ Item {
         }
 
         if (screenState.utilities) {
-            const h = ((QsWindow.window as QsWindow)?.screen.height ?? 0) - (utilitiesPanel as Utilities.Wrapper).nonAnimHeight - Config.border.thickness * 2 - padding * 2 - Tokens.spacing.extraLarge;
+            const h = ((QsWindow.window as QsWindow)?.screen.height ?? 0) - (utilitiesPanel as Utilities.Wrapper).nonAnimHeight - root.frameThickness * 2 - root.reservedEdges - padding * 2 - Tokens.spacing.extraLarge;
             if (height > h)
                 height = h;
         }
 
-        return Math.min(((QsWindow.window as QsWindow)?.screen?.height ?? 0) + padding - clampedPadding * 2 - Config.border.thickness, height + padding + clampedPadding);
+        return Math.min(((QsWindow.window as QsWindow)?.screen?.height ?? 0) + padding - clampedPadding * 2 - root.frameThickness - root.reservedEdges, height + padding + clampedPadding);
     }
 
     ClippingWrapperRectangle {

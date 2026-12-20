@@ -12,6 +12,7 @@ import qs.modules.caelestia.components.containers
 import qs.modules.caelestia.adapters
 import qs.modules.caelestia.bar
 import qs.modules.common as E4C // caelestia4: keep
+import qs.modules.end4pc as E4PC // caelestia4: keep (the one switch between the Caelestia and the end-4 bar)
 
 StyledWindow {
     id: root
@@ -27,14 +28,31 @@ StyledWindow {
     readonly property bool hasFullscreen: Hypr.hasFullscreenWindow(monitor)
 
     property real fsTransitionProg: hasFullscreen ? 1 : 0
-    readonly property real sdfBorderOffset: 2 * fsTransitionProg // SDFs joins are not exact, so offset by 2px to ensure nothing shows
-    readonly property real borderThickness: contentItem.Config.border.thickness * (1 - fsTransitionProg)
-    readonly property real borderRounding: contentItem.Config.border.rounding * (1 - fsTransitionProg)
+    // caelestia4 (plan D1, PR4): 1 while a preset's end-4 bar is on screen. The frame goes with the Caelestia bar, at
+    // once and without the fullscreen path's animation (no Behavior here), so the two bars and frames never show
+    // together. border.thickness itself is the owner's setting and is never written: only what is drawn goes to 0.
+    readonly property real frameHiddenProg: E4PC.End4PcState.caelestiaHidden ? 1 : 0
+    // SDFs joins are not exact, so offset by 2px to ensure nothing shows (caelestia4: also while the frame is hidden)
+    readonly property real sdfBorderOffset: 2 * Math.max(fsTransitionProg, frameHiddenProg)
+    readonly property real borderThickness: contentItem.Config.border.thickness * (1 - fsTransitionProg) * (1 - frameHiddenProg)
+    readonly property real borderRounding: contentItem.Config.border.rounding * (1 - fsTransitionProg) * (1 - frameHiddenProg)
     // caelestia4: upstream df1bf2a5's screen rounding, gone with the frame under a fullscreen window. Upstream also
     // drops it (and the frame's rounding) in game mode when that sets decoration:rounding 0 (bcbb5d51, not ported)
-    readonly property real screenRounding: contentItem.Config.border.screenRounding * (1 - fsTransitionProg)
-    readonly property real shadowOpacity: 0.7 * (1 - fsTransitionProg)
-    readonly property real borderLayoutThickness: hasFullscreen ? 0 : contentItem.Config.border.thickness
+    readonly property real screenRounding: contentItem.Config.border.screenRounding * (1 - fsTransitionProg) * (1 - frameHiddenProg)
+    readonly property real shadowOpacity: 0.7 * (1 - fsTransitionProg) * (1 - frameHiddenProg)
+    readonly property real borderLayoutThickness: hasFullscreen ? 0 : contentItem.Config.border.thickness * (1 - frameHiddenProg)
+
+    // caelestia4 (critique E2): this window ignores exclusive zones, so with the frame hidden the drawers would sit
+    // under the end-4 bar and dock. They move in by what those take on each edge (0 while the end-4 bar is off).
+    // inset*: where the drawer area starts, from each screen edge: the frame (or the Caelestia bar) plus that.
+    readonly property real reservedTop: E4PC.End4PcState.reservedTop
+    readonly property real reservedBottom: E4PC.End4PcState.reservedBottom
+    readonly property real reservedLeft: E4PC.End4PcState.reservedLeft
+    readonly property real reservedRight: E4PC.End4PcState.reservedRight
+    readonly property real insetTop: borderThickness + reservedTop
+    readonly property real insetBottom: borderThickness + reservedBottom
+    readonly property real insetLeft: bar.implicitWidth + reservedLeft
+    readonly property real insetRight: borderThickness + reservedRight
 
     property color surfaceColour: Colours.tPalette.m3surface
 
@@ -83,14 +101,14 @@ StyledWindow {
     Region {
         id: emptyRegion
 
-        x: panels.notifications.x + bar.implicitWidth
-        y: panels.notifications.y + root.borderThickness
+        x: panels.notifications.x + root.insetLeft
+        y: panels.notifications.y + root.insetTop
         width: panels.notifications.width
         height: panels.notifications.height
 
         Region {
-            x: root.width - width
-            y: panels.osdWrapper.y + root.borderThickness
+            x: root.width - width - root.reservedRight
+            y: panels.osdWrapper.y + root.insetTop
             width: panels.osdWrapper.width * (1 - panels.osd.offsetScale) + root.borderThickness
             height: panels.osd.height
         }
@@ -163,6 +181,8 @@ StyledWindow {
         }
 
         BlobInvertedRect {
+            // caelestia4: nothing to draw with no frame and no bar (fullscreen, or the end-4 bar up), so skip it
+            visible: root.borderThickness > 0 || bar.implicitWidth > 0
             anchors.fill: parent
             anchors.margins: -50 // Make border thicker to smooth out bulge from closed drawers
             group: blobGroup
@@ -192,7 +212,7 @@ StyledWindow {
 
             panel: panels.sessionWrapper
             deformAmount: 0.2
-            x: panels.sessionWrapper.x + panels.session.x + bar.implicitWidth
+            x: panels.sessionWrapper.x + panels.session.x + root.insetLeft
             implicitWidth: panels.session.width
         }
 
@@ -219,7 +239,7 @@ StyledWindow {
 
             panel: panels.osdWrapper
             deformAmount: 0.25
-            x: panels.osdWrapper.x + panels.osd.x + bar.implicitWidth
+            x: panels.osdWrapper.x + panels.osd.x + root.insetLeft
             implicitWidth: panels.osd.width
         }
 
@@ -246,7 +266,7 @@ StyledWindow {
 
             panel: panels.popoutsWrapper
             deformAmount: panels.popouts.isDetached ? 0.05 : panels.popouts.hasCurrent ? 0.15 : 0.1
-            x: panels.popoutsWrapper.x + panels.popouts.x + bar.implicitWidth - panels.popouts.width * extraWidth
+            x: panels.popoutsWrapper.x + panels.popouts.x + root.insetLeft - panels.popouts.width * extraWidth
             implicitWidth: panels.popouts.width * (1 + extraWidth)
 
             Behavior on extraWidth {
@@ -272,7 +292,10 @@ StyledWindow {
             screen: root.screen
             screenState: root.screenState
             bar: bar
-            borderThickness: root.borderThickness
+            insetTop: root.insetTop
+            insetBottom: root.insetBottom
+            insetLeft: root.insetLeft
+            insetRight: root.insetRight
 
             utilities.horizontalStretch: (sidebarBg.rawDeformMatrix.m11 - 1) / 2 + 1
             utilities.deformMatrix: utilsBg.rawDeformMatrix
@@ -357,8 +380,8 @@ StyledWindow {
         property real deformAmount: 0.15
 
         group: blobGroup
-        x: panel.x + bar.implicitWidth
-        y: panel.y + root.borderThickness
+        x: panel.x + root.insetLeft
+        y: panel.y + root.insetTop
         implicitWidth: panel.width
         implicitHeight: panel.height
         radius: Tokens.rounding.extraLarge

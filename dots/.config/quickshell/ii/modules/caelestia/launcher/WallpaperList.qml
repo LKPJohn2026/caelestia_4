@@ -4,6 +4,7 @@ import "items"
 import QtQuick
 import Quickshell
 import Caelestia.Config
+import qs.modules.end4pc as E4PC // caelestia4: keep (the end-4 bar switch: the frame is hidden while it is up)
 import Caelestia.Models
 import qs.modules.caelestia.components.controls
 import qs.modules.caelestia.adapters
@@ -11,6 +12,10 @@ import qs.modules.caelestia.utils
 
 PathView {
     id: root
+
+    // caelestia4 (plan PR4): the frame as drawn on this screen (critique A6: Caelestia's Config is per screen): 0 while
+    // a preset's end-4 bar replaces the Caelestia bar and frame. border.thickness itself stays the owner's setting.
+    readonly property real frameThickness: Config.border.thickness * (E4PC.End4PcState.caelestiaHidden ? 0 : 1)
 
     required property SearchBar search
     required property var screenState
@@ -28,9 +33,9 @@ PathView {
             return 0;
 
         // Screen width - 4x outer rounding - 2x max side thickness (cause centered)
-        const barMargins = Math.max(Config.border.thickness, panels.bar.implicitWidth);
+        const barMargins = Math.max(root.frameThickness, panels.bar.implicitWidth, E4PC.End4PcState.reservedLeft, E4PC.End4PcState.reservedRight); // caelestia4: + the end-4 sides
         let outerMargins = 0;
-        if (panels.popouts.hasCurrent && panels.popouts.currentCenter + panels.popouts.nonAnimHeight / 2 > screen.height - content.implicitHeight - Config.border.thickness * 2)
+        if (panels.popouts.hasCurrent && panels.popouts.currentCenter + panels.popouts.nonAnimHeight / 2 > screen.height - content.implicitHeight - root.frameThickness * 2 - E4PC.End4PcState.reservedBottom)
             outerMargins = panels.popouts.nonAnimWidth;
         if ((screenState.utilities || screenState.sidebar) && panels.utilities.implicitWidth > outerMargins)
             outerMargins = panels.utilities.implicitWidth;
