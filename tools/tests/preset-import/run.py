@@ -25,7 +25,9 @@
    the owner's own bar keys untouched, --disable / --enable / --undo, the dock pins kept per preset (--set-pins,
    --reset-pins; bad pins and stores edited by hand refused), and --list's bar flag. SUPPORTED_ITEMS is pinned equal
    to BarControl.qml's itemFiles map (both bars' only id -> file map) and to End4PcState.supportedItems (plan D4), each
-   id with its own file.
+   id with its own file. The dynamic island: a preset of the island alone gets end-4's bar ("ii"); the island anywhere
+   but a horizontal bar's middle layout (left, right, a vertical bar) is left out and said, and MIDDLE_ONLY_ITEMS is
+   pinned to BarControl.middleOnlyItems, which both bar contents filter through.
 5. Each GALLERY_DIR given (a folder of preset folders: the library, ~/.local/share/caelestia4/presets, or a clone of
    pctrade/end4-pCpresets/presets, read only) is checked: a real preset must lose no value, only fields this shell
    hasn't got (and no number brought into its range), nor any bar or dock value but the known losses (KNOWN_LOSSES).
@@ -522,7 +524,21 @@ def test_end4pc_schema(mod):
           and mod.SEPARATOR_ITEMS <= mod.SUPPORTED_ITEMS and re.search(r"!root\.listHas\(root\.separatorItems, ", state),
           "End4PcState.separatorItems is exactly SEPARATOR_ITEMS (divisor) and hasItems skips them")
     check("docktoPanel" in mod.SUPPORTED_ITEMS and mod.DOCK_SUPPORTED, "the dock and docktoPanel are ported")
-    check(not {"dynamicIsland", "liveWallpaper"} & mod.SUPPORTED_ITEMS, "not ported yet: the island, liveWallpaper")
+    check("dynamicIsland" in mod.SUPPORTED_ITEMS, "the dynamic island is ported")
+    check("liveWallpaper" not in mod.SUPPORTED_ITEMS, "not ported: liveWallpaper")
+    # the island is drawn in a horizontal bar's middle only: the importer (MIDDLE_ONLY_ITEMS) and the shell's re-check
+    # (BarControl.middleOnlyItems, through allowedIn in both bar contents) name the same ids
+    m = re.search(r"readonly property list<string> middleOnlyItems: \[(.*?)\]", control, re.S)
+    listed = set(re.findall(r'"(\w+)"', m.group(1))) if m else None
+    check(listed == mod.MIDDLE_ONLY_ITEMS == {"dynamicIsland"} and "dynamicIsland" not in re.search(
+              r"readonly property list<string> verticalItems: \[(.*?)\]", control, re.S).group(1),
+          "BarControl.middleOnlyItems is exactly MIDDLE_ONLY_ITEMS (the island), and the vertical bar never makes it")
+    for f in (END4PC_BAR_DIR / "BarContent.qml", vertical_dir / "VerticalBarContent.qml"):
+        t = nocomment(f.read_text(encoding="utf-8"))
+        flag = "false" if f.name == "BarContent.qml" else "true"
+        check(f"BarControl.allowedIn(name, section, {flag})" in t
+              and all(f'filterLayout(root.conf.layouts.{n}, "{n}")' in t for n in mod.LAYOUTS),
+              f"{f.name} filters each section through BarControl.allowedIn (vertical bar: {flag})")
     check(mod.VERTICAL_SUPPORTED is True, "the vertical bar is ported (VERTICAL_SUPPORTED)")
     check(mod.REPEATABLE_ITEMS | mod.MIDDLE_ONLY_ITEMS <= mod.BAR_ITEMS, "the layout rules name known ids")
     check(("panelFamily",) in mod.OWN_II and ("end4pc",) in mod.OWN_II and mod.OWN_DEFAULTS["panelFamily"] == "caelestia"
@@ -664,12 +680,47 @@ def test_end4pc_clean(mod):
     tree, info = mod.clean_end4pc(core)
     check(mod.bar_family({}, core, tree, info["unported"]) == ("ii", "") and not info["unported"] and not info["bad"]
           and tree["bar"]["layouts"] == core["bar"]["layouts"], "only ported ids, real set: end-4's bar, every id kept")
-    later = {"panelFamily": "ii", "bar": {"layouts": {"leftLayout": [], "middleLayout": ["dynamicIsland", "liveWallpaper"],
+    later = {"panelFamily": "ii", "bar": {"layouts": {"leftLayout": [], "middleLayout": ["liveWallpaper"],
                                                         "rightLayout": []}}}
     tree, info = mod.clean_end4pc(later)
     check(mod.bar_family({}, later, tree, info["unported"]) == ("caelestia", "its bar items aren't ported yet")
-          and info["unported"] == ["dynamicIsland", "liveWallpaper"],
+          and info["unported"] == ["liveWallpaper"],
           "only ids not ported yet, real set: Caelestia's bar, the ids said")
+    # the dynamic island (PR9): a preset whose bar is the island alone gets end-4's bar, with the island kept in the
+    # middle and its side widgets taken through their enums
+    island = {"panelFamily": "ii", "bar": {"layouts": {"leftLayout": [], "middleLayout": ["dynamicIsland"], "rightLayout": []},
+                                           "dynamicIsland": {"leftWidget": "clockWidget", "rightWidget": "systemIcons",
+                                                             "showMediaControls": False, "visualizerStyle": "dots"}}}
+    tree, info = mod.clean_end4pc(island)
+    check(mod.bar_family({}, island, tree, info["unported"]) == ("ii", "") and not info["bad"] and not info["unported"]
+          and tree["bar"]["layouts"]["middleLayout"] == ["dynamicIsland"]
+          and tree["bar"]["dynamicIsland"] == island["bar"]["dynamicIsland"],
+          "island preset, real set: end-4's bar (\"ii\"), the island in the middle and its settings taken")
+    check(mod.bar_family({"background": {"presetsEnabled": False}}, island, tree, [])[0] == "caelestia",
+          "island preset: Caelestia's bar with presets off")
+    # anywhere but a horizontal bar's middle the island is left out and said, never moved: then a bar of the island
+    # alone is no bar
+    for name in ("leftLayout", "rightLayout"):
+        doc = {"panelFamily": "ii", "bar": {"layouts": {name: ["dynamicIsland"]}}}
+        tree, info = mod.clean_end4pc(doc)
+        check(f"bar.layouts.{name}[0]" in info["bad"] and all(not v for v in tree["bar"]["layouts"].values())
+              and mod.bar_family({}, doc, tree, info["unported"]) == ("caelestia", "its bar has no items"),
+              f"the island in {name}: left out and said, and no end-4 bar from it")
+    doc = {"panelFamily": "ii", "bar": {"vertical": True, "layouts": {"middleLayout": ["dynamicIsland", "clockWidget"]}}}
+    tree, info = mod.clean_end4pc(doc)
+    check("bar.layouts.middleLayout[0]" in info["bad"] and tree["bar"]["layouts"]["middleLayout"] == ["clockWidget"]
+          and mod.bar_family({}, doc, tree, info["unported"]) == ("ii", ""),
+          "the island in a vertical bar's middle: left out and said (the vertical bar has no island), the rest kept")
+    doc = {"panelFamily": "ii", "bar": {"layouts": {"middleLayout": ["dynamicIsland", "dynamicIsland"]}}}
+    tree, info = mod.clean_end4pc(doc)
+    check(tree["bar"]["layouts"]["middleLayout"] == ["dynamicIsland"] and "bar.layouts.middleLayout[1]" in info["bad"],
+          "the island at most once")
+    doc = {"panelFamily": "ii", "bar": {"layouts": {"middleLayout": ["dynamicIsland"]},
+                                        "dynamicIsland": {"leftWidget": "../x", "rightWidget": "Bar.qml"}}}
+    tree, info = mod.clean_end4pc(doc)
+    check(tree["bar"]["dynamicIsland"]["leftWidget"] == "none" and tree["bar"]["dynamicIsland"]["rightWidget"] == "none"
+          and {"bar.dynamicIsland.leftWidget", "bar.dynamicIsland.rightWidget"} <= set(info["bad"]),
+          "the island's side widgets: names outside their enums left at none and said")
     check(mod.clean_end4pc({"bar": "PWNED", "dock": ["x"]})[1]["bad"] == ["bar", "dock"],
           "a bar or dock that isn't an object said, and the defaults written")
 

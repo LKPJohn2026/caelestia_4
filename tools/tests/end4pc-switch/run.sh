@@ -19,6 +19,14 @@
 #      End4PcState.dockActive alone (which needs barActive: never a dock beside the Caelestia bar), ScreenFrame the only
 #      writer of frameReady, and KeybindBridge's Super+J / barOpen / barClose / "bar" IPC branching on
 #      End4PcState.barActive
+#   5. the dynamic island's hold-back is not one gate: Caelestia's OSD drawer (osd/Wrapper.qml shouldBeActive) and its
+#      notification popups (notifications/Content.qml, the popup list's model) must read End4PcState.islandHoldsOn (with
+#      their screen and their showOverFullscreen) and nothing else of the end-4 side for it, islandHoldsOn must be
+#      islandShown plus "this screen's bar not hidden, not under a fullscreen window Caelestia's drawers go over", and
+#      islandShown must stay "the horizontal end-4 bar is up with the island, not hidden by Super+J on every screen, not
+#      auto-hiding" and be read only there and by the island (which shows the OSD and popups only then: never both);
+#      or the island takes its OSD or notifications from anywhere but Caelestia's adapters, has a session view of its
+#      own beside Caelestia's session drawer, or puts a notification before the OSD
 # Usage: tools/tests/end4pc-switch/run.sh        Exit: 0 passed, 1 failed
 set -uo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/../../.." || exit 1
@@ -183,6 +191,9 @@ config = II + "modules/common/Config.qml"
 pf = [p for p in qml if p not in (state, config) and re.search(r"\bpanelFamily\b", code(read(p)))]
 check(not pf, "panelFamily is read only by End4PcState" + (": also " + ", ".join(pf) if pf else ""))
 allowed = {"caelestiaHidden", "reservedTop", "reservedBottom", "reservedLeft", "reservedRight"}
+# the OSD drawer and the notification popups also read the island gate (checked in 5), and nothing else does
+ISLAND_HOLDERS = (C + "osd/Wrapper.qml", C + "notifications/Content.qml")
+ISLAND = II + "modules/end4pc/bar/DynamicIsland.qml"
 other, end4cfg, rawclamp = [], [], []
 for p in qml:
     if not p.startswith(C):
@@ -191,7 +202,8 @@ for p in qml:
     for mem in re.findall(r"End4PcState\.(\w+)", t):
         # KeybindBridge sends Super+J to whichever bar is up: it reads barActive and calls the end-4 bar's per-screen
         # hide (checked in 4)
-        if mem not in allowed and not (p == C + "KeybindBridge.qml" and mem in ("barActive", "setFocusedBarHidden")):
+        if mem not in allowed and not (p == C + "KeybindBridge.qml" and mem in ("barActive", "setFocusedBarHidden")) \
+                and not (p in ISLAND_HOLDERS and mem == "islandHoldsOn"):
             other.append(f"{p[len(C):]}: End4PcState.{mem}")
     if re.search(r"options\.end4pc\b", t):
         end4cfg.append(p[len(C):])
@@ -296,6 +308,80 @@ check(re.search(r"onTriggered: root\.end4Up = root\.wanted", st) and re.search(r
 for edge in ("Top", "Bottom", "Left", "Right"):
     check(re.search(rf"readonly property int reserved{edge}: root\.barActive \? .* : 0\n", st),
           f"End4PcState.reserved{edge} is 0 while the end-4 bar is off")
+
+# 5. the dynamic island holds back Caelestia's OSD and notification popups (the owner's rule: no doubles), through one
+#    gate, End4PcState.islandHoldsOn (per screen), and only while the island can be seen there
+m = re.search(r"readonly property bool islandShown: ([^\n]*\n[^\n]*)\n", st)
+check(m and re.sub(r"\s+", " ", m.group(1)).strip() == "root.horizontalBarActive && root.dynamicIslandEnabled"
+      " && !root.everyBarHidden && !Config.options.end4pc.bar.autoHide.enable"
+      and len(re.findall(r"property[^:\n]*\bislandShown\s*:", st)) == 1,
+      "End4PcState.islandShown: the horizontal end-4 bar up with the island, not hidden on every screen, not auto-hiding")
+m = re.search(r"function islandHoldsOn\(screen: var, overFullscreen: bool\): bool \{\n(.*?)\n    \}\n", st, re.S)
+body = re.sub(r"\s+", " ", m.group(1)).strip() if m else ""
+check(body == "if (!root.islandShown) return false; if (!screen) return true; if (root.isBarHidden(screen.name ?? \"\")) "
+      "return false; const mon = CA.Hypr.monitorFor(screen); const drawersOver = (overFullscreen && "
+      "CA.Hypr.hasFullscreenWindow(mon)) || (!!CA.Hypr.specialWorkspaceFor(mon) && "
+      "CA.Hypr.hasFullscreenWindowOnWs(mon?.activeWorkspace ?? null)); return !drawersOver;",
+      "End4PcState.islandHoldsOn: islandShown, this screen's bar not hidden, not under a fullscreen window that "
+      "Caelestia's drawers are drawn over (ContentWindow's layer rule)")
+cw = code(read(C + "drawers/ContentWindow.qml"))
+check("WlrLayershell.layer: (fsTransitionProg > 0 && contentItem.Config.general.showOverFullscreen) || (specialWs && "
+      "hasFullscreenOnNormalWs) ? WlrLayer.Overlay : WlrLayer.Top" in cw,
+      "drawers/ContentWindow.qml: the layer rule islandHoldsOn mirrors is unchanged (update both together)")
+check(re.search(r"readonly property bool dynamicIslandEnabled: root\.listHas\(root\.supportedItems, \"dynamicIsland\"\)\s*"
+                r"&& root\.listHas\(root\.layouts\.middleLayout, \"dynamicIsland\"\) && !root\.vertical\n", st),
+      "End4PcState.dynamicIslandEnabled: the island in the middle layout of a horizontal bar (the active preset's)")
+osd = code(read(C + "osd/Wrapper.qml"))
+check(IMPORT.search(read(C + "osd/Wrapper.qml"))
+      and "readonly property bool islandHolds: E4PC.End4PcState.islandHoldsOn(root.screen, Config.general.showOverFullscreen)\n" in osd
+      and re.search(r"readonly property bool shouldBeActive: !islandHolds && screenState\.osd && ", osd)
+      and len(re.findall(r"\bislandHolds\b", osd)) == 3 and len(re.findall(r"End4PcState\.", osd)) == 1,
+      "osd/Wrapper.qml: the OSD is held back on End4PcState.islandHoldsOn alone (shouldBeActive, and a held open request "
+      "lapses), nothing else of the end-4 side")
+nt = code(src["notifications/Content.qml"])
+check("readonly property bool islandHolds: E4PC.End4PcState.islandHoldsOn((QsWindow.window as QsWindow)?.screen ?? null, "
+      "Config.general.showOverFullscreen)\n" in nt
+      and "values: root.islandHolds ? [] : Notifs.popups.filter(n => !n.closed)\n" in nt
+      and len(re.findall(r"\bislandHolds\b", nt)) == 2 and len(re.findall(r"End4PcState\.island", nt)) == 1,
+      "notifications/Content.qml: the popups are held back on End4PcState.islandHoldsOn alone (the popup list's model)")
+readers, holders = [], []
+for p in qml:
+    if p == state:
+        continue
+    t = code(read(p))
+    if p != ISLAND and re.search(r"\bislandShown\b", t):
+        readers.append(p[len(II):])
+    if p not in ISLAND_HOLDERS and re.search(r"\bislandHoldsOn\b", t):
+        holders.append(p[len(II):])
+check(not readers, "End4PcState.islandShown is read only by End4PcState and the island"
+      + (": also " + ", ".join(readers) if readers else ""))
+check(not holders, "End4PcState.islandHoldsOn is read only by the OSD drawer and the notification popups"
+      + (": also " + ", ".join(holders) if holders else ""))
+# no second way to hold them back: neither file reads the island's own inputs or the end-4 config
+for f in ISLAND_HOLDERS:
+    t = code(read(f))
+    check(not re.search(r"dynamicIsland|horizontalBarActive|everyBarHidden|islandShown|options\.end4pc", t),
+          f"{f[len(C):]}: no other island or end-4 bar input")
+# the island shows the OSD and popups exactly while Caelestia's are held back (islandShown), never besides them
+di = code(read(ISLAND))
+check("readonly property bool showsAlerts: End4PcState.islandShown\n" in di
+      and re.search(r"readonly property var latestNotification: root\.live && root\.showsAlerts\s*\?", di)
+      and len(re.findall(r"enabled: root\.live && root\.showsAlerts && root\.osdEnabled\n", di)) == 4,
+      "the island: notifications and every OSD source only while islandShown (Caelestia's held back) and osd.enabled")
+# the OSD before a notification in the pill (a popup outlasts the OSD; held back, a volume change would show nowhere)
+order = re.findall(r"\{ id: \"(\w+)\", active:", di)
+check(order[:2] == ["osd", "notification"], "the island: the OSD wins over a notification (" + ", ".join(order[:2]) + ")")
+# the island's sources are Caelestia's: never end-4's notification service (a second server), nor its OSD state
+isl = "".join(code(read(II + "modules/end4pc/bar/" + f)) for f in
+              ("DynamicIsland.qml", "DiIdle.qml", "DiMedia.qml", "DiNotifs.qml", "DiOsd.qml", "DiTimers.qml"))
+check(re.search(r"target: CA\.Audio", isl) and "CA.Brightness.getMonitorForScreen(root.screen)" in isl
+      and "End4PcNotifications.popupList" in isl and not re.search(r"(^|[^\w])Notifications\.", isl)
+      and "osdVolumeOpen" not in isl and "diSessionOpen" not in isl
+      and "End4PcNotifications.newestPopup(" in isl
+      and not os.path.exists(II + "modules/end4pc/bar/DiSession.qml") and not re.search(r"\bsession\b", isl, re.I)
+      and 'BarControl.toggleDrawer(diIdleRoot.di.screen, "sidebar")' in isl,
+      "the island: OSD from CA.Audio / CA.Brightness, popups from End4PcNotifications, no session view of its own (the "
+      "session drawer is it), the bell opens the sidebar through BarControl")
 
 print("end4pc-switch: " + ("FAILED" if fail else "passed"))
 sys.exit(fail)

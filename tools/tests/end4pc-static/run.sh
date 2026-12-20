@@ -30,6 +30,9 @@
 #      so a second registration would clash. Comments do not count. Also the two bar windows (bar/Bar.qml,
 #      verticalBar/VerticalBar.qml) never read screenLocked: unloading on lock would drop their exclusive zones and
 #      reflow every window under the lock (critique E3)
+#   9. the dynamic island (bar/DynamicIsland.qml) working off screen (critique F3): a Timer that runs on its own
+#      (running, repeat or triggeredOnStart), one not stopped when the island stops being `live` (visible and not behind
+#      the shell's lock), or a Connections other than TimerService's that is not `enabled: root.live`
 # Usage: tools/tests/end4pc-static/run.sh        Exit: 0 passed, 1 failed
 set -uo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/../../.." || exit 2
@@ -183,6 +186,52 @@ for f in "$D/bar/Bar.qml" "$D/verticalBar/VerticalBar.qml"; do
 done
 if [[ -z $hits ]]; then ok "the horizontal and the vertical bar windows are not gated on the lock"
 else bad "a bar window reads screenLocked (critique E3: no unload on lock):"$'\n'"$hits"; fi
+
+# 9. the dynamic island idles off screen (critique F3): its timers are one-shots that only its handlers start, each one
+#    stopped when the island stops being live, and every handler that reacts to the outside is off then (TimerService's
+#    only notes which timer was started last: no timer, nothing shown)
+I=$D/bar/DynamicIsland.qml
+if hits=$(python3 - "$I" <<'PY'
+import re, sys
+src = re.sub(r"//[^\n]*", "", open(sys.argv[1], encoding="utf-8").read())
+bad = []
+def blocks(kind):
+    out = []
+    for m in re.finditer(r"(?:^|\s)" + kind + r"\s*\{", src):
+        j, depth = m.end() - 1, 0
+        while j < len(src):
+            depth += {"{": 1, "}": -1}.get(src[j], 0)
+            if depth == 0:
+                break
+            j += 1
+        out.append(src[m.end():j])
+    return out
+timers = blocks("Timer")
+ids = [re.search(r"\bid:\s*(\w+)", b) for b in timers]
+if not timers:
+    bad.append("  no Timer found (update this check)")
+for b, i in zip(timers, ids):
+    if not i:
+        bad.append("  a Timer without an id (it could not be stopped off screen)")
+    if re.search(r"\brunning\s*:", b) or re.search(r"\brepeat\s*:\s*true", b) or re.search(r"triggeredOnStart\s*:\s*true", b):
+        bad.append(f"  Timer {i.group(1) if i else '?'}: runs on its own (running/repeat/triggeredOnStart)")
+m = re.search(r"onLiveChanged:\s*\{(.*?)\n    \}", src, re.S)
+stops = m.group(1) if m else ""
+for i in ids:
+    if i and f"{i.group(1)}.stop()" not in stops:
+        bad.append(f"  Timer {i.group(1)} is not stopped in onLiveChanged")
+if not re.search(r"readonly property bool live: root\.visible && !GlobalStates\.screenLocked\n", src):
+    bad.append("  live is not 'root.visible && !GlobalStates.screenLocked'")
+for b in blocks("Connections"):
+    t = re.search(r"target:\s*([^\n]*)", b)
+    target = t.group(1).strip() if t else "?"
+    if target != "TimerService" and not re.search(r"enabled:\s*root\.live\b", b):
+        bad.append(f"  Connections on {target} is not enabled: root.live")
+print("\n".join(bad))
+sys.exit(1 if bad else 0)
+PY
+); then ok "the dynamic island's timers are one-shots stopped off screen, and its handlers are off then"
+else bad "the dynamic island keeps working off screen (critique F3):"$'\n'"$hits"; fi
 
 if [[ $fail -eq 0 ]]; then echo "end4pc-static tests: OK"; else echo "end4pc-static tests: FAILED"; fi
 exit $fail

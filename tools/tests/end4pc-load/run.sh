@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # caelestia4: every file under modules/end4pc (the end-4-pC bar foundations, the horizontal bar and its frame, the
-# vertical bar, the dock) built for real in Quickshell without a desktop: shell.qml creates each singleton, a
+# vertical bar, the dock, the dynamic island) built for real in Quickshell without a desktop: shell.qml creates each singleton, a
 # WorkspaceModel, each widget and each bar item, loads every layout id through BarControl's map in both bars, and
 # drives the switch (End4PcState.barActive, and a turn to the vertical bar and back) through the config. Fails on a
 # FAIL line, a run that does not finish, a QML error, or any warning that names a file under modules/end4pc. Without a compositor the bars', frame's and dock's layer-shell windows are stand-ins (below).
@@ -36,11 +36,12 @@ fill_submodules "$shell" || exit 2
 # Only the services the end4pc files use (and what those need): the rest of qs.services needs a compositor
 # (PanelWindow) to load at all. A service an end4pc file starts using must be added here.
 keep=(AppLauncher AppSearch Audio Battery BluetoothStatus DateTime GlobalFocusGrab HyprlandData HyprlandXkb
-  MprisController Network ResourceUsage SystemInfo Todo TrayService Translation)
+  MprisController Network ResourceUsage SystemInfo TimerService Todo TrayService Translation)
 args=()
 for k in "${keep[@]}"; do args+=(! -name "$k.qml"); done
 find "$shell/services" -maxdepth 1 -name '*.qml' "${args[@]}" -delete
-# stubs/: the stand-in window, and services that would reach out (Weather: a stub, so no request to wttr.in)
+# stubs/: the stand-in window, and services that would reach out (Weather: a stub, so no request to wttr.in;
+# Hyprsunset: no hyprctl through a shell; Caelestia's Brightness adapter: no ddcutil probe of the display buses)
 cp -R "$here/stubs/." "$shell/"
 cp "$here/shell.qml" "$shell/shell.qml"
 # StyledPopup's popup window is a PanelWindow, which offscreen has no backend for: in the copy only, it becomes the

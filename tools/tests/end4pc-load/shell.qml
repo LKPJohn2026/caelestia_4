@@ -1,5 +1,5 @@
 // caelestia4: every file under modules/end4pc (the end-4-pC bar foundations, the horizontal bar with its frame, the
-// vertical bar, and the dock with its widgets and the bar's docktoPanel)
+// vertical bar, the dock with its widgets and the bar's docktoPanel, and the dynamic island)
 // built for real offscreen: each singleton is created and read, a WorkspaceModel is made for the first screen (or
 // none), each widget and each bar item is created in a window and laid out for a few frames, BarContent and
 // VerticalBarContent load every layout id through BarControl's id map (and skip an unknown one), and the switch is
@@ -12,7 +12,13 @@
 // stand-in), so whether a window is made depends on the screens offscreen reports; Dock.qml the same. The dock's pin
 // writes are checked too: pins without a desktop entry are hidden and refused, the argument list for preset-import
 // --set-pins is built only from a safe preset name and app ids, and one real write goes through to the made-up HOME's
-// pin store (run.sh reads it after the run). Nothing here dispatches to a compositor or launches an app (the weather
+// pin store (run.sh reads it after the run). The dynamic island is made on its own and in the bar: on its own (no
+// preset bar, Caelestia's OSD and popups not held back) it shows neither; in the bar its OSD follows Caelestia's
+// sources (here stand-ins for Hyprsunset and the Brightness adapter, see run.sh) and wins over a popup, it shows the
+// newest popup (a critical one first) from Caelestia's list, hover holds a popup and a click takes it down; it goes
+// idle (OSD closed, timers stopped) once it is off screen. End4PcState.islandShown is true only while the horizontal
+// bar is up with the island in its middle, not hidden on every screen and not auto-hiding, and islandHoldsOn (the
+// gate Caelestia's OSD and popups read) also not on a screen whose bar Super+J hid. Nothing here dispatches to a compositor or launches an app (the weather
 // service is a stub: no request).
 // Prints PASS/FAIL lines and "LOAD DONE fails=N"; run.sh also fails on any warning from an end4pc file. Run by run.sh
 pragma ComponentBehavior: Bound
@@ -20,6 +26,7 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import Quickshell
 import qs.modules.common
+import qs.services as Svc
 import qs.modules.end4pc as E
 import qs.modules.end4pc.services as S
 import qs.modules.end4pc.models as M
@@ -51,8 +58,9 @@ ShellRoot {
         check(E.End4PcState.dockActive === false, "End4PcState.dockActive is false with no preset bar");
         check(E.End4PcState.visualizerWanted === false, "End4PcState.visualizerWanted is false while the bar is off");
         check(E.End4PcState.visualizerPoints.length === 0, "End4PcState.visualizerPoints is empty while not wanted");
-        check(E.End4PcState.supportedItems.length === 21, "End4PcState.supportedItems: the 21 ported ids");
-        check(E.End4PcState.dynamicIslandEnabled === false, "End4PcState.dynamicIslandEnabled is false (not ported)");
+        check(E.End4PcState.supportedItems.length === 22, "End4PcState.supportedItems: the 22 ported ids");
+        check(E.End4PcState.dynamicIslandEnabled === false && E.End4PcState.islandShown === false,
+            "End4PcState: no island (and nothing held back) with no preset bar");
         check(E.End4PcState.resampled([0, 1], 3, 1000).join(",") === "0,500,1000", "End4PcState.resampled");
         check(E.End4PcState.listHas(["a", "b"], "b") && !E.End4PcState.layoutsHave("noSuchItem"),
             "End4PcState.listHas / layoutsHave");
@@ -219,6 +227,12 @@ ShellRoot {
         check(!E.End4PcState.isBarHidden("e4pc-test"), "End4PcState: and shows it again");
         E.End4PcState.setFocusedBarHidden("toggle");
         check(Object.keys(E.End4PcState.barHiddenScreens).length === 0, "End4PcState: no focused monitor, nothing hidden");
+        check(B.BarControl.allowedIn("dynamicIsland", "middleLayout", false)
+            && !B.BarControl.allowedIn("dynamicIsland", "leftLayout", false)
+            && !B.BarControl.allowedIn("dynamicIsland", "rightLayout", false)
+            && !B.BarControl.allowedIn("dynamicIsland", "middleLayout", true)
+            && B.BarControl.allowedIn("clockWidget", "leftLayout", true) && !B.BarControl.allowedIn("../x", "middleLayout", false),
+            "BarControl.allowedIn: the island only in a horizontal bar's middle, other ids anywhere, unknown ids nowhere");
         check(B.BarControl.drawerAllowed("session") === true, "BarControl.drawerAllowed: any drawer but a turned-off sidebar");
         check(B.BarControl.windowsFor(null).length === 0, "BarControl.windowsFor: none for no screen");
         check(B.BarControl.frameVisibleFor("left") === false, "BarControl: no frame with showFrame off");
@@ -277,9 +291,132 @@ ShellRoot {
         make(bWeatherPopup, "WeatherPopup");
         make(bWs, "Workspaces");
         make(bWsAlt, "WorkspacesAlt (in a stand-in host)");
+        // the dynamic island, and each of its views on a live island (they read it through `di`)
+        make(bIsland, "DynamicIsland");
+        root.islandItem = root.made[root.made.length - 1] ?? null;
+        for (const [c, n] of [[bDiIdle, "DiIdle"], [bDiMedia, "DiMedia"], [bDiNotifs, "DiNotifs"], [bDiOsd, "DiOsd"],
+                [bDiTimers, "DiTimers"]])
+            make(c, n, { di: root.islandItem });
+        // the views go before the island they read when the made objects are destroyed (in the bar they go with it)
+        if (root.islandItem !== null) {
+            root.made.splice(root.made.indexOf(root.islandItem), 1);
+            root.made.push(root.islandItem);
+        }
         // required tray objects cannot be made offscreen: compiled only
         for (const [c, n] of [[cTrayItem, "SysTrayItem"], [cTrayEntry, "SysTrayMenuEntry"], [cTrayMenu, "SysTrayMenu"]])
             check(c.status === Component.Ready, n + " compiles" + (c.status === Component.Error ? ": " + c.errorString() : ""));
+    }
+
+    // The island on its own, before any preset bar: Caelestia's OSD and popups are not held back then
+    // (islandShown false), so the island shows neither (it would double them); then idle once off screen
+    property Item islandItem: null
+    function island(): void {
+        const di = root.islandItem;
+        check(di !== null && di.live === true && di.activeContentId === "idle",
+            "DynamicIsland: on screen, nothing going on: the idle view (" + di?.activeContentId + ")");
+        check(E.End4PcState.islandShown === false && di.showsAlerts === false, "DynamicIsland: no preset bar, islandShown false");
+        Svc.Hyprsunset.gammaChangeAttempt();
+        check(!di.osdOpen && di.activeContentId === "idle",
+            "DynamicIsland: Caelestia's OSD not held back, the island leaves a gamma change to it (" + di.activeContentId + ")");
+        const p = fakeNotif.createObject(root, { popup: true, summary: "e4pc-test" });
+        CA.Notifs.list = [p];
+        check(S.End4PcNotifications.popupList.length === 1 && di.latestNotification === null && di.activeContentId === "idle",
+            "DynamicIsland: Caelestia's popups not held back, the island leaves a popup to them");
+        CA.Notifs.list = [];
+        p.destroy();
+        check(di.hasActiveTimer === false && di.isRecording === false, "DynamicIsland: no timer, no recording offscreen");
+        // Off screen: no timer runs
+        di.visible = false;
+        check(!di.live && !di.osdOpen && di.activeContentId === "idle", "DynamicIsland: off screen it goes idle (OSD closed)");
+        const timers = root.timersIn(di, []);
+        const running = timers.filter(t => t.running);
+        check(timers.length === 4 && running.length === 0,
+            "DynamicIsland: off screen none of its " + timers.length + " timers runs (" + running.length + " running)");
+        di.visible = true;
+    }
+    property Component fakeNotif: Component { CA.NotifData {} }
+
+    // The island in the preset's bar (islandShown: Caelestia's OSD and popups held back): it is the OSD and the popup
+    function islandInBar(di): void {
+        check(di !== null && di.live === true && di.showsAlerts === true && di.latestNotification === null,
+            "DynamicIsland in the bar: on screen, showing the OSD and popups, none yet");
+        if (di === null)
+            return;
+        check(E.End4PcState.islandHoldsOn(null, false) === true && E.End4PcState.islandHoldsOn(null, true) === true,
+            "End4PcState.islandHoldsOn: held back while the island shows (a window with no screen yet: islandShown alone)");
+        Svc.Hyprsunset.gammaChangeAttempt();
+        check(di.osdOpen && di.osdKind === "gamma" && di.activeContentId === "osd" && di.osdValueText() === "100",
+            "DynamicIsland: gamma asked below 0 shows the island's OSD (" + di.activeContentId + ", " + di.osdValueText() + ")");
+        if (di.brightnessMonitor !== null) {
+            CA.Brightness.testMonitor.brightness = 0.7;
+            check(di.osdKind === "brightness" && di.osdValueText() === "70",
+                "DynamicIsland: this screen's brightness change shows in its OSD (" + di.osdValueText() + ")");
+        } else {
+            check(true, "DynamicIsland: no screen for the window offscreen, the brightness monitor is not looked up");
+        }
+        // Two popups, Caelestia's order (newest first): the newest one shows, and the OSD still wins over it
+        const older = fakeNotif.createObject(root, { popup: true, summary: "older", time: new Date(Date.now() - 2000) });
+        const newer = fakeNotif.createObject(root, { popup: true, summary: "newer" });
+        CA.Notifs.list = [newer, older];
+        check(di.latestNotification === newer, "DynamicIsland: of two popups the newest shows ("
+            + di.latestNotification?.summary + ")");
+        check(di.activeContentId === "osd", "DynamicIsland: the OSD wins over a popup (" + di.activeContentId + ")");
+        di.osdOpen = false;
+        check(di.activeContentId === "notification", "DynamicIsland: the popup is back once the OSD closes ("
+            + di.activeContentId + ")");
+        // A critical popup is not hidden by a newer ordinary one; a closed one is skipped
+        older.urgency = 2; // NotificationUrgency.Critical
+        check(di.latestNotification === older, "DynamicIsland: a critical popup comes before a newer ordinary one");
+        older.closed = true;
+        check(di.latestNotification === newer, "DynamicIsland: a closed popup is skipped");
+        older.closed = false;
+        older.urgency = 1;
+        // Hover holds a popup's expiry, the click takes it down (it stays in the list)
+        newer.timer.start();
+        S.End4PcNotifications.holdExpiry(newer, true);
+        check(!newer.timer.running, "End4PcNotifications.holdExpiry: hovering stops the popup's expiry");
+        S.End4PcNotifications.holdExpiry(newer, false);
+        check(newer.timer.running, "End4PcNotifications.holdExpiry: leaving starts it again");
+        S.End4PcNotifications.activate(newer);
+        check(newer.popup === false && CA.Notifs.list.length === 2 && di.latestNotification === older,
+            "End4PcNotifications.activate: the popup goes (still listed), the next one shows");
+        S.End4PcNotifications.holdExpiry(newer, false);
+        newer.timer.stop();
+        check(!newer.timer.running, "End4PcNotifications.holdExpiry: a popup already gone is not restarted");
+        // An auto-hiding bar: Caelestia's OSD and popups are back, so the island drops both at once
+        Svc.Hyprsunset.gammaChangeAttempt();
+        Config.options.end4pc.bar.autoHide.enable = true;
+        check(!di.showsAlerts && !di.osdOpen && di.latestNotification === null && !E.End4PcState.islandHoldsOn(null, false),
+            "an auto-hiding bar: Caelestia's OSD and popups back, the island shows neither (" + di.activeContentId + ")");
+        Config.options.end4pc.bar.autoHide.enable = false;
+        // Super+J on one screen: Caelestia's are back on that screen only (no island there)
+        const screens = CA.Screens.screens;
+        if (screens.length > 0) {
+            E.End4PcState.setBarHidden(screens[0].name, true);
+            check(!E.End4PcState.islandHoldsOn(screens[0], false),
+                "End4PcState.islandHoldsOn: not on a screen whose bar Super+J hid");
+            E.End4PcState.setBarHidden(screens[0].name, false);
+        } else {
+            check(true, "no screens offscreen: islandHoldsOn per screen is not checked");
+        }
+        CA.Notifs.list = [];
+        older.destroy();
+        newer.destroy();
+        // Off screen nothing reopens the OSD (its handlers are off)
+        di.visible = false;
+        Svc.Hyprsunset.gammaChangeAttempt();
+        check(!di.osdOpen && di.latestNotification === null, "DynamicIsland in the bar: off screen nothing reopens the OSD");
+        di.visible = true;
+    }
+    // The Timers an item holds (its own children, not descending into Loaders' items: the island's views hold none)
+    function timersIn(item, out): var {
+        for (const k of item?.data ?? []) {
+            if (k && "interval" in k && "repeat" in k && "triggeredOnStart" in k)
+                out.push(k);
+            else if (k && "children" in k)
+                root.timersIn(k, out);
+        }
+        return out;
     }
 
     // The switch, driven through the config: a preset's bar with every ported id (and an unknown one) loads every item
@@ -288,9 +425,11 @@ ShellRoot {
         const bar = Config.options.end4pc.bar;
         bar.layouts.leftLayout = ["leftSidebarButton", "workspaces", "divisor", "media", "visualizer", "activeWindow",
             "../../x/Evil", "dynamicIsland"];
-        bar.layouts.middleLayout = ["clockWidget", "weatherBar", "visualizer", "avatar"];
+        bar.layouts.middleLayout = ["clockWidget", "weatherBar", "visualizer", "avatar", "dynamicIsland"];
         bar.layouts.rightLayout = ["resources", "networkSpeed", "sysTray", "bluetooth", "batteryIndicator", "updatesCount",
             "utilButtons", "hyprlandXkbIndicator", "systemIcons", "launcherButton", "powerButton", "divisor"];
+        bar.dynamicIsland.leftWidget = "updatesCount";
+        bar.dynamicIsland.rightWidget = "systemIcons";
         Config.options.end4pc.dock.enable = true;
         Config.options.end4pc.dock.pinnedOnStartup = true;
         Config.options.end4pc.dock.pinnedApps = ["no-such-app-e4pc", "also-missing-e4pc"];
@@ -298,7 +437,8 @@ ShellRoot {
         Config.options.background.presetsEnabled = true;
         check(E.End4PcState.wanted && E.End4PcState.caelestiaHidden && !E.End4PcState.barActive
             && !E.End4PcState.dockActive, "switch on: the Caelestia side goes at once, the end-4 side (and dock) waits for the gap");
-        check(E.End4PcState.dynamicIslandEnabled === false, "a layout naming the island does not turn it on (not ported)");
+        check(E.End4PcState.dynamicIslandEnabled === true && E.End4PcState.islandShown === false,
+            "the island in the middle: enabled, but not shown (nothing held back) until the end-4 bar is up");
         make(bContentWide, "BarContent with every ported id");
     }
     function presetOnLater(): void {
@@ -314,6 +454,16 @@ ShellRoot {
         check(dragApps && dragApps.shownPins.length === 0 && panel && panel.shownPins.length === 0,
             "pins without a desktop entry are hidden (dock " + dragApps?.shownPins.length + ", docktoPanel "
             + panel?.shownPins.length + ")");
+        check(E.End4PcState.islandShown === true, "the horizontal bar is up with the island: islandShown (Caelestia's OSD and popups held back)");
+        // the island in the bar: made once, from the middle (the one in the left layout is skipped)
+        const wide = root.made.find(o => o.objectName === "e4pcWideBar");
+        const islands = root.itemLoaders(wide, []).filter(l => String(l.source).endsWith("/DynamicIsland.qml"));
+        check(islands.length === 1 && islands[0].status === Loader.Ready,
+            "BarContent makes the island once, in the middle (" + islands.length + ")");
+        root.islandInBar(islands[0]?.item ?? null);
+        Config.options.end4pc.bar.autoHide.enable = true;
+        check(E.End4PcState.islandShown === false, "an auto-hiding bar: islandShown is false (Caelestia's OSD and popups stay)");
+        Config.options.end4pc.bar.autoHide.enable = false;
         check(E.End4PcState.reservedTop === E.End4PcState.barReservedTop && E.End4PcState.reservedTop > 0,
             "the reserved top edge is the bar's (" + E.End4PcState.reservedTop + " px; bar windows made: " + B.BarControl.windows.length + ")");
         // ScreenFrame (made in barItems) has told the bar's loader its strips are there (they map before the bar)
@@ -325,6 +475,7 @@ ShellRoot {
                 E.End4PcState.setBarHidden(screens[i].name, true);
             check(E.End4PcState.everyBarHidden && !E.End4PcState.visualizerWanted && B.BarControl.reservedFor("top") === 0,
                 "every screen's bar hidden: no visualizer, the top edge is not reserved (" + B.BarControl.reservedFor("top") + ")");
+            check(E.End4PcState.islandShown === false, "every screen's bar hidden: islandShown is false (Caelestia's OSD back)");
             E.End4PcState.setBarHidden(screens[0].name, false);
             check(!E.End4PcState.everyBarHidden && B.BarControl.reservedFor("top") > 0,
                 "one screen shows its bar again: its edge is reserved again");
@@ -363,6 +514,8 @@ ShellRoot {
         const topBefore = E.End4PcState.reservedTop;
 
         Config.options.end4pc.bar.vertical = true;
+        check(!E.End4PcState.dynamicIslandEnabled && !E.End4PcState.islandShown,
+            "a vertical bar has no island: islandShown is false at once");
         check(E.End4PcState.wanted && E.End4PcState.barActive && E.End4PcState.caelestiaHidden
             && !E.End4PcState.horizontalBarActive && !E.End4PcState.verticalBarActive,
             "a vertical preset bar: still the end-4 bar (barActive), but neither end-4 bar during the gap");
@@ -423,7 +576,7 @@ ShellRoot {
         const bar = Config.options.end4pc.bar;
         bar.layouts.leftLayout = ["leftSidebarButton", "workspaces", "divisor", "media", "visualizer", "activeWindow",
             "../../x/Evil", "avatar", "docktoPanel"];
-        bar.layouts.middleLayout = ["clockWidget", "weatherBar", "visualizer"];
+        bar.layouts.middleLayout = ["clockWidget", "weatherBar", "visualizer", "dynamicIsland"];
         bar.layouts.rightLayout = ["resources", "networkSpeed", "sysTray", "bluetooth", "batteryIndicator", "updatesCount",
             "utilButtons", "hyprlandXkbIndicator", "systemIcons", "launcherButton", "powerButton", "divisor"];
         make(vContent, "VerticalBarContent with every ported id");
@@ -435,7 +588,10 @@ ShellRoot {
             if (it && "vertical" in it && it.vertical !== true)
                 flat.push(loaders[i].source);
         }
-        // every id but the unknown one (and an empty tray, dropped like the horizontal bar does)
+        // the island is never made in the vertical bar, not even from the middle
+        check(!loaders.some(l => String(l.source).endsWith("/DynamicIsland.qml")),
+            "VerticalBarContent never makes the island");
+        // every id but the unknown one and the island (and an empty tray, dropped like the horizontal bar does)
         check(loaders.length >= 22 && flat.length === 0,
             "VerticalBarContent makes each item with vertical: true (" + loaders.length + " items"
             + (flat.length ? "; not vertical: " + flat.join(", ") : "") + ")");
@@ -468,6 +624,7 @@ ShellRoot {
         check(!E.End4PcState.wanted && !E.End4PcState.barActive && E.End4PcState.caelestiaHidden
             && !E.End4PcState.dockActive, "presets off: the end-4 side (and dock) goes at once, the Caelestia side waits for the gap");
         check(E.End4PcState.reservedTop === 0, "presets off: the reserved edges are 0 at once");
+        check(E.End4PcState.islandShown === false, "presets off: islandShown is false at once (Caelestia's OSD and popups back)");
         check(Object.keys(E.End4PcState.barHiddenScreens).length === 0, "presets off: no screen stays hidden by Super+J");
     }
     // A layout of divisors alone draws nothing: it is not an end-4 bar (preset-import's SEPARATOR_ITEMS)
@@ -560,7 +717,13 @@ ShellRoot {
     Component { id: vBarComp; V.VerticalBar {} }
     Component { id: vContent; Item { width: 60; height: 1600; V.VerticalBarContent {} } }
     Component { id: bContent; Item { width: 800; height: 50; B.BarContent {} } }
-    Component { id: bContentWide; Item { width: 1900; height: 50; B.BarContent {} } }
+    Component { id: bContentWide; Item { objectName: "e4pcWideBar"; width: 1900; height: 50; B.BarContent {} } }
+    Component { id: bIsland; B.DynamicIsland {} }
+    Component { id: bDiIdle; B.DiIdle {} }
+    Component { id: bDiMedia; B.DiMedia {} }
+    Component { id: bDiNotifs; B.DiNotifs {} }
+    Component { id: bDiOsd; B.DiOsd {} }
+    Component { id: bDiTimers; B.DiTimers {} }
     Component { id: bGroup; B.BarGroup { widgetName: "clockWidget"; totalCount: 2 } }
     Component { id: bActiveWindow; B.ActiveWindow {} }
     Component { id: bAvatar; B.Avatar {} }
@@ -638,6 +801,8 @@ ShellRoot {
             } else if (step === 1) {
                 root.widgets();
                 root.barItems();
+            } else if (step === 2) {
+                root.island();
             } else if (step === 3) {
                 root.presetOn();
             } else if (step === 5) {

@@ -20,6 +20,8 @@ Item {
     readonly property real frameThickness: Config.border.thickness * (E4PC.End4PcState.caelestiaHidden ? 0 : 1)
     // what the end-4 bar and dock take at the top and bottom of the screen (critique E2), 0 while it is off
     readonly property real reservedEdges: E4PC.End4PcState.reservedTop + E4PC.End4PcState.reservedBottom
+    // caelestia4: the dynamic island holds these popups back on this screen (the popup list's model, below)
+    readonly property bool islandHolds: E4PC.End4PcState.islandHoldsOn((QsWindow.window as QsWindow)?.screen ?? null, Config.general.showOverFullscreen)
 
     required property ScreenState screenState
     required property Item osdPanel
@@ -75,8 +77,13 @@ Item {
         StyledListView {
             id: list
 
+            // caelestia4: while a preset's dynamic island is in sight on this screen it shows the newest popup itself,
+            // so these popups are held back (the owner's rule: no doubles). End4PcState.islandHoldsOn is the one gate
+            // (tools/tests/end4pc-switch). The notifications themselves are untouched: still listed in the sidebar,
+            // still expiring on their own timers, and the ones still popped up show here again as soon as the island
+            // is gone from this screen.
             model: ScriptModel {
-                values: Notifs.popups.filter(n => !n.closed)
+                values: root.islandHolds ? [] : Notifs.popups.filter(n => !n.closed)
             }
 
             anchors.fill: parent

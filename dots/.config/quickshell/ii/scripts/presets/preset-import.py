@@ -309,11 +309,10 @@ BAR_ITEMS = frozenset({
     "networkSpeed", "powerButton", "resources", "sysTray", "systemIcons", "updatesCount", "utilButtons", "visualizer",
     "weatherBar", "workspaces"})
 # the ids the ported bar can draw: BarControl.qml's itemFiles map in modules/end4pc/bar and End4PcState.supportedItems
-# must stay equal to this (tools/tests/preset-import pins the three). Each later port adds its ids here (dynamicIsland
-# with the island); liveWallpaper is not ported
+# must stay equal to this (tools/tests/preset-import pins the three). liveWallpaper is not ported
 SUPPORTED_ITEMS = frozenset({
     "activeWindow", "avatar", "batteryIndicator", "bluetooth", "clockWidget", "divisor", "docktoPanel",
-    "hyprlandXkbIndicator", "launcherButton", "leftSidebarButton", "media", "networkSpeed", "powerButton", "resources",
+    "dynamicIsland", "hyprlandXkbIndicator", "launcherButton", "leftSidebarButton", "media", "networkSpeed", "powerButton", "resources",
     "sysTray", "systemIcons", "updatesCount", "utilButtons", "visualizer", "weatherBar", "workspaces"})
 # known ids never taken from a preset (dropped without a word, as the keys Config.qml leaves out): aiUsage shows the
 # usage of outside AI services
@@ -330,7 +329,9 @@ REPEATABLE_ITEMS = frozenset({"visualizer", "divisor"})  # the only ids end4-pC 
 # (bar_family(); End4PcState.hasItems in the shell skips the same ids). The tray stays an item although it can be empty:
 # it fills at any moment, and the bar must not come and go with it
 SEPARATOR_ITEMS = frozenset({"divisor"})
-MIDDLE_ONLY_ITEMS = frozenset({"dynamicIsland"})  # the island sits in the middle of a horizontal bar only
+# the island sits in the middle of a horizontal bar only (end4-pC's bar settings allow nothing else, and it draws
+# nothing in a vertical bar): anywhere else it is left out and said (BarControl.allowedIn re-checks it in the shell)
+MIDDLE_ONLY_ITEMS = frozenset({"dynamicIsland"})
 LAYOUTS = ("leftLayout", "middleLayout", "rightLayout")
 MAX_LAYOUT = 12  # ids in one layout (the longest a real preset has is 9)
 # colour names: Appearance.getColorFromName's, the only names the end-4 bar and dock resolve
@@ -680,6 +681,7 @@ def clean_end4pc(preset, supported=None):
     if (styles := dig(clean, ("bar", "widgetStyles"))) is not MISSING:
         clean["bar"]["widgetStyles"] = clean_styles(styles, bad, moved)
     layouts, seen = {}, set()
+    vertical = dig(clean, ("bar", "vertical")) is True
     for name in LAYOUTS:
         raw = dig(clean, ("bar", "layouts", name))
         layouts[name] = []
@@ -690,7 +692,8 @@ def clean_end4pc(preset, supported=None):
                 continue
             if item in NEVER_ITEMS:
                 continue
-            if item in MIDDLE_ONLY_ITEMS and name != "middleLayout" or item in seen and item not in REPEATABLE_ITEMS:
+            if (item in MIDDLE_ONLY_ITEMS and (name != "middleLayout" or vertical)
+                    or item in seen and item not in REPEATABLE_ITEMS):
                 bad.append(where)
                 continue
             seen.add(item)

@@ -58,14 +58,16 @@ Item {
     readonly property bool isPanel: root.conf.cornerStyle === 5
     readonly property real sideMargin: root.hasTabs ? 0
         : (root.useTabWrapper ? End4PcAppearance.gapsOut : (root.conf.cornerStyle === 1 || root.conf.cornerStyle === 5 ? 4 : 8))
-    // The island is PR9: until its id is in itemFiles, a layout naming it does not turn on its side widgets either
+    // The island's side widgets come with the island (End4PcState.dynamicIslandEnabled: in the middle layout of a
+    // horizontal bar), and only while its id is in BarControl's map (turning the island off again is that one entry)
     readonly property bool diEnabled: End4PcState.dynamicIslandEnabled && root.hasItem("dynamicIsland")
 
     readonly property bool trayHasItems: SystemTray.items.values.length > 0
 
     // A layout (a Qt sequence, list<string>) to a plain JS array of the ids this bar draws: known ids only, and no
     // tray while it is empty. Plain loops, no Array methods on the Qt sequence.
-    function filterLayout(layout: var): var {
+    // The island only in the middle (BarControl.allowedIn): elsewhere it is skipped without a warning.
+    function filterLayout(layout: var, section: string): var {
         const out = [];
         const n = layout?.length ?? 0;
         for (let i = 0; i < n; i++) {
@@ -74,6 +76,8 @@ Item {
                 root.getWidgetUrl(name); // warns once
                 continue;
             }
+            if (!BarControl.allowedIn(name, section, false))
+                continue;
             if (name === "sysTray" && !root.trayHasItems)
                 continue;
             out.push(name);
@@ -81,9 +85,9 @@ Item {
         return out;
     }
 
-    readonly property var effectiveLeftLayout: filterLayout(root.conf.layouts.leftLayout)
-    readonly property var effectiveMiddleLayout: filterLayout(root.conf.layouts.middleLayout)
-    readonly property var effectiveRightLayout: filterLayout(root.conf.layouts.rightLayout)
+    readonly property var effectiveLeftLayout: filterLayout(root.conf.layouts.leftLayout, "leftLayout")
+    readonly property var effectiveMiddleLayout: filterLayout(root.conf.layouts.middleLayout, "middleLayout")
+    readonly property var effectiveRightLayout: filterLayout(root.conf.layouts.rightLayout, "rightLayout")
 
     // One entry per item of a section, for the shared delegate: its id, the section's count (for the group's end
     // radii) and whether it is a mirrored visualizer (every second visualizer in a section is mirrored, as in the fork)

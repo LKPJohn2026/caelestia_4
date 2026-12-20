@@ -51,7 +51,7 @@ Item {
 
     // A layout (a Qt sequence, list<string>) to a plain JS array of the ids this bar draws: known ids only, and no
     // tray while it is empty. Plain loops, no Array methods on the Qt sequence.
-    function filterLayout(layout: var): var {
+    function filterLayout(layout: var, section: string): var {
         const out = [];
         const n = layout?.length ?? 0;
         for (let i = 0; i < n; i++) {
@@ -60,6 +60,9 @@ Item {
                 BarControl.getWidgetUrl(name); // warns once
                 continue;
             }
+            // The island is never drawn in a vertical bar (BarControl.allowedIn): skipped without a warning
+            if (!BarControl.allowedIn(name, section, true))
+                continue;
             if (name === "sysTray" && !root.trayHasItems)
                 continue;
             out.push(name);
@@ -67,9 +70,9 @@ Item {
         return out;
     }
 
-    readonly property var effectiveLeftLayout: filterLayout(root.conf.layouts.leftLayout)
-    readonly property var effectiveMiddleLayout: filterLayout(root.conf.layouts.middleLayout)
-    readonly property var effectiveRightLayout: filterLayout(root.conf.layouts.rightLayout)
+    readonly property var effectiveLeftLayout: filterLayout(root.conf.layouts.leftLayout, "leftLayout")
+    readonly property var effectiveMiddleLayout: filterLayout(root.conf.layouts.middleLayout, "middleLayout")
+    readonly property var effectiveRightLayout: filterLayout(root.conf.layouts.rightLayout, "rightLayout")
 
     // center-only: no top or bottom items, the middle is one pill hanging off the edge. Never with the M3 / Split Hug
     // wrappers, which draw their own pill per section (BarControl.drawnCenterOnly reads it the same way).

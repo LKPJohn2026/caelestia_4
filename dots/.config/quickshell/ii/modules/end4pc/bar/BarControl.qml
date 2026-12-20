@@ -32,6 +32,7 @@ Singleton {
         "clockWidget": "ClockWidget.qml",
         "divisor": "Divisor.qml",
         "docktoPanel": "DocktoPanel.qml",
+        "dynamicIsland": "DynamicIsland.qml",
         "hyprlandXkbIndicator": "HyprlandXkbIndicator.qml",
         "launcherButton": "LauncherButton.qml",
         "leftSidebarButton": "LeftSidebarButton.qml",
@@ -60,6 +61,21 @@ Singleton {
 
     function hasItem(name: var): bool {
         return typeof name === "string" && Object.prototype.hasOwnProperty.call(root.itemFiles, name);
+    }
+
+    // Ids that belong in one place only: the island sits in the middle of a horizontal bar, nowhere else (the fork's
+    // bar settings allow nothing else, and the island draws nothing in a vertical bar). preset-import already keeps it
+    // out of the left and right layouts and out of a vertical bar's (MIDDLE_ONLY_ITEMS); this is the shell's re-check of
+    // a stale or hand-edited config.json, for both bars. Not in verticalItems: the vertical bar never makes it.
+    readonly property list<string> middleOnlyItems: ["dynamicIsland"]
+    // Whether a bar draws this id in this section ("leftLayout", "middleLayout" or "rightLayout"). Both bar contents
+    // filter their layouts through this; an id outside the map stays hasItem's (warned about by getWidgetUrl).
+    function allowedIn(name: var, section: string, verticalBar: bool): bool {
+        if (!root.hasItem(name))
+            return false;
+        if (End4PcState.listHas(root.middleOnlyItems, name))
+            return section === "middleLayout" && !verticalBar;
+        return true;
     }
 
     // Ids already warned about, so a binding that re-runs does not repeat the warning
@@ -167,20 +183,20 @@ Singleton {
 
     // Center-only as the bar window decides it for its exclusive zone (BarContent.centerOnly): the drawn layouts, so
     // an empty tray on the left or right does not count as an item (the raw centerOnly above would then reserve the
-    // full bar height while the bar reserves only the frame). BarContent drops ids outside its map too, but the
-    // importer and End4PcState.supportedItems keep those out of the layouts already.
+    // full bar height while the bar reserves only the frame). The same filter as the bar contents (allowedIn): an id
+    // outside the map, or the island outside a horizontal bar's middle, draws nothing and does not count either.
     readonly property bool trayHasItems: SystemTray.items.values.length > 0
-    function drawsAny(list: var): bool {
+    function drawsAny(list: var, section: string): bool {
         const n = list?.length ?? 0;
         for (let i = 0; i < n; i++) {
-            if (End4PcState.listHas(End4PcState.supportedItems, list[i]) && (list[i] !== "sysTray" || root.trayHasItems))
+            if (root.allowedIn(list[i], section, root.bar.vertical) && (list[i] !== "sysTray" || root.trayHasItems))
                 return true;
         }
         return false;
     }
     readonly property bool drawnCenterOnly: (!root.bar.vertical || !root.useTabWrapper)
-        && !root.drawsAny(root.bar.layouts.leftLayout)
-        && !root.drawsAny(root.bar.layouts.rightLayout)
+        && !root.drawsAny(root.bar.layouts.leftLayout, "leftLayout")
+        && !root.drawsAny(root.bar.layouts.rightLayout, "rightLayout")
 
     // The fork's normal bar exclusive zone: Bar.qml's normalExclusiveZone plus the M3 Hug / Panel / Split Hug 4 px, or
     // for a vertical bar VerticalBar.qml's (its width, plus the gap Float (1) and M3 (3) leave inside the window)

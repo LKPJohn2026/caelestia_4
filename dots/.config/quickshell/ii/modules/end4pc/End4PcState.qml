@@ -31,9 +31,9 @@ Singleton {
     // The bar ids this shell can draw. Must stay equal to preset-import's SUPPORTED_ITEMS and to BarControl's itemFiles
     // map, which both end-4 bars load from (tools/tests/preset-import pins the three together).
     readonly property list<string> supportedItems: ["activeWindow", "avatar", "batteryIndicator", "bluetooth",
-        "clockWidget", "divisor", "docktoPanel", "hyprlandXkbIndicator", "launcherButton", "leftSidebarButton", "media",
-        "networkSpeed", "powerButton", "resources", "sysTray", "systemIcons", "updatesCount", "utilButtons", "visualizer",
-        "weatherBar", "workspaces"]
+        "clockWidget", "divisor", "docktoPanel", "dynamicIsland", "hyprlandXkbIndicator", "launcherButton",
+        "leftSidebarButton", "media", "networkSpeed", "powerButton", "resources", "sysTray", "systemIcons",
+        "updatesCount", "utilButtons", "visualizer", "weatherBar", "workspaces"]
 
     readonly property var layouts: Config.options.end4pc.bar.layouts
 
@@ -199,11 +199,60 @@ Singleton {
     signal requestBluetoothDialog()
 
     property bool barCenterOnly: false
-    property bool diSessionOpen: false
-    property string osdIndicatorType: "volume"
-    // Only an island the bar can draw (it is not ported until PR9): a hand-edited layout naming it changes nothing.
+    // (The fork's diSessionOpen and osdIndicatorType are not here: the session view is Caelestia's session drawer
+    // itself, and each island keeps its own OSD kind, DynamicIsland.qml.)
+
+    // The applied preset has the island: in the middle layout of a horizontal bar, the only place it is drawn
+    // (BarControl.allowedIn; preset-import keeps it out of anywhere else). Only while its id is one the bar can draw.
+    // Read by the island's side widgets, the bar items that step aside for it, and the visualizer below.
     readonly property bool dynamicIslandEnabled: root.listHas(root.supportedItems, "dynamicIsland")
-        && root.layoutsHave("dynamicIsland")
+        && root.listHas(root.layouts.middleLayout, "dynamicIsland") && !root.vertical
+
+    // ---- the island on screen: holding back Caelestia's own OSD and notification popups
+    //
+    // The owner's rule: while the island shows volume, brightness and notifications, Caelestia's OSD drawer and its
+    // notification popups do not show them a second time; they come back the moment the island is gone. Two levels:
+    //
+    // islandShown: an island can be seen at all (the same on every screen). Read by the island itself: only then does
+    // it show the OSD and notifications (otherwise Caelestia's drawers do, and the island showing them too would be the
+    // double). True only while:
+    //  - horizontalBarActive: the horizontal end-4 bar is up (not the Caelestia bar, not the vertical bar, which has no
+    //    island, and not during a switch gap, when no end-4 bar is loaded);
+    //  - dynamicIslandEnabled: the preset puts the island in that bar;
+    //  - not everyBarHidden: Super+J has not hidden the bar on every screen;
+    //  - not autoHide: an auto-hiding bar is off screen until the pointer reaches its edge, so the island could not be
+    //    relied on to show a volume change; Caelestia's OSD and popups stay then, and the island leaves them out even
+    //    while the bar is revealed.
+    // The lock is not part of it: the lock screen covers both, and a gate that moved on unlock would flash Caelestia's
+    // popups for that moment.
+    readonly property bool islandShown: root.horizontalBarActive && root.dynamicIslandEnabled && !root.everyBarHidden
+        && !Config.options.end4pc.bar.autoHide.enable
+
+    // islandHoldsOn(screen, overFullscreen): Caelestia's OSD drawer and popups on that screen step aside. The only thing
+    // they read for it (modules/caelestia/osd/Wrapper.qml and notifications/Content.qml; end4pc-switch pins that
+    // nothing else holds them back). islandShown, and on that screen the island really is in sight:
+    //  - its bar is not hidden by Super+J there (with only some screens hidden, the hidden ones have no island, so
+    //    Caelestia's OSD and popups stay on those);
+    //  - no fullscreen window covers it while Caelestia's drawers would be drawn over that window. The end-4 bar is on
+    //    the Top layer, under a fullscreen window; Caelestia's drawer window goes to Overlay with
+    //    general.showOverFullscreen, or while a special workspace is open over a fullscreen window
+    //    (modules/caelestia/drawers/ContentWindow.qml, WlrLayershell.layer; mirrored here). Then Caelestia's OSD and
+    //    popups would be seen and the island not, so they are not held back. Without that setting both are under the
+    //    window anyway.
+    // `overFullscreen` is the caller's Config.general.showOverFullscreen (Caelestia's config is per screen). With no
+    // screen yet (a window still being made) only islandShown counts.
+    function islandHoldsOn(screen: var, overFullscreen: bool): bool {
+        if (!root.islandShown)
+            return false;
+        if (!screen)
+            return true;
+        if (root.isBarHidden(screen.name ?? ""))
+            return false;
+        const mon = CA.Hypr.monitorFor(screen);
+        const drawersOver = (overFullscreen && CA.Hypr.hasFullscreenWindow(mon))
+            || (!!CA.Hypr.specialWorkspaceFor(mon) && CA.Hypr.hasFullscreenWindowOnWs(mon?.activeWorkspace ?? null));
+        return !drawersOver;
+    }
     // The fork held the bar back for 3 s after start while its own lock screen came up. This shell's lock is not the
     // fork's, so nothing waits on it.
     readonly property bool startupLockPending: false
@@ -302,6 +351,9 @@ Singleton {
                 && (Config.options.end4pc.bar.dynamicIsland.visualizerStyle === "wave"
                     || (Config.options.end4pc.bar.dynamicIsland.visualizerStyle === "dots"
                         && !Config.options.end4pc.bar.dynamicIsland.showMediaControls))))
+        // The shell's own lock (modules/common/panels/lock/LockScreen.qml, loaded by the Caelestia family through
+        // modules/ii/lock) is what sets screenLocked, on main and on the deploy branch alike. Hyprlock
+        // (lock.useHyprlock) does not: behind it the levels keep coming, as they did before this port.
         && !GlobalStates.screenLocked
         && (MprisController.activePlayer?.isPlaying ?? false)
 
