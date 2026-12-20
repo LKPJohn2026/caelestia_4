@@ -65,6 +65,9 @@ hl.layer_rule({ match = { namespace = "quickshell:regionSelector" }, no_anim = t
 -- then looks like the fork's
 hl.layer_rule({ match = { namespace = "quickshell:bar" }, animation = "slide"})
 hl.layer_rule({ match = { namespace = "quickshell:screenframe" }, no_anim = true})
+-- The preset's end-4 dock (modules/end4pc/dock) slides in from its own edge: "slide" with no direction takes the
+-- layer's nearest edge, so one rule covers a bottom, left or right dock (end4pc.dock.position)
+hl.layer_rule({ match = { namespace = "quickshell:dock" }, animation = "slide"})
 
 -- Launchers need to be FAST
 hl.layer_rule({ match = { namespace = "gtk4-layer-shell" }, no_anim = true})

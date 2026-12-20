@@ -70,21 +70,8 @@ Singleton {
     function isPinned(appId: string): bool {
         return root.pinIndex(appId) !== -1;
     }
-    // The dock's own pin edits go to the end4pc block, never the owner's dock block (plan D5)
-    function togglePin(appId: string): void {
-        if (!appId || appId === "SEPARATOR")
-            return;
-        const next = [];
-        const n = root.pinnedApps?.length ?? 0;
-        const index = root.pinIndex(appId);
-        for (let i = 0; i < n; i++) {
-            if (i !== index)
-                next.push(root.pinnedApps[i]);
-        }
-        if (index === -1)
-            next.push(appId);
-        Config.options.end4pc.dock.pinnedApps = next;
-    }
+    // No pin writer here on purpose: every pin, unpin and reorder goes through widgets/DockPins.qml, which also keeps
+    // the change for the applied preset (preset-import --set-pins). A second writer here would skip that.
 
     property list<var> apps: {
         // Re-evaluated when entries arrive (they load after the shell starts) so pins that were hidden can show

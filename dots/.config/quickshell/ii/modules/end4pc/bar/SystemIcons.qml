@@ -193,8 +193,9 @@ Item {
             id: notifLoader
             active: ES.End4PcNotifications.silent || ES.End4PcNotifications.unread > 0
             visible: active
-            width: active ? item?.implicitWidth ?? 0 : 0
-            height: active ? item?.implicitHeight ?? 0 : 0
+            // caelestia4: no explicit width/height. A Loader without a size takes its item's implicit size, and an
+            // inactive one has no item, so it is 0. Setting height from item.implicitHeight also resized the bell
+            // (a Text), whose implicit height then moved: the live shell logged a binding loop on "height".
             source: Qt.resolvedUrl("NotificationUnreadCount.qml")
             onLoaded: {
                 if (item && "contentColorOverridden" in item) {

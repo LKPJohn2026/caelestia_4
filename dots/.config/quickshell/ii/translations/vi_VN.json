@@ -1774,5 +1774,22 @@
   "Wi-Fi": "Wi-Fi",
   "Wi-Fi disabled": "Wi-Fi đang tắt",
   "cycles": "chu kỳ",
-  "this session": "trong phiên này"
+  "this session": "trong phiên này",
+  "A dock holds at most %1 pinned apps.": "Dock chỉ ghim được tối đa %1 ứng dụng.",
+  "Can't pin: no installed app entry": "Không ghim được: ứng dụng chưa có mục cài đặt",
+  "Close all windows": "Đóng tất cả cửa sổ",
+  "Close window": "Đóng cửa sổ",
+  "Dock is full": "Dock đã đầy",
+  "Dock pins changed for now only": "Ghim trên dock chỉ đổi tạm thời",
+  "It has no installed app entry, so a pin could not start it.": "Ứng dụng này chưa có mục cài đặt, nên ghim sẽ không mở được nó.",
+  "Move to workspace": "Chuyển sang không gian làm việc",
+  "No preset is applied, so there is no preset to keep them for.": "Chưa áp dụng preset nào, nên không có preset để lưu ghim.",
+  "Open new instance": "Mở phiên bản mới",
+  "Pin dock": "Ghim dock",
+  "Pin to dock": "Ghim vào dock",
+  "The preset in use is not an installed library preset, so its pins cannot be kept. The next apply brings back its own pins.": "Preset đang dùng không phải preset đã cài trong thư viện, nên không lưu được ghim. Lần áp dụng sau sẽ trả lại ghim gốc của nó.",
+  "They could not be kept for this preset.": "Không lưu được ghim cho preset này.",
+  "This app cannot be pinned": "Không thể ghim ứng dụng này",
+  "Unpin dock": "Bỏ ghim dock",
+  "Untitled": "Không có tiêu đề"
 }

@@ -1,9 +1,12 @@
 #!/usr/bin/env bash
-# caelestia4: every file under modules/end4pc (the end-4-pC bar foundations, the horizontal bar and its frame) built
+# caelestia4: every file under modules/end4pc (the end-4-pC bar foundations, the horizontal bar and its frame, the dock)
+# built
 # for real in Quickshell without a desktop: shell.qml creates each singleton, a WorkspaceModel, each widget and each
 # bar item, loads every layout id through BarContent's map, and drives the switch (End4PcState.barActive) through the
 # config. Fails on a FAIL line, a run that does not finish, a QML error, or any warning that names a file under
-# modules/end4pc. Without a compositor the bar's and frame's layer-shell windows are stand-ins (below).
+# modules/end4pc. Without a compositor the bar's, frame's and dock's layer-shell windows are stand-ins (below).
+# The dock's pin write goes through for real: the made-up HOME has an installed preset named in preset-current, and
+# after the run its pin store (dock-pins.json) must hold exactly the cleaned pins shell.qml set.
 #
 # Isolation: a temporary copy of the shell (submodules filled, the stub over it) under /var/tmp, the offscreen Qt platform (no
 # compositor), env -i, a made-up HOME and runtime directory, a private D-Bus session. No Hyprland signature, so the
@@ -57,6 +60,19 @@ for f in modules/end4pc/bar/Bar.qml modules/end4pc/frame/ScreenFrame.qml; do
   sed -i -E 's/: PanelWindow \{/: TestPanelWindow {/' "$shell/$f"
   cp "$here/stubs/modules/end4pc/widgets/TestPanelWindow.qml" "$(dirname "$shell/$f")/"
 done
+# The dock's window is its Variants delegate, written as a bare "PanelWindow {" line: exactly one
+f=modules/end4pc/dock/Dock.qml
+if [[ $(grep -c 'PanelWindow' "$shell/$f") -ne 1 ]] || ! grep -qE '^[[:space:]]+PanelWindow \{$' "$shell/$f"; then
+  echo "FAIL: $f no longer has exactly one 'PanelWindow {' delegate (update run.sh)"; exit 1
+fi
+sed -i -E 's/^([[:space:]]+)PanelWindow \{$/\1TestPanelWindow {/' "$shell/$f"
+cp "$here/stubs/modules/end4pc/widgets/TestPanelWindow.qml" "$(dirname "$shell/$f")/"
+# An installed library preset, named as the one in use: the dock's pin write (DockPins) keeps pins for it
+mkdir -p "$home/.local/share/caelestia4/presets/e4pc-testpreset" "$home/.local/state/caelestia4"
+echo '{"mode": "dark"}' >"$home/.local/share/caelestia4/presets/e4pc-testpreset/meta.json"
+echo e4pc-testpreset >"$home/.local/state/caelestia4/preset-current"
+# and applied from the library (preset-import writes the name here too then; a folder given by path leaves it out)
+echo e4pc-testpreset >"$home/.local/state/caelestia4/preset-current-library"
 
 fail=0
 # Every file under modules/end4pc is built by shell.qml: a new one must be added there, or it would go untested
@@ -66,7 +82,7 @@ code=$(sed -E -e "s/\"([^\"\\\\]|\\\\.)*\"//g" -e "s/'([^'\\\\]|\\\\.)*'//g" -e 
 missing=""
 while IFS= read -r f; do
   name=$(basename "$f" .qml)
-  grep -qE "(^|[^[:alnum:]_])[EMSWBF]\.$name([^[:alnum:]_]|\$)" <<<"$code" || missing+=" $name"
+  grep -qE "(^|[^[:alnum:]_])[EMSWBFD]\.$name([^[:alnum:]_]|\$)" <<<"$code" || missing+=" $name"
 done < <(find "$II/modules/end4pc" -name '*.qml' | sort)
 if [[ -z $missing ]]; then echo "ok: shell.qml builds every file under modules/end4pc"
 else echo "FAIL: shell.qml does not build:$missing"; fail=1; fi
@@ -82,6 +98,13 @@ if ! grep -q 'LOAD DONE fails=0' <<<"$out"; then
   grep -E 'ERROR|caused by|is not a type|rror:' <<<"$out" | grep -v 'Failed to start IPC server' |
     sed "s#$T#T#g" | tail -15
 fi
+# The pin write shell.qml made (DockPins.setPins, then unpinning kitty) reached the pin store for the preset in use,
+# cleaned: no path, no shell text, no repeat. Read with python's json, so the check is on the data and not its spacing
+want='{"version": 1, "presets": {"e4pc-testpreset": ["org.kde.dolphin"]}}'
+got=$(python3 -I -c 'import json,sys; print(json.dumps(json.load(open(sys.argv[1]))))' \
+  "$home/.local/state/caelestia4/dock-pins.json" 2>&1)
+if [[ $got == "$want" ]]; then echo "ok: the dock's pin change is kept for the preset in use (preset-import --set-pins)"
+else echo "FAIL: the pin store after the run: $got (wanted $want)"; fail=1; fi
 # Any warning naming an end4pc file (a bad binding, a missing member, a type error) fails the test
 if grep -E '(WARN|ERROR).*modules/end4pc/' <<<"$out" | sed "s#$T#T#g" | head -30 | grep .; then
   echo "FAIL: a file under modules/end4pc warns"; fail=1

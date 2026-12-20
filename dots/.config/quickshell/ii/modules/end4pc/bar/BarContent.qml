@@ -37,6 +37,7 @@ Item {
         "bluetooth": "Bluetooth.qml",
         "clockWidget": "ClockWidget.qml",
         "divisor": "Divisor.qml",
+        "docktoPanel": "DocktoPanel.qml",
         "hyprlandXkbIndicator": "HyprlandXkbIndicator.qml",
         "launcherButton": "LauncherButton.qml",
         "leftSidebarButton": "LeftSidebarButton.qml",
