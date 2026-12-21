@@ -15,6 +15,13 @@ Singleton {
 
     readonly property int ai: Config.options?.policies?.ai ?? 0
     readonly property bool review: Config.options?.ai?.review?.enabled === true
+    // How long a room log with no new post is kept (Nexus > Panels > Assistant). team-room.py takes 1-30 and refuses
+    // anything else, so a hand-edited value out of range is clamped here rather than turning expiry off
+    readonly property int keepDays: {
+        const d = Math.round(Number(Config.options?.ai?.review?.keepDays ?? 7));
+        return isNaN(d) ? 7 : Math.max(1, Math.min(30, d));
+    }
+    readonly property var daysArgs: ["--days", String(keepDays)]
     property var policy: null
     onAiChanged: refreshPolicy()
     onReviewChanged: refreshPolicy()
@@ -53,6 +60,18 @@ Singleton {
     property var undeleted: []
     property int deleteFailed: 0
     property int historyLoad: 0 // a startup read that answers after this moved is dropped
+    // The startup expiry waits for the config file: before it loads, keepDays is still the default 7, and a sweep then
+    // would remove logs the user chose to keep longer (Keep room logs for up to 30 days)
+    property bool historyWaits: false
+    Connections {
+        target: Config
+        ignoreUnknownSignals: true
+        function onReadyChanged() {
+            if (Config.ready === false || !root.historyWaits) return;
+            root.historyWaits = false;
+            if (root.history === null && root.log === null) root.openHistory();
+        }
+    }
 
     function hex(n) {
         let id = "";
@@ -65,7 +84,7 @@ Singleton {
         const mine = { id: "", state: "opening", queue: [], busy: false };
         log = mine;
         // The header names the round by a random word made here, never by anything of the chat
-        store.run(["create", "--chat", "round-" + hex(16)], "", answer => {
+        store.run(["create", "--chat", "round-" + hex(16)].concat(daysArgs), "", answer => {
             if (mine.state !== "opening") return; // closed or deleted meanwhile: its posts stay not stored
             mine.id = answer.ok && roomId(answer.room) ? answer.room : "";
             mine.state = mine.id ? "open" : "failed";
@@ -157,9 +176,13 @@ Singleton {
     // is read for showing. Each answer is used only if nothing changed since the question: the policy, a delete,
     // a new chat
     function openHistory() {
+        if (Config.ready === false) { // a test stub without `ready` goes on at once
+            historyWaits = true;
+            return;
+        }
         const load = ++historyLoad;
         const current = () => load === historyLoad && !Policy.refusal(policy, policy.revision);
-        store.run(["expire"], "", swept => {
+        store.run(["expire"].concat(daysArgs), "", swept => {
             if (!swept.ok || !current()) return;
             store.run(["list"], "", listed => {
                 if (!listed.ok || !Array.isArray(listed.rooms) || !current()) return;

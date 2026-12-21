@@ -12755,3 +12755,53 @@ msgstr "Đang dùng thanh end-4 của preset"
 
 msgid "The preset sets that bar. These settings are for the Caelestia bar and apply again when it comes back. To change bars, pick another preset in Wallpaper & style."
 msgstr "Preset quyết định thanh đó. Các cài đặt này dành cho thanh Caelestia và sẽ có hiệu lực lại khi thanh này quay lại. Để đổi thanh, hãy chọn preset khác trong Hình nền & phong cách."
+
+# caelestia4: review room log retention, review counts in the bar, video wallpaper pause under windows (2026-12-20)
+msgid "Keep room logs for"
+msgstr "Giữ nhật ký phòng trong"
+
+msgid "A review room log with no new post for this long is removed. It stays on this PC until then"
+msgstr "Nhật ký phòng xem lại không có bài mới trong khoảng thời gian này sẽ bị xóa. Cho đến lúc đó, nó vẫn nằm trên máy này"
+
+msgid "Show reviews in the bar"
+msgstr "Hiện lượt xem lại trên thanh"
+
+msgid "How many reviews run and how many requests wait for you. Click them to open the list"
+msgstr "Số lượt xem lại đang chạy và số yêu cầu đang chờ bạn. Bấm vào để mở danh sách"
+
+msgid "Pause a video under windows"
+msgstr "Tạm dừng video khi bị cửa sổ che"
+
+msgid "A video wallpaper pauses while a fullscreen window, or windows covering most of the screen, hide it. Off: it keeps playing. The shell's own lock screen still pauses it"
+msgstr "Hình nền video tạm dừng khi một cửa sổ toàn màn hình, hoặc các cửa sổ che gần hết màn hình, che khuất nó. Tắt: video vẫn tiếp tục phát. Màn hình khóa riêng của shell vẫn tạm dừng video"
+
+msgctxt "unit after a number"
+msgid "days"
+msgstr "ngày"
+
+msgid "days"
+msgstr "ngày"
+
+msgid "covered"
+msgstr "bị che"
+
+msgid "delete"
+msgstr "xóa"
+
+msgid "log"
+msgstr "nhật ký"
+
+msgid "mpvpaper"
+msgstr "mpvpaper"
+
+msgid "pause"
+msgstr "tạm dừng"
+
+msgid "privacy"
+msgstr "quyền riêng tư"
+
+msgid "requests"
+msgstr "yêu cầu"
+
+msgid "review"
+msgstr "xem lại"

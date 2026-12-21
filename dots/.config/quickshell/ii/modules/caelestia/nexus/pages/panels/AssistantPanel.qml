@@ -51,6 +51,15 @@ PageBase {
             setting: "e4:ai.review.enabled"
         }
 
+        // caelestia4: how long review room logs are kept, and the bar's review counts (both need Review)
+        StepperRow {
+            setting: "e4:ai.review.keepDays"
+        }
+
+        ToggleRow {
+            setting: "e4:ai.review.barCounts"
+        }
+
         // caelestia4: the built-in assistant's safeguards (services/Ai.qml)
         ToggleRow {
             setting: "e4:ai.sandbox.enable"

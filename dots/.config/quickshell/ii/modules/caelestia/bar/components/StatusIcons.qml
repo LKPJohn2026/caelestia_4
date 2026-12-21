@@ -60,8 +60,9 @@ StyledRect {
         "hands": root.acpInUse ? E4Acp.AcpClient.hands : null
     })
     // caelestia4: reviews (services/team/TeamController.qml), read only with Review on: how many run and how many
-    // wait for an answer, as two numbers. A click opens the Assistant on the request list
-    readonly property bool reviewOn: aiOptions.review?.enabled ?? false
+    // wait for an answer, as two numbers. A click opens the Assistant on the request list. ai.review.barCounts off
+    // (Nexus: Show reviews in the bar) hides them; the Team entry and `qs ipc call assistant reviews` still reach it
+    readonly property bool reviewOn: (aiOptions.review?.enabled ?? false) && aiOptions.review?.barCounts !== false
     readonly property var reviewInd: AgentStatus.reviews(root.reviewOn,
         root.reviewOn && E4Team.TeamController.changes >= 0 ? E4Team.TeamController.snapshot() : null)
     readonly property bool privacyShown: AgentStatus.privacyShown(root.micInUse, root.screenCaptured, root.agentInd) || root.reviewInd.shown

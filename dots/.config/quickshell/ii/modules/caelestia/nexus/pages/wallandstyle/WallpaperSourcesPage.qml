@@ -91,6 +91,12 @@ PageBase {
             allowEmpty: false
         }
 
+        // caelestia4: a video wallpaper's pause while windows hide it (adapters/Wallpapers.qml); the lock screen's
+        // pause is not a setting
+        ToggleRow {
+            setting: "e4:background.videoPauseWhenCovered"
+        }
+
         SectionHeader {
             text: Tr.tr("From the internet")
         }

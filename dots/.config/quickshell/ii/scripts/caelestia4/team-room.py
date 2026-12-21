@@ -4,7 +4,8 @@
 The shell is one client of it (services/team/RoomStore.qml); nothing else writes these files. There is no daemon
 and no network: every call opens the folder, does one thing under a lock, prints one JSON line and exits.
 
-  team-room.py create --chat TOKEN      a new room                      {"ok": true, "room": ID}
+  team-room.py create --chat TOKEN [--days N]
+                                        a new room (old logs expire first) {"ok": true, "room": ID}
   team-room.py append ROOM              one post, as JSON on stdin      {"ok": true, "seq": N}
   team-room.py read ROOM [--after N]    the posts                       {"ok": true, "posts": [...]}
   team-room.py list                     the rooms, without any text
@@ -307,17 +308,27 @@ def expire_locked(folder, days, live=False):
     return gone
 
 
+def days_arg(args):
+    """`--days N` (1..30) as a number, DAYS with no args; anything else is refused. The shell passes the user's
+    ai.review.keepDays here, so creating a log expires old ones by the same rule as the startup expiry."""
+    if not args:
+        return DAYS
+    if len(args) == 2 and args[0] == "--days" and re.match(r"[0-9]{1,2}\Z", args[1]) and 1 <= int(args[1]) <= 30:
+        return int(args[1])
+    raise Refuse("bad-input")
+
+
 def cmd_create(args):
-    if len(args) != 2 or args[0] != "--chat" or not WORD.match(args[1]):
+    if len(args) not in (2, 4) or args[0] != "--chat" or not WORD.match(args[1]):
         raise Refuse("bad-input")
-    return create_room(args[1])
+    return create_room(args[1], days_arg(args[2:]))
 
 
-def create_room(chat=None):
+def create_room(chat=None, days=DAYS):
     live = chat is None
     folder = open_folder(True, live)
     lock(folder)
-    expire_locked(folder, DAYS, live)
+    expire_locked(folder, days, live)
     if len(rooms(folder)) >= MAX_ROOMS:
         raise Refuse("too-many-rooms")
     room = secrets.token_hex(16)
@@ -502,11 +513,7 @@ def cmd_delete(args, live=False):
 
 
 def cmd_expire(args, live=False):
-    days = DAYS
-    if len(args) == 2 and args[0] == "--days" and re.match(r"[0-9]{1,2}\Z", args[1]) and 1 <= int(args[1]) <= 30:
-        days = int(args[1])
-    elif args:
-        raise Refuse("bad-input")
+    days = days_arg(args)
     folder = open_folder(False, live)
     if folder is None:
         return {"deleted": 0}

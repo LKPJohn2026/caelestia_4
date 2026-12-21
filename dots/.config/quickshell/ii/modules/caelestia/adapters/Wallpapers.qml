@@ -75,6 +75,10 @@ Searcher {
                     return false;
                 if (E4Q.GlobalStates.screenLocked)
                     return true;
+                // background.videoPauseWhenCovered off (Nexus: Pause a video under windows): windows never pause it,
+                // the lock above still does
+                if (E4C.Config.options.background.videoPauseWhenCovered === false)
+                    return false;
                 return Hypr.wallpaperCovered(Hypr.monitorFor(modelData));
             }
             property bool told

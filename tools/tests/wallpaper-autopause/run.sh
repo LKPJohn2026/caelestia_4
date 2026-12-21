@@ -10,7 +10,8 @@
 #  6. `auto on` whose mpvpaper's socket turns up only after the call began still sends the pause; with no socket it
 #     gives up (bounded wait) and sends nothing
 #  7. static: the Wallpapers adapter drives `auto` per screen from Hypr.wallpaperCovered and
-#     GlobalStates.screenLocked (with `import qs`), re-sends when mpvpaper turns up, and Hypr's helper counts
+#     GlobalStates.screenLocked (with `import qs`), skips the coverage (not the lock) with
+#     background.videoPauseWhenCovered off, re-sends when mpvpaper turns up, and Hypr's helper counts
 #     fullscreen 2 only
 #  8. static: a video's path never becomes the adapter's still (actualCurrent): only a picture's path, or the video's
 #     first frame (videoStill), so the lock screen and the Nexus hero draw a picture, not a failed .mp4
@@ -103,6 +104,17 @@ w="$ii/modules/caelestia/adapters/Wallpapers.qml" h="$ii/modules/caelestia/adapt
 grep -q '\[root.pauseScript, "auto", modelData.name, covered ? "on" : "off"\]' "$w" && ok "the adapter calls auto per screen" || bad "the adapter doesn't call auto"
 grep -q 'Hypr.wallpaperCovered(Hypr.monitorFor(modelData))' "$w" && grep -q 'E4Q.GlobalStates.screenLocked' "$w" \
   && grep -qE '^import qs as E4Q' "$w" && ok "covered: the monitor's windows hide it (Hypr.wallpaperCovered) or locked (qs imported)" || bad "the adapter's covered rule changed"
+# background.videoPauseWhenCovered off: windows no longer pause it, the shell's lock still does (the lock is checked
+# first, the setting before the coverage)
+cov=$(sed -n '/readonly property bool covered: {/,/^            }/p' "$w")
+lockAt=$(grep -n 'E4Q.GlobalStates.screenLocked' <<<"$cov" | cut -d: -f1)
+gateAt=$(grep -n 'if (E4C.Config.options.background.videoPauseWhenCovered === false)' <<<"$cov" | cut -d: -f1)
+hyprAt=$(grep -n 'return Hypr.wallpaperCovered' <<<"$cov" | cut -d: -f1)
+[[ -n $lockAt && -n $gateAt && -n $hyprAt ]] && ((lockAt < gateAt && gateAt < hyprAt)) \
+  && grep -q 'return false;' <<<"$(grep -A1 'videoPauseWhenCovered === false' <<<"$cov")" \
+  && grep -q 'property bool videoPauseWhenCovered: true' "$ii/modules/common/Config.qml" \
+  && ok "Pause a video under windows: off skips the coverage, the lock still pauses, on by default" \
+  || bad "the videoPauseWhenCovered gate is missing or out of order"
 grep -q 'onPlayingChanged' "$w" && grep -q 'readonly property bool playing: root.videoPlaying' "$w" \
   && ok "a late mpvpaper gets the state again" || bad "the adapter doesn't re-send when mpvpaper turns up"
 grep -q 'fullscreen > 1' <<<"$(grep -A2 'function hasFullscreenWindowOnWs' "$h")" && ok "Hypr counts fullscreen 2 only" || bad "Hypr's fullscreen rule changed"

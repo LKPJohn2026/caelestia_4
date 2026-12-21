@@ -127,6 +127,8 @@ QtObject {
                 return Tr.tr("%1 s").arg(n);
             case "min":
                 return Tr.tr("%1 min").arg(n);
+            case "days":
+                return Tr.trN("%n day", "%n days", Number(n));
             case "%":
                 return Tr.tr("%1 %").arg(n);
             case "px":

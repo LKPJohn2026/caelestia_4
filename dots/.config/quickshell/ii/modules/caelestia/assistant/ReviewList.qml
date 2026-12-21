@@ -39,7 +39,10 @@ Item {
         const ids = (snap?.undeleted ?? []).filter(id => id !== root.logId);
         return (root.logId !== "" ? [root.logId] : []).concat(ids);
     }
-    readonly property string keptLine: Translation.tr("Reviewers' posts are kept on this PC in a private file. A log with no new post for 7 days is removed the next time the shell starts or a new log is made. Nothing is sent.")
+    // The days follow ai.review.keepDays (Nexus > Panels > Assistant), as TeamController clamps it for team-room.py
+    readonly property string keptLine: TeamController.keepDays === 1
+        ? Translation.tr("Reviewers' posts are kept on this PC in a private file. A log with no new post for 1 day is removed the next time the shell starts or a new log is made. Nothing is sent.")
+        : Translation.tr("Reviewers' posts are kept on this PC in a private file. A log with no new post for %1 days is removed the next time the shell starts or a new log is made. Nothing is sent.").arg(TeamController.keepDays)
 
     function storedWord(w: string): string {
         if (w === "not-stored") return Translation.tr("not stored");

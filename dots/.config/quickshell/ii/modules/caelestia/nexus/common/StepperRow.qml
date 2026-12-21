@@ -34,6 +34,8 @@ ConnectedRect {
             return Tr.trCtx("s", "unit after a number");
         case "min":
             return Tr.trCtx("min", "unit after a number");
+        case "days":
+            return Tr.trCtx("days", "unit after a number");
         case "%":
             return "%";
         case "px":

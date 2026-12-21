@@ -326,6 +326,9 @@ for (const f of ["modules/caelestia/bar/components/StatusIcons.qml", "modules/ca
     assert.ok(/reviewInd: AgentStatus\.reviews\(root\.reviewOn,\s*root\.reviewOn && E4Team\.TeamController\.changes >= 0 \? E4Team\.TeamController\.snapshot\(\) : null\)/.test(text));
     assert.ok(/visible: root\.reviewInd\.waiting > 0\s*text: String\(root\.reviewInd\.waiting\)/.test(text) && /visible: root\.reviewInd\.active > 0\s*text: String\(root\.reviewInd\.active\)/.test(text));
     assert.ok(/onTapped: if \(E4Team\.TeamController\.showReviews\(\)\) E4Root\.GlobalStates\.sidebarLeftOpen = true/.test(text));
+    // ai.review.barCounts (Nexus: Show reviews in the bar) off hides them: only an explicit false does, so an older
+    // config without the key keeps showing them
+    assert.ok(/readonly property bool reviewOn: \(aiOptions\.review\?\.enabled \?\? false\) && aiOptions\.review\?\.barCounts !== false\n/.test(text));
     assert.ok(!/TeamController\.(decide|cancel|start|plan|importReply|panic)\(/.test(text), "the bar answers and starts nothing");
     ok("the bar: review counts are two numbers, and a click only opens the list");
 
