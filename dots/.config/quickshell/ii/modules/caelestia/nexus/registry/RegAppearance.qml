@@ -561,6 +561,16 @@ QtObject {
                 pathMode: "folder",
                 validate: "^\\S(.*\\S)?$"
             },
+            // caelestia4: the video wallpaper's pause under windows (adapters/Wallpapers.qml); the shell's own lock still
+            // pauses it. Hyprlock never did (it doesn't set GlobalStates.screenLocked), so the text names the shell's lock
+            "e4:background.videoPauseWhenCovered": {
+                route: "appearance/sources",
+                section: Tr.mark("Your wallpapers"),
+                title: Tr.mark("Pause a video under windows"),
+                desc: Tr.mark("A video wallpaper pauses while a fullscreen window, or windows covering most of the screen, hide it. Off: it keeps playing. The shell's own lock screen still pauses it"),
+                keywords: [Tr.mark("video"), Tr.mark("wallpaper"), Tr.mark("pause"), Tr.mark("mpvpaper"), Tr.mark("covered"), Tr.mark("fullscreen"), Tr.mark("battery")],
+                type: "bool"
+            },
             "e4:wallpaperSelector.useSystemFileDialog": {
                 route: "appearance/sources",
                 section: Tr.mark("Advanced"),

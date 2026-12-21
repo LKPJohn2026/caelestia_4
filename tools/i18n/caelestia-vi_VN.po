@@ -12756,6 +12756,41 @@ msgstr "Đang dùng thanh end-4 của preset"
 msgid "The preset sets that bar. These settings are for the Caelestia bar and apply again when it comes back. To change bars, pick another preset in Wallpaper & style."
 msgstr "Preset quyết định thanh đó. Các cài đặt này dành cho thanh Caelestia và sẽ có hiệu lực lại khi thanh này quay lại. Để đổi thanh, hãy chọn preset khác trong Hình nền & phong cách."
 
+# caelestia4: review room log retention, review counts in the bar, video wallpaper pause under windows (2026-12-20)
+msgid "Keep room logs for"
+msgstr "Giữ nhật ký phòng trong"
+
+msgid "A review room log with no new post for this long is removed. It stays on this PC until then"
+msgstr "Nhật ký phòng xem lại không có bài mới trong khoảng thời gian này sẽ bị xóa. Cho đến lúc đó, nó vẫn nằm trên máy này"
+
+msgid "Show reviews in the bar"
+msgstr "Hiện lượt xem lại trên thanh"
+
+msgid "How many reviews run and how many requests wait for you. Click them to open the list"
+msgstr "Số lượt xem lại đang chạy và số yêu cầu đang chờ bạn. Bấm vào để mở danh sách"
+
+msgid "Pause a video under windows"
+msgstr "Tạm dừng video khi bị cửa sổ che"
+
+msgid "A video wallpaper pauses while a fullscreen window, or windows covering most of the screen, hide it. Off: it keeps playing. The shell's own lock screen still pauses it"
+msgstr "Hình nền video tạm dừng khi một cửa sổ toàn màn hình, hoặc các cửa sổ che gần hết màn hình, che khuất nó. Tắt: video vẫn tiếp tục phát. Màn hình khóa riêng của shell vẫn tạm dừng video"
+
+msgctxt "unit after a number"
+msgid "days"
+msgstr "ngày"
+
+msgid "days"
+msgstr "ngày"
+
+msgid "covered"
+msgstr "bị che"
+
+msgid "delete"
+msgstr "xóa"
+
+msgid "log"
+msgstr "nhật ký"
+
 # caelestia4: Nexus catch-up: the preset bar page, end-4 bar notes, the six owner rows, session restore, dock pins (2026-12-20)
 msgid "%1 (from preset %2)"
 msgstr "%1 (từ preset %2)"
@@ -12927,8 +12962,8 @@ msgstr "Đang đặt lại…"
 msgid "Saves your changed settings to a file in your home folder, without passwords, keys or what presets set"
 msgstr "Lưu các cài đặt bạn đã đổi vào một tệp trong thư mục nhà, không gồm mật khẩu, khóa hay những gì preset đặt"
 
-msgid "Send uses Ollama on this PC with qwen3.5:2b and no other model. Replies and shared rooms are under Team at the top of the Assistant, not in the chat. Room logs stay on this PC and go after 7 days without a post."
-msgstr "Gửi dùng Ollama trên máy này với qwen3.5:2b và không mô hình nào khác. Câu trả lời và phòng chung nằm trong Nhóm ở đầu Trợ lý, không nằm trong cuộc trò chuyện. Nhật ký phòng chỉ ở trên máy này và bị xóa sau 7 ngày không có bài mới."
+msgid "Send uses Ollama on this PC with qwen3.5:2b and no other model. Replies and shared rooms are under Team at the top of the Assistant, not in the chat. Room logs stay on this PC and go after the number of days set below without a post."
+msgstr "Gửi dùng Ollama trên máy này với qwen3.5:2b và không mô hình nào khác. Câu trả lời và phòng chung nằm trong Nhóm ở đầu Trợ lý, không nằm trong cuộc trò chuyện. Nhật ký phòng chỉ ở trên máy này và bị xóa sau số ngày đặt bên dưới không có bài mới."
 
 msgid "Set by the preset. Applying another preset replaces it."
 msgstr "Do preset đặt. Áp dụng preset khác sẽ thay thế nó."
@@ -13059,6 +13094,18 @@ msgstr "đảo"
 msgid "mpvpaper"
 msgstr "mpvpaper"
 
+msgid "pause"
+msgstr "tạm dừng"
+
+msgid "privacy"
+msgstr "quyền riêng tư"
+
+msgid "requests"
+msgstr "yêu cầu"
+
+msgid "review"
+msgstr "xem lại"
+
 msgid "nerd font"
 msgstr "nerd font"
 
@@ -13067,9 +13114,6 @@ msgstr "ollama"
 
 msgid "passive"
 msgstr "thụ động"
-
-msgid "pause"
-msgstr "tạm dừng"
 
 msgid "pins"
 msgstr "mục ghim"
@@ -13082,9 +13126,6 @@ msgstr "mở lại"
 
 msgid "restore"
 msgstr "khôi phục"
-
-msgid "review"
-msgstr "xem lại"
 
 msgid "reviewer"
 msgstr "người xem lại"

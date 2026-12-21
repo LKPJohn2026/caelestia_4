@@ -538,6 +538,23 @@ def main():
         p = subprocess.run([sys.executable, "-I", str(CMD), "create", "--chat", "home"], capture_output=True, env=e)
         ok(json.loads(p.stdout)["ok"] and (b.base / "home/.local/state/caelestia4/rooms").is_dir(), "without XDG_STATE_HOME the folder is under ~/.local/state")
 
+    # ---- create --days N: making a log expires old ones by the user's own retention (ai.review.keepDays), not 7
+    with tempfile.TemporaryDirectory(prefix="c4-team-room-days.") as tmp:
+        b = Box(tmp)
+        day, t0 = 86400, 1_000_000
+        names = lambda: [r["room"] for r in b.run("list")["rooms"]]
+        old = b.run("create", "--chat", "old", env=b.at(t0))["room"]
+        kept = b.run("create", "--chat", "n1", "--days", "30", env=b.at(t0 + 10 * day))
+        ok(kept["ok"] and old in names(), "create --days 30 keeps a log 10 days old (the default 7 would remove it)")
+        cut = b.run("create", "--chat", "n2", "--days", "9", env=b.at(t0 + 10 * day))
+        ok(cut["ok"] and old not in names() and kept["room"] in names() and cut["room"] in names(),
+           "create --days 9 removes it, and only it")
+        have = sorted(names())
+        bad = [b.run("create", "--chat", "x", *a) for a in
+               (["--days", "0"], ["--days", "31"], ["--days", "x"], ["--days"], ["--weeks", "3"], ["--days", "3", "--days", "3"])]
+        ok(all(x["ok"] is False and x["why"] == "bad-input" for x in bad) and sorted(names()) == have,
+           "create with a bad --days is refused and makes nothing")
+
     print("team-room: %d checks" % count)
     print("team-room tests: " + ("OK" if fails == 0 else "%d FAILED" % fails))
     return 1 if fails else 0

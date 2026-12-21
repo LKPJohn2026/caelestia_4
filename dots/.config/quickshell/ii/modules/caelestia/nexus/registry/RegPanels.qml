@@ -1545,6 +1545,36 @@ QtObject {
                 keywords: [Tr.mark("ai"), Tr.mark("agent"), Tr.mark("check"), Tr.mark("copy"), Tr.mark("review"), Tr.mark("second opinion"), Tr.mark("ollama"), Tr.mark("send"), Tr.mark("reviewer"), Tr.mark("team"), Tr.mark("room")],
                 type: "bool"
             },
+            // caelestia4: how long team-room.py keeps a review room log (--days, at startup and when a log is made)
+            "e4:ai.review.keepDays": {
+                route: "panels/assistant",
+                section: Tr.mark("AI assistant"),
+                title: Tr.mark("Keep room logs for"),
+                desc: Tr.mark("A review room log with no new post for this long is removed. It stays on this PC until then"),
+                keywords: [Tr.mark("ai"), Tr.mark("review"), Tr.mark("log"), Tr.mark("history"), Tr.mark("days"), Tr.mark("delete"), Tr.mark("privacy")],
+                type: "int",
+                unit: "days",
+                min: 1,
+                max: 30,
+                step: 1,
+                requires: {
+                    id: "e4:ai.review.enabled",
+                    value: true
+                }
+            },
+            // caelestia4: the bar's two review numbers (bar/components/StatusIcons.qml); the Team entry stays
+            "e4:ai.review.barCounts": {
+                route: "panels/assistant",
+                section: Tr.mark("AI assistant"),
+                title: Tr.mark("Show reviews in the bar"),
+                desc: Tr.mark("How many reviews run and how many requests wait for you. Click them to open the list"),
+                keywords: [Tr.mark("ai"), Tr.mark("review"), Tr.mark("bar"), Tr.mark("count"), Tr.mark("requests"), Tr.mark("indicator")],
+                type: "bool",
+                requires: {
+                    id: "e4:ai.review.enabled",
+                    value: true
+                }
+            },
             "e4:ai.sandbox.enable": {
                 route: "panels/assistant",
                 section: Tr.mark("AI assistant"),

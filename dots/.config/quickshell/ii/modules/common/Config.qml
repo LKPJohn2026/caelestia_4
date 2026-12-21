@@ -354,6 +354,11 @@ Singleton {
                 // and the local Ollama send. Off by default; nothing is sent without its own Send click
                 property JsonObject review: JsonObject {
                     property bool enabled: false
+                    // days a review room log with no new post is kept (team-room.py --days, 1-30); expiry runs at
+                    // startup and when a new log is made (services/team/TeamController.qml)
+                    property int keepDays: 7
+                    // the bar's review counts (running reviews, waiting requests: bar/components/StatusIcons.qml)
+                    property bool barCounts: true
                 }
             }
 
@@ -634,6 +639,9 @@ Singleton {
                 property string lockWall: "" // caelestia4: a preset's lock screen wallpaper (hyprlock/lockwall.conf), for widgets
                 property string wallpaperPath: ""
                 property string thumbnailPath: ""
+                // caelestia4: a video wallpaper pauses while windows cover its screen (adapters/Wallpapers.qml). Off: it
+                // keeps playing under them; the pause while the shell's lock screen is on stays either way
+                property bool videoPauseWhenCovered: true
                 // caelestia4: show wallpapers at the screen's resolution: Upscayl's AI model (/usr/share/upscayl/models) up,
                 // Lanczos down, the whole picture kept (scripts/caelestia4/wallpaper-fit.py)
                 property JsonObject wallpaperFit: JsonObject {

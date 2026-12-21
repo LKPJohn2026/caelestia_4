@@ -69,7 +69,15 @@ ShellRoot {
         Loader { id: detached; anchors.fill: parent; active: false; sourceComponent: SidebarLeftContent { scopeRoot: root } }
     }
     readonly property var snap: TeamController.changes >= 0 ? TeamController.snapshot() : null
-    Component.onCompleted: TeamController.initialize()
+    Component.onCompleted: {
+        // The startup expiry waits for the config file (Config.ready), so it sweeps by the user's Keep room logs for,
+        // not the default 7 days
+        TeamController.initialize();
+        const before = TeamController.historyLoad, waited = TeamController.historyWaits;
+        Config.ready = true;
+        root.check(waited && !TeamController.historyWaits && TeamController.historyLoad === before + 1,
+            "the startup expiry waits until the config is loaded, then runs once");
+    }
 
     // Only the fixture's fake helper reads this marker.
     Process {
@@ -179,6 +187,15 @@ ShellRoot {
             root.check(Probe.chats === 0 && Probe.agentStarts === 0 && Probe.handoff === "CLIP-7" && Probe.transcript === "VOICE-7",
                 "opening on the list makes no chat page: no agent start, the hand-off and the dictated text stay");
             root.check(root.shown(drawer.item, "reviewCard").length === 2 && root.all(drawer.item, "stubAiChat").length === 0, "both requests are listed");
+            // The log line names ai.review.keepDays, clamped to team-room.py's 1-30 as TeamController passes it
+            const logLine = () => root.all(drawer.item, "reviewLogLine")[0]?.text ?? "";
+            const days = [];
+            for (const [set, want] of [[7, "for 7 days "], [1, "for 1 day "], [99, "for 30 days "], [0, "for 1 day "]]) {
+                Config.options.ai.review.keepDays = set;
+                days.push(logLine().includes(want) && TeamController.daysArgs.join(" ") === "--days " + (set > 30 ? 30 : set < 1 ? 1 : set));
+            }
+            Config.options.ai.review.keepDays = 7;
+            root.check(days.every(d => d), "the log line and team-room.py's --days follow Keep room logs for (7, 1, 99 → 30, 0 → 1)");
             root.check(root.texts(drawer.item, "reviewCardAction").every(t => t === "read-brief")
                 && root.shown(drawer.item, "reviewCardAnswer").map(b => b.text).join() === "Allow,Deny,Allow,Deny", "each with its exact action and its own answers");
             // closed and opened again, and the detached window beside it: still no chat page

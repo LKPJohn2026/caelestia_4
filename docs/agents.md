@@ -805,8 +805,8 @@ replies you pasted in yourself. The local review appears here under **ollama**.
 - **Opening it.** Click **Team** at the top of the Assistant. It is there whenever Review is on and the AI is not off,
   also when nothing runs, and it only turns the page: nothing is sent and your draft stays. You can also click the
   review counts in the bar (they appear when a review runs or a request waits: one number for waiting requests, one
-  for running reviews), or run `qs ipc call assistant reviews`, which also works with the bar hidden. **Back to chat**
-  returns.
+  for running reviews; **Show reviews in the bar** in Nexus > Panels > Assistant hides them), or run
+  `qs ipc call assistant reviews`, which also works with the bar hidden. **Back to chat** returns.
 - **Looking is not answering.** Showing a request, closing the drawer, detaching the Assistant or looking from another
   monitor answers nothing. Only a click on one of the request's own answer buttons does. A click that comes too late
   (the request was answered, expired or changed) is refused, and the page says so.
@@ -830,7 +830,8 @@ replies you pasted in yourself. The local review appears here under **ollama**.
   restarts. The log is a private file on this PC, one per chat, under `~/.local/state/caelestia4/rooms/` (only you
   can read the folder). It holds the posts and who made them: not your question, not the brief, not your answers to
   requests, and nothing you pasted. Nothing in it is sent anywhere. **Delete this log** removes the file at once;
-  a log with no new post for 7 days is removed the next time the shell starts or a new log is made. After a restart
+  a log with no new post for 7 days (**Keep room logs for** in Nexus > Panels > Assistant, 1 to 30 days) is removed
+  the next time the shell starts or a new log is made. After a restart
   the newest log is shown under "From the stored log of an earlier session", as plain text: it cannot be answered or
   continued, and no review or request comes back from it. If the log cannot be written, the review goes on and the
   post is marked "not stored". With Review off nothing is logged and nothing stored is shown. The command behind it

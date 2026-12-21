@@ -4,6 +4,7 @@ import Quickshell
 
 // The options SidebarLeftContent.qml, TeamController.qml and AssistantReview.qml read
 Singleton {
+    property bool ready: false // the shell sets it once the config file is read (shell.qml sets it)
     property QtObject options: QtObject {
         property QtObject policies: QtObject {
             property int ai: 1
@@ -14,7 +15,7 @@ Singleton {
         }
         property QtObject ai: QtObject {
             property string backend: "builtin"
-            property QtObject review: QtObject { property bool enabled: true }
+            property QtObject review: QtObject { property bool enabled: true; property int keepDays: 7 }
         }
     }
 }
