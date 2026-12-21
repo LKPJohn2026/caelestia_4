@@ -201,8 +201,10 @@ Column {
                 action();
                 return;
             }
-            if (!SessionManager.exec(command))
-                Quickshell.execDetached(command);
+            // caelestia4: through SessionCommands, which updates first before a Shutdown or Restart when Update before
+            // shutting down is on; the drawer closes first, so it isn't left open over that update's terminal
+            root.screenState.session = false;
+            SessionCommands.exec(command);
         }
 
         implicitWidth: Tokens.sizes.session.button

@@ -7,7 +7,8 @@
 #   unlisted    sudo wants a password to list at all             unknown     listed in a form update-sudo-state.sh can't read
 #   odd         an error update-sudo-state.sh doesn't know
 # sudo -v asks for the password: logged as ASK, refused when STUB_SUDO_REFUSE=1. A command that would need a password
-# before one was given is logged as IMPLICIT-ASK (sudo would prompt in the middle of the update).
+# before one was given is logged as IMPLICIT-ASK (sudo would prompt in the middle of the update). sudo -n CMD (the update
+# before a power-off) never asks: such a command is logged as REFUSED and fails.
 set -uo pipefail
 log=${STUB_LOG:-/dev/null}
 mode=${STUB_SUDO_MODE:-off}
@@ -70,15 +71,24 @@ case "${1:-}" in
       exit 0
     fi
     # sudo -n true (the keepalive): no cached password here, so the loop ends at once
-    exit 1
+    [[ ${2:-} == true ]] && exit 1
+    # sudo -n CMD: runs it only with no password needed
+    shift
+    nonint=1
     ;;
 esac
 
 # Running a command as root: logged, never run
 cmd="$*"
 if [[ $(allowed "$cmd") != yes && ! -e $given ]]; then
+  if [[ -n ${nonint:-} ]]; then
+    echo "REFUSED: $cmd" >>"$log"
+    echo "sudo: a password is required" >&2
+    exit 1
+  fi
   echo "IMPLICIT-ASK: $cmd" >>"$log"
 fi
+[[ -z ${nonint:-} ]] || echo "SUDO-N: $cmd" >>"$log"
 echo "ROOT: $cmd" >>"$log"
 if [[ $cmd == *" -Syu --noconfirm" && -n ${STUB_QT_AFTER:-} ]]; then
   echo "$STUB_QT_AFTER" >"$STUB_STATE/qt"

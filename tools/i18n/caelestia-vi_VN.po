@@ -13184,3 +13184,83 @@ msgstr "Phải"
 msgctxt "screen edge"
 msgid "Top"
 msgstr "Trên"
+
+msgid "Update before shutting down"
+msgstr "Cập nhật trước khi tắt máy"
+
+msgid "Shutdown and Restart first install repo and AUR updates, only what needs no password; they power off anyway if it fails. Shell rebuilds wait for Update everything"
+msgstr "Tắt máy và Khởi động lại sẽ cài cập nhật từ kho và AUR trước, chỉ những gì không cần mật khẩu; nếu thất bại thì vẫn tắt máy. Việc biên dịch lại shell chờ đến Cập nhật tất cả"
+
+msgid "power off"
+msgstr "tắt nguồn"
+
+msgid "poweroff"
+msgstr "poweroff"
+
+msgid "Off: Shutdown and Restart don't install anything"
+msgstr "Tắt: Tắt máy và Khởi động lại không cài gì"
+
+msgid "On, but repo upgrades need a password here, so nothing is installed: turn on Repo upgrades without a password, or install the shutdown service"
+msgstr "Bật, nhưng nâng cấp gói từ kho cần mật khẩu trên máy này nên không cài gì: hãy bật Nâng cấp gói từ kho không cần mật khẩu, hoặc cài dịch vụ tắt máy"
+
+msgid "On: installed while shutting down by the shutdown service (repo upgrades need a password in the session)"
+msgstr "Bật: dịch vụ tắt máy cài trong lúc tắt máy (trong phiên, nâng cấp gói từ kho cần mật khẩu)"
+
+msgid "On for the shell's Shutdown and Restart buttons; the shutdown service is set up for another account: install it again for this one"
+msgstr "Bật cho nút Tắt máy và Khởi động lại của shell; dịch vụ tắt máy đang được cài cho một tài khoản khác: hãy cài lại cho tài khoản này"
+
+msgid "On for the shell's Shutdown and Restart buttons; systemctl poweroff and reboot from a terminal don't update: install the shutdown service below"
+msgstr "Bật cho nút Tắt máy và Khởi động lại của shell; systemctl poweroff và reboot từ terminal không cập nhật: hãy cài dịch vụ tắt máy bên dưới"
+
+msgid "On; the shutdown service is from an older caelestia_4: update it below"
+msgstr "Bật; dịch vụ tắt máy là của một phiên bản caelestia_4 cũ hơn: hãy cập nhật nó bên dưới"
+
+msgid "On: repo and AUR updates install before shutting down or restarting, with no password; shell rebuilds wait for Update everything. Not below 30 % battery"
+msgstr "Bật: cập nhật từ kho và AUR được cài trước khi tắt máy hoặc khởi động lại, không cần mật khẩu; việc biên dịch lại shell chờ đến Cập nhật tất cả. Không chạy khi pin dưới 30 %"
+
+msgid "Last at shutdown: %1, %2"
+msgstr "Lần gần nhất khi tắt máy: %1, %2"
+
+msgid "nothing to update"
+msgstr "không có gì để cập nhật"
+
+msgid "the update failed"
+msgstr "cập nhật không thành công"
+
+msgid "offline, nothing updated"
+msgstr "mất kết nối, không cập nhật gì"
+
+msgid "held back by a new Qt version: run Update everything"
+msgstr "bị hoãn vì có phiên bản Qt mới: hãy chạy Cập nhật tất cả"
+
+msgid "skipped on low battery"
+msgstr "bỏ qua vì pin yếu"
+
+msgid "pacman's lock was left behind: nothing updated"
+msgstr "khóa của pacman còn sót lại: không cập nhật gì"
+
+msgid "pacman was busy: nothing updated"
+msgstr "pacman đang bận: không cập nhật gì"
+
+msgid "Install the shutdown service"
+msgstr "Cài dịch vụ tắt máy"
+
+msgid "Update the shutdown service"
+msgstr "Cập nhật dịch vụ tắt máy"
+
+msgid "Remove the shutdown service"
+msgstr "Gỡ dịch vụ tắt máy"
+
+msgid "Update when powering off from anywhere?"
+msgstr "Cập nhật mỗi khi tắt máy, từ bất cứ đâu?"
+
+msgid "This adds a system service that installs repo and AUR updates while the computer shuts down or restarts, also when that is asked from a terminal. Shutting down may then take up to 90 minutes instead of 30. It is skipped below 30 % battery, and when the shell already updated. Shell rebuilds still wait for Update everything.\n\nA terminal asks for your password once. To undo it, turn the switch off and remove the service here."
+msgstr "Thao tác này thêm một dịch vụ hệ thống cài cập nhật từ kho và AUR trong lúc máy tắt hoặc khởi động lại, kể cả khi lệnh đó đến từ terminal. Khi đó việc tắt máy có thể mất đến 90 phút thay vì 30. Dịch vụ bỏ qua khi pin dưới 30 % và khi shell đã cập nhật rồi. Việc biên dịch lại shell vẫn chờ đến Cập nhật tất cả.\n\nMột cửa sổ terminal sẽ hỏi mật khẩu của bạn một lần. Để hoàn tác, hãy tắt công tắc và gỡ dịch vụ tại đây."
+
+msgid "%n repo package updated"
+msgid_plural "%n repo packages updated"
+msgstr[0] "đã cập nhật %n gói từ kho"
+
+msgctxt "button"
+msgid "Install"
+msgstr "Cài đặt"

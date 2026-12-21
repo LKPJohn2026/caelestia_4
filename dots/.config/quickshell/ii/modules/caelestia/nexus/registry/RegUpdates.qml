@@ -26,6 +26,17 @@ QtObject {
                 type: "bool",
                 default: false
             },
+            // caelestia4: end-4's config.json key, read by SessionCommands (every Shutdown and Restart of the shell). The
+            // shutdown service for a power-off from anywhere else (tools/update-at-shutdown-service.sh) is a system
+            // service, shown and installed by the page, not a setting
+            "e4:updates.updateBeforePowerOff": {
+                route: "updates",
+                section: Tr.mark("System"),
+                title: Tr.mark("Update before shutting down"),
+                desc: Tr.mark("Shutdown and Restart first install repo and AUR updates, only what needs no password; they power off anyway if it fails. Shell rebuilds wait for Update everything"),
+                keywords: [Tr.mark("updates"), Tr.mark("shutdown"), Tr.mark("restart"), Tr.mark("reboot"), Tr.mark("power off"), Tr.mark("poweroff"), Tr.mark("automatic"), Tr.mark("pacman"), Tr.mark("aur")],
+                type: "bool"
+            },
             // caelestia4: end-4's update check settings, used by SystemUpdates (the bar icon, its popout, this page)
             "e4:updates.enableCheck": {
                 route: "updates",

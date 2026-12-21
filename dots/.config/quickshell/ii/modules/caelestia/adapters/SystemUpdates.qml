@@ -37,6 +37,15 @@ Singleton {
     property bool aurService
     property bool aurServiceOutdated
     property bool aurServiceOther
+    // tools/update-at-shutdown-service.sh status: the shutdown service, which updates at a power-off or restart from
+    // anywhere (a plain systemctl poweroff too) while Update before shutting down is on. Outdated: installed from another
+    // version of this clone, or not running (enable again). Other: installed for another account. shutdownLast: its last
+    // run, "EPOCH KIND RESULT COUNT" (tools/update-at-shutdown/update-at-shutdown.sh), empty when there is none
+    property bool shutdownServiceChecked
+    property bool shutdownService
+    property bool shutdownServiceOutdated
+    property bool shutdownServiceOther
+    property string shutdownLast
     readonly property string checked: data.checked ?? ""
     readonly property var repoPackages: data.repo?.packages ?? []
     readonly property var aurPackages: data.aur?.packages ?? []
@@ -111,6 +120,20 @@ Singleton {
         }
     }
 
+    // tools/update-at-shutdown-service.sh, in a terminal (sudo asks for the password)
+    function setShutdownService(on: bool): void {
+        if (caelestia4.path)
+            runInTerminal(`sudo '${caelestia4.path}/tools/update-at-shutdown-service.sh' ${on ? "enable" : "disable"}`);
+    }
+
+    function checkShutdownService(): void {
+        if (caelestia4.path) {
+            shutdownServiceProc.command = ["bash", `${caelestia4.path}/tools/update-at-shutdown-service.sh`, "status"];
+            shutdownServiceProc.running = true;
+        }
+        shutdownLastProc.running = true;
+    }
+
     function updateCaelestia4(): void {
         if (caelestia4.path)
             runInTerminal(`cd '${caelestia4.path}' && { git pull --ff-only || { printf '%s\\n' "$2"; false; }; } && tools/install-main.sh`, [Tr.tr("git pull failed. If the server asked for a sign-in, try again later: see Updating in docs/install.md")]);
@@ -174,6 +197,8 @@ Singleton {
                 root.checkPasswordless();
             if (root.aurServiceChecked)
                 root.checkAurService();
+            if (root.shutdownServiceChecked)
+                root.checkShutdownService();
         }
     }
 
@@ -213,6 +238,34 @@ Singleton {
             root.aurServiceOther = state === "other";
             root.aurServiceChecked = true;
         }
+    }
+
+    Process {
+        id: shutdownServiceProc
+
+        stdout: StdioCollector {
+            id: shutdownServiceOut
+        }
+        stderr: StdioCollector {}
+        onExited: code => {
+            const state = code === 0 ? shutdownServiceOut.text.trim() : "off";
+            root.shutdownService = state === "on" || state === "outdated";
+            root.shutdownServiceOutdated = state === "outdated";
+            root.shutdownServiceOther = state === "other";
+            root.shutdownServiceChecked = true;
+        }
+    }
+
+    // (Readable by everyone; missing until the service's first update)
+    Process {
+        id: shutdownLastProc
+
+        command: ["cat", "/var/log/caelestia4/update-at-shutdown.last"]
+        stdout: StdioCollector {
+            id: shutdownLastOut
+        }
+        stderr: StdioCollector {}
+        onExited: code => root.shutdownLast = code === 0 ? shutdownLastOut.text.trim() : ""
     }
 
     // A failed check (e.g. the network not back yet after waking) is tried again in 5 minutes, not at the next interval

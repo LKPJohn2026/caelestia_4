@@ -3,8 +3,8 @@ import QtQuick
 import QtQuick.Layouts
 import Quickshell
 import Caelestia.Config as CC
-import Caelestia.Services
 import qs.services
+import qs.modules.caelestia.adapters as CA // caelestia4: keep (SessionCommands)
 import qs.modules.common
 import qs.modules.common.widgets
 import qs.modules.common.functions as E4F
@@ -15,8 +15,9 @@ import qs.modules.end4pc.widgets
 // that screen, End4PcState.islandSessionOn) and in the island's expanded panel (IslandPanel.qml).
 // - The fork called Session.reboot() / poweroff(), which here (modules/common/functions/Session.qml) first close every
 //   window by PID and run through bash. Reboot and shutdown run what Caelestia's own session drawer runs instead
-//   (session.commands.reboot / shutdown, an argument list, through SessionManager or else Quickshell.execDetached:
-//   modules/caelestia/session/Content.qml), so the owner's session settings in Nexus hold for these buttons too. Lock
+//   (session.commands.reboot / shutdown, an argument list, through SessionCommands, as modules/caelestia/session/Content.qml
+//   does: an update first when Update before shutting down is on, then SessionManager or else Quickshell.execDetached),
+//   so the owner's session settings in Nexus hold for these buttons too. Lock
 //   and sleep are end-4's Session.lock() / suspend(), as Caelestia's drawer uses for its own lock and sleep buttons.
 // - The fork took keyboard focus but had no key handler, so its strip was hover and click only; so is this one (no
 //   focus is taken: the bar window takes none).
@@ -27,11 +28,7 @@ Item {
     anchors.fill: parent
 
     function runCommand(command: var): void {
-        const cmd = command ?? [];
-        if (cmd.length === 0)
-            return;
-        if (!SessionManager.exec(cmd))
-            Quickshell.execDetached(cmd);
+        CA.SessionCommands.exec(command ?? []);
     }
 
     readonly property var actions: [

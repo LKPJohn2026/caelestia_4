@@ -1038,6 +1038,9 @@ Singleton {
                 property int checkInterval: 120 // minutes
                 property int adviseUpdateThreshold: 75 // packages
                 property int stronglyAdviseUpdateThreshold: 200 // packages
+                // caelestia4: the shell's Shutdown and Restart install what needs no password first
+                // (modules/caelestia/adapters/SessionCommands.qml; off by default)
+                property bool updateBeforePowerOff: false
             }
             
             property JsonObject wallpaperSelector: JsonObject {

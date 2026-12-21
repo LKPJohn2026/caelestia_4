@@ -5,7 +5,9 @@
 # answers with the rule tools/update-sudo-rule.sh writes (made here with C4_SUDOERS_DIR). Checked, per sudo state: the
 # order of the steps (keyrings, repo upgrade, AUR, rebuild), and when the password is asked: with the split rule only
 # right before an AUR step or a rebuild that has something to do, once; without a rule once at the start; refused,
-# never again.
+# never again. With --passwordless (the update before a power-off): never asked, nothing reads the terminal, only what
+# the rule (sudo -n) and the AUR service let run, no rebuild, no shell restart; exit 3 when nothing could run (no rule,
+# or a new Qt minor pending).
 # Usage: tools/tests/system-update/run.sh
 set -euo pipefail
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
@@ -88,8 +90,11 @@ stub df 'printf "Avail\n%s\n" "${STUB_DF:-999999999999}"'
 stub notify-send 'echo "NOTIFY: $*" >>"$STUB_LOG"'
 stub systemd-inhibit 'exit 1'
 stub pacdiff 'exit 0'
+# checkupdates: what STUB_CHECKUPDATES says is pending (exit 2: nothing)
+stub checkupdates '[[ -z ${STUB_CHECK_FAIL:-} ]] || exit 1; [[ -n ${STUB_CHECKUPDATES:-} ]] || exit 2; printf "%s\n" "$STUB_CHECKUPDATES"'
 stub hyprctl 'echo "[]"'
-stub pgrep 'exit 1'
+# pgrep: a build (makepkg) runs with STUB_BUILDING; never a pacman
+stub pgrep '[[ -n ${STUB_BUILDING:-} && $* == *makepkg ]]'
 # systemctl: STUB_AUR_SERVICE=ok|fail|denied makes caelestia4-aur-update.service loaded, and its start that
 stub systemctl '
 case "$*" in
@@ -100,9 +105,11 @@ case "$*" in
     echo "AURSERVICE" >>"$STUB_LOG"
     case $STUB_AUR_SERVICE in
       ok|partial) exit 0 ;;
+      slow) for _ in $(seq 200); do [[ -e $STUB_STATE/aur-stopped ]] && exit 1; sleep 0.1; done; echo "NEVER-STOPPED" >>"$STUB_LOG"; exit 0 ;;
       denied) echo "Failed to start caelestia4-aur-update.service: Access denied" >&2; exit 4 ;;
       *) echo "Job for caelestia4-aur-update.service failed" >&2; exit 1 ;;
     esac ;;
+  "stop --no-ask-password caelestia4-aur-update.service") echo "AURSTOP" >>"$STUB_LOG"; : >"$STUB_STATE/aur-stopped" ;;
   *) echo "SYSTEMCTL: $*" >>"$STUB_LOG" ;;
 esac'
 
@@ -290,6 +297,76 @@ expect "AUR service unusable: the helper runs" once "YAY: -Sua"
 update aursvc-fail split STUB_AUR_PENDING=1 STUB_AUR_SERVICE=fail
 expect "AUR service failed: exit 1" code 1
 expect "AUR service failed: no helper" none "YAY:"
+
+# ---- --passwordless (scripts/caelestia4/update-before-power-off.sh). Each run has 60 s: one that waits for an answer
+# fails (124) instead of hanging
+pupdate() {
+  local name=$1 mode=$2
+  shift 2
+  : >"$STUB_LOG"
+  rm -f "$STUB_STATE/password-given"
+  echo "6.9" >"$STUB_STATE/qt"
+  rc=0
+  timeout 60 env STUB_SUDO_MODE="$mode" C4_AUR_SCRIPT="$tmp/aur-update" "$@" bash "$script" --passwordless </dev/null >"$tmp/out.$name" 2>&1 || rc=$?
+}
+all_nonint() { [[ $(count "^ROOT:") -eq $(count "^SUDO-N:") ]]; }
+
+# 16. split, the AUR service, a rebuild wanted: the repo through sudo -n, the AUR through the service, no rebuild
+pupdate pw-split split STUB_AUR_PENDING=1 STUB_AUR_SERVICE=ok STUB_REBUILD=1
+expect "passwordless split: exit 0" code 0
+expect "passwordless split: never asked" none "ASK"
+expect "passwordless split: nothing refused" none "REFUSED"
+expect "passwordless split: keyrings, then the repo upgrade" before "SUDO-N: .*-Sy --needed --noconfirm archlinux-keyring" "SUDO-N: .*-Syu --noconfirm"
+expect "passwordless split: every root command through sudo -n" all_nonint
+expect "passwordless split: the AUR service runs" once "AURSERVICE"
+expect "passwordless split: no rebuild" bash -c "! grep -qE 'MAKEPKG|PLUGIN|NATIVE' '$STUB_LOG'"
+expect "passwordless split: the rebuild left for Update everything, said" bash -c "grep -q 'NOTIFY: .*needs a rebuild' '$STUB_LOG'"
+expect "passwordless split: the shell isn't restarted" bash -c "! grep -q 'restart caelestia4-shell' '$STUB_LOG'"
+
+# 17. no rule: nothing runs as root, exit 3
+pupdate pw-off off STUB_AUR_PENDING=1
+expect "passwordless, no rule: exit 3" code 3
+expect "passwordless, no rule: nothing as root" none "ROOT:"
+expect "passwordless, no rule: never asked" none "ASK"
+
+# 18. the older pacman-wide rule, no service: the helper, its sudo never asking
+pupdate pw-wide wide-own STUB_AUR_PENDING=1
+expect "passwordless wide: exit 0" code 0
+expect "passwordless wide: the helper runs with sudo -n" bash -c "grep -q 'YAY: -Sua .*--sudoflags -n' '$STUB_LOG'"
+expect "passwordless wide: never asked" none "ASK"
+
+# 19. split, no service, an AUR update pending: left for next time, not asked
+pupdate pw-noaur split STUB_AUR_PENDING=1
+expect "passwordless split, no service: exit 0" code 0
+expect "passwordless split, no service: no helper" none "YAY:"
+expect "passwordless split, no service: never asked" none "ASK"
+expect "passwordless split, no service: said in the notification" bash -c "grep -q 'NOTIFY: .*AUR packages left for next time' '$STUB_LOG'"
+
+# 20. a new Qt minor pending: nothing at all, exit 3
+pupdate pw-qt split STUB_CHECKUPDATES="qt6-base 6.9.1-1 -> 6.10.0-1"
+expect "passwordless, new Qt: exit 3" code 3
+expect "passwordless, new Qt: nothing as root" none "ROOT:"
+# (a Qt patch release is fine)
+pupdate pw-qt-patch split STUB_CHECKUPDATES="qt6-base 6.9.1-1 -> 6.9.2-1"
+expect "passwordless, Qt patch: exit 0, upgraded" bash -c "[[ $rc == 0 ]] && grep -q 'SUDO-N: .*-Syu --noconfirm' '$STUB_LOG'"
+
+# 20b. the check itself fails (offline): the new Qt can't be ruled out, so nothing
+pupdate pw-nocheck split STUB_CHECK_FAIL=1
+expect "passwordless, check failed: exit 3" code 3
+expect "passwordless, check failed: nothing as root" none "ROOT:"
+
+# 21. pacman fails: a failure, no prompt to close
+pupdate pw-fail split STUB_ROOT_FAIL="-Syu --noconfirm"
+expect "passwordless, pacman failed: exit 1 (not hung)" code 1
+expect "passwordless, pacman failed: no Press Enter" bash -c "! grep -q 'Press Enter' '$tmp/out.pw-fail'"
+
+# 22. AUR builds past their hour before a power-off: stopped while one builds, so the shutdown goes on
+rm -f "$STUB_STATE/aur-stopped"
+pupdate pw-slow split STUB_AUR_PENDING=1 STUB_AUR_SERVICE=slow STUB_BUILDING=1 C4_AUR_WAIT_LIMIT=1
+expect "passwordless, endless AUR build: stopped" once "AURSTOP"
+expect "passwordless, endless AUR build: not waited out" none "NEVER-STOPPED"
+expect "passwordless, endless AUR build: exit 1" code 1
+rm -f "$STUB_STATE/aur-stopped"
 
 if ((fails)); then
   echo "system-update tests: $fails FAILED"

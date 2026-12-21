@@ -1,0 +1,145 @@
+pragma Singleton
+
+// caelestia4 ADAPTER: SessionCommands
+// The one way the shell runs a session command (Caelestia's session drawer, the island's session strip, the launcher's
+// actions and end-4's Session.poweroff() / reboot(), which the lock screen uses), so a power-off or a restart can update
+// the system first: with end-4's updates.updateBeforePowerOff on (Nexus > Updates > Update before shutting down), a
+// Shutdown or Restart starts scripts/caelestia4/update-before-power-off.sh as a user unit of its own, which installs
+// what needs no password, shows it in a terminal (a countdown to skip or cancel it first) and then powers off or
+// restarts, also when the update failed. Everything else (and everything with the option off) runs as before: through
+// Caelestia's SessionManager (logind over D-Bus) or, for a command it doesn't know, as a process.
+// The worker is a unit, not a child of the shell or of the terminal: closing the terminal or restarting the shell can't
+// stop an update half way, nor keep the computer from powering off afterwards. A plain `systemctl poweroff` from a
+// terminal doesn't come here: the shutdown service (tools/update-at-shutdown-service.sh) updates in that case, and
+// skips its own update when this one already ran (the marker in /run/caelestia4-update-at-shutdown).
+// Also keeps that service's copy of the option (/var/lib/caelestia4/update-at-shutdown/enabled) in step, because root
+// doesn't read files in the home at shutdown.
+
+import QtQuick
+import Quickshell
+import Quickshell.Io
+import Caelestia.Services
+import qs.modules.common as E4C // caelestia4: keep (end-4's updates.updateBeforePowerOff)
+import "sessioncommands.js" as SC
+
+Singleton {
+    id: root
+
+    readonly property string script: Quickshell.shellPath("scripts/caelestia4/update-before-power-off.sh")
+    readonly property string unitName: "caelestia4-update-before-power-off"
+    readonly property bool enabled: E4C.Config.ready && (E4C.Config.options.updates.updateBeforePowerOff ?? false)
+    // An update before a power-off is under way (its unit is running): a second click doesn't start another one
+    readonly property bool updating: workerProc.running
+    // The value for the shutdown service's copy: -1 until config.json is read (its defaults would turn it off)
+    readonly property int mirrorValue: E4C.Config.ready ? (enabled ? 1 : 0) : -1
+    property bool mirrorAgain
+
+    // command: an argument list, as session.commands.* hold them. opts.visible false: no terminal (the lock screen);
+    // the update still runs, said in a notification
+    function exec(command: var, opts: var): void {
+        const cmd = SC.toList(command);
+        if (cmd.length === 0)
+            return;
+        const kind = SC.kindOf(cmd);
+        if (kind && root.enabled) {
+            startUpdateThen(kind, cmd, opts ?? ({}));
+            return;
+        }
+        if (!SessionManager.exec(cmd))
+            Quickshell.execDetached(cmd);
+    }
+
+    // end-4's Session.poweroff() / reboot() / rebootToFirmware(): "poweroff" or "reboot", and the command to finish
+    // with when it isn't the plain one (it counts as that kind whatever it looks like: the firmware restart)
+    function power(kind: string, opts: var, command: var): void {
+        const given = SC.toList(command);
+        const cmd = given.length > 0 ? given : [kind];
+        if (root.enabled) {
+            startUpdateThen(kind, cmd, opts ?? ({}));
+            return;
+        }
+        if (!SessionManager.exec(cmd))
+            Quickshell.execDetached(cmd);
+    }
+
+    function startUpdateThen(kind: string, cmd: var, opts: var): void {
+        if (workerProc.running) {
+            // Already updating: show it again instead of starting a second one
+            if (opts.visible !== false && !viewProc.running)
+                viewProc.running = true;
+            return;
+        }
+        const args = ["systemd-run", "--user", "--wait", "--collect", "--quiet", `--unit=${root.unitName}`, "--description=caelestia_4: update before shutting down", root.script, "run", kind];
+        if (root.nothingPending())
+            args.push("--nothing-pending");
+        if (opts.visible === false)
+            args.push("--no-countdown");
+        args.push("--");
+        for (const c of cmd)
+            args.push(c);
+        workerProc.finalCommand = cmd;
+        workerProc.command = args;
+        workerProc.running = true;
+        if (opts.visible !== false)
+            viewProc.running = true;
+    }
+
+    // The bar's last check, when it is fresh (10 minutes) and found nothing: the worker then powers off without asking
+    // the servers again. New commits of caelestia_4 don't count: they never install here
+    function nothingPending(): bool {
+        const checked = SystemUpdates.checked;
+        if (!checked || SystemUpdates.error || SystemUpdates.checking)
+            return false;
+        const age = Date.now() - new Date(checked).getTime();
+        return age >= 0 && age < 10 * 60000 && SystemUpdates.count === 0;
+    }
+
+    function writeMirror(): void {
+        if (root.mirrorValue < 0)
+            return;
+        if (mirrorProc.running) {
+            root.mirrorAgain = true;
+            return;
+        }
+        mirrorProc.command = ["bash", root.script, "mirror", String(root.mirrorValue)];
+        mirrorProc.running = true;
+    }
+
+    onMirrorValueChanged: writeMirror()
+    Component.onCompleted: writeMirror()
+
+    Process {
+        id: workerProc
+
+        property var finalCommand: [] // what the button runs
+
+        // systemd-run --wait returns when the worker ends: 0 when it powered off or was cancelled. Else it couldn't be
+        // started at all (the unit name taken, no user manager), or logind refused it without a password (another
+        // account logged in): the person asked to shut down, so the shell asks logind itself, which can ask them
+        onExited: code => {
+            if (code !== 0) {
+                console.warn("[caelestia4] update before shutting down didn't start or couldn't power off (exit", code + "): powering off without it");
+                if (!SessionManager.exec(workerProc.finalCommand))
+                    Quickshell.execDetached(workerProc.finalCommand);
+            }
+        }
+    }
+
+    Process {
+        id: viewProc
+
+        // The default terminal (uwsm -T), as Update everything uses; the script waits for the worker and follows its log
+        command: ["uwsm-app", "-T", "--", root.script, "view"]
+    }
+
+    Process {
+        id: mirrorProc
+
+        onExited: {
+            if (root.mirrorAgain) {
+                root.mirrorAgain = false;
+                root.writeMirror();
+            }
+        }
+    }
+}

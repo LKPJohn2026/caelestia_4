@@ -1,7 +1,9 @@
 pragma Singleton
 import Quickshell
+import qs
 import qs.services
 import qs.modules.common
+import qs.modules.caelestia.adapters as CA // caelestia4: keep (SessionCommands: an update before a power-off)
 
 Singleton {
     id: root
@@ -37,18 +39,28 @@ Singleton {
         Quickshell.execDetached(["bash", "-c", `systemctl hibernate || loginctl hibernate`]);
     }
 
+    // caelestia4: power-offs and restarts go through SessionCommands, which installs updates first when Update before
+    // shutting down is on (the lock screen's buttons: no terminal over the lock, the update still runs), else runs
+    // them as before. With the update, the windows aren't closed first: its countdown can cancel the shutdown, which
+    // must leave them open (the power-off closes them itself)
+    function closeBeforePowerOff() {
+        if (!CA.SessionCommands.enabled)
+            closeAllWindows();
+    }
+
     function poweroff() {
-        closeAllWindows();
-        Quickshell.execDetached(["bash", "-c", `systemctl poweroff || loginctl poweroff`]);
+        closeBeforePowerOff();
+        CA.SessionCommands.power("poweroff", { visible: !GlobalStates.screenLocked });
     }
 
     function reboot() {
-        closeAllWindows();
-        Quickshell.execDetached(["bash", "-c", `reboot || loginctl reboot`]);
+        closeBeforePowerOff();
+        CA.SessionCommands.power("reboot", { visible: !GlobalStates.screenLocked });
     }
 
+    // caelestia4: a restart too, so it updates first as well; the firmware setup flag stays in the command run at the end
     function rebootToFirmware() {
-        closeAllWindows();
-        Quickshell.execDetached(["bash", "-c", `systemctl reboot --firmware-setup || loginctl reboot --firmware-setup`]);
+        closeBeforePowerOff();
+        CA.SessionCommands.power("reboot", { visible: !GlobalStates.screenLocked }, ["bash", "-c", "systemctl reboot --firmware-setup || loginctl reboot --firmware-setup"]);
     }
 }

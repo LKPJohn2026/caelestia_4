@@ -269,6 +269,55 @@ they are built from a folder your account can write.
 
 Some things still stop the update for you to look at, like a package conflict that would need removing something.
 
+**Updating before shutting down:** with Nexus > Updates > *Update before shutting down* on (off by default; the
+`updates.updateBeforePowerOff` key of `~/.config/illogical-impulse/config.json`), every Shutdown and Restart of the shell
+installs updates first: Caelestia's session menu, the island's session strip, the launcher's *Shutdown* and *Reboot*,
+the lock screen's buttons and *Restart to firmware settings*. Only what needs no password on this computer runs, so it
+never asks and never waits: the repo upgrade with the rule above, AUR updates with the AUR update service (or the
+older pacman-wide rule). Rebuilds of this repo's packages always wait for *Update everything*, and a new Qt minor
+version holds back the whole repo upgrade for the same reason (the shell must be rebuilt against it, with your
+password). A terminal shows a 10-second countdown first (Enter: skip the update and shut down now; Esc, or closing the
+window: don't shut down), then pacman as it goes, then the computer powers off or restarts, also when the update
+failed. With nothing to update it shuts down at once. Below 30 % battery with no charger, or 15 % in any case, it shuts
+down without updating. The update runs as a user unit of its own
+(`scripts/caelestia4/update-before-power-off.sh`, under `systemd-run --user`), so closing the terminal or restarting
+the shell can't stop it half way; a block inhibitor keeps another power-off and the power key from cutting pacman. AUR
+builds get an hour, then the service is stopped (while a build runs, never while pacman installs). If the shutdown
+itself is refused without a password (another account is logged in), the shell asks for it as it did before. The
+log is the same `~/.local/state/caelestia4/update.log`.
+
+A plain `systemctl poweroff` or `systemctl reboot` in a terminal (or the Hyprland key for it) doesn't go through the
+shell. For those, once:
+
+```bash
+sudo tools/update-at-shutdown-service.sh enable
+```
+
+It adds `caelestia4-update-at-shutdown.service`, started at boot doing nothing; while the computer powers off or
+restarts (and only then: not on halt, kexec, soft-reboot or a plain stop of the unit) its stop step runs
+`/usr/local/lib/caelestia4/update-at-shutdown` (a root-owned copy of `tools/update-at-shutdown/update-at-shutdown.sh`)
+as root, while the network and the filesystems are still up: the databases (offline, it ends there, after 3 minutes at most), the keyrings, the repo upgrade (downloaded first under a
+time limit, then installed from the cache with none, so pacman is never killed by it), then AUR updates through the AUR
+update service's script when that is installed. It does nothing when the switch is off (the shell keeps a copy of it in
+`/var/lib/caelestia4/update-at-shutdown/enabled`: root reads nothing in your home at shutdown), when the shell already
+updated for this power-off (its marker in `/run/caelestia4-update-at-shutdown`, which counts for 15 minutes), on low battery, or when pacman's lock
+is left behind (never removed, unless its own download had to be killed: look at it yourself), or when `/boot` is mounted
+on demand and can't be mounted any more. No new step starts after 50 minutes. Drop-ins for
+`poweroff.target` and `reboot.target` raise their job limit from 30 to 90 minutes, as the default would force the
+power-off in the middle of a pacman transaction; the side effect is that a hung unit can now delay a power-off that long
+(each unit's own stop limit still applies). The unit's own stop limit is 80 minutes, only for a hook that hangs. It also
+keeps `/boot`, `/efi` and `/boot/efi` mounted until it is done when they are mount points (enable says which). One that
+systemd mounts on demand (no line for it in fstab) stays mounted from then on: a drop-in turns off its idle unmount, as
+nothing can be mounted again during a shutdown. The log
+is `/var/log/caelestia4/update-at-shutdown.log` (the run before in `.log.1`, and `journalctl -b -1 -u
+caelestia4-update-at-shutdown`), and Nexus shows the last result. Two hooks print an error
+there when systemd or D-Bus is upgraded (*Enqueuing marked services*, *Reloading system bus configuration*): services can't
+be reloaded during a shutdown, and they start new at the next boot anyway. Without the repo rule above, this service is what
+installs updates at a shell Shutdown too. `tools/update-at-shutdown-service.sh status` says `on`, `off`, `other`, or
+`outdated` (installed from another version of this clone, or not running): run `enable` again, or press *Update the
+shutdown service* in Nexus > Updates. Changing `tools/aur-update/aur-update.sh` (as this feature did, for the time limit)
+marks the AUR update service `outdated` too: enable it again as well.
+
 **caelestia_4 itself:**
 
 ```bash
@@ -389,7 +438,7 @@ named here):
 Outside your home, `./install.sh` installs packages (and, after asking, `yay-bin` and the packages that replace
 conflicting ones such as PulseAudio), enables and starts NetworkManager and Bluetooth, puts fonts in
 `/usr/local/share/fonts/caelestia4` and, if you agree, sets up greetd; the sudo rule for updates (the repo upgrade and its keyrings,
-nothing else) is only made by `tools/update-sudo-rule.sh`, and the AUR update service by `tools/aur-update-service.sh`. The full list is under [System-wide (sudo)](#system-wide-sudo).
+nothing else) is only made by `tools/update-sudo-rule.sh`, the AUR update service by `tools/aur-update-service.sh`, and the shutdown service by `tools/update-at-shutdown-service.sh`. The full list is under [System-wide (sudo)](#system-wide-sudo).
 
 ### Settings kept in both files
 
@@ -564,6 +613,18 @@ creates when missing, or sets a few keys in, aren't copied there.
   removes all of them and the account. Turn it off before deleting the clone: the tool is in it. Without the clone:
   `sudo systemctl stop caelestia4-aur-update`, then remove the files above, `sudo systemctl daemon-reload` and
   `sudo userdel caelestia4-aur`.
+- `sudo tools/update-at-shutdown-service.sh enable` (or *Install the shutdown service* in Nexus > Updates):
+  `/etc/systemd/system/caelestia4-update-at-shutdown.service` (enabled and started),
+  `/etc/systemd/system/poweroff.target.d/50-caelestia4-update.conf` and `reboot.target.d/50-caelestia4-update.conf`,
+  `50-caelestia4-update.conf` in `/etc/systemd/system/efi.automount.d` (or `boot.automount.d`, `boot-efi.automount.d`) when
+  that partition is mounted on demand,
+  `/etc/tmpfiles.d/caelestia4-update-at-shutdown.conf` (and `/run/caelestia4-update-at-shutdown`),
+  `/usr/local/lib/caelestia4/update-at-shutdown`, `update-sudo-state.sh` and `update-at-shutdown.stamp` there,
+  `/var/lib/caelestia4/update-at-shutdown` (your account's) and, once it ran, `/var/log/caelestia4/update-at-shutdown.log`,
+  `.log.1` and `.last` (details under [Updating](#updating)). Undo: `sudo tools/update-at-shutdown-service.sh disable`,
+  or *Remove the shutdown service* in Nexus > Updates (shown with the switch off), which removes all of them. Without
+  the clone: `sudo systemctl disable --now caelestia4-update-at-shutdown`, remove the files above, then
+  `sudo systemctl daemon-reload`.
 - `~/.config/quickshell/ii/scripts/caelestia4/agent-setup.py enable` ([agents.md](agents.md)), for coding agents: the
   links `~/.agents/skills/caelestia4` and, when `~/.claude` exists, `~/.claude/skills/caelestia4` to the skill in
   `~/.config/quickshell/ii/agents/skills/caelestia4`, and a block between `<!-- caelestia4:begin … -->` and

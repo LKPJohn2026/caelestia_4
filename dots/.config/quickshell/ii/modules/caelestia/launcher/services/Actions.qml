@@ -70,8 +70,8 @@ Searcher {
                     console.warn("[caelestia4] launcher action needs caelestia-cli, not available:", command.join(" "));
             } else {
                 list.screenState.launcher = false;
-                if (!SessionManager.exec(command))
-                    Quickshell.execDetached(command);
+                // caelestia4: through SessionCommands (Shutdown and Reboot update first when that option is on)
+                SessionCommands.exec(command);
             }
         }
     }
