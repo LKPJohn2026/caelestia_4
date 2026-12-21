@@ -40,8 +40,11 @@ Item {
     readonly property real popupRounding: Appearance.rounding.screenRounding - Appearance.sizes.hyprlandGapsOut + 1
     readonly property real cardMargin: Appearance.sizes.elevationMargin
     readonly property real cardPadding: 12
-    // How many notifications the panel lists (the newest); the rest are in Caelestia's sidebar
-    readonly property int maxNotifications: 4
+    // How many notifications the panel lists (the newest); the rest are in Caelestia's sidebar. The list scrolls past
+    // notifListMaxHeight (about two cards: ~90 px each, ~125 with action buttons), so the panel's height stays the
+    // same however many there are
+    readonly property int maxNotifications: 20
+    readonly property real notifListMaxHeight: 240
 
     // DiSession's host call: an action closes the panel (the fork's strip closed itself the same way)
     function sessionDone(): void {
@@ -329,112 +332,134 @@ Item {
                             }
                         }
 
-                        // Caelestia's notifications not yet dismissed (newest first), with their actions
-                        Repeater {
-                            model: root.shownNotifications
-                            delegate: Rectangle {
-                                id: notifCard
-                                required property var modelData
-                                Layout.fillWidth: true
-                                radius: Appearance.rounding.normal
-                                color: notifCard.modelData?.urgency === NotificationUrgency.Critical
-                                    ? Appearance.colors.colErrorContainer : Appearance.colors.colLayer1
-                                implicitHeight: notifColumn.implicitHeight + 16
+                        // Caelestia's notifications not yet dismissed (newest first), with their actions. Past
+                        // notifListMaxHeight they scroll (wheel, touchpad or drag) instead of making the panel
+                        // grow, so the panel keeps the same size however many there are
+                        StyledFlickable {
+                            id: notifFlick
+                            Layout.fillWidth: true
+                            Layout.preferredHeight: Math.min(notifList.implicitHeight, root.notifListMaxHeight)
+                            visible: root.shownNotifications.length > 0
+                            clip: true
+                            contentWidth: width
+                            contentHeight: notifList.implicitHeight
+                            // No bounce: a short list does not move, a long one stops at its ends
+                            boundsBehavior: Flickable.StopAtBounds
 
-                                ColumnLayout {
-                                    id: notifColumn
-                                    anchors.left: parent.left
-                                    anchors.right: parent.right
-                                    anchors.top: parent.top
-                                    anchors.margins: 8
-                                    spacing: 4
+                            ColumnLayout {
+                                id: notifList
+                                width: notifFlick.width
+                                spacing: 10
 
-                                    RowLayout {
+                                Repeater {
+                                    model: root.shownNotifications
+                                    delegate: Rectangle {
+                                        id: notifCard
+                                        required property var modelData
                                         Layout.fillWidth: true
-                                        spacing: 6
-                                        Image {
-                                            readonly property string appIcon: notifCard.modelData?.appIcon ?? ""
-                                            visible: appIcon !== ""
-                                            source: appIcon !== "" ? IconPath.iconPath(appIcon, "notification-symbolic") : ""
-                                            sourceSize.width: 32
-                                            sourceSize.height: 32
-                                            Layout.preferredWidth: 16
-                                            Layout.preferredHeight: 16
-                                            fillMode: Image.PreserveAspectFit
-                                            asynchronous: true
-                                        }
-                                        StyledText {
-                                            Layout.fillWidth: true
-                                            text: notifCard.modelData?.appName ?? ""
-                                            textFormat: Text.PlainText
-                                            elide: Text.ElideRight
-                                            font.pixelSize: Appearance.font.pixelSize.smaller
-                                            color: Appearance.colors.colSubtext
-                                        }
-                                        StyledText {
-                                            text: notifCard.modelData?.timeStr ?? ""
-                                            textFormat: Text.PlainText
-                                            font.pixelSize: Appearance.font.pixelSize.smaller
-                                            color: Appearance.colors.colSubtext
-                                        }
-                                        RippleButton {
-                                            implicitWidth: 24
-                                            implicitHeight: 24
-                                            buttonRadius: Appearance.rounding.full
-                                            // On release, as Caelestia's close button: the card goes with it
-                                            releaseAction: () => End4PcNotifications.close(notifCard.modelData)
-                                            contentItem: MaterialSymbol {
-                                                horizontalAlignment: Text.AlignHCenter
-                                                iconSize: Appearance.font.pixelSize.normal
-                                                text: "close"
-                                                color: Appearance.colors.colOnLayer1
-                                            }
-                                        }
-                                    }
-                                    StyledText {
-                                        Layout.fillWidth: true
-                                        text: notifCard.modelData?.summary ?? ""
-                                        textFormat: Text.PlainText
-                                        elide: Text.ElideRight
-                                        font.pixelSize: Appearance.font.pixelSize.small
-                                        font.weight: Font.DemiBold
-                                        color: Appearance.colors.colOnLayer1
-                                    }
-                                    StyledText {
-                                        Layout.fillWidth: true
-                                        visible: text !== ""
-                                        text: notifCard.modelData?.body ?? ""
-                                        textFormat: Text.PlainText
-                                        wrapMode: Text.Wrap
-                                        maximumLineCount: 2
-                                        elide: Text.ElideRight
-                                        font.pixelSize: Appearance.font.pixelSize.smaller
-                                        color: Appearance.colors.colOnLayer1
-                                    }
-                                    Flow {
-                                        Layout.fillWidth: true
-                                        visible: (notifCard.modelData?.actions?.length ?? 0) > 0
-                                        spacing: 6
-                                        Repeater {
-                                            model: notifCard.modelData?.actions ?? []
-                                            delegate: RippleButton {
-                                                id: actionButton
-                                                required property var modelData
-                                                implicitHeight: 28
-                                                implicitWidth: actionLabel.implicitWidth + 20
-                                                buttonRadius: Appearance.rounding.full
-                                                colBackground: Appearance.colors.colSecondaryContainer
-                                                colBackgroundHover: Appearance.colors.colSecondaryContainerHover
-                                                colRipple: Appearance.colors.colSecondaryContainerActive
-                                                // On release, as Caelestia's action buttons (onClicked)
-                                                releaseAction: () => End4PcNotifications.invokeAction(actionButton.modelData)
-                                                contentItem: StyledText {
-                                                    id: actionLabel
-                                                    horizontalAlignment: Text.AlignHCenter
-                                                    text: actionButton.modelData?.text ?? ""
+                                        radius: Appearance.rounding.normal
+                                        color: notifCard.modelData?.urgency === NotificationUrgency.Critical
+                                            ? Appearance.colors.colErrorContainer : Appearance.colors.colLayer1
+                                        implicitHeight: notifColumn.implicitHeight + 16
+
+                                        ColumnLayout {
+                                            id: notifColumn
+                                            anchors.left: parent.left
+                                            anchors.right: parent.right
+                                            anchors.top: parent.top
+                                            anchors.margins: 8
+                                            spacing: 4
+
+                                            RowLayout {
+                                                Layout.fillWidth: true
+                                                spacing: 6
+                                                Image {
+                                                    readonly property string appIcon: notifCard.modelData?.appIcon ?? ""
+                                                    visible: appIcon !== ""
+                                                    source: appIcon !== ""
+                                                        ? IconPath.iconPath(appIcon, "notification-symbolic") : ""
+                                                    sourceSize.width: 32
+                                                    sourceSize.height: 32
+                                                    Layout.preferredWidth: 16
+                                                    Layout.preferredHeight: 16
+                                                    fillMode: Image.PreserveAspectFit
+                                                    asynchronous: true
+                                                }
+                                                StyledText {
+                                                    Layout.fillWidth: true
+                                                    text: notifCard.modelData?.appName ?? ""
+                                                    textFormat: Text.PlainText
+                                                    elide: Text.ElideRight
+                                                    font.pixelSize: Appearance.font.pixelSize.smaller
+                                                    color: Appearance.colors.colSubtext
+                                                }
+                                                StyledText {
+                                                    text: notifCard.modelData?.timeStr ?? ""
                                                     textFormat: Text.PlainText
                                                     font.pixelSize: Appearance.font.pixelSize.smaller
-                                                    color: Appearance.m3colors.m3onSecondaryContainer
+                                                    color: Appearance.colors.colSubtext
+                                                }
+                                                RippleButton {
+                                                    implicitWidth: 24
+                                                    implicitHeight: 24
+                                                    buttonRadius: Appearance.rounding.full
+                                                    // On release, as Caelestia's close button: the card goes with it
+                                                    releaseAction: () => End4PcNotifications.close(notifCard.modelData)
+                                                    contentItem: MaterialSymbol {
+                                                        horizontalAlignment: Text.AlignHCenter
+                                                        iconSize: Appearance.font.pixelSize.normal
+                                                        text: "close"
+                                                        color: Appearance.colors.colOnLayer1
+                                                    }
+                                                }
+                                            }
+                                            StyledText {
+                                                Layout.fillWidth: true
+                                                text: notifCard.modelData?.summary ?? ""
+                                                textFormat: Text.PlainText
+                                                elide: Text.ElideRight
+                                                font.pixelSize: Appearance.font.pixelSize.small
+                                                font.weight: Font.DemiBold
+                                                color: Appearance.colors.colOnLayer1
+                                            }
+                                            StyledText {
+                                                Layout.fillWidth: true
+                                                visible: text !== ""
+                                                text: notifCard.modelData?.body ?? ""
+                                                textFormat: Text.PlainText
+                                                wrapMode: Text.Wrap
+                                                maximumLineCount: 2
+                                                elide: Text.ElideRight
+                                                font.pixelSize: Appearance.font.pixelSize.smaller
+                                                color: Appearance.colors.colOnLayer1
+                                            }
+                                            Flow {
+                                                Layout.fillWidth: true
+                                                visible: (notifCard.modelData?.actions?.length ?? 0) > 0
+                                                spacing: 6
+                                                Repeater {
+                                                    model: notifCard.modelData?.actions ?? []
+                                                    delegate: RippleButton {
+                                                        id: actionButton
+                                                        required property var modelData
+                                                        implicitHeight: 28
+                                                        implicitWidth: actionLabel.implicitWidth + 20
+                                                        buttonRadius: Appearance.rounding.full
+                                                        colBackground: Appearance.colors.colSecondaryContainer
+                                                        colBackgroundHover: Appearance.colors.colSecondaryContainerHover
+                                                        colRipple: Appearance.colors.colSecondaryContainerActive
+                                                        // On release, as Caelestia's action buttons (onClicked)
+                                                        releaseAction: () =>
+                                                            End4PcNotifications.invokeAction(actionButton.modelData)
+                                                        contentItem: StyledText {
+                                                            id: actionLabel
+                                                            horizontalAlignment: Text.AlignHCenter
+                                                            text: actionButton.modelData?.text ?? ""
+                                                            textFormat: Text.PlainText
+                                                            font.pixelSize: Appearance.font.pixelSize.smaller
+                                                            color: Appearance.m3colors.m3onSecondaryContainer
+                                                        }
+                                                    }
                                                 }
                                             }
                                         }
