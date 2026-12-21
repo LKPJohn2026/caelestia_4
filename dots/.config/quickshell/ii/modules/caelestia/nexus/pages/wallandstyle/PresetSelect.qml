@@ -12,8 +12,9 @@ import qs.modules.common as E4C // caelestia4: keep
 import qs.modules.caelestia.adapters
 import qs.modules.caelestia.nexus.common
 
-// caelestia4: end4-pC presets: a wallpaper, desktop widgets, a lock screen wallpaper and an avatar each, applied by
-// scripts/presets/preset-import.py, which keeps a backup for Undo. Two lists, each installed on demand and applied with a
+// caelestia4: end4-pC presets: a wallpaper, desktop widgets, a lock screen wallpaper, an avatar, and maybe end-4's bar,
+// dock and island each (the tag on a card says which bar), applied by scripts/presets/preset-import.py, which keeps a
+// backup for Undo. Two lists, each installed on demand and applied with a
 // click: the main repo's (pctrade/end4-pCpresets), and the third parties' (Blapples/wallpapers and any repo added by its
 // link; a copy of a preset the main repo has is skipped).
 // "Use presets" off puts back your own desktop (--disable) and refuses presets until it's on again (--enable)
@@ -31,6 +32,13 @@ PageBase {
         const map = {};
         for (const p of root.presets)
             map[p.name] = p.bar ?? "";
+        return map;
+    }
+    // preset -> dock pins changed on the dock are kept for it (--list's "ownPins"): its card offers Reset dock pins
+    readonly property var ownPinsOf: {
+        const map = {};
+        for (const p of root.presets)
+            map[p.name] = !!p.ownPins;
         return map;
     }
 
@@ -223,6 +231,17 @@ PageBase {
         runProc.running = true;
     }
 
+    // Reset dock pins: the preset's own pins from its next apply (--reset-pins); when it is the preset in use, that
+    // apply runs at once (runProc.nextApply), so the dock shows its own pins now. Not while presets are off: the script
+    // refuses an apply then, and the reset alone already holds for the next one
+    function resetPins(name: string, shown: string): void {
+        if (runProc.running)
+            return;
+        runProc.nextApply = name === root.current && root.presetsOn ? name : "";
+        // TRANSLATORS: %1 = a preset's name
+        root.run(["--reset-pins", name], Tr.tr("Resetting the dock pins of %1…").arg(shown), Tr.tr("Dock pins of %1: the preset's own again").arg(shown));
+    }
+
     function setPresetsOn(on: bool): void {
         if (runProc.running)
             return;
@@ -292,10 +311,24 @@ PageBase {
     }
 
     readonly property Process runProc: Process {
+        property string nextApply // a preset to apply once this run is done (Reset dock pins on the preset in use)
+
         stdout: SplitParser {
             onRead: data => root.status = data.trim()
         }
         onExited: code => {
+            if (code === 0 && root.runProc.nextApply) {
+                // the same done text once the apply is through: the pins are back when the dock shows them. Started
+                // after this handler, once the process has fully stopped
+                const name = root.runProc.nextApply;
+                root.runProc.nextApply = "";
+                Qt.callLater(() => {
+                    root.runProc.command = [root.script, name];
+                    root.runProc.running = true;
+                });
+                return;
+            }
+            root.runProc.nextApply = "";
             root.status = code === 0 ? root.doneStatus : Tr.tr("Failed (exit code %1)").arg(code);
             if (root.toggling) {
                 root.toggleStatus = root.status; // said on the switch, not on Update
@@ -437,6 +470,13 @@ PageBase {
         printErrors: false
         onFileChanged: root.listProc.running = true
     }
+    // a pin changed on the dock (kept for the preset in use): its card offers Reset dock pins (--list's ownPins)
+    readonly property FileView pinsFile: FileView {
+        path: `${Quickshell.env("XDG_STATE_HOME") || `${Quickshell.env("HOME")}/.local/state`}/caelestia4/dock-pins.json`
+        watchChanges: true
+        printErrors: false
+        onFileChanged: root.listProc.running = true
+    }
 
     ColumnLayout {
         anchors.horizontalCenter: parent.horizontalCenter
@@ -459,7 +499,7 @@ PageBase {
             last: true
             disabled: root.runProc.running
             text: Tr.tr("Use presets")
-            subtext: root.toggling ? root.status : root.toggleStatus || (root.presetsOn ? Tr.tr("A preset sets the wallpaper, widgets, colours, lock screen and avatar") : Tr.tr("Off: your own wallpaper, widgets and colours; presets aren't applied"))
+            subtext: root.toggling ? root.status : root.toggleStatus || (root.presetsOn ? Tr.tr("A preset sets the wallpaper, widgets, colours, lock screen and avatar, and some bring their own bar and dock") : Tr.tr("Off: your own wallpaper, widgets and colours, with the Caelestia bar; presets aren't applied"))
             value: root.toggling ? root.toggleTo : root.presetsOn
             onToggled: root.setPresetsOn(checked)
 
@@ -487,7 +527,7 @@ PageBase {
                 Layout.leftMargin: Tokens.padding.small
                 Layout.bottomMargin: Tokens.spacing.small
                 visible: !root.presetsOn
-                text: Tr.tr("Your own layout is shown: the widgets you pick in Wallpaper & style > Widgets on the desktop. Turn presets on to apply one again (the last one comes back).")
+                text: Tr.tr("Your own layout is shown: the widgets you pick in Wallpaper & style > Widgets on the desktop, and the Caelestia bar. Turn presets on to apply one again (the last one comes back).")
                 color: Colours.palette.m3outline
                 font: Tokens.font.label.medium
                 wrapMode: Text.WordWrap
@@ -518,7 +558,7 @@ PageBase {
                 disabled: root.runProc.running || !root.canUndo
                 icon: "undo"
                 text: Tr.tr("Undo the last preset")
-                subtext: root.canUndo ? Tr.tr("Back to the wallpaper, widgets and lock screen from before it") : Tr.tr("Nothing to undo yet")
+                subtext: root.canUndo ? Tr.tr("Back to the wallpaper, widgets, lock screen and bar from before it") : Tr.tr("Nothing to undo yet")
                 onClicked: root.run(["--undo"], Tr.tr("Restoring…"), Tr.tr("Restored"))
             }
 
@@ -636,6 +676,7 @@ PageBase {
                         return "";
                     }
                     actions: !!preset.installed
+                    ownPins: !!root.ownPinsOf[modelData]
                     // TRANSLATORS: %1 = a preset's name, %2 = the workspaces it's given to ("1, 3")
                     text: (modelData === root.current ? "✓ " : "") + (givenTo ? Tr.tr("%1 · %2").arg(credited).arg(givenTo) : credited)
                     onClicked: {
@@ -650,6 +691,7 @@ PageBase {
                         }
                     }
                     onUpdateClicked: root.run(["--update", modelData], Tr.tr("Updating %1…").arg(shownName), Tr.tr("%1 is up to date").arg(shownName))
+                    onResetPinsClicked: root.resetPins(modelData, shownName)
                     onUninstallClicked: {
                         if (root.justInstalled === modelData)
                             root.justInstalled = "";

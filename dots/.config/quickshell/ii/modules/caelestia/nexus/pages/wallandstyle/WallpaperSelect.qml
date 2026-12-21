@@ -216,7 +216,7 @@ PageBase {
                 StyledText {
                     Layout.fillWidth: true
                     horizontalAlignment: Text.AlignHCenter
-                    text: root.folderExists ? Tr.tr("Put pictures there, or choose the folder that has them") : Tr.tr("Choose the folder that has your wallpapers")
+                    text: root.folderExists ? Tr.tr("Put pictures or videos there, or choose the folder that has them") : Tr.tr("Choose the folder that has your wallpapers")
                     color: Colours.palette.m3outline
                     font: Tokens.font.label.medium
                     wrapMode: Text.WordWrap

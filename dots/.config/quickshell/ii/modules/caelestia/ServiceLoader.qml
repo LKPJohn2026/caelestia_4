@@ -23,8 +23,23 @@ Scope {
             // end-4's weather service (desktop weather, daily clock, user card); empty = automatic location
             "bar.weather.city": GlobalConfig.services.weatherLocation.trim(),
             // end-4 has only metric or US units: Fahrenheit (also Auto in a US/UK locale) -> US, °C and K -> metric
-            "bar.weather.useUSCS": Units.resolveTempUnit(GlobalConfig.services.weatherUnits) === TemperatureUnit.Fahrenheit
+            "bar.weather.useUSCS": Units.resolveTempUnit(GlobalConfig.services.weatherUnits) === TemperatureUnit.Fahrenheit,
+            // end-4's MprisController (the desktop media widget, and a preset's end-4 bar media, island and dock) picks
+            // the player the Caelestia bar does: the Default player, matched there by a part of its name
+            "bar.media.preferredPlayer": root.playerName(GlobalConfig.services.defaultPlayer)
         })
+
+    // caelestia4: the Default player names a player as Caelestia shows it, which may be an alias (services.playerAliases,
+    // {from: identity, to: shown name}); MprisController matches the player's own identity, so an alias goes back to it
+    function playerName(shown: string): string {
+        const aliases = GlobalConfig.services.playerAliases.values;
+        const n = aliases?.length ?? 0;
+        for (let i = 0; i < n; i++) {
+            if (aliases[i]?.to === shown)
+                return String(aliases[i].from ?? "").trim();
+        }
+        return (shown ?? "").trim();
+    }
 
     // caelestia4: the end-4 values now, so a reload of config.json with other values syncs again
     readonly property var end4Current: E4C.Config.ready ? Object.keys(end4Wanted).map(k => end4Value(k)) : []

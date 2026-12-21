@@ -6,6 +6,7 @@ import Caelestia.Config
 import Caelestia.I18n
 import qs.modules.caelestia.components.controls
 import qs.modules.caelestia.nexus.common
+import qs.modules.end4pc as E4PC // caelestia4: keep (the note while a preset's dynamic island shows the pop-ups)
 
 // caelestia4: sub-page of ServicesPage (route services/notifications). Rows name registry ids
 // (registry/RegServices.qml); the menus keep their icons
@@ -57,6 +58,15 @@ PageBase {
 
         SectionHeader {
             text: Tr.tr("Pop-ups")
+        }
+
+        // caelestia4: while a preset's dynamic island is on screen new pop-ups show in it (notifications/Content.qml holds
+        // Caelestia's back); it still follows these rows (modules/end4pc/services/End4PcNotifications.qml)
+        InfoRow {
+            visible: E4PC.End4PcState.nexusSummary.island
+            icon: "info"
+            label: Tr.tr("The preset's dynamic island is in use")
+            subtext: Tr.tr("New notifications pop up in the island instead. “Hide pop-ups by themselves”, “Click runs the app's action” and Do not disturb still apply.")
         }
 
         ToggleRow {

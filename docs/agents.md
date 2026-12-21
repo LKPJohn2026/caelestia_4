@@ -599,7 +599,7 @@ agent's; `/usage` in `claude` run in a terminal shows the same windows. Nothing 
 | Super+Ctrl+A | Opens the assistant on the agent and puts the cursor in the input. It switches the chat to the agent for good, so Super+A then shows the agent too |
 | Super+Ctrl+Shift+A | Continues the agent's session in a terminal ([Continue in a terminal](#continue-in-a-terminal)); when that is refused, opens the sidebar so you see why |
 | Super+Ctrl+D | Starts or stops dictation ([Dictation](#dictation)); with dictation off it opens the sidebar and says where to turn it on |
-| Super+Shift+Esc | The panic key: stops the agent and its computer-use tools ([The panic key](#the-panic-key)). Works on the lock screen and in every submap |
+| Super+Shift+Esc | The panic key: stops the agent, its computer-use tools and running reviews ([The panic key](#the-panic-key)). Works on the lock screen and in every submap |
 
 They are in the defaults (`~/.config/hypr/hyprland/keybinds.lua`), so the cheatsheet and Nexus > Hyprland > Keyboard
 shortcuts list them. Change their keys there: Nexus writes `custom/nexus-keybinds.lua`. The shell never writes your

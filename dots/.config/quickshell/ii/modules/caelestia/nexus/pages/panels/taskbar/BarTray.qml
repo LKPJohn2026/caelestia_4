@@ -19,6 +19,11 @@ PageBase {
         anchors.top: parent.top
         width: root.cappedWidth
 
+        // caelestia4: what this page does while a preset's end-4 bar is up (common/PresetBarNote)
+        PresetBarNote {
+            subtext: Tr.tr("The pin list, Swap pinned and unpinned and the End-4 bar and lock screen rows also apply to the preset's bar. The rest is for the Caelestia bar.")
+        }
+
         // caelestia4: General and Style, as on the other taskbar pages
         SectionHeader {
             text: Tr.tr("General")
@@ -53,6 +58,15 @@ PageBase {
             setting: "c:bar.tray.compact"
         }
 
+        // caelestia4: the owner's tray settings that only a preset's end-4 bar tray and the lock screen tray read
+        SectionHeader {
+            text: Tr.tr("End-4 bar and lock screen")
+        }
+
+        ToggleRow {
+            setting: "e4:tray.monochromeIcons"
+        }
+
         AdvancedSection {
             ToggleRow {
                 setting: "e4:tray.invertPinnedItems"
@@ -60,6 +74,14 @@ PageBase {
 
             KeyValueListRow {
                 setting: "e4:tray.pinnedItems"
+            }
+
+            ToggleRow {
+                setting: "e4:tray.filterPassive"
+            }
+
+            ToggleRow {
+                setting: "e4:tray.showItemId"
             }
 
             KeyValueListRow {

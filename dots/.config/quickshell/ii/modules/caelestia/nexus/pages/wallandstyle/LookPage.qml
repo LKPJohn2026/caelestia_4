@@ -67,6 +67,11 @@ PageBase {
             text: Tr.tr("Screen frame")
         }
 
+        // caelestia4: the Caelestia frame is drawn as 0 while a preset's end-4 bar is up (drawers/ContentWindow.qml)
+        PresetBarNote {
+            subtext: Tr.tr("The Caelestia frame is hidden with its bar, so these rows apply again when it comes back. If the preset has a frame of its own, the preset sets it.")
+        }
+
         StepperRow {
             setting: "c:border.thickness"
         }

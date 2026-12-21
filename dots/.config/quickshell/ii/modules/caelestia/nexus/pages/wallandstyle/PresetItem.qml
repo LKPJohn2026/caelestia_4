@@ -8,7 +8,8 @@ import qs.modules.caelestia.adapters
 import qs.modules.caelestia.nexus.common
 
 // caelestia4: a preset in Nexus > Wallpaper & style > Presets: a WallItem with a badge on its picture (Community,
-// Installed) and, for an installed one, Update and Uninstall buttons over it while hovered. Uninstall asks for a
+// Installed) and, for an installed one, Update and Uninstall buttons over it while hovered, plus Reset dock pins when
+// pins changed on the dock are kept for it. Uninstall asks for a
 // second click (the label says so for a few seconds). A quieter tag at the picture's bottom says which bar the preset
 // gives (end-4 bar or Caelestia bar), so nobody is surprised when applying it swaps the bar
 Item {
@@ -19,10 +20,12 @@ Item {
     property string badge
     property string barTag // "end-4 bar" / "Caelestia bar"; empty when not known (a preset not installed yet)
     property bool actions // the Update and Uninstall buttons
+    property bool ownPins // dock pins changed on the dock are kept for this preset: the Reset dock pins button
     property bool confirming
 
     signal clicked
     signal updateClicked
+    signal resetPinsClicked
     signal uninstallClicked
 
     Layout.fillWidth: true
@@ -35,7 +38,8 @@ Item {
         anchors.right: parent.right
 
         imgHeight: width * 9 / 16
-        text: root.confirming ? Tr.tr("Uninstall? Click again") : root.text
+        // the card's caption says what the pin button does while it is hovered (icon buttons here have no tooltip)
+        text: root.confirming ? Tr.tr("Uninstall? Click again") : resetHover.hovered ? Tr.tr("Reset dock pins") : root.text
         onClicked: root.clicked()
     }
 
@@ -99,6 +103,20 @@ Item {
             type: IconButton.Tonal
             isRound: true
             onClicked: root.updateClicked()
+        }
+
+        // the preset's own dock pins again (and at once, when it is the preset in use: PresetSelect.resetPins)
+        IconButton {
+            visible: root.ownPins
+            icon: "keep_off"
+            type: IconButton.Tonal
+            isRound: true
+            Accessible.name: Tr.tr("Reset dock pins")
+            onClicked: root.resetPinsClicked()
+
+            HoverHandler {
+                id: resetHover
+            }
         }
 
         IconButton {

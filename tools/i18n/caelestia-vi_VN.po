@@ -12791,6 +12791,306 @@ msgstr "xóa"
 msgid "log"
 msgstr "nhật ký"
 
+# caelestia4: Nexus catch-up: the preset bar page, end-4 bar notes, the six owner rows, session restore, dock pins (2026-12-20)
+msgid "%1 (from preset %2)"
+msgstr "%1 (từ preset %2)"
+
+msgid "%1 left · %2 middle · %3 right"
+msgstr "%1 trái · %2 giữa · %3 phải"
+
+msgid "%n pin"
+msgid_plural "%n pins"
+msgstr[0] "%n mục ghim"
+
+msgid "A preset sets the wallpaper, widgets, colours, lock screen and avatar, and some bring their own bar and dock"
+msgstr "Preset đặt hình nền, widget, màu sắc, màn hình khóa và ảnh đại diện, một số còn mang theo thanh và dock riêng"
+
+msgid "A preset sets the wallpaper, widgets, colours, lock screen and avatar, and some bring their own bar and dock. Off: your own, with the Caelestia bar"
+msgstr "Preset đặt hình nền, widget, màu sắc, màn hình khóa và ảnh đại diện, một số còn mang theo thanh và dock riêng. Tắt: dùng của bạn, với thanh Caelestia"
+
+msgid "A second notice, with a sound if Audio > Battery warnings is on, when the battery drops to this level. A preset's end-4 bar shows its battery and Bluetooth devices as low from here too"
+msgstr "Thông báo thứ hai, kèm âm thanh nếu Âm thanh > Cảnh báo pin đang bật, khi pin xuống mức này. Thanh end-4 của preset cũng báo pin và thiết bị Bluetooth là yếu từ mức này"
+
+msgid "Adds each icon's id to its tooltip on a preset's end-4 bar and on the lock screen. Handy for the pin list and icon replacements"
+msgstr "Thêm id của mỗi biểu tượng vào chú thích của nó trên thanh end-4 của preset và trên màn hình khóa. Tiện cho danh sách ghim và thay biểu tượng"
+
+msgid "Apps open when you log out come back on the workspaces they were on. The music, chat, system monitor and to-do workspaces only take back their own apps"
+msgstr "Các ứng dụng đang mở khi bạn đăng xuất sẽ mở lại trên đúng không gian làm việc cũ. Các không gian nhạc, trò chuyện, theo dõi hệ thống và việc cần làm chỉ nhận lại ứng dụng của riêng chúng"
+
+msgid "Ask both and Split review are not available yet. The panic key Super+Shift+Esc also stops running reviews."
+msgstr "Hỏi cả hai và Chia xem lại chưa có. Phím khẩn cấp Super+Shift+Esc cũng dừng các lượt xem lại đang chạy."
+
+msgid "Assistant, overlay, translator, desktop widgets and a preset's end-4 bar and dock"
+msgstr "Trợ lý, lớp phủ, trình dịch, widget màn hình nền và thanh end-4 cùng dock của preset"
+
+msgid "Auto-hide"
+msgstr "Tự ẩn"
+
+msgid "Back to the wallpaper, widgets, lock screen and bar from before it"
+msgstr "Quay về hình nền, widget, màn hình khóa và thanh trước đó"
+
+msgid "By default a video pauses by itself while a fullscreen window, or windows covering most of the screen, hide it. It also pauses while the shell's lock screen is on. The lock screen and overview show its first frame. The Video wallpaper quick toggle pauses it until you play it again."
+msgstr "Mặc định, video tự tạm dừng khi một cửa sổ toàn màn hình, hoặc các cửa sổ che gần hết màn hình, che nó. Video cũng tạm dừng khi màn hình khóa của shell đang bật. Màn hình khóa và tổng quan hiện khung hình đầu tiên của nó. Nút bật nhanh Hình nền video tạm dừng nó cho đến khi bạn phát lại."
+
+msgid "Change preset"
+msgstr "Đổi preset"
+
+msgid "Covers the 1 pixel gap Hyprland can leave at the right or bottom edge of a preset's end-4 bar"
+msgstr "Lấp khoảng hở 1 điểm ảnh mà Hyprland có thể để lại ở cạnh phải hoặc cạnh dưới của thanh end-4 của preset"
+
+msgid "Day, short month name"
+msgstr "Ngày, tên tháng ngắn"
+
+msgid "Day.month"
+msgstr "Ngày.tháng"
+
+msgid "Day/month"
+msgstr "Ngày/tháng"
+
+msgid "Dead pixel fix"
+msgstr "Sửa điểm ảnh chết"
+
+msgid "Dock"
+msgstr "Dock"
+
+msgid "Dock pins"
+msgstr "Mục ghim trên dock"
+
+msgid "Dock pins of %1: the preset's own again"
+msgstr "Mục ghim dock của %1: đã về lại của preset"
+
+msgid "Dynamic island"
+msgstr "Đảo động"
+
+msgid "Edge"
+msgstr "Cạnh"
+
+msgid "End-4 bar and lock screen"
+msgstr "Thanh end-4 và màn hình khóa"
+
+msgid "Flips which icons stay on the bar and which go behind the expand arrow. Also used by a preset's end-4 bar and the lock screen tray"
+msgstr "Đảo những biểu tượng nằm trên thanh và những biểu tượng nằm sau mũi tên mở rộng. Thanh end-4 của preset và khay màn hình khóa cũng dùng"
+
+msgid "From the preset"
+msgstr "Từ preset"
+
+msgid "From the preset: its own pins"
+msgstr "Từ preset: mục ghim của chính nó"
+
+msgid "Going back to a workspace applies its preset again: colours, and the bar and dock if that preset brings its own"
+msgstr "Quay lại một không gian làm việc sẽ áp dụng lại preset của nó: màu sắc, cùng thanh và dock nếu preset đó có riêng"
+
+msgid "Grey icons on the end-4 bar and lock screen"
+msgstr "Biểu tượng xám trên thanh end-4 và màn hình khóa"
+
+msgid "Hidden now on %n screen"
+msgid_plural "Hidden now on %n screens"
+msgstr[0] "Đang ẩn trên %n màn hình"
+
+msgid "Hide idle tray icons"
+msgstr "Ẩn biểu tượng khay không hoạt động"
+
+msgid "Hovering the screen corner doesn't open this panel while it is up. Its shortcut and the end-4 bar's buttons still do."
+msgstr "Khi thanh đó đang hiện, rê chuột vào góc màn hình không mở bảng này. Phím tắt của nó và các nút trên thanh end-4 vẫn mở được."
+
+msgid "How often CPU and memory use update in the desktop resources widget, the overlay and a preset's end-4 bar. Lower uses more CPU"
+msgstr "Tần suất cập nhật mức dùng CPU và bộ nhớ trong widget tài nguyên trên màn hình nền, lớp phủ và thanh end-4 của preset. Thấp hơn thì tốn CPU hơn"
+
+msgid "How often the desktop weather and clock widgets and a preset's end-4 bar fetch the weather"
+msgstr "Tần suất widget thời tiết và đồng hồ trên màn hình nền cùng thanh end-4 của preset lấy thời tiết"
+
+msgid "How the date reads on the desktop's digital clock and a preset's end-4 bar clock"
+msgstr "Cách hiển thị ngày trên đồng hồ số của màn hình nền và đồng hồ trên thanh end-4 của preset"
+
+msgid "How the date reads under the clock on a preset's vertical end-4 bar"
+msgstr "Cách hiển thị ngày dưới đồng hồ trên thanh end-4 dọc của preset"
+
+msgid "Icons that apps mark as idle stay hidden on a preset's end-4 bar and on the lock screen. The Caelestia bar always hides them"
+msgstr "Biểu tượng mà ứng dụng đánh dấu là không hoạt động sẽ ẩn trên thanh end-4 của preset và trên màn hình khóa. Thanh Caelestia luôn ẩn chúng"
+
+msgid "Items"
+msgstr "Mục"
+
+msgid "Keeps what you changed under a name, without passwords, keys or what presets set"
+msgstr "Lưu những gì bạn đã thay đổi dưới một cái tên, không gồm mật khẩu, khóa hay những gì preset đặt"
+
+msgid "Login"
+msgstr "Đăng nhập"
+
+msgid "Month/day"
+msgstr "Tháng/ngày"
+
+msgid "Nerd Font"
+msgstr "Nerd Font"
+
+msgid "New notifications pop up in the island instead. “Hide pop-ups by themselves”, “Click runs the app's action” and Do not disturb still apply."
+msgstr "Thông báo mới sẽ bật lên trong đảo thay vào đó. “Tự ẩn thông báo bật lên”, “Nhấp sẽ chạy hành động của ứng dụng” và Không làm phiền vẫn có hiệu lực."
+
+msgid "Off: clicking only expands the notification. Also in a preset's dynamic island"
+msgstr "Tắt: nhấp chỉ mở rộng thông báo. Cũng áp dụng trong đảo động của preset"
+
+msgid "Off: your own wallpaper, widgets and colours, with the Caelestia bar; presets aren't applied"
+msgstr "Tắt: hình nền, widget và màu sắc của bạn, với thanh Caelestia; không áp dụng preset"
+
+msgid "Passwords and keys are never saved in a profile, nor the bar and dock a preset sets."
+msgstr "Mật khẩu và khóa không bao giờ được lưu trong hồ sơ, thanh và dock do preset đặt cũng vậy."
+
+msgid "Pop-ups go away after a while. They stay in the notification list. Also in a preset's dynamic island"
+msgstr "Thông báo bật lên tự biến mất sau một lúc. Chúng vẫn nằm trong danh sách thông báo. Cũng áp dụng trong đảo động của preset"
+
+msgid "Preferred media player when several are open. Also the one the desktop media widget and a preset's end-4 bar, island and dock follow"
+msgstr "Trình phát ưu tiên khi có nhiều trình phát đang mở. Cũng là trình phát mà widget media trên màn hình nền cùng thanh end-4, đảo và dock của preset theo"
+
+msgid "Preset bar"
+msgstr "Thanh của preset"
+
+msgid "Put pictures or videos there, or choose the folder that has them"
+msgstr "Hãy đặt ảnh hoặc video vào đó, hoặc chọn thư mục chứa chúng"
+
+msgid "Reopen apps at login"
+msgstr "Mở lại ứng dụng khi đăng nhập"
+
+msgid "Reset dock pins"
+msgstr "Đặt lại mục ghim dock"
+
+msgid "Resetting the dock pins of %1…"
+msgstr "Đang đặt lại mục ghim dock của %1…"
+
+msgid "Resetting…"
+msgstr "Đang đặt lại…"
+
+msgid "Saves your changed settings to a file in your home folder, without passwords, keys or what presets set"
+msgstr "Lưu các cài đặt bạn đã đổi vào một tệp trong thư mục nhà, không gồm mật khẩu, khóa hay những gì preset đặt"
+
+msgid "Send uses Ollama on this PC with qwen3.5:2b and no other model. Replies and shared rooms are under Team at the top of the Assistant, not in the chat. Room logs stay on this PC and go after the number of days set below without a post."
+msgstr "Gửi dùng Ollama trên máy này với qwen3.5:2b và không mô hình nào khác. Câu trả lời và phòng chung nằm trong Nhóm ở đầu Trợ lý, không nằm trong cuộc trò chuyện. Nhật ký phòng chỉ ở trên máy này và bị xóa sau số ngày đặt bên dưới không có bài mới."
+
+msgid "Set by the preset. Applying another preset replaces it."
+msgstr "Do preset đặt. Áp dụng preset khác sẽ thay thế nó."
+
+msgid "Short date format"
+msgstr "Định dạng ngày ngắn"
+
+msgid "Short month name, day"
+msgstr "Tên tháng ngắn, ngày"
+
+msgid "Show Review on a finished answer and a Team button in the Assistant. Copy a brief for a second opinion, or send it to the local Ollama model after a preview. Nothing is sent without its own Send click."
+msgstr "Hiện Xem lại trên câu trả lời đã xong và nút Nhóm trong Trợ lý. Sao chép bản tóm tắt để xin ý kiến thứ hai, hoặc gửi nó tới mô hình Ollama trên máy sau khi xem trước. Không gì được gửi nếu bạn chưa nhấp Gửi."
+
+msgid "Show item ids in tooltips"
+msgstr "Hiện id của mục trong chú thích"
+
+msgid "Show on hover and the drag from the screen edge are off while it is up. The launcher's shortcut still opens it. They apply again when the Caelestia bar comes back."
+msgstr "Khi thanh đó đang hiện, hiện khi rê chuột và kéo từ cạnh màn hình bị tắt. Phím tắt của trình khởi chạy vẫn mở được nó. Chúng có hiệu lực lại khi thanh Caelestia quay lại."
+
+msgid "Show on hover and the drag from the screen edge are off while it is up. The sidebar's shortcut and the end-4 bar's buttons still open it. They apply again when the Caelestia bar comes back."
+msgstr "Khi thanh đó đang hiện, hiện khi rê chuột và kéo từ cạnh màn hình bị tắt. Phím tắt của thanh bên và các nút trên thanh end-4 vẫn mở được nó. Chúng có hiệu lực lại khi thanh Caelestia quay lại."
+
+msgid "Show the play/pause button for a video wallpaper on the quick toggles card. It only appears while the wallpaper is a video"
+msgstr "Hiện nút phát/tạm dừng hình nền video trên thẻ nút bật nhanh. Nút chỉ xuất hiện khi hình nền là video"
+
+msgid "Shown on the card and a preset's end-4 bar. Empty: your user name"
+msgstr "Hiện trên thẻ và thanh end-4 của preset. Để trống: tên người dùng của bạn"
+
+msgid "Shown on the card and a preset's end-4 bar. Empty: ~/.face, the picture other apps use too"
+msgstr "Hiện trên thẻ và thanh end-4 của preset. Để trống: ~/.face, ảnh mà các ứng dụng khác cũng dùng"
+
+msgid "Super+J"
+msgstr "Super+J"
+
+msgid "Super+J hides or shows it on the focused screen"
+msgstr "Super+J ẩn hoặc hiện nó trên màn hình đang chọn"
+
+msgid "Text made only of numbers in the desktop widgets, the assistant and a preset's end-4 bar, such as dates and slider values"
+msgstr "Chữ chỉ gồm số trong widget màn hình nền, trợ lý và thanh end-4 của preset, như ngày tháng và giá trị thanh trượt"
+
+msgid "The Caelestia bar is in use. A preset that brings its own bar and dock shows them here."
+msgstr "Đang dùng thanh Caelestia. Preset nào mang theo thanh và dock riêng sẽ hiện chúng ở đây."
+
+msgid "The Caelestia bar, or the end-4 bar and dock a preset brings. Pick another preset to change it"
+msgstr "Thanh Caelestia, hoặc thanh end-4 và dock do preset mang theo. Chọn preset khác để đổi"
+
+msgid "The Caelestia frame is hidden with its bar, so these rows apply again when it comes back. If the preset has a frame of its own, the preset sets it."
+msgstr "Khung Caelestia bị ẩn cùng thanh của nó, nên các dòng này có hiệu lực lại khi thanh quay lại. Nếu preset có khung riêng, preset sẽ đặt khung đó."
+
+msgid "The desktop media widget and a preset's end-4 bar, island and dock hide copies of the same player, such as a browser that also shows through Plasma browser integration or playerctld"
+msgstr "Widget media trên màn hình nền cùng thanh end-4, đảo và dock của preset ẩn các bản sao của cùng một trình phát, như trình duyệt cũng hiện qua Plasma browser integration hoặc playerctld"
+
+msgid "The desktop widgets, the lock screen and a preset's end-4 bar find the place by GPS (GeoClue) instead of the weather location. Off: they use the weather location"
+msgstr "Widget màn hình nền, màn hình khóa và thanh end-4 của preset tìm vị trí bằng GPS (GeoClue) thay cho vị trí thời tiết. Tắt: chúng dùng vị trí thời tiết"
+
+msgid "The island shows volume, microphone and brightness instead. Only “Show when volume or brightness changes” and “Hide after” apply to it."
+msgstr "Đảo sẽ hiện âm lượng, micrô và độ sáng thay vào đó. Chỉ “Hiện khi âm lượng hoặc độ sáng thay đổi” và “Ẩn sau” áp dụng cho nó."
+
+msgid "The pin list, Swap pinned and unpinned and the End-4 bar and lock screen rows also apply to the preset's bar. The rest is for the Caelestia bar."
+msgstr "Danh sách ghim, Đổi chỗ mục ghim và không ghim cùng các dòng Thanh end-4 và màn hình khóa cũng áp dụng cho thanh của preset. Phần còn lại dành cho thanh Caelestia."
+
+msgid "The preset sets that bar. Most settings here are for the Caelestia bar and apply again when it comes back. Tray pinning also applies to the end-4 bar. To change bars, pick another preset in Wallpaper & style."
+msgstr "Preset quyết định thanh đó. Phần lớn cài đặt ở đây dành cho thanh Caelestia và sẽ có hiệu lực lại khi thanh này quay lại. Ghim khay cũng áp dụng cho thanh end-4. Để đổi thanh, hãy chọn preset khác trong Hình nền & phong cách."
+
+msgid "The preset's dynamic island is in use"
+msgstr "Đang dùng đảo động của preset"
+
+msgid "The time and date on end-4's cookie and digital desktop clocks, and the end-4 bar's weather card"
+msgstr "Giờ và ngày trên đồng hồ cookie và đồng hồ số của end-4 trên màn hình nền, và thẻ thời tiết của thanh end-4"
+
+msgid "These settings are for the Caelestia bar and apply again when it comes back."
+msgstr "Các cài đặt này dành cho thanh Caelestia và sẽ có hiệu lực lại khi thanh này quay lại."
+
+msgid "These settings are for the Caelestia bar and apply again when it comes back. The end-4 bar's workspaces look as the preset sets them."
+msgstr "Các cài đặt này dành cho thanh Caelestia và sẽ có hiệu lực lại khi thanh này quay lại. Không gian làm việc trên thanh end-4 trông theo cách preset đặt."
+
+msgid "Tray icons on a preset's end-4 bar and on the lock screen are shown in grey. The Caelestia bar uses Recolour icons above"
+msgstr "Biểu tượng khay trên thanh end-4 của preset và trên màn hình khóa hiện màu xám. Thanh Caelestia dùng Tô lại màu biểu tượng ở trên"
+
+msgid "Tray item ids that pinning adds and removes. They stay on the bar, or go behind the expand arrow while “Swap pinned and unpinned” is on. Also used by a preset's end-4 bar and the lock screen tray"
+msgstr "Id các mục khay mà thao tác ghim thêm và bớt. Chúng nằm trên thanh, hoặc nằm sau mũi tên mở rộng khi “Đổi chỗ mục ghim và không ghim” đang bật. Thanh end-4 của preset và khay màn hình khóa cũng dùng"
+
+msgid "Video wallpaper"
+msgstr "Hình nền video"
+
+msgid "Video wallpapers"
+msgstr "Hình nền video"
+
+msgid "Wallpaper & style > Presets"
+msgstr "Hình nền & phong cách > Preset"
+
+msgid "Whether the AI chat, Review and shared rooms are offered. Local models only still allows the local Ollama review"
+msgstr "Có cung cấp trò chuyện AI, Xem lại và phòng chung hay không. Chỉ mô hình cục bộ vẫn cho phép xem lại bằng Ollama trên máy"
+
+msgid "Workspace labels on a preset's end-4 bar, when the preset asks for Nerd Font icons"
+msgstr "Nhãn không gian làm việc trên thanh end-4 của preset, khi preset yêu cầu biểu tượng Nerd Font"
+
+msgid "Your own layout is shown: the widgets you pick in Wallpaper & style > Widgets on the desktop, and the Caelestia bar. Turn presets on to apply one again (the last one comes back)."
+msgstr "Đang hiện bố cục của bạn: các widget bạn chọn trong Hình nền & phong cách > Widget trên màn hình nền, và thanh Caelestia. Bật preset để áp dụng lại (preset gần nhất sẽ quay lại)."
+
+msgid "Yours: the pins you changed on the dock are kept for this preset. Reset brings back its own."
+msgstr "Của bạn: các mục ghim bạn đã đổi trên dock được giữ cho preset này. Đặt lại sẽ mang về mục ghim của chính nó."
+
+msgid "autostart"
+msgstr "tự khởi động"
+
+msgid "debug"
+msgstr "gỡ lỗi"
+
+msgid "dock"
+msgstr "dock"
+
+msgid "dynamic island"
+msgstr "đảo động"
+
+msgid "hidden with Super+J"
+msgstr "ẩn bằng Super+J"
+
+msgid "hide bar"
+msgstr "ẩn thanh"
+
+msgid "id"
+msgstr "id"
+
+msgid "island"
+msgstr "đảo"
+
 msgid "mpvpaper"
 msgstr "mpvpaper"
 
@@ -12805,3 +13105,64 @@ msgstr "yêu cầu"
 
 msgid "review"
 msgstr "xem lại"
+
+msgid "nerd font"
+msgstr "nerd font"
+
+msgid "ollama"
+msgstr "ollama"
+
+msgid "passive"
+msgstr "thụ động"
+
+msgid "pins"
+msgstr "mục ghim"
+
+msgid "play"
+msgstr "phát"
+
+msgid "reopen"
+msgstr "mở lại"
+
+msgid "restore"
+msgstr "khôi phục"
+
+msgid "reviewer"
+msgstr "người xem lại"
+
+msgid "room"
+msgstr "phòng"
+
+msgid "second opinion"
+msgstr "ý kiến thứ hai"
+
+msgid "send"
+msgstr "gửi"
+
+msgid "short"
+msgstr "ngắn"
+
+msgid "team"
+msgstr "nhóm"
+
+msgid "tooltip"
+msgstr "chú thích"
+
+msgid "workaround"
+msgstr "cách khắc phục"
+
+msgctxt "screen edge"
+msgid "Bottom"
+msgstr "Dưới"
+
+msgctxt "screen edge"
+msgid "Left"
+msgstr "Trái"
+
+msgctxt "screen edge"
+msgid "Right"
+msgstr "Phải"
+
+msgctxt "screen edge"
+msgid "Top"
+msgstr "Trên"

@@ -501,6 +501,18 @@ QtObject {
                 type: "bool",
                 default: true
             },
+            // While ~/.config/caelestia4/no-session-restore exists, hypr/hyprland/session.lua neither saves the open apps
+            // nor reopens them at login (it checks the file when Hyprland starts)
+            "x:hyprland.sessionRestore": {
+                route: "hyprland/windows",
+                section: Tr.mark("Login"),
+                title: Tr.mark("Reopen apps at login"),
+                desc: Tr.mark("Apps open when you log out come back on the workspaces they were on. The music, chat, system monitor and to-do workspaces only take back their own apps"),
+                keywords: [Tr.mark("session"), Tr.mark("restore"), Tr.mark("login"), Tr.mark("reopen"), Tr.mark("startup"), Tr.mark("apps"), Tr.mark("workspaces"), Tr.mark("autostart")],
+                type: "bool",
+                applies: "relogin",
+                default: true
+            },
 
             // Hyprland > Rendering & games (pages/hyprland/HyprRenderingPage.qml)
             "h:render:direct_scanout": {

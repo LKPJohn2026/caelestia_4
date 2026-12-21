@@ -152,7 +152,7 @@ PageBase {
         ActionRow {
             icon: "upload_file"
             text: Tr.tr("Export my changes")
-            subtext: Tr.tr("Saves your changed settings to a file in your home folder, without passwords or keys")
+            subtext: Tr.tr("Saves your changed settings to a file in your home folder, without passwords, keys or what presets set")
             actionIcon: "folder_open"
             actionText: Tr.tr("Save in another folder")
             busy: exportProc.running

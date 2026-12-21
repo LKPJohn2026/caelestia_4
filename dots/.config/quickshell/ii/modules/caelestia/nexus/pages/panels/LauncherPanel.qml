@@ -61,6 +61,11 @@ PageBase {
         anchors.top: parent.top
         width: root.cappedWidth
 
+        // caelestia4: while a preset's end-4 bar is up the edge hover and drag are off (drawers/Interactions.qml)
+        PresetBarNote {
+            subtext: Tr.tr("Show on hover and the drag from the screen edge are off while it is up. The launcher's shortcut still opens it. They apply again when the Caelestia bar comes back.")
+        }
+
         SectionHeader {
             text: Tr.tr("General")
         }

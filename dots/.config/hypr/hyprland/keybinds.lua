@@ -64,7 +64,8 @@ hl.bind("SUPER + CTRL + SHIFT + A", hl.dsp.global("quickshell:assistantTerminal"
 hl.bind("SUPER + CTRL + D", hl.dsp.global("quickshell:assistantDictate"),
     { description = "Shell: Dictate into the assistant" })
 hl.bind("SUPER + SHIFT + Escape", hl.dsp.global("quickshell:agentPanic"),
-    { locked = true, submap_universal = true, description = "Shell: Stop the agent and its computer-use tools" })
+    { locked = true, submap_universal = true,
+      description = "Shell: Stop the agent, its computer-use tools and running reviews" })
 hl.bind("SUPER + SHIFT + Escape",
     hl.dsp.exec_cmd("/usr/bin/env python3 -I " .. qsScripts .. "/caelestia4/agent-panic.py"),
     { locked = true, submap_universal = true })

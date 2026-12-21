@@ -1,7 +1,10 @@
 #!/usr/bin/env bash
 # caelestia4: Nexus > About > Profiles. Named settings profiles in ${XDG_DATA_HOME:-~/.local/share}/caelestia4/profiles,
 # one <id>.json each: what nexus-export.sh writes (the settings that differ from their defaults, secrets removed) plus
-# "profile": {name, backup}. Secrets never land in a profile; applying one keeps the secrets you have now.
+# "profile": {name, backup}. Secrets never land in a profile; applying one keeps the secrets you have now. Nor do the
+# keys presets write (e4:panelFamily, e4:end4pc.*: ignored.json's "Written by presets only"): applying a profile leaves
+# them as the applied preset set them (never reset, never written, even from a profile saved before this rule), so a
+# profile can't swap the bar or the dock behind the preset's back.
 # Usage:
 #   nexus-profile.sh list                 JSON list, newest first: [{id, name, created, count, backup}]
 #   nexus-profile.sh save NAME [--backup] save the current settings; prints the id (exit 3: that name is taken)
@@ -19,6 +22,7 @@ cfg=${XDG_CONFIG_HOME:-$HOME/.config}
 dir=${XDG_DATA_HOME:-$HOME/.local/share}/caelestia4/profiles
 export_sh="$here/nexus-export.sh"
 defaults_js="$here/../../modules/caelestia/nexus/registry/E4Defaults.js"
+ignored_json="$here/../../modules/caelestia/nexus/registry/ignored.json"
 keep_backups=10
 command -v jq > /dev/null || { echo "nexus-profile: jq is missing" >&2; exit 2; }
 
@@ -104,10 +108,22 @@ build() {
     else
         echo '{}' > "$tmp/defaults.json"
     fi
+    # The keys presets write, as nexus-export.sh finds them (regexes over a dotted config.json path)
+    if [[ -r $ignored_json ]]; then
+        jq -c '[to_entries[] | select((.key | startswith("e4:")) and (.value | type) == "string"
+            and (.value | test("Written by presets only"; "i")))
+            | "^" + (.key[3:] | gsub("\\."; "\\.") | gsub("\\*"; ".*")) + "$"]' "$ignored_json" > "$tmp/preset.json" 2> /dev/null \
+            || echo '[]' > "$tmp/preset.json"
+    else
+        echo '[]' > "$tmp/preset.json"
+    fi
     jq -n --slurpfile cur "$tmp/cur.json" --slurpfile ce "$tmp/curexport.json" --slurpfile p "$profile" \
-        --slurpfile d "$tmp/defaults.json" '
-        ($cur[0]) as $c | ($ce[0]) as $x | ($p[0]) as $p | ($d[0]) as $d
-        | def leaves(q): if type == "object" and length > 0 then to_entries[] as $e | $e.value | leaves(q + [$e.key]) else {p: q, v: .} end;
+        --slurpfile d "$tmp/defaults.json" --slurpfile pw "$tmp/preset.json" '
+        ($cur[0]) as $c | ($ce[0]) as $x | ($p[0]) as $p | ($d[0]) as $d | ($pw[0]) as $pw
+        # a key presets write (any prefix of its path matches): left as the applied preset set it
+        | def presetwritten: . as $q | [range(1; ($q | length) + 1) as $n | $q[:$n] | map(tostring) | join(".")]
+            | any(.[]; . as $k | any($pw[]; . as $re | $k | test($re)));
+        def leaves(q): if type == "object" and length > 0 then to_entries[] as $e | $e.value | leaves(q + [$e.key]) else {p: q, v: .} end;
         # "a.b.c" from the export back to a path in $c: a key may hold dots itself (the longest key that exists wins),
         # a list index is a number
         def resolve($segs; $node; $acc):
@@ -122,8 +138,8 @@ build() {
         # option that has a default put back to it, then the profile values on top
         ($p.config // {}) as $pc
         | (reduce ($d | to_entries[]) as $e ($c.config; ($e.key | split(".")) as $k
-            | if getpath($k) != null and getpath($k) != $e.value then setpath($k; $e.value) else . end)) as $cfg0
-        | (reduce ($pc | leaves([]))  as $l ($cfg0; setpath($l.p; $l.v))) as $cfg1
+            | if ($k | presetwritten | not) and getpath($k) != null and getpath($k) != $e.value then setpath($k; $e.value) else . end)) as $cfg0
+        | (reduce ($pc | leaves([]) | select(.p | presetwritten | not)) as $l ($cfg0; setpath($l.p; $l.v))) as $cfg1
         | {shell: ($p.shell // {}), config: $cfg1,
            screens: (reduce ((($c.screens // {}) + ($p.screens // {})) | keys[]) as $s ({}; .[$s] = ($p.screens[$s] // {})))}
         # Secrets kept: each path the export took out of the current files is set back from them. Under a list, the

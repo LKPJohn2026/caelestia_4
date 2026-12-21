@@ -136,7 +136,8 @@ end-4's dock and the dynamic island in the middle of the bar. Each installed pre
 - **One bar at a time.** While a preset with end-4's bar is applied, that bar (at the top or bottom, or on the left or
   right edge) replaces the Caelestia bar and its frame. Apply a preset without one, or turn **Use presets** off, and
   the Caelestia bar comes back. With **A preset per workspace** on, going to a workspace applies its preset, so the
-  bar can change with it. Nexus → Panels → **Bar in use** shows which one is up and from which preset.
+  bar can change with it. Nexus → Panels → **Bar in use** shows which one is up and from which preset, and opens
+  **Preset bar**: what the preset's bar gives (edge, items, dock, island, frame, auto-hide), read-only.
 - **Every screen.** End-4's bar shows on every screen the shell is on. **Screens without a bar** (Nexus → Panels →
   Taskbar) applies only to the Caelestia bar.
 - **The dock** shows only with end-4's bar, and only if the preset turns it on. It never shows beside the Caelestia
@@ -145,18 +146,22 @@ end-4's dock and the dynamic island in the middle of the bar. Each installed pre
   has it. While it is on screen, Caelestia's own on-screen display and notification popups step aside so nothing
   shows twice.
 - **Super+J** hides and shows whichever bar is up, on the focused screen.
-- **Taskbar settings** (Nexus → Panels → Taskbar) are for the Caelestia bar. The preset owns end-4's bar, so there is
-  no editor for it: apply another preset to change it.
+- **Taskbar settings** (Nexus → Panels → Taskbar) are for the Caelestia bar, except tray pinning, which end-4's bar
+  uses too. The preset owns end-4's bar, so there is no editor for it: apply another preset to change it. A few of
+  your own settings do reach it (Panels → Preset bar → Your settings): the dead pixel fix, grey tray icons, the short
+  date format, the Nerd Font and the default player. Profiles and Export never carry what a preset set.
 
-A preset never changes these, whatever it contains: the weather location, the media player the bar follows, anything
+A preset never changes these, whatever it contains: the weather location, the media player the bar follows (Nexus →
+Services → Media → Default player), anything
 AI, the apps the shell opens (terminal, browser and the like) and Hyprland options (input, autostart). Those stay
 yours. A preset's own list of screens for the bar and its dock's list of apps to ignore are never used, and the bar's
 distro button always shows your system's distro icon, never a preset's icon.
 
 **Dock pins** are kept per preset. Pin or unpin an app on the dock (right-click it) and that preset keeps your pins
-the next time it is applied, instead of its own. From a terminal: `tools/preset-import.py --set-pins NAME APP...`
-sets a preset's pins, and `tools/preset-import.py --reset-pins NAME` goes back to the preset's own pins from its next
-apply.
+the next time it is applied, instead of its own. **Reset dock pins** (Panels → Preset bar, or the pin button on an
+installed preset's card) brings back the preset's own pins, at once for the preset in use. Uninstalling a preset drops
+its kept pins. From a terminal: `tools/preset-import.py --set-pins NAME APP...` sets a preset's pins, and
+`tools/preset-import.py --reset-pins NAME` goes back to the preset's own pins from its next apply.
 
 ## Lock screen and suspend
 

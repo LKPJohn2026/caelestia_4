@@ -104,6 +104,10 @@ PageBase {
             setting: "e4:appearance.fonts.reading"
         }
 
+        FontRow {
+            setting: "e4:appearance.fonts.iconNerd"
+        }
+
         // caelestia4: Caelestia's text styles (Tokens.font.<style>.<size>) on their own sub-page
         SectionHeader {
             text: Tr.tr("Text styles")

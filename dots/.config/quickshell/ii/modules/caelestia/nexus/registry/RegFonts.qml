@@ -93,7 +93,7 @@ QtObject {
                 route: "appearance/fonts",
                 section: Tr.mark("Desktop widgets and apps"),
                 title: Tr.mark("App font"),
-                desc: Tr.mark("Assistant, overlay, translator and desktop widgets"),
+                desc: Tr.mark("Assistant, overlay, translator, desktop widgets and a preset's end-4 bar and dock"),
                 keywords: [Tr.mark("font"), Tr.mark("app"), Tr.mark("widgets"), Tr.mark("assistant"), Tr.mark("typeface")],
                 type: "font",
                 validate: "^\\S(.*\\S)?$"
@@ -111,7 +111,7 @@ QtObject {
                 route: "appearance/fonts",
                 section: Tr.mark("Desktop widgets and apps"),
                 title: Tr.mark("Numbers font"),
-                desc: Tr.mark("Text made only of numbers in the desktop widgets and the assistant, such as dates and slider values"),
+                desc: Tr.mark("Text made only of numbers in the desktop widgets, the assistant and a preset's end-4 bar, such as dates and slider values"),
                 keywords: [Tr.mark("font"), Tr.mark("numbers"), Tr.mark("digits"), Tr.mark("date"), Tr.mark("widgets"), Tr.mark("typeface")],
                 type: "font",
                 validate: "^\\S(.*\\S)?$"
@@ -120,7 +120,7 @@ QtObject {
                 route: "appearance/fonts",
                 section: Tr.mark("Desktop widgets and apps"),
                 title: Tr.mark("Cookie and digital clock font"),
-                desc: Tr.mark("The time and date on end-4's cookie and digital desktop clocks"),
+                desc: Tr.mark("The time and date on end-4's cookie and digital desktop clocks, and the end-4 bar's weather card"),
                 keywords: [Tr.mark("font"), Tr.mark("clock"), Tr.mark("widget"), Tr.mark("time"), Tr.mark("cookie"), Tr.mark("digital"), Tr.mark("expressive"), Tr.mark("typeface")],
                 type: "font",
                 validate: "^\\S(.*\\S)?$"
@@ -131,6 +131,17 @@ QtObject {
                 title: Tr.mark("Reading font"),
                 desc: Tr.mark("Long text such as AI answers"),
                 keywords: [Tr.mark("font"), Tr.mark("reading"), Tr.mark("ai"), Tr.mark("chat"), Tr.mark("typeface")],
+                type: "font",
+                validate: "^\\S(.*\\S)?$"
+            },
+            // caelestia4: Appearance.font.family.iconNerd: the workspace labels of a preset's end-4 bar when that preset
+            // asks for Nerd Font icons (modules/end4pc/bar/Workspaces.qml)
+            "e4:appearance.fonts.iconNerd": {
+                route: "appearance/fonts",
+                section: Tr.mark("Desktop widgets and apps"),
+                title: Tr.mark("Nerd Font"),
+                desc: Tr.mark("Workspace labels on a preset's end-4 bar, when the preset asks for Nerd Font icons"),
+                keywords: [Tr.mark("font"), Tr.mark("nerd font"), Tr.mark("icons"), Tr.mark("workspace"), Tr.mark("bar"), Tr.mark("end-4"), Tr.mark("typeface")],
                 type: "font",
                 validate: "^\\S(.*\\S)?$"
             },

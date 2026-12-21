@@ -27,6 +27,13 @@ PageBase {
         width: root.cappedWidth
         spacing: Tokens.spacing.extraSmall / 2
 
+        // caelestia4: what this page does while a preset's end-4 bar is up (common/PresetBarNote)
+        PresetBarNote {
+            first: true
+            last: true
+            subtext: Tr.tr("These settings are for the Caelestia bar and apply again when it comes back.")
+        }
+
         // Visible icons
         SectionHeader {
             first: true
