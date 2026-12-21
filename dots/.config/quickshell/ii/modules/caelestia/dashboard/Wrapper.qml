@@ -8,6 +8,7 @@ import Caelestia.I18n
 import qs.modules.caelestia.components
 import qs.modules.caelestia.components.filedialog
 import qs.modules.caelestia.utils
+import qs.modules.end4pc as E4PC // caelestia4: keep (no dashboard while a preset's end-4 bar is up)
 
 Item {
     id: root
@@ -28,7 +29,9 @@ Item {
     }
 
     readonly property real nonAnimHeight: (content.item as Content)?.nonAnimHeight ?? 0
-    readonly property bool shouldBeActive: screenState.dashboard && Config.dashboard.enabled
+    // caelestia4: never while a preset's end-4 bar is up (the owner's rule: Interactions shuts the flag at once; this
+    // keeps the dashboard from drawing for the moment between)
+    readonly property bool shouldBeActive: screenState.dashboard && Config.dashboard.enabled && !E4PC.End4PcState.caelestiaHidden
     property real offsetScale: shouldBeActive ? 0 : 1
 
     visible: offsetScale < 1

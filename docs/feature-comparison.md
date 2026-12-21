@@ -55,7 +55,7 @@ Status legend:
 | Feature | Status | Notes |
 |---|---|---|
 | Screen frame (border) with drawers that grow out of it | ✅ C | |
-| Edge hover: top = dashboard, right = sidebar, left = launcher/assistant | ✅ C | with presets on, the top edge opens no dashboard (Super+M does) |
+| Edge hover: top = dashboard, right = sidebar, left = launcher/assistant | ✅ C | with presets on, the top edge opens no dashboard (Super+M does); while a preset's end-4 bar is up the dashboard does not open at all and Super+M expands the dynamic island instead |
 | Background blur, transparency, rounding tokens | ✅ C | |
 
 ### Dashboard (top)
@@ -175,13 +175,13 @@ Status legend:
 | Feature | Status | Notes |
 |---|---|---|
 | Bar (horizontal / vertical) | ✅ E / 🔁 Equivalent | the Caelestia bar by default; a preset that carries end-4's bar brings end4-pC's version of it (horizontal at the top or bottom, or vertical on the left or right edge), with its screen frame, from pctrade/end4-pC `fdbcc08` under `modules/end4pc` |
-| Dynamic island (in the middle of the bar) | ✅ E | end4-pC's, only with a preset whose horizontal end-4 bar has it; while it is shown, Caelestia's own OSD and notification popups step aside so nothing shows twice |
+| Dynamic island (in the middle of the bar) | ✅ E | end4-pC's, on every preset with a horizontal end-4 bar (added to the bar's middle when the preset lacks it); a click, Super+M or the bar's media item expands it into a panel (media player, notifications with their buttons, timer, Lock / Sleep / Reboot / Shutdown), which end4-pC's island does not do (caelestia4's, built from end4-pC's parts); Ctrl+Alt+Delete opens its session strip, as in end4-pC; while it is shown, Caelestia's own OSD and notification popups step aside so nothing shows twice; a vertical end-4 bar has no island, Super+M opens the panel at the top centre there |
 | Bar extras: resources, media, weather, utility buttons, clock & battery popups, unread count | 🔁 Equivalent | dashboard tabs, utilities drawer, status icons |
 | Screen corners + hot corners | 🔁 Equivalent | Caelestia frame + edge hover |
 | Background widgets: cookie / digital / daily / pixel clock, quote, weather, calendar, media, custom image, user card, world clock, resources, notes, timers, to-do, image converter, image card, sticker, text, presets, parallax wallpaper | ✅ E→C | end4-pC's widgets (pctrade/end4-pC 6f461b4, modules/caelestia/background/pcwidgets) on the Caelestia background: Settings > Desktop > Desktop clock (Caelestia / Cookie / Digital / Off), placement free / least busy / most busy, quote; positions are kept on a canvas (a preset's own) and scaled to each screen keeping edges, and widgets are drawn larger by the screen's height over the canvas's (background.widgets.scale) so they take the share of the screen they take in the preview; end4-pC presets in Nexus > Wallpaper & style > Presets or scripts/presets/preset-import.py (tools/preset-import.py): two lists: the main repo's (pctrade/end4-pCpresets, installed as `pctrade--NAME`) and the third parties': Blapples/wallpapers and any public GitHub repo added in the address bar (`--add-source LINK`, `--remove-source`, installed as `OWNER--REPO--NAME`; a preset the main repo already has, by the same preset file, the same preview.png or the same name with a picture in common, is skipped) presets, installed on demand (`--catalog`, `--thumbs`, `--install NAME`, `--update`, `--uninstall NAME`; pictures stay local only), `NAME` applies one (widgets, visualiser, wallpaper, lock wallpaper, avatar, and end-4's bar, dock and island when it carries them), `--undo`; a "Use presets" switch (`--disable` puts your own desktop back and refuses presets, `--enable` applies the last one again); Wallpaper & style > Widgets on the desktop picks the widgets by hand, and a widget's right-click menu locks the widgets or removes it; workspace parallax with zoom and widget factor |
 | Dock (pinned apps, open windows, previews) | ✅ E | back with presets (2026-12-20): end4-pC's dock (`fdbcc08`, `modules/end4pc/dock`) shows only with a preset that gives the end-4 bar and turns its dock on, never beside the Caelestia bar. Pins you change are kept per preset (`--set-pins`, `--reset-pins`). The earlier Caelestia-style dock was removed 2026-11-10 |
 | Lock screen (QML) | 🔁 Equivalent | hyprlock (end-4 option `useHyprlock`) |
-| Media controls popup | 🔁 Equivalent | dashboard media tab |
+| Media controls popup | 🔁 Equivalent | dashboard media tab; with a preset's end-4 bar, the dynamic island's expanded panel (end4-pC's player card) |
 | Notification popups | 🔁 Equivalent | Caelestia notifications |
 | On-screen display | 🔁 Equivalent | Caelestia OSD |
 | On-screen keyboard | ✅ E→C | |

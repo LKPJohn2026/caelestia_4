@@ -199,14 +199,38 @@ Singleton {
     signal requestBluetoothDialog()
 
     property bool barCenterOnly: false
-    // (The fork's diSessionOpen and osdIndicatorType are not here: the session view is Caelestia's session drawer
-    // itself, and each island keeps its own OSD kind, DynamicIsland.qml.)
+    // (The fork's osdIndicatorType is not here: each island keeps its own OSD kind, DynamicIsland.qml. Its
+    // diSessionOpen is islandSessionScreens below, per screen.)
 
-    // The applied preset has the island: in the middle layout of a horizontal bar, the only place it is drawn
-    // (BarControl.allowedIn; preset-import keeps it out of anywhere else). Only while its id is one the bar can draw.
-    // Read by the island's side widgets, the bar items that step aside for it, and the visualizer below.
-    readonly property bool dynamicIslandEnabled: root.listHas(root.supportedItems, "dynamicIsland")
-        && root.listHas(root.layouts.middleLayout, "dynamicIsland") && !root.vertical
+    // The island is on EVERY preset that gets the end-4 bar (the owner's decision, 2026-12-21), whether or not the
+    // preset's layout names it: when the middle layout lacks the id, the bar adds it there at run time (withIsland,
+    // read by BarContent; the preset file is never rewritten). Only in a horizontal bar: the fork has no vertical island
+    // (its DynamicIsland.qml hides the pill in a vertical bar, and its bar settings never offer it there). A vertical
+    // bar gets the island's expanded panel only (Super+M, IslandPanel.qml, at the top centre of the screen). `wanted`
+    // keeps it off with no preset bar. Only while its id is one the bar can draw (turning the island off again is that
+    // one entry). Read by the island's side widgets, the bar items that step aside for it, and the visualizer below.
+    readonly property bool dynamicIslandEnabled: root.listHas(root.supportedItems, "dynamicIsland") && root.wanted
+        && !root.vertical
+
+    // The drawn middle of the horizontal bar with the island in it: a plain JS array of ids (BarContent's already
+    // filtered list). When the island is on and the list lacks it, it goes in at the centre index (floor(n / 2)),
+    // replacing nothing: the fork's settings want the island alone in the middle, but most presets fill the middle
+    // (workspaces, the tray, the clock...) and taking those away would be a larger change than adding the island.
+    function withIsland(list: var): var {
+        const out = [];
+        const n = list?.length ?? 0;
+        let has = false;
+        for (let i = 0; i < n; i++) {
+            out.push(list[i]);
+            if (list[i] === "dynamicIsland")
+                has = true;
+        }
+        if (root.dynamicIslandEnabled && !has)
+            out.splice(Math.floor(out.length / 2), 0, "dynamicIsland");
+        return out;
+    }
+    // The island was added by the bar (the preset's middle layout does not name it). For Nexus' count only.
+    readonly property bool islandAdded: root.dynamicIslandEnabled && !root.listHas(root.layouts.middleLayout, "dynamicIsland")
 
     // ---- the island on screen: holding back Caelestia's own OSD and notification popups
     //
@@ -218,7 +242,7 @@ Singleton {
     // double). True only while:
     //  - horizontalBarActive: the horizontal end-4 bar is up (not the Caelestia bar, not the vertical bar, which has no
     //    island, and not during a switch gap, when no end-4 bar is loaded);
-    //  - dynamicIslandEnabled: the preset puts the island in that bar;
+    //  - dynamicIslandEnabled: the island is in that bar (on every horizontal end-4 bar, added when the preset lacks it);
     //  - not everyBarHidden: Super+J has not hidden the bar on every screen;
     //  - not autoHide: an auto-hiding bar is off screen until the pointer reaches its edge, so the island could not be
     //    relied on to show a volume change; Caelestia's OSD and popups stay then, and the island leaves them out even
@@ -282,12 +306,21 @@ Singleton {
         else
             delete next[screenName];
         root.barHiddenScreens = next;
+        // The island goes with its bar: an expanded panel or a session strip on that screen closes, and does not come
+        // back open with the bar
+        if (hidden) {
+            root.setIslandExpanded(screenName, false);
+            root.setIslandSession(screenName, false);
+        }
     }
     // Forgotten when the end-4 bar goes: a screen hidden under one preset must not come back hidden under the next
     // one (or the next time this preset is applied), long after anyone remembers pressing Super+J.
     onBarActiveChanged: {
-        if (!root.barActive)
+        if (!root.barActive) {
             root.barHiddenScreens = ({});
+            root.islandExpandedScreens = ({});
+            root.islandSessionScreens = ({});
+        }
     }
     // Every screen has its bar hidden (on one monitor: the bar is hidden). Then nothing draws the visualizer, and the
     // bar's own edge is no longer reserved (BarControl.reservedFor). The reserved edges stay one value for all screens
@@ -314,6 +347,7 @@ Singleton {
     // (floatStyleShadow, media.alwaysVisible, media.showLyrics, workspaces.showNumberDelay) are left out on purpose.
     // `frame` is the preset's frame in px, 0 for none. `hiddenScreens`: on how many screens Super+J hid the bar.
     // `island` is the island really on screen (islandShown): only then does it hold back Caelestia's OSD and pop-ups.
+    // The middle count includes the island the bar adds when the preset's middle layout lacks it (islandAdded).
     readonly property var nexusSummary: {
         const bar = Config.options.end4pc.bar;
         const dock = Config.options.end4pc.dock;
@@ -321,12 +355,15 @@ Singleton {
             active: root.wanted,
             edge: bar.vertical ? (bar.bottom ? "right" : "left") : (bar.bottom ? "bottom" : "top"),
             left: root.drawnCount(root.layouts.leftLayout, false),
-            middle: root.drawnCount(root.layouts.middleLayout, !bar.vertical),
+            middle: root.drawnCount(root.layouts.middleLayout, !bar.vertical) + (root.islandAdded ? 1 : 0),
             right: root.drawnCount(root.layouts.rightLayout, false),
             dock: root.dockPorted && dock.enable,
             dockEdge: dock.position,
             dockPins: dock.pinnedApps?.length ?? 0,
             islandInBar: root.dynamicIslandEnabled,
+            // "bar": in the horizontal bar (always, on every end-4 preset); "panel": a vertical bar, where only
+            // Super+M's panel at the top centre shows; "none": no end-4 bar
+            islandMode: !root.wanted ? "none" : (bar.vertical ? "panel" : "bar"),
             island: root.islandShown,
             frame: bar.showFrame ? bar.frameThickness : 0,
             autoHide: bar.autoHide.enable,
@@ -352,6 +389,95 @@ Singleton {
         root.setBarHidden(name, hidden === "toggle" ? !root.isBarHidden(name) : hidden === true);
     }
 
+    // ---- the island expanded, and its session strip (per screen; screen names, replaced and never changed in place)
+    //
+    // Expanded: the island's full panel (bar/IslandPanel.qml: the media player card, notifications with their actions,
+    // the timer, the session buttons) under the island. The fork's island never expands; its Super+M opened the media
+    // card under the bar (modules/ii/mediaControls/MediaControls.qml) instead, so this panel is caelestia4's, built from
+    // the fork's own parts. Opened by Super+M and the mediaControls IPC (KeybindBridge, only while barActive: the
+    // Caelestia dashboard never opens then), a click on the pill and the bar's media item. On a vertical end-4 bar,
+    // which has no island, Super+M opens the same panel at the top centre of the screen.
+    // Session: the fork's DiSession strip in the pill (Lock, Sleep, Reboot, Shutdown), opened by Ctrl+Alt+Delete while
+    // the island is on that screen, as the fork's session shortcut did (its SessionScreen.qml, diSessionOpen).
+    // Both are cleared when the end-4 bar goes (onBarActiveChanged), when Super+J hides that screen's bar
+    // (setBarHidden) and on the shell's lock (below). Neither opens over a fullscreen window, like the drawers'
+    // shortcuts (Shortcuts.qml); closing always works.
+    property var islandExpandedScreens: ({})
+    property var islandSessionScreens: ({})
+    function islandExpandedOn(screenName: string): bool {
+        return root.islandExpandedScreens[screenName] === true;
+    }
+    function islandSessionOn(screenName: string): bool {
+        return root.islandSessionScreens[screenName] === true;
+    }
+    // Where the island can be opened: the end-4 bar up and shown on that screen, not locked, no fullscreen window
+    function islandOpenableOn(screenName: string, monitor: var): bool {
+        return root.barActive && !!screenName && !root.isBarHidden(screenName) && !GlobalStates.screenLocked
+            && !CA.Hypr.hasFullscreenWindow(monitor ?? null);
+    }
+    function nextScreens(set: var, screenName: string, open: bool): var {
+        const next = Object.assign({}, set);
+        if (open)
+            next[screenName] = true;
+        else
+            delete next[screenName];
+        return next;
+    }
+    // open: true, false or "toggle". Returns whether the island took it (false: nothing to open on that screen).
+    function setIslandExpanded(screenName: string, open: var): bool {
+        if (!screenName)
+            return false;
+        const want = open === "toggle" ? !root.islandExpandedOn(screenName) : open === true;
+        if (want && !root.islandOpenableOn(screenName, root.monitorNamed(screenName)))
+            return false;
+        if (want !== root.islandExpandedOn(screenName))
+            root.islandExpandedScreens = root.nextScreens(root.islandExpandedScreens, screenName, want);
+        return true;
+    }
+    // The session strip lives in the pill, so only a horizontal bar's island can take it (a vertical bar has no pill:
+    // Ctrl+Alt+Delete opens Caelestia's session drawer there, as without a preset).
+    function setIslandSession(screenName: string, open: var): bool {
+        if (!screenName)
+            return false;
+        const want = open === "toggle" ? !root.islandSessionOn(screenName) : open === true;
+        if (want && !(root.islandShown && root.islandOpenableOn(screenName, root.monitorNamed(screenName))))
+            return false;
+        if (want !== root.islandSessionOn(screenName))
+            root.islandSessionScreens = root.nextScreens(root.islandSessionScreens, screenName, want);
+        return true;
+    }
+    function monitorNamed(screenName: string): var {
+        const mon = CA.Hypr.focusedMonitor;
+        if (mon && mon.name === screenName)
+            return mon;
+        const screens = CA.Screens.screens;
+        const n = screens?.length ?? 0;
+        for (let i = 0; i < n; i++) {
+            if (screens[i]?.name === screenName)
+                return CA.Hypr.monitorFor(screens[i]);
+        }
+        return null;
+    }
+    // KeybindBridge's entries (open: true, false or "toggle"), on the screen Hyprland has focused. They return whether
+    // the island took the call; KeybindBridge falls back to Caelestia's drawer otherwise (the session drawer; never the
+    // dashboard while the end-4 bar is up).
+    function setFocusedIslandExpanded(open: var): bool {
+        return root.setIslandExpanded(CA.Hypr.focusedMonitor?.name ?? "", open);
+    }
+    function setFocusedIslandSession(open: var): bool {
+        return root.setIslandSession(CA.Hypr.focusedMonitor?.name ?? "", open);
+    }
+    // The shell's lock closes both: behind the lock nothing should wait open for the moment it is gone
+    Connections {
+        target: GlobalStates
+        function onScreenLockedChanged() {
+            if (GlobalStates.screenLocked) {
+                root.islandExpandedScreens = ({});
+                root.islandSessionScreens = ({});
+            }
+        }
+    }
+
     // Which screen edges the pointer is on, per screen ("<screen name>:<side>"), for the fork's frame and auto-hide.
     // Replaced, never mutated in place, so bindings on it update.
     property var frameHover: ({})
@@ -375,8 +501,11 @@ Singleton {
     // service is not held and nothing is computed.
     // The island needs levels for the "wave" style, and for "dots" only when it hides its media controls (the fork's
     // rule in mediaControls/MediaControls.qml: with controls shown the dots do not draw levels).
+    // An open expanded panel wants them too: its media card draws the wave (the fork ran cava while its media card was
+    // open). That panel also shows on a vertical bar, so it does not need the island.
     readonly property bool visualizerWanted: root.barActive && !root.everyBarHidden
         && (root.layoutsHave("visualizer")
+            || Object.keys(root.islandExpandedScreens).length > 0
             || (root.dynamicIslandEnabled
                 && (Config.options.end4pc.bar.dynamicIsland.visualizerStyle === "wave"
                     || (Config.options.end4pc.bar.dynamicIsland.visualizerStyle === "dots"

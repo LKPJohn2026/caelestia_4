@@ -32,7 +32,10 @@
 #      reflow every window under the lock (critique E3)
 #   9. the dynamic island (bar/DynamicIsland.qml) working off screen (critique F3): a Timer that runs on its own
 #      (running, repeat or triggeredOnStart), one not stopped when the island stops being `live` (visible and not behind
-#      the shell's lock), or a Connections other than TimerService's that is not `enabled: root.live`
+#      the shell's lock), or a Connections other than TimerService's that is not `enabled: root.live`. And its expanded
+#      panel: the window (bar/IslandPanel.qml) made only while End4PcState.islandExpandedOn(its screen), and inside it
+#      (IslandPanelContent.qml, IslandPlayer.qml) a Timer that does not run only while `root.live`, or a Connections
+#      not `enabled: root.live`
 # Usage: tools/tests/end4pc-static/run.sh        Exit: 0 passed, 1 failed
 set -uo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/../../.." || exit 2
@@ -232,6 +235,43 @@ sys.exit(1 if bad else 0)
 PY
 ); then ok "the dynamic island's timers are one-shots stopped off screen, and its handlers are off then"
 else bad "the dynamic island keeps working off screen (critique F3):"$'\n'"$hits"; fi
+
+# 9b. the expanded panel: made only while open on its screen, and idle behind the lock
+if hits=$(python3 - "$D/bar" <<'PY'
+import re, sys
+d = sys.argv[1]
+def code(f):
+    return re.sub(r"//[^\n]*", "", open(f"{d}/{f}", encoding="utf-8").read())
+def blocks(src, kind):
+    out = []
+    for m in re.finditer(r"(?:^|\s)" + kind + r"\s*\{", src):
+        j, depth = m.end() - 1, 0
+        while j < len(src):
+            depth += {"{": 1, "}": -1}.get(src[j], 0)
+            if depth == 0:
+                break
+            j += 1
+        out.append(src[m.end():j])
+    return out
+bad = []
+win = code("IslandPanel.qml")
+if "active: !!panelLoader.modelData && End4PcState.islandExpandedOn(panelLoader.modelData.name)" not in win:
+    bad.append("  IslandPanel.qml: the window is not made only while End4PcState.islandExpandedOn(its screen)")
+if "live: !GlobalStates.screenLocked" not in win:
+    bad.append("  IslandPanel.qml: the content's live is not 'not behind the shell's lock'")
+for f in ("IslandPanelContent.qml", "IslandPlayer.qml"):
+    src = code(f)
+    for b in blocks(src, "Timer"):
+        if not re.search(r"\brunning:\s*root\.live\b", b) or re.search(r"triggeredOnStart\s*:\s*true", b):
+            bad.append(f"  {f}: a Timer that does not run only while root.live")
+    for b in blocks(src, "Connections"):
+        if not re.search(r"enabled:\s*root\.live\b", b):
+            bad.append(f"  {f}: a Connections that is not enabled: root.live")
+print("\n".join(bad))
+sys.exit(1 if bad else 0)
+PY
+); then ok "the island's expanded panel is made only while open, and idles behind the lock"
+else bad "the island's expanded panel works when it should not:"$'\n'"$hits"; fi
 
 if [[ $fail -eq 0 ]]; then echo "end4pc-static tests: OK"; else echo "end4pc-static tests: FAILED"; fi
 exit $fail

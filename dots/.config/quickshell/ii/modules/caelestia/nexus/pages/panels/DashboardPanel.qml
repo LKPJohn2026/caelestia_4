@@ -6,12 +6,17 @@ import Caelestia.Config
 import Caelestia.I18n
 import qs.modules.caelestia.nexus.common
 import qs.modules.common as E4C // caelestia4: keep (end-4 settings)
+import qs.modules.end4pc as E4PC // caelestia4: keep (no dashboard while a preset's end-4 bar is up)
 
 PageBase {
     id: root
 
     // caelestia4: presets on = the top edge opens no dashboard (drawers/Interactions.qml)
     readonly property bool presetsOn: E4C.Config.options.background.presetsEnabled
+
+    // caelestia4: while a preset's end-4 bar is up the dashboard does not open at all (drawers/Interactions.qml,
+    // the owner's rule): Super+M expands the dynamic island then
+    readonly property bool end4Bar: E4PC.End4PcState.caelestiaHidden
 
     title: Tr.tr("Dashboard")
     isSubPage: true
@@ -20,6 +25,10 @@ PageBase {
         anchors.horizontalCenter: parent.horizontalCenter
         anchors.top: parent.top
         width: root.cappedWidth
+
+        PresetBarNote {
+            subtext: Tr.tr("The dashboard does not open while it is up: Super+M expands the dynamic island instead. These settings apply again when the Caelestia bar comes back.")
+        }
 
         SectionHeader {
             text: Tr.tr("General")
@@ -37,7 +46,7 @@ PageBase {
             // caelestia4: off while presets are on: the registry's `requires` gives the "Turn off" link. Super+M opens
             // nothing while the dashboard itself is off (dashboard/Wrapper.qml), so the hint needs both
             setting: "c:dashboard.showOnHover"
-            subtext: root.presetsOn && enabledRow.link.value === true ? Tr.tr("Super+M still opens the dashboard") : hoverRow.link.desc
+            subtext: root.presetsOn && !root.end4Bar && enabledRow.link.value === true ? Tr.tr("Super+M still opens the dashboard") : hoverRow.link.desc
         }
 
         ToggleRow {

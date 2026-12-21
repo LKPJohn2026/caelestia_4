@@ -167,10 +167,21 @@ PageBase {
             value: root.summary.dock ? Tr.tr("%1 · %2").arg(root.edgeName(root.summary.dockEdge)).arg(Tr.trN("%n pin", "%n pins", root.summary.dockPins)) : root.onOff(false)
         }
 
+        // The island is on every end-4 preset (the bar adds it to the middle when the preset lacks it); a vertical bar
+        // has none in the bar (end-4-pC draws none there), only Super+M's panel at the top centre (islandMode)
         InfoRow {
             visible: root.endFour
             label: Tr.tr("Dynamic island")
-            value: root.onOff(root.summary.islandInBar)
+            value: root.summary.islandMode === "panel" ? Tr.tr("With Super+M, at the top centre") : root.onOff(root.summary.islandMode === "bar")
+            subtext: root.summary.islandMode === "bar" ? Tr.tr("Always on with the preset's bar. Super+M or a click on it expands it") : ""
+        }
+
+        // The owner's rule: the Caelestia dashboard never opens while the preset's bar is up
+        InfoRow {
+            visible: root.endFour
+            icon: "keyboard"
+            label: Tr.tr("Super+M opens the dynamic island, not the dashboard")
+            subtext: Tr.tr("The dashboard stays off while the preset's bar is up")
         }
 
         InfoRow {

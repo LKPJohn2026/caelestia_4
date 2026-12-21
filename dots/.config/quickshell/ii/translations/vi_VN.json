@@ -1794,5 +1794,7 @@
   "They could not be kept for this preset.": "Không lưu được ghim cho preset này.",
   "This app cannot be pinned": "Không thể ghim ứng dụng này",
   "Unpin dock": "Bỏ ghim dock",
-  "Untitled": "Không có tiêu đề"
+  "Untitled": "Không có tiêu đề",
+  "No active player": "Không có trình phát nào đang chạy",
+  "Make sure your player has MPRIS support": "Hãy chắc rằng trình phát của bạn hỗ trợ MPRIS"
 }

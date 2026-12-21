@@ -1,4 +1,4 @@
-// Ported from pctrade/end4-pC fdbcc08 (GPL-3.0-or-later as upstream), modules/ii/bar/DynamicIsland.qml; caelestia4 changes: OSD and notifications from the Caelestia adapters and only while Caelestia's own are held back, the OSD before a notification, the newest (critical first) popup, recording from Caelestia's Recorder, no session view (Caelestia's session drawer is it), reads end4pc.bar, horizontal bar only, its handlers and timers idle while it is not on screen
+// Ported from pctrade/end4-pC fdbcc08 (GPL-3.0-or-later as upstream), modules/ii/bar/DynamicIsland.qml; caelestia4 changes: OSD and notifications from the Caelestia adapters and only while Caelestia's own are held back, the OSD before a notification, the newest (critical first) popup, recording from Caelestia's Recorder, the session strip per screen (End4PcState.islandSessionOn), a click on the pill opens the expanded panel (IslandPanel.qml), the pill's width looked up for the view shown (widthFor), reads end4pc.bar, horizontal bar only, its handlers and timers idle while it is not on screen
 pragma ComponentBehavior: Bound
 
 import QtQuick
@@ -16,8 +16,9 @@ import qs.modules.end4pc.widgets
 import qs.modules.caelestia.adapters as CA
 
 // caelestia4: the dynamic island (layout id "dynamicIsland", the middle of a horizontal end-4 bar only: preset-import
-// and BarControl.allowedIn both keep it out of anywhere else). One pill that shows the most pressing thing going on and
-// small badges for the rest. What feeds it:
+// and BarControl.allowedIn both keep it out of anywhere else). It is on every end-4 preset: when the preset's middle
+// layout lacks it, BarContent adds it (End4PcState.withIsland). One pill that shows the most pressing thing going on
+// and small badges for the rest. What feeds it:
 // - OSD (volume, microphone, brightness, gamma): Caelestia's own sources, the ones its OSD drawer listens to
 //   (CA.Audio, CA.Brightness for this bar's screen, Hyprsunset's gamma signal), and its open request (the osdVolume
 //   IPC and shortcuts set the screen's osd flag). While the island is in sight that drawer is held back
@@ -34,9 +35,12 @@ import qs.modules.caelestia.adapters as CA
 // - Timers: end-4's TimerService, the one Caelestia's desktop timer widget uses too.
 // - Recording: Caelestia's Recorder adapter (the fork read a Persistent flag and counted seconds on its own 1 s timer;
 //   the adapter keeps the elapsed time itself, so there is no timer here).
-// - Session: none. The fork's island had a session strip, opened by its session screen; here the session view is
-//   Caelestia's session drawer (the power button and the shortcut open it), and a strip in the island beside the open
-//   drawer would be the same buttons twice.
+// - Session: the fork's session strip (DiSession), opened by Ctrl+Alt+Delete while the island is on this screen
+//   (KeybindBridge, End4PcState.islandSessionOn), as the fork's session shortcut opened it. The bar's power button
+//   still opens Caelestia's session drawer, as the fork's opened its session screen.
+// - Expanded: a click on the pill (where no button of the view takes it), Super+M and the bar's media item open the
+//   island's full panel under it (IslandPanel.qml, End4PcState.islandExpandedOn). The fork's island has no such panel
+//   (its Super+M opened the media card under the bar); the panel is caelestia4's, built from the fork's parts.
 // Everything that reacts to the outside (the Connections below) and every timer only runs while the island is `live`:
 // on screen and not behind the shell's lock. Off screen nothing restarts a timer, and the ones running are stopped.
 Item {
@@ -64,6 +68,19 @@ Item {
 
     // The screen of the bar window this island is in (BarControl's drawer calls and the brightness monitor need it)
     readonly property var screen: root.QsWindow?.window?.screen ?? null
+    readonly property string screenName: root.screen?.name ?? ""
+
+    // ---- the session strip (the fork's diSessionOpen, per screen here) and the expanded panel
+    readonly property real sessionWidth: 164
+    readonly property bool sessionOpen: root.live && End4PcState.islandSessionOn(root.screenName)
+    readonly property bool expanded: End4PcState.islandExpandedOn(root.screenName)
+    // DiSession's host call: the strip closes after its action
+    function sessionDone(): void {
+        End4PcState.setIslandSession(root.screenName, false);
+    }
+    function toggleExpanded(): void {
+        End4PcState.setIslandExpanded(root.screenName, "toggle");
+    }
 
     // On screen and not behind the lock. GlobalStates.screenLocked is the shell's own lock, the one in use here (the
     // Caelestia family loads modules/ii/lock, whose LockScreen sets it; the deploy branch's animated lock too). Under
@@ -407,16 +424,22 @@ Item {
     // badge click, else the first active other. The OSD comes before a notification (the fork had it the other way):
     // it is gone after the hide delay, while a popup lasts 5 s or more (forever with notifs.expire off), and with
     // Caelestia's OSD held back a volume change during a popup would show nowhere. The popup is back right after.
+    // caelestia4: the entries carry no width (the fork's had one each). The media width follows the pointer over the
+    // pill (mediaHoverHandler, enabled only while the media view shows, which is read from this list): with the width
+    // in the list, an alert arriving under the pointer re-entered this binding (a binding loop warning). The width is
+    // looked up for the one view shown instead (widthFor).
     readonly property var contentProviders: [
-        { id: "osd", active: root.osdOpen, component: osdComponent, width: root.osdWidth },
-        { id: "notification", active: root.latestNotification !== null, component: notificationComponent, width: root.notificationWidth },
-        { id: "battery", active: root.batteryAlertActive, component: batteryComponent, width: root.batteryWidth },
-        { id: "recording", active: root.isRecording, component: recordingComponent, width: root.recordingWidth },
-        { id: "timer", active: root.hasActiveTimer, component: timerComponent, width: root.timerWidth },
-        { id: "media", active: root.hasMedia, component: mediaComponent, width: root.mediaWidth }
+        { id: "osd", active: root.osdOpen, component: osdComponent },
+        { id: "notification", active: root.latestNotification !== null, component: notificationComponent },
+        { id: "battery", active: root.batteryAlertActive, component: batteryComponent },
+        { id: "recording", active: root.isRecording, component: recordingComponent },
+        { id: "timer", active: root.hasActiveTimer, component: timerComponent },
+        { id: "media", active: root.hasMedia, component: mediaComponent },
+        { id: "session", active: root.sessionOpen, component: sessionComponent }
     ]
 
-    readonly property var alwaysWinIds: ["notification", "battery", "osd"]
+    // The fork's always-winning views (its session strip among them): they take the pill whatever a badge picked
+    readonly property var alwaysWinIds: ["session", "notification", "battery", "osd"]
 
     readonly property var activeOthers: root.contentProviders.filter(p => !root.alwaysWinIds.includes(p.id) && p.active)
 
@@ -450,6 +473,8 @@ Item {
             return root.batteryIcon();
         case "osd":
             return root.osdIcon();
+        case "session":
+            return "power_settings_new";
         default:
             return "circle";
         }
@@ -457,8 +482,30 @@ Item {
 
     readonly property string activeContentId: root.displayedProvider?.id ?? "idle"
 
+    // The pill's width for a view (contentProviders' id; null: the idle view)
+    function widthFor(provider: var): real {
+        switch (provider?.id ?? "") {
+        case "osd":
+            return root.osdWidth;
+        case "notification":
+            return root.notificationWidth;
+        case "battery":
+            return root.batteryWidth;
+        case "recording":
+            return root.recordingWidth;
+        case "timer":
+            return root.timerWidth;
+        case "media":
+            return root.mediaWidth;
+        case "session":
+            return root.sessionWidth;
+        default:
+            return root.idleWidth;
+        }
+    }
+
     implicitHeight: root.pillHeight
-    implicitWidth: (root.displayedProvider?.width ?? root.idleWidth)
+    implicitWidth: root.widthFor(root.displayedProvider)
         + (root.badgeProviders.length > 0 ? root.badgeProviders.length * (root.badgeSpacing + root.badgeSize) : 0)
 
     Behavior on implicitWidth {
@@ -473,7 +520,7 @@ Item {
         id: pill
         anchors.left: parent.left
         anchors.verticalCenter: parent.verticalCenter
-        width: root.displayedProvider?.width ?? root.idleWidth
+        width: root.widthFor(root.displayedProvider)
         height: root.pillHeight
         color: root.isMaterial || (End4PcState.barCenterOnly && root.barConf.cornerStyle === 0) ? "transparent"
             : root.barConf.followFrameColor ? Appearance.getColorFromName(root.barConf.frameColor)
@@ -515,6 +562,18 @@ Item {
             onTriggered: idleToggleWheelHandler.coolingDown = false
         }
 
+        // caelestia4: a click on the pill opens (or closes) the island's expanded panel on this screen. Declared before
+        // the view's Loader, so a button inside a view (media controls, the timer's pause and stop, the recording stop,
+        // the bell, a notification, the session buttons) is above it and takes its own click first.
+        MouseArea {
+            id: expandArea
+            anchors.fill: parent
+            cursorShape: Qt.PointingHandCursor
+            acceptedButtons: Qt.LeftButton
+            enabled: root.live
+            onClicked: root.toggleExpanded()
+        }
+
         Loader {
             id: contentLoader
             anchors.fill: parent
@@ -545,6 +604,13 @@ Item {
         Component {
             id: notificationComponent
             DiNotifs {
+                di: root
+            }
+        }
+
+        Component {
+            id: sessionComponent
+            DiSession {
                 di: root
             }
         }

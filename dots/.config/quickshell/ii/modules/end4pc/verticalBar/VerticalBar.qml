@@ -1,4 +1,4 @@
-// Ported from pctrade/end4-pC fdbcc08 (GPL-3.0-or-later as upstream), modules/ii/verticalBar/VerticalBar.qml; caelestia4 changes: reads end4pc.bar and End4PcAppearance, one per Caelestia screen, hidden per screen (not on lock), no IPC/shortcuts of its own, no glass, fills End4PcState's reserved edges
+// Ported from pctrade/end4-pC fdbcc08 (GPL-3.0-or-later as upstream), modules/ii/verticalBar/VerticalBar.qml; caelestia4 changes: reads end4pc.bar and End4PcAppearance, one per Caelestia screen, hidden per screen (not on lock), no IPC/shortcuts of its own, no glass, fills End4PcState's reserved edges, holds the dynamic island's expanded panel (IslandPanel)
 pragma ComponentBehavior: Bound
 
 import QtQuick
@@ -59,6 +59,10 @@ Scope {
         value: BarControl.reservedFor("right")
         restoreMode: Binding.RestoreBindingOrValue
     }
+
+    // The dynamic island's expanded panel, one window per screen while it is open there (Super+M, a click on the
+    // island, the media item). Here so it exists only while this bar is loaded.
+    IslandPanel {}
 
     Variants {
         // For each screen with Caelestia drawers (the drawers a bar button opens live there)

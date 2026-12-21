@@ -26,8 +26,14 @@
 #      islandShown plus "this screen's bar not hidden, not under a fullscreen window Caelestia's drawers go over", and
 #      islandShown must stay "the horizontal end-4 bar is up with the island, not hidden by Super+J on every screen, not
 #      auto-hiding" and be read only there and by the island (which shows the OSD and popups only then: never both);
-#      or the island takes its OSD or notifications from anywhere but Caelestia's adapters, has a session view of its
-#      own beside Caelestia's session drawer, or puts a notification before the OSD
+#      or the island takes its OSD or notifications from anywhere but Caelestia's adapters, runs its session strip
+#      (DiSession) through anything but end-4's Session lock/suspend and Caelestia's session commands, or puts a
+#      notification before the OSD; or the island is not on every horizontal end-4 bar (dynamicIslandEnabled)
+#   6. the Caelestia dashboard can open while a preset's end-4 bar is up (the owner's rule, 2026-12-21): Interactions
+#      must refuse and clear screenState.dashboard on end4BarActive (one place for every writer), dashboard/Wrapper.qml
+#      must not draw then, KeybindBridge's Super+M / mediaControlsOpen / mediaControlsClose and the mediaControls IPC
+#      must go to the island (End4PcState.setFocusedIslandExpanded) while barActive, and nothing under modules/end4pc
+#      may open the dashboard
 # Usage: tools/tests/end4pc-switch/run.sh        Exit: 0 passed, 1 failed
 set -uo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/../../.." || exit 1
@@ -220,10 +226,13 @@ for p in qml:
     t = code(read(p))
     for mem in re.findall(r"End4PcState\.(\w+)", t):
         # KeybindBridge sends Super+J to whichever bar is up: it reads barActive and calls the end-4 bar's per-screen
-        # hide (checked in 4)
+        # hide (checked in 4). It also sends Super+M (the mediaControls names) to the island's expanded panel while the
+        # end-4 bar is up, and Ctrl+Alt+Delete (the session names) to the island's session strip when the island takes
+        # it (checked in 6): the two entry points End4PcState offers for that, nothing that gates
         # Nexus shows the preset's bar read-only (Panels > Preset bar, Bar in use, the OSD and pop-up notes) through
         # End4PcState.nexusSummary alone: a summary that gates nothing, allowed under modules/caelestia/nexus only
-        if mem not in allowed and not (p == C + "KeybindBridge.qml" and mem in ("barActive", "setFocusedBarHidden")) \
+        if mem not in allowed and not (p == C + "KeybindBridge.qml" and mem in ("barActive", "setFocusedBarHidden",
+                                                                                 "setFocusedIslandExpanded", "setFocusedIslandSession")) \
                 and not (p in ISLAND_HOLDERS and mem == "islandHoldsOn") \
                 and not (p.startswith(C + "nexus/") and mem == "nexusSummary"):
             other.append(f"{p[len(C):]}: End4PcState.{mem}")
@@ -348,9 +357,11 @@ cw = code(read(C + "drawers/ContentWindow.qml"))
 check("WlrLayershell.layer: (fsTransitionProg > 0 && contentItem.Config.general.showOverFullscreen) || (specialWs && "
       "hasFullscreenOnNormalWs) ? WlrLayer.Overlay : WlrLayer.Top" in cw,
       "drawers/ContentWindow.qml: the layer rule islandHoldsOn mirrors is unchanged (update both together)")
-check(re.search(r"readonly property bool dynamicIslandEnabled: root\.listHas\(root\.supportedItems, \"dynamicIsland\"\)\s*"
-                r"&& root\.listHas\(root\.layouts\.middleLayout, \"dynamicIsland\"\) && !root\.vertical\n", st),
-      "End4PcState.dynamicIslandEnabled: the island in the middle layout of a horizontal bar (the active preset's)")
+check(re.search(r"readonly property bool dynamicIslandEnabled: root\.listHas\(root\.supportedItems, \"dynamicIsland\"\) && root\.wanted\s*"
+                r"&& !root\.vertical\n", st)
+      and "End4PcState.withIsland(filterLayout(root.conf.layouts.middleLayout, \"middleLayout\"))" in code(read(II + "modules/end4pc/bar/BarContent.qml")),
+      "End4PcState.dynamicIslandEnabled: the island on every horizontal end-4 bar (BarContent adds it to the middle "
+      "when the preset lacks it), whatever the preset's layout says")
 osd = code(read(C + "osd/Wrapper.qml"))
 check(IMPORT.search(read(C + "osd/Wrapper.qml"))
       and "readonly property bool islandHolds: E4PC.End4PcState.islandHoldsOn(root.screen, Config.general.showOverFullscreen)\n" in osd
@@ -393,15 +404,50 @@ order = re.findall(r"\{ id: \"(\w+)\", active:", di)
 check(order[:2] == ["osd", "notification"], "the island: the OSD wins over a notification (" + ", ".join(order[:2]) + ")")
 # the island's sources are Caelestia's: never end-4's notification service (a second server), nor its OSD state
 isl = "".join(code(read(II + "modules/end4pc/bar/" + f)) for f in
-              ("DynamicIsland.qml", "DiIdle.qml", "DiMedia.qml", "DiNotifs.qml", "DiOsd.qml", "DiTimers.qml"))
+              ("DynamicIsland.qml", "DiIdle.qml", "DiMedia.qml", "DiNotifs.qml", "DiOsd.qml", "DiTimers.qml", "DiSession.qml",
+               "IslandPanel.qml", "IslandPanelContent.qml", "IslandPlayer.qml"))
+ses = code(read(II + "modules/end4pc/bar/DiSession.qml"))
 check(re.search(r"target: CA\.Audio", isl) and "CA.Brightness.getMonitorForScreen(root.screen)" in isl
       and "End4PcNotifications.popupList" in isl and not re.search(r"(^|[^\w])Notifications\.", isl)
       and "osdVolumeOpen" not in isl and "diSessionOpen" not in isl
       and "End4PcNotifications.newestPopup(" in isl
-      and not os.path.exists(II + "modules/end4pc/bar/DiSession.qml") and not re.search(r"\bsession\b", isl, re.I)
+      and "E4F.Session.lock()" in ses and "E4F.Session.suspend()" in ses
+      and "CC.GlobalConfig.session?.commands?.reboot" in ses and "CC.GlobalConfig.session?.commands?.shutdown" in ses
+      and not re.search(r"Session\.(reboot|poweroff)\(", ses)
       and 'BarControl.toggleDrawer(diIdleRoot.di.screen, "sidebar")' in isl,
-      "the island: OSD from CA.Audio / CA.Brightness, popups from End4PcNotifications, no session view of its own (the "
-      "session drawer is it), the bell opens the sidebar through BarControl")
+      "the island: OSD from CA.Audio / CA.Brightness, popups from End4PcNotifications, its session strip through end-4's "
+      "lock / suspend and Caelestia's session commands (never Session.reboot/poweroff, which kill every window), the bell "
+      "opens the sidebar through BarControl")
+
+# 6. no Caelestia dashboard while a preset's end-4 bar is up (the owner's rule, 2026-12-21)
+it = code(read(C + "drawers/Interactions.qml"))
+m = re.search(r"function onDashboardChanged\(\) \{\s*if \(root\.screenState\.dashboard && root\.end4BarActive\) \{\s*"
+              r"root\.screenState\.dashboard = false;\s*return;\s*\}", it)
+check(m, "Interactions: a dashboard opened while the end-4 bar is up is shut at once (every writer: shortcuts, IPC, flags)")
+m = re.search(r"onEnd4BarActiveChanged: \{(.*?)\n    \}", it, re.S)
+check(m and re.search(r"if \(end4BarActive\)\s*screenState\.dashboard = false;", m.group(1)),
+      "Interactions: a dashboard open when the end-4 bar comes up closes")
+dw = read(C + "dashboard/Wrapper.qml")
+check(IMPORT.search(dw) and "readonly property bool shouldBeActive: screenState.dashboard && Config.dashboard.enabled && "
+      "!E4PC.End4PcState.caelestiaHidden\n" in code(dw),
+      "dashboard/Wrapper.qml: never drawn while the end-4 bar is up")
+kb = code(read(C + "KeybindBridge.qml"))
+m = re.search(r"function mediaControls\(value: var\): void \{(.*?)\n    \}", kb, re.S)
+check(m and re.search(r"if \(E4PC\.End4PcState\.barActive\)\s*E4PC\.End4PcState\.setFocusedIslandExpanded\(value\);\s*"
+                      r"else\s*root\.setDrawer\(\"dashboard\", value\);", m.group(1)),
+      "KeybindBridge: Super+M goes to the island's expanded panel while the end-4 bar is up, else the dashboard")
+check(len(re.findall(r"root\.mediaControls\((\"toggle\"|true|false)\)", kb)) == 6
+      and 'setDrawer("dashboard"' not in kb.replace(m.group(1) if m else "", ""),
+      "KeybindBridge: mediaControlsToggle/Open/Close and the three mediaControls IPC calls all go through mediaControls()")
+m = re.search(r"function session\(value: var\): void \{(.*?)\n    \}", kb, re.S)
+check(m and "E4PC.End4PcState.setFocusedIslandSession(value)" in m.group(1)
+      and len(re.findall(r"root\.session\((\"toggle\"|true|false)\)", kb)) == 6,
+      "KeybindBridge: Ctrl+Alt+Delete and the session names go to the island's strip when it takes them, else the drawer")
+opens = []
+for p in qml:
+    if p.startswith(II + "modules/end4pc/") and re.search(r"Drawer\([^)]*\"dashboard\"", code(read(p))):
+        opens.append(p[len(II):])
+check(not opens, "nothing under modules/end4pc opens Caelestia's dashboard" + (": " + ", ".join(opens) if opens else ""))
 
 print("end4pc-switch: " + ("FAILED" if fail else "passed"))
 sys.exit(fail)

@@ -1,4 +1,4 @@
-// Ported from pctrade/end4-pC fdbcc08 (GPL-3.0-or-later as upstream), services/Notifications.qml (popupList, silent, unread only); caelestia4 changes: a view over Caelestia's notification service (read-only, but for what Caelestia's own popup does on hover and click), the newest popup picked here (Caelestia's list is newest first, the fork's oldest first), a critical one first
+// Ported from pctrade/end4-pC fdbcc08 (GPL-3.0-or-later as upstream), services/Notifications.qml (popupList, silent, unread only); caelestia4 changes: a view over Caelestia's notification service (read-only, but for what Caelestia's own popup does on hover, click, its action buttons and its close button), the newest popup picked here (Caelestia's list is newest first, the fork's oldest first), a critical one first
 pragma Singleton
 
 import QtQuick
@@ -19,14 +19,18 @@ import qs.modules.caelestia.adapters as CA
 //   notifications not yet dismissed (what Caelestia's notification list shows) stand in for it.
 // While the dynamic island is on screen Caelestia's own popups are held back (End4PcState.islandHoldsOn), so the island
 // is the popup then: the functions below do what Caelestia's popup (modules/caelestia/notifications/Notification.qml)
-// does with the same notification, so holding its popups back takes as little away as a one-line pill allows. Action
-// buttons, inline reply and "Ask agent" stay in the sidebar's notification list.
+// does with the same notification, so holding its popups back takes as little away as a one-line pill allows. The
+// island's expanded panel (bar/IslandPanel.qml) lists the notifications not yet dismissed with their action buttons and
+// a close button (invokeAction, close: what Caelestia's popup buttons do). Inline reply and "Ask agent" stay in the
+// sidebar's notification list.
 Singleton {
     id: root
 
     readonly property var popupList: CA.Notifs.popups
     readonly property bool silent: CA.Notifs.dnd
     readonly property int unread: CA.Notifs.notClosed.length
+    // The notifications not yet dismissed, newest first (what Caelestia's notification list shows)
+    readonly property var notClosed: CA.Notifs.notClosed
 
     // The popup the island shows: the newest critical one still open, else the newest one still open. Critical first,
     // because with Caelestia's popups held back a newer ordinary popup would otherwise hide it from view (Caelestia
@@ -59,6 +63,20 @@ Singleton {
         if ((CC.GlobalConfig.notifs?.actionOnClick ?? false) && actions.length === 1 && typeof actions[0]?.invoke === "function")
             actions[0].invoke();
         root.dismissPopup(notif);
+    }
+
+    // An action button of the expanded panel: what Caelestia's popup action button does (the action's own invoke; a
+    // saved notification from history has plain data there and nothing runs)
+    function invokeAction(action: var): void {
+        if (action && typeof action.invoke === "function")
+            action.invoke();
+    }
+
+    // The close button: what Caelestia's popup close button does (the notification is dismissed for good, out of the
+    // list as well)
+    function close(notif: var): void {
+        if (notif && typeof notif.close === "function")
+            notif.close();
     }
 
     function dismissPopup(notif: var): void {

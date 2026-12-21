@@ -129,8 +129,8 @@ tools/greetd-setup.sh             # optional, sudo: the login screen (greetd + R
 ## Presets and the bar
 
 A preset (Nexus → Wallpaper & style → Presets, or Ctrl+Super+P for the next one) sets the wallpaper, desktop widgets,
-colours, lock screen wallpaper and avatar. Some presets also bring end-4's bar, and with it, if the preset has them,
-end-4's dock and the dynamic island in the middle of the bar. Each installed preset says which bar it gives:
+colours, lock screen wallpaper and avatar. Some presets also bring end-4's bar, and with it the dynamic island in the
+middle of the bar and, if the preset turns it on, end-4's dock. Each installed preset says which bar it gives:
 **end-4 bar** or **Caelestia bar**.
 
 - **One bar at a time.** While a preset with end-4's bar is applied, that bar (at the top or bottom, or on the left or
@@ -142,10 +142,20 @@ end-4's dock and the dynamic island in the middle of the bar. Each installed pre
   Taskbar) applies only to the Caelestia bar.
 - **The dock** shows only with end-4's bar, and only if the preset turns it on. It never shows beside the Caelestia
   bar.
-- **The island** shows media, volume, brightness, notifications and timers. It comes only with a horizontal bar that
-  has it. While it is on screen, Caelestia's own on-screen display and notification popups step aside so nothing
-  shows twice.
-- **Super+J** hides and shows whichever bar is up, on the focused screen.
+- **The island** shows media, volume, brightness, notifications, timers and recording. It is in the middle of every
+  horizontal end-4 bar: when the preset's bar does not have it, the shell adds it there (the preset itself is not
+  changed). Click it, or press **Super+M** (the bar's media item does the same), and it expands into a panel under it:
+  the media player with its controls, your notifications with their buttons, the running timer, and Lock, Sleep,
+  Reboot and Shutdown. A click outside or Super+M again closes it. While the island is on screen, Caelestia's own
+  on-screen display and notification popups step aside so nothing shows twice, and **Ctrl+Alt+Delete** opens the
+  island's own Lock / Sleep / Reboot / Shutdown strip (the power button still opens the full session menu). A
+  vertical bar has no island in it (end-4's has none either): there Super+M opens the same panel at the top centre of
+  the screen, and Caelestia's on-screen display and popups stay.
+- **No dashboard with end-4's bar.** While a preset's end-4 bar is up, the Caelestia dashboard (media, calendar,
+  weather, system stats) does not open at all, from the screen edge, a shortcut or a command: Super+M opens the
+  island's panel instead. Presets that keep the Caelestia bar keep the dashboard as it was.
+- **Super+J** hides and shows whichever bar is up, on the focused screen. Hiding end-4's bar hides its island too, and
+  Caelestia's on-screen display and popups come back on that screen.
 - **Taskbar settings** (Nexus → Panels → Taskbar) are for the Caelestia bar, except tray pinning, which end-4's bar
   uses too. The preset owns end-4's bar, so there is no editor for it: apply another preset to change it. A few of
   your own settings do reach it (Panels → Preset bar → Your settings): the dead pixel fix, grey tray icons, the short

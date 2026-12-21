@@ -52,9 +52,10 @@ if [[ $(grep -c 'component: PanelWindow {' "$popup") -ne 1 ]] ||
   echo "FAIL: StyledPopup.qml no longer has exactly one 'component: PanelWindow {' (update run.sh)"; exit 1
 fi
 sed -i 's/component: PanelWindow {/component: TestPanelWindow {/' "$popup"
-# The same for the bars' windows (horizontal and vertical), one PanelWindow each (the stand-in copied next to them).
-# The frame has no window of its own (frame/FrameEdge.qml is drawn in Caelestia's exclusion windows)
-for f in modules/end4pc/bar/Bar.qml modules/end4pc/verticalBar/VerticalBar.qml; do
+# The same for the bars' windows (horizontal and vertical) and the island's expanded panel, one PanelWindow each (the
+# stand-in copied next to them). The frame has no window of its own (frame/FrameEdge.qml is drawn in Caelestia's
+# exclusion windows)
+for f in modules/end4pc/bar/Bar.qml modules/end4pc/verticalBar/VerticalBar.qml modules/end4pc/bar/IslandPanel.qml; do
   if [[ $(grep -c 'PanelWindow' "$shell/$f") -ne 1 ]] || ! grep -qE '(component|component [A-Za-z]+): PanelWindow \{' "$shell/$f"; then
     echo "FAIL: $f no longer has exactly one PanelWindow component (update run.sh)"; exit 1
   fi

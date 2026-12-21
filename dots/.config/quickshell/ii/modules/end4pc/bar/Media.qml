@@ -1,4 +1,4 @@
-// Ported from pctrade/end4-pC fdbcc08 (GPL-3.0-or-later as upstream), modules/ii/bar/Media.qml; caelestia4 changes: no shell or curl cover-art download (the image loads the player's URL itself, as Caelestia's CoverArt does), left click opens Caelestia's dashboard on its Media tab, no style editor, reads end4pc.bar and End4PcAppearance, track text shown as plain text
+// Ported from pctrade/end4-pC fdbcc08 (GPL-3.0-or-later as upstream), modules/ii/bar/Media.qml; caelestia4 changes: no shell or curl cover-art download (the image loads the player's URL itself, as Caelestia's CoverArt does), left click opens the dynamic island's expanded panel (its media card) on this screen, no style editor, reads end4pc.bar and End4PcAppearance, track text shown as plain text
 pragma ComponentBehavior: Bound
 import qs.modules.common
 import qs.modules.common.widgets
@@ -7,7 +7,6 @@ import qs.services
 import qs.modules.end4pc
 import qs.modules.end4pc.widgets
 import qs.modules.caelestia.adapters as CA
-import Caelestia.Config as CC
 import Qt5Compat.GraphicalEffects
 import QtQuick
 import QtQuick.Layouts
@@ -15,8 +14,8 @@ import Quickshell
 import Quickshell.Services.Mpris
 
 // caelestia4: the fork's bar media item (bar id "media"). The player is MprisController's, which follows the owner's
-// media.preferredPlayer (never a preset's). Left click toggles Caelestia's dashboard on this bar's screen, opened on its
-// Media tab, the way Super+M does (the fork opened its own media controls window, which this shell does not have).
+// media.preferredPlayer (never a preset's). Left click toggles the dynamic island's expanded panel on this bar's screen,
+// whose first card is the media player, the way Super+M does (the fork opened its media controls card).
 //
 // Cover art: the fork downloaded http(s) art through a shell running curl, with the URL pasted into the script, so a
 // player could run shell code through its art URL (plan D6). Here no process runs at all: the image is given the
@@ -52,20 +51,16 @@ Item {
         return "";
     }
 
-    // Toggle Caelestia's dashboard on this bar's screen, on the Media tab, through BarControl (shortcut mode, so the
-    // drawers window's stale pointer position neither closes it at once nor keeps it open, critique E1; nothing opens
-    // over a fullscreen window, as with the dashboard shortcut in Shortcuts.qml).
+    // Toggle the dynamic island's expanded panel on this bar's screen (End4PcState.setIslandExpanded; its first card is
+    // the media player), the way the fork's media item toggled its media controls card under the bar (its
+    // mediaControlsOpen). Not Caelestia's dashboard: the owner's rule is that the dashboard never opens while the end-4
+    // bar is up, and this item exists only then. On a vertical bar the panel comes at the top centre of the screen.
+    // Nothing opens over a fullscreen window (End4PcState checks it); closing always works.
     function toggleMediaDrawer(): void {
         const screen = root.QsWindow.window?.screen ?? null;
         if (!screen)
             return;
-        if (!BarControl.drawerOpen(screen, "dashboard") && !BarControl.screenHasFullscreen(screen)) {
-            // The Media tab is the second tab when the Dashboard tab is shown, else the first (dashboard/Content.qml)
-            const dash = CC.GlobalConfig.dashboard;
-            if (dash?.showMedia ?? true)
-                CA.ShellState.forScreen(screen).dashboardTab = (dash?.showDashboard ?? true) ? 1 : 0;
-        }
-        BarControl.toggleDrawer(screen, "dashboard");
+        End4PcState.setIslandExpanded(screen.name ?? "", "toggle");
     }
 
     Layout.fillHeight: true

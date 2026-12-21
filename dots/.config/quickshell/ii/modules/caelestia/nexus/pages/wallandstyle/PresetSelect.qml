@@ -9,6 +9,7 @@ import Caelestia.I18n
 import qs.modules.caelestia.components
 import qs.modules.caelestia.components.controls
 import qs.modules.common as E4C // caelestia4: keep
+import qs.modules.end4pc as E4PC // caelestia4: keep (whether a preset's end-4 bar is up: no dashboard then)
 import qs.modules.caelestia.adapters
 import qs.modules.caelestia.nexus.common
 
@@ -538,7 +539,8 @@ PageBase {
                 Layout.leftMargin: Tokens.padding.small
                 Layout.bottomMargin: Tokens.spacing.small
                 visible: root.presetsOn && Config.dashboard.enabled
-                text: Tr.tr("With presets on, the screen's top edge doesn't open the dashboard: Super+M does.")
+                // caelestia4: with a preset's end-4 bar up the dashboard does not open at all (drawers/Interactions.qml)
+                text: E4PC.End4PcState.caelestiaHidden ? Tr.tr("While the preset's end-4 bar is up the dashboard doesn't open: Super+M expands the dynamic island.") : Tr.tr("With presets on, the screen's top edge doesn't open the dashboard: Super+M does.")
                 color: Colours.palette.m3outline
                 font: Tokens.font.label.medium
                 wrapMode: Text.WordWrap

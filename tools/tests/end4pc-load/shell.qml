@@ -20,13 +20,19 @@
 // newest popup (a critical one first) from Caelestia's list, hover holds a popup and a click takes it down; it goes
 // idle (OSD closed, timers stopped) once it is off screen. End4PcState.islandShown is true only while the horizontal
 // bar is up with the island in its middle, not hidden on every screen and not auto-hiding, and islandHoldsOn (the
-// gate Caelestia's OSD and popups read) also not on a screen whose bar Super+J hid. Nothing here dispatches to a compositor or launches an app (the weather
-// service is a stub: no request).
+// gate Caelestia's OSD and popups read) also not on a screen whose bar Super+J hid. The island is on every horizontal
+// end-4 bar: a preset middle without it gets it at the centre index (End4PcState.withIsland, Nexus counts it), a vertical
+// bar has none in the bar but opens its expanded panel; the expanded panel and the session strip open per screen and
+// close on Super+J, the lock and the end-4 bar going; the session strip needs the island. The expanded panel's content
+// (IslandPanelContent: the player card, the timer, the notifications, the session strip) is made on its own. Nothing here
+// dispatches to a compositor or launches an app (the weather service is a stub: no request; the session buttons are never
+// clicked).
 // Prints PASS/FAIL lines and "LOAD DONE fails=N"; run.sh also fails on any warning from an end4pc file. Run by run.sh
 pragma ComponentBehavior: Bound
 
 import QtQuick
 import Quickshell
+import qs
 import qs.modules.common
 import qs.services as Svc
 import qs.modules.end4pc as E
@@ -69,7 +75,8 @@ ShellRoot {
         const sum0 = E.End4PcState.nexusSummary;
         check(sum0.active === false && sum0.edge === "top" && sum0.left === 3 && sum0.middle === 1 && sum0.right === 4
             && sum0.dock === false && sum0.dockEdge === "bottom" && sum0.dockPins === 2 && sum0.island === false
-            && sum0.islandInBar === false && sum0.frame === 0 && sum0.autoHide === false && sum0.hiddenScreens === 0,
+            && sum0.islandInBar === false && sum0.islandMode === "none" && sum0.frame === 0 && sum0.autoHide === false
+            && sum0.hiddenScreens === 0,
             "End4PcState.nexusSummary with no preset bar: " + JSON.stringify(sum0));
         check(E.End4PcState.drawnCount(["clockWidget", "divisor", "../x", "dynamicIsland"], false) === 1
             && E.End4PcState.drawnCount(["clockWidget", "dynamicIsland"], true) === 2,
@@ -314,8 +321,21 @@ ShellRoot {
         make(bIsland, "DynamicIsland");
         root.islandItem = root.made[root.made.length - 1] ?? null;
         for (const [c, n] of [[bDiIdle, "DiIdle"], [bDiMedia, "DiMedia"], [bDiNotifs, "DiNotifs"], [bDiOsd, "DiOsd"],
-                [bDiTimers, "DiTimers"]])
+                [bDiTimers, "DiTimers"], [bDiSession, "DiSession"]])
             make(c, n, { di: root.islandItem });
+        const ses = root.made[root.made.length - 1];
+        check(ses?.actions?.length === 4 && ses.actions.map(a => a.icon).join(",") === "lock,dark_mode,restart_alt,power_settings_new",
+            "DiSession: the fork's four actions, Lock, Sleep, Reboot, Shutdown (never clicked here)");
+        const sp = (root.islandItem?.contentProviders ?? []).find(p => p.id === "session");
+        check(sp && root.islandItem.widthFor(sp) === 164 && sp.active === false && root.islandItem.alwaysWinIds.includes("session")
+            && typeof root.islandItem.sessionDone === "function" && typeof root.islandItem.toggleExpanded === "function",
+            "DynamicIsland: the fork's session strip is a 164 px always-winning view, closed until asked for");
+        // the expanded panel's pieces, made on their own (their window, IslandPanel, needs a screen: none offscreen)
+        make(bIslandPlayer, "IslandPlayer (no player)", { player: null });
+        make(bIslandContent, "IslandPanelContent", { screenName: "e4pc-test" });
+        const pc = root.made[root.made.length - 1];
+        check(pc && pc.engagedTimerKind === "" && pc.shownNotifications.length === 0 && pc.implicitWidth > 0,
+            "IslandPanelContent: no timer, no notification, the fork's 440 px card width (" + pc?.implicitWidth + ")");
         // the views go before the island they read when the made objects are destroyed (in the bar they go with it)
         if (root.islandItem !== null) {
             root.made.splice(root.made.indexOf(root.islandItem), 1);
@@ -485,8 +505,9 @@ ShellRoot {
         const sum = E.End4PcState.nexusSummary;
         check(sum.active === true && sum.edge === "top" && sum.left === 5 && sum.middle === 5 && sum.right === 11
             && sum.dock === true && sum.dockEdge === "bottom" && sum.dockPins === 2 && sum.islandInBar === true
-            && sum.island === true && sum.frame === 0 && sum.autoHide === false,
+            && sum.islandMode === "bar" && sum.island === true && sum.frame === 0 && sum.autoHide === false,
             "End4PcState.nexusSummary with the preset's bar up: " + JSON.stringify(sum));
+        root.islandEverywhere(wide);
         Config.options.end4pc.bar.autoHide.enable = true;
         check(E.End4PcState.islandShown === false, "an auto-hiding bar: islandShown is false (Caelestia's OSD and popups stay)");
         Config.options.end4pc.bar.autoHide.enable = false;
@@ -530,6 +551,65 @@ ShellRoot {
             "FrameEdge: no input once the bar stops auto-hiding, and the edge is no longer hovered");
         E.End4PcState.setFrameHover("", "top", true);
     }
+    // The island on every end-4 preset: a middle without it gets it at the centre index (the preset file is not touched),
+    // and the expanded panel / session strip open and close per screen
+    function islandEverywhere(wide): void {
+        check(E.End4PcState.withIsland(["a", "b", "c", "d"]).join(",") === "a,b,dynamicIsland,c,d"
+            && E.End4PcState.withIsland(["a", "b", "c"]).join(",") === "a,dynamicIsland,b,c"
+            && E.End4PcState.withIsland([]).join(",") === "dynamicIsland"
+            && E.End4PcState.withIsland(["dynamicIsland", "a"]).join(",") === "dynamicIsland,a",
+            "End4PcState.withIsland: the island at the centre index when missing, nothing replaced, never twice");
+        const bar = Config.options.end4pc.bar;
+        const before = [];
+        for (let i = 0; i < bar.layouts.middleLayout.length; i++)
+            before.push(bar.layouts.middleLayout[i]); // a copy: the sequence read back follows the property
+        bar.layouts.middleLayout = ["clockWidget", "weatherBar", "visualizer", "avatar"];
+        const content = wide?.children?.[0] ?? null;
+        check(E.End4PcState.dynamicIslandEnabled && E.End4PcState.islandShown && E.End4PcState.islandAdded
+            && content?.effectiveMiddleLayout?.join(",") === "clockWidget,weatherBar,dynamicIsland,visualizer,avatar"
+            && bar.layouts.middleLayout.join(",") === "clockWidget,weatherBar,visualizer,avatar",
+            "a preset middle without the island: the bar draws it at the centre, the others in order, the layout untouched ("
+            + content?.effectiveMiddleLayout?.join(",") + ")");
+        check(E.End4PcState.nexusSummary.middle === 5 && E.End4PcState.nexusSummary.islandInBar === true,
+            "End4PcState.nexusSummary counts the island the bar adds (" + E.End4PcState.nexusSummary.middle + ")");
+        // the island's side widgets come only with an island the preset's layout names (the fork draws them only then):
+        // the added island brings none, even with leftWidget / rightWidget set
+        const sideLoaders = () => root.itemLoaders(wide, []).filter(l => l.objectName === "e4pcDiLeftWidget"
+            || l.objectName === "e4pcDiRightWidget");
+        const sidesAdded = sideLoaders();
+        check(sidesAdded.length === 2 && sidesAdded.every(l => !l.active),
+            "the island the bar adds brings no side widgets (" + sidesAdded.map(l => l.objectName + ":" + l.active).join(",") + ")");
+        bar.layouts.middleLayout = before;
+        const sidesNamed = sideLoaders();
+        check(sidesNamed.length === 2 && sidesNamed.every(l => l.active),
+            "an island the preset's middle names keeps its side widgets (" + sidesNamed.map(l => l.objectName + ":" + l.active).join(",")
+            + "; middle " + bar.layouts.middleLayout.join(",") + ", added " + E.End4PcState.islandAdded + ")");
+        // the expanded panel and the session strip, per screen (offscreen there is no monitor: never a fullscreen one)
+        const S = E.End4PcState;
+        check(S.setIslandExpanded("e4pc-x", true) && S.islandExpandedOn("e4pc-x") && !S.islandExpandedOn("e4pc-y")
+            && S.setIslandExpanded("e4pc-x", "toggle") && !S.islandExpandedOn("e4pc-x"),
+            "End4PcState: the expanded panel opens and toggles on one screen only");
+        S.setIslandExpanded("e4pc-x", true);
+        check(S.setIslandSession("e4pc-x", true) && S.islandSessionOn("e4pc-x"), "End4PcState: the session strip opens with the island up");
+        S.setBarHidden("e4pc-x", true);
+        check(!S.islandExpandedOn("e4pc-x") && !S.islandSessionOn("e4pc-x") && !S.setIslandExpanded("e4pc-x", true)
+            && !S.setIslandSession("e4pc-x", true),
+            "Super+J on a screen closes its expanded panel and session strip, and neither opens while its bar is hidden");
+        S.setBarHidden("e4pc-x", false);
+        S.setIslandExpanded("e4pc-x", true);
+        S.setIslandSession("e4pc-x", true);
+        GlobalStates.screenLocked = true;
+        check(!S.islandExpandedOn("e4pc-x") && !S.islandSessionOn("e4pc-x") && !S.setIslandExpanded("e4pc-x", true),
+            "the lock closes the expanded panel and the session strip, and nothing opens behind it");
+        GlobalStates.screenLocked = false;
+        check(!S.setIslandExpanded("", true) && (CA.Hypr.focusedMonitor !== null || !S.setFocusedIslandExpanded(true)),
+            "no screen name (no focused monitor offscreen): nothing opens");
+        // the window scope: made with the bar; offscreen no screen, so no window
+        make(bIslandPanel, "IslandPanel (scope)");
+        // left open on purpose: the end-4 bar going (presets off) must close it
+        S.setIslandExpanded("e4pc-x", true);
+    }
+
     // The order things happen in across the turn to the vertical bar (verticalBarActive, the dock's ready)
     property var events: []
     // The preset turns its bar on its side while a horizontal bar, its items and a dock are up: still an end-4 bar, but
@@ -555,6 +635,10 @@ ShellRoot {
         Config.options.end4pc.bar.vertical = true;
         check(!E.End4PcState.dynamicIslandEnabled && !E.End4PcState.islandShown,
             "a vertical bar has no island: islandShown is false at once");
+        check(E.End4PcState.nexusSummary.islandMode === "panel" && E.End4PcState.setIslandExpanded("e4pc-v", true)
+            && E.End4PcState.islandExpandedOn("e4pc-v") && !E.End4PcState.setIslandSession("e4pc-v", true),
+            "a vertical bar: Super+M's panel still opens (at the top centre), the session strip does not (no pill)");
+        E.End4PcState.setIslandExpanded("e4pc-v", false);
         check(E.End4PcState.wanted && E.End4PcState.barActive && E.End4PcState.caelestiaHidden
             && !E.End4PcState.horizontalBarActive && !E.End4PcState.verticalBarActive,
             "a vertical preset bar: still the end-4 bar (barActive), but neither end-4 bar during the gap");
@@ -665,6 +749,9 @@ ShellRoot {
         check(E.End4PcState.reservedTop === 0, "presets off: the reserved edges are 0 at once");
         check(E.End4PcState.islandShown === false, "presets off: islandShown is false at once (Caelestia's OSD and popups back)");
         check(Object.keys(E.End4PcState.barHiddenScreens).length === 0, "presets off: no screen stays hidden by Super+J");
+        check(Object.keys(E.End4PcState.islandExpandedScreens).length === 0
+            && Object.keys(E.End4PcState.islandSessionScreens).length === 0 && !E.End4PcState.setIslandExpanded("e4pc-x", true),
+            "presets off: no expanded panel or session strip stays open, and none opens");
     }
     // A layout of divisors alone draws nothing: it is not an end-4 bar (preset-import's SEPARATOR_ITEMS)
     function divisorsOnly(): void {
@@ -763,6 +850,10 @@ ShellRoot {
     Component { id: bDiNotifs; B.DiNotifs {} }
     Component { id: bDiOsd; B.DiOsd {} }
     Component { id: bDiTimers; B.DiTimers {} }
+    Component { id: bDiSession; B.DiSession {} }
+    Component { id: bIslandPlayer; B.IslandPlayer { width: 440; height: 160 } }
+    Component { id: bIslandContent; B.IslandPanelContent {} }
+    Component { id: bIslandPanel; B.IslandPanel {} }
     Component { id: bGroup; B.BarGroup { widgetName: "clockWidget"; totalCount: 2 } }
     Component { id: bActiveWindow; B.ActiveWindow {} }
     Component { id: bAvatar; B.Avatar {} }

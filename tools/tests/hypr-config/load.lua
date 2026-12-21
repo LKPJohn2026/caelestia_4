@@ -47,7 +47,16 @@ real.layer_rule = function(spec)
     if ns then layerRules[ns] = spec end
     return handle
 end
-for _, n in ipairs({ "workspace_rule", "bind", "curve", "animation", "gesture", "monitor",
+-- the binds: key -> the dispatchers bound to it (a key can carry more than one, e.g. Ctrl+Alt+Delete's wlogout fallback)
+local binds = {}
+real.bind = function(key, action)
+    if type(key) == "string" then
+        binds[key] = binds[key] or {}
+        binds[key][#binds[key] + 1] = action
+    end
+    return handle
+end
+for _, n in ipairs({ "workspace_rule", "curve", "animation", "gesture", "monitor",
     "env", "exec_cmd", "dispatch", "device", "permission", "unbind" }) do
     real[n] = function() return handle end
 end
@@ -85,6 +94,19 @@ local ex = layerRules["caelestia-border-exclusion"]
 local qs = layerRules["quickshell:.*"]
 check(ex and ex.no_anim == true and qs and ex.blur == qs.blur and ex.ignore_alpha == qs.ignore_alpha,
     "the end-4 screen frame (drawn in caelestia-border-exclusion) has no animation and the quickshell:.* blur (as upstream end-4)")
+
+-- the shell's keys the preset bar and its dynamic island rely on (KeybindBridge routes them: Super+M expands the island
+-- while a preset's end-4 bar is up and opens the dashboard otherwise, Ctrl+Alt+Delete opens the island's session strip
+-- or the session drawer, Super+J hides the bar that is up)
+local function boundTo(key, global)
+    for _, a in ipairs(binds[key] or {}) do
+        if type(a) == "table" and a.dsp == "dsp.global" and a.args == global then return true end
+    end
+    return false
+end
+check(boundTo("SUPER + M", "quickshell:mediaControlsToggle"), "Super+M is the shell's mediaControlsToggle")
+check(boundTo("CTRL + ALT + Delete", "quickshell:sessionToggle"), "Ctrl+Alt+Delete is the shell's sessionToggle")
+check(boundTo("SUPER + J", "quickshell:barToggle"), "Super+J is the shell's barToggle")
 
 -- values that moved: from the file they live in now
 local function from(key, file, value)

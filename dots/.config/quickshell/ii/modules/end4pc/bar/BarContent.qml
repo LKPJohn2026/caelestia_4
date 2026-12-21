@@ -1,4 +1,4 @@
-// Ported from pctrade/end4-pC fdbcc08 (GPL-3.0-or-later as upstream), modules/ii/bar/BarContent.qml; caelestia4 changes: items only from BarControl's fixed id-to-file map (plan D4), reads end4pc.bar and End4PcAppearance, no glass, one delegate for the three sections
+// Ported from pctrade/end4-pC fdbcc08 (GPL-3.0-or-later as upstream), modules/ii/bar/BarContent.qml; caelestia4 changes: items only from BarControl's fixed id-to-file map (plan D4), reads end4pc.bar and End4PcAppearance, no glass, one delegate for the three sections, the dynamic island added to the middle when the preset lacks it
 import QtQuick
 import QtQuick.Layouts
 import Quickshell
@@ -58,8 +58,9 @@ Item {
     readonly property bool isPanel: root.conf.cornerStyle === 5
     readonly property real sideMargin: root.hasTabs ? 0
         : (root.useTabWrapper ? End4PcAppearance.gapsOut : (root.conf.cornerStyle === 1 || root.conf.cornerStyle === 5 ? 4 : 8))
-    // The island's side widgets come with the island (End4PcState.dynamicIslandEnabled: in the middle layout of a
-    // horizontal bar), and only while its id is in BarControl's map (turning the island off again is that one entry)
+    // The island's side widgets come with the island (End4PcState.dynamicIslandEnabled: on every horizontal end-4 bar,
+    // added to the middle when the preset lacks it), and only while its id is in BarControl's map (turning the island
+    // off again is that one entry)
     readonly property bool diEnabled: End4PcState.dynamicIslandEnabled && root.hasItem("dynamicIsland")
 
     readonly property bool trayHasItems: SystemTray.items.values.length > 0
@@ -86,7 +87,11 @@ Item {
     }
 
     readonly property var effectiveLeftLayout: filterLayout(root.conf.layouts.leftLayout, "leftLayout")
-    readonly property var effectiveMiddleLayout: filterLayout(root.conf.layouts.middleLayout, "middleLayout")
+    // The island goes into the drawn middle when the preset's layout lacks it (End4PcState.withIsland: at the centre
+    // index, nothing replaced, the preset file untouched), so every end-4 preset has it
+    readonly property var effectiveMiddleLayout: root.diEnabled
+        ? End4PcState.withIsland(filterLayout(root.conf.layouts.middleLayout, "middleLayout"))
+        : filterLayout(root.conf.layouts.middleLayout, "middleLayout")
     readonly property var effectiveRightLayout: filterLayout(root.conf.layouts.rightLayout, "rightLayout")
 
     // One entry per item of a section, for the shared delegate: its id, the section's count (for the group's end
@@ -308,23 +313,28 @@ Item {
             width: root.useTabWrapper ? (centerMaterialPill.width + (root.hasTabs && root.effectiveMiddleLayout.length > 0 ? (centerLeftOutwardCorner.implicitSize + centerRightOutwardCorner.implicitSize) : 0)) : middleRow.implicitWidth
             height: parent.height
 
-            // Dynamic island: left
+            // Dynamic island: left. The side widgets only when the preset's own middle layout has the island: a preset
+            // that leaves it out was never drawn with them by the fork (its bar shows them only beside an island the
+            // layout names), and the island the bar adds (End4PcState.islandAdded) must not bring items the preset
+            // never showed, some of which it already has elsewhere in its bar
             Loader {
                 id: diLeftWidget
+                objectName: "e4pcDiLeftWidget"
                 anchors.right: absoluteCenter.left
                 anchors.rightMargin: 8
                 anchors.verticalCenter: absoluteCenter.verticalCenter
-                active: root.diEnabled && root.conf.dynamicIsland.leftWidget !== "none" && root.hasItem(root.conf.dynamicIsland.leftWidget)
+                active: root.diEnabled && !End4PcState.islandAdded && root.conf.dynamicIsland.leftWidget !== "none" && root.hasItem(root.conf.dynamicIsland.leftWidget)
                 source: active ? root.getWidgetUrl(root.conf.dynamicIsland.leftWidget) : ""
             }
 
-            // Dynamic island: right
+            // Dynamic island: right (the same rule as the left one)
             Loader {
                 id: diRightWidget
+                objectName: "e4pcDiRightWidget"
                 anchors.left: absoluteCenter.right
                 anchors.leftMargin: 8
                 anchors.verticalCenter: absoluteCenter.verticalCenter
-                active: root.diEnabled && root.conf.dynamicIsland.rightWidget !== "none" && root.hasItem(root.conf.dynamicIsland.rightWidget)
+                active: root.diEnabled && !End4PcState.islandAdded && root.conf.dynamicIsland.rightWidget !== "none" && root.hasItem(root.conf.dynamicIsland.rightWidget)
                 source: active ? root.getWidgetUrl(root.conf.dynamicIsland.rightWidget) : ""
             }
 

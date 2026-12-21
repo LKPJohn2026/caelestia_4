@@ -106,6 +106,9 @@ msgstr "Đã cập nhật đầy đủ!"
 msgid "Almost identical to fidelity."
 msgstr "Gần như giống fidelity."
 
+msgid "Always on with the preset's bar. Super+M or a click on it expands it"
+msgstr "Luôn bật cùng thanh của preset. Super+M hoặc nhấp vào nó để mở rộng"
+
 msgid "Anti-flashbang"
 msgstr "Chống chói"
 
@@ -832,6 +835,9 @@ msgstr "Bình minh"
 msgid "Sunset"
 msgstr "Hoàng hôn"
 
+msgid "Super+M opens the dynamic island, not the dashboard"
+msgstr "Super+M mở đảo động, không phải bảng điều khiển"
+
 msgid "System is up to date"
 msgstr "Hệ thống đã cập nhật"
 
@@ -846,6 +852,12 @@ msgstr "Việc cần làm"
 
 msgid "Text"
 msgstr "Chữ"
+
+msgid "The dashboard does not open while it is up: Super+M expands the dynamic island instead. These settings apply again when the Caelestia bar comes back."
+msgstr "Bảng điều khiển không mở khi thanh đó đang hiện: thay vào đó Super+M mở rộng đảo động. Các cài đặt này áp dụng lại khi thanh Caelestia trở lại."
+
+msgid "The dashboard stays off while the preset's bar is up"
+msgstr "Bảng điều khiển luôn tắt khi thanh của preset đang hiện"
 
 msgid "The device is on a lap"
 msgstr "Thiết bị đang đặt trên đùi"
@@ -988,6 +1000,9 @@ msgstr "Độ ấm (%1K)"
 msgid "Weather"
 msgstr "Thời tiết"
 
+msgid "While the preset's end-4 bar is up the dashboard doesn't open: Super+M expands the dynamic island."
+msgstr "Khi thanh end-4 của preset đang hiện, bảng điều khiển không mở: Super+M mở rộng đảo động."
+
 msgid "Wi-Fi · right-click for networks"
 msgstr "Wi-Fi · chuột phải để xem mạng"
 
@@ -996,6 +1011,9 @@ msgstr "Gió"
 
 msgid "Wireless"
 msgstr "Không dây"
+
+msgid "With Super+M, at the top centre"
+msgstr "Bằng Super+M, ở chính giữa phía trên"
 
 msgid "Workspace %1"
 msgstr "Không gian làm việc %1"

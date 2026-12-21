@@ -716,6 +716,14 @@ def test_end4pc_clean(mod):
     tree, info = mod.clean_end4pc(doc)
     check(tree["bar"]["layouts"]["middleLayout"] == ["dynamicIsland"] and "bar.layouts.middleLayout[1]" in info["bad"],
           "the island at most once")
+    # the island is on every end-4 preset, but the shell adds it at run time (End4PcState.withIsland): the importer
+    # never writes it into a middle that lacks it, so the preset's layout stays the preset's
+    doc = {"panelFamily": "ii", "bar": {"layouts": {"leftLayout": ["workspaces"], "middleLayout": ["clockWidget", "sysTray"],
+                                                    "rightLayout": []}}}
+    tree, info = mod.clean_end4pc(doc)
+    check(tree["bar"]["layouts"]["middleLayout"] == ["clockWidget", "sysTray"] and not info["bad"]
+          and all("dynamicIsland" not in v for v in tree["bar"]["layouts"].values()),
+          "a middle without the island: written as the preset has it (the shell adds the island, not the importer)")
     doc = {"panelFamily": "ii", "bar": {"layouts": {"middleLayout": ["dynamicIsland"]},
                                         "dynamicIsland": {"leftWidget": "../x", "rightWidget": "Bar.qml"}}}
     tree, info = mod.clean_end4pc(doc)

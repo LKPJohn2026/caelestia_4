@@ -25,7 +25,8 @@ CustomMouseArea {
     property bool osdShortcutActive
     property bool utilitiesShortcutActive
     property bool sidebarShortcutActive
-    // caelestia4: presets on = the top edge opens no dashboard, by hover or drag; Super+M still does
+    // caelestia4: presets on = the top edge opens no dashboard, by hover or drag; Super+M still does while the preset
+    // keeps the Caelestia bar (with a preset's end-4 bar up the dashboard does not open at all: onDashboardChanged)
     readonly property bool presetsOn: E4C.Config.options.background.presetsEnabled
 
     // caelestia4 (plan D1, PR4): while a preset's end-4 bar is up, the Caelestia bar and frame are gone, and so are
@@ -79,11 +80,15 @@ CustomMouseArea {
     // when it comes back, and an open bar popout or tray menu, which would otherwise stay beside the end-4 bar until
     // the pointer moves (the bar they belong to is unloaded at once). closeTray first, while the bar may still exist.
     // A detached popout (window info, the "any" panel) is not the bar's and stays.
+    // The dashboard open when a preset brings its end-4 bar closes then (onDashboardChanged keeps it shut after), and it
+    // does not come back by itself when the Caelestia bar returns.
     onEnd4BarActiveChanged: {
         bar.closeTray();
         bar.isHovered = false;
         if (!popouts.isDetached)
             popouts.hasCurrent = false;
+        if (end4BarActive)
+            screenState.dashboard = false;
     }
 
     function withinPanelHeight(panel: Item, x: real, y: real): bool {
@@ -346,6 +351,13 @@ CustomMouseArea {
         }
 
         function onDashboardChanged() {
+            // caelestia4: the owner's rule (2026-12-21): while a preset's end-4 bar is up the Caelestia dashboard never
+            // opens, from any writer (the dashboard and showall shortcuts, the drawers IPC, anything else that sets the
+            // flag); Super+M expands the dynamic island instead (KeybindBridge). This one place catches them all.
+            if (root.screenState.dashboard && root.end4BarActive) {
+                root.screenState.dashboard = false;
+                return;
+            }
             if (root.screenState.dashboard) {
                 // Dashboard became visible, immediately check if this should be shortcut mode
                 const inDashboardArea = root.inTopPanel(root.panels.dashboard, root.mouseX, root.mouseY);

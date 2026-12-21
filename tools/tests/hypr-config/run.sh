@@ -2,7 +2,8 @@
 # caelestia4: tests for the Hyprland config's layout (dots/.config/hypr): hyprland.lua run with a stand-in `hl` on a
 # copy in a made-up home, for the load order (variables first, the custom/ files after the defaults, Nexus's shell
 # overrides last), settings that moved coming from their new file, no file loaded twice, and the custom/ files made
-# at login (custom/gaming.lua too) without touching one that exists. Offline: lua only, never hyprctl. Without lua
+# at login (custom/gaming.lua too) without touching one that exists, and the shell keys the preset bar and its dynamic
+# island rely on (Super+M, Ctrl+Alt+Delete, Super+J). Offline: lua only, never hyprctl. Without lua
 # it's skipped with a note (CI=true: a failure). Usage: tools/tests/hypr-config/run.sh (from the repo root)
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/../../.."

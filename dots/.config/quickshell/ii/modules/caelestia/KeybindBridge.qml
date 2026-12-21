@@ -2,9 +2,12 @@
 // end-4's keys call Quickshell global shortcuts (appid "quickshell") that are normally registered by
 // ii panels. In the caelestia family those ii panels are not loaded, so the same names are
 // registered here and routed to Caelestia's per-screen drawer state.
-//   Ctrl+Alt+Delete  sessionToggle      -> session menu
+//   Ctrl+Alt+Delete  sessionToggle      -> session menu (while a preset's dynamic island is on the focused screen: the
+//                    island's session strip, as end-4-pC's session shortcut opened it; End4PcState.setFocusedIslandSession)
 //   Super+N          sidebarRightToggle -> notification sidebar
-//   Super+M          mediaControlsToggle -> dashboard (media lives there)
+//   Super+M          mediaControlsToggle -> dashboard (media lives there); while a preset's end-4 bar is up the
+//                    dashboard never opens and this expands the dynamic island instead (End4PcState.barActive,
+//                    setFocusedIslandExpanded)
 //   Super (tap)      searchToggleRelease (+Interrupt) -> Caelestia launcher (merged with end-4 search)
 //   Super+V / Super+.  overviewClipboardToggle / overviewEmojiToggle -> launcher pre-filled with ";" / ":"
 //   Super+A/B/O      sidebarLeftToggle(+Open/Close/ToggleDetach) -> Assistant drawer (end-4 AI / translator)
@@ -24,7 +27,7 @@ import qs.services as E4S // caelestia4: keep (Ai, Dictation, AssistantHandoff, 
 import qs.services.acp as E4Acp // caelestia4: keep (AcpClient)
 import qs.services.team as E4Team // caelestia4: keep (TeamController: the Assistant's page)
 import qs.modules.caelestia.adapters
-import qs.modules.end4pc as E4PC // caelestia4: keep (which bar is up, and Super+J on the preset's end-4 bar)
+import qs.modules.end4pc as E4PC // caelestia4: keep (which bar is up, Super+J on the preset's end-4 bar, Super+M and Ctrl+Alt+Delete on its island)
 
 Scope {
     id: root
@@ -136,22 +139,35 @@ Scope {
         onPressed: root.barHidden("toggle")
     }
 
+    // Ctrl+Alt+Delete, sessionOpen/sessionClose and the "session" IPC. value: true, false or "toggle".
+    //  - Caelestia's session drawer, as always; and whenever it is already open on the focused screen (so the same key
+    //    closes what the power button opened).
+    //  - While a preset's dynamic island is on the focused screen: the island's session strip (Lock, Sleep, Reboot,
+    //    Shutdown), the way end-4-pC's session shortcut opened its island's strip (its SessionScreen.qml). End4PcState
+    //    answers false when there is no island there (no end-4 bar, a vertical one, Super+J, a fullscreen window), and
+    //    the drawer takes it.
+    function session(value: var): void {
+        if (ShellState.forActive()?.session !== true && E4PC.End4PcState.setFocusedIslandSession(value))
+            return;
+        root.setDrawer("session", value);
+    }
+
     GlobalShortcut {
         name: "sessionToggle"
         description: "Toggles session screen on press"
-        onPressed: root.setDrawer("session", "toggle")
+        onPressed: root.session("toggle")
     }
 
     GlobalShortcut {
         name: "sessionOpen"
         description: "Opens session screen on press"
-        onPressed: root.setDrawer("session", true)
+        onPressed: root.session(true)
     }
 
     GlobalShortcut {
         name: "sessionClose"
         description: "Closes session screen on press"
-        onPressed: root.setDrawer("session", false)
+        onPressed: root.session(false)
     }
 
     GlobalShortcut {
@@ -172,22 +188,34 @@ Scope {
         onPressed: root.setDrawer("sidebar", false)
     }
 
+    // Super+M, mediaControlsOpen/mediaControlsClose and the "mediaControls" IPC. value: true, false or "toggle".
+    // The owner's rule (2026-12-21): while a preset's end-4 bar is up the Caelestia dashboard never opens, and these
+    // open the dynamic island's expanded panel on the focused screen instead (on a vertical end-4 bar the same panel at
+    // the top centre). Never the dashboard then, even when the island cannot open (a fullscreen window, Super+J).
+    // With the Caelestia bar, the dashboard as always.
+    function mediaControls(value: var): void {
+        if (E4PC.End4PcState.barActive)
+            E4PC.End4PcState.setFocusedIslandExpanded(value);
+        else
+            root.setDrawer("dashboard", value);
+    }
+
     GlobalShortcut {
         name: "mediaControlsToggle"
         description: "Toggles media controls on press"
-        onPressed: root.setDrawer("dashboard", "toggle")
+        onPressed: root.mediaControls("toggle")
     }
 
     GlobalShortcut {
         name: "mediaControlsOpen"
         description: "Opens media controls on press"
-        onPressed: root.setDrawer("dashboard", true)
+        onPressed: root.mediaControls(true)
     }
 
     GlobalShortcut {
         name: "mediaControlsClose"
         description: "Closes media controls on press"
-        onPressed: root.setDrawer("dashboard", false)
+        onPressed: root.mediaControls(false)
     }
 
     // ---- Assistant drawer (end-4 left sidebar content) ----
@@ -508,13 +536,13 @@ Scope {
         target: "session"
 
         function toggle(): void {
-            root.setDrawer("session", "toggle");
+            root.session("toggle");
         }
         function open(): void {
-            root.setDrawer("session", true);
+            root.session(true);
         }
         function close(): void {
-            root.setDrawer("session", false);
+            root.session(false);
         }
     }
 
@@ -522,13 +550,13 @@ Scope {
         target: "mediaControls"
 
         function toggle(): void {
-            root.setDrawer("dashboard", "toggle");
+            root.mediaControls("toggle");
         }
         function open(): void {
-            root.setDrawer("dashboard", true);
+            root.mediaControls(true);
         }
         function close(): void {
-            root.setDrawer("dashboard", false);
+            root.mediaControls(false);
         }
     }
 
