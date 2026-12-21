@@ -105,10 +105,26 @@ check "disable removes its own files, leaves the AUR service's ($left)" bash -c 
 check "disable removes the drop-in folders" test ! -e "$r/etc/systemd/system/poweroff.target.d"
 check "disable removes the automount's too" test ! -e "$(dirname "$pin")"
 check "status: off again" bash -c "[[ \$(C4_SHUTDOWN_ROOT='$r' '$tool' status) == off ]]"
+# about_unit UNIT: stdin without the lines about any other unit file
+about_unit() {
+  awk -v unit="$1" -v name="$(basename "$1")" '
+    match($0, /^\/[^:]+:[0-9]+: /) { file = $0; sub(/:[0-9]+: .*/, "", file); if (file == unit) print; next }
+    match($0, /^[^ :\/]+\.(service|slice|socket|target|mount|automount|timer|path|scope|swap|device): /) {
+      if (index($0, name ": ") == 1) print; next }
+    { print }'
+}
+foreign=$(printf '%s\n' '/usr/lib/systemd/system/other.service:26: Support for option CPUAccounting= has been removed' \
+  'other.slice: Something' "$unit:3: Unknown key" "$(basename "$unit"): Bad" 'Names no file' | about_unit "$unit")
+check "verify: only other units' complaints are left out" test "$foreign" = "$unit:3: Unknown key
+$(basename "$unit"): Bad
+Names no file"
 if command -v systemd-analyze >/dev/null && [[ -d /run/systemd/system ]]; then
   T SUDO_USER="$(id -un)" "$tool" enable >/dev/null
-  # (Only the unit's own syntax: its ExecStop isn't installed on this machine)
-  out=$(systemd-analyze verify "$unit" 2>&1 | grep -vE 'update-at-shutdown is not executable|No such file|Failed to prepare|Command .* is not executable' || true)
+  # (Only the unit's own syntax: its ExecStop isn't installed on this machine. verify also loads the machine's other
+  # units and complains about those, as "/path/file:line: ..." or "name.service: ...": only lines about another unit
+  # file are left out, so a complaint that names no file still counts)
+  out=$(systemd-analyze verify "$unit" 2>&1 | about_unit "$unit" |
+    grep -vE 'update-at-shutdown is not executable|No such file|Failed to prepare|Command .* is not executable' || true)
   if [[ -z $out ]]; then ok "systemd-analyze verify: no complaint about the unit"; else bad "systemd-analyze verify: $out"; fi
   T "$tool" disable >/dev/null
 fi
