@@ -190,6 +190,15 @@ rpc "$(pkg foo foo 1.0-1)"
 run STUB_FOREIGN="foo 1.0-1" STUB_IGNORE="" STUB_REPO=""
 [[ $rc -eq 0 ]] && ! grep -q 'git ' "$log" && ok "up to date: nothing fetched, exit 0" || bad "up to date: exit $rc, $(cat "$log")"
 
+# ---- 3b. the shutdown service's deadline (C4_AUR_STOP_AT) already past: no build starts, left for next time (exit 2)
+rpc "$(pkg foo foo 2.0-1)"
+STATE="foo"
+run STUB_FOREIGN="foo 1.0-1" STUB_IGNORE="" STUB_REPO="" STUB_SRCINFO_foo='pkgbase = foo\npkgname = foo' STUB_SPLIT_foo="foo"
+[[ $rc -eq 0 ]] || bad "before the deadline test: a plain run exits $rc"
+C4_AUR_STOP_AT=$(($(date +%s) - 60)) run STUB_FOREIGN="foo 1.0-1" STUB_IGNORE="" STUB_REPO="" STUB_SRCINFO_foo='pkgbase = foo\npkgname = foo' STUB_SPLIT_foo="foo"
+[[ $rc -eq 2 ]] && ! grep -qE 'git clone|makepkg -f|pacman -U' "$log" && ok "past C4_AUR_STOP_AT: nothing built, exit 2" || bad "deadline: exit $rc, $(grep -E 'git|makepkg|pacman -U' "$log")"
+grep -q 'Out of time: foo' <<<"$out" && ok "and the log says so" || bad "deadline not in the log: $out"
+
 # ---- 4. the service tool, under C4_AUR_ROOT
 r=$tmp/root
 tool=$repo/tools/aur-update-service.sh

@@ -657,6 +657,7 @@ var defaults = {
     "updates.checkInterval": 120,
     "updates.enableCheck": true,
     "updates.stronglyAdviseUpdateThreshold": 200,
+    "updates.updateBeforePowerOff": false,
     "waffles.actionCenter.toggles": [
         "network",
         "bluetooth",

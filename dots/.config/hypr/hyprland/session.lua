@@ -1,7 +1,8 @@
 -- caelestia4: KDE-style session restore for Hyprland.
 -- Remembers which apps are open and on which workspace, and at login reopens them on the same workspaces.
 --  - Save: every SAVE_INTERVAL ms, once the window layout has stayed the same for one interval. Transient states
---    (apps closing during logout/shutdown) are therefore never saved.
+--    (apps closing during logout/shutdown) are therefore never saved. Nor is anything while the shell updates before a
+--    shutdown (update-before-power-off.sh): its terminal would come back empty at every login after one.
 --  - Restore: shortly after login, each saved app is relaunched through its .desktop entry (so flags files and
 --    wrappers apply) or its original command line, and every new window of that app is moved to its saved workspace.
 --    Apps that restore their own windows (browsers, Electron apps) are launched once; apps listed in MULTI_INSTANCE
@@ -12,6 +13,7 @@
 local STATE_HOME = os.getenv("XDG_STATE_HOME")
 local STATE_DIR = ((STATE_HOME and STATE_HOME ~= "") and STATE_HOME or (HOME .. "/.local/state")) .. "/caelestia4"
 local STATE_FILE = STATE_DIR .. "/hypr-session.lua"
+local POWER_OFF_PHASE = (os.getenv("XDG_RUNTIME_DIR") or "") .. "/caelestia4-power-off/phase"
 local OPT_OUT = HOME .. "/.config/caelestia4/no-session-restore"
 
 local SAVE_INTERVAL = 10000   -- ms
@@ -169,8 +171,20 @@ local function layout_key(list)
     return table.concat(parts, "\n")
 end
 
+-- Whether an update before a shutdown is under way: the worker writes its phase there. "finished" and "cancelled" are
+-- not (the shutdown was refused or cancelled, and the session goes on)
+local function power_off_update()
+    local f = io.open(POWER_OFF_PHASE, "r")
+    if not f then
+        return false
+    end
+    local phase = f:read("*l")
+    f:close()
+    return phase == "checking" or phase == "countdown" or phase == "waiting" or phase == "updating"
+end
+
 local function save_tick()
-    if restoring then
+    if restoring or power_off_update() then
         return
     end
     local list = layout()

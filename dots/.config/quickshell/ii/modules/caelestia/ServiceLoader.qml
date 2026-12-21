@@ -82,6 +82,7 @@ Scope {
         Notifs;
         Players;
         Brightness;
+        SessionCommands; // caelestia4: keeps the shutdown service's copy of updates.updateBeforePowerOff in step
         Weather.reload();
         syncEnd4();
 

@@ -9,6 +9,7 @@ import qs.modules.caelestia.components
 import qs.modules.caelestia.components.controls
 import qs.modules.caelestia.adapters
 import qs.modules.caelestia.nexus.common
+import qs.modules.common as E4C // caelestia4: keep (end-4's updates.updateBeforePowerOff)
 
 // caelestia4: Nexus > Updates (upstream has only a placeholder): pending Arch repo and AUR updates and new commits
 // for this caelestia_4 clone, from SystemUpdates (shared with the bar's updates icon and popout). Updating runs in a
@@ -95,14 +96,63 @@ PageBase {
     // already shows an offline package check (one cause, shown once)
     readonly property bool c4ProblemShown: !c4NoData && !!c4Problem && !(c4Problem.net && pkgProblem?.net)
 
+    // caelestia4: Update before shutting down (e4:updates.updateBeforePowerOff, SessionCommands) and the shutdown service
+    // that covers a power-off from anywhere else (tools/update-at-shutdown-service.sh)
+    readonly property bool powerOffUpdate: E4C.Config.options.updates.updateBeforePowerOff ?? false
+
+    // The shutdown service's last run ("EPOCH KIND RESULT COUNT"), in words; "" when there is none
+    function shutdownLastText(line: string): string {
+        const parts = (line ?? "").split(" ");
+        const when = parseInt(parts[0]);
+        if (!when)
+            return "";
+        const result = {
+            "updated": Tr.trN("%n repo package updated", "%n repo packages updated", parseInt(parts[3]) || 0),
+            "nothing": Tr.tr("nothing to update"),
+            "failed": Tr.tr("the update failed"),
+            "offline": Tr.tr("offline, nothing updated"),
+            "held-qt": Tr.tr("held back by a new Qt version: run Update everything"),
+            "battery": Tr.tr("skipped on low battery"),
+            "locked": Tr.tr("pacman's lock was left behind: nothing updated"),
+            "busy": Tr.tr("pacman was busy: nothing updated")
+        }[parts[2]] ?? parts[2] ?? "";
+        return Tr.tr("Last at shutdown: %1, %2").arg(Tr.formatDateTime(new Date(when * 1000), "ddd dd/MM hh:mm")).arg(result);
+    }
+
+    function powerOffSubtext(): string {
+        if (!root.powerOffUpdate)
+            return Tr.tr("Off: Shutdown and Restart don't install anything");
+        let text;
+        if (!SystemUpdates.passwordlessUpdates && !SystemUpdates.shutdownService)
+            text = Tr.tr("On, but repo upgrades need a password here, so nothing is installed: turn on Repo upgrades without a password, or install the shutdown service");
+        else if (!SystemUpdates.passwordlessUpdates)
+            text = Tr.tr("On: installed while shutting down by the shutdown service (repo upgrades need a password in the session)");
+        else if (SystemUpdates.shutdownServiceOther)
+            text = Tr.tr("On for the shell's Shutdown and Restart buttons; the shutdown service is set up for another account: install it again for this one");
+        else if (!SystemUpdates.shutdownService)
+            text = Tr.tr("On for the shell's Shutdown and Restart buttons; systemctl poweroff and reboot from a terminal don't update: install the shutdown service below");
+        else if (SystemUpdates.shutdownServiceOutdated)
+            text = Tr.tr("On; the shutdown service is from an older caelestia_4: update it below");
+        else
+            text = Tr.tr("On: repo and AUR updates install before shutting down or restarting, with no password; shell rebuilds wait for Update everything. Not below 30 % battery");
+        const last = root.shutdownLastText(SystemUpdates.shutdownLast);
+        return last ? `${text}. ${last}` : text;
+    }
+
     title: Tr.tr("Updates")
 
     Component.onCompleted: {
         SystemUpdates.checkPasswordless();
         SystemUpdates.checkAurService();
+        SystemUpdates.checkShutdownService();
     }
     // (the clone's folder, where tools/aur-update-service.sh is, comes with the first check)
-    onC4Changed: if (c4.path && !SystemUpdates.aurServiceChecked) SystemUpdates.checkAurService()
+    onC4Changed: {
+        if (c4.path && !SystemUpdates.aurServiceChecked)
+            SystemUpdates.checkAurService();
+        if (c4.path && !SystemUpdates.shutdownServiceChecked)
+            SystemUpdates.checkShutdownService();
+    }
 
     // caelestia4: RowGroup sets the rows' first/last, the Repeaters' rows too
     RowGroup {
@@ -307,6 +357,51 @@ PageBase {
             onRejected: {
                 aurServiceRow.endAsk(false);
                 aurServiceRow.rebind();
+            }
+        }
+
+        // caelestia4: Update before shutting down. The switch is the setting (SessionCommands reads it at every Shutdown and
+        // Restart of the shell); the service below it covers a power-off from anywhere else, and the session's updates
+        // when repo upgrades need a password there
+        ToggleRow {
+            setting: "e4:updates.updateBeforePowerOff"
+            subtext: root.powerOffSubtext()
+        }
+
+        RowButton {
+            visible: root.powerOffUpdate && SystemUpdates.shutdownServiceChecked && (!SystemUpdates.shutdownService || SystemUpdates.shutdownServiceOutdated || SystemUpdates.shutdownServiceOther)
+            icon: SystemUpdates.shutdownServiceOutdated ? "upgrade" : "power_settings_new"
+            text: SystemUpdates.shutdownServiceOutdated ? Tr.tr("Update the shutdown service") : Tr.tr("Install the shutdown service")
+            subtext: root.c4Loaded && !root.c4.path ? Tr.tr("Needs the caelestia_4 source folder, which wasn't found") : SystemUpdates.terminalOpen ? Tr.tr("Running in a terminal…") : Tr.tr("In a terminal; asks for the password")
+            disabled: !root.c4.path || SystemUpdates.terminalOpen
+            onClicked: {
+                if (SystemUpdates.shutdownServiceOutdated)
+                    SystemUpdates.setShutdownService(true);
+                else
+                    shutdownServiceConfirm.open();
+            }
+        }
+
+        // caelestia4: with the switch off the service does nothing (it reads the switch); this removes it altogether
+        RowButton {
+            visible: !root.powerOffUpdate && SystemUpdates.shutdownService
+            icon: "delete"
+            text: Tr.tr("Remove the shutdown service")
+            subtext: SystemUpdates.terminalOpen ? Tr.tr("Running in a terminal…") : Tr.tr("In a terminal; asks for the password")
+            disabled: !root.c4.path || SystemUpdates.terminalOpen
+            onClicked: SystemUpdates.setShutdownService(false)
+        }
+
+        ConfirmDialog {
+            id: shutdownServiceConfirm
+
+            title: Tr.tr("Update when powering off from anywhere?")
+            // caelestia4: no file names or commands here; docs/install.md has them
+            text: Tr.tr("This adds a system service that installs repo and AUR updates while the computer shuts down or restarts, also when that is asked from a terminal. Shutting down may then take up to 90 minutes instead of 30. It is skipped below 30 % battery, and when the shell already updated. Shell rebuilds still wait for Update everything.\n\nA terminal asks for your password once. To undo it, turn the switch off and remove the service here.")
+            confirmText: Tr.trCtx("Install", "button")
+            onAccepted: {
+                if (root.c4.path && !SystemUpdates.terminalOpen)
+                    SystemUpdates.setShutdownService(true);
             }
         }
 

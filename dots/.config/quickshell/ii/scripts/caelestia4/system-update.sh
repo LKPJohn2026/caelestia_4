@@ -8,8 +8,19 @@
 # step (none with tools/aur-update-service.sh on) or a rebuild, when that step has something to do; with that tool's older rule (pacman with any arguments) nothing
 # asks; without a rule sudo asks at the start. What can't be answered safely still stops the update: --noconfirm says
 # no to removing a conflicting package, and that is for a person to look at.
+#
+# --passwordless (update-before-power-off.sh, before a Shutdown or Restart): nothing is asked, ever, and nothing reads
+# the terminal. Only what runs with no password here runs: the keyrings and the repo upgrade through the rule (sudo -n,
+# which fails at once rather than ask), AUR updates through the service, or the helper with the older pacman-wide rule.
+# The rest is left for Update everything: AUR updates that would need the password, and every rebuild of this repo's
+# packages. A new Qt minor version holds the whole repo upgrade back (the shell must be rebuilt against it, which needs
+# the password), and the shell is never restarted. Exit codes: 0 done (something may be left for next time), 1 failed,
+# 3 nothing ran (the repo upgrade needs a password here, the check for updates failed, or the new Qt held it back).
 # shellcheck disable=SC2154 # (the c4_ variables are set by update-sudo-state.sh, sourced below)
 set -uo pipefail
+
+passwordless=""
+[[ ${1:-} == --passwordless || -n ${C4_UPDATE_PASSWORDLESS:-} ]] && passwordless=1
 
 self=$(readlink -f -- "${BASH_SOURCE[0]}")
 source "$(dirname -- "$self")/tr.sh"
@@ -49,6 +60,11 @@ fi
 
 # Nobody is here to answer: a git source that went private fails rather than waiting at "Username:" for good
 export GIT_TERMINAL_PROMPT=0 GIT_SSH_COMMAND="ssh -oBatchMode=yes"
+# Before a power-off nothing may wait for an answer: no terminal to read, and an askpass that always says no
+if [[ -n $passwordless ]]; then
+  export SUDO_ASKPASS=/bin/false
+  exec </dev/null
+fi
 
 # Below, what may start a daemon (gpg-agent, for one) doesn't inherit the lock: it would outlive this and hold it for good
 exec {lock_fd}>"$lock_file"
@@ -59,7 +75,7 @@ finish_failed() {
   printf '\e[1;31m:: %s\e[0m\n' "$1" >&2
   notify critical "$(tr_ "The update did not finish")" "$1"
   exec {lock_fd}>&-
-  if [[ -t 0 ]]; then
+  if [[ -t 0 && -z $passwordless ]]; then
     printf '\n%s\n' "$(tr_ "Log: %1" "$log_file")"
     read -rp "$(tr_ "Press Enter to close.") "
   fi
@@ -82,6 +98,11 @@ password_refused=""
 ask_password() {
   [[ $c4_state == wide || -n $password_given ]] && return 0
   [[ -z $password_refused ]] || return 1
+  # (Before a power-off: never asked, the step is left for Update everything)
+  if [[ -n $passwordless ]]; then
+    password_refused=1
+    return 1
+  fi
   warn "$1"
   sudo -v {lock_fd}>&- || { password_refused=1; return 1; }
   password_given=1
@@ -95,6 +116,10 @@ ask_password() {
   keepalive=$!
   trap 'kill "$keepalive" 2>/dev/null' EXIT
 }
+if [[ -n $passwordless && $c4_state != split && $c4_state != wide ]]; then
+  warn "$(tr_ "No password rule: nothing is installed before shutting down.")"
+  exit 3
+fi
 if [[ $c4_state != split && $c4_state != wide ]]; then
   ask_password "$(tr_ "No password rule (tools/update-sudo-rule.sh): sudo asks now.")" || finish_failed "$(tr_ "sudo was refused.")"
 fi
@@ -103,11 +128,36 @@ fi
 # transaction. A PID 1 scope survives that (c4_pacman_cmd: the command, in the form the sudo rule names)
 root_pacman() {
   c4_pacman_cmd "$@"
-  sudo "${c4_cmd[@]}" {lock_fd}>&-
+  if [[ -n $passwordless ]]; then
+    # (-n: a command the rule doesn't cover fails at once instead of asking; the form still matches the rule exactly)
+    sudo -n "${c4_cmd[@]}" {lock_fd}>&-
+  else
+    sudo "${c4_cmd[@]}" {lock_fd}>&-
+  fi
 }
 
 qt_minor() { pacman -Q qt6-base 2>/dev/null | sed -E 's/^\S+ ([0-9]+\.[0-9]+).*/\1/'; }
 qt_before=$(qt_minor)
+
+# Before a power-off, a new Qt minor version holds everything back: the shell and our plugins link Qt's private API and
+# must be rebuilt against it, which needs the password, or the next session may start without a shell. A partial
+# upgrade isn't allowed, so the whole repo upgrade waits for Update everything
+if [[ -n $passwordless ]]; then
+  # (Not known, offline for one: nothing either, rather than an upgrade that may bring the new Qt)
+  pending=$(timeout 60 checkupdates 2>/dev/null)
+  case $? in
+    0 | 2) ;;
+    *)
+      warn "$(tr_ "Couldn't check for updates: shutting down without updating.")"
+      exit 3
+      ;;
+  esac
+  qt_new=$(awk '$1 == "qt6-base" { print $4 }' <<<"$pending" | sed -E 's/^([0-9]+\.[0-9]+).*/\1/')
+  if [[ -n $qt_new && -n $qt_before && $qt_new != "$qt_before" ]]; then
+    warn "$(tr_ "Qt %1 to %2 needs the shell rebuilt with your password: nothing is updated before shutting down. Use Update everything." "$qt_before" "$qt_new")"
+    exit 3
+  fi
+fi
 
 # ---- repo packages. The keyrings first: an old one fails the whole upgrade on a signature. Their failing doesn't stop
 # anything: if it matters, the upgrade says so
@@ -143,19 +193,32 @@ for h in yay paru; do
 done
 aur_service=caelestia4-aur-update.service
 aur_log=/var/log/caelestia4/aur-update.log
+aur_limit=${C4_AUR_WAIT_LIMIT:-3600} # seconds, before a power-off only
 aur_script=${C4_AUR_SCRIPT:-/usr/local/lib/caelestia4/aur-update} # (tests: their own)
 # The service's run, its log shown as it goes (made anew at its start: tail -F follows the new file from its start).
 # Closing the terminal stops it (its polkit rule allows that too). 0 done; 2 something left for next time (its exit
 # code, which the unit counts as a success); 3 the service can't do it (polkit said no: the rule is gone or another
 # account's; or it can't run here, 78, or its script is gone, 203), so the helper does; 1 failed
 run_aur_service() {
-  local tpid out rc
+  local tpid out rc wpid=""
   tail -s 0.2 -n0 -F "$aur_log" 2>/dev/null {lock_fd}>&- &
   tpid=$!
-  trap 'systemctl stop --no-ask-password "$aur_service" 2>/dev/null; kill "$tpid" 2>/dev/null; exit 1' INT TERM HUP
+  trap 'systemctl stop --no-ask-password "$aur_service" 2>/dev/null; kill "$tpid" $wpid 2>/dev/null; exit 1' INT TERM HUP
+  # Before a power-off the builds get an hour, not the service's six: then it is stopped while a build runs (makepkg,
+  # as the build account), never while pacman installs
+  if [[ -n $passwordless ]]; then
+    (
+      exec {lock_fd}>&- >/dev/null 2>&1
+      end=$(($(date +%s) + aur_limit))
+      while (($(date +%s) < end)) || pgrep -x pacman || ! pgrep -u caelestia4-aur -x makepkg; do sleep 2; done
+      systemctl stop --no-ask-password "$aur_service"
+    ) &
+    wpid=$!
+  fi
   out=$(systemctl start --wait --no-ask-password "$aur_service" 2>&1 {lock_fd}>&-)
   rc=$?
   trap - INT TERM HUP
+  [[ -z $wpid ]] || kill "$wpid" 2>/dev/null
   sleep 0.5
   kill "$tpid" 2>/dev/null
   wait "$tpid" 2>/dev/null
@@ -173,6 +236,14 @@ run_aur_service() {
   return 1
 }
 aur_with_helper() {
+  # Before a power-off the helper runs only when its sudo pacman needs no password (the older pacman-wide rule)
+  if [[ -n $passwordless && $c4_state != wide ]]; then
+    if [[ -n $(pacman -Qqm 2>/dev/null) ]]; then
+      aur_skipped=1
+      warn "$(tr_ "AUR updates need a password: left for next time.")"
+    fi
+    return 0
+  fi
   if [[ -n $(pacman -Qqm 2>/dev/null) ]]; then
     if [[ -z $helper ]]; then
       aur_skipped=1
@@ -187,6 +258,8 @@ aur_with_helper() {
       else
         aur_args+=(--skipreview --removemake --nosudoloop)
       fi
+      # (Before a power-off: sudo never asks, it fails)
+      [[ -z $passwordless ]] || aur_args+=(--sudoflags -n)
       # (A language's own toolchain settings would build with the wrong Go)
       run_helper() { env -u GOROOT -u GOBIN "$helper" "$@" {lock_fd}>&-; }
       # Whether the helper has an update to install, ours left out as above (a failed check counts as none: sudo then
@@ -252,7 +325,14 @@ repo=$(COMPONENTS="$components" python3 -c 'import json, os; print(json.loads(os
 qt_after=$(qt_minor)
 rebuilt=""
 rebuild_failed=""
-if [[ $qt_before != "$qt_after" ]] || needs "Quickshell" || needs "Caelestia plugin" || needs "Caelestia4 native"; then
+rebuild_left=""
+if [[ -n $passwordless ]]; then
+  # (Before a power-off: building and installing our packages needs the password; Qt can't have moved, see above)
+  if needs "Quickshell" || needs "Caelestia plugin" || needs "Caelestia4 native"; then
+    rebuild_left=1
+    warn "$(tr_ "The shell needs a rebuild: run Update everything.")"
+  fi
+elif [[ $qt_before != "$qt_after" ]] || needs "Quickshell" || needs "Caelestia plugin" || needs "Caelestia4 native"; then
   heading "$(tr_ "Qt %1 to %2: rebuilding the shell" "${qt_before:-?}" "${qt_after:-?}")"
   if [[ -z $repo || ! -d $repo/packaging/caelestia4-quickshell ]]; then
     rebuild_failed=$(tr_ "The caelestia_4 clone wasn't found: rebuild Quickshell and the plugin by hand (docs/install.md).")
@@ -295,6 +375,7 @@ if command -v pacdiff >/dev/null; then
   pacnew=$(pacdiff -o 2>/dev/null | wc -l)
   ((pacnew > 0)) && note "$(tr_ "%1 config files have a .pacnew to merge (pacdiff)." "$pacnew")"
 fi
+[[ -z $rebuild_left ]] || note "$(tr_ "The shell needs a rebuild: run Update everything.")"
 [[ -d /usr/lib/modules/$(uname -r) ]] || note "$(tr_ "A new kernel is installed: restart when you can.")"
 title=$(tr_ "Everything is up to date")
 [[ -z $aur_skipped ]] || title=$(tr_ "Repo packages updated; AUR packages left for next time")

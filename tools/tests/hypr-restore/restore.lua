@@ -19,7 +19,7 @@ hl = {
         state.handlers[ev] = fn
         return { remove = function() state.handlers[ev] = nil end }
     end,
-    timer = function() return {} end,
+    timer = function(fn) state.last_timer = fn; return {} end,
     dispatch = function(d) assert(d and d.fn, "dispatch without a dispatcher"); d.fn() end,
     dsp = {
         window = { move = function(a)
@@ -102,4 +102,20 @@ local discord = open("vesktop", "Discord", "special:communication", false)
 check(discord.workspace.name == "special:communication", "Vesktop stays on the communication workspace")
 local notes = open("notes", "notes", "1", false)
 check(notes.workspace.name == "special:special", "the scratchpad window goes back to the scratchpad")
+
+-- Saving: not while the shell updates before a shutdown (its terminal is open then), again after a cancel
+state.last_timer() -- (the restore window ends)
+local file = os.getenv("XDG_STATE_HOME") .. "/caelestia4/hypr-session.lua"
+local phase = os.getenv("XDG_RUNTIME_DIR") .. "/caelestia4-power-off/phase"
+local function put(path, text) local h = assert(io.open(path, "w")); h:write(text); h:close() end
+local function saved_count() return #dofile(file) end
+state.windows = { { class = "kitty", title = "update", address = "0xa", pid = 1, mapped = true, workspace = ws_obj("1") } }
+for _, p in ipairs({ "checking", "countdown", "waiting", "updating" }) do
+    put(phase, p .. "\n")
+    C4_SESSION.save()
+    check(saved_count() == #saved, "nothing is saved while the update before a shutdown is " .. p)
+end
+put(phase, "cancelled\n")
+C4_SESSION.save()
+check(saved_count() == 1, "saved again after a cancel")
 os.exit(fails == 0 and 0 or 1)

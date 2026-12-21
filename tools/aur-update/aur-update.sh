@@ -13,6 +13,8 @@
 # Reviewing build scripts is what gets skipped, as in yay --noconfirm. Missing build dependencies come from the repos
 # (and the build-only ones are removed again); bases needing each other are built in an order that works; a package
 # needing an AUR package that isn't installed, or a newer repo package than the one installed, is left for yay, by hand.
+# C4_AUR_STOP_AT (an epoch) stops starting builds after that time, and C4_AUR_BUILD_TIMEOUT shortens the limit of
+# one build: the shutdown service (tools/update-at-shutdown/update-at-shutdown.sh) runs this too, with both.
 # Exit 0: everything that needed it was updated; 2: nothing failed, but something was left for next time (the AUR
 # unreachable, or left for yay); 1: something failed; 75: another run holds the lock; 78: it can't run here (a tool or
 # the build account missing).
@@ -27,6 +29,13 @@ lock=${C4_AUR_LOCK:-/run/caelestia4-aur-update.lock}
 log=${C4_AUR_LOG:-/var/log/caelestia4/aur-update.log}
 path=${C4_AUR_PATH:-/usr/local/bin:/usr/bin:/bin} # (tests: their stubs first)
 build_timeout=${C4_AUR_BUILD_TIMEOUT:-2h}
+# An epoch after which no new build starts (the shutdown service's time budget, tools/update-at-shutdown/): what is left
+# waits for next time (exit 2). A build or an install already started is never cut by it
+stop_at=${C4_AUR_STOP_AT:-}
+[[ -z $stop_at || $stop_at =~ ^[0-9]+$ ]] || stop_at=""
+# git has no time limit of its own: a transfer that stalls for a minute fails instead of holding the update (and a
+# shutdown waiting for it)
+git_stall=(GIT_HTTP_LOW_SPEED_LIMIT=1000 GIT_HTTP_LOW_SPEED_TIME=60)
 # This fork's own packages are built from its repo (system-update.sh rebuilds them): an AUR package of the same name
 # would otherwise be installed by nobody's choice
 own='^(caelestia4-|illogical-impulse-)'
@@ -41,7 +50,7 @@ warn() { printf ':: WARNING: %s\n' "$*"; }
 # its own (nothing of root's), no capabilities, no new privileges, and none of root's open files (the lock, fd 9)
 as_builder() {
   setpriv --reuid="$builder" --regid="$builder" --init-groups --inh-caps=-all --bounding-set=-all --no-new-privs -- \
-    env -i HOME="$home" PATH="$path" LANG=C.UTF-8 GIT_TERMINAL_PROMPT=0 "$@" 9>&-
+    env -i HOME="$home" PATH="$path" LANG=C.UTF-8 GIT_TERMINAL_PROMPT=0 "${git_stall[@]}" "$@" 9>&-
 }
 
 exec 9>"$lock"
@@ -165,7 +174,7 @@ build_base() {
   # (PKGDEST: the packages next to the build, whatever makepkg.conf says; a build that hangs fails alone)
   (cd "$dir" && timeout --kill-after=1m "$build_timeout" \
     setpriv --reuid="$builder" --regid="$builder" --init-groups --inh-caps=-all --bounding-set=-all --no-new-privs -- \
-    env -i HOME="$home" PATH="$path" LANG=C.UTF-8 GIT_TERMINAL_PROMPT=0 PKGDEST="$dir" \
+    env -i HOME="$home" PATH="$path" LANG=C.UTF-8 GIT_TERMINAL_PROMPT=0 "${git_stall[@]}" PKGDEST="$dir" \
     makepkg -f -c --noconfirm --noprogressbar 9>&-) || rc=1
   if ((rc == 0)); then
     # The built files of the installed packages only (a split base builds more), never a -debug one: copied into
@@ -205,6 +214,11 @@ while ((${#todo[@]})); do
   again=()
   progress=0
   for base in "${todo[@]}"; do
+    if [[ -n $stop_at ]] && (($(date +%s) >= stop_at)); then
+      say "Out of time: $base is left for next time."
+      skipped+=("$base")
+      continue
+    fi
     build_base "$base" "${base_pkgs[$base]}"
     case $? in
       0) updated+=("$base"); progress=1 ;;
