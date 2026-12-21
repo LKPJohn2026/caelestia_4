@@ -143,7 +143,8 @@ PageBase {
                 onClicked: root.nState.openSubPage("colours")
             }
 
-            // caelestia4: end4-pC presets (wallpaper, desktop widgets, lock screen, avatar)
+            // caelestia4: end4-pC presets (wallpaper, desktop widgets, lock screen, avatar, and maybe end-4's bar, dock and
+            // island)
             IconTextButton {
                 id: presetPill
 

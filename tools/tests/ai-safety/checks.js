@@ -2398,7 +2398,7 @@ const U = loadJs("modules/common/functions/untrusted.js", ["isWebUrl", "markdown
                 + '{ description = "Shell: Dictate into the assistant" })',
             'hl.bind("SUPER + SHIFT + Escape", hl.dsp.global("quickshell:agentPanic"), '
                 + '{ locked = true, submap_universal = true, '
-                + 'description = "Shell: Stop the agent and its computer-use tools" })',
+                + 'description = "Shell: Stop the agent, its computer-use tools and running reviews" })',
             'hl.bind("SUPER + SHIFT + Escape", hl.dsp.exec_cmd("/usr/bin/env python3 -I " .. qsScripts .. '
                 + '"/caelestia4/agent-panic.py"), { locked = true, submap_universal = true })'];
         for (const w of want) assert.strictEqual(calls.filter(c => c === w).length, 1, "keybinds.lua lacks: " + w);

@@ -304,6 +304,48 @@ Singleton {
         }
         return true;
     }
+    // ---- what Nexus shows of the preset's bar (Panels > Preset bar and Bar in use, the OSD and pop-up notes)
+    //
+    // Read only by modules/caelestia/nexus (tools/tests/end4pc-switch allows this one member there and nowhere else on
+    // the Caelestia side): Nexus never reads options.end4pc itself, so what it shows of the preset's bar is summed up
+    // here, read-only. It gates nothing. `active` is `wanted` (the end-4 bar is the bar a preset picked), so Nexus says
+    // "end-4" exactly when the Caelestia bar goes down for it. Counts are of the items this shell draws in each part (a
+    // divisor is only a dot, the island only in a horizontal bar's middle). The four leaves nothing reads
+    // (floatStyleShadow, media.alwaysVisible, media.showLyrics, workspaces.showNumberDelay) are left out on purpose.
+    // `frame` is the preset's frame in px, 0 for none. `hiddenScreens`: on how many screens Super+J hid the bar.
+    // `island` is the island really on screen (islandShown): only then does it hold back Caelestia's OSD and pop-ups.
+    readonly property var nexusSummary: {
+        const bar = Config.options.end4pc.bar;
+        const dock = Config.options.end4pc.dock;
+        return {
+            active: root.wanted,
+            edge: bar.vertical ? (bar.bottom ? "right" : "left") : (bar.bottom ? "bottom" : "top"),
+            left: root.drawnCount(root.layouts.leftLayout, false),
+            middle: root.drawnCount(root.layouts.middleLayout, !bar.vertical),
+            right: root.drawnCount(root.layouts.rightLayout, false),
+            dock: root.dockPorted && dock.enable,
+            dockEdge: dock.position,
+            dockPins: dock.pinnedApps?.length ?? 0,
+            islandInBar: root.dynamicIslandEnabled,
+            island: root.islandShown,
+            frame: bar.showFrame ? bar.frameThickness : 0,
+            autoHide: bar.autoHide.enable,
+            hiddenScreens: Object.keys(root.barHiddenScreens).length
+        };
+    }
+    // How many items of one layout part the bar draws: ids this shell has, no divisors, the island only where it can be
+    function drawnCount(list: var, islandAllowed: bool): int {
+        let count = 0;
+        const n = list?.length ?? 0;
+        for (let i = 0; i < n; i++) {
+            const id = list[i];
+            if (root.listHas(root.supportedItems, id) && !root.listHas(root.separatorItems, id)
+                    && (id !== "dynamicIsland" || islandAllowed))
+                count++;
+        }
+        return count;
+    }
+
     // KeybindBridge's entry (hidden: true, false or "toggle"), on the screen Hyprland has focused
     function setFocusedBarHidden(hidden: var): void {
         const name = CA.Hypr.focusedMonitor?.name ?? "";

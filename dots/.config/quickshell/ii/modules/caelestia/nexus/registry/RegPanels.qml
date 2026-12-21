@@ -747,12 +747,20 @@ QtObject {
                 keywords: [Tr.mark("tray"), Tr.mark("hide"), Tr.mark("hidden"), Tr.mark("icons"), Tr.mark("apps"), Tr.mark("blacklist")],
                 type: "list"
             },
+            "e4:tray.monochromeIcons": {
+                route: "panels/taskbar/tray",
+                section: Tr.mark("End-4 bar and lock screen"),
+                title: Tr.mark("Grey icons on the end-4 bar and lock screen"),
+                desc: Tr.mark("Tray icons on a preset's end-4 bar and on the lock screen are shown in grey. The Caelestia bar uses Recolour icons above"),
+                keywords: [Tr.mark("tray"), Tr.mark("monochrome"), Tr.mark("grey"), Tr.mark("gray"), Tr.mark("icons"), Tr.mark("end-4"), Tr.mark("lock screen")],
+                type: "bool"
+            },
             // caelestia4: end-4's pinning, through services/TrayService.qml (pin from an icon's menu or middle-click it).
             // end-4's default swaps them (invertPinnedItems true: the list holds the icons kept behind the arrow)
             "e4:tray.invertPinnedItems": {
                 route: "panels/taskbar/tray",
                 title: Tr.mark("Swap pinned and unpinned"),
-                desc: Tr.mark("Flips which icons stay on the bar and which go behind the expand arrow"),
+                desc: Tr.mark("Flips which icons stay on the bar and which go behind the expand arrow. Also used by a preset's end-4 bar and the lock screen tray"),
                 keywords: [Tr.mark("tray"), Tr.mark("pin"), Tr.mark("pinned"), Tr.mark("invert"), Tr.mark("swap"), Tr.mark("overflow")],
                 type: "bool",
                 advanced: true
@@ -760,9 +768,28 @@ QtObject {
             "e4:tray.pinnedItems": {
                 route: "panels/taskbar/tray",
                 title: Tr.mark("Pin list"),
-                desc: Tr.mark("Tray item ids that pinning adds and removes. They stay on the bar, or go behind the expand arrow while “Swap pinned and unpinned” is on"),
-                keywords: [Tr.mark("tray"), Tr.mark("pin"), Tr.mark("pinned"), Tr.mark("items"), Tr.mark("ids")],
+                desc: Tr.mark("Tray item ids that pinning adds and removes. They stay on the bar, or go behind the expand arrow while “Swap pinned and unpinned” is on. Also used by a preset's end-4 bar and the lock screen tray"),
+                keywords: [Tr.mark("tray"), Tr.mark("pin"), Tr.mark("pinned"), Tr.mark("items"), Tr.mark("ids"), Tr.mark("end-4"), Tr.mark("lock screen")],
                 type: "list",
+                advanced: true
+            },
+            // caelestia4: the owner's tray settings that only a preset's end-4 bar tray (modules/end4pc/bar/SysTray*.qml)
+            // and the lock screen tray (modules/ii/lock/SysTray*.qml) read, both through services/TrayService.qml; the
+            // Caelestia tray has its own (Recolour icons) or always hides idle icons
+            "e4:tray.filterPassive": {
+                route: "panels/taskbar/tray",
+                title: Tr.mark("Hide idle tray icons"),
+                desc: Tr.mark("Icons that apps mark as idle stay hidden on a preset's end-4 bar and on the lock screen. The Caelestia bar always hides them"),
+                keywords: [Tr.mark("tray"), Tr.mark("idle"), Tr.mark("passive"), Tr.mark("hide"), Tr.mark("end-4"), Tr.mark("lock screen")],
+                type: "bool",
+                advanced: true
+            },
+            "e4:tray.showItemId": {
+                route: "panels/taskbar/tray",
+                title: Tr.mark("Show item ids in tooltips"),
+                desc: Tr.mark("Adds each icon's id to its tooltip on a preset's end-4 bar and on the lock screen. Handy for the pin list and icon replacements"),
+                keywords: [Tr.mark("tray"), Tr.mark("id"), Tr.mark("tooltip"), Tr.mark("debug"), Tr.mark("end-4"), Tr.mark("lock screen")],
+                type: "bool",
                 advanced: true
             },
             // caelestia4: BarTrayIconSub nodes (Config/barconfig.hpp), read by Icons.getTrayIcon
@@ -1221,6 +1248,20 @@ QtObject {
                     value: true
                 }
             },
+            // caelestia4: Caelestia's play/pause button for a video wallpaper (utilities/cards/Toggles.qml shows it only
+            // while the wallpaper is a video); on by default (utilitiesconfig.hpp)
+            "x:utilities.quickToggles.wallpaperPlaying": {
+                route: "panels/utilities",
+                section: Tr.mark("Quick toggles"),
+                title: Tr.mark("Video wallpaper"),
+                desc: Tr.mark("Show the play/pause button for a video wallpaper on the quick toggles card. It only appears while the wallpaper is a video"),
+                keywords: [Tr.mark("utilities"), Tr.mark("quick toggles"), Tr.mark("video"), Tr.mark("wallpaper"), Tr.mark("pause"), Tr.mark("play"), Tr.mark("mpvpaper")],
+                type: "bool",
+                requires: {
+                    id: "c:utilities.cards.quickToggles",
+                    value: true
+                }
+            },
             "x:utilities.quickToggles.dnd": {
                 route: "panels/utilities",
                 section: Tr.mark("Quick toggles"),
@@ -1423,8 +1464,8 @@ QtObject {
                 route: "panels/assistant",
                 section: Tr.mark("AI assistant"),
                 title: Tr.mark("Allow AI"),
-                desc: Tr.mark("Whether the AI chat tab is offered"),
-                keywords: [Tr.mark("ai"), Tr.mark("assistant"), Tr.mark("chat"), Tr.mark("llm"), Tr.mark("policy")],
+                desc: Tr.mark("Whether the AI chat, Review and shared rooms are offered. Local models only still allows the local Ollama review"),
+                keywords: [Tr.mark("ai"), Tr.mark("assistant"), Tr.mark("chat"), Tr.mark("llm"), Tr.mark("policy"), Tr.mark("review"), Tr.mark("room"), Tr.mark("ollama"), Tr.mark("end-4")],
                 type: "enum",
                 options: [
                     {
@@ -1494,13 +1535,14 @@ QtObject {
                     }
                 ]
             },
-            // caelestia4: the Review control on a finished answer; it only previews and copies a brief
+            // caelestia4: the Review control on a finished answer, the Team page (review requests, shared rooms) and the
+            // local Ollama send (nothing is sent without its own Send click)
             "e4:ai.review.enabled": {
                 route: "panels/assistant",
                 section: Tr.mark("AI assistant"),
                 title: Tr.mark("Review"),
-                desc: Tr.mark("Show Review on a finished answer: preview a brief for a second opinion or a check, then copy it. Nothing is sent."),
-                keywords: [Tr.mark("ai"), Tr.mark("agent"), Tr.mark("check"), Tr.mark("copy")],
+                desc: Tr.mark("Show Review on a finished answer and a Team button in the Assistant. Copy a brief for a second opinion, or send it to the local Ollama model after a preview. Nothing is sent without its own Send click."),
+                keywords: [Tr.mark("ai"), Tr.mark("agent"), Tr.mark("check"), Tr.mark("copy"), Tr.mark("review"), Tr.mark("second opinion"), Tr.mark("ollama"), Tr.mark("send"), Tr.mark("reviewer"), Tr.mark("team"), Tr.mark("room")],
                 type: "bool"
             },
             "e4:ai.sandbox.enable": {
@@ -1582,7 +1624,7 @@ QtObject {
                 section: Tr.mark("Image boards"),
                 title: Tr.mark("Anime tab"),
                 desc: Tr.mark("Show the tab with anime image boards in the Assistant"),
-                keywords: [Tr.mark("anime"), Tr.mark("weeb"), Tr.mark("booru"), Tr.mark("images")],
+                keywords: [Tr.mark("anime"), Tr.mark("weeb"), Tr.mark("booru"), Tr.mark("images"), Tr.mark("end-4")],
                 type: "enum",
                 options: [
                     {
@@ -1731,6 +1773,27 @@ QtObject {
                 title: Tr.mark("One key per box"),
                 desc: Tr.mark("Draw each modifier key (Super, Ctrl…) in its own box"),
                 keywords: [Tr.mark("cheatsheet"), Tr.mark("keybinds"), Tr.mark("boxes"), Tr.mark("keys")],
+                type: "bool"
+            },
+
+            // Panels > Preset bar (pages/panels/PresetBarPanel.qml): what a preset's end-4 bar and dock give, read-only
+            // (the preset owns e4:end4pc.*, ignored.json). Searchable as one entry; Panels > Bar in use opens the page
+            "x:panels.barInUse": {
+                route: "panels/presetBar",
+                title: Tr.mark("Bar in use"),
+                desc: Tr.mark("The Caelestia bar, or the end-4 bar and dock a preset brings. Pick another preset to change it"),
+                keywords: [Tr.mark("bar"), Tr.mark("taskbar"), Tr.mark("end-4"), Tr.mark("preset"), Tr.mark("dock"), Tr.mark("island"), Tr.mark("dynamic island"), Tr.mark("frame"), Tr.mark("Super+J"), Tr.mark("hide bar"), Tr.mark("pins")],
+                type: "string",
+                noRow: true
+            },
+            // caelestia4: the owner's key (not the preset's): modules/end4pc/bar/Bar.qml moves a right or bottom bar by
+            // one pixel when it is on
+            "e4:interactions.deadPixelWorkaround.enable": {
+                route: "panels/presetBar",
+                section: Tr.mark("Your settings"),
+                title: Tr.mark("Dead pixel fix"),
+                desc: Tr.mark("Covers the 1 pixel gap Hyprland can leave at the right or bottom edge of a preset's end-4 bar"),
+                keywords: [Tr.mark("bar"), Tr.mark("pixel"), Tr.mark("gap"), Tr.mark("edge"), Tr.mark("end-4"), Tr.mark("workaround")],
                 type: "bool"
             }
         })

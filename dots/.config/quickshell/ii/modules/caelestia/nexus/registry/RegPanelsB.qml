@@ -700,7 +700,7 @@ QtObject {
                 section: Tr.mark("Translator"),
                 title: Tr.mark("Translator tab"),
                 desc: Tr.mark("Show the Translator tab in the Assistant. Needs translate-shell"),
-                keywords: [Tr.mark("translator"), Tr.mark("translate"), Tr.mark("tab"), Tr.mark("language")],
+                keywords: [Tr.mark("translator"), Tr.mark("translate"), Tr.mark("tab"), Tr.mark("language"), Tr.mark("end-4")],
                 type: "bool"
             },
             // caelestia4: "auto" (detect it / the system language) shows as an empty field with "Automatic": the page

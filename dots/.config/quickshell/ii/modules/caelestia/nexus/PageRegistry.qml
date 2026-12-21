@@ -133,7 +133,7 @@ QtObject {
         // Shell
         {
             id: "panels",
-            subPages: ["dashboard", "taskbar", "launcher", "sidebar", "utilities", "workspaces", "activeWindow", "tray", "statusIcons", "clock", "barLayout", "session", "osd", "assistant", "overview", "cheatsheet"],
+            subPages: ["dashboard", "taskbar", "launcher", "sidebar", "utilities", "workspaces", "activeWindow", "tray", "statusIcons", "clock", "barLayout", "session", "osd", "assistant", "overview", "cheatsheet", "presetBar"],
             label: Tr.tr("Panels"),
             icon: "dock_to_bottom",
             description: Tr.tr("Dashboard, taskbar, launcher, sidebar"),

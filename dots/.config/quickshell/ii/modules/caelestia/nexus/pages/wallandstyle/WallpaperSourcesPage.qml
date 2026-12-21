@@ -91,6 +91,14 @@ PageBase {
             allowEmpty: false
         }
 
+        // caelestia4: what a video wallpaper does by itself (adapters/Wallpapers.qml pauses it while covered or while the
+        // shell's lock is on; its first frame is its still). "By default": the cover pause may get an off switch
+        InfoRow {
+            icon: "movie"
+            label: Tr.tr("Video wallpapers")
+            subtext: Tr.tr("By default a video pauses by itself while a fullscreen window, or windows covering most of the screen, hide it. It also pauses while the shell's lock screen is on. The lock screen and overview show its first frame. The Video wallpaper quick toggle pauses it until you play it again.")
+        }
+
         SectionHeader {
             text: Tr.tr("From the internet")
         }

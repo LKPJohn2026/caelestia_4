@@ -223,7 +223,7 @@ PageBase {
             ActionRow {
                 icon: "add"
                 text: Tr.tr("Save current settings")
-                subtext: Tr.tr("Keeps what you changed under a name, without passwords or keys")
+                subtext: Tr.tr("Keeps what you changed under a name, without passwords, keys or what presets set")
                 busy: root.busy
                 onClicked: {
                     nameDialog.target = null;
@@ -424,7 +424,7 @@ PageBase {
 
             StyledText {
                 Layout.fillWidth: true
-                text: Tr.tr("Passwords and keys are never saved in a profile.")
+                text: Tr.tr("Passwords and keys are never saved in a profile, nor the bar and dock a preset sets.")
                 color: Colours.palette.m3onSurfaceVariant
                 font: Tokens.font.label.small
                 wrapMode: Text.WordWrap

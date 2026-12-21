@@ -79,14 +79,17 @@ Singleton {
             id: configOptionsJsonAdapter
 
             // caelestia4: "caelestia" or "ii". Written only by preset-import (scripts/presets/preset-import.py), on every
-            // apply, --disable and --undo; End4PcState will read it. "ii" means the applied preset carries an end-4 bar the
-            // shell can draw, shown instead of Caelestia's; one bar, never both. Nothing reads it yet.
+            // apply, --disable and --undo. "ii" means the applied preset carries an end-4 bar the shell can draw, shown
+            // instead of Caelestia's; one bar, never both. End4PcState.qml reads it (with background.presetsEnabled) to
+            // pick that one bar. Profiles and Export leave it out (nexus-export.sh: presets write it).
             property string panelFamily: "caelestia"
 
             // caelestia4: the applied preset's end-4 bar and dock (pctrade/end4-pC fdbcc08, its bar and dock blocks).
             // preset-import writes the whole block on every apply (defaults filled in, so nothing of one preset stays for
-            // the next); the end-4 bar and dock port (modules/end4pc) will read it. The owner's own `bar` and `dock`
-            // blocks below are never touched by presets. Same keys, types and defaults as the fork, except keys the shell
+            // the next); modules/end4pc reads it, and Nexus shows it read-only (Panels > Preset bar, through
+            // End4PcState.nexusSummary). The owner's own `bar` block below is never touched by presets (there is no
+            // owner dock). floatStyleShadow, media.alwaysVisible, media.showLyrics and workspaces.showNumberDelay are
+            // kept for fork parity and have no reader. Same keys, types and defaults as the fork, except keys the shell
             // keeps as the owner's or as constants, which are left out on purpose: bar.screenList, bar.weather,
             // bar.media.preferredPlayer, bar.utilButtons.isRecording, bar.topLeftIcon, bar.aiUsage and
             // dock.ignoredAppRegexes (tools/tests/end4pc-config pins this list against the fork's Config.qml). Never add
@@ -347,8 +350,8 @@ Singleton {
                     property bool cancelOnClose: true // caelestia4: closing the sidebar cancels a recording
                     property bool holdToTalk: false // caelestia4: Super+Ctrl+D records while held (needs a live check)
                 }
-                // caelestia4: the Review control on a finished answer (preview, then Copy review brief). Off by
-                // default; it never sends or starts anything
+                // caelestia4: the Review control on a finished answer, the Team page (review requests, shared rooms)
+                // and the local Ollama send. Off by default; nothing is sent without its own Send click
                 property JsonObject review: JsonObject {
                     property bool enabled: false
                 }

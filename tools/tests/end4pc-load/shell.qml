@@ -65,6 +65,15 @@ ShellRoot {
         check(E.End4PcState.supportedItems.length === 22, "End4PcState.supportedItems: the 22 ported ids");
         check(E.End4PcState.dynamicIslandEnabled === false && E.End4PcState.islandShown === false,
             "End4PcState: no island (and nothing held back) with no preset bar");
+        // Nexus' read-only view of the preset's bar (Panels > Preset bar): the defaults, with no preset bar
+        const sum0 = E.End4PcState.nexusSummary;
+        check(sum0.active === false && sum0.edge === "top" && sum0.left === 3 && sum0.middle === 1 && sum0.right === 4
+            && sum0.dock === false && sum0.dockEdge === "bottom" && sum0.dockPins === 2 && sum0.island === false
+            && sum0.islandInBar === false && sum0.frame === 0 && sum0.autoHide === false && sum0.hiddenScreens === 0,
+            "End4PcState.nexusSummary with no preset bar: " + JSON.stringify(sum0));
+        check(E.End4PcState.drawnCount(["clockWidget", "divisor", "../x", "dynamicIsland"], false) === 1
+            && E.End4PcState.drawnCount(["clockWidget", "dynamicIsland"], true) === 2,
+            "End4PcState.drawnCount: drawn items only (no divisor, unknown id, or island where it cannot be)");
         check(E.End4PcState.resampled([0, 1], 3, 1000).join(",") === "0,500,1000", "End4PcState.resampled");
         check(E.End4PcState.listHas(["a", "b"], "b") && !E.End4PcState.layoutsHave("noSuchItem"),
             "End4PcState.listHas / layoutsHave");
@@ -471,6 +480,13 @@ ShellRoot {
         check(islands.length === 1 && islands[0].status === Loader.Ready,
             "BarContent makes the island once, in the middle (" + islands.length + ")");
         root.islandInBar(islands[0]?.item ?? null);
+        // Nexus' summary of this bar: drawn items per part (left: no divisor, unknown id or island; middle: the island
+        // counts), the dock and its pins, the island on screen
+        const sum = E.End4PcState.nexusSummary;
+        check(sum.active === true && sum.edge === "top" && sum.left === 5 && sum.middle === 5 && sum.right === 11
+            && sum.dock === true && sum.dockEdge === "bottom" && sum.dockPins === 2 && sum.islandInBar === true
+            && sum.island === true && sum.frame === 0 && sum.autoHide === false,
+            "End4PcState.nexusSummary with the preset's bar up: " + JSON.stringify(sum));
         Config.options.end4pc.bar.autoHide.enable = true;
         check(E.End4PcState.islandShown === false, "an auto-hiding bar: islandShown is false (Caelestia's OSD and popups stay)");
         Config.options.end4pc.bar.autoHide.enable = false;
@@ -498,6 +514,8 @@ ShellRoot {
         Config.options.end4pc.bar.showFrame = true;
         check(B.BarControl.frameVisibleFor("left") && B.BarControl.reservedFor("left") === Config.options.end4pc.bar.frameThickness,
             "with showFrame the frame takes its thickness on each edge");
+        check(E.End4PcState.nexusSummary.frame === Config.options.end4pc.bar.frameThickness,
+            "End4PcState.nexusSummary.frame: the preset's frame in px once showFrame is on");
         const thick = Config.options.end4pc.bar.frameThickness;
         check(root.frameEdge?.shown === true && root.frameEdge?.zone === thick && root.frameEdge?.drawn === Math.max(1, thick)
             && root.frameEdge?.inputItem === null, "FrameEdge: with showFrame its strip shows and reserves the frame's thickness ("

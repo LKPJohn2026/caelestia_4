@@ -45,8 +45,10 @@ preset file, the same preview.png, or the same name with a picture in common) is
   tools/preset-import.py --update [NAME]     that installed preset (all of them without NAME) fetched again: files you
                                              changed are kept (--sync: the same, all of them)
   tools/preset-import.py --sync REPO_DIR     every preset and wallpaper of a clone of Blapples/wallpapers, installed
-  tools/preset-import.py --uninstall NAME    that preset out of the library (its pictures are left)
-  tools/preset-import.py --list [--json]     the installed presets (--json: for Nexus > Wallpaper & style > Presets)
+  tools/preset-import.py --uninstall NAME    that preset out of the library, with its kept dock pins (its pictures are
+                                             left)
+  tools/preset-import.py --list [--json]     the installed presets (--json: for Nexus > Wallpaper & style > Presets;
+                                             "ownPins": dock pins changed on the dock are kept for it)
   tools/preset-import.py PRESET [--mode light|dark] [--wallpapers DIR] [--dry-run]
   tools/preset-import.py --next | --previous the installed preset after (before) the one applied last, in --list's
                                              order, round the end (Ctrl+Super+P / Ctrl+Super+Shift+P); a press while
@@ -66,7 +68,8 @@ preset file, the same preview.png, or the same name with a picture in common) is
                                              these app ids (desktop entry names) kept as installed preset NAME's dock
                                              pins, used over its own from its next apply (none given: an empty dock);
                                              ~/.local/state/caelestia4/dock-pins.json
-  tools/preset-import.py --reset-pins NAME   NAME's own dock pins again from its next apply
+  tools/preset-import.py --reset-pins NAME   NAME's own dock pins again from its next apply (Nexus applies NAME again
+                                             at once when it's the preset in use)
 
 With background.workspacePresets on (Nexus > Wallpaper & style > Presets), a preset applied (Nexus,
 Ctrl+Super+P, here) is the workspace's it was picked on from then on: preset-workspaces.json, next to preset-current;
@@ -1674,6 +1677,16 @@ def uninstall(name):
     for f in (CURRENT, CURRENT_LIBRARY, LAST):
         if f.is_file() and f.read_text().strip() == name:
             f.unlink()
+    # its kept dock pins go with it: installed again later, it starts from its own pins. Last, so a pin store that
+    # can't be read or written (left for the owner to fix: the writers refuse it, said on stderr) never stops the
+    # cleanup above, and the uninstall still stands
+    try:
+        if name in load_pin_store():
+            write_pin_store(lambda presets: presets.pop(name, None) is not None)
+    except PinStoreUnread:
+        pass
+    except SystemExit as e:  # write_pin_store's one-line refusal
+        print(e.code, file=sys.stderr)
     print(f"{name}: uninstalled (its pictures are still in {PICTURES / 'Wallpapers'})")
 
 
@@ -1742,6 +1755,7 @@ def notify(text):
 
 def list_presets(as_json):
     presets = []
+    kept = read_pin_store() if as_json else {}
     for d, js in installed():
         try:
             doc = load(js)
@@ -1760,6 +1774,9 @@ def list_presets(as_json):
             "missing": missing,
             # the bar applying the preset gives: end-4's ("end4") or Caelestia's (preset_bar())
             "bar": bar,
+            # dock pins changed on the dock are kept for it (--set-pins) and win over its own at each apply; Nexus
+            # offers "Reset dock pins" (--reset-pins, then the preset applied again when it's the current one)
+            "ownPins": d.name in kept,
         })
     if as_json:
         current = CURRENT.read_text().strip() if CURRENT.is_file() else ""

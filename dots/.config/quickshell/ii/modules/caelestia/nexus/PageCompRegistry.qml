@@ -281,6 +281,10 @@ QtObject {
                 Component {
                     CheatsheetPanel {}
                 }
+                // caelestia4: 17 the preset's bar, read-only (Panels > Bar in use)
+                Component {
+                    PresetBarPanel {}
+                }
             }
         },
         Component {

@@ -43,6 +43,22 @@ PageBase {
 
     readonly property bool dateCustom: dateCustomPicked || !datePresets.some(o => o.value === dateRow.link.value)
 
+    // caelestia4: short date format (a preset's vertical end-4 bar clock), the same way as the long one above
+    readonly property var shortDatePresets: shortDateRow.link.entry?.options ?? []
+    readonly property list<MenuItem> shortDateItems: shortDatePresets.map(o => e4LangComp.createObject(root, {
+            text: Qt.locale().toString(root.dateNow, o.value),
+            value: o.value
+        }))
+    property bool shortDateCustomPicked
+    readonly property Connections _shortDateLinkWatch: Connections {
+        target: shortDateRow.link
+
+        function onValueChanged() {
+            root.shortDateCustomPicked = false;
+        }
+    }
+    readonly property bool shortDateCustom: shortDateCustomPicked || !shortDatePresets.some(o => o.value === shortDateRow.link.value)
+
     title: Tr.tr("Language & region")
 
     // caelestia4: sections most-used first: language, time & date, units, weather. No Advanced section: its two rows
@@ -131,6 +147,37 @@ PageBase {
             onEditingFinished: v => {
                 if (v.trim() && v !== String(dateRow.link.value ?? ""))
                     dateRow.link.set(v);
+            }
+        }
+
+        SelectRow {
+            id: shortDateRow
+
+            setting: "e4:time.shortDateFormat"
+            // TRANSLATORS: %1 = what the setting does, %2 = today's date written in the chosen format
+            subtext: Tr.tr("%1. Today: %2").arg(link.desc).arg(Qt.locale().toString(root.dateNow, String(link.value ?? "")))
+            menuItems: [...root.shortDateItems, shortDateCustomItem]
+            active: root.shortDateCustom ? shortDateCustomItem : (root.shortDateItems.find(i => i.value === link.value) ?? null)
+            onSelected: item => root.shortDateCustomPicked = item === shortDateCustomItem
+
+            MenuItem {
+                id: shortDateCustomItem
+
+                text: Tr.tr("Custom…")
+                activeText: Tr.tr("Custom")
+            }
+        }
+
+        // caelestia4: saves through the row above, as the long date's field does
+        TextFieldRow {
+            visible: root.shortDateCustom
+            label: Tr.tr("Custom format")
+            subtext: Tr.tr("d day, M month, yyyy year, ddd day name, MMM month name")
+            value: String(shortDateRow.link.value ?? "")
+            validate: /\S/
+            onEditingFinished: v => {
+                if (v.trim() && v !== String(shortDateRow.link.value ?? ""))
+                    shortDateRow.link.set(v);
             }
         }
 

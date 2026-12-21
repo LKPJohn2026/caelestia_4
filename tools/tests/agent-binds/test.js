@@ -109,7 +109,7 @@ const code = text => text.split("\n").filter(l => !/^\s*\/\//.test(l)).join("\n"
         modmask: modmask, submap: "", submap_universal: "true", key: key, keycode: 0, catch_all: false,
         description: description, allow_input_capture: false, dispatcher: "HL.Dispatcher(global)", arg: "57" },
         extra || {});
-    const panicText = "Shell: Stop the agent and its computer-use tools";
+    const panicText = "Shell: Stop the agent, its computer-use tools and running reviews";
     assert.strictEqual(A.bindName([live(68, "Escape", panicText)], "agentPanic", fb), "Super+Ctrl+Esc",
         "remapped to Super+Ctrl+Escape: the live keys, by the description");
     assert.strictEqual(A.bindName([live(64, "F5", "Shell: Toggle bar"), live(65, "x", panicText, { release: true }),
@@ -141,7 +141,7 @@ const customBefore = fs.readFileSync(path.join(hypr, "custom/keybinds.lua"), "ut
         ["quickshell:assistantAgent", "SUPER + CTRL + A", "Open the agent", 1],
         ["quickshell:assistantTerminal", "SUPER + CTRL + SHIFT + A", "Continue the agent's session in a terminal", 1],
         ["quickshell:assistantDictate", "SUPER + CTRL + D", "Dictate into the assistant", 1],
-        ["quickshell:agentPanic", "SUPER + SHIFT + Escape", "Stop the agent and its computer-use tools", 2],
+        ["quickshell:agentPanic", "SUPER + SHIFT + Escape", "Stop the agent, its computer-use tools and running reviews", 2],
     ];
     for (const [g, keys, title, count] of want) {
         const found = by(g);
@@ -168,7 +168,7 @@ const customBefore = fs.readFileSync(path.join(hypr, "custom/keybinds.lua"), "ut
     const exec = raw.find(b => b.action.name === "exec_cmd");
     assert.ok(glob && exec);
     assert.deepStrictEqual(glob.opts, { locked: true, submap_universal: true,
-                                       description: "Shell: Stop the agent and its computer-use tools" });
+                                       description: "Shell: Stop the agent, its computer-use tools and running reviews" });
     assert.deepStrictEqual(exec.opts, { locked: true, submap_universal: true });
     assert.strictEqual(exec.action.args["1"],
         "/usr/bin/env python3 -I $HOME/.config/quickshell/$qsConfig/scripts/caelestia4/agent-panic.py");

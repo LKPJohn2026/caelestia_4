@@ -30,6 +30,49 @@ PageBase {
         root.scratchpadOnly.exists = !on;
     }
 
+    // caelestia4: while this file exists, session restore is off (hypr/hyprland/session.lua: it neither saves the open
+    // apps nor reopens them, from the next Hyprland start). The same path session.lua checks: $HOME/.config, not
+    // XDG_CONFIG_HOME
+    readonly property FileView noSessionRestore: FileView {
+        property bool exists
+
+        path: `${Quickshell.env("HOME")}/.config/caelestia4/no-session-restore`
+        printErrors: false
+        onLoaded: exists = true
+        onLoadFailed: exists = false
+    }
+
+    function setSessionRestore(on: bool): void {
+        if (on)
+            Quickshell.execDetached(["rm", "-f", root.noSessionRestore.path]);
+        else
+            Quickshell.execDetached(["sh", "-c", "mkdir -p \"$(dirname \"$1\")\" && touch \"$1\"", "sh", root.noSessionRestore.path]);
+        root.noSessionRestore.exists = !on;
+    }
+
+    // The x: setting behind "Reopen apps at login": its value is the file's absence; writes create or remove the file
+    readonly property Connections sessionRestoreHandler: Connections {
+        function onCustomSet(v: var): void {
+            root.setSessionRestore(!!v);
+        }
+
+        function onCustomReset(): void {
+            root.setSessionRestore(true);
+        }
+
+        target: sessionRestore.link.s
+    }
+    readonly property Binding sessionRestoreValue: Binding {
+        target: sessionRestore.link.s
+        property: "customValue"
+        value: !root.noSessionRestore.exists
+    }
+    readonly property Binding sessionRestoreDefault: Binding {
+        target: sessionRestore.link.s
+        property: "customDefault"
+        value: true
+    }
+
     // gaps_in/gaps_out are CSS-style ("4 4 4 4"): show the first number
     function firstNumber(v: var): real {
         return parseFloat(v) || 0;
@@ -152,6 +195,17 @@ PageBase {
             id: closeAny
 
             setting: "x:hyprland.specialWsCloseAny"
+        }
+
+        // caelestia4: session restore (hypr/hyprland/session.lua), on by default
+        SectionHeader {
+            text: Tr.tr("Login")
+        }
+
+        ToggleRow {
+            id: sessionRestore
+
+            setting: "x:hyprland.sessionRestore"
         }
     }
 }

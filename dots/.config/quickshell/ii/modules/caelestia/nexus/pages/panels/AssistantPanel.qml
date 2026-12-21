@@ -46,9 +46,20 @@ PageBase {
             setting: "e4:ai.tool"
         }
 
-        // caelestia4: Review on a finished answer: a preview, then Copy review brief; nothing is sent
+        // caelestia4: Review on a finished answer (a preview, then Copy review brief or Send to the local Ollama model),
+        // the Team page and shared rooms. Nothing is sent without its own Send click
         ToggleRow {
             setting: "e4:ai.review.enabled"
+        }
+
+        // caelestia4: what Review needs and does, fixed in code (profiles.js local(): qwen3.5:2b at 127.0.0.1:11434;
+        // ReviewList.qml keeps room logs 7 days; the pair routes are release gates, never settings, TeamController.qml),
+        // and that the panic key stops reviews too (scripts/caelestia4/agent-panic.py)
+        InfoRow {
+            visible: E4C.Config.options.ai.review.enabled
+            icon: "group"
+            label: Tr.tr("Send uses Ollama on this PC with qwen3.5:2b and no other model. Replies and shared rooms are under Team at the top of the Assistant, not in the chat. Room logs stay on this PC and go after 7 days without a post.")
+            subtext: Tr.tr("Ask both and Split review are not available yet. The panic key Super+Shift+Esc also stops running reviews.")
         }
 
         // caelestia4: the built-in assistant's safeguards (services/Ai.qml)

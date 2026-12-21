@@ -11,7 +11,8 @@
 #      the pre-PR4 value with the reserved edges at 0; or the lock screen's widgets ignoring the switch
 #   3. something else gates either side: panelFamily read outside End4PcState, End4PcState.ported / hasItems /
 #      dockActive read by the Caelestia side, or the preset's end4pc block read there; or a drawer content file still
-#      clamps on the raw border.thickness
+#      clamps on the raw border.thickness; or End4PcState.nexusSummary (Nexus' read-only view of the preset's bar)
+#      read anywhere but under modules/caelestia/nexus
 #   4. End4PcState.ported is not true (on since the end-4 bar is ported and wired in), or the end-4 side's own switch
 #      points are gone: CaelestiaFamily's horizontal and vertical bar on End4PcState.horizontalBarActive /
 #      verticalBarActive (barActive plus the orientation, a gap between them), either bar without IPC, shortcuts or a
@@ -220,13 +221,22 @@ for p in qml:
     for mem in re.findall(r"End4PcState\.(\w+)", t):
         # KeybindBridge sends Super+J to whichever bar is up: it reads barActive and calls the end-4 bar's per-screen
         # hide (checked in 4)
+        # Nexus shows the preset's bar read-only (Panels > Preset bar, Bar in use, the OSD and pop-up notes) through
+        # End4PcState.nexusSummary alone: a summary that gates nothing, allowed under modules/caelestia/nexus only
         if mem not in allowed and not (p == C + "KeybindBridge.qml" and mem in ("barActive", "setFocusedBarHidden")) \
-                and not (p in ISLAND_HOLDERS and mem == "islandHoldsOn"):
+                and not (p in ISLAND_HOLDERS and mem == "islandHoldsOn") \
+                and not (p.startswith(C + "nexus/") and mem == "nexusSummary"):
             other.append(f"{p[len(C):]}: End4PcState.{mem}")
     if re.search(r"options\.end4pc\b", t):
         end4cfg.append(p[len(C):])
 check(not other, "the Caelestia side reads only End4PcState.caelestiaHidden and the reserved edges"
       + (": " + "; ".join(sorted(set(other))) if other else ""))
+# the summary stays a read-only view for Nexus: declared once, read-only, and read nowhere else (never a gate)
+summary_readers = [p[len(II):] for p in qml if p != state and not p.startswith(C + "nexus/")
+                   and re.search(r"\bnexusSummary\b", code(read(p)))]
+check(len(re.findall(r"^    readonly property var nexusSummary: \{$", read(state), re.M)) == 1 and not summary_readers,
+      "End4PcState.nexusSummary: one read-only summary, read only by Nexus"
+      + (": also " + ", ".join(summary_readers) if summary_readers else ""))
 check(not end4cfg, "the Caelestia side never reads the preset's end4pc block" + (": " + ", ".join(end4cfg) if end4cfg else ""))
 contents = ["assistant/Wrapper.qml", "dashboard/Content.qml", "launcher/Content.qml", "launcher/Wrapper.qml",
             "launcher/WallpaperList.qml", "notifications/Content.qml", "osd/Content.qml", "session/Content.qml",

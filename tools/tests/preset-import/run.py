@@ -23,7 +23,8 @@
    dropped and said), its dock with it when dock.enable is set (none for a preset that gets Caelestia's bar, and kept
    pins winning over the preset's own),
    the owner's own bar keys untouched, --disable / --enable / --undo, the dock pins kept per preset (--set-pins,
-   --reset-pins; bad pins and stores edited by hand refused), and --list's bar flag. SUPPORTED_ITEMS is pinned equal
+   --reset-pins, --uninstall dropping them; bad pins and stores edited by hand refused), and --list's bar and ownPins
+   flags. SUPPORTED_ITEMS is pinned equal
    to BarControl.qml's itemFiles map (both bars' only id -> file map) and to End4PcState.supportedItems (plan D4), each
    id with its own file. The dynamic island: a preset of the island alone gets end-4's bar ("ii"); the island anywhere
    but a horizontal bar's middle layout (left, right, a vertical bar) is left out and said, and MIDDLE_ONLY_ITEMS is
@@ -1037,6 +1038,30 @@ def test_end4pc_apply(mod):
         listed = {p["name"]: p["bar"] for p in json.loads(r.stdout)["presets"]}
         check(listed == {"benign": "end4", "lean": "end4", "nobar": "caelestia", "upright": "end4"},
               f"--list --json: each preset's bar ({listed})")
+        # --list's ownPins flag: true only for a preset with kept dock pins (Nexus offers Reset dock pins then)
+        own = {p["name"]: p["ownPins"] for p in json.loads(r.stdout)["presets"]}
+        check(own == {"benign": False, "lean": False, "nobar": False, "upright": False},
+              f"--list --json: no kept pins, no ownPins ({own})")
+        run(env, "--set-pins", "lean", "firefox")
+        r = run(env, "--list", "--json")
+        own = {p["name"]: p["ownPins"] for p in json.loads(r.stdout)["presets"]}
+        check(own == {"benign": False, "lean": True, "nobar": False, "upright": False},
+              f"--list --json: ownPins for the preset with kept pins only ({own})")
+        r = run(env, "--reset-pins", "lean")
+        r2 = run(env, "--list", "--json")
+        check(r.returncode == 0 and not any(p["ownPins"] for p in json.loads(r2.stdout)["presets"]),
+              "--reset-pins: ownPins off again")
+        # uninstall drops the preset's kept pins (installed again, it starts from its own), and only its own
+        run(env, "--set-pins", "lean", "firefox")
+        run(env, "--set-pins", "benign", "kitty")
+        r = run(env, "--uninstall", "lean")
+        check(r.returncode == 0 and json.loads(pins_file.read_text())["presets"] == {"benign": ["kitty"]},
+              "--uninstall: its kept dock pins go with it, another preset's stay")
+        pins_file.write_text("not json")
+        r = run(env, "--uninstall", "nobar")
+        check(r.returncode == 0 and pins_file.read_text() == "not json" and not (home / ".local/share/caelestia4/presets/nobar").exists(),
+              "--uninstall with a pin store that can't be read: uninstalled, the store left for the owner to fix")
+        pins_file.unlink()
     finally:
         shutil.rmtree(root, ignore_errors=True)
 

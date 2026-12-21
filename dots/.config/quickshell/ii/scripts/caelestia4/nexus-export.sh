@@ -6,6 +6,9 @@
 # string "cookie", and any string that holds a secret: an API-key-like word, a "Bearer"/"Basic" value, a password in a
 # URL (user:pass@host), a secret-named k=v or k: v (also URL queries and env vars), or "password is ...". Objects
 # emptied by this are left out. "removed" lists the paths taken out (names only, never values).
+# Keys presets write (e4:panelFamily, e4:end4pc.*: every ignored.json entry whose reason says "Written by presets only")
+# are never exported: they belong to the applied preset, and a profile or export carrying them would swap the bar and
+# the dock behind the preset's back. nexus-profile.sh uses the same list (preset_written below).
 # Usage: nexus-export.sh [--stdout | FILE | DIR]   default: ~/caelestia4-settings-<date>.json (a second export that
 # day adds the time, so the first is kept). Prints the path written.
 set -euo pipefail
@@ -13,6 +16,7 @@ self=$(readlink -f "${BASH_SOURCE[0]}")
 here=$(dirname "$self")
 cfg=${XDG_CONFIG_HOME:-$HOME/.config}
 defaults_js="$here/../../modules/caelestia/nexus/registry/E4Defaults.js"
+ignored_json="$here/../../modules/caelestia/nexus/registry/ignored.json"
 command -v jq > /dev/null || { echo "nexus-export: jq is missing" >&2; exit 2; }
 
 target=${1:-$HOME}
@@ -50,9 +54,19 @@ if [[ -r $defaults_js ]]; then
 else
     echo '{}' > "$tmp/defaults.json"
 fi
+# The end-4 keys presets write, as regexes over a dotted config.json path: ignored.json's globs ("*" matches dots too)
+# whose reason says "Written by presets only". None when ignored.json can't be read: then nothing is left out
+if [[ -r $ignored_json ]]; then
+    jq -c '[to_entries[] | select((.key | startswith("e4:")) and (.value | type) == "string"
+        and (.value | test("Written by presets only"; "i")))
+        | "^" + (.key[3:] | gsub("\\."; "\\.") | gsub("\\*"; ".*")) + "$"]' "$ignored_json" > "$tmp/preset.json" 2> /dev/null \
+        || echo '[]' > "$tmp/preset.json"
+else
+    echo '[]' > "$tmp/preset.json"
+fi
 
 jq -n --slurpfile shell "$tmp/shell.json" --slurpfile config "$tmp/config.json" --slurpfile screens "$tmp/screens.json" \
-    --slurpfile defaults "$tmp/defaults.json" --arg created "$(date -Iseconds)" '
+    --slurpfile defaults "$tmp/defaults.json" --slurpfile preset "$tmp/preset.json" --arg created "$(date -Iseconds)" '
     # A name as lower-case words: "OPENAI_API_KEY", "apiKey" and "api-key" all give [..., "api", "key"]
     def words: gsub("(?<a>[a-z0-9])(?<b>[A-Z])"; "\(.a) \(.b)") | ascii_downcase | [splits("[^a-z0-9]+")] | map(select(length > 0));
     def secretword: IN("token", "tokens", "secret", "secrets", "password", "passwd", "pwd", "passphrase", "apikey",
@@ -102,14 +116,17 @@ jq -n --slurpfile shell "$tmp/shell.json" --slurpfile config "$tmp/config.json" 
         elif secretvalue then {v: null, r: [p]}
         else {v: ., r: []} end;
     def leaves(p): if type == "object" and length > 0 then to_entries[] as $e | $e.value | leaves(p + [$e.key]) else {p: p, v: .} end;
-    ($defaults[0]) as $d | ($config[0]) as $c
+    ($defaults[0]) as $d | ($config[0]) as $c | ($preset[0]) as $pw
+    # a key presets write (any prefix of its path matches): it belongs to the applied preset, never to the owner
+    | def presetwritten: . as $p | [range(1; ($p | length) + 1) as $n | $p[:$n] | map(tostring) | join(".")]
+        | any(.[]; . as $k | any($pw[]; . as $re | $k | test($re)));
     # end-4: options whose value differs from the default
-    | ([$d | to_entries[] | (.key | split(".")) as $p | .value as $dv
+    ([$d | to_entries[] | (.key | split(".")) as $p | .value as $dv
         | ($c | getpath($p)) as $v | select($v != null and $v != $dv) | {p: $p, v: $v}]) as $changed
     # and keys config.json has that no default covers (older or newer options)
     | ([$c | leaves([])] | map(select(.p as $p | [range(1; ($p | length) + 1) as $n | $p[:$n] | join(".")]
         | any(.[]; . as $k | $d | has($k)) | not))) as $extra
-    | (reduce ($changed + $extra)[] as $x ({}; setpath($x.p; $x.v))) as $e4
+    | (reduce (($changed + $extra) | map(select(.p | presetwritten | not)))[] as $x ({}; setpath($x.p; $x.v))) as $e4
     | ({shell: $shell[0], screens: $screens[0], config: $e4} | scrubv([])) as $s
     | {format: "caelestia4-settings", version: 1, created: $created} + $s.v
       + {removed: [$s.r[] | map(tostring) | join(".")]}

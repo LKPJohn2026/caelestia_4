@@ -5,7 +5,6 @@ import Quickshell
 import Caelestia.Config
 import Caelestia.I18n
 import qs.modules.caelestia.nexus.common
-import qs.modules.end4pc as E4PC // caelestia4: keep (the note while a preset's end-4 bar is up)
 
 PageBase {
     id: root
@@ -34,16 +33,10 @@ PageBase {
         anchors.top: parent.top
         width: root.cappedWidth
 
-        // caelestia4: while a preset's end-4 bar is up, nothing on this page shows on screen. The preset owns that bar's
-        // settings (there is no editor for them on purpose: the next apply would overwrite any change), so say so here
-        // rather than let the rows below look broken. They still apply when the Caelestia bar comes back
-        InfoRow {
-            // caelestiaHidden: the Caelestia bar is down for the preset's end-4 bar (the only End4PcState switch the
-            // Caelestia side reads, tools/tests/end4pc-switch)
-            visible: E4PC.End4PcState.caelestiaHidden
-            icon: "info"
-            label: Tr.tr("The preset's end-4 bar is in use")
-            subtext: Tr.tr("The preset sets that bar. These settings are for the Caelestia bar and apply again when it comes back. To change bars, pick another preset in Wallpaper & style.")
+        // caelestia4: while a preset's end-4 bar is up, almost nothing on this page shows on screen (common/PresetBarNote).
+        // Tray pinning is the exception: TrayService feeds the end-4 bar's tray too
+        PresetBarNote {
+            subtext: Tr.tr("The preset sets that bar. Most settings here are for the Caelestia bar and apply again when it comes back. Tray pinning also applies to the end-4 bar. To change bars, pick another preset in Wallpaper & style.")
         }
 
         SectionHeader {

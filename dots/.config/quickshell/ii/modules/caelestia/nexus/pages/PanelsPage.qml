@@ -43,9 +43,10 @@ PageBase {
         }
 
         // caelestia4: which bar is on screen. Read-only: a preset decides it (presets own the end-4 bar's settings, so
-        // there is nothing to edit here), and the row takes you to the presets to change it. caelestiaHidden is the
-        // switch the Caelestia bar itself follows (End4PcState; tools/tests/end4pc-switch keeps the Caelestia side,
-        // Nexus included, on it alone), so this never disagrees with what is drawn, give or take the 200 ms gap
+        // there is nothing to edit), and the row opens Panels > Preset bar, which shows what that bar gives and leads
+        // to the presets. caelestiaHidden is the switch the Caelestia bar itself follows (End4PcState;
+        // tools/tests/end4pc-switch keeps the Caelestia side on it alone, Nexus included, plus the read-only
+        // nexusSummary for the edge and the dock), so this never disagrees with what is drawn, give or take the 200 ms gap
         NavRow {
             id: barInUse
 
@@ -57,16 +58,32 @@ PageBase {
                 const folder = E4S.WorkspacePresets.current.split("--").pop().replace(/[-_]+/g, " ").trim();
                 return folder.split(" ").map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(" ");
             }
+            readonly property var bar: E4PC.End4PcState.nexusSummary
+
+            function edgeName(edge: string): string {
+                switch (edge) {
+                case "bottom":
+                    return Tr.trCtx("Bottom", "screen edge");
+                case "left":
+                    return Tr.trCtx("Left", "screen edge");
+                case "right":
+                    return Tr.trCtx("Right", "screen edge");
+                }
+                return Tr.trCtx("Top", "screen edge");
+            }
 
             icon: "toolbar"
             text: Tr.tr("Bar in use")
             subtext: {
                 if (!E4PC.End4PcState.caelestiaHidden)
                     return Tr.tr("Caelestia");
-                // TRANSLATORS: %1 = the name of the preset applied last
-                return barInUse.presetTitle ? Tr.tr("end-4 (from preset %1)").arg(barInUse.presetTitle) : Tr.tr("end-4");
+                // e.g. "end-4 · Top · dock (from preset Hu Tao)", then whether Super+J hid it somewhere
+                const base = root.summary([Tr.tr("end-4"), barInUse.bar.active ? barInUse.edgeName(barInUse.bar.edge) : "", barInUse.bar.active && barInUse.bar.dock ? Tr.tr("dock") : ""]);
+                // TRANSLATORS: %1 = the bar, e.g. "end-4 · Top · dock", %2 = the name of the preset applied last
+                const named = barInUse.presetTitle ? Tr.tr("%1 (from preset %2)").arg(base).arg(barInUse.presetTitle) : base;
+                return root.summary([named, barInUse.bar.hiddenScreens > 0 ? Tr.tr("hidden with Super+J") : ""]);
             }
-            onClicked: root.nState.navigate("appearance/presets")
+            onClicked: root.nState.openSubPage("presetBar")
         }
 
         NavRow {

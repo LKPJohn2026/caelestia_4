@@ -426,8 +426,8 @@ QtObject {
             "e4:background.presetsEnabled": {
                 route: "appearance/presets",
                 title: Tr.mark("Use presets"),
-                desc: Tr.mark("A preset sets the wallpaper, widgets, colours, lock screen and avatar. Off: your own"),
-                keywords: [Tr.mark("preset"), Tr.mark("presets"), Tr.mark("theme"), Tr.mark("layout"), Tr.mark("on"), Tr.mark("off"), Tr.mark("own desktop")],
+                desc: Tr.mark("A preset sets the wallpaper, widgets, colours, lock screen and avatar, and some bring their own bar and dock. Off: your own, with the Caelestia bar"),
+                keywords: [Tr.mark("preset"), Tr.mark("presets"), Tr.mark("theme"), Tr.mark("layout"), Tr.mark("on"), Tr.mark("off"), Tr.mark("own desktop"), Tr.mark("bar"), Tr.mark("dock"), Tr.mark("island"), Tr.mark("end-4"), Tr.mark("end-4 bar"), Tr.mark("taskbar"), Tr.mark("Super+J")],
                 type: "bool",
                 // caelestia4: the page's Reset must not write it (only the script may): common/PageBase.qml is to
                 // leave out entries with this flag
@@ -436,8 +436,8 @@ QtObject {
             "e4:background.workspacePresets": {
                 route: "appearance/presets",
                 title: Tr.mark("A preset per workspace"),
-                desc: Tr.mark("Going back to a workspace applies its preset again, colours too"),
-                keywords: [Tr.mark("preset"), Tr.mark("workspace"), Tr.mark("per workspace"), Tr.mark("theme")],
+                desc: Tr.mark("Going back to a workspace applies its preset again: colours, and the bar and dock if that preset brings its own"),
+                keywords: [Tr.mark("preset"), Tr.mark("workspace"), Tr.mark("per workspace"), Tr.mark("theme"), Tr.mark("bar"), Tr.mark("dock")],
                 type: "bool"
             },
 

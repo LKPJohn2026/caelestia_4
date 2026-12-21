@@ -47,7 +47,7 @@ var KEYS = { "escape": "Esc", "return": "Enter", "space": "Space", "tab": "Tab" 
 // `hyprctl binds -j` as dispatcher "HL.Dispatcher(global)" with an opaque number for its arg, not the global's name:
 // there the bind is known by its description
 var DESCRIPTIONS = {
-    agentPanic: "Shell: Stop the agent and its computer-use tools",
+    agentPanic: "Shell: Stop the agent, its computer-use tools and running reviews",
     assistantAgent: "Shell: Open the agent",
     assistantTerminal: "Shell: Continue the agent's session in a terminal",
     assistantDictate: "Shell: Dictate into the assistant"

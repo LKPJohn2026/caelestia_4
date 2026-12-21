@@ -13,7 +13,7 @@ PageBase {
     // caelestia4: the quick toggle buttons are items of the utilities.quickToggles list: each row is an x: id
     // ("x:utilities.quickToggles.wifi") over its item's `enabled`. The rows need the Quick toggles card (registry
     // `requires`)
-    readonly property list<string> quickToggleIds: ["wifi", "bluetooth", "mic", "settings", "gameMode", "dnd", "vpn"]
+    readonly property list<string> quickToggleIds: ["wifi", "bluetooth", "mic", "settings", "gameMode", "wallpaperPlaying", "dnd", "vpn"]
     readonly property var quickToggleDefaults: GlobalConfig.utilities.descriptorFor("quickToggles").defaultValue ?? []
 
     function isToggleOn(id: string): bool {
@@ -47,6 +47,11 @@ PageBase {
         anchors.horizontalCenter: parent.horizontalCenter
         anchors.top: parent.top
         width: root.cappedWidth
+
+        // caelestia4: while a preset's end-4 bar is up the corner hover is off (drawers/Interactions.qml)
+        PresetBarNote {
+            subtext: Tr.tr("Hovering the screen corner doesn't open this panel while it is up. Its shortcut and the end-4 bar's buttons still do.")
+        }
 
         SectionHeader {
             text: Tr.tr("General")

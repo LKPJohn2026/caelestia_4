@@ -59,6 +59,7 @@ QtObject {
             "panels/assistant": Tr.mark("Assistant"),
             "panels/overview": Tr.mark("Overview & overlay"),
             "panels/cheatsheet": Tr.mark("Keybind cheatsheet"),
+            "panels/presetBar": Tr.mark("Preset bar"),
             "apps/all": Tr.mark("All apps"),
             "services/notifications": Tr.mark("Notifications"),
             "services/polling": Tr.mark("Polling & tuning"),
