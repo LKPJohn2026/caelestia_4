@@ -64,6 +64,9 @@ hl.layer_rule({ match = { namespace = "quickshell:regionSelector" }, no_anim = t
 -- edge ("slide" with no direction takes the layer's nearest edge: top or bottom, left or right)
 hl.layer_rule({ match = { namespace = "quickshell:bar" }, animation = "slide"})
 hl.layer_rule({ match = { namespace = "quickshell:verticalBar" }, animation = "slide"})
+-- Its island grown into a panel (modules/end4pc/bar/IslandPanel.qml) starts and ends as the pill's exact picture and
+-- moves by itself: a fade of the layer on top would show the bar without its pill for a moment
+hl.layer_rule({ match = { namespace = "quickshell:islandPanel" }, no_anim = true})
 -- Its screen frame (modules/end4pc/frame) is drawn in Caelestia's per-edge exclusion windows (caelestia-border-exclusion,
 -- 1 px and transparent while the Caelestia bar is up), as strips that appear in place. They get the quickshell:.* blur
 -- the fork's frame windows had, as in upstream end-4: a frame colour with alpha then looks like the fork's

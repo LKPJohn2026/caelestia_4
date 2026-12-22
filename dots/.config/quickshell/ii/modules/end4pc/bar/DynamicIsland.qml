@@ -1,4 +1,4 @@
-// Ported from pctrade/end4-pC fdbcc08 (GPL-3.0-or-later as upstream), modules/ii/bar/DynamicIsland.qml; caelestia4 changes: OSD and notifications from the Caelestia adapters and only while Caelestia's own are held back, the OSD before a notification, the newest (critical first) popup, recording from Caelestia's Recorder, the session strip per screen (End4PcState.islandSessionOn), a click on the pill opens the expanded panel (IslandPanel.qml), the pill's width looked up for the view shown (widthFor), reads end4pc.bar, horizontal bar only, its handlers and timers idle while it is not on screen
+// Ported from pctrade/end4-pC fdbcc08 (GPL-3.0-or-later as upstream), modules/ii/bar/DynamicIsland.qml; caelestia4 changes: OSD and notifications from the Caelestia adapters and only while Caelestia's own are held back, the OSD before a notification, the newest (critical first) popup, recording from Caelestia's Recorder, the session strip per screen (End4PcState.islandSessionOn), a click on the pill opens the expanded panel (IslandPanel.qml), the pill's width looked up for the view shown (widthFor), reads end4pc.bar, horizontal bar only, its handlers and timers idle while it is not on screen, one text colour that reads on the pill's fill (contentColor), views cross-fade (DiViewSwitch), larger buttons (DiButton), live badges (DiBadge), tells the panel where its pill is and leaves the pill undrawn and its controls off while the panel's shape stands in for it, a stopped timer gives way to another still running
 pragma ComponentBehavior: Bound
 
 import QtQuick
@@ -39,7 +39,8 @@ import qs.modules.caelestia.adapters as CA
 //   (KeybindBridge, End4PcState.islandSessionOn), as the fork's session shortcut opened it. The bar's power button
 //   still opens Caelestia's session drawer, as the fork's opened its session screen.
 // - Expanded: a click on the pill (where no button of the view takes it), Super+M and the bar's media item open the
-//   island's full panel under it (IslandPanel.qml, End4PcState.islandExpandedOn). The fork's island has no such panel
+//   island's full panel (IslandPanel.qml, End4PcState.islandExpandedOn): a window over the bar whose shape starts as
+//   this pill and grows (IslandMorph.qml, which draws the same view and reads pillOnScreen). The fork's has no such panel
 //   (its Super+M opened the media card under the bar); the panel is caelestia4's, built from the fork's parts.
 // Everything that reacts to the outside (the Connections below) and every timer only runs while the island is `live`:
 // on screen and not behind the shell's lock. Off screen nothing restarts a timer, and the ones running are stopped.
@@ -66,13 +67,28 @@ Item {
     readonly property real badgeSpacing: 6
     readonly property bool isMaterial: root.barConf.cornerStyle === 3 || root.barConf.cornerStyle === 4
 
+    // ---- the pill's colours, one pair: every view writes in contentColor (only the recording, battery and OSD marks
+    // keep their own meaning's colour). The pill paints surfaceColor itself, or stays transparent where the bar already
+    // painted that same colour behind it: the Material styles' centre group, and the centre-only Hug's one group. With
+    // that group's background off, a centre-only Hug has nothing but the wallpaper behind the pill, and no text colour
+    // reads on every picture: the pill paints its own fill then (the fork left it bare).
+    readonly property color surfaceColor: End4PcAppearance.islandSurface
+    readonly property color contentColor: End4PcAppearance.islandContent
+    // Only where that group's colour is the island's own: with the "layer1" frame colour the group is the nearly clear
+    // colLayer1 (End4PcAppearance.islandSurface takes the solid one), and a Material group without a frame colour paints
+    // the theme's background, so the text colour picked for the island's fill would sit on another ground
+    readonly property bool groupPainted: (root.isMaterial
+            || (End4PcState.barCenterOnly && root.barConf.cornerStyle === 0 && root.barConf.showBackground))
+        && (!root.barSurface || Qt.colorEqual(root.barSurface.color, root.surfaceColor))
+
     // The screen of the bar window this island is in (BarControl's drawer calls and the brightness monitor need it)
     readonly property var screen: root.QsWindow?.window?.screen ?? null
     readonly property string screenName: root.screen?.name ?? ""
 
     // ---- the session strip (the fork's diSessionOpen, per screen here) and the expanded panel
     readonly property real sessionWidth: 164
-    readonly property bool sessionOpen: root.live && End4PcState.islandSessionOn(root.screenName)
+    // (While the panel is open the strip is the panel's)
+    readonly property bool sessionOpen: root.live && !root.expanded && End4PcState.islandSessionOn(root.screenName)
     readonly property bool expanded: End4PcState.islandExpandedOn(root.screenName)
     // DiSession's host call: the strip closes after its action
     function sessionDone(): void {
@@ -81,6 +97,64 @@ Item {
     function toggleExpanded(): void {
         End4PcState.setIslandExpanded(root.screenName, "toggle");
     }
+
+    // ---- the panel's side: its shape is this pill for the first and the last moment (IslandMorph.qml)
+    // The shape is drawn in the pill's place: the pill here is left out. Only its opacity, so its layout, its width and
+    // its alerts go on as always and it is right when it comes back
+    readonly property bool handedOver: End4PcState.islandDrawnOn(root.screenName)
+    readonly property real pillWidth: pill.width
+    readonly property color pillFill: pill.color
+    readonly property var barWindow: root.QsWindow?.window ?? null
+    // Also once made: an island loaded into a bar window that is already there (another end-4 preset applied) has its
+    // screen from its first evaluation, and no change of it ever comes
+    onScreenNameChanged: End4PcState.registerIsland(root.screenName, root)
+    Component.onDestruction: End4PcState.unregisterIsland(root)
+    // The pill alone (this item's width counts the badges too), in the screen's logical pixels; empty while the bar has
+    // no window or screen. The bar ignores other windows' zones, so its margins alone place it. Not reactive: whoever
+    // follows the pill asks again
+    function pillOnScreen(): rect {
+        return root.rectOnScreen(pill);
+    }
+    // The painted surface the pill sits on (BarContent.islandSurface: the whole bar, the floating bar, the centre pill or
+    // the Material centre group; none on a bar that paints nothing behind it). The open card lines up with its outer
+    // edge and stays over it, so it reads as that surface grown, not as a card laid on top
+    property Item barSurface: null
+    function surfaceOnScreen(): rect {
+        return root.barSurface?.visible ? root.rectOnScreen(root.barSurface) : Qt.rect(0, 0, 0, 0);
+    }
+    // The surface's corner radius on the bar's outer edge (top bar: its top corners)
+    function surfaceRadius(atBottom: bool): real {
+        const s = root.barSurface;
+        if (!s)
+            return 0;
+        const r = atBottom ? s.bottomLeftRadius : s.topLeftRadius;
+        return typeof r === "number" && r >= 0 ? r : (s.radius ?? 0);
+    }
+    function rectOnScreen(item: Item): rect {
+        const win = root.barWindow;
+        if (!win?.anchors || !root.screen || !item)
+            return Qt.rect(0, 0, 0, 0);
+        const from = root.windowOrigin(win, root.screen.width, root.screen.height);
+        const at = item.mapToItem(null, 0, 0);
+        return Qt.rect(from.x + at.x, from.y + at.y, item.width, item.height);
+    }
+    // A screen x in the bar window's own coordinates (End4PcState.islandCovers is kept in those)
+    function windowX(screenX: real): real {
+        const win = root.barWindow;
+        return win?.anchors && root.screen ? screenX - root.windowOrigin(win, root.screen.width, root.screen.height).x : screenX;
+    }
+    // Where the bar's window is on its screen: anchored to an edge, inside the preset's screen frame (it pushes the window in)
+    function windowOrigin(win: var, screenWidth: real, screenHeight: real): point {
+        return Qt.point(win.anchors.left ? BarControl.frameInset("left") + win.margins.left
+                : screenWidth - win.width - win.margins.right - BarControl.frameInset("right"),
+            win.anchors.top ? BarControl.frameInset("top") + win.margins.top
+                : screenHeight - win.height - win.margins.bottom - BarControl.frameInset("bottom"));
+    }
+    function viewFor(id: string): Component {
+        return root.contentProviders.find(p => p.id === id)?.component ?? idleComponent;
+    }
+    // A short alert the open panel must show too: it stands in for the pill. (Notifications are in the panel's list)
+    readonly property Component briefAlert: root.osdOpen ? osdComponent : root.batteryAlertActive ? batteryComponent : null
 
     // On screen and not behind the lock. GlobalStates.screenLocked is the shell's own lock, the one in use here (the
     // Caelestia family loads modules/ii/lock, whose LockScreen sets it; the deploy branch's animated lock too). Under
@@ -158,7 +232,11 @@ Item {
     // ---- timers (end-4's TimerService): the last one started is the one shown
     // Set once at start from what already runs (the island may come up mid-timer), then by the handlers below
     property string engagedTimerKind: ""
-    Component.onCompleted: root.engagedTimerKind = root.runningTimerKind()
+    Component.onCompleted: {
+        root.engagedTimerKind = root.runningTimerKind();
+        if (root.screenName)
+            End4PcState.registerIsland(root.screenName, root);
+    }
     readonly property bool hasActiveTimer: root.engagedTimerKind !== ""
 
     function runningTimerKind(): string {
@@ -231,6 +309,15 @@ Item {
         }
     }
 
+    // The time left as a share of the whole, for the timer's badge. A stopwatch has no end, so no share
+    readonly property bool timerHasProgress: root.engagedTimerKind === "pomodoro" || root.engagedTimerKind === "countdown"
+    function timerProgress(): real {
+        const pomodoro = root.engagedTimerKind === "pomodoro";
+        const left = pomodoro ? TimerService.pomodoroSecondsLeft : TimerService.countdownSecondsLeft;
+        const whole = pomodoro ? TimerService.pomodoroLapDuration : TimerService.countdownDuration;
+        return root.timerHasProgress && whole > 0 ? Math.max(0, Math.min(1, left / whole)) : 0;
+    }
+
     function toggleActiveTimer(): void {
         switch (root.engagedTimerKind) {
         case "pomodoro":
@@ -257,7 +344,9 @@ Item {
             TimerService.stopwatchReset();
             break;
         }
-        root.engagedTimerKind = "";
+        // Another timer still running is shown next: its running state does not change, so no handler above would
+        // bring it back
+        root.engagedTimerKind = root.runningTimerKind();
     }
 
     // ---- battery alerts (laptops only: a desktop's missing battery never reports plugged in)
@@ -522,11 +611,10 @@ Item {
         anchors.verticalCenter: parent.verticalCenter
         width: root.widthFor(root.displayedProvider)
         height: root.pillHeight
-        color: root.isMaterial || (End4PcState.barCenterOnly && root.barConf.cornerStyle === 0) ? "transparent"
-            : root.barConf.followFrameColor ? Appearance.getColorFromName(root.barConf.frameColor)
-            : End4PcAppearance.colUiBackground
+        color: root.groupPainted ? "transparent" : root.surfaceColor
         radius: height / 2
         clip: true
+        opacity: root.handedOver ? 0 : 1
 
         Behavior on width {
             NumberAnimation {
@@ -545,6 +633,8 @@ Item {
         WheelHandler {
             id: idleToggleWheelHandler
             target: pill
+            // Handed over, the pill is not to be seen: where it sticks out past the card, its wheel must do nothing
+            enabled: !root.handedOver
             acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
             property bool coolingDown: false
             onWheel: event => {
@@ -563,7 +653,7 @@ Item {
         }
 
         // caelestia4: a click on the pill opens (or closes) the island's expanded panel on this screen. Declared before
-        // the view's Loader, so a button inside a view (media controls, the timer's pause and stop, the recording stop,
+        // the views, so a button inside a view (media controls, the timer's pause and stop, the recording stop,
         // the bell, a notification, the session buttons) is above it and takes its own click first.
         MouseArea {
             id: expandArea
@@ -574,10 +664,15 @@ Item {
             onClicked: root.toggleExpanded()
         }
 
-        Loader {
-            id: contentLoader
+        // Handed over (opacity 0 still takes input), the view's buttons are off: a part of the pill left outside the card
+        // must not stop a recording or skip a track unseen. A click there falls through to expandArea and closes
+        DiViewSwitch {
+            id: viewSwitch
             anchors.fill: parent
-            sourceComponent: root.displayedProvider?.component ?? idleComponent
+            enabled: !root.handedOver
+            viewId: root.activeContentId
+            componentFor: id => root.viewFor(id)
+            live: root.live
         }
 
         Component {
@@ -627,29 +722,18 @@ Item {
             RowLayout {
                 anchors {
                     fill: parent
-                    leftMargin: root.isMaterial ? 4 : 8
                     rightMargin: 10
                 }
-                spacing: 6
+                spacing: 0
 
-                Item {
-                    Layout.alignment: Qt.AlignVCenter
-                    implicitWidth: 16
-                    implicitHeight: 16
-
-                    MaterialSymbol {
-                        anchors.fill: parent
-                        text: "stop_circle"
-                        fill: 1
-                        iconSize: root.isMaterial ? 26 : 16
-                        color: Appearance.colors.colError
-                    }
-
-                    MouseArea {
-                        anchors.fill: parent
-                        cursorShape: Qt.PointingHandCursor
-                        onClicked: CA.Recorder.stop()
-                    }
+                DiButton {
+                    Layout.fillHeight: true
+                    implicitWidth: 32
+                    icon: "stop_circle"
+                    iconSize: root.isMaterial ? 26 : 16
+                    color: Appearance.colors.colError
+                    label: Translation.tr("Stop")
+                    onClicked: CA.Recorder.stop()
                 }
 
                 Item {
@@ -664,7 +748,7 @@ Item {
                     font.features: {
                         "tnum": 1
                     }
-                    color: Appearance.colors.colOnLayer0
+                    color: root.contentColor
                 }
             }
         }
@@ -717,6 +801,16 @@ Item {
     Row {
         id: badgesRow
         visible: root.badgeProviders.length > 0
+        // Beside the pill, so under the open card: they go with the bar's other items (BarContent.qml), in step with it
+        opacity: End4PcState.islandCoverOn(root.screenName) ? 0 : 1
+        // Faded is not enough: opacity 0 still takes clicks
+        enabled: !End4PcState.islandCoverOn(root.screenName)
+        Behavior on opacity {
+            NumberAnimation {
+                duration: 200
+                easing.type: Easing.OutCubic
+            }
+        }
         anchors {
             left: pill.right
             leftMargin: root.badgeSpacing
@@ -726,28 +820,14 @@ Item {
 
         Repeater {
             model: root.badgeProviders
-            delegate: Item {
+            delegate: DiBadge {
                 id: badgeItem
                 required property var modelData
                 width: root.badgeSize
                 height: root.badgeSize
-
-                MaterialShapeWrappedMaterialSymbol {
-                    anchors.fill: parent
-                    wrappedShape: MaterialShape.Shape.Cookie7Sided
-                    color: root.isMaterial ? Appearance.colors.colPrimary : Appearance.colors.colLayer0
-                    colSymbol: root.isMaterial ? Appearance.colors.colOnPrimary : Appearance.colors.colOnLayer0
-                    text: root.iconForProviderId(badgeItem.modelData.id)
-                    iconSize: 16
-                    fill: 1
-                    padding: 4
-                }
-
-                MouseArea {
-                    anchors.fill: parent
-                    cursorShape: Qt.PointingHandCursor
-                    onClicked: root.manualFocusId = badgeItem.modelData.id
-                }
+                di: root
+                providerId: badgeItem.modelData.id
+                onClicked: root.manualFocusId = badgeItem.modelData.id
             }
         }
     }

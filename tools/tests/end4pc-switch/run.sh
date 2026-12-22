@@ -405,7 +405,9 @@ check(order[:2] == ["osd", "notification"], "the island: the OSD wins over a not
 # the island's sources are Caelestia's: never end-4's notification service (a second server), nor its OSD state
 isl = "".join(code(read(II + "modules/end4pc/bar/" + f)) for f in
               ("DynamicIsland.qml", "DiIdle.qml", "DiMedia.qml", "DiNotifs.qml", "DiOsd.qml", "DiTimers.qml", "DiSession.qml",
-               "IslandPanel.qml", "IslandPanelContent.qml", "IslandPlayer.qml"))
+               "DiButton.qml", "DiBadge.qml", "DiViewSwitch.qml",
+               "DiCover.qml",
+               "IslandPanel.qml", "IslandMorph.qml", "IslandPanelContent.qml", "IslandPlayer.qml"))
 ses = code(read(II + "modules/end4pc/bar/DiSession.qml"))
 check(re.search(r"target: CA\.Audio", isl) and "CA.Brightness.getMonitorForScreen(root.screen)" in isl
       and "End4PcNotifications.popupList" in isl and not re.search(r"(^|[^\w])Notifications\.", isl)

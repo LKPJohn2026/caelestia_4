@@ -216,6 +216,13 @@ Singleton {
         return zone;
     }
 
+    // How far the frame pushes the bar's window in from an edge: the frame reserves its strip (drawers/Exclusions.qml, mapped
+    // before the bar), and the bar's window has a zone of its own, so Hyprland places it inside that strip. Whoever turns a
+    // place in the bar into one on the screen (the island's panel, a window that ignores the zones) adds this.
+    function frameInset(side: string): real {
+        return root.frameVisibleFor(side) ? root.bar.frameThickness : 0;
+    }
+
     // What the bar and its frame take on each edge, for End4PcState.barReserved* (critique E2: the drawers, their input
     // regions and the desktop widgets sit past it). An auto-hiding bar takes nothing (it slides over the drawers'
     // room only while the pointer is on it), and neither does one Super+J hid on every screen (End4PcState.everyBarHidden:
@@ -224,7 +231,7 @@ Singleton {
     // one keeps its gap inside the window, already in barZone. The frame is counted only while it is on
     // (end4pc.bar.showFrame), on every edge it draws.
     function reservedFor(side: string): real {
-        let px = root.frameVisibleFor(side) ? root.bar.frameThickness : 0;
+        let px = root.frameInset(side);
         if (side === root.barEdge && !root.bar.autoHide.enable && !End4PcState.everyBarHidden)
             px += Math.max(0, root.barZone) + (root.cornerStyle === 3 && !root.bar.vertical ? 5 : 0);
         return Math.round(px);

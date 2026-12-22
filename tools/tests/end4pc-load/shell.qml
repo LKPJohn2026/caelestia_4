@@ -24,7 +24,9 @@
 // end-4 bar: a preset middle without it gets it at the centre index (End4PcState.withIsland, Nexus counts it), a vertical
 // bar has none in the bar but opens its expanded panel; the expanded panel and the session strip open per screen and
 // close on Super+J, the lock and the end-4 bar going; the session strip needs the island. The expanded panel's content
-// (IslandPanelContent: the player card, the timer, the notifications, the session strip) is made on its own. Nothing here
+// (IslandPanelContent: the player, the header, the timer, the notifications, the folded session strip) is made on its
+// own and checked as a host sees it (its height, its list, closeRequested), and so are the pill's colour pair, its
+// cross-fade (DiViewSwitch) and its badges. Nothing here
 // dispatches to a compositor or launches an app (the weather service is a stub: no request; the session buttons are never
 // clicked).
 // Prints PASS/FAIL lines and "LOAD DONE fails=N"; run.sh also fails on any warning from an end4pc file. Run by run.sh
@@ -34,6 +36,7 @@ import QtQuick
 import Quickshell
 import qs
 import qs.modules.common
+import qs.modules.common.functions
 import qs.services as Svc
 import qs.modules.end4pc as E
 import qs.modules.end4pc.services as S
@@ -324,6 +327,15 @@ ShellRoot {
                 [bDiTimers, "DiTimers"], [bDiSession, "DiSession"]])
             make(c, n, { di: root.islandItem });
         const ses = root.made[root.made.length - 1];
+        const views = root.made.slice(-6);
+        const showsControls = Config.options.end4pc.bar.dynamicIsland.showMediaControls;
+        Config.options.end4pc.bar.dynamicIsland.showMediaControls = true;
+        // anchored views: let go of the parent's size, so the check can size them
+        for (const i of [1, 4]) {
+            views[i].anchors.fill = undefined;
+            root.hitAreas(views[i], ["", "DiMedia", "", "", "DiTimers"][i]);
+        }
+        Config.options.end4pc.bar.dynamicIsland.showMediaControls = showsControls;
         check(ses?.actions?.length === 4 && ses.actions.map(a => a.icon).join(",") === "lock,dark_mode,restart_alt,power_settings_new",
             "DiSession: the fork's four actions, Lock, Sleep, Reboot, Shutdown (never clicked here)");
         const sp = (root.islandItem?.contentProviders ?? []).find(p => p.id === "session");
@@ -332,10 +344,26 @@ ShellRoot {
             "DynamicIsland: the fork's session strip is a 164 px always-winning view, closed until asked for");
         // the expanded panel's pieces, made on their own (their window, IslandPanel, needs a screen: none offscreen)
         make(bIslandPlayer, "IslandPlayer (no player)", { player: null });
-        make(bIslandContent, "IslandPanelContent", { screenName: "e4pc-test" });
-        const pc = root.made[root.made.length - 1];
-        check(pc && pc.engagedTimerKind === "" && pc.shownNotifications.length === 0 && pc.implicitWidth > 0,
-            "IslandPanelContent: no timer, no notification, the fork's 440 px card width (" + pc?.implicitWidth + ")");
+        make(bIslandContent, "IslandPanelContent");
+        root.panelContent(root.made[root.made.length - 1]);
+        make(bDiCover, "DiCover", { source: "", width: 24, height: 24 });
+        root.morphStart();
+        make(bDiButton, "DiButton", { icon: "pause" });
+        make(bDiSwitch, "DiViewSwitch", { componentFor: () => bDivisor });
+        // the badges, on the live island: a ring for a timer that ends, a red dot for a recording
+        make(bDiBadge, "DiBadge", { di: root.islandItem, providerId: "timer" });
+        const badge = root.made[root.made.length - 1];
+        if (badge && root.islandItem) {
+            check(!badge.ringShown && !badge.recording, "DiBadge: no ring without a timer");
+            root.islandItem.engagedTimerKind = "stopwatch";
+            check(!badge.ringShown, "DiBadge: no ring for a stopwatch (it has no end)");
+            root.islandItem.engagedTimerKind = "pomodoro";
+            check(badge.ringShown && root.islandItem.timerProgress() > 0 && root.islandItem.timerProgress() <= 1,
+                "DiBadge: a pomodoro has its ring (" + root.islandItem.timerProgress() + ")");
+            root.islandItem.engagedTimerKind = "";
+            badge.providerId = "recording";
+            check(badge.recording && !badge.ringShown, "DiBadge: a recording has the dot");
+        }
         // the views go before the island they read when the made objects are destroyed (in the bar they go with it)
         if (root.islandItem !== null) {
             root.made.splice(root.made.indexOf(root.islandItem), 1);
@@ -346,6 +374,506 @@ ShellRoot {
             check(c.status === Component.Ready, n + " compiles" + (c.status === Component.Error ? ": " + c.errorString() : ""));
     }
 
+    // The expanded panel's content on its own, as a host sees it: folded strip, one line without a player, a list that
+    // scrolls at 240 px, and a height under 500 px whatever is open
+    function panelContent(pc): void {
+        check(pc && pc.engagedTimerKind === "" && pc.shownNotifications.length === 0 && pc.implicitWidth === 420,
+            "IslandPanelContent: no timer, no notification, 420 px wide (" + pc?.implicitWidth + ")");
+        if (!pc)
+            return;
+        root.settleLayouts(pc);
+        const texts0 = root.itemsWith(pc, "text", []);
+        const clock = texts0.find(t => t.text === Svc.DateTime.time);
+        const date = texts0.find(t => t.text === Svc.DateTime.longDate);
+        check(pc.avatarSlot.width === 32 && pc.avatarSlot.x === 12 && clock && clock.mapToItem(pc, 0, 0).x > 210,
+            "IslandPanelContent: the header keeps the idle pill's sides, avatar left and clock right");
+        check(date?.visible, "IslandPanelContent: the date shows with no alert");
+        const before = pc.implicitHeight;
+        pc.alertView = bDivisor;
+        root.settleLayouts(pc);
+        check(!date.visible && pc.implicitHeight === before, "IslandPanelContent: an alert takes the date's place and moves nothing");
+        pc.alertView = null;
+        let closes = 0;
+        pc.closeRequested.connect(() => closes++);
+        const texts = () => root.itemsWith(pc, "text", []).filter(t => t.visible).map(t => t.text);
+        const line = Svc.Translation.tr("No active player");
+        const strips = () => root.itemsWith(pc, "actions", []).length;
+        const empty = pc.implicitHeight;
+        check(pc.activePlayer !== null || texts().includes(line), "IslandPanelContent: one line when there is no player");
+        check(!pc.sessionShown && strips() === 0, "IslandPanelContent: the session strip is folded at first");
+        const list = [];
+        for (let i = 0; i < 6; i++)
+            list.push(fakeNotif.createObject(root, { summary: "n" + i, body: "body " + i, appName: "app" }));
+        CA.Notifs.list = list;
+        check(pc.shownNotifications.length === 6 && !texts().includes(line),
+            "IslandPanelContent: the no-player line steps aside for notifications");
+        root.settleLayouts(pc);
+        const flick = root.itemsWith(pc, "contentY", []).find(f => f.parent !== pc);
+        const sections = root.itemsWith(pc, "contentY", []).find(f => f.parent === pc);
+        check(flick && flick.parent.implicitHeight === 240 && flick.contentHeight > 240,
+            "IslandPanelContent: six notifications scroll in 240 px (" + flick?.parent.implicitHeight + " of " + flick?.contentHeight + ")");
+        pc.engagedTimerKind = "pomodoro";
+        root.settleLayouts(pc);
+        // the player section (140 px and its spacing) is not there offscreen: counted in
+        const player = pc.activePlayer === null ? 140 + pc.sectionSpacing : 0;
+        const full = pc.implicitHeight + player;
+        check(full > empty && full <= 500, "IslandPanelContent: at most 500 px with everything on (" + full + ")");
+        pc.sessionShown = true;
+        root.settleLayouts(pc);
+        check(strips() === 1 && pc.implicitHeight + player <= 500,
+            "IslandPanelContent: the power button's strip takes its room from the list (" + (pc.implicitHeight + player) + ")");
+        check(!sections.interactive, "IslandPanelContent: on a screen high enough nothing but the list scrolls");
+        // a low screen: the list gives way first, then all of it scrolls, down to the strip just asked for
+        pc.maxHeight = 420;
+        root.settleLayouts(pc);
+        check(flick.parent.implicitHeight === 110, "IslandPanelContent: on a lower screen the list is shorter (" + flick.parent.implicitHeight + ")");
+        pc.sessionShown = false;
+        pc.maxHeight = 200;
+        root.settleLayouts(pc);
+        pc.sessionShown = true;
+        root.settleLayouts(pc);
+        check(pc.overflow > 0 && sections.interactive
+            && sections.contentHeight === pc.implicitHeight, "IslandPanelContent: on a very low one everything scrolls (" + pc.overflow + " over)");
+        pc.maxHeight = Infinity;
+        root.settleLayouts(pc);
+        check(pc.overflow === 0 && !sections.interactive, "IslandPanelContent: and stands still again with room for all of it");
+        check(closes === 0, "IslandPanelContent: nothing asked to close yet");
+        pc.sessionDone();
+        check(closes === 1, "IslandPanelContent: a session action asks its host to close, and closes nothing itself");
+        let sidebars = 0;
+        pc.sidebarRequested.connect(() => sidebars++);
+        root.itemsWith(pc, "releaseAction", []).find(b => b.symbol === "notifications" || b.symbol === "notifications_off")?.releaseAction();
+        check(sidebars === 1 && closes === 1, "IslandPanelContent: the bell asks its host for the sidebar (opened once the panel is gone)");
+        pc.sessionShown = false;
+        pc.engagedTimerKind = "";
+        CA.Notifs.list = [];
+        for (const n of list)
+            n.destroy();
+        // a full list (20 shown): one more leaves the count as it is, and still has to be seen
+        const many = [];
+        for (let i = 0; i < 22; i++)
+            many.push(fakeNotif.createObject(root, { summary: "m" + i, body: "", appName: "app" }));
+        CA.Notifs.list = many.slice(1);
+        root.settleLayouts(pc);
+        let ups = 0;
+        pc.newestArrived.connect(() => ups++);
+        CA.Notifs.list = many;
+        check(pc.shownNotifications.length === 20 && ups === 1, "IslandPanelContent: a new one on a full list brings it back to the top");
+        CA.Notifs.list = many.slice(1);
+        check(ups === 1, "IslandPanelContent: the top one dismissed, the list stays where it was");
+        CA.Notifs.list = [];
+        for (const n of many)
+            n.destroy();
+        // two timers: the one the pill shows is the card's too
+        Svc.TimerService.togglePomodoro();
+        const two = bIslandContent.createObject(win.contentItem, { hostTimerKind: "stopwatch" });
+        const own = bIslandContent.createObject(win.contentItem);
+        check(Svc.TimerService.pomodoroRunning && two.engagedTimerKind === "stopwatch" && own.engagedTimerKind === "pomodoro",
+            "IslandPanelContent: of two timers the one the pill shows (" + two.engagedTimerKind + ", alone " + own.engagedTimerKind + ")");
+        two.destroy();
+        own.destroy();
+        // the one shown stopped while another runs: that one is shown next, in the card and in the pill
+        Svc.TimerService.toggleStopwatch();
+        const both = bIslandContent.createObject(win.contentItem, { hostTimerKind: "pomodoro" });
+        both.resetActiveTimer();
+        const cardNext = both.engagedTimerKind;
+        both.destroy();
+        Svc.TimerService.togglePomodoro();
+        root.islandItem.engagedTimerKind = "pomodoro";
+        root.islandItem.resetActiveTimer();
+        check(cardNext === "stopwatch" && root.islandItem.engagedTimerKind === "stopwatch" && Svc.TimerService.stopwatchRunning,
+            "IslandPanelContent and DynamicIsland: a stopped timer gives way to one still running (" + cardNext + ", " + root.islandItem.engagedTimerKind + ")");
+        Svc.TimerService.stopwatchReset();
+        Svc.TimerService.resetPomodoro();
+        root.islandItem.engagedTimerKind = ""; // it had taken the pomodoro up as well
+    }
+    // ---- the one shape (IslandMorph). No window of its own is needed: it is put in the test's window with a made-up
+    // place, on the live island, and followed through a real opening, a turn half way and a real closing (the steps
+    // below), with End4PcState as the bar and the window would read it
+    property var morph: null
+    property bool morphTurned: false
+    property bool morphClosing: false
+    readonly property string morphScreen: "e4pc-morph"
+    function morphStart(): void {
+        const S = E.End4PcState;
+        // End4PcState opens nothing with no end-4 bar: the state is written as setIslandExpanded would
+        S.islandExpandedScreens = { "e4pc-morph": true };
+        make(bIslandMorph, "IslandMorph", {
+            screenName: root.morphScreen,
+            island: root.islandItem,
+            open: Qt.binding(() => S.islandExpandedOn(root.morphScreen)),
+            place: { winX: 0, winY: 0, seed: Qt.rect(230, 4, 140, 32), cardX: 90, edgeY: 4, maxHeight: 560, atBottom: false }
+        });
+        const m = root.made[root.made.length - 1];
+        root.morph = m;
+        if (!m)
+            return;
+        const s = m.shownArea;
+        check(m.stage === "waiting" && !S.islandDrawnOn(root.morphScreen) && s.x === 230 && s.y === 4 && s.width === 140
+            && s.height === 32 && s.radius === 16 && m.pillOpacity === 1 && m.contentOpacity === 0 && m.lateOpacity === 0,
+            "IslandMorph: starts as the pill, its rectangle and radius, and the bar still draws its own");
+        // the content is the card drawn at the shape's width from its top left, so nothing of it is cut at the side
+        check(Math.abs(m.contentScale - 140 / 420) < 1e-9 && m.content.x + m.content.parent.x === s.x && m.content.y + m.content.parent.y === s.y,
+            "IslandMorph: the card's content is drawn at the pill's width, from its corner (" + m.contentScale + ")");
+        // the travelling picture starts exactly on the pill's own
+        const av = root.itemsWith(m, "iconSize", []).filter(a => a.transformOrigin === Item.TopLeft && a.width === 32)[0];
+        check(av && Math.abs(av.x - (230 + 4)) < 1e-6 && Math.abs(av.y - (4 + 4)) < 1e-6 && Math.abs(av.scale * 32 - 24) < 1e-6,
+            "IslandMorph: the avatar starts on the pill's avatar (" + av?.x + "," + av?.y + " x" + av?.scale + ")");
+        // it moves at once, before any frame of it is on screen; the bar keeps its pill until one is
+        Qt.callLater(() => check(m.stage === "opening" && (!S.islandDrawnOn(root.morphScreen) || m.shown),
+            "IslandMorph: the shape moves without waiting for its first frame, the bar's pill waits for it"));
+        const cover = S.islandCoverOn(root.morphScreen);
+        Qt.callLater(() => {
+            const c = S.islandCoverOn(root.morphScreen);
+            check(c && c.x1 - c.x0 === 420 && Math.abs(c.x0 - root.islandItem.windowX(90)) < 1e-6,
+                "IslandMorph: as it grows, the bar knows what the card will cover (" + JSON.stringify(c) + ")");
+        });
+        check(cover === null, "IslandMorph: nothing of the bar is covered before the shape grows");
+        check(m.lead === "avatar" && m.leadRect.x === 4 && m.leadRect.y === 4 && m.leadRect.width === 24,
+            "IslandMorph: the idle pill's avatar is what travels (" + m.lead + " " + m.leadRect + ")");
+    }
+    function morphOpen(): void {
+        const m = root.morph;
+        const S = E.End4PcState;
+        const s = m?.shownArea;
+        check(m?.stage === "open" && S.islandDrawnOn(root.morphScreen) && m.shown && m.progress === 1 && m.contentOpacity === 1
+            && m.lateOpacity === 1 && m.pillOpacity === 0 && m.contentScale === 1,
+            "IslandMorph: open, all of the card in, at its own size, and the bar leaves its pill out (" + m?.stage + ")");
+        // no outline drawn across the bar; the corners on the bar's side are the surface's (a made-up place has none:
+        // the card's own)
+        check(s.border.width === 0 && s.topLeftRadius === Appearance.rounding.large && s.bottomLeftRadius === Appearance.rounding.large,
+            "IslandMorph: no outline, and round corners with no bar surface to follow");
+        check(s && s.x === 90 && s.y === 4 && s.width === 420 && s.height === m.content.implicitHeight && s.radius === Appearance.rounding.large,
+            "IslandMorph: the card, 420 px wide, as high as its content (" + s?.width + "x" + s?.height + ")");
+        // `clip` cuts a rectangle and the shape's corners are round: what the content is cut to must lie inside them, and
+        // must not cut into the finished card's own margins (12 px)
+        const cut = m.content.parent;
+        const gap = [cut.x - s.x, cut.y - s.y, s.x + s.width - cut.x - cut.width, s.y + s.height - cut.y - cut.height];
+        check(cut.clip && gap.every(g => g >= s.radius * (1 - Math.SQRT1_2) && g < 12) && cut.x + m.content.x === m.contentX && cut.y + m.content.y === m.contentY,
+            "IslandMorph: nothing of the content shows past its round corners (" + gap.map(g => g.toFixed(1)).join(", ") + ")");
+        // the next track's cover takes a while to load: the panel must not go for that time
+        const cover = root.itemsWith(m, "pillSize", [])[0];
+        const lead = m.lead;
+        m.lead = "cover";
+        cover.source = Qt.resolvedUrl("assets/images/default_wallpaper.png");
+        check(!cover.settled && m.ready && s.visible, "IslandMorph: a cover still loading does not hide the open panel");
+        cover.source = "";
+        // the player quits: no cover in the card, and none left where the pill's was
+        check(m.content.coverSlot.width === 0 && m.leadLost && !cover.visible, "IslandMorph: no player any more, no cover left on the card");
+        m.lead = lead;
+        // the last line fades into the shape's lower edge while that cuts it, and nothing lies over the card at rest
+        const edge = root.itemsWith(m, "gradient", []).find(i => i.objectName === "e4pcEdgeFade");
+        const atRest = edge && !edge.visible;
+        const high = m.shownHeight;
+        m.shownHeight = high - 10;
+        check(atRest && edge.opacity === 1 && edge.visible && Math.abs(edge.mapToItem(s, 0, edge.height).y - (s.height - cut.y + s.y)) < 1e-6,
+            "IslandMorph: what the shape's lower edge cuts fades into it first; at rest no fade is there");
+        m.shownHeight = high;
+        let offs = 0;
+        m.content.enabledChanged.connect(() => offs += m.content.enabled ? 0 : 1);
+        check(S.setIslandExpanded(root.morphScreen, false) && S.islandClosingOn(root.morphScreen) && m.stage === "closing",
+            "IslandMorph: closing keeps the window (End4PcState.islandClosingOn)");
+        check(S.islandCoverOn(root.morphScreen) === null, "IslandMorph: shrinking, it gives the bar's items back at once");
+        check(offs === 1 && m.content.enabled, "IslandMorph: closing takes the pointer from a drag begun in the card, and dims nothing");
+        // the pill's picture waits for the shape to be about its size, however far its own fade is
+        const picture = root.itemsWith(m, "clip", []).find(i => i.objectName === "e4pcPillPicture");
+        const were = [m.progress, m.pillOpacity];
+        m.pillOpacity = 1;
+        const seen = [0.9, 0.5, 0.35, 0.1, 0].map(p => {
+            m.progress = p;
+            return picture?.opacity ?? -1;
+        });
+        check(seen[0] === 0 && seen[1] === 0 && seen[2] === 0 && seen[3] > 0.5 && seen[4] === 1,
+            "IslandMorph: closing, the pill's picture is not drawn over a card still large (" + seen.map(o => o.toFixed(2)).join(" ") + ")");
+        m.progress = were[0];
+        m.pillOpacity = were[1];
+        const covers = root.itemsWith(m, "acceptedButtons", []).filter(a => a.enabled && a.width === m.width && a.height === m.height);
+        check(covers.length === 1, "IslandMorph: while closing one area over everything takes the input");
+        // back open at once: from where it is, same item
+        S.islandExpandedScreens = { "e4pc-morph": true };
+        S.islandClosingScreens = ({});
+        check(m.stage === "opening" && S.islandDrawnOn(root.morphScreen) && S.islandCoverOn(root.morphScreen) !== null,
+            "IslandMorph: reopened half way, it turns round and covers the bar again");
+        check(root.itemsWith(m, "acceptedButtons", []).filter(a => a.enabled && a.width === m.width && a.height === m.height).length === 0,
+            "IslandMorph: open again, the card takes input again");
+        // turned round late in a close: the top half back, the late sections still clear and waiting out their pause
+        m.lateOpacity = 0;
+        check(m.contentOpacity >= 0.5 && root.itemsWith(m, "acceptedButtons", []).filter(a => a.enabled && a.width === m.width && a.height === m.height).length === 1,
+            "IslandMorph: no input while the late sections (recording, timers, notifications, session) are not to be seen");
+    }
+    function morphClose(): void {
+        const m = root.morph;
+        const S = E.End4PcState;
+        check(m?.stage === "open" && m.progress === 1, "IslandMorph: open again after the turn");
+        // the timer row's stop must reach the pill too
+        m.island.engagedTimerKind = "";
+        m.content.engagedTimerKind = "stopwatch";
+        check(m.island.engagedTimerKind === "stopwatch", "IslandMorph: the card's timer and the pill's are one");
+        m.content.engagedTimerKind = "";
+        check(m.island.engagedTimerKind === "", "IslandMorph: a timer stopped in the card is gone from the pill");
+        // an alert while open shows in the card
+        m.island.osdOpen = true;
+        check(m.content.alertView !== null, "IslandMorph: a volume change while open shows in the card");
+        m.island.osdOpen = false;
+        check(m.content.alertView === null, "IslandMorph: and goes with the OSD");
+        S.setIslandExpanded(root.morphScreen, false);
+    }
+    function morphClosed(): void {
+        const m = root.morph;
+        const S = E.End4PcState;
+        const s = m?.shownArea;
+        check(m?.stage === "landing" && m.progress === 0 && s.width === 140 && s.height === 32 && s.x === 230 && s.radius === 16 && m.pillOpacity === 1
+            && m.contentOpacity === 0 && m.lateOpacity === 0,
+            "IslandMorph: closed, it is the pill's picture again (" + m?.stage + " " + s?.width + "x" + s?.height + ")");
+        check(S.islandCoverOn(root.morphScreen) === null, "IslandMorph: closed, nothing of the bar is covered");
+        check(!S.islandDrawnOn(root.morphScreen) && !S.islandClosingOn(root.morphScreen) && !S.islandExpandedOn(root.morphScreen),
+            "IslandMorph: the pill is the bar's again and nothing keeps the window");
+        root.made.splice(root.made.indexOf(m), 1);
+        root.morph = null;
+        m?.destroy();
+    }
+
+    // End4PcState's three states and what ends them at once
+    function closingStates(): void {
+        const S = E.End4PcState;
+        const n = "e4pc-x";
+        S.setIslandExpanded(n, true);
+        S.setIslandExpanded(n, false);
+        check(!S.islandClosingOn(n), "End4PcState: closed before its shape was on screen, a panel just goes");
+        const shown = () => {
+            S.setIslandExpanded(n, true);
+            S.setIslandDrawn(n, true);
+            S.setIslandCover(n, { x0: 0, x1: 420 });
+        };
+        shown();
+        S.setIslandSession(n, true);
+        S.setIslandExpanded(n, "toggle");
+        check(S.islandClosingOn(n) && S.islandDrawnOn(n) && !S.islandExpandedOn(n) && !S.islandSessionOn(n),
+            "End4PcState: a panel on screen closes first; its session strip is not left in the pill");
+        S.setIslandExpanded(n, true);
+        check(S.islandExpandedOn(n) && !S.islandClosingOn(n), "End4PcState: reopened while closing");
+        S.setIslandExpanded(n, false);
+        S.islandClosed(n);
+        check(!S.islandClosingOn(n) && !S.islandDrawnOn(n), "End4PcState: closed for good, the pill is the bar's again");
+        S.setIslandCover(n, { x0: 10, x1: 430 });
+        check(S.islandCoverOn(n)?.x1 === 430 && S.islandCoverOn("e4pc-y") === null, "End4PcState: the card's cover is per screen");
+        S.islandClosed(n);
+        check(S.islandCoverOn(n) === null, "End4PcState: a closed panel covers nothing of the bar");
+        const gone = () => !S.islandExpandedOn(n) && !S.islandClosingOn(n) && !S.islandDrawnOn(n) && !S.islandSessionOn(n)
+            && S.islandCoverOn(n) === null;
+        let locks = 0;
+        for (const [what, drop, undo] of [
+            ["the lock", () => GlobalStates.screenLocked = true, () => GlobalStates.screenLocked = false],
+            ["Hyprlock", () => GlobalStates.hyprlockAt = Date.now() + ++locks, () => {}],
+            ["Super+J", () => S.setBarHidden(n, true), () => S.setBarHidden(n, false)]]) {
+            shown();
+            drop();
+            const open = gone();
+            undo();
+            shown();
+            S.setIslandExpanded(n, false);
+            drop();
+            check(open && gone(), "End4PcState: " + what + " drops an open and a closing panel at once");
+            undo();
+        }
+        // each bar's island is found by its screen, and one that goes takes only its own entry
+        const a = root.islandItem;
+        const was = S.islandItems;
+        S.registerIsland("e4pc-a", win.contentItem);
+        S.islandExpandedScreens = { "e4pc-a": true, "e4pc-b": true };
+        S.registerIsland("e4pc-a", a);
+        check(!S.islandExpandedOn("e4pc-a") && S.islandExpandedOn("e4pc-b"),
+            "End4PcState: a screen whose island is rebuilt loses its panel at once, the other screens keep theirs");
+        S.islandExpandedScreens = ({});
+        S.unregisterIsland(win.contentItem);
+        check(S.islandItemOn("e4pc-a") === a, "End4PcState: an old island going leaves the new one's place");
+        S.unregisterIsland(a);
+        check(S.islandItemOn("e4pc-a") === null, "End4PcState: no island, no pill to grow from");
+        S.islandItems = was;
+    }
+
+    // Where the window and the card go (IslandPanel.placement)
+    function placements(panel): void {
+        const inside = p => p.seed.x >= 0 && p.seed.y >= 0 && p.seed.x + p.seed.width <= p.winWidth && p.seed.y + p.seed.height <= p.winHeight
+            && p.cardX >= 0 && p.cardX + 420 <= p.winWidth && p.winHeight >= p.edgeY;
+        const mid = panel.placement(Qt.rect(930, 4, 140, 32), 2000, 1100, 1, 0);
+        check(inside(mid) && mid.winX + mid.cardX === 790 && mid.edgeY === 4 && mid.winY === 0 && mid.winHeight === 4 + 560 + 24
+            && mid.winX + mid.seed.x === 930, "IslandPanel: the card over the pill's middle, its top the pill's");
+        const right = panel.placement(Qt.rect(1850, 4, 140, 32), 2000, 1100, 1, 0);
+        check(inside(right) && right.winX + right.cardX + 420 === 1996 && right.winX + right.winWidth === 2000,
+            "IslandPanel: a pill near the side: the card stays on the screen");
+        const steps = [1, 1.25, 1.5, 1.6, 2].map(s => panel.pixelStep(s));
+        const scaled = panel.placement(Qt.rect(730.5, 4, 140, 32), 1600, 900, 1.25, 0);
+        check(steps.join(",") === "1,4,2,5,1" && scaled.winX % 4 === 0 && inside(scaled),
+            "IslandPanel: with a fractional scale the window starts on a whole device pixel (" + steps.join(",") + ")");
+        const small = panel.placement(Qt.rect(330, 4, 140, 32), 800, 480, 1, 0);
+        check(inside(small) && small.winHeight <= 480 && small.edgeY + small.maxHeight <= 480, "IslandPanel: a low screen: the card ends on it");
+        const narrow = panel.placement(Qt.rect(130, 4, 140, 32), 400, 700, 1, 0);
+        check(narrow.cardWidth === 392 && narrow.winX + narrow.cardX === 4 && mid.cardWidth === 420,
+            "IslandPanel: a screen narrower than the card: the card is as wide as fits (" + narrow.cardWidth + ")");
+        const hidden = panel.placement(Qt.rect(930, -36, 140, 32), 2000, 1100, 1, 0);
+        check(hidden.edgeY === 4 && hidden.seed.y === -36, "IslandPanel: a pill hidden with its bar: the card is on the screen all the same");
+        const none = panel.placement(null, 2000, 1100, 1, 0);
+        check(inside(none) && none.winX + none.seed.x + none.seed.width / 2 === 1000 && none.winX + none.cardX === 790,
+            "IslandPanel: no pill: from a small shape at the top centre");
+        // the bar surface around the pill: the card lines up with its outer edge and stays over it
+        const at = p => p.winX + p.cardX;
+        const floating = panel.placement(Qt.rect(930, 4, 140, 32), 2000, 1100, 1, 0, Qt.rect(760, 0, 470, 40), 18);
+        check(inside(floating) && at(floating) === 785 && floating.edgeY === 0 && floating.edgeRadius === Appearance.rounding.large,
+            "IslandPanel: a surface hardly wider than the card: the card at its middle, flush with its top, all its corners alike (" + at(floating) + ")");
+        const full = panel.placement(Qt.rect(930, 4, 140, 32), 2000, 1100, 1, 0, Qt.rect(0, 0, 2000, 40), 0);
+        check(at(full) === 790 && full.edgeY === 0 && full.edgeRadius === 0,
+            "IslandPanel: a bar across the screen: the card over the pill, from the screen's edge, square there");
+        const group = panel.placement(Qt.rect(1600, 4, 80, 32), 2000, 1100, 1, 0, Qt.rect(1000, 2, 700, 36), 999);
+        check(at(group) === 1280 && group.edgeY === 2 && group.edgeRadius === Appearance.rounding.large,
+            "IslandPanel: a wide group, the pill at its end: the card kept inside the group (" + at(group) + ")");
+        const narrowGroup = panel.placement(Qt.rect(960, 4, 80, 32), 2000, 1100, 1, 0, Qt.rect(950, 0, 100, 40), 10);
+        check(at(narrowGroup) === 790, "IslandPanel: a group narrower than the card: the card at its middle");
+        const hiddenBar = panel.placement(Qt.rect(930, -36, 140, 32), 2000, 1100, 1, 0, Qt.rect(0, -40, 2000, 40), 0);
+        check(hiddenBar.edgeY === 4, "IslandPanel: a surface hidden with its bar: the card is on the screen all the same");
+        const noPill = panel.placement(null, 2000, 1100, 1, 0, Qt.rect(0, 0, 2000, 40), 0);
+        check(at(noPill) === 790 && noPill.edgeRadius === Appearance.rounding.large, "IslandPanel: no pill, no surface to follow");
+        const bar = Config.options.end4pc.bar;
+        bar.bottom = true;
+        const lowBar = panel.placement(Qt.rect(930, 1064, 140, 32), 2000, 1100, 1, 40, Qt.rect(0, 1060, 2000, 40), 0);
+        check(lowBar.winY + lowBar.edgeY === 1100 && lowBar.edgeRadius === 0 && lowBar.winY + lowBar.winHeight === 1100,
+            "IslandPanel: a bottom bar across the screen: the card's bottom is the screen's, square there");
+        const low = panel.placement(Qt.rect(930, 1064, 140, 32), 2000, 1100, 1.25, 63);
+        check(inside(low) && low.atBottom && low.winY + low.edgeY === 1096 && low.edgeY - low.maxHeight >= 0 && (low.winHeight - 63) % 4 === 0
+            && low.winY + low.winHeight === 1100, "IslandPanel: a bottom bar: the card's bottom is the pill's, it grows up");
+        bar.bottom = false;
+        // the preset's screen frame reserves its strip, and the bar's window sits inside it
+        const win = (top) => ({ width: 1984, height: 63, anchors: { top: top, bottom: !top, left: true, right: true }, margins: { top: 5, bottom: 5, left: 0, right: 0 } });
+        const plain = [true, false].map(top => root.islandItem.windowOrigin(win(top), 2000, 1100));
+        const style = bar.cornerStyle;
+        bar.cornerStyle = 3; // Hug has its own background there instead
+        bar.showFrame = true;
+        const framed = [true, false].map(top => root.islandItem.windowOrigin(win(top), 2000, 1100));
+        bar.showFrame = false;
+        bar.cornerStyle = style;
+        const by = bar.frameThickness;
+        check(by > 0 && plain[0].x === 0 && plain[0].y === 5 && plain[1].y === 1032 && framed[0].x === by && framed[0].y === 5 + by && framed[1].y === 1032 - by,
+            "DynamicIsland: with the preset's screen frame the pill is that much further in (" + by + " px)");
+    }
+    // Items under `item` that have the property `name`
+    function itemsWith(item, name, out): var {
+        for (const k of item?.children ?? []) {
+            if (name in k)
+                out.push(k);
+            root.itemsWith(k, name, out);
+        }
+        return out;
+    }
+    // Layouts settle on the next frame; offscreen there is none, so they are asked now (innermost first)
+    function settleLayouts(item): void {
+        for (const k of item?.children ?? [])
+            root.settleLayouts(k);
+        if (typeof item?.ensurePolished === "function")
+            item.ensurePolished();
+    }
+
+    // The colour pair: whatever frame colour the preset names, the text reads on it (4.5:1)
+    function islandColours(): void {
+        const bar = Config.options.end4pc.bar;
+        const A = E.End4PcAppearance;
+        const was = [bar.followFrameColor, bar.frameColor];
+        const bad = [];
+        const names = ["black", "primary", "secondary", "tertiary", "primaryContainer", "secondaryContainer",
+            "tertiaryContainer", "layer0", "layer1", "layer0Border"];
+        bar.followFrameColor = true;
+        const theme = Appearance.m3colors.m3onBackground;
+        // the theme's own text colour, then a light theme's dark one
+        for (const text of [String(theme), "#1c1b1c"]) {
+            Appearance.m3colors.m3onBackground = text;
+            for (const n of names) {
+                bar.frameColor = n;
+                if (A.contrast(A.islandSurface, A.islandContent) < 4.5)
+                    bad.push(n);
+            }
+        }
+        Appearance.m3colors.m3onBackground = theme;
+        check(bad.length === 0, "the island's text reads on every frame colour, 4.5:1" + (bad.length ? ": not on " + bad.join(", ") : ""));
+        bar.frameColor = "black";
+        check(Qt.colorEqual(root.islandItem.surfaceColor, "black") && Qt.colorEqual(root.islandItem.contentColor, A.islandContent),
+            "DynamicIsland: the pill takes the pair (black frame)");
+        bar.followFrameColor = was[0];
+        bar.frameColor = was[1];
+        // the player card's text over its blurred cover: it must read on the cover's darkest and lightest pixels alike,
+        // whatever the cover's colour made of the scrim and the wanted colour (4.5:1 text, 3:1 its line)
+        const worst = (c, scrim, alpha, tint) => {
+            let least = Infinity;
+            for (const under of ["black", "white"]) {
+                const back = ColorUtils.mix(scrim, under, alpha);
+                least = Math.min(least, A.contrast(c, back), A.contrast(c, ColorUtils.mix(tint, back, 0.15)));
+            }
+            return least;
+        };
+        const weak = [];
+        for (const scrim of ["#2b2530", "#6d5a7a", "#c9b8a0", "#f4eee8", "#3a4a8a"]) {
+            for (const want of ["#8f8399", "#d8c8e0", "#5a5060", "#b0a0c0"]) {
+                // the scrim the card picks for that colour (more of it on a mid-tone)
+                const alpha = A.scrimFor(scrim, 0.8, "#a080d0", 0.15, 4.5);
+                for (const [ratio, what] of [[4.5, "text"], [3, "line"]]) {
+                    const got = A.readableOver(want, scrim, alpha, "#a080d0", 0.15, ratio);
+                    if (worst(got, scrim, alpha, "#a080d0") < ratio || alpha < 0.8)
+                        weak.push(what + " " + want + " on " + scrim);
+                }
+            }
+        }
+        check(weak.length === 0, "IslandPlayer: its text and line read over any cover under its scrim" + (weak.length ? ": " + weak.join(", ") : ""));
+        check(Qt.colorEqual(A.readableOver("white", "#101010", 0.8, "#101010", 0.15, 4.5), "white")
+            && A.scrimFor("#101010", 0.8, "#101010", 0.15, 4.5) === 0.8 && A.scrimFor("#6d5a7a", 0.8, "#a080d0", 0.15, 4.5) > 0.8,
+            "IslandPlayer: a colour that already reads is kept, and only a mid-tone scrim gets thicker");
+        // transparent only where the bar painted that colour behind the pill
+        const di = root.islandItem;
+        const styles = [bar.cornerStyle, bar.showBackground];
+        E.End4PcState.barCenterOnly = true;
+        bar.cornerStyle = 0;
+        bar.showBackground = true;
+        const onGroup = di.groupPainted;
+        bar.showBackground = false;
+        const onWallpaper = di.groupPainted;
+        bar.cornerStyle = 3;
+        const onMaterial = di.groupPainted;
+        E.End4PcState.barCenterOnly = false;
+        bar.cornerStyle = 1;
+        check(onGroup && !onWallpaper && onMaterial && !di.groupPainted,
+            "DynamicIsland: the pill paints its own fill unless the bar painted one behind it (never bare on the wallpaper)");
+        // ... and only that same colour: a group of another one (the nearly clear layer1) leaves the pill its own fill
+        const surface = di.barSurface;
+        const ground = root.groundRect.createObject(win.contentItem);
+        bar.cornerStyle = 3;
+        ground.color = di.surfaceColor;
+        di.barSurface = ground;
+        const sameColour = di.groupPainted;
+        ground.color = Qt.rgba(di.surfaceColor.r, di.surfaceColor.g, di.surfaceColor.b, 0.1);
+        check(sameColour && !di.groupPainted,
+            "DynamicIsland: the pill leaves its fill only to a group of its own colour, the one its text is picked for");
+        di.barSurface = surface;
+        ground.destroy();
+        bar.cornerStyle = 1;
+        bar.cornerStyle = styles[0];
+        bar.showBackground = styles[1];
+    }
+
+    // The pill's buttons: 24 to 32 px wide, the pill's height, none over another
+    function hitAreas(view, name): void {
+        view.width = 220;
+        view.height = 32;
+        root.settleLayouts(view);
+        const buttons = root.itemsWith(view, "iconSize", []).filter(b => "label" in b && b.visible);
+        const spans = buttons.map(b => [b.mapToItem(view, 0, 0).x, b.width, b.height]).sort((a, b) => a[0] - b[0]);
+        const sized = spans.every(s => s[1] >= 24 && s[1] <= 32 && s[2] === 32);
+        const apart = spans.every((s, i) => i === 0 || s[0] >= spans[i - 1][0] + spans[i - 1][1]);
+        check(spans.length > 0 && sized && apart && buttons.every(b => b.label !== ""),
+            name + ": " + spans.length + " buttons, 24 to 32 px wide and 32 high, none overlapping (" + spans.map(s => s.join("/")).join(" ") + ")");
+    }
+
+    // The pill's views cross-fade: the island's switch, and only on a change of view
+    function viewSwitchOf(di): var {
+        return root.itemsWith(di, "componentFor", [])[0] ?? null;
+    }
+
     // The island on its own, before any preset bar: Caelestia's OSD and popups are not held back then
     // (islandShown false), so the island shows neither (it would double them); then idle once off screen
     property Item islandItem: null
@@ -353,6 +881,7 @@ ShellRoot {
         const di = root.islandItem;
         check(di !== null && di.live === true && di.activeContentId === "idle",
             "DynamicIsland: on screen, nothing going on: the idle view (" + di?.activeContentId + ")");
+        root.islandColours();
         check(E.End4PcState.islandShown === false && di.showsAlerts === false, "DynamicIsland: no preset bar, islandShown false");
         Svc.Hyprsunset.gammaChangeAttempt();
         check(!di.osdOpen && di.activeContentId === "idle",
@@ -374,6 +903,8 @@ ShellRoot {
         di.visible = true;
     }
     property Component fakeNotif: Component { CA.NotifData {} }
+    // a painted bar group behind the pill, of a colour the test picks
+    property Component groundRect: Component { Rectangle {} }
 
     // The island in the preset's bar (islandShown: Caelestia's OSD and popups held back): it is the OSD and the popup
     function islandInBar(di): void {
@@ -386,6 +917,20 @@ ShellRoot {
         Svc.Hyprsunset.gammaChangeAttempt();
         check(di.osdOpen && di.osdKind === "gamma" && di.activeContentId === "osd" && di.osdValueText() === "100",
             "DynamicIsland: gamma asked below 0 shows the island's OSD (" + di.activeContentId + ", " + di.osdValueText() + ")");
+        const vs = root.viewSwitchOf(di);
+        const guard = root.itemsWith(vs, "acceptedButtons", []).find(i => i.objectName === "blindGuard");
+        check(vs?.fading && vs.current.shownId === "osd" && vs.other.shownId === "idle" && vs.current.z > vs.other.z
+            && vs.current.opacity === 0 && !vs.current.enabled && !vs.other.enabled && guard?.enabled && guard.z > vs.current.z,
+            "DiViewSwitch: a new view on its way in, not to be seen yet: neither view takes a click, nor the pill behind them");
+        vs.current.opacity = 0.6;
+        check(vs.fading && vs.current.enabled && !vs.other.enabled && !guard.enabled, "DiViewSwitch: once it can be seen, the new view takes input, and only it");
+        vs.settle();
+        check(vs.current.enabled && !guard.enabled, "DiViewSwitch: settled, the view takes input");
+        check(!vs.fading && vs.current.opacity === 1 && vs.other.item === null, "DiViewSwitch: the old view is unloaded once out");
+        const shown = vs.current.item;
+        di.osdKind = "mic";
+        Svc.Hyprsunset.gammaChangeAttempt();
+        check(!vs.fading && vs.current.item === shown, "DiViewSwitch: a new value in the same view fades nothing");
         if (di.brightnessMonitor !== null) {
             CA.Brightness.testMonitor.brightness = 0.7;
             check(di.osdKind === "brightness" && di.osdValueText() === "70",
@@ -403,6 +948,10 @@ ShellRoot {
         di.osdOpen = false;
         check(di.activeContentId === "notification", "DynamicIsland: the popup is back once the OSD closes ("
             + di.activeContentId + ")");
+        // back while the OSD's view still fades: the same view returns, it is not made again
+        di.osdOpen = true;
+        check(vs.current.item === shown && vs.other.shownId === "notification", "DiViewSwitch: back to a view still fading out keeps it");
+        di.osdOpen = false;
         // A critical popup is not hidden by a newer ordinary one; a closed one is skipped
         older.urgency = 2; // NotificationUrgency.Critical
         check(di.latestNotification === older, "DynamicIsland: a critical popup comes before a newer ordinary one");
@@ -445,6 +994,7 @@ ShellRoot {
         di.visible = false;
         Svc.Hyprsunset.gammaChangeAttempt();
         check(!di.osdOpen && di.latestNotification === null, "DynamicIsland in the bar: off screen nothing reopens the OSD");
+        check(!vs.fading && vs.other.item === null && vs.current.shownId === "idle", "DiViewSwitch: off screen it settles at once, one view");
         di.visible = true;
     }
     // The Timers an item holds (its own children, not descending into Loaders' items: the island's views hold none)
@@ -606,8 +1156,146 @@ ShellRoot {
             "no screen name (no focused monitor offscreen): nothing opens");
         // the window scope: made with the bar; offscreen no screen, so no window
         make(bIslandPanel, "IslandPanel (scope)");
+        root.closingStates();
+        root.placements(root.made[root.made.length - 1]);
         // left open on purpose: the end-4 bar going (presets off) must close it
         S.setIslandExpanded("e4pc-x", true);
+    }
+
+    // ---- the surface under the open card (BarContent.islandSurfaceBare): it fades with the items once none of them is
+    // left on it, stays while one is, and is back after a close and after everything that ends the panel at once. One
+    // step per tick, each waiting for the fade it started. On a bar of its own, which believes it is on a made-up screen
+    property int bareStep: 0
+    property int bareWaited: 0
+    property Item bareBar: null
+    property var bareWas: null
+    readonly property string bareScreen: "e4pc-bare"
+    // The card over [from, to] of the surface, in from its sides
+    function bareCover(left: real, right: real): void {
+        const s = root.bareBar.islandSurface;
+        const x = s.mapToItem(null, 0, 0).x;
+        E.End4PcState.setIslandCover(root.bareScreen, { x0: x + left, x1: x + s.width - right });
+    }
+    // Whether it has come to rest there; polled, not trusted to one tick
+    function bareAt(surface: Item, opacity: real): bool {
+        if (surface.opacity !== opacity && root.bareWaited < 15) {
+            root.bareWaited += 1;
+            return false;
+        }
+        root.bareWaited = 0;
+        return true;
+    }
+    function bareLayout(style: int, left: var, middle: var, right: var): void {
+        const bar = Config.options.end4pc.bar;
+        bar.cornerStyle = style;
+        bar.layouts.leftLayout = left;
+        bar.layouts.middleLayout = middle;
+        bar.layouts.rightLayout = right;
+    }
+    // true: done
+    function bareSurface(): bool {
+        const S = E.End4PcState;
+        const bar = Config.options.end4pc.bar;
+        const content = root.bareBar;
+        const s = content?.islandSurface ?? null;
+        const items = ["utilButtons", "dynamicIsland", "systemIcons"];
+        switch (root.bareStep) {
+        case 0: {
+            const copy = list => { // the sequence read back follows the property
+                const out = [];
+                for (let i = 0; i < list.length; i++)
+                    out.push(list[i]);
+                return out;
+            };
+            root.bareWas = [bar.cornerStyle, copy(bar.layouts.leftLayout), copy(bar.layouts.middleLayout), copy(bar.layouts.rightLayout), bar.showBackground];
+            bar.showBackground = true;
+            root.bareLayout(1, [], items, []);
+            make(bContentWide, "BarContent, floating, for the surface under the card");
+            root.bareBar = root.made[root.made.length - 1].children[0];
+            root.bareBar.screen = { name: root.bareScreen, width: 1900 };
+            break;
+        }
+        case 1:
+            root.settleLayouts(content);
+            check(content.centerOnly && s?.radius > 0 && s.width > 100 && s.opacity === 1 && !content.islandSurfaceBare,
+                "BarContent: a floating centre pill under the island (" + s?.width + " px)");
+            root.bareCover(12, 12);
+            check(content.islandSurfaceBare, "BarContent: every item under the card, the surface is bare");
+            break;
+        case 2:
+            if (!root.bareAt(s, 0))
+                return false;
+            check(s.opacity === 0 && s.visible, "BarContent: the bare surface has faded out, no ears beside the card (" + s.opacity + ")");
+            S.setIslandCover(root.bareScreen, null);
+            check(!content.islandSurfaceBare && s.opacity < 1, "BarContent: the card shrinking, the surface fades in, no jump (" + s.opacity + ")");
+            break;
+        case 3:
+            if (!root.bareAt(s, 1))
+                return false;
+            check(s.opacity === 1, "BarContent: closed, the surface is back (" + s.opacity + ")");
+            // the card stops short of the last item: a group on its own may not float on the wallpaper
+            root.bareCover(12, root.itemsWith(content, "widgetName", []).find(g => g.visible && g.widgetName === "systemIcons").width + 12);
+            check(!content.islandSurfaceBare, "BarContent: one item still beside the card, the surface is not bare");
+            break;
+        case 4: {
+            check(s.opacity === 1, "BarContent: ... and stays (" + s.opacity + ")");
+            // everything that ends the panel at once gives it back
+            const left = [];
+            for (const [what, drop, undo] of [
+                ["lock", () => GlobalStates.screenLocked = true, () => GlobalStates.screenLocked = false],
+                ["Super+J", () => S.setBarHidden(root.bareScreen, true), () => S.setBarHidden(root.bareScreen, false)],
+                ["dropIsland (fullscreen, screen size, island rebuilt)", () => S.dropIsland(root.bareScreen), () => {}],
+                ["dropIslands (preset, bar edge)", () => S.dropIslands(), () => {}]]) {
+                S.setIslandExpanded(root.bareScreen, true);
+                root.bareCover(12, 12);
+                const bare = content.islandSurfaceBare;
+                drop();
+                if (!bare || content.islandSurfaceBare)
+                    left.push(what);
+                undo();
+            }
+            check(left.length === 0, "BarContent: the surface comes back on every sudden end" + (left.length ? ", not on: " + left.join(", ") : ""));
+            break;
+        }
+        case 5:
+            if (!root.bareAt(s, 1))
+                return false;
+            check(s.opacity === 1, "BarContent: after them it is there in full (" + s.opacity + ")");
+            root.bareLayout(1, ["launcherButton"], items, ["clockWidget"]);
+            break;
+        case 6:
+            root.settleLayouts(content);
+            check(!content.centerOnly && s.width > 1800 && content.backgroundOpacity === 1, "BarContent: a bar across the screen (" + s.width + " px)");
+            root.bareCover(600, 600);
+            check(!content.islandSurfaceBare, "BarContent: its side items stay, so its background does");
+            root.bareCover(12, 12);
+            check(content.islandSurfaceBare, "BarContent: ... and goes only with the last of them");
+            S.setIslandCover(root.bareScreen, null);
+            root.bareLayout(3, [], items, []);
+            break;
+        case 7:
+            root.settleLayouts(content);
+            root.bareCover(12, 12);
+            check(content.islandSurfaceBare && root.itemsWith(s, "widgetName", []).length === 3,
+                "BarContent: the Material centre group, bare as well");
+            break;
+        case 8:
+            if (!root.bareAt(s, 0))
+                return false;
+            check(s.opacity === 0, "BarContent: ... fades with its items (" + s.opacity + ")");
+            S.setIslandCover(root.bareScreen, null);
+            break;
+        case 9:
+            if (!root.bareAt(s, 1))
+                return false;
+            check(s.opacity === 1, "BarContent: ... and is back in full, the pill in it too (" + s.opacity + ")");
+            root.bareLayout(root.bareWas[0], root.bareWas[1], root.bareWas[2], root.bareWas[3]);
+            bar.showBackground = root.bareWas[4];
+            root.bareBar = null;
+            return true;
+        }
+        root.bareStep += 1;
+        return false;
     }
 
     // The order things happen in across the turn to the vertical bar (verticalBarActive, the dock's ready)
@@ -853,6 +1541,11 @@ ShellRoot {
     Component { id: bDiSession; B.DiSession {} }
     Component { id: bIslandPlayer; B.IslandPlayer { width: 440; height: 160 } }
     Component { id: bIslandContent; B.IslandPanelContent {} }
+    Component { id: bIslandMorph; B.IslandMorph { width: 600; height: 600 } }
+    Component { id: bDiCover; B.DiCover {} }
+    Component { id: bDiButton; B.DiButton {} }
+    Component { id: bDiBadge; B.DiBadge {} }
+    Component { id: bDiSwitch; B.DiViewSwitch {} }
     Component { id: bIslandPanel; B.IslandPanel {} }
     Component { id: bGroup; B.BarGroup { widgetName: "clockWidget"; totalCount: 2 } }
     Component { id: bActiveWindow; B.ActiveWindow {} }
@@ -932,6 +1625,29 @@ ShellRoot {
                 root.widgets();
                 root.barItems();
             } else if (step === 2) {
+                // the shape's opening is over (hand-over up to 270 ms, then 350): waited for, not trusted to one tick
+                if (root.morph && root.morph.stage !== "open" && waited < 15) {
+                    waited += 1;
+                    return;
+                }
+                if (!root.morphTurned) {
+                    root.morphTurned = true;
+                    waited = 0;
+                    root.morphOpen();
+                    return;
+                }
+                if (!root.morphClosing) {
+                    root.morphClosing = true;
+                    waited = 0;
+                    root.morphClose();
+                    return;
+                }
+                if (E.End4PcState.islandClosingOn(root.morphScreen) && waited < 15) {
+                    waited += 1;
+                    return;
+                }
+                waited = 0;
+                root.morphClosed();
                 root.island();
             } else if (step === 3) {
                 root.presetOn();
@@ -943,6 +1659,9 @@ ShellRoot {
                     return;
                 }
                 root.presetOnLater();
+            } else if (step === 6) {
+                if (!root.bareSurface())
+                    return;
             } else if (step === 7) {
                 for (const obj of root.made)
                     obj.destroy();

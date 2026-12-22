@@ -1,4 +1,4 @@
-// Ported from pctrade/end4-pC fdbcc08 (GPL-3.0-or-later as upstream), modules/ii/bar/DiOsd.qml; caelestia4 changes: the icon and value come from the island (Caelestia's audio and brightness adapters for this bar's screen, never the focused monitor's name), the island is reached through `di`
+// Ported from pctrade/end4-pC fdbcc08 (GPL-3.0-or-later as upstream), modules/ii/bar/DiOsd.qml; caelestia4 changes: the icon and value come from the island (Caelestia's audio and brightness adapters for this bar's screen, never the focused monitor's name), the island is reached through `di`, the value in the island's contentColor
 import QtQuick
 import QtQuick.Layouts
 import qs.modules.common
@@ -39,6 +39,6 @@ RowLayout {
         font.features: {
             "tnum": 1
         }
-        color: Appearance.colors.colOnLayer0
+        color: diOsdRoot.di.contentColor
     }
 }

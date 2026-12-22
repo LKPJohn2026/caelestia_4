@@ -1,4 +1,4 @@
-// Ported from pctrade/end4-pC fdbcc08 (GPL-3.0-or-later as upstream), modules/ii/bar/Bar.qml; caelestia4 changes: reads end4pc.bar and End4PcAppearance, one per Caelestia screen, hidden per screen (not on lock), no IPC/shortcuts of its own, no glass, fills End4PcState's reserved edges, holds the dynamic island's expanded panel (IslandPanel)
+// Ported from pctrade/end4-pC fdbcc08 (GPL-3.0-or-later as upstream), modules/ii/bar/Bar.qml; caelestia4 changes: reads end4pc.bar and End4PcAppearance, one per Caelestia screen, hidden per screen (not on lock), no IPC/shortcuts of its own, no glass, fills End4PcState's reserved edges, holds the dynamic island's expanded panel (IslandPanel), an auto-hiding bar kept shown while that panel is open or closing
 pragma ComponentBehavior: Bound
 
 import QtQuick
@@ -97,8 +97,11 @@ Scope {
 
                 // (the fork's showCorners and its reveal timer are left out: nothing in the fork read them)
                 property bool superShow: false
+                // caelestia4: and while the island's panel is open or shrinking on this screen: it grows out of the pill
+                // and shrinks back into it, and the pointer on the panel's window is off the bar's hover region
                 property bool mustShow: hoverRegion.containsMouse || superShow
                     || (bar.conf.autoHide.enable && End4PcState.isFrameHovered(barRoot.screen?.name ?? "", bar.conf.bottom ? "bottom" : "top"))
+                    || End4PcState.islandExpandedOn(barRoot.screen?.name ?? "") || End4PcState.islandClosingOn(barRoot.screen?.name ?? "")
                 // Plain loops: HyprlandData's lists are JS arrays, but no find() on anything that may be a Qt sequence
                 readonly property var thisMonitorData: {
                     const mons = HyprlandData.monitors;
@@ -220,6 +223,8 @@ Scope {
                     // Round decorators: the concave screen corners under a Hug bar, and the tabs of M3 Hug / Split Hug
                     Loader {
                         id: roundDecorators
+                        // Part of the bar's background: gone with it under the island's card (BarContent.qml)
+                        opacity: barContent.backgroundOpacity
                         anchors {
                             left: parent.left
                             right: parent.right

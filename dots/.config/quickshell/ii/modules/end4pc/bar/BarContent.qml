@@ -1,4 +1,4 @@
-// Ported from pctrade/end4-pC fdbcc08 (GPL-3.0-or-later as upstream), modules/ii/bar/BarContent.qml; caelestia4 changes: items only from BarControl's fixed id-to-file map (plan D4), reads end4pc.bar and End4PcAppearance, no glass, one delegate for the three sections, the dynamic island added to the middle when the preset lacks it
+// Ported from pctrade/end4-pC fdbcc08 (GPL-3.0-or-later as upstream), modules/ii/bar/BarContent.qml; caelestia4 changes: items only from BarControl's fixed id-to-file map (plan D4), reads end4pc.bar and End4PcAppearance, no glass, one delegate for the three sections, the dynamic island added to the middle when the preset lacks it, told which painted surface it sits on, items under its open card fade out and take no input, and that surface too once it is empty
 import QtQuick
 import QtQuick.Layouts
 import Quickshell
@@ -147,6 +147,62 @@ Item {
     }
 
     property var screen: root.QsWindow?.window?.screen ?? null
+
+    // ---- the island's open card over this bar (End4PcState.islandCovers, bar/IslandMorph.qml)
+    // The painted surface the island sits on, which the card grows out of: the centre pill of a centre-only bar, the
+    // Material centre group, else the bar's own background while it paints one. None: the card starts from the pill
+    // The Material wrapper first: on a centre-only bar of styles 3, 4 and 6 centerPill is there too, but clear, and as
+    // wide as a middle row that is empty then (the items are in the wrapper)
+    readonly property Item islandSurface: (root.useTabWrapper && centerMaterialPill.visible) ? centerMaterialPill
+        : (centerPill.visible && centerPill.color.a > 0) ? centerPill
+        : barBackground.color.a > 0 ? barBackground : null
+    // What the card covers of this bar, in this window's coordinates, or null
+    readonly property var islandCover: End4PcState.islandCoverOn(root.screen?.name ?? "")
+    // An item the card overlaps at all fades out whole: half a button or a sliver of a group past the card's round
+    // corner reads as a mistake. It is turned off too (`enabled`), as opacity 0 still takes clicks: the part of it
+    // outside the card, or all of it while the shape is still small, would fire unseen. Not followed while the card is
+    // open (the bar's layout does not move under it), only looked up when the cover comes and goes
+    function underIsland(item: Item, cover: var): bool {
+        if (!cover || !item || item.width <= 0)
+            return false;
+        const at = item.mapToItem(null, 0, 0);
+        return at.x < cover.x1 && at.x + item.width > cover.x0;
+    }
+    // Every item on the island's surface has gone under the card: the surface goes with them. Left behind empty, its two
+    // ends stood out beside the card's top as dark ears, and the card read as a T of two shapes. It stays while anything
+    // on it does (a bar across the screen), and comes back with the items, from the same cover
+    readonly property bool islandSurfaceBare: root.bareUnder(root.islandSurface, root.islandCover)
+    function bareUnder(surface: Item, cover: var): bool {
+        if (!surface || !cover)
+            return false;
+        // The side widgets lie on the whole bar's background only: beside the centre pill, not on it
+        const onBar = surface === barBackground;
+        if (onBar && (root.staysBeside(diLeftWidget, cover) || root.staysBeside(diRightWidget, cover)))
+            return false;
+        const rows = onBar ? [leftRow, middleRow, rightRow] : surface === centerPill ? [middleRow] : [centerMaterialRow];
+        for (const row of rows) {
+            for (let i = 0; i < row.children.length; i++) {
+                // The island's own group is not looked at: its pill is the card now, wherever on the bar it was
+                const item = row.children[i];
+                if (item.modelData?.name !== "dynamicIsland" && root.staysBeside(item, cover))
+                    return false;
+            }
+        }
+        return true;
+    }
+    function staysBeside(item: Item, cover: var): bool {
+        return item.visible && item.width > 0 && !root.underIsland(item, cover);
+    }
+    function surfaceOpacity(surface: Item): real {
+        return root.islandSurfaceBare && surface === root.islandSurface ? 0 : 1;
+    }
+    // For the screen corners Bar.qml draws under this background: they are part of it
+    readonly property real backgroundOpacity: barBackground.opacity
+    // Out with the card's growth and back with its shrinking (about their length), from wherever it is on a turn
+    component IslandFade: NumberAnimation {
+        duration: 200
+        easing.type: Easing.OutCubic
+    }
     property real useShortenedForm: (End4PcAppearance.barHellaShortenScreenWidthThreshold >= screen?.width) ? 2 : (End4PcAppearance.barShortenScreenWidthThreshold >= screen?.width) ? 1 : 0
 
     // The one delegate of every section: a BarGroup around the item's Loader. modelData is an entries() entry.
@@ -163,13 +219,22 @@ Item {
             paintBackground: group.modelData.name !== "dynamicIsland"
             paintMaterialPill: group.modelData.material && root.shouldPaintMaterialPill(group.modelData.name)
             bgColor: group.modelData.material ? root.getMaterialPillColor(group.modelData.name) : Appearance.colors.colPrimaryContainer
+            // The island itself hands its pill to the card (DynamicIsland.handedOver), everything else under it fades
+            opacity: group.modelData.name !== "dynamicIsland" && root.underIsland(group, root.islandCover) ? 0 : 1
+            enabled: group.modelData.name === "dynamicIsland" || !root.underIsland(group, root.islandCover)
+            Behavior on opacity {
+                IslandFade {}
+            }
             Loader {
                 Layout.fillHeight: true
                 source: root.getWidgetUrl(group.modelData.name)
-                // Only the visualizer: Qt Quick Controls (the bar's buttons) have a read-only `mirrored` of their own
+                // Only the visualizer: Qt Quick Controls (the bar's buttons) have a read-only `mirrored` of their own.
+                // The island is told which surface it sits on, for its card to grow out of
                 onLoaded: {
                     if (item && group.modelData.name === "visualizer")
                         item.mirrored = group.modelData.mirrored;
+                    if (item && group.modelData.name === "dynamicIsland")
+                        item.barSurface = Qt.binding(() => root.islandSurface);
                 }
             }
         }
@@ -177,6 +242,10 @@ Item {
 
     Rectangle {
         id: barBackground
+        opacity: root.surfaceOpacity(barBackground)
+        Behavior on opacity {
+            IslandFade {}
+        }
         anchors.fill: parent
         anchors.margins: root.conf.cornerStyle === 1 ? End4PcAppearance.hyprlandGapsOut : 0
         color: (!root.centerOnly && root.conf.showBackground && root.conf.cornerStyle !== 2 && !root.useTabWrapper)
@@ -199,6 +268,7 @@ Item {
 
     RoundCorner {
         id: leftPillCorner
+        opacity: centerPill.opacity
         visible: root.centerOnly && root.conf.showBackground && root.conf.cornerStyle === 0
         x: root.centerPillX - implicitSize
         implicitSize: Appearance.rounding.screenRounding
@@ -210,6 +280,10 @@ Item {
 
     Rectangle {
         id: centerPill
+        opacity: root.surfaceOpacity(centerPill)
+        Behavior on opacity {
+            IslandFade {}
+        }
         visible: root.centerOnly && root.conf.showBackground && root.conf.cornerStyle !== 2
         anchors.verticalCenter: parent.verticalCenter
         anchors.horizontalCenter: parent.horizontalCenter
@@ -230,6 +304,7 @@ Item {
 
     RoundCorner {
         id: rightPillCorner
+        opacity: centerPill.opacity
         visible: root.centerOnly && root.conf.showBackground && root.conf.cornerStyle === 0
         x: root.centerPillX + root.centerPillWidth
         implicitSize: Appearance.rounding.screenRounding
@@ -254,6 +329,12 @@ Item {
             // Material pill wrapper
             Rectangle {
                 id: leftMaterialPill
+                // A side group the card reaches goes whole, its background too, not only its items
+                opacity: root.underIsland(leftMaterialPill, root.islandCover) ? 0 : 1
+                enabled: !root.underIsland(leftMaterialPill, root.islandCover)
+                Behavior on opacity {
+                    IslandFade {}
+                }
                 visible: root.useTabWrapper && root.effectiveLeftLayout.length > 0
                 anchors.left: root.hasTabs ? parent.left : undefined
                 anchors.top: (root.hasTabs && !root.conf.bottom) ? parent.top : undefined
@@ -320,6 +401,11 @@ Item {
             Loader {
                 id: diLeftWidget
                 objectName: "e4pcDiLeftWidget"
+                opacity: root.underIsland(diLeftWidget, root.islandCover) ? 0 : 1
+                enabled: !root.underIsland(diLeftWidget, root.islandCover)
+                Behavior on opacity {
+                    IslandFade {}
+                }
                 anchors.right: absoluteCenter.left
                 anchors.rightMargin: 8
                 anchors.verticalCenter: absoluteCenter.verticalCenter
@@ -331,6 +417,11 @@ Item {
             Loader {
                 id: diRightWidget
                 objectName: "e4pcDiRightWidget"
+                opacity: root.underIsland(diRightWidget, root.islandCover) ? 0 : 1
+                enabled: !root.underIsland(diRightWidget, root.islandCover)
+                Behavior on opacity {
+                    IslandFade {}
+                }
                 anchors.left: absoluteCenter.right
                 anchors.leftMargin: 8
                 anchors.verticalCenter: absoluteCenter.verticalCenter
@@ -340,6 +431,7 @@ Item {
 
             RoundCorner {
                 id: centerLeftOutwardCorner
+                opacity: centerMaterialPill.opacity
                 visible: root.hasTabs && root.effectiveMiddleLayout.length > 0
                 anchors.right: centerMaterialPill.left
                 anchors.top: !root.conf.bottom ? parent.top : undefined
@@ -352,6 +444,12 @@ Item {
             // Material pill wrapper
             Rectangle {
                 id: centerMaterialPill
+                // The island's group is in here: back in full before the shape hands the pill over (200 ms, against the
+                // 220 of the closing), so the pill comes back at once and whole
+                opacity: root.surfaceOpacity(centerMaterialPill)
+                Behavior on opacity {
+                    IslandFade {}
+                }
                 visible: root.useTabWrapper && root.effectiveMiddleLayout.length > 0
                 anchors.centerIn: parent
                 width: centerMaterialRow.implicitWidth + (root.hasTabs ? 16 : 10)
@@ -378,6 +476,7 @@ Item {
 
             RoundCorner {
                 id: centerRightOutwardCorner
+                opacity: centerMaterialPill.opacity
                 visible: root.hasTabs && root.effectiveMiddleLayout.length > 0
                 anchors.left: centerMaterialPill.right
                 anchors.top: !root.conf.bottom ? parent.top : undefined
@@ -423,6 +522,12 @@ Item {
             // Material pill wrapper
             Rectangle {
                 id: rightMaterialPill
+                // A side group the card reaches goes whole, its background too, not only its items
+                opacity: root.underIsland(rightMaterialPill, root.islandCover) ? 0 : 1
+                enabled: !root.underIsland(rightMaterialPill, root.islandCover)
+                Behavior on opacity {
+                    IslandFade {}
+                }
                 visible: root.useTabWrapper && root.effectiveRightLayout.length > 0
                 anchors.right: root.hasTabs ? parent.right : undefined
                 anchors.top: (root.hasTabs && !root.conf.bottom) ? parent.top : undefined

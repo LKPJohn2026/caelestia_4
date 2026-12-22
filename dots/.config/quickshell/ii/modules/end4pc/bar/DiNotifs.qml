@@ -1,4 +1,4 @@
-// Ported from pctrade/end4-pC fdbcc08 (GPL-3.0-or-later as upstream), modules/ii/bar/DiNotifs.qml; caelestia4 changes: the notification is Caelestia's (the island's latestNotification), its texts shown as plain text, the icon through IconPath, hover and click do what Caelestia's popup does (End4PcNotifications), the corner shows the notification's age, the island is reached through `di`
+// Ported from pctrade/end4-pC fdbcc08 (GPL-3.0-or-later as upstream), modules/ii/bar/DiNotifs.qml; caelestia4 changes: the notification is Caelestia's (the island's latestNotification), its texts shown as plain text, the icon through IconPath, hover and click do what Caelestia's popup does (End4PcNotifications), the corner shows the notification's age, the island is reached through `di`, texts in the island's contentColor, a popup that ends stays drawn while the view fades out
 import QtQuick
 import QtQuick.Layouts
 import qs.modules.common
@@ -15,6 +15,10 @@ Item {
     anchors.fill: parent
 
     readonly property var notif: diNotifsRoot.di.latestNotification
+    // What is drawn: the last popup there was. The island fades this view out after its popup ended (DiViewSwitch), and
+    // the texts must not go blank before that. Hover and click act on `notif` only. A QtObject property: null once the
+    // notification is destroyed.
+    property QtObject drawnNotif: null
 
     // Hovering keeps the popup up, as on Caelestia's popup (End4PcNotifications.holdExpiry): the one held is let go
     // when the pointer leaves, when another notification takes the pill, and when this view goes (a QtObject property,
@@ -30,7 +34,12 @@ Item {
         if (want)
             End4PcNotifications.holdExpiry(want, true);
     }
-    onNotifChanged: diNotifsRoot.updateHold()
+    onNotifChanged: {
+        if (diNotifsRoot.notif)
+            diNotifsRoot.drawnNotif = diNotifsRoot.notif;
+        diNotifsRoot.updateHold();
+    }
+    Component.onCompleted: diNotifsRoot.drawnNotif = diNotifsRoot.notif
     Component.onDestruction: {
         if (diNotifsRoot.heldNotif)
             End4PcNotifications.holdExpiry(diNotifsRoot.heldNotif, false);
@@ -40,7 +49,7 @@ Item {
         id: hover
         onHoveredChanged: diNotifsRoot.updateHold()
     }
-    readonly property string appIcon: diNotifsRoot.notif?.appIcon ?? ""
+    readonly property string appIcon: diNotifsRoot.drawnNotif?.appIcon ?? ""
 
     Image {
         id: notifIcon
@@ -87,21 +96,21 @@ Item {
 
         StyledText {
             Layout.fillWidth: true
-            text: String(diNotifsRoot.notif?.summary ?? "").replace(/\n/g, " ")
+            text: String(diNotifsRoot.drawnNotif?.summary ?? "").replace(/\n/g, " ")
             textFormat: Text.PlainText
             font.pixelSize: Appearance.font.pixelSize.smaller
             font.weight: Font.DemiBold
-            color: Appearance.colors.colOnLayer0
+            color: diNotifsRoot.di.contentColor
             elide: Text.ElideRight
             wrapMode: Text.NoWrap
             maximumLineCount: 1
         }
         StyledText {
             Layout.fillWidth: true
-            text: String(diNotifsRoot.notif?.body ?? "").replace(/\n/g, " ")
+            text: String(diNotifsRoot.drawnNotif?.body ?? "").replace(/\n/g, " ")
             textFormat: Text.PlainText
             font.pixelSize: Appearance.font.pixelSize.smallest
-            color: Appearance.colors.colOnLayer0
+            color: diNotifsRoot.di.contentColor
             opacity: 0.7
             elide: Text.ElideRight
             wrapMode: Text.NoWrap
@@ -126,10 +135,10 @@ Item {
             topMargin: 8
         }
         // The notification's age as Caelestia shows it ("now", "5m", ...); the fork showed the clock here
-        text: diNotifsRoot.notif?.timeStr ?? ""
+        text: diNotifsRoot.drawnNotif?.timeStr ?? ""
         textFormat: Text.PlainText
         font.pixelSize: Appearance.font.pixelSize.small - 2
-        color: Appearance.colors.colOnLayer0
+        color: diNotifsRoot.di.contentColor
         opacity: 0.8
     }
 }

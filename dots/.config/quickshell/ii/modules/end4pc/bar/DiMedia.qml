@@ -1,7 +1,9 @@
-// Ported from pctrade/end4-pC fdbcc08 (GPL-3.0-or-later as upstream), modules/ii/bar/DiMedia.qml; caelestia4 changes: cover art through CA.Players.getArtUrl and Qt's loader only (no process), levels from End4PcState.visualizerPoints, titles shown as plain text, reads end4pc.bar, the island is reached through `di`
+// Ported from pctrade/end4-pC fdbcc08 (GPL-3.0-or-later as upstream), modules/ii/bar/DiMedia.qml; caelestia4 changes: cover art through CA.Players.getArtUrl and Qt's loader only (no process), levels from End4PcState.visualizerPoints, titles shown as plain text, reads end4pc.bar, the island is reached through `di`, texts and icons in the island's contentColor, the control buttons take the pill's full height (DiButton) with a shorter wave beside them, the cover can be left to the panel's shape (lead*)
 import QtQuick
 import QtQuick.Layouts
 import Qt5Compat.GraphicalEffects
+import Caelestia.I18n
+import qs.services
 import qs.modules.common
 import qs.modules.common.widgets
 import qs.modules.common.functions
@@ -31,6 +33,13 @@ Item {
         return "";
     }
 
+    // What the panel's shape carries from this view into the card, as one picture (IslandMorph.qml): where it is, and
+    // whether the shape draws it now
+    readonly property string leadKind: "cover"
+    readonly property rect leadRect: Qt.rect(artMask.x, (diMediaRoot.di.pillHeight - artMask.height) / 2, artMask.width, artMask.height)
+    readonly property real leadRadius: Math.min(artMask.radius, artMask.height / 2)
+    property bool leadHidden: false
+
     Rectangle {
         id: mediaMask
         anchors.fill: parent
@@ -58,6 +67,7 @@ Item {
             radius: diMediaRoot.di.isMaterial ? Appearance.rounding.full : Appearance.rounding.small
             color: Appearance.colors.colLayer1
             clip: true
+            opacity: diMediaRoot.leadHidden ? 0 : 1
 
             layer.enabled: true
             layer.effect: OpacityMask {
@@ -132,7 +142,7 @@ Item {
                 textFormat: Text.PlainText
                 font.pixelSize: Appearance.font.pixelSize.smaller
                 font.weight: Font.DemiBold
-                color: Appearance.colors.colOnLayer0
+                color: diMediaRoot.di.contentColor
                 elide: Text.ElideRight
                 wrapMode: Text.NoWrap
                 maximumLineCount: 1
@@ -142,7 +152,7 @@ Item {
                 text: diMediaRoot.player?.trackArtist ?? ""
                 textFormat: Text.PlainText
                 font.pixelSize: Appearance.font.pixelSize.smallest
-                color: Appearance.colors.colOnLayer0
+                color: diMediaRoot.di.contentColor
                 opacity: 0.7
                 elide: Text.ElideRight
                 wrapMode: Text.NoWrap
@@ -175,13 +185,16 @@ Item {
                 rightMargin: mediaControlsRow.visible ? 6 : 10
                 verticalCenter: parent.verticalCenter
             }
-            width: diMediaRoot.di.isMaterial ? 60 : 50
+            // Beside the controls only what the collapsed pill (mediaCollapsedWidth) has left between cover and buttons
+            width: mediaControlsRow.visible ? 28 : diMediaRoot.di.isMaterial ? 60 : 50
             height: diMediaRoot.di.isMaterial ? diMediaRoot.di.pillHeight * 1.5 : diMediaRoot.di.pillHeight * 0.85
+            // Not in the bar's own pill while the shape stands in for it (the shape's copy of this view hides its lead)
             live: (diMediaRoot.player?.isPlaying ?? false) && diMediaRoot.di.live
+                && (diMediaRoot.leadHidden || !diMediaRoot.di.handedOver)
             points: End4PcState.visualizerPoints
             maxVisualizerValue: 1000
             smoothing: 2
-            color: Appearance.colors.colOnLayer0
+            color: diMediaRoot.di.contentColor
             visible: diMediaRoot.islandConf.visualizerStyle === "wave"
         }
 
@@ -198,7 +211,7 @@ Item {
             dotSize: 3
             dotSpacing: 3
             maxBarHeight: height
-            contentColor: Appearance.colors.colOnLayer0
+            contentColor: diMediaRoot.di.contentColor
             contentColorOverridden: true
             visible: !diMediaRoot.islandConf.showMediaControls && diMediaRoot.islandConf.visualizerStyle === "dots"
         }
@@ -207,72 +220,41 @@ Item {
             id: mediaControlsRow
             anchors {
                 right: parent.right
-                rightMargin: diMediaRoot.di.isMaterial ? 4 : 8
-                verticalCenter: parent.verticalCenter
+                rightMargin: diMediaRoot.di.isMaterial ? 2 : 4
+                top: parent.top
+                bottom: parent.bottom
             }
-            spacing: diMediaRoot.di.isMaterial ? -2 : -4
+            // The buttons touch and never overlap (the fork's 20 px ones overlapped by 4)
+            spacing: 0
             visible: diMediaRoot.islandConf.showMediaControls
 
-            Item {
-                Layout.alignment: Qt.AlignVCenter
-                implicitWidth: 20
-                implicitHeight: 20
+            DiButton {
+                Layout.fillHeight: true
                 visible: diMediaRoot.player?.canGoPrevious ?? false
-
-                MaterialSymbol {
-                    anchors.centerIn: parent
-                    text: "skip_previous"
-                    fill: 1
-                    iconSize: diMediaRoot.di.isMaterial ? 20 : 16
-                    color: Appearance.colors.colOnLayer0
-                }
-
-                MouseArea {
-                    anchors.fill: parent
-                    cursorShape: Qt.PointingHandCursor
-                    onClicked: diMediaRoot.player?.previous()
-                }
+                icon: "skip_previous"
+                iconSize: diMediaRoot.di.isMaterial ? 20 : 16
+                color: diMediaRoot.di.contentColor
+                label: Tr.tr("Previous track")
+                onClicked: diMediaRoot.player?.previous()
             }
 
-            Item {
-                Layout.alignment: Qt.AlignVCenter
-                implicitWidth: 22
-                implicitHeight: 22
-
-                MaterialSymbol {
-                    anchors.centerIn: parent
-                    text: (diMediaRoot.player?.isPlaying ?? false) ? "pause" : "play_arrow"
-                    fill: 1
-                    iconSize: diMediaRoot.di.isMaterial ? 20 : 18
-                    color: Appearance.colors.colOnLayer0
-                }
-
-                MouseArea {
-                    anchors.fill: parent
-                    cursorShape: Qt.PointingHandCursor
-                    onClicked: diMediaRoot.player?.togglePlaying()
-                }
+            DiButton {
+                Layout.fillHeight: true
+                icon: (diMediaRoot.player?.isPlaying ?? false) ? "pause" : "play_arrow"
+                iconSize: diMediaRoot.di.isMaterial ? 20 : 18
+                color: diMediaRoot.di.contentColor
+                label: (diMediaRoot.player?.isPlaying ?? false) ? Tr.tr("Pause") : Translation.tr("Play")
+                onClicked: diMediaRoot.player?.togglePlaying()
             }
 
-            Item {
-                Layout.alignment: Qt.AlignVCenter
-                implicitWidth: 20
-                implicitHeight: 20
+            DiButton {
+                Layout.fillHeight: true
                 visible: diMediaRoot.player?.canGoNext ?? false
-
-                MaterialSymbol {
-                    anchors.centerIn: parent
-                    text: "skip_next"
-                    fill: 1
-                    iconSize: diMediaRoot.di.isMaterial ? 20 : 16
-                    color: Appearance.colors.colOnLayer0
-                }
-
-                MouseArea {
-                    anchors.fill: parent
-                    cursorShape: Qt.PointingHandCursor
-                    onClicked: diMediaRoot.player?.next()
-                }
+                icon: "skip_next"
+                iconSize: diMediaRoot.di.isMaterial ? 20 : 16
+                color: diMediaRoot.di.contentColor
+                label: Tr.tr("Next track")
+                onClicked: diMediaRoot.player?.next()
             }
         }
     }

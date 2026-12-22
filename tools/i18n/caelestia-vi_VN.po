@@ -13264,3 +13264,12 @@ msgstr[0] "đã cập nhật %n gói từ kho"
 msgctxt "button"
 msgid "Install"
 msgstr "Cài đặt"
+
+msgid "Previous track"
+msgstr "Bài trước"
+
+msgid "Next track"
+msgstr "Bài tiếp theo"
+
+msgid "Recording"
+msgstr "Đang quay màn hình"

@@ -1,4 +1,4 @@
-// Ported from pctrade/end4-pC fdbcc08 (GPL-3.0-or-later as upstream), modules/ii/bar/DiIdle.qml; caelestia4 changes: the owner's avatar through UserAvatar (no path built from $USER), mute state from CA.Audio, unread count from End4PcNotifications, the bell opens Caelestia's sidebar through BarControl, reads end4pc.bar
+// Ported from pctrade/end4-pC fdbcc08 (GPL-3.0-or-later as upstream), modules/ii/bar/DiIdle.qml; caelestia4 changes: the owner's avatar through UserAvatar (no path built from $USER), mute state from CA.Audio, unread count from End4PcNotifications, the bell opens Caelestia's sidebar through BarControl, reads end4pc.bar, its text and icons in the island's contentColor, the avatar can be left to the panel's shape (lead*)
 import QtQuick
 import QtQuick.Layouts
 import Quickshell
@@ -33,7 +33,13 @@ Item {
             verticalCenter: parent.verticalCenter
         }
         iconSize: Appearance.font.pixelSize.normal
+        opacity: diIdleRoot.leadHidden ? 0 : 1
     }
+    // As DiMedia's: the avatar goes from the pill into the panel's header
+    readonly property string leadKind: "avatar"
+    readonly property rect leadRect: Qt.rect(avatar.x, (diIdleRoot.di.pillHeight - avatar.height) / 2, avatar.width, avatar.height)
+    readonly property real leadRadius: avatar.width / 2
+    property bool leadHidden: false
 
     RowLayout {
         id: rightSideRow
@@ -53,7 +59,7 @@ Item {
                 MaterialSymbol {
                     text: "mic_off"
                     iconSize: Appearance.font.pixelSize.normal
-                    color: Appearance.colors.colOnLayer0
+                    color: diIdleRoot.di.contentColor
                 }
             }
 
@@ -62,7 +68,7 @@ Item {
                 MaterialSymbol {
                     text: "volume_off"
                     iconSize: Appearance.font.pixelSize.normal
-                    color: Appearance.colors.colOnLayer0
+                    color: diIdleRoot.di.contentColor
                 }
             }
 
@@ -88,7 +94,7 @@ Item {
                         MaterialSymbol {
                             text: "notifications"
                             iconSize: Appearance.font.pixelSize.normal
-                            color: Appearance.colors.colOnLayer0
+                            color: diIdleRoot.di.contentColor
                         }
                         StyledText {
                             text: `${End4PcNotifications.unread}`
@@ -97,7 +103,7 @@ Item {
                             font.features: {
                                 "tnum": 1
                             }
-                            color: Appearance.colors.colOnLayer0
+                            color: diIdleRoot.di.contentColor
                         }
                     }
 
@@ -125,7 +131,7 @@ Item {
                     font.features: {
                         "tnum": 1
                     }
-                    color: Appearance.colors.colOnLayer0
+                    color: diIdleRoot.di.contentColor
                 }
             }
 
@@ -138,7 +144,7 @@ Item {
                         fill: 0
                         text: Icons.getWeatherIcon(Weather.data?.wCode) ?? "cloud"
                         iconSize: Appearance.font.pixelSize.normal
-                        color: Appearance.colors.colOnLayer0
+                        color: diIdleRoot.di.contentColor
                         Layout.alignment: Qt.AlignVCenter
                     }
 
@@ -149,7 +155,7 @@ Item {
                         font.features: {
                             "tnum": 1
                         }
-                        color: Appearance.colors.colOnLayer0
+                        color: diIdleRoot.di.contentColor
                         Layout.alignment: Qt.AlignVCenter
                     }
                 }

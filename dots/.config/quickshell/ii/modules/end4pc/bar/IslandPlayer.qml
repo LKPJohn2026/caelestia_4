@@ -1,4 +1,4 @@
-// Ported from pctrade/end4-pC fdbcc08 (GPL-3.0-or-later as upstream), modules/common/widgets/Player.qml and modules/common/widgets/PlayerContent.qml; caelestia4 changes: one file, no shell or curl cover-art download (Qt loads the player's art URL, as DockMedia), art colour only from local art with the AdaptedMaterialScheme colours inlined, no lyrics, equalizer or volume dial (not ported), track text shown as plain text, its position timer only while the panel is live
+// Ported from pctrade/end4-pC fdbcc08 (GPL-3.0-or-later as upstream), modules/common/widgets/Player.qml and modules/common/widgets/PlayerContent.qml; caelestia4 changes: one file, no shell or curl cover-art download (Qt loads the player's art URL, as DockMedia), art colour only from local art with the AdaptedMaterialScheme colours inlined, no lyrics, equalizer or volume dial (not ported), track text shown as plain text, its position timer only while the panel is live, an inset section of the panel's one card (no shadow or margin of its own), its cover can be left to the panel's shape, text and seek line in colours that read over its scrim
 pragma ComponentBehavior: Bound
 import qs.modules.common
 import qs.modules.common.widgets
@@ -14,7 +14,7 @@ import Quickshell
 import Quickshell.Services.Mpris
 
 // caelestia4: the fork's media player card (what its Super+M showed under the bar, modules/ii/mediaControls), the first
-// card of the island's expanded panel (IslandPanel.qml): the cover blurred behind, the art, title, artist, the time, a
+// section of the island's expanded panel (IslandPanelContent.qml): the cover blurred behind, the art, title, artist, the time, a
 // wavy seek slider (a progress bar when the player cannot seek), previous / play-pause / next, and the visualiser wave
 // (End4PcState.visualizerPoints, Caelestia's cava, wanted while a panel is open).
 // - Cover art: the fork downloaded http(s) art through bash running curl with the URL pasted into the command (plan
@@ -34,7 +34,10 @@ Item {
     property real maxVisualizerValue: 1000
     property int visualizerSmoothing: 2
 
-    readonly property real cardMargin: Appearance.sizes.elevationMargin
+    // The host draws the cover itself, over coverRect (the panel's shape carries it over from the pill as one picture)
+    property bool coverElsewhere: false
+    readonly property rect coverRect: Qt.rect(content.pad, content.pad, content.artSize, content.artSize)
+    readonly property real coverRadius: artBackground.radius + 6
 
     readonly property string artUrl: root.player ? CA.Players.getArtUrl(root.player) : ""
     readonly property string displayedArtFilePath: {
@@ -73,6 +76,24 @@ Item {
         readonly property color colOnSecondaryContainer: ColorUtils.mix(Appearance.m3colors.m3onSecondaryContainer, color, 0.5)
     }
 
+    // The card's text and track over its real background: the blurred cover under a scrim of colLayer0 at scrimAlpha,
+    // the visualiser wave over that. The fork's colours mixed half way to the cover's were as low as 2:1 there. Each is
+    // the fork's colour, moved toward white or black only as far as it takes to read on the cover's darkest and
+    // lightest pixels alike: 4.5:1 for text, 3:1 for the seek line and the track buttons. The scrim covers 80 % of the
+    // picture, more where the cover's colour made it a mid-tone (End4PcAppearance.scrimFor)
+    readonly property real waveAlpha: 0.15
+    readonly property real scrimAlpha: End4PcAppearance.scrimFor(root.blendedColors.colLayer0, 0.8, root.blendedColors.colPrimary,
+        root.waveAlpha, 4.5)
+    function readable(wanted: color, ratio: real): color {
+        return End4PcAppearance.readableOver(wanted, root.blendedColors.colLayer0, root.scrimAlpha, root.blendedColors.colPrimary,
+            root.waveAlpha, ratio);
+    }
+    readonly property color titleColor: root.readable(root.blendedColors.colOnLayer0, 4.5)
+    readonly property color subtextColor: root.readable(root.blendedColors.colSubtext, 4.5)
+    readonly property color lineColor: root.readable(root.blendedColors.colPrimary, 3)
+    readonly property color trackColor: root.readable(root.blendedColors.colSecondaryContainer, 3)
+    readonly property color iconColor: root.readable(root.blendedColors.colOnSecondaryContainer, 3)
+
     ColorQuantizer {
         id: colorQuantizer
         source: root.artIsLocal ? root.displayedArtFilePath : ""
@@ -90,17 +111,13 @@ Item {
         onTriggered: root.player?.positionChanged()
     }
 
-    implicitWidth: Appearance.sizes.mediaControlsWidth
-    implicitHeight: Appearance.sizes.mediaControlsHeight
-
-    StyledRectangularShadow {
-        target: background
-    }
+    // The fork's card less the shadow margin it had on every side: the height its content was laid out for
+    implicitWidth: Appearance.sizes.mediaControlsWidth - Appearance.sizes.elevationMargin * 2
+    implicitHeight: Appearance.sizes.mediaControlsHeight - Appearance.sizes.elevationMargin * 2
 
     Rectangle {
         id: background
         anchors.fill: parent
-        anchors.margins: root.cardMargin
         color: ColorUtils.applyAlpha(root.blendedColors.colLayer0, 1)
         radius: root.radius
 
@@ -129,7 +146,7 @@ Item {
 
             Rectangle {
                 anchors.fill: parent
-                color: ColorUtils.transparentize(root.blendedColors.colLayer0, 0.3)
+                color: ColorUtils.applyAlpha(root.blendedColors.colLayer0, root.scrimAlpha)
                 radius: root.radius
             }
         }
@@ -169,7 +186,7 @@ Item {
                     iconSize: Appearance.font.pixelSize.huge
                     fill: 1
                     horizontalAlignment: Text.AlignHCenter
-                    color: root.blendedColors.colOnSecondaryContainer
+                    color: root.iconColor
                     text: iconName
                     Behavior on color {
                         animation: Appearance.animation.elementMoveFast.colorAnimation.createObject(this)
@@ -179,6 +196,7 @@ Item {
 
             Rectangle {
                 id: artBackground
+                visible: !root.coverElsewhere
                 x: content.pad
                 y: content.pad
                 width: content.artSize
@@ -197,7 +215,7 @@ Item {
 
                 StyledImage {
                     anchors.fill: parent
-                    source: root.displayedArtFilePath
+                    source: root.coverElsewhere ? "" : root.displayedArtFilePath
                     fillMode: Image.PreserveAspectCrop
                     cache: false
                     antialiasing: true
@@ -212,7 +230,7 @@ Item {
                 y: content.pad
                 width: content.textWidth
                 font.pixelSize: Appearance.font.pixelSize.large
-                color: root.blendedColors.colOnLayer0
+                color: root.titleColor
                 elide: Text.ElideRight
                 textFormat: Text.PlainText
                 text: StringUtils.cleanMusicTitle(root.player?.trackTitle) || Translation.tr("Untitled")
@@ -227,7 +245,7 @@ Item {
                 y: trackTitle.y + trackTitle.implicitHeight + 2
                 width: content.textWidth
                 font.pixelSize: Appearance.font.pixelSize.smaller
-                color: root.blendedColors.colSubtext
+                color: root.subtextColor
                 elide: Text.ElideRight
                 textFormat: Text.PlainText
                 text: root.player?.trackArtist ?? ""
@@ -241,7 +259,7 @@ Item {
                 x: content.textX
                 y: content.rowY - height - 5
                 font.pixelSize: Appearance.font.pixelSize.small
-                color: root.blendedColors.colSubtext
+                color: root.subtextColor
                 elide: Text.ElideRight
                 font.features: {
                     "tnum": 1
@@ -272,9 +290,9 @@ Item {
                     active: root.player?.canSeek ?? false
                     sourceComponent: StyledSlider {
                         configuration: StyledSlider.Configuration.Wavy
-                        highlightColor: root.blendedColors.colPrimary
-                        trackColor: root.blendedColors.colSecondaryContainer
-                        handleColor: root.blendedColors.colPrimary
+                        highlightColor: root.lineColor
+                        trackColor: root.trackColor
+                        handleColor: root.lineColor
                         value: (root.player?.length ?? 0) > 0 ? root.player.position / root.player.length : 0
                         onMoved: {
                             if (root.player)
@@ -293,8 +311,8 @@ Item {
                     active: !(root.player?.canSeek ?? false)
                     sourceComponent: StyledProgressBar {
                         wavy: root.player?.isPlaying ?? false
-                        highlightColor: root.blendedColors.colPrimary
-                        trackColor: root.blendedColors.colSecondaryContainer
+                        highlightColor: root.lineColor
+                        trackColor: root.trackColor
                         value: (root.player?.length ?? 0) > 0 ? root.player.position / root.player.length : 0
                     }
                 }

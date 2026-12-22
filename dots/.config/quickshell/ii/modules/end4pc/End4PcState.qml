@@ -122,6 +122,8 @@ Singleton {
         };
         root.orientationHeld = true;
         orientationTimer.restart();
+        // The bar the panel grew out of goes now: the next bar must not come up with it open
+        root.dropIslands();
     }
     Timer {
         id: orientationTimer
@@ -307,19 +309,16 @@ Singleton {
             delete next[screenName];
         root.barHiddenScreens = next;
         // The island goes with its bar: an expanded panel or a session strip on that screen closes, and does not come
-        // back open with the bar
-        if (hidden) {
-            root.setIslandExpanded(screenName, false);
-            root.setIslandSession(screenName, false);
-        }
+        // back open with the bar. At once: there is no pill left to shrink into
+        if (hidden)
+            root.dropIsland(screenName);
     }
     // Forgotten when the end-4 bar goes: a screen hidden under one preset must not come back hidden under the next
     // one (or the next time this preset is applied), long after anyone remembers pressing Super+J.
     onBarActiveChanged: {
         if (!root.barActive) {
             root.barHiddenScreens = ({});
-            root.islandExpandedScreens = ({});
-            root.islandSessionScreens = ({});
+            root.dropIslands();
         }
     }
     // Every screen has its bar hidden (on one monitor: the bar is hidden). Then nothing draws the visualizer, and the
@@ -400,10 +399,91 @@ Singleton {
     // Session: the fork's DiSession strip in the pill (Lock, Sleep, Reboot, Shutdown), opened by Ctrl+Alt+Delete while
     // the island is on that screen, as the fork's session shortcut did (its SessionScreen.qml, diSessionOpen).
     // Both are cleared when the end-4 bar goes (onBarActiveChanged), when Super+J hides that screen's bar
-    // (setBarHidden) and on the shell's lock (below). Neither opens over a fullscreen window, like the drawers'
+    // (setBarHidden) and on the lock (below). Neither opens over a fullscreen window, like the drawers'
     // shortcuts (Shortcuts.qml); closing always works.
+    //
+    // The panel is the pill grown large (bar/IslandMorph.qml), so closing takes a moment: the shape shrinks back into
+    // the pill. Three states per screen: open (islandExpandedOn), closing (islandClosingOn) and neither, and its window
+    // exists only in the first two. islandDrawnOn: the shape is on screen in the pill's place, so the bar leaves its own
+    // pill undrawn. dropIsland / dropIslands end everything at once, for when the pill or the view of it is gone.
     property var islandExpandedScreens: ({})
     property var islandSessionScreens: ({})
+    property var islandClosingScreens: ({})
+    property var islandDrawnScreens: ({})
+    // What the open card covers of the bar, per screen: { x0, x1 } in that bar window's coordinates, or none. The bar's
+    // items under it fade out while the card grows and come back while it shrinks (BarContent.qml): a card laid over
+    // them would leave halves of buttons and slivers of groups showing past its corners
+    property var islandCovers: ({})
+    function islandCoverOn(screenName: string): var {
+        return root.islandCovers[screenName] ?? null;
+    }
+    function setIslandCover(screenName: string, cover: var): void {
+        if (!screenName || (!cover && !root.islandCovers[screenName]))
+            return;
+        const next = Object.assign({}, root.islandCovers);
+        if (cover)
+            next[screenName] = cover;
+        else
+            delete next[screenName];
+        root.islandCovers = next;
+    }
+    function islandClosingOn(screenName: string): bool {
+        return root.islandClosingScreens[screenName] === true;
+    }
+    function islandDrawnOn(screenName: string): bool {
+        return root.islandDrawnScreens[screenName] === true;
+    }
+    function setIslandDrawn(screenName: string, drawn: bool): void {
+        if (screenName && root.islandDrawnOn(screenName) !== drawn)
+            root.islandDrawnScreens = root.nextScreens(root.islandDrawnScreens, screenName, drawn);
+    }
+    // The shape is back in the pill (or its window went): the window may go
+    function islandClosed(screenName: string): void {
+        root.setIslandDrawn(screenName, false);
+        root.setIslandCover(screenName, null);
+        if (root.islandClosingOn(screenName))
+            root.islandClosingScreens = root.nextScreens(root.islandClosingScreens, screenName, false);
+    }
+    function dropIsland(screenName: string): void {
+        root.islandClosed(screenName);
+        if (root.islandExpandedOn(screenName))
+            root.islandExpandedScreens = root.nextScreens(root.islandExpandedScreens, screenName, false);
+        root.setIslandSession(screenName, false);
+    }
+    function dropIslands(): void {
+        root.islandDrawnScreens = ({});
+        root.islandCovers = ({});
+        root.islandClosingScreens = ({});
+        root.islandExpandedScreens = ({});
+        root.islandSessionScreens = ({});
+    }
+
+    // Each bar's island, by screen: the panel's shape starts and ends on its pill, wherever the preset's layout put it
+    property var islandItems: ({})
+    function islandItemOn(screenName: string): Item {
+        return root.islandItems[screenName] ?? null;
+    }
+    // A screen whose island is another one now (or none: a preset applied rebuilt the bar's items) loses its panel at
+    // once: that panel was placed by the old pill, and the new one may be elsewhere
+    function registerIsland(screenName: string, item: Item): void {
+        const next = {};
+        for (const name in root.islandItems) {
+            if (root.islandItems[name] !== item)
+                next[name] = root.islandItems[name];
+        }
+        if (screenName)
+            next[screenName] = item;
+        const was = root.islandItems;
+        root.islandItems = next;
+        for (const name of Object.keys(Object.assign({}, was, next))) {
+            if (was[name] && was[name] !== next[name] && (root.islandExpandedOn(name) || root.islandClosingOn(name)))
+                root.dropIsland(name);
+        }
+    }
+    // Only its own entry: after a reload the new island may have registered before the old one goes
+    function unregisterIsland(item: Item): void {
+        root.registerIsland("", item);
+    }
     function islandExpandedOn(screenName: string): bool {
         return root.islandExpandedScreens[screenName] === true;
     }
@@ -430,8 +510,17 @@ Singleton {
         const want = open === "toggle" ? !root.islandExpandedOn(screenName) : open === true;
         if (want && !root.islandOpenableOn(screenName, root.monitorNamed(screenName)))
             return false;
-        if (want !== root.islandExpandedOn(screenName))
-            root.islandExpandedScreens = root.nextScreens(root.islandExpandedScreens, screenName, want);
+        if (want === root.islandExpandedOn(screenName))
+            return true;
+        // Closing is noted before the panel stops being open, and dropped after it is open again: its window must not
+        // go for the moment between. A shape not on screen yet has nothing to shrink, so it just goes
+        if (!want && root.islandDrawnOn(screenName))
+            root.islandClosingScreens = root.nextScreens(root.islandClosingScreens, screenName, true);
+        root.islandExpandedScreens = root.nextScreens(root.islandExpandedScreens, screenName, want);
+        if (want)
+            root.islandClosingScreens = root.nextScreens(root.islandClosingScreens, screenName, false);
+        else
+            root.setIslandSession(screenName, false); // the strip was the open panel's: not left open in the pill
         return true;
     }
     // The session strip lives in the pill, so only a horizontal bar's island can take it (a vertical bar has no pill:
@@ -467,13 +556,29 @@ Singleton {
     function setFocusedIslandSession(open: var): bool {
         return root.setIslandSession(CA.Hypr.focusedMonitor?.name ?? "", open);
     }
-    // The shell's lock closes both: behind the lock nothing should wait open for the moment it is gone
+    // The lock closes both: behind it nothing should wait open for the moment it is gone. Hyprlock (lock.useHyprlock)
+    // never sets screenLocked: starting it notes the time in hyprlockAt instead (LockScreen.qml)
     Connections {
         target: GlobalStates
         function onScreenLockedChanged() {
-            if (GlobalStates.screenLocked) {
-                root.islandExpandedScreens = ({});
-                root.islandSessionScreens = ({});
+            if (GlobalStates.screenLocked)
+                root.dropIslands();
+        }
+        function onHyprlockAtChanged() {
+            root.dropIslands();
+        }
+    }
+    // A monitor that goes takes its panel along: it must not open by itself when the monitor is back
+    Connections {
+        target: CA.Screens
+        function onScreensChanged() {
+            const here = {};
+            const screens = CA.Screens.screens;
+            for (let i = 0; i < (screens?.length ?? 0); i++)
+                here[screens[i]?.name ?? ""] = true;
+            for (const name of Object.keys(Object.assign({}, root.islandExpandedScreens, root.islandClosingScreens, root.islandSessionScreens))) {
+                if (!here[name])
+                    root.dropIsland(name);
             }
         }
     }
