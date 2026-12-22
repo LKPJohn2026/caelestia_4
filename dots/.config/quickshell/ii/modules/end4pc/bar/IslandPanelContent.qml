@@ -94,11 +94,30 @@ Item {
 
     // ---- media
     readonly property MprisPlayer activePlayer: MprisController.activePlayer
+    // The pill's rule (DynamicIsland.hasMedia): an app can own a player with nothing loaded in it, and the card would
+    // show an empty one while the pill says there is no media. Players clear the title for a moment between two tracks,
+    // so the section goes only once it has stayed empty; a new title brings it back at once
+    readonly property bool playerLoaded: root.activePlayer !== null
+        && ((root.activePlayer.trackTitle ?? "") !== "" || root.activePlayer.isPlaying)
+    // set by hand, not bound: a binding would drop the section in the gap between two tracks
+    property bool showPlayer: false
+    onPlayerLoadedChanged: {
+        if (root.playerLoaded)
+            root.showPlayer = true;
+    }
+    Timer {
+        interval: 1500
+        running: root.live && root.showPlayer && !root.playerLoaded
+        onTriggered: root.showPlayer = false
+    }
 
     // ---- timers: DiTimers' host API, the same rule as the island (the last one started is the one shown)
     readonly property bool isMaterial: false
     property string engagedTimerKind: ""
-    Component.onCompleted: root.engagedTimerKind = root.hostTimerKind || root.runningTimerKind()
+    Component.onCompleted: {
+        root.engagedTimerKind = root.hostTimerKind || root.runningTimerKind();
+        root.showPlayer = root.playerLoaded;
+    }
     function runningTimerKind(): string {
         if (TimerService.pomodoroRunning)
             return "pomodoro";
@@ -271,7 +290,7 @@ Item {
             Loader {
                 id: playerLoader
                 Layout.fillWidth: true
-                active: root.activePlayer !== null
+                active: root.activePlayer !== null && root.showPlayer
                 visible: active
                 sourceComponent: IslandPlayer {
                     player: root.activePlayer
@@ -346,7 +365,7 @@ Item {
             StyledText {
                 Layout.fillWidth: true
                 opacity: root.lateOpacity
-                visible: root.activePlayer === null && root.shownNotifications.length === 0
+                visible: !playerLoader.active && root.shownNotifications.length === 0
                 text: Translation.tr("No active player")
                 textFormat: Text.PlainText
                 elide: Text.ElideRight

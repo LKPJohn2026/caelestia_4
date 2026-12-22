@@ -613,5 +613,26 @@ PY
 ); then ok "Caelestia's popouts from the bar: a hover-only hook on every item, the decided map, live and closed by the right things, tooltips held back only through it"
 else bad "Caelestia's popouts from the bar's buttons:"$'\n'"$hits"; fi
 
+# 14. a player with nothing loaded: the card follows the pill
+if hits=$(D="$D" python3 - <<'PY'
+import os, re, sys
+bar = os.environ["D"] + "/bar/"
+pill = open(bar + "DynamicIsland.qml", encoding="utf-8").read()
+card = open(bar + "IslandPanelContent.qml", encoding="utf-8").read()
+rule = r"readonly property bool %s: (root\.activePlayer !== null\s*&& \(\(root\.activePlayer\.trackTitle \?\? \"\"\) !== \"\" \|\| root\.activePlayer\.isPlaying\))"
+a, b = re.search(rule % "hasMedia", pill), re.search(rule % "playerLoaded", card)
+bad = []
+if not a or not b or re.sub(r"\s+", " ", a[1]) != re.sub(r"\s+", " ", b[1]):
+    bad.append("  the card's playerLoaded is not the pill's hasMedia")
+if "active: root.activePlayer !== null && root.showPlayer\n" not in card:
+    bad.append("  IslandPanelContent.qml: the player section shows for an empty player")
+if not re.search(r"property bool showPlayer: false\n", card) or "running: root.live && root.showPlayer && !root.playerLoaded\n" not in card:
+    bad.append("  IslandPanelContent.qml: the section goes in the gap between two tracks")
+print("\n".join(bad))
+sys.exit(1 if bad else 0)
+PY
+); then ok "the card shows a player only when the pill would, and keeps it between two tracks"
+else bad "an empty player in the card:"$'\n'"$hits"; fi
+
 if [[ $fail -eq 0 ]]; then echo "end4pc-static tests: OK"; else echo "end4pc-static tests: FAILED"; fi
 exit $fail
