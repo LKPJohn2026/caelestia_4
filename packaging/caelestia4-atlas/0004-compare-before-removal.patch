@@ -1,0 +1,271 @@
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -284,7 +284,8 @@
+         src/core/fileoperations.cpp "${CMAKE_CURRENT_BINARY_DIR}/testtrash.cpp"
+         src/core/recentfiles.cpp src/core/catboxuploader.cpp src/config/colours.cpp)
+     target_include_directories(collision_test PRIVATE src src/core)
+-    target_link_options(collision_test PRIVATE -Wl,--wrap=renameat2 -Wl,--wrap=renameat -Wl,--wrap=syncfs -Wl,--wrap=futimens -Wl,--wrap=utimensat)
++    target_link_options(collision_test PRIVATE -Wl,--wrap=renameat2 -Wl,--wrap=renameat -Wl,--wrap=syncfs -Wl,--wrap=futimens -Wl,--wrap=utimensat
++        -Wl,--wrap=lstat -Wl,--wrap=fstatat -Wl,--wrap=fstat -Wl,--wrap=fstatfs)
+     target_link_libraries(collision_test PRIVATE Qt6::Gui Qt6::Concurrent Qt6::Qml Qt6::Network)
+     add_test(NAME collision_test COMMAND collision_test "${CMAKE_CURRENT_SOURCE_DIR}/qml/main.qml")
+     set_tests_properties(collision_test PROPERTIES TIMEOUT 30)
+--- a/src/core/fileoperations.cpp
++++ b/src/core/fileoperations.cpp
+@@ -3,6 +3,10 @@
+ #include "trashlocations.hpp"
+ #include <unistd.h>
+ #include <sys/stat.h>
++#include <sys/vfs.h>
++#include <linux/magic.h>
++#include <cstring>
++#include <ctime>
+ #include <fcntl.h>
+ #include <dirent.h>
+ #include <QHash>
+@@ -342,6 +346,36 @@
+ // Remember only entries we saw before copying. In particular, never use a
+ // recursive delete on a live tree after staging a cross-filesystem move.
+ struct FileOperations::SourceTree {
++    enum class Volume { Local, Fat, Other };
++    QHash<dev_t, Volume> volumes;
++
++    // Unknown and remote filesystems may synthesize ctime. Cache only for
++    // this transfer, including separate devices mounted inside a source tree.
++    Volume volume(const QByteArray& path, dev_t device, int input) {
++        const auto found = volumes.constFind(device);
++        if (found != volumes.cend()) return *found;
++        const int fd = input >= 0 ? input : ::open(path.constData(), O_PATH | O_NOFOLLOW | O_CLOEXEC);
++        if (fd < 0) return Volume::Other;
++        const auto closeFd = qScopeGuard([=] { if (input < 0) ::close(fd); });
++        struct statfs fs{};
++        if (::fstatfs(fd, &fs) != 0) return Volume::Other;
++        Volume result = Volume::Other;
++        switch (fs.f_type) {
++        case MSDOS_SUPER_MAGIC:
++        case EXFAT_SUPER_MAGIC:
++            result = Volume::Fat;
++            break;
++        case EXT4_SUPER_MAGIC:
++        case BTRFS_SUPER_MAGIC:
++        case XFS_SUPER_MAGIC:
++        case TMPFS_MAGIC:
++            result = Volume::Local;
++            break;
++        }
++        volumes.insert(device, result);
++        return result;
++    }
++
+     struct Stamp {
+         dev_t device;
+         ino_t inode;
+@@ -350,32 +384,80 @@
+         timespec modified;
+         timespec changed;
+         nlink_t links;
++        Volume volume;
++        bool recent;
++
++        bool matches(const struct stat& st) const {
++            // FAT regenerates inode numbers when its cache is evicted.
++            return device == st.st_dev && type == (st.st_mode & S_IFMT) &&
++                   (inode == st.st_ino || volume == Volume::Fat);
++        }
+     };
+     QHash<QByteArray, Stamp> entries;
+
+-    void remember(const QString& path, const struct stat& st) {
+-        entries.insert(QFile::encodeName(QFileInfo(path).absoluteFilePath()),
+-                       {st.st_dev, st.st_ino, st.st_mode & S_IFMT, st.st_size, st.st_mtim, st.st_ctim, st.st_nlink});
+-    }
+-
+-    bool retire(const QString& path, Retained& kept) const {
++    void remember(const QString& path, const struct stat& st, int input = -1) {
++        const auto key = QFile::encodeName(QFileInfo(path).absoluteFilePath());
++        const auto cutoff = std::time(nullptr) - 2;
++        entries.insert(key, {st.st_dev, st.st_ino, st.st_mode & S_IFMT, st.st_size, st.st_mtim,
++                             st.st_ctim, st.st_nlink, volume(key, st.st_dev, input),
++                             st.st_mtime >= cutoff || st.st_ctime >= cutoff});
++    }
++
++    // Compare against the published name, including numbered destinations.
++    // Any read error, short read or concurrent change keeps the source.
++    static bool sameBytes(int parent, const char* name, int target, const char* copy,
++                          const struct stat& now) {
++        constexpr int flags = O_RDONLY | O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC;
++        const int a = ::openat(parent, name, flags);
++        if (a < 0) return false;
++        const auto closeA = qScopeGuard([a] { ::close(a); });
++        const int b = ::openat(target, copy, flags);
++        if (b < 0) return false;
++        const auto closeB = qScopeGuard([b] { ::close(b); });
++        const auto unchanged = [](const struct stat& x, const struct stat& y) {
++            return S_ISREG(y.st_mode) && x.st_dev == y.st_dev && x.st_ino == y.st_ino &&
++                   x.st_size == y.st_size && x.st_mtime == y.st_mtime &&
++                   x.st_mtim.tv_nsec == y.st_mtim.tv_nsec && x.st_ctime == y.st_ctime &&
++                   x.st_ctim.tv_nsec == y.st_ctim.tv_nsec;
++        };
++        struct stat src{}, dst{};
++        if (::fstat(a, &src) || !unchanged(now, src) || ::fstat(b, &dst) ||
++            !S_ISREG(dst.st_mode) || dst.st_size != src.st_size) return false;
++        QByteArray left(128 * 1024, Qt::Uninitialized), right(left.size(), Qt::Uninitialized);
++        for (off_t remaining = src.st_size; remaining > 0;) {
++            const auto n = std::min<off_t>(remaining, left.size());
++            if (::read(a, left.data(), n) != n || ::read(b, right.data(), n) != n ||
++                std::memcmp(left.constData(), right.constData(), n) != 0) return false;
++            remaining -= n;
++        }
++        struct stat end{};
++        return !::fstatat(target, copy, &end, AT_SYMLINK_NOFOLLOW) && unchanged(dst, end) &&
++               !::fstatat(parent, name, &end, AT_SYMLINK_NOFOLLOW) && unchanged(src, end);
++    }
++
++    bool retire(const QString& path, const QString& dest, Retained& kept) const {
+         const QFileInfo fi(path);
+         const auto parent = QFile::encodeName(fi.absolutePath());
+         const int fd = ::open(parent.constData(), O_PATH | O_DIRECTORY | O_CLOEXEC);
+         if (fd < 0) return errno == ENOENT;
+         const auto closeParent = qScopeGuard([fd] { ::close(fd); });
+-        return retireAt(fd, QFile::encodeName(fi.fileName()), QFile::encodeName(fi.absoluteFilePath()), kept);
++        const QFileInfo output(dest);
++        const int target = ::open(QFile::encodeName(output.absolutePath()), O_PATH | O_DIRECTORY | O_CLOEXEC);
++        if (target < 0) return false;
++        const auto closeTarget = qScopeGuard([target] { ::close(target); });
++        return retireAt(fd, QFile::encodeName(fi.fileName()), QFile::encodeName(fi.absoluteFilePath()),
++                        target, QFile::encodeName(output.fileName()), kept);
+     }
+
+     // Stay relative to pinned directories. A new symlink must never redirect
+     // cleanup into a different tree. Unknown names are additions, not ours.
+-    bool retireAt(int parent, const QByteArray& name, const QByteArray& path, Retained& kept) const {
++    bool retireAt(int parent, const QByteArray& name, const QByteArray& path,
++                  int target, const QByteArray& copy, Retained& kept) const {
+         const auto it = entries.constFind(path);
+         struct stat now{};
+         if (::fstatat(parent, name.constData(), &now, AT_SYMLINK_NOFOLLOW) != 0)
+             return errno == ENOENT;
+-        if (it == entries.cend() || it->device != now.st_dev || it->inode != now.st_ino ||
+-            it->type != (now.st_mode & S_IFMT)) {
++        if (it == entries.cend() || !it->matches(now)) {
+             kept.add(name);
+             return true;
+         }
+@@ -384,8 +466,12 @@
+             // For single-link files also catch an edit that reset mtime.
+             const bool changed = it->changed.tv_sec != now.st_ctim.tv_sec ||
+                                  it->changed.tv_nsec != now.st_ctim.tv_nsec;
++            const bool compare = S_ISREG(now.st_mode) &&
++                                 (changed || it->recent || it->volume != Volume::Local);
+             if (it->size != now.st_size || it->modified.tv_sec != now.st_mtim.tv_sec ||
+-                it->modified.tv_nsec != now.st_mtim.tv_nsec || (it->links == 1 && changed)) {
++                it->modified.tv_nsec != now.st_mtim.tv_nsec ||
++                (it->links == 1 && changed && it->volume != Volume::Fat) ||
++                (compare && !sameBytes(parent, name.constData(), target, copy.constData(), now))) {
+                 kept.add(name);
+                 return true;
+             }
+@@ -400,8 +486,14 @@
+             return false;
+         }
+         const auto closeDir = qScopeGuard([dir] { ::closedir(dir); });
+-        if (::fstat(fd, &now) != 0 || it->device != now.st_dev || it->inode != now.st_ino)
++        if (::fstat(fd, &now) != 0 || !it->matches(now))
+             return false;
++        const int output = ::openat(target, copy.constData(), O_PATH | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC);
++        if (output < 0) {
++            kept.add(name);
++            return true;
++        }
++        const auto closeOutput = qScopeGuard([output] { ::close(output); });
+         const int before = kept.count;
+         for (;;) {
+             errno = 0;
+@@ -412,12 +504,12 @@
+             }
+             const QByteArray child(entry->d_name);
+             if (child == "." || child == "..") continue;
+-            if (!retireAt(fd, child, path + '/' + child, kept)) return false;
++            if (!retireAt(fd, child, path + '/' + child, output, child, kept)) return false;
+         }
+         if (kept.count != before) return true;
+         if (::fstatat(parent, name.constData(), &now, AT_SYMLINK_NOFOLLOW) != 0)
+             return errno == ENOENT;
+-        if (it->device == now.st_dev && it->inode == now.st_ino) {
++        if (it->matches(now)) {
+             if (::unlinkat(parent, name.constData(), AT_REMOVEDIR) == 0 || errno == ENOENT) return true;
+             if (errno != ENOTEMPTY && errno != EEXIST) return false;
+         }
+@@ -476,8 +568,8 @@
+     QFileInfo destInfo(dest);
+     struct stat st{};
+     if (::lstat(QFile::encodeName(src).constData(), &st) != 0) return false;
+-    if (tree) tree->remember(src, st);
+-    const timespec times[] = {{0, UTIME_OMIT}, st.st_mtim};
++    if (tree && !S_ISREG(st.st_mode)) tree->remember(src, st);
++    timespec times[] = {{0, UTIME_OMIT}, st.st_mtim};
+     // A writable destination can still refuse explicit timestamps.
+     // Preserve mtime where possible without masking data or sync errors.
+     const auto setTime = [&] {
+@@ -516,14 +608,18 @@
+             ++*skipped;
+             return true;
+         }
+-        QFile in(src);
++        // An editor can publish a new regular file between lstat and open.
++        // Snapshot the version we actually read, without following a new link.
++        const int fd = ::open(QFile::encodeName(src), O_RDONLY | O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC);
++        if (fd < 0) return false;
++        const auto closeInput = qScopeGuard([fd] { ::close(fd); });
++        QFile in;
+         QFile out(dest);
+-        if (!in.open(QIODevice::ReadOnly) || !out.open(QIODevice::WriteOnly | QIODevice::NewOnly))
+-            return false;
+-
+-        struct stat opened{};
+-        if (::fstat(in.handle(), &opened) != 0 || st.st_dev != opened.st_dev || st.st_ino != opened.st_ino)
+-            return false;
++        if (::fstat(fd, &st) != 0 || !S_ISREG(st.st_mode) ||
++            !in.open(fd, QIODevice::ReadOnly, QFileDevice::DontCloseHandle) ||
++            !out.open(QIODevice::WriteOnly | QIODevice::NewOnly)) return false;
++        if (tree) tree->remember(src, st, fd);
++        times[1] = st.st_mtim;
+         QByteArray buf(64 * 1024, 0);
+         while (!in.atEnd()) {
+             if (cancelFlag.load())
+@@ -556,7 +652,7 @@
+         if (out.error() != QFile::NoError)
+             return false;
+
+-        out.setPermissions(srcInfo.permissions());
++        out.setPermissions(in.permissions());
+
+         return true;
+     }
+@@ -698,7 +794,7 @@
+             if (!moving && !fi.isFile() && !fi.isDir() && !fi.isSymLink()) continue;
+             if (m_cancelRequested.load() || (moving && !flushTarget(item)) ||
+                 !publish(item, dest, nullptr, &error) ||
+-                (moving && (!flushTarget(dest) || !tree.retire(src, kept)))) {
++                (moving && (!flushTarget(dest) || !tree.retire(src, dest, kept)))) {
+                 ok = false;
+                 break;
+             }
+@@ -742,7 +838,7 @@
+                     const auto item = stage.path() + fi.absoluteFilePath();
+                     QString dest = destinations.at(i);
+                     ok = !m_cancelRequested.load() && place(item, dest, &error);
+-                    if (ok && moving) ok = flushTarget(dest) && rsyncTree.retire(src, kept);
++                    if (ok && moving) ok = flushTarget(dest) && rsyncTree.retire(src, dest, kept);
+                     if (ok) {
+                         done.sourcePaths << src;
+                         done.destPaths << dest;
+@@ -1088,7 +1184,7 @@
+         return TrashMove::Failed;
+     if (!publish(item, dest, &linked))
+         return linked ? TrashMove::Published : TrashMove::Failed;
+-    if (!flushTarget(dest) || !tree.retire(src, kept))
++    if (!flushTarget(dest) || !tree.retire(src, dest, kept))
+         return TrashMove::Published;
+     return TrashMove::Complete;
+ }

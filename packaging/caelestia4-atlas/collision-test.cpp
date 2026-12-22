@@ -9,12 +9,65 @@
 #include <atomic>
 #include <functional>
 #include <cerrno>
+#include <ctime>
 #include <fcntl.h>
 #include <sys/stat.h>
+#include <sys/vfs.h>
+#include <linux/magic.h>
 #include <unistd.h>
 #include <QRegularExpression>
 
 // Only the test executable sees these failures, never the packaged app.
+// Simulate coarse FAT times and a cache eviction without privileged mounts.
+// For hard links give the initial ctime a distinct value even on fast runs.
+enum class Fixture { Normal, Fat, Exfat, Recent, Links };
+static std::atomic<Fixture> fixture = Fixture::Normal;
+static std::atomic_bool staged = false;
+static QByteArray savePath;
+static time_t recentTime;
+static void fixtureStat(struct stat* st) {
+    if (fixture == Fixture::Fat || fixture == Fixture::Exfat) {
+        st->st_ctim = st->st_mtim;
+        if (fixture == Fixture::Exfat && staged) st->st_ino ^= 1;
+    } else if (fixture == Fixture::Recent) {
+        st->st_ctim = {recentTime, 0};
+    } else if (fixture == Fixture::Links && !staged) {
+        st->st_ctim = st->st_mtim;
+    }
+}
+extern "C" int __real_lstat(const char*, struct stat*);
+extern "C" int __real_fstat(int, struct stat*);
+extern "C" int __real_fstatat(int, const char*, struct stat*, int);
+extern "C" int __real_fstatfs(int, struct statfs*);
+extern "C" int __wrap_lstat(const char* path, struct stat* st) {
+    const int result = __real_lstat(path, st);
+    if (!result) {
+        fixtureStat(st);
+        if (!savePath.isEmpty() && savePath == path) {
+            if (::rename((savePath + ".saved").constData(), path)) qFatal("Save by rename failed");
+            savePath.clear();
+        }
+    }
+    return result;
+}
+extern "C" int __wrap_fstat(int fd, struct stat* st) {
+    const int result = __real_fstat(fd, st);
+    if (!result) fixtureStat(st);
+    return result;
+}
+extern "C" int __wrap_fstatat(int fd, const char* path, struct stat* st, int flags) {
+    const int result = __real_fstatat(fd, path, st, flags);
+    if (!result) fixtureStat(st);
+    return result;
+}
+extern "C" int __wrap_fstatfs(int fd, struct statfs* fs) {
+    const int result = __real_fstatfs(fd, fs);
+    if (!result && (fixture == Fixture::Recent || fixture == Fixture::Links)) fs->f_type = EXT4_SUPER_MAGIC;
+    if (!result && fixture == Fixture::Fat) fs->f_type = MSDOS_SUPER_MAGIC;
+    if (!result && fixture == Fixture::Exfat) fs->f_type = EXFAT_SUPER_MAGIC;
+    return result;
+}
+
 static std::atomic_bool denyTimes = false;
 static std::atomic_int deniedFiles = 0, deniedPaths = 0;
 extern "C" int __real_futimens(int, const timespec*);
@@ -69,7 +122,8 @@ extern "C" int __wrap_renameat2(int source, const char* from, int target, const 
             return -1;
         }
     }
-    if (path.endsWith("/from/blocked-trash") || path.endsWith("/from/unsynced") ||
+    if ((path.contains("/from/p5-") && !path.contains("/.atlas-")) ||
+        path.endsWith("/from/blocked-trash") || path.endsWith("/from/unsynced") ||
         path.endsWith("/from/f1-standard") || (path.endsWith("/from/f1-rsync") && !path.contains("/.atlas-")) ||
         path.endsWith("/from/g1-move") || path.endsWith("/from/f1-trash") || path.endsWith("/from/f1-single")) {
         errno = EXDEV;
@@ -274,6 +328,60 @@ int main(int argc, char** argv) {
             qFatal("Could not edit fixture");
     };
     op->setTransferEngine(FileOperations::StandardEngine);
+    // Swap a regular file after lstat and before open. Copy the saved data
+    // with its own timestamp and retire the opened version on a move.
+    for (bool moving : {false, true}) {
+        const QString name = moving ? "p5-save-move" : "p5-save-copy";
+        put(a + name);
+        put(a + name + ".saved", "new");
+        stamp(a + name + ".saved", 123456789);
+        savePath = QFile::encodeName(a + name);
+        if (moving) op->moveFiles({a + name}, b);
+        else op->copyFiles({a + name}, b);
+        wait();
+        check(savePath.isEmpty() && succeeded && has(b + name, "new") && originalTime(b + name)
+              && (moving ? !QFile::exists(a + name) : has(a + name, "new")), qPrintable(name));
+        savePath.clear();
+    }
+
+    for (const QString& name : {QString("p5-fat"), QString("p5-exfat"), QString("p5-links"),
+                                QString("p5-recent"), QString("p5-rsync"), QString("p5-trash")}) {
+        const bool trashing = name == "p5-trash";
+        const bool links = name == "p5-links";
+        const bool eviction = name == "p5-exfat";
+        const QString src = a + name + "/";
+        const QString dst = (trashing ? home.filePath("Trash/files/") : b) + name + "/";
+        if (!QDir().mkpath(src)) return 2;
+        for (auto leaf : {"file", "sibling"}) {
+            put(src + leaf);
+            stamp(src + leaf, 0);
+        }
+        if (links && (::link(QFile::encodeName(src + "file"), QFile::encodeName(src + "alias")) ||
+                      ::link(QFile::encodeName(src + "sibling"), QFile::encodeName(src + "other")))) return 2;
+        op->setTransferEngine(name == "p5-rsync" ? FileOperations::RsyncEngine : FileOperations::StandardEngine);
+        staged = false;
+        recentTime = ::time(nullptr);
+        fixture = links ? Fixture::Links : eviction ? Fixture::Exfat :
+                  name == "p5-recent" ? Fixture::Recent : Fixture::Fat;
+        afterCopy = [&] {
+            staged = true;
+            if (!eviction) {
+                editFile(src + "file", "new");
+                stamp(src + "file", 0);
+            }
+        };
+        if (trashing) op->moveToTrash({a + name});
+        else op->moveFiles({a + name}, b);
+        wait();
+        fixture = Fixture::Normal;
+        if (!staged) qFatal("Expected a staged move");
+        check(succeeded && has(dst + "file") && has(dst + "sibling") && !QFile::exists(src + "sibling") &&
+              (eviction ? !QFileInfo::exists(a + name) : has(src + "file", "new") && status.contains("kept")) &&
+              (!links || (has(src + "alias", "new") && has(dst + "alias") && has(dst + "other") &&
+                          !QFile::exists(src + "other"))), qPrintable(name));
+    }
+    op->setTransferEngine(FileOperations::StandardEngine);
+
     // G1: the destination accepts data but refuses explicit modification times.
     put(a + "g1-file");
     put(a + "g1-move");
