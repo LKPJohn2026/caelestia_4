@@ -1,0 +1,971 @@
+--- a/src/fsops.rs
++++ b/src/fsops.rs
+@@ -16,6 +16,9 @@
+ /// Hooks a transfer reports through. `cancelled` is polled between chunks.
+ pub trait Monitor {
+     fn cancelled(&self) -> bool;
++    /// Separate phase after publication. Never add verification bytes to copy totals.
++    fn checking(&self, _path: &Path, _done: u64, _total: u64) {}
++    fn check_finished(&self, _cancelled: bool) {}
+     /// `bytes` were written while working on `current`.
+     fn advance(&self, bytes: u64, current: &Path);
+ }
+@@ -222,8 +225,19 @@
+     }
+ }
+
+-fn copy_file(src: &Path, dst: &Path, meta: &fs::Metadata, mon: &dyn Monitor, moving: bool) -> io::Result<()> {
+-    let mut input = fs::File::open(src)?;
++fn copy_file(src: &Path, dst: &Path, mon: &dyn Monitor, sources: Option<&mut Sources>) -> io::Result<()> {
++    #[cfg(test)]
++    if libc::SAVE.replace(false) {
++        fs::rename(src.with_file_name("saved"), src)?;
++    }
++    // An editor may have atomically published a new version since lstat.
++    // Snapshot the actual input before reading, including its mode and times.
++    let mut input = open_regular(src)?;
++    let meta = &input.metadata()?;
++    let moving = sources.is_some();
++    if let Some(snapshot) = sources {
++        snapshot.0.insert(src.to_owned(), Stamp::new(meta, filesystem(&input)));
++    }
+     // create_new: never clobber something that appeared in the meantime.
+     let mut output = fs::OpenOptions::new()
+         .write(true)
+@@ -270,13 +284,189 @@
+     Ok(())
+ }
+
++#[derive(Clone, Copy, PartialEq)]
++enum Filesystem {
++    Native,
++    Fat,
++    Other,
++}
++
++fn filesystem(file: &fs::File) -> Filesystem {
++    #[cfg(test)]
++    if libc::FAT.get() {
++        return Filesystem::Fat;
++    }
++    let mut stat = std::mem::MaybeUninit::uninit();
++    if unsafe { libc::fstatfs(file.as_raw_fd(), stat.as_mut_ptr()) } != 0 {
++        return Filesystem::Other;
++    }
++    // Linux magic.h. Only trust old timestamps on known local filesystems.
++    match unsafe { stat.assume_init() }.f_type {
++        libc::MSDOS_SUPER_MAGIC | 0x2011bab0 => Filesystem::Fat, // includes exFAT
++        libc::EXT4_SUPER_MAGIC | libc::BTRFS_SUPER_MAGIC | libc::TMPFS_MAGIC
++        | libc::XFS_SUPER_MAGIC => Filesystem::Native,
++        _ => Filesystem::Other,
++    }
++}
++
++fn open_regular(path: &Path) -> io::Result<fs::File> {
++    let file = fs::OpenOptions::new().read(true)
++        .custom_flags(libc::O_NOFOLLOW | libc::O_NONBLOCK).open(path)?;
++    if !file.metadata()?.is_file() {
++        return Err(io::ErrorKind::Unsupported.into());
++    }
++    Ok(file)
++}
++
++// A read error or another change while comparing leaves the source in place.
++fn matches_copy(path: &Path, dst: &Path, now: &fs::Metadata, mon: &dyn Monitor) -> io::Result<bool> {
++    let mut src = open_regular(path)?;
++    let mut copy = open_regular(dst)?;
++    let unchanged = |m: fs::Metadata| {
++        m.dev() == now.dev() && m.ino() == now.ino() && m.len() == now.len()
++            && (m.mtime(), m.mtime_nsec()) == (now.mtime(), now.mtime_nsec())
++            && (m.ctime(), m.ctime_nsec()) == (now.ctime(), now.ctime_nsec())
++    };
++    if !unchanged(src.metadata()?) || copy.metadata()?.len() != now.len() {
++        return Ok(false);
++    }
++    let mut a = vec![0; 128 * 1024];
++    let mut b = vec![0; a.len()];
++    let mut left = now.len();
++    while left > 0 {
++        if mon.cancelled() { return Ok(false); }
++        let n = left.min(a.len() as u64) as usize;
++        src.read_exact(&mut a[..n])?;
++        if mon.cancelled() { return Ok(false); }
++        copy.read_exact(&mut b[..n])?;
++        if a[..n] != b[..n] {
++            return Ok(false);
++        }
++        left -= n as u64;
++        mon.checking(path, now.len() - left, now.len());
++    }
++    Ok(unchanged(fs::symlink_metadata(path)?) && copy.metadata()?.len() == now.len())
++}
++
++// The destination ownership list is for rolling back failed copies. A
++// separate source snapshot controls cleanup after successful publication.
++struct Stamp {
++    fs: Filesystem,
++    kind: fs::FileType,
++    recent: bool,
++    dev: u64,
++    ino: u64,
++    size: u64,
++    mtime: (i64, i64),
++    ctime: (i64, i64),
++    links: u64,
++}
++
++impl Stamp {
++    fn new(meta: &fs::Metadata, fs: Filesystem) -> Self {
++        let seconds = std::time::SystemTime::now()
++            .duration_since(std::time::UNIX_EPOCH).unwrap_or_default().as_secs() as i64;
++        Self {
++            fs, kind: meta.file_type(),
++            recent: meta.ctime().max(meta.mtime()) >= seconds - 2,
++            dev: meta.dev(), ino: meta.ino(), size: meta.len(),
++            mtime: (meta.mtime(), meta.mtime_nsec()),
++            ctime: (meta.ctime(), meta.ctime_nsec()), links: meta.nlink(),
++        }
++    }
++
++    fn same_entry(&self, meta: &fs::Metadata) -> bool {
++        self.dev == meta.dev() && self.kind == meta.file_type()
++            && (self.ino == meta.ino() || self.fs == Filesystem::Fat)
++    }
++}
++
++#[derive(Default)]
++struct Sources(std::collections::HashMap<PathBuf, Stamp>);
++
++impl Sources {
++    // Resolve children relative to an open directory, never through a
++    // replacement symlink. Use the original path only as the snapshot key.
++    fn retire(&self, src: &Path, dst: &Path, mon: &dyn Monitor) -> io::Result<usize> {
++        self.retire_at(src, src, dst, mon)
++    }
++
++    fn retire_at(&self, key: &Path, path: &Path, dst: &Path, mon: &dyn Monitor) -> io::Result<usize> {
++        // The destination is already published. Cancellation must preserve
++        // both versions and follow the retained-source undo path.
++        if mon.cancelled() {
++            mon.check_finished(true);
++            return Ok(1);
++        }
++        let Some(old) = self.0.get(key) else { return Ok(1) };
++        let now = match fs::symlink_metadata(path) {
++            Ok(meta) => meta,
++            Err(e) if e.kind() == io::ErrorKind::NotFound => return Ok(0),
++            Err(e) => return Err(e),
++        };
++        if !old.same_entry(&now) {
++            return Ok(1);
++        }
++        if !now.is_dir() {
++            let changed = old.ctime != (now.ctime(), now.ctime_nsec());
++            if old.size != now.len() || old.mtime != (now.mtime(), now.mtime_nsec())
++                || (changed && old.links == 1 && old.fs != Filesystem::Fat)
++            {
++                return Ok(1);
++            }
++            // Unlinking a sibling hard link changes ctime too. FAT can
++            // regenerate inode numbers and report identical times for edits.
++            if now.is_file() && (changed || old.recent || old.fs != Filesystem::Native)
++            {
++                mon.checking(key, 0, now.len());
++                let equal = matches_copy(path, dst, &now, mon).unwrap_or(false);
++                let cancelled = mon.cancelled();
++                mon.check_finished(cancelled);
++                if cancelled || !equal { return Ok(1); }
++            }
++            return match fs::remove_file(path) {
++                Ok(()) => Ok(0),
++                Err(e) if e.kind() == io::ErrorKind::NotFound => Ok(0),
++                Err(e) => Err(e),
++            };
++        }
++        let dir = fs::OpenOptions::new().read(true)
++            .custom_flags(libc::O_DIRECTORY | libc::O_NOFOLLOW).open(path)?;
++        if !old.same_entry(&dir.metadata()?) {
++            return Ok(1);
++        }
++        let mut kept = 0;
++        for child in fs::read_dir(format!("/proc/self/fd/{}", dir.as_raw_fd()))? {
++            let entry = child?;
++            kept += self.retire_at(&key.join(entry.file_name()), &entry.path(), &dst.join(entry.file_name()), mon)?;
++            if mon.cancelled() {
++                mon.check_finished(true);
++                return Ok(kept.max(1));
++            }
++        }
++        if kept != 0 {
++            return Ok(kept);
++        }
++        if !old.same_entry(&fs::symlink_metadata(path)?) {
++            return Ok(1);
++        }
++        // A creator racing the enumeration still wins over rmdir.
++        match fs::remove_dir(path) {
++            Ok(()) => Ok(0),
++            Err(e) if e.kind() == io::ErrorKind::NotFound => Ok(0),
++            Err(e) if e.kind() == io::ErrorKind::DirectoryNotEmpty => Ok(1),
++            Err(e) => Err(e),
++        }
++    }
++}
++
+ /// Returns the number of special entries omitted from this copy.
+ pub fn copy_tree(src: &Path, dst: &Path, mon: &dyn Monitor) -> io::Result<usize> {
+-    copy_exclusive(src, dst, mon, false, |_| Ok(()))
++    copy_exclusive(src, dst, mon, None, |_| Ok(()))
+ }
+
+ fn copy_exclusive(
+-    src: &Path, dst: &Path, mon: &dyn Monitor, moving: bool,
++    src: &Path, dst: &Path, mon: &dyn Monitor, sources: Option<&mut Sources>,
+     finish: impl FnOnce(&Path) -> io::Result<()>,
+ ) -> io::Result<usize> {
+     if is_inside(dst, src) {
+@@ -285,14 +475,14 @@
+             Message::key(MessageKey::FsopsErrorCopyIntoSelf).to_string(),
+         ));
+     }
+-    if moving {
++    if sources.is_some() {
+         preflight(src, mon)?;
+     }
+     // Direct exclusive creates also work on mounts without RENAME_NOREPLACE.
+     // Never recursively remove a destination after a failed create: another
+     // writer may own it or have added entries to a directory we created.
+     let mut owned = Vec::new();
+-    let result = copy_tree_inner(src, dst, mon, moving, &mut owned).and_then(|skipped| {
++    let result = copy_tree_inner(src, dst, mon, sources, &mut owned).and_then(|skipped| {
+         if !owned.is_empty() {
+             finish(dst)?;
+         }
+@@ -315,14 +505,27 @@
+     result
+ }
+
+-fn copy_tree_inner(src: &Path, dst: &Path, mon: &dyn Monitor, moving: bool,
++fn copy_tree_inner(src: &Path, dst: &Path, mon: &dyn Monitor, mut sources: Option<&mut Sources>,
+                    owned: &mut Vec<(PathBuf, bool)>) -> io::Result<usize> {
+     let mut skipped = 0;
+     if mon.cancelled() {
+         return Err(cancelled_err());
+     }
+     let meta = fs::symlink_metadata(src)?;
++    let moving = sources.is_some();
+     let ft = meta.file_type();
++    if !ft.is_file() {
++        if let Some(snapshot) = sources.as_deref_mut() {
++            let kind = if ft.is_dir() {
++                let dir = fs::OpenOptions::new().read(true)
++                    .custom_flags(libc::O_DIRECTORY | libc::O_NOFOLLOW).open(src)?;
++                filesystem(&dir)
++            } else {
++                Filesystem::Other
++            };
++            snapshot.0.insert(src.to_owned(), Stamp::new(&meta, kind));
++        }
++    }
+     if ft.is_symlink() {
+         let target = fs::read_link(src)?;
+         std::os::unix::fs::symlink(&target, dst)?;
+@@ -336,7 +539,7 @@
+         let _ = fs::set_permissions(dst, fs::Permissions::from_mode(0o700));
+         for entry in fs::read_dir(src)? {
+             let entry = entry?;
+-            skipped += copy_tree_inner(&entry.path(), &dst.join(entry.file_name()), mon, moving, owned)?;
++            skipped += copy_tree_inner(&entry.path(), &dst.join(entry.file_name()), mon, sources.as_deref_mut(), owned)?;
+         }
+         ignore_unsupported_perm(fs::set_permissions(
+             dst,
+@@ -345,7 +548,7 @@
+         set_path_times(dst, &meta);
+         mon.advance(0, src);
+     } else if ft.is_file() {
+-        copy_file(src, dst, &meta, mon, moving)?;
++        copy_file(src, dst, mon, sources)?;
+         owned.push((dst.to_owned(), false));
+     } else if moving {
+         return Err(io::ErrorKind::Unsupported.into());
+@@ -398,8 +601,8 @@
+
+ /// Moves `src` to `dst` (which must not exist). Uses rename on the same
+ /// filesystem; otherwise copies, flushes the destination, and only then
+-/// deletes the source, so an interrupted move never loses data.
+-pub fn move_path(src: &Path, dst: &Path, mon: &dyn Monitor) -> io::Result<()> {
++/// removes matching entries. Returns the count retained at the source.
++pub fn move_path(src: &Path, dst: &Path, mon: &dyn Monitor) -> io::Result<usize> {
+     if is_inside(dst, src) {
+         return Err(io::Error::new(
+             io::ErrorKind::InvalidInput,
+@@ -416,13 +619,14 @@
+         Ok(()) => {
+             let (bytes, _) = measure(&[dst.to_path_buf()], &Silent);
+             mon.advance(bytes, src);
+-            return Ok(());
++            return Ok(0);
+         }
+         Err(e) if needs_copy(&e) => {}
+         Err(e) => return Err(e),
+     }
+-    copy_exclusive(src, dst, mon, true, sync_parent)?;
+-    remove_tree(src)
++    let mut sources = Sources::default();
++    copy_exclusive(src, dst, mon, Some(&mut sources), sync_parent)?;
++    sources.retire(src, dst, mon)
+ }
+
+ /// A sibling name of `dst` that does not exist yet, for staging.
+@@ -456,6 +660,7 @@
+     Ok(())
+ }
+
++/// Returns retained source entries for moves, skipped special entries for copies.
+ pub fn replace(src: &Path, dst: &Path, is_move: bool, mon: &dyn Monitor) -> io::Result<usize> {
+     if src == dst {
+         return Ok(0);
+@@ -485,14 +690,15 @@
+         }
+         return Ok(0);
+     }
+-    let skipped = copy_exclusive(src, &staged, mon, is_move, |item| {
++    let mut sources = Sources::default();
++    let skipped = copy_exclusive(src, &staged, mon, is_move.then_some(&mut sources), |item| {
+         sync_parent(item)?;
+         publish_replacement(item, dst)
+     })?;
+     // Keep the cross-device original until both data and final name are durable.
+     sync_parent(dst)?;
+     if is_move {
+-        remove_tree(src)?;
++        return sources.retire(src, dst, mon);
+     }
+     Ok(skipped)
+ }
+@@ -711,6 +917,7 @@
+     #[test]
+     fn replace_folder_swaps_instead_of_nesting() {
+         let d = tmpdir("replace");
++        crate::trash::TEST_ROOT.set(Some(d.join("Trash")));
+         fs::create_dir_all(d.join("a/photos")).unwrap();
+         fs::write(d.join("a/photos/new.jpg"), b"new").unwrap();
+         fs::create_dir_all(d.join("b/photos")).unwrap();
+@@ -772,6 +979,8 @@
+     use std::cell::Cell;
+     use std::ffi::CStr;
+     thread_local! {
++        pub static SAVE: Cell<bool> = const { Cell::new(false) };
++        pub static FAT: Cell<bool> = const { Cell::new(false) };
+         pub static FAULT: Cell<&'static str> = const { Cell::new("") };
+     }
+
+@@ -813,6 +1022,7 @@
+         libc::FAULT.set(tag);
+         let dir = std::env::temp_dir().join(format!("review-{}-{tag}", std::process::id()));
+         fs::create_dir(&dir).unwrap();
++        crate::trash::TEST_ROOT.set(Some(dir.join("Trash")));
+         (dir.join("source"), dir.join("dest"), dir)
+     }
+
+@@ -870,7 +1080,9 @@
+         assert!(replace(&src, &dst, true, &Silent).is_err());
+         assert_eq!(fs::read(&src).unwrap(), b"new");
+         assert_eq!(fs::read(&dst).unwrap(), b"old");
+-        assert_eq!(fs::read_dir(&d).unwrap().count(), 2);
++        assert_eq!(fs::read_dir(d.join("Trash/files")).unwrap().count(), 0);
++        assert_eq!(fs::read_dir(d.join("Trash/info")).unwrap().count(), 0);
++        assert_eq!(fs::read_dir(&d).unwrap().count(), 3); // source, dest, private Trash
+         // A read-only child must not strand a hidden partial copy on failure.
+         fs::remove_file(&src).unwrap();
+         fs::create_dir_all(src.join("readonly")).unwrap();
+@@ -879,7 +1091,9 @@
+         assert!(replace(&src, &dst, true, &Silent).is_err());
+         assert_eq!(fs::read(src.join("readonly/file")).unwrap(), b"keep");
+         assert_eq!(fs::read(&dst).unwrap(), b"old");
+-        assert_eq!(fs::read_dir(&d).unwrap().count(), 2);
++        assert_eq!(fs::read_dir(d.join("Trash/files")).unwrap().count(), 0);
++        assert_eq!(fs::read_dir(d.join("Trash/info")).unwrap().count(), 0);
++        assert_eq!(fs::read_dir(&d).unwrap().count(), 3); // source, dest, private Trash
+         fs::set_permissions(src.join("readonly"), fs::Permissions::from_mode(0o700)).unwrap();
+         fs::remove_dir_all(d).unwrap();
+     }
+@@ -938,3 +1152,256 @@
+         fs::remove_dir_all(d).unwrap();
+     }
+ }
++
++#[cfg(test)]
++mod f1_tests {
++    use super::*;
++    use std::cell::Cell;
++    use std::os::unix::fs::symlink;
++    use std::time::{Duration, UNIX_EPOCH};
++
++    fn write(path: &Path, data: &[u8], nanos: u32) {
++        fs::write(path, data).unwrap();
++        let time = UNIX_EPOCH + Duration::new(1_600_000_000, nanos);
++        fs::File::open(path).unwrap().set_modified(time).unwrap();
++    }
++
++    struct Edit<'a> {
++        source: &'a Path,
++        case: &'a str,
++        fired: Cell<bool>,
++    }
++
++    impl Monitor for Edit<'_> {
++        fn cancelled(&self) -> bool { false }
++
++        // Directory progress fires after all children are copied. For a
++        // standalone file change the same four bytes after the first read.
++        fn advance(&self, _: u64, path: &Path) {
++            if path != self.source || self.fired.replace(true) {
++                return;
++            }
++            let file = path.join("sub/file");
++            match self.case {
++                "single" => write(path, b"edit", 101),
++                "edited" => write(&file, b"longer", 100),
++                "twice" => {
++                    write(&file, b"temp", 101);
++                    write(&file, b"edit", 102);
++                }
++                "inode" => {
++                    let other = path.join("other");
++                    write(&other, b"edit", 100);
++                    fs::rename(other, file).unwrap();
++                }
++                "link" => {
++                    symlink("new-target", path.join("other")).unwrap();
++                    fs::rename(path.join("other"), file).unwrap();
++                }
++                "added" => {
++                    fs::remove_file(file).unwrap();
++                    fs::write(path.join("sub/added"), b"late").unwrap();
++                }
++                _ => unreachable!(),
++            }
++        }
++    }
++
++    fn run(case: &str, overwrite: bool) {
++        libc::FAULT.set("cross");
++        let d = std::env::temp_dir().join(format!("f1-{}-{case}-{overwrite}", std::process::id()));
++        fs::create_dir(&d).unwrap();
++        crate::trash::TEST_ROOT.set(Some(d.join("Trash")));
++        let src = d.join("source");
++        let dst = d.join("dest");
++        let leaf = if case == "single" { "" } else { "sub/file" };
++        if case != "single" {
++            fs::create_dir_all(src.join("sub")).unwrap();
++            write(&src.join("sub/unchanged"), b"keep", 100);
++        }
++        let file = if leaf.is_empty() { src.clone() } else { src.join(leaf) };
++        let copy = if leaf.is_empty() { dst.clone() } else { dst.join(leaf) };
++        if case == "link" {
++            symlink("old-target", &file).unwrap();
++        } else {
++            write(&file, b"base", 100);
++        }
++        let edit = Edit { source: &src, case, fired: Cell::new(false) };
++        let kept = if overwrite {
++            fs::write(&dst, b"existing").unwrap();
++            replace(&src, &dst, true, &edit).unwrap()
++        } else {
++            move_path(&src, &dst, &edit).unwrap()
++        };
++        assert_eq!(kept, 1);
++        assert!(edit.fired.get());
++        if case != "single" {
++            assert!(!src.join("sub/unchanged").exists());
++            assert_eq!(fs::read(dst.join("sub/unchanged")).unwrap(), b"keep");
++        }
++        if case == "link" {
++            assert_eq!(fs::read_link(copy).unwrap(), Path::new("old-target"));
++            assert_eq!(fs::read_link(file).unwrap(), Path::new("new-target"));
++        } else {
++            assert_eq!(fs::read(&copy).unwrap(), b"base");
++            let meta = fs::metadata(copy).unwrap();
++            assert_eq!((meta.mtime(), meta.mtime_nsec()), (1_600_000_000, 100));
++            if case == "added" {
++                assert!(!file.exists() && !dst.join("sub/added").exists());
++                assert_eq!(fs::read(src.join("sub/added")).unwrap(), b"late");
++            } else {
++                let expected: &[u8] = if case == "edited" { b"longer" } else { b"edit" };
++                assert_eq!(fs::read(file).unwrap(), expected);
++            }
++        }
++        fs::remove_dir_all(d).unwrap();
++    }
++
++    #[test]
++    fn save_by_rename() {
++        let d = std::env::temp_dir().join(format!("save-{}", std::process::id()));
++        fs::create_dir(&d).unwrap();
++        for moving in [false, true] {
++            let src = d.join("source");
++            let dst = d.join("dest");
++            write(&src, b"base", 100);
++            write(&d.join("saved"), b"edit", 200);
++            libc::FAULT.set("cross");
++            libc::SAVE.set(true);
++            let count = if moving {
++                move_path(&src, &dst, &Silent)
++            } else {
++                copy_tree(&src, &dst, &Silent)
++            };
++            assert_eq!(count.unwrap(), 0);
++            assert_eq!(fs::read(&dst).unwrap(), b"edit");
++            assert_eq!(fs::metadata(&dst).unwrap().mtime_nsec(), 200);
++            assert_eq!(src.exists(), !moving);
++            fs::remove_file(dst).unwrap();
++        }
++        fs::remove_dir_all(d).unwrap();
++    }
++
++    // Model a cache eviction or coarse timestamp deterministically, without
++    // requiring a privileged mount or changing the host's page cache.
++    fn ambiguous(case: &str) {
++        let d = std::env::temp_dir().join(format!("stamp-{}-{case}", std::process::id()));
++        fs::create_dir(&d).unwrap();
++        let src = d.join("source");
++        let dst = d.join("dest");
++        fs::create_dir(&src).unwrap();
++        let file = src.join("file");
++        write(&file, b"base", 0);
++        if case == "links" {
++            fs::hard_link(&file, src.join("alias")).unwrap();
++        }
++        libc::FAT.set(case.starts_with("fat"));
++        let mut sources = Sources::default();
++        copy_exclusive(&src, &dst, &Silent, Some(&mut sources), sync_parent).unwrap();
++        if case == "recent" {
++            let stamp = sources.0.get_mut(&file).unwrap();
++            assert!(stamp.recent);
++            stamp.fs = Filesystem::Native;
++        }
++        if case == "fat-inode" {
++            sources.0.get_mut(&src).unwrap().ino ^= 1;
++            sources.0.get_mut(&file).unwrap().ino ^= 1;
++        } else {
++            write(&file, b"edit", 0);
++            let meta = fs::metadata(&file).unwrap();
++            for stamp in sources.0.values_mut().filter(|s| s.ino == meta.ino()) {
++                stamp.ctime = (meta.ctime(), meta.ctime_nsec());
++                if case != "recent" { stamp.recent = false; }
++                if case == "links" {
++                    stamp.fs = Filesystem::Native;
++                    stamp.ctime.0 -= 60;
++                }
++            }
++        }
++        let kept = sources.retire(&src, &dst, &Silent).unwrap();
++        assert_eq!(fs::read(dst.join("file")).unwrap(), b"base");
++        if case == "fat-inode" {
++            assert_eq!(kept, 0);
++            assert!(!src.exists());
++        } else {
++            assert_eq!(kept, if case == "links" { 2 } else { 1 });
++            assert_eq!(fs::read(file).unwrap(), b"edit");
++            if case == "links" { assert_eq!(fs::read(src.join("alias")).unwrap(), b"edit"); }
++        }
++        fs::remove_dir_all(d).unwrap();
++    }
++
++    #[test]
++    fn recent_edit() { ambiguous("recent"); }
++    #[test]
++    fn coarse_time() { ambiguous("fat-edit"); }
++    #[test]
++    fn linked_edit() { ambiguous("links"); }
++    #[test]
++    fn regenerated_inodes() { ambiguous("fat-inode"); }
++
++    #[derive(Default)]
++    struct CancelCheck {
++        checked: Cell<u64>,
++        stopped: Cell<bool>,
++    }
++
++    impl Monitor for CancelCheck {
++        fn advance(&self, _: u64, _: &Path) {}
++        fn cancelled(&self) -> bool { self.checked.get() > 0 }
++        fn checking(&self, path: &Path, done: u64, total: u64) {
++            assert!(path.ends_with("source"));
++            assert_eq!(total, 512 * 1024);
++            assert_eq!(self.checked.get(), 0, "comparison continued after cancel");
++            assert!(done < total);
++            self.checked.set(done);
++        }
++        fn check_finished(&self, cancelled: bool) { self.stopped.set(cancelled); }
++    }
++
++    fn cancel_check(overwrite: bool) {
++        let d = std::env::temp_dir().join(format!("check-{}-{overwrite}", std::process::id()));
++        fs::create_dir(&d).unwrap();
++        crate::trash::TEST_ROOT.set(Some(d.join("Trash")));
++        libc::FAULT.set("cross");
++        libc::FAT.set(true);
++        let src = d.join("source");
++        let dst = d.join("dest");
++        let data = vec![42; 512 * 1024];
++        fs::write(&src, &data).unwrap();
++        let mon = CancelCheck::default();
++        let kept = if overwrite {
++            fs::write(&dst, b"prior").unwrap();
++            replace(&src, &dst, true, &mon).unwrap()
++        } else {
++            move_path(&src, &dst, &mon).unwrap()
++        };
++        assert!(mon.cancelled() && mon.stopped.get());
++        assert_eq!(kept, 1);
++        assert_eq!(fs::read(src).unwrap(), data);
++        assert_eq!(fs::read(dst).unwrap(), data);
++        if overwrite {
++            assert_eq!(fs::read(d.join("Trash/files/dest")).unwrap(), b"prior");
++        }
++        fs::remove_dir_all(d).unwrap();
++    }
++
++    #[test]
++    fn cancel_check_move() { cancel_check(false); }
++    #[test]
++    fn cancel_check_replace() { cancel_check(true); }
++
++    macro_rules! cases {
++        ($($case:ident),*) => {
++            $(
++                mod $case {
++                    #[test]
++                    fn move_item() { super::run(stringify!($case), false); }
++                    #[test]
++                    fn move_replace() { super::run(stringify!($case), true); }
++                }
++            )*
++        };
++    }
++    cases!(single, edited, twice, inode, link, added);
++}
+--- a/src/core.rs
++++ b/src/core.rs
+@@ -518,6 +518,9 @@
+     kind: String,
+     total: AtomicU64,
+     done: AtomicU64,
++    kept: AtomicU64,
++    checking: Mutex<Option<(PathBuf, u64, u64)>>,
++    check_cancelled: AtomicBool,
+     cancel: AtomicBool,
+     current: Mutex<String>,
+     last_publish: AtomicU64,
+@@ -542,6 +545,22 @@
+ }
+
+ impl Monitor for Op {
++    fn checking(&self, path: &Path, done: u64, total: u64) {
++        let mut phase = util::lock(&self.checking);
++        if let Some((_, bytes, _)) = phase.as_mut() {
++            *bytes = done;
++        } else {
++            *phase = Some((path.to_owned(), done, total));
++        }
++        drop(phase);
++        self.publish_soon();
++    }
++    fn check_finished(&self, cancelled: bool) {
++        *util::lock(&self.checking) = None;
++        if cancelled {
++            self.check_cancelled.store(true, Ordering::Relaxed);
++        }
++    }
+     fn cancelled(&self) -> bool {
+         self.cancel.load(Ordering::Relaxed)
+     }
+@@ -1000,15 +1019,24 @@
+             .ops
+             .iter()
+             .map(|op| {
+-                let total = op.total.load(Ordering::Relaxed);
+-                let done = op.done.load(Ordering::Relaxed).min(total.max(1));
++                // Show the current file's verification separately. Copy totals
++                // and the copy speed estimator must not count these reads.
++                let phase = util::lock(&op.checking).clone();
++                let (done, total, current) = if let Some((path, checked, size)) = &phase {
++                    (*checked, *size, Message::key(MessageKey::OpCheckingCopy)
++                        .text(file_name(path)).to_string())
++                } else {
++                    let total = op.total.load(Ordering::Relaxed);
++                    (op.done.load(Ordering::Relaxed).min(total.max(1)), total,
++                     util::lock(&op.current).clone())
++                };
+                 let progress = if total > 0 {
+                     done as f64 / total as f64
+                 } else {
+                     -1.0
+                 };
+                 let is_byte_op = total > 0 && op.kind != "delete" && op.kind != "trash";
+-                let (speed_text, eta_text) = if is_byte_op {
++                let (speed_text, eta_text) = if is_byte_op && phase.is_none() {
+                     let now_ms = op.started.elapsed().as_millis() as u64;
+                     let mut st = util::lock(&op.speed);
+                     let dt_ms = now_ms.saturating_sub(st.last_ms);
+@@ -1055,7 +1083,7 @@
+                     "detail": detail,
+                     "speed": speed_text,
+                     "eta": eta_text,
+-                    "current": util::lock(&op.current).clone(),
++                    "current": current,
+                     "seconds": op.started.elapsed().as_secs(),
+                 })
+             })
+@@ -1081,6 +1109,9 @@
+             kind: kind.to_string(),
+             total: AtomicU64::new(0),
+             done: AtomicU64::new(0),
++            kept: AtomicU64::new(0),
++            checking: Mutex::new(None),
++            check_cancelled: AtomicBool::new(false),
+             cancel: AtomicBool::new(false),
+             current: Mutex::new(String::new()),
+             last_publish: AtomicU64::new(0),
+@@ -1092,8 +1123,28 @@
+         self.as_mut().publish_ops();
+         let kind = kind.to_string();
+         std::thread::spawn(move || {
+-            let outcome = work(&op);
+-            let cancelled = op.cancel.load(Ordering::Relaxed);
++            let mut outcome = work(&op);
++            let kept = op.kept.load(Ordering::Relaxed) as usize;
++            let stopped = op.check_cancelled.load(Ordering::Relaxed);
++            if stopped || kept != 0 {
++                // Keep the original (possibly partial failure) message structured
++                // so the QML translator can still resolve both parts.
++                let note = if stopped {
++                    Message::key(MessageKey::OutcomeCheckCancelled)
++                } else {
++                    Message::key(MessageKey::OutcomeSourceKept).count(kept)
++                };
++                outcome.message = if outcome.message.is_empty() || (stopped && outcome.ok) {
++                    note.to_string()
++                } else {
++                    let prior = serde_json::from_str::<serde_json::Value>(&outcome.message)
++                        .unwrap_or_else(|_| serde_json::Value::String(outcome.message.clone()));
++                    serde_json::json!({"v": 1, "key": MessageKey::ListJoin, "args": [prior, note]}).to_string()
++                };
++            }
++            // Replace has no undo entry. Do not let the generic cancellation
++            // toast hide the information about its already published copy.
++            let cancelled = op.cancel.load(Ordering::Relaxed) && !stopped;
+             let _ = op
+                 .thread
+                 .queue(move |core| core.finish_op(id, kind, outcome, cancelled));
+@@ -4267,6 +4318,15 @@
+     Ok(())
+ }
+
++// The reverse operation must restore the staged version beside any
++// retained edits. Its normal no-replace checks still apply at replay time.
++fn reverse_path(src: &Path, kept: usize) -> PathBuf {
++    if kept == 0 {
++        return src.to_owned();
++    }
++    fsops::unique_name(src.parent().unwrap_or(Path::new(".")), &file_name(src))
++}
++
+ fn run_transfer(op: &Op, sources: Vec<PathBuf>, dest: PathBuf, mode: &str, res: &str) -> Outcome {
+     let (bytes, _) = if mode == "link" {
+         (0, 0)
+@@ -4309,18 +4369,20 @@
+             skipped += 1;
+             continue;
+         }
++        let mut retained = 0;
+         let result = match (mode, overwrite) {
+             ("link", true) => fsops::replace_with_link(src, &target),
+             ("link", false) => std::os::unix::fs::symlink(src, &target),
+-            ("move", false) => fsops::move_path(src, &target, op),
+-            ("move", true) => fsops::replace(src, &target, true, op).map(|count| skipped += count),
++            ("move", false) => fsops::move_path(src, &target, op).map(|n| retained = n),
++            ("move", true) => fsops::replace(src, &target, true, op).map(|n| retained = n),
+             (_, false) => fsops::copy_tree(src, &target, op).map(|count| skipped += count),
+             (_, true) => fsops::replace(src, &target, false, op).map(|count| skipped += count),
+         };
+         match result {
+             Ok(()) => {
++                op.kept.fetch_add(retained as u64, Ordering::Relaxed);
+                 if !overwrite {
+-                    pairs.push((src.clone(), target));
++                    pairs.push((reverse_path(src, retained), target));
+                 }
+             }
+             Err(e) if e.kind() == std::io::ErrorKind::Interrupted => break,
+@@ -4461,6 +4523,7 @@
+             Partial::done(action.clone())
+         }
+         UndoAction::Move(pairs) => {
++            let mut reverse = pairs.clone();
+             for idx in (0..pairs.len()).rev() {
+                 let (from, to) = &pairs[idx];
+                 let err = if std::fs::symlink_metadata(from).is_ok() {
+@@ -4470,7 +4533,10 @@
+                             .to_string(),
+                     )
+                 } else {
+-                    fsops::move_path(to, from, op).err().map(|e| {
++                    fsops::move_path(to, from, op).map(|kept| {
++                        op.kept.fetch_add(kept as u64, Ordering::Relaxed);
++                        reverse[idx].1 = reverse_path(to, kept);
++                    }).err().map(|e| {
+                         Message::key(MessageKey::OutcomeItemFailed)
+                             .text(file_name(to))
+                             .text(e.to_string())
+@@ -4479,13 +4545,13 @@
+                 };
+                 if let Some(e) = err {
+                     return Partial::stopped(
+-                        some_if(pairs[idx + 1..].to_vec(), UndoAction::Move),
++                        some_if(reverse[idx + 1..].to_vec(), UndoAction::Move),
+                         some_if(pairs[..=idx].to_vec(), UndoAction::Move),
+                         e,
+                     );
+                 }
+             }
+-            Partial::done(action.clone())
++            Partial::done(UndoAction::Move(reverse))
+         }
+         UndoAction::Trash(items) => {
+             let mut restored = Vec::new();
+@@ -4569,10 +4635,15 @@
+             Partial::done(UndoAction::Copy(made))
+         }
+         UndoAction::Move(pairs) => {
++            let mut reverse = Vec::new();
+             for (i, (from, to)) in pairs.iter().enumerate() {
+-                if let Err(e) = fsops::move_path(from, to, op) {
++                let result = fsops::move_path(from, to, op);
++                if let Ok(kept) = result {
++                    op.kept.fetch_add(kept as u64, Ordering::Relaxed);
++                    reverse.push((reverse_path(from, kept), to.clone()));
++                } else if let Err(e) = result {
+                     return Partial::stopped(
+-                        some_if(pairs[..i].to_vec(), UndoAction::Move),
++                        some_if(reverse, UndoAction::Move),
+                         some_if(pairs[i..].to_vec(), UndoAction::Move),
+                         Message::key(MessageKey::OutcomeItemFailed)
+                             .text(file_name(from))
+@@ -4581,7 +4652,7 @@
+                     );
+                 }
+             }
+-            Partial::done(action.clone())
++            Partial::done(UndoAction::Move(reverse))
+         }
+         UndoAction::Trash(items) => {
+             let mut again = Vec::new();
+@@ -4761,6 +4832,24 @@
+     }
+
+     #[test]
++    fn retained_move_undo_uses_a_free_sibling() {
++        let dir = std::env::temp_dir().join(format!("loaf-reverse-{}", std::process::id()));
++        std::fs::create_dir(&dir).unwrap();
++        let original = dir.join("item.txt");
++        let destination = dir.join("destination");
++        std::fs::write(&original, b"edit").unwrap();
++        std::fs::write(&destination, b"base").unwrap();
++        let undo = reverse_path(&original, 1);
++        assert_eq!(undo, dir.join("item (2).txt"));
++        fsops::move_path(&destination, &undo, &fsops::Silent).unwrap();
++        assert_eq!(std::fs::read(&undo).unwrap(), b"base");
++        fsops::move_path(&undo, &destination, &fsops::Silent).unwrap();
++        assert_eq!(std::fs::read(&original).unwrap(), b"edit");
++        assert_eq!(std::fs::read(&destination).unwrap(), b"base");
++        std::fs::remove_dir_all(&dir).unwrap();
++    }
++
++    #[test]
+     fn restore_and_transfer_messages_report_counters() {
+         let key = |text: &str| {
+             serde_json::from_str::<serde_json::Value>(text).unwrap()["key"]
+--- a/src/trash.rs
++++ b/src/trash.rs
+@@ -194,9 +194,21 @@
+     }
+ }
+
++// Replace fixtures must never discover or write to a mounted volume's Trash.
++#[cfg(test)]
++thread_local! {
++    pub static TEST_ROOT: std::cell::Cell<Option<PathBuf>> = const { std::cell::Cell::new(None) };
++}
++
+ /// The trash directory an item at `abs` should go to, plus the topdir to make
+ /// `Path=` relative to (None for the home trash).
+ fn trash_for(abs: &Path) -> io::Result<(PathBuf, Option<PathBuf>)> {
++    #[cfg(test)]
++    if let Some(root) = TEST_ROOT.take() {
++        TEST_ROOT.set(Some(root.clone()));
++        ensure_trash_dirs(&root)?;
++        return Ok((root, None));
++    }
+     let home = home_trash();
+     let _ = fs::create_dir_all(&home);
+     let item_dev = fs::symlink_metadata(abs)?.dev();
+@@ -497,7 +509,11 @@
+         .map(|n| n.to_string_lossy().to_string())
+         .unwrap_or_default();
+     let target = crate::fsops::unique_name(parent, &name);
+-    crate::fsops::move_path(&item.trashed, &target, &crate::fsops::Silent)?;
++    let kept = crate::fsops::move_path(&item.trashed, &target, &crate::fsops::Silent)?;
++    if kept != 0 {
++        // A changed trash entry still needs its original restore metadata.
++        return Err(io::Error::other(Message::key(MessageKey::OutcomeSourceKept).count(kept).to_string()));
++    }
+     let _ = fs::remove_file(&item.info);
+     Ok(target)
+ }
+--- a/src/message.rs
++++ b/src/message.rs
+@@ -383,6 +383,9 @@
+     #[serde(rename = "outcome.skipped-only")]
+     #[strum(serialize = "outcome.skipped-only")]
+     OutcomeSkippedOnly,
++    #[serde(rename = "outcome.source-kept")]
++    #[strum(serialize = "outcome.source-kept")]
++    OutcomeSourceKept,
+     #[serde(rename = "outcome.inside-itself")]
+     #[strum(serialize = "outcome.inside-itself")]
+     OutcomeInsideItself,
+@@ -440,6 +443,12 @@
+     #[serde(rename = "op.writing-drive")]
+     #[strum(serialize = "op.writing-drive")]
+     OpWritingDrive,
++    #[serde(rename = "op.checking-copy")]
++    #[strum(serialize = "op.checking-copy")]
++    OpCheckingCopy,
++    #[serde(rename = "outcome.check-cancelled")]
++    #[strum(serialize = "outcome.check-cancelled")]
++    OutcomeCheckCancelled,
+     #[serde(rename = "share.error-install-in-progress")]
+     #[strum(serialize = "share.error-install-in-progress")]
+     ShareErrorInstallInProgress,
+--- a/qml/Messages.qml
++++ b/qml/Messages.qml
+@@ -129,6 +129,7 @@
+         case "outcome.restored-renamed": return qsTr("Restored %1 items (%2 renamed because the name was taken)");
+         case "outcome.restore-failed-renamed": return qsTr("Restored %1 items (%2 renamed because the name was taken). Failed: %3");
+         case "outcome.transferred-skipped": return qsTr("%1 %2 items, %3 skipped");
++        case "outcome.source-kept": return qsTr("Changed or added items kept at the source: %1");
+         case "outcome.skipped-only": return qsTr("%1 skipped");
+         case "outcome.inside-itself": return qsTr("Can't put “%1” inside itself");
+         case "network.error-gio-missing": return qsTr("GVfs (gio) is not installed");
+@@ -148,6 +149,8 @@
+         case "outcome.verb-linked": return qsTr("Linked");
+         case "outcome.verb-copied": return qsTr("Copied");
+         case "op.detail-progress": return qsTr("%1 of %2");
++        case "op.checking-copy": return qsTr("Checking the copy of %1…");
++        case "outcome.check-cancelled": return qsTr("Check cancelled. The source file and the completed copy were kept.");
+         case "op.writing-drive": return qsTr("Writing to the drive…");
+         case "share.error-install-in-progress": return qsTr("Installation already in progress");
+         case "share.error-create-bin-dir": return qsTr("Failed to create bin directory: %1");

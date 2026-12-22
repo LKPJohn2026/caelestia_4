@@ -1,7 +1,7 @@
 # Optional trial alongside Atlas. Do not register a directory handler or a portal.
 pkgname=caelestia4-loaf
 pkgver=0.5.3
-pkgrel=1
+pkgrel=2
 _commit=e2038d148189c8671e0a317962177d3c5f905b2a
 pkgdesc='Loaf file manager for optional use alongside Atlas'
 arch=(x86_64)
@@ -17,16 +17,18 @@ provides=("loaf=$pkgver" "loaf-fm=$pkgver")
 conflicts=(loaf loaf-fm loaf-fm-bin loaf-fm-git loaf-fm-nightly-bin loaf-fm-nightly-git)
 options=('!lto')
 source=("loaf-$pkgver.tar.gz::https://codeload.github.com/m-uvex/loaf-fm/tar.gz/$_commit"
-        0001-file-safety.patch 0002-defaults.patch verify-integration.sh)
+        0001-file-safety.patch 0002-defaults.patch 0003-preserve-source-edits.patch verify-integration.sh)
 sha256sums=('1fbfc84ccad04db60f25ab9f8a5f875d69d4099e7f4d783e6323ec88544a053a'
             '5a0edf77cac77b28284d7b5ce48beb15ef9af8a6d12d736a798a7a4cdd4873c7'
             'aa5f77847b3d0b428023b58990484cf746ed53ee81e0044c1353481b6f94e9ba'
+            '2c96da21553bf77e3a38fb8a33076e7e53bba91d18fa795a4313df544e7d3579'
             'd7ccf7d397b40d93e02ed6f2349a073d7eb9b0dfe013d20190679b2197e38156')
 
 prepare() {
   cd "loaf-fm-$_commit"
   patch -Np1 -i "$srcdir/0001-file-safety.patch"
   patch -Np1 -i "$srcdir/0002-defaults.patch"
+  patch -Np1 -i "$srcdir/0003-preserve-source-edits.patch"
   cargo fetch --locked
 }
 
