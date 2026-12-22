@@ -1187,9 +1187,13 @@ ShellRoot {
         const x = s.mapToItem(null, 0, 0).x;
         E.End4PcState.setIslandCover(root.bareScreen, { x0: x + left, x1: x + s.width - right });
     }
-    // Whether it has come to rest there; polled, not trusted to one tick
+    // Whether it has come to rest there; polled, not trusted to one tick. The limit is only for a state that never comes:
+    // a busy machine (CI, other suites beside this one) can take many ticks over one fade
     function bareAt(surface: Item, opacity: real): bool {
-        if (surface.opacity !== opacity && root.bareWaited < 15) {
+        return root.bareReady(surface?.opacity === opacity);
+    }
+    function bareReady(ready: bool): bool {
+        if (!ready && root.bareWaited < 100) {
             root.bareWaited += 1;
             return false;
         }
@@ -1228,6 +1232,9 @@ ShellRoot {
         }
         case 1:
             root.settleLayouts(content);
+            // the new layouts load their items over several ticks: until then another surface can be the island's
+            if (!root.bareReady(content.centerOnly && s?.radius > 0 && s.width > 100 && s.opacity === 1 && !content.islandSurfaceBare))
+                return false;
             check(content.centerOnly && s?.radius > 0 && s.width > 100 && s.opacity === 1 && !content.islandSurfaceBare,
                 "BarContent: a floating centre pill under the island (" + s?.width + " px)");
             root.bareCover(12, 12);
