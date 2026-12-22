@@ -11,6 +11,7 @@ import qs.modules.caelestia.components.controls
 import qs.modules.caelestia.adapters
 import qs.modules.caelestia.utils
 import qs.modules.caelestia.nexus.common
+import qs.services as E4
 import qs.modules.caelestia.nexus.pages.network
 
 PageBase {
@@ -125,7 +126,7 @@ PageBase {
 
                         StyledText {
                             Layout.fillWidth: true
-                            text: device.modelData?.name ?? Tr.trCtx("Unknown", "unknown bluetooth device")
+                            text: E4.BluetoothAgentService.safeName(device.modelData?.name ?? Tr.trCtx("Unknown", "unknown bluetooth device"))
                             font: Tokens.font.body.small
                             elide: Text.ElideRight
                         }
@@ -237,8 +238,6 @@ PageBase {
 
         ToggleRow {
             id: pairableToggle
-
-            last: true
             // TRANSLATORS: adjective: other devices are allowed to pair with this computer
             text: Tr.trCtx("Pairable", "bluetooth setting")
             subtext: root.btEnabled ? Tr.tr("Allow nearby devices to pair with this one") : Tr.tr("Turn on Bluetooth first")
@@ -259,6 +258,11 @@ PageBase {
             Behavior on opacity {
                 Anim {}
             }
+        }
+
+        ToggleRow {
+            last: true
+            setting: "e4:bluetooth.answerPairingRequests"
         }
     }
 }

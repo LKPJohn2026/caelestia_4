@@ -746,6 +746,11 @@ Singleton {
                 property int suspend: 3
             }
 
+            property JsonObject bluetooth: JsonObject {
+                // Keep the existing agent in charge until the user opts in.
+                property bool answerPairingRequests: false
+            }
+
             property JsonObject calendar: JsonObject {
                 property string locale: "en-GB"
             }

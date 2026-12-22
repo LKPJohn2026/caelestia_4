@@ -11,6 +11,8 @@ import qs.modules.caelestia.components.controls
 import qs.modules.caelestia.adapters
 import qs.modules.caelestia.utils
 import qs.modules.caelestia.nexus.common
+import qs.modules.caelestia.bluetooth
+import qs.services as E4
 
 PageBase {
     id: root
@@ -20,6 +22,19 @@ PageBase {
     // Pairing removes the row from the scan model, so the page must own the completion listener.
     property BluetoothDevice pairingDevice
 
+    readonly property var agent: E4.BluetoothAgentService
+    readonly property bool foreground: visible && isCurrent && Window.active && nState.route === "bluetooth/pairing"
+        && !nState.searchOverlayOpen && !nState.animatingContainer
+
+    function updatePage(): void {
+        if (foreground)
+            agent.pairingPage = root;
+        else if (agent.pairingPage === root)
+            agent.pairingPage = null;
+    }
+
+    onForegroundChanged: updatePage()
+
     function setScan(on: bool): void {
         if (adapter?.enabled)
             adapter.discovering = on;
@@ -28,8 +43,15 @@ PageBase {
     title: Tr.tr("Pair new device")
     isSubPage: true
 
-    Component.onCompleted: setScan(true)
-    Component.onDestruction: setScan(false)
+    Component.onCompleted: {
+        updatePage();
+        setScan(true);
+    }
+    Component.onDestruction: {
+        if (agent?.pairingPage === root)
+            agent.pairingPage = null;
+        setScan(false);
+    }
     onVisibleChanged: {
         if (!visible)
             pairingDevice = null;
@@ -59,6 +81,17 @@ PageBase {
                     root.pairingDevice = null;
                     root.nState.closeSubPage();
                 }
+            }
+        }
+
+        Loader {
+            Layout.fillWidth: true
+            active: root.agent.inlinePrompt && root.agent.pairingPage === root
+            visible: active
+            onLoaded: root.flickable.contentY = root.flickable.originY - root.flickable.topMargin
+
+            sourceComponent: PairingRequestCard {
+                service: root.agent
             }
         }
 
@@ -148,7 +181,8 @@ PageBase {
 
                         StyledText {
                             Layout.fillWidth: true
-                            text: newDevice.modelData?.name || Tr.tr("Unknown device")
+                            text: root.agent.safeName(newDevice.modelData?.name ?? "")
+                            textFormat: Text.PlainText
                             font: Tokens.font.body.small
                             elide: Text.ElideRight
                         }

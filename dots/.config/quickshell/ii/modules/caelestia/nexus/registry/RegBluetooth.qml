@@ -2,7 +2,7 @@ import QtQuick
 import Caelestia.I18n
 
 // caelestia4: Nexus registry entries for the "bluetooth" page (merged by Registry.qml). See RegPanels.qml for the
-// format. The Bluetooth rows show live adapter and device state, not settings: they are "x:" ids with a route and a
+// format. Live adapter and device rows use "x:" ids with a route and a
 // title only, so search finds them and lands on the row (pages/network/ActionMark.qml)
 QtObject {
     readonly property var entries: ({
@@ -21,6 +21,14 @@ QtObject {
                 route: "bluetooth",
                 title: Tr.markCtx("Discoverable", "bluetooth setting"),
                 keywords: [Tr.mark("bluetooth"), Tr.mark("discoverable"), Tr.mark("visible"), Tr.mark("find")]
+            },
+            "e4:bluetooth.answerPairingRequests": {
+                route: "bluetooth",
+                section: Tr.mark("Bluetooth"),
+                title: Tr.mark("Answer pairing requests here"),
+                desc: Tr.mark("Show prompts for Bluetooth pairing started from this shell"),
+                keywords: [Tr.mark("bluetooth"), Tr.mark("pair"), Tr.mark("pairing")],
+                type: "bool"
             },
             "x:bluetooth.pairable": {
                 route: "bluetooth",

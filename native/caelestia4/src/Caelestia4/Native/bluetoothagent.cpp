@@ -271,6 +271,10 @@ bool BluetoothAgent::handle(const QDBusMessage& call) {
         request.insert(u"uuid"_s, args[1]);
     }
 
+    // A keyboard may still be receiving digits after 20 seconds. Extend display
+    // time on progress only. Never extend the deadline for a consent reply.
+    const bool progress = method == u"DisplayPasskey" &&
+                          request.value(u"entered"_s).toUInt() > m_request.value(u"entered"_s).toUInt();
     request.insert(u"token"_s, update ? m_request.value(u"token"_s) : QUuid::createUuid().toString());
     m_request = request;
     if (display) {
@@ -281,7 +285,7 @@ bool BluetoothAgent::handle(const QDBusMessage& call) {
     } else {
         m_pending = call;
     }
-    if (!update)
+    if (!update || progress)
         m_timeout.start(20000);
     emit requestChanged();
     return true;

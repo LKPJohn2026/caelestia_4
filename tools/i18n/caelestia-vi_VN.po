@@ -13273,3 +13273,45 @@ msgstr "Bài tiếp theo"
 
 msgid "Recording"
 msgstr "Đang quay màn hình"
+
+msgid "Answer pairing requests here"
+msgstr "Trả lời yêu cầu ghép đôi tại đây"
+
+msgid "Show prompts for Bluetooth pairing started from this shell"
+msgstr "Hiện lời nhắc khi bắt đầu ghép đôi Bluetooth từ giao diện này"
+
+msgid "Enter the device PIN."
+msgstr "Nhập mã PIN của thiết bị."
+
+msgid "Enter the passkey shown on the device."
+msgstr "Nhập mã ghép nối hiển thị trên thiết bị."
+
+msgid "Type this code on the other device."
+msgstr "Nhập mã này trên thiết bị kia."
+
+msgid "Do both devices show this code?"
+msgstr "Cả hai thiết bị có hiển thị mã này không?"
+
+msgid "Allow this device to pair?"
+msgstr "Cho phép thiết bị này ghép nối?"
+
+msgid "Allow this device to use the following service?"
+msgstr "Cho phép thiết bị này sử dụng dịch vụ sau?"
+
+msgid "%1 of 6 digits entered"
+msgstr "Đã nhập %1 trên 6 chữ số"
+
+msgid "Passkey"
+msgstr "Mã ghép nối"
+
+msgid "PIN"
+msgstr "Mã PIN"
+
+msgid "Check the PIN or passkey and try again."
+msgstr "Kiểm tra mã PIN hoặc mã ghép nối rồi thử lại."
+
+msgid "Reject"
+msgstr "Từ chối"
+
+msgid "Accept"
+msgstr "Chấp nhận"

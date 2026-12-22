@@ -127,7 +127,7 @@ Status legend:
 | Wallpaper & style (wallpapers, colours) | ✅ C | a wallpaper per workspace (upstream PR #2210, stills only); wallpapers apply through end-4 (colours regenerate); end-4 Settings > Appearance still has more |
 | Panels (bar: workspaces, clock, status icons, tray, active window; dashboard; launcher; sidebar; utilities) | ✅ C | writes ~/.config/caelestia/shell.json |
 | Network: networks, saved networks, add network, add VPN, Ethernet details | ✅ C | Nmcli adapter extended with one-off nmcli calls (still one `nmcli monitor`, end-4's) |
-| Bluetooth: pairing, device info | ✅ C | Confirmation and PIN entry require an external pairing agent such as blueman. After bluetoothd restarts, Quickshell may lose the device list. |
+| Bluetooth: pairing, device info | ✅ C | For pairing started in the shell, enable “Answer pairing requests here” in Nexus → Bluetooth for confirmation and PIN entry. It is off by default and leaves the system default agent unchanged. After bluetoothd restarts, Quickshell may lose the device list. |
 | Audio: devices, per-app volumes | ✅ C | |
 | Apps: all apps, app info | ✅ C | |
 | Notifications settings | ✅ C | Caelestia popups / toasts; end-4 settings keep its own options |

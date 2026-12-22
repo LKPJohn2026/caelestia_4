@@ -11,6 +11,7 @@ import qs.modules.caelestia.components.controls
 import qs.modules.caelestia.adapters
 import qs.modules.caelestia.utils
 import qs.modules.caelestia.nexus.common
+import qs.services as E4
 
 PageBase {
     id: root
@@ -36,7 +37,7 @@ PageBase {
             nState.closeSubPage();
     }
 
-    title: device?.name ?? Tr.trCtx("Device", "unnamed bluetooth device")
+    title: E4.BluetoothAgentService.safeName(device?.name ?? Tr.trCtx("Device", "unnamed bluetooth device"))
     isSubPage: true
 
     ColumnLayout {
