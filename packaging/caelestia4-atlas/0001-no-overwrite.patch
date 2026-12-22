@@ -1,0 +1,1263 @@
+--- a/src/core/fileoperations.cpp
++++ b/src/core/fileoperations.cpp
+@@ -3,4 +3,8 @@
+ #include "trashlocations.hpp"
+ #include <unistd.h>
++#include <sys/stat.h>
++#include <fcntl.h>
++#include <cstdio>
++#include <QTemporaryDir>
+
+ #include "catboxuploader.hpp"
+@@ -33,4 +37,77 @@
+ Q_LOGGING_CATEGORY(lcFileOps, "atlas.fileops", QtInfoMsg)
+
++// Name selection is only a hint. The final operation must also refuse an
++// entry created concurrently, including an empty directory or dangling link.
++static QString available(QString path, bool directory = false) {
++    const QFileInfo fi(path);
++    const QString name = fi.fileName();
++    const auto dot = name.endsWith(".tar.gz") || name.endsWith(".tar.xz") || name.endsWith(".tar.zst")
++        ? name.lastIndexOf(".tar.") : name.lastIndexOf('.');
++    const auto split = !directory && dot > 0 ? dot : name.size();
++    for (int n = 2; QFileInfo::exists(path) || QFileInfo(path).isSymLink(); ++n)
++        path = fi.dir().filePath(name.left(split) + " (" + QString::number(n) + ")" + name.mid(split));
++    return path;
++}
++
++// A staged item can be a symlink. Flush the containing filesystem, not
++// the filesystem of whatever it points to.
++static bool flushTarget(const QString& path) {
++    const auto parent = QFile::encodeName(QFileInfo(path).absolutePath());
++    const int fd = ::open(parent.constData(), O_DIRECTORY | O_RDONLY | O_CLOEXEC);
++    if (fd < 0) return false;
++    const bool ok = ::syncfs(fd) == 0 || errno == EINVAL;
++    ::close(fd);
++    return ok;
++}
++
++static bool publish(const QString& from, const QString& to, bool* linked = nullptr, QString* error = nullptr) {
++    const auto src = QFile::encodeName(from);
++    const auto dst = QFile::encodeName(to);
++    if (::renameat2(AT_FDCWD, src.constData(), AT_FDCWD, dst.constData(), RENAME_NOREPLACE) == 0)
++        return true;
++    if (errno != EINVAL && errno != EOPNOTSUPP && errno != ENOSYS)
++        return false;
++    // linkat is exclusive and does not follow symlinks. A directory cannot
++    // be hard-linked; never substitute a check followed by plain rename.
++    struct stat st;
++    if (::lstat(src.constData(), &st) != 0) return false;
++    if (S_ISDIR(st.st_mode)) {
++        if (error)
++            *error = FileOperations::tr("This filesystem cannot safely rename folders: %1").arg(to);
++        errno = EOPNOTSUPP;
++        return false;
++    }
++    if (::linkat(AT_FDCWD, src.constData(), AT_FDCWD, dst.constData(), 0) != 0)
++        return false;
++    if (linked) *linked = true;
++    return ::unlink(src.constData()) == 0;
++}
++
++static bool place(const QString& from, QString& to, QString* error = nullptr) {
++    struct stat src, dst;
++    if (::lstat(QFile::encodeName(from).constData(), &src) == 0 &&
++        ::lstat(QFile::encodeName(to).constData(), &dst) == 0 &&
++        src.st_dev == dst.st_dev && src.st_ino == dst.st_ino) {
++        // Case-folded names alias one entry. Stage it out of the way first.
++        // Distinct hard links still block the second hop and are left intact.
++        // A crash between hops must leave a visible, recognizable item.
++        const QFileInfo source(from);
++        QString name = source.fileName();
++        while (name.startsWith('.')) name.remove(0, 1);
++        QString tmp;
++        int suffix = 0;
++        do {
++            tmp = source.dir().filePath(name + ".atlas-rename-" + QString::number(suffix++));
++        } while (QFileInfo::exists(tmp) || QFileInfo(tmp).isSymLink());
++        if (!publish(from, tmp, nullptr, error)) return false;
++        if (publish(tmp, to, nullptr, error)) return true;
++        if (!publish(tmp, from) && error)
++            *error = FileOperations::tr("Rename failed. Recover the item from %1").arg(tmp);
++        return false;
++    }
++    to = available(to, QFileInfo(from).isDir());
++    return publish(from, to, nullptr, error);
++}
++
+ FileOperations::FileOperations(QObject* parent)
+     : QObject(parent)
+@@ -164,12 +241,7 @@
+     const QString baseName = tr("image");
+     QString filePath = destinationDir + "/" + baseName + ".png";
+-    int suffix = 1;
+-    while (QFileInfo::exists(filePath)) {
+-        filePath = destinationDir + "/" + baseName + " (" + QString::number(suffix) + ").png";
+-        ++suffix;
+-    }
+-
++    filePath = available(filePath);
+     QFile file(filePath);
+-    if (!file.open(QIODevice::WriteOnly)) {
++    if (!file.open(QIODevice::NewOnly | QIODevice::WriteOnly)) {
+         emit operationFinished(false, tr("Failed to create image file: %1").arg(filePath));
+         return {};
+@@ -202,15 +274,16 @@
+ }
+
+-qint64 FileOperations::calculateTotalSize(const QStringList& paths) {
++qint64 FileOperations::calculateTotalSize(const QStringList& paths, int* special) {
+     qint64 total = 0;
+     for (const QString& p : paths) {
+         QFileInfo fi(p);
+-        if (fi.isDir()) {
++        if (fi.isDir() && !fi.isSymLink()) {
+             QDir dir(p);
+-            const auto entries = dir.entryInfoList(QDir::Files | QDir::Dirs | QDir::NoDotAndDotDot | QDir::Hidden);
++            const auto entries = dir.entryInfoList(QDir::Files | QDir::Dirs | QDir::NoDotAndDotDot | QDir::Hidden | QDir::System);
+             QStringList subPaths;
+             for (const auto& e : entries) subPaths << e.absoluteFilePath();
+-            total += calculateTotalSize(subPaths);
++            total += calculateTotalSize(subPaths, special);
+         } else {
++            if (special && !fi.isFile() && !fi.isSymLink()) ++*special;
+             total += fi.size();
+         }
+@@ -237,5 +310,5 @@
+ }
+
+-bool FileOperations::copyRecursively(const QString& src, const QString& dest, std::atomic<bool>& cancelFlag, qint64& processedBytes, qint64 totalBytes) {
++bool FileOperations::copyRecursively(const QString& src, const QString& dest, std::atomic<bool>& cancelFlag, qint64& processedBytes, qint64 totalBytes, int* skipped) {
+     if (cancelFlag.load())
+         return false;
+@@ -253,51 +326,42 @@
+         if (target.isEmpty())
+             return false;
+-        if (QFileInfo(dest).isSymLink() || QFileInfo::exists(dest))
+-            QFile::remove(dest);
+         return QFile::link(target, dest);
+     }
+
+     if (srcInfo.isDir()) {
+-        QDir().mkpath(dest);
++        if (!QDir().mkdir(dest) || !QFileInfo(src).isReadable()) return false;
+         QDir dir(src);
+-        const auto list = dir.entryInfoList(QDir::Files | QDir::Dirs | QDir::NoDotAndDotDot | QDir::Hidden);
++        const auto list = dir.entryInfoList(QDir::Files | QDir::Dirs | QDir::NoDotAndDotDot | QDir::Hidden | QDir::System);
+         for (const auto& item : list) {
+             if (cancelFlag.load()) return false;
+             QString destItem = dest + "/" + item.fileName();
+-            if (!copyRecursively(item.absoluteFilePath(), destItem, cancelFlag, processedBytes, totalBytes))
++            if (!copyRecursively(item.absoluteFilePath(), destItem, cancelFlag, processedBytes, totalBytes, skipped))
+                 return false;
+         }
+         return true;
+     } else {
++        if (!srcInfo.isFile()) {
++            if (!skipped || !srcInfo.exists()) return false;
++            ++*skipped;
++            return true;
++        }
+         QFile in(src);
+-        if (!in.open(QIODevice::ReadOnly))
++        QFile out(dest);
++        if (!in.open(QIODevice::ReadOnly) || !out.open(QIODevice::WriteOnly | QIODevice::NewOnly))
+             return false;
+-
+-        const QString partial = dest + QStringLiteral(".atlas-partial");
+-        QFile::remove(partial);
+-
+-        QFile out(partial);
+-        if (!out.open(QIODevice::WriteOnly))
+-            return false;
+-
+-        const auto abandon = [&out, &partial]() {
+-            out.close();
+-            QFile::remove(partial);
+-            return false;
+-        };
+
+         QByteArray buf(64 * 1024, 0);
+         while (!in.atEnd()) {
+             if (cancelFlag.load())
+-                return abandon();
++                return false;
+
+             const qint64 bytesRead = in.read(buf.data(), buf.size());
+             if (bytesRead < 0)
+-                return abandon();
++                return false;
+             if (bytesRead == 0)
+                 continue;
+
+             if (out.write(buf.constData(), bytesRead) != bytesRead)
+-                return abandon();
++                return false;
+
+             processedBytes += bytesRead;
+@@ -311,21 +375,11 @@
+         }
+
+-        if (!out.flush())
+-            return abandon();
++        if (!out.flush() || (!skipped && ::fsync(out.handle()) != 0 && errno != EINVAL))
++            return false;
+         out.close();
+         if (out.error() != QFile::NoError)
+-            return abandon();
++            return false;
+
+         out.setPermissions(srcInfo.permissions());
+-
+-        if (QFileInfo::exists(dest) && !QFile::remove(dest)) {
+-            QFile::remove(partial);
+-            return false;
+-        }
+-
+-        if (!QFile::rename(partial, dest)) {
+-            QFile::remove(partial);
+-            return false;
+-        }
+
+         return true;
+@@ -386,178 +440,156 @@
+
+ void FileOperations::copyFiles(const QStringList& sources, const QString& destinationDir) {
++    transfer(sources, {}, destinationDir, false);
++}
++
++void FileOperations::moveFiles(const QStringList& sources, const QString& destinationDir) {
++    transfer(sources, {}, destinationDir, true);
++}
++
++// The existing completion signal alone has no visible listener.
++void FileOperations::warnTransfer(bool success, const QString& message) {
++    addCompletedTask(success, message);
++    emit transferWarning();
++    emit operationFinished(success, message);
++}
++
++void FileOperations::transfer(const QStringList& sources, const QStringList& targets, const QString& directory, bool moving) {
+     m_cancelRequested = false;
+     m_progress->setRunning(true);
+     m_progress->setProgress(0.0);
+-    m_progress->setStatusText(tr("Copying files..."));
+-
++    m_progress->setStatusText(moving ? tr("Moving files...") : tr("Copying files..."));
+     const Replay replay = m_replay;
+-    (void)QtConcurrent::run([this, sources, destinationDir, replay]() {
+-        bool allSuccess = true;
+-        // Only the standard engine knows where each copy landed; rsync and
+-        // custom commands may overwrite existing files, so they aren't undoable.
+-        QStringList copiedSources;
+-        QStringList copiedPaths;
+-
+-        if (m_transferEngine == RsyncEngine) {
+-            // Rsync transfer with checksum verification and progress
+-            QStringList args;
+-            args << "-avh" << "--progress" << "--checksum";
+-            args.append(sources);
+-            args << destinationDir + "/";
+-
+-            QProcess proc;
+-            proc.start("rsync", args);
+-            proc.waitForFinished(-1);
+-            allSuccess = (proc.exitCode() == 0);
+-        } else if (m_transferEngine == CustomEngine) {
+-            allSuccess = runCustomTransfer(sources, destinationDir);
+-        } else {
+-            qint64 total = calculateTotalSize(sources);
+-            qint64 processed = 0;
+-
+-            for (const QString& src : sources) {
+-                if (m_cancelRequested.load()) {
+-                    allSuccess = false;
+-                    break;
+-                }
+-                QFileInfo fi(src);
+-                QString dest = destinationDir + "/" + fi.fileName();
+-                if (QFile::exists(dest)) {
+-                    // Auto-rename with
+-                    QString base = fi.completeBaseName();
+-                    QString ext = fi.suffix().isEmpty() ? "" : "." + fi.suffix();
+-                    int counter = 1;
+-                    while (QFile::exists(dest)) {
+-                        dest = QString("%1/%2 (copy %3)%4").arg(destinationDir, base, QString::number(counter++), ext);
++    const int engine = m_transferEngine;
++    (void)QtConcurrent::run([this, sources, targets, directory, moving, replay, engine]() {
++        UndoAction done;
++        done.type = moving ? UndoAction::Move : UndoAction::Copy;
++        done.targetDir = directory;
++        int special = 0;
++        const auto total = calculateTotalSize(sources, &special);
++        qint64 processed = 0;
++        bool ok = true;
++        int skipped = 0;
++        QString error;
++        QStringList pending, destinations;
++        // Custom commands own their output names, overwrite rules and cleanup.
++        // Never point a destructive user command at an auto-removed stage.
++        const bool custom = engine == CustomEngine && targets.isEmpty();
++        if (custom && !moving) {
++            ok = runCustomTransfer(sources, directory);
++        }
++        for (int i = 0; (!custom || moving) && i < sources.size(); ++i) {
++            const QString src = sources.at(i);
++            const QFileInfo fi(src);
++            const QString requested = targets.isEmpty() ? QDir(directory).filePath(fi.fileName()) : targets.at(i);
++            const auto parent = QFileInfo(requested).dir().canonicalPath();
++            if (parent.isEmpty() || !entryExists(fi) || m_cancelRequested.load()) {
++                ok = false;
++                break;
++            }
++            if (moving && fi.dir().canonicalPath() == parent && fi.fileName() == QFileInfo(requested).fileName())
++                continue;
++            if (fi.isDir() && !fi.isSymLink() &&
++                (parent == fi.canonicalFilePath() || parent.startsWith(fi.canonicalFilePath() + "/"))) {
++                ok = false;
++                break;
++            }
++            QString dest = custom ? requested : available(requested, fi.isDir());
++            if (moving && (custom ? QFile::rename(src, dest) : publish(src, dest, nullptr, &error))) {
++                done.sourcePaths << src;
++                done.destPaths << dest;
++                continue;
++            }
++            if (moving && !custom && errno != EXDEV) {
++                ok = false;
++                break;
++            }
++            if (custom || (engine == RsyncEngine && targets.isEmpty())) {
++                pending << src;
++                destinations << requested;
++                continue;
++            }
++            QTemporaryDir stage(parent + "/.atlas-XXXXXX");
++            const auto item = stage.filePath(fi.fileName());
++            if (!stage.isValid() || !copyRecursively(src, item, m_cancelRequested, processed, total,
++                                                      moving ? nullptr : &skipped)) {
++                ok = false;
++                break;
++            }
++            if (!moving && !fi.isFile() && !fi.isDir() && !fi.isSymLink()) continue;
++            if (m_cancelRequested.load() || (moving && !flushTarget(item)) ||
++                !publish(item, dest, nullptr, &error) ||
++                (moving && (!flushTarget(dest) || !removeRecursively(src)))) {
++                ok = false;
++                break;
++            }
++            done.sourcePaths << src;
++            done.destPaths << dest;
++        }
++        if (ok && !pending.isEmpty() && !m_cancelRequested.load()) {
++            if (custom) {
++                ok = runCustomTransfer(pending, directory);
++                if (ok) {
++                    for (const auto& src : pending) {
++                        if (entryExists(QFileInfo(src)) && !removeRecursively(src)) ok = false;
++                        done.sourcePaths << src;
++                        done.destPaths << QDir(directory).filePath(QFileInfo(src).fileName());
+                     }
+                 }
+-
+-                if (!copyRecursively(src, dest, m_cancelRequested, processed, total)) {
+-                    allSuccess = false;
+-                    break;
++            } else {
++                // One invocation per selection. Absolute relative paths keep
++                // equal basenames separate. NUL framing preserves newlines.
++                QTemporaryDir stage(QDir(directory).filePath(".atlas-XXXXXX"));
++                QByteArray list;
++                for (const auto& src : pending) {
++                    list += QFile::encodeName(QFileInfo(src).absoluteFilePath());
++                    list += char(0);
+                 }
+-                copiedSources << src;
+-                copiedPaths << dest;
+-            }
+-        }
+-
+-        QMetaObject::invokeMethod(this, [this, allSuccess, copiedSources, copiedPaths, destinationDir, replay]() {
+-            if (!copiedPaths.isEmpty()) {
+-                UndoAction action;
+-                action.type = UndoAction::Copy;
+-                action.sourcePaths = copiedSources;
+-                action.destPaths = copiedPaths;
+-                action.targetDir = destinationDir;
+-                recordUndo(action, replay);
++                QProcess proc;
++                ok = stage.isValid() && !(moving && special);
++                if (ok) {
++                    proc.start("rsync", {"-arR", "--no-implied-dirs", "--checksum", "--no-specials", "--no-devices",
++                                         "--from0", "--files-from=-", "--", "/", stage.path() + "/"});
++                    ok = proc.waitForStarted() && proc.write(list) == list.size();
++                    proc.closeWriteChannel();
++                    ok = ok && proc.waitForFinished(-1) && proc.exitStatus() == QProcess::NormalExit
++                            && proc.exitCode() == 0 && (!moving || flushTarget(stage.path()));
++                }
++                if (!moving) skipped = special;
++                for (int i = 0; ok && i < pending.size(); ++i) {
++                    const auto& src = pending.at(i);
++                    const QFileInfo fi(src);
++                    if (!moving && !fi.isFile() && !fi.isDir() && !fi.isSymLink()) continue;
++                    const auto item = stage.path() + fi.absoluteFilePath();
++                    QString dest = destinations.at(i);
++                    ok = !m_cancelRequested.load() && place(item, dest, &error);
++                    if (ok && moving) ok = flushTarget(dest) && removeRecursively(src);
++                    if (ok) {
++                        done.sourcePaths << src;
++                        done.destPaths << dest;
++                    }
++                }
++            }
++        } else if (!pending.isEmpty()) {
++            ok = false;
++        }
++        QMetaObject::invokeMethod(this, [this, done, replay, moving, ok, error, skipped]() mutable {
++            if (!done.destPaths.isEmpty()) {
++                if (replay == Replay::Undo) {
++                    // A numbered undo destination is the actual source of redo.
++                    done.sourcePaths.swap(done.destPaths);
++                    m_redoStack.push_back(done);
++                    emit undoStackChanged();
++                } else {
++                    recordUndo(done, replay);
++                }
+             }
+             m_progress->setRunning(false);
+             m_progress->setProgress(1.0);
+-            emit operationFinished(allSuccess, allSuccess ? tr("Copy completed") : tr("Copy failed or cancelled"));
+-        });
+-    });
+-}
+-
+-void FileOperations::moveFiles(const QStringList& sources, const QString& destinationDir) {
+-    m_cancelRequested = false;
+-    m_progress->setRunning(true);
+-    m_progress->setProgress(0.0);
+-    m_progress->setStatusText(tr("Moving files..."));
+-
+-    const Replay replay = m_replay;
+-    (void)QtConcurrent::run([this, sources, destinationDir, replay]() {
+-        bool allSuccess = true;
+-        QStringList movedSources;
+-        QStringList movedPaths;
+-
+-        if (m_transferEngine == RsyncEngine) {
+-            QStringList args;
+-            args << "-avh" << "--remove-source-files" << "--progress" << "--checksum";
+-            args.append(sources);
+-            args << destinationDir + "/";
+-
+-            QProcess proc;
+-            proc.start("rsync", args);
+-            proc.waitForFinished(-1);
+-            allSuccess = (proc.exitCode() == 0);
+-            if (allSuccess) {
+-                for (const QString& src : sources) {
+-                    movedSources << src;
+-                    movedPaths << destinationDir + "/" + QFileInfo(src).fileName();
+-                }
+-            }
+-        } else {
+-            qint64 total = calculateTotalSize(sources);
+-            qint64 processed = 0;
+-            // Items that couldn't be renamed (another filesystem) and must be
+-            // transferred by the custom command.
+-            QStringList pendingCustom;
+-
+-            for (const QString& src : sources) {
+-                if (m_cancelRequested.load()) {
+-                    allSuccess = false;
+-                    break;
+-                }
+-                QFileInfo srcFi(src);
+-                if (!entryExists(srcFi)) {
+-                    continue;
+-                }
+-
+-                QDir srcDir = srcFi.dir();
+-                QDir targetDir(destinationDir);
+-                QString dest = destinationDir + "/" + srcFi.fileName();
+-
+-                // If moving into the exact same folder/path, it is a no-op: preserve file safely
+-                if (srcDir.canonicalPath() == targetDir.canonicalPath() ||
+-                    srcFi.canonicalFilePath() == QFileInfo(dest).canonicalFilePath()) {
+-                    continue;
+-                }
+-
+-                // Prevent moving a directory into itself or its own subdirectories
+-                if (srcFi.isDir() && (targetDir.canonicalPath().startsWith(srcFi.canonicalFilePath() + "/") ||
+-                                      targetDir.canonicalPath() == srcFi.canonicalFilePath())) {
+-                    continue;
+-                }
+-
+-                // Try fast filesystem rename
+-                if (QFile::rename(src, dest)) {
+-                    movedSources << src;
+-                    movedPaths << dest;
+-                } else if (m_transferEngine == CustomEngine) {
+-                    pendingCustom << src;
+-                } else if (copyRecursively(src, dest, m_cancelRequested, processed, total)) {
+-                    // Fallback to copy and remove
+-                    removeRecursively(src);
+-                    movedSources << src;
+-                    movedPaths << dest;
+-                } else {
+-                    allSuccess = false;
+-                }
+-            }
+-
+-            if (!pendingCustom.isEmpty() && !m_cancelRequested.load()) {
+-                if (runCustomTransfer(pendingCustom, destinationDir)) {
+-                    for (const QString& src : pendingCustom) {
+-                        removeRecursively(src);
+-                        movedSources << src;
+-                        movedPaths << destinationDir + "/" + QFileInfo(src).fileName();
+-                    }
+-                } else {
+-                    allSuccess = false;
+-                }
+-            }
+-        }
+-
+-        QMetaObject::invokeMethod(this, [this, allSuccess, movedSources, movedPaths, destinationDir, replay]() {
+-            if (!movedPaths.isEmpty()) {
+-                UndoAction action;
+-                action.type = UndoAction::Move;
+-                action.sourcePaths = movedSources;
+-                action.destPaths = movedPaths;
+-                action.targetDir = destinationDir;
+-                recordUndo(action, replay);
+-            }
+-            m_progress->setRunning(false);
+-            m_progress->setProgress(1.0);
+-            emit operationFinished(allSuccess, allSuccess ? tr("Move completed") : tr("Move failed or cancelled"));
++            if (!error.isEmpty())
++                warnTransfer(false, error);
++            else if (ok && skipped)
++                warnTransfer(true, tr("Copy completed; skipped %1 special item(s)").arg(skipped));
++            else emit operationFinished(ok, moving ? (ok ? tr("Move completed") : tr("Move failed or cancelled"))
++                                              : (ok ? tr("Copy completed") : tr("Copy failed or cancelled")));
+         });
+     });
+@@ -572,4 +604,7 @@
+         QString dest = destinationDir.isEmpty() ? fi.absolutePath() : destinationDir;
+         QDir().mkpath(dest);
++        const QString target = dest;
++        QTemporaryDir stage(target + "/.atlas-XXXXXX");
++        dest = stage.path();
+
+         bool success = false;
+@@ -577,5 +612,7 @@
+         QProcess proc;
+
+-        if (name.endsWith(".zip")) {
++        if (!stage.isValid()) {
++            success = false;
++        } else if (name.endsWith(".zip")) {
+             proc.start("unzip", QStringList{ "-o", archivePath, "-d", dest });
+             proc.waitForFinished(-1);
+@@ -607,7 +644,18 @@
+         }
+
+-        QMetaObject::invokeMethod(this, [this, success, fi]() {
++        QString error;
++        if (success) {
++            for (const auto& entry : QDir(dest).entryInfoList(QDir::AllEntries | QDir::Hidden | QDir::System | QDir::NoDotAndDotDot)) {
++                QString path = QDir(target).filePath(entry.fileName());
++                if (!place(entry.absoluteFilePath(), path, &error)) {
++                    success = false;
++                    break;
++                }
++            }
++        }
++        QMetaObject::invokeMethod(this, [this, success, fi, error]() {
+             m_progress->setRunning(false);
+-            emit operationFinished(success, success ? tr("Extracted %1").arg(fi.fileName()) : tr("Extraction failed"));
++            if (!error.isEmpty()) warnTransfer(false, error);
++            else emit operationFinished(success, success ? tr("Extracted %1").arg(fi.fileName()) : tr("Extraction failed"));
+         });
+     });
+@@ -618,10 +666,15 @@
+     m_progress->setStatusText(tr("Creating archive..."));
+
+-    (void)QtConcurrent::run([this, sourcePaths, destinationFile, format]() {
++    (void)QtConcurrent::run([this, sourcePaths, requested = destinationFile, format]() {
+         bool success = false;
+         QProcess proc;
+         QString fmt = format.toLower();
+
+-        if (fmt == "zip" || destinationFile.endsWith(".zip", Qt::CaseInsensitive)) {
++        QString output = requested;
++        QTemporaryDir stage(QFileInfo(output).absolutePath() + "/.atlas-XXXXXX");
++        const QString destinationFile = stage.filePath(QFileInfo(output).fileName());
++        if (!stage.isValid()) {
++            success = false;
++        } else if (fmt == "zip" || destinationFile.endsWith(".zip", Qt::CaseInsensitive)) {
+             QStringList args;
+             args << "-r" << destinationFile;
+@@ -656,5 +709,6 @@
+         }
+
+-        QMetaObject::invokeMethod(this, [this, success, destinationFile]() {
++        success = success && place(destinationFile, output);
++        QMetaObject::invokeMethod(this, [this, success, destinationFile = output]() {
+             m_progress->setRunning(false);
+             emit operationFinished(success, success ? tr("Created %1").arg(QFileInfo(destinationFile).fileName()) : tr("Archive creation failed"));
+@@ -698,10 +752,23 @@
+
+ void FileOperations::moveToTrash(const QStringList& paths) {
++    trashItems(paths, {});
++}
++
++// A missing entry invalidates its history action. Keep transient failures
++// retryable and treat dangling links as existing items.
++static bool missingEntry(const QString& path) {
++    struct stat st{};
++    const auto encoded = QFile::encodeName(path);
++    return ::lstat(encoded.constData(), &st) != 0 && (errno == ENOENT || errno == ENOTDIR);
++}
++
++void FileOperations::trashItems(const QStringList& paths, const UndoAction& creation) {
+     m_progress->setRunning(true);
+     m_progress->setStatusText(tr("Moving to trash..."));
+
+     const Replay replay = m_replay;
+-    (void)QtConcurrent::run([this, paths, replay]() {
++    (void)QtConcurrent::run([this, paths, replay, creation]() {
+         bool allSuccess = true;
++        QStringList incomplete;
+         QStringList trashedSources;
+         QStringList trashInfoPaths;
+@@ -709,6 +776,8 @@
+         for (const QString& p : paths) {
+             QFileInfo fi(p);
+-            if (!entryExists(fi))
++            if (!entryExists(fi)) {
++                if (!creation.newPath.isEmpty()) allSuccess = false;
+                 continue;
++            }
+
+             const TrashLocation location = TrashLocations::forSourceFile(fi.absoluteFilePath(), true);
+@@ -723,5 +792,5 @@
+
+             int counter = 1;
+-            while (QFile::exists(destFile) || QFile::exists(infoFile)) {
++            while (entryExists(QFileInfo(destFile)) || entryExists(QFileInfo(infoFile))) {
+                 QString uniqueName = QString("%1.%2").arg(fileName, QString::number(counter++));
+                 destFile = location.filesDir + "/" + uniqueName;
+@@ -731,5 +800,5 @@
+             // Write trashinfo
+             QFile info(infoFile);
+-            if (info.open(QIODevice::WriteOnly | QIODevice::Text)) {
++            if (info.open(QIODevice::NewOnly | QIODevice::WriteOnly | QIODevice::Text)) {
+                 QString deletionDate = QDateTime::currentDateTime().toString(Qt::ISODate);
+                 QString originalPath = fi.absoluteFilePath();
+@@ -741,21 +810,28 @@
+                 const QString encodedPath = QString::fromLatin1(QUrl::toPercentEncoding(originalPath, "/"));
+                 QString content = QString("[Trash Info]\nPath=%1\nDeletionDate=%2\n").arg(encodedPath, deletionDate);
+-                info.write(content.toUtf8());
+-                info.close();
+-            }
+-
+-            // Move file
+-            if (!QFile::rename(fi.absoluteFilePath(), destFile)) {
+-                // Fallback copy + remove
+-                qint64 total = fi.size();
+-                qint64 processed = 0;
+-                std::atomic<bool> dummyCancel{false};
+-                if (copyRecursively(fi.absoluteFilePath(), destFile, dummyCancel, processed, total)) {
+-                    removeRecursively(fi.absoluteFilePath());
+-                } else {
+-                    QFile::remove(infoFile);
++                const auto data = content.toUtf8();
++                if (info.write(data) != data.size() || !info.flush()) {
++                    info.remove();
+                     allSuccess = false;
+                     continue;
+                 }
++                info.close();
++            } else {
++                allSuccess = false;
++                continue;
++            }
++
++            // The trash entry and its metadata must keep the same reserved name.
++            // Even when source cleanup fails, the published copy needs its
++            // metadata so Restore and Undo can still find the original path.
++            const auto result = moveTrashEntry(fi.absoluteFilePath(), destFile);
++            if (result == TrashMove::Failed) {
++                QFile::remove(infoFile);
++                allSuccess = false;
++                continue;
++            }
++            if (result == TrashMove::Published) {
++                incomplete << fi.absoluteFilePath();
++                allSuccess = false;
+             }
+             trashedSources << fi.absoluteFilePath();
+@@ -763,6 +839,21 @@
+         }
+
+-        QMetaObject::invokeMethod(this, [this, allSuccess, trashedSources, trashInfoPaths, replay]() {
+-            if (!trashInfoPaths.isEmpty()) {
++        QMetaObject::invokeMethod(this, [this, allSuccess, trashedSources, trashInfoPaths, replay, creation, incomplete]() {
++            if (!creation.newPath.isEmpty()) {
++                // Redo must restore the edited object, not create an empty one.
++                if (trashInfoPaths.isEmpty()) {
++                    if (missingEntry(creation.newPath)) {
++                        m_progress->setRunning(false);
++                        warnTransfer(false, tr("Undo skipped. Item no longer exists: %1").arg(creation.newPath));
++                        return;
++                    }
++                    m_undoStack.push_back(creation);
++                } else {
++                    auto redo = creation;
++                    redo.trashInfoPaths = trashInfoPaths;
++                    m_redoStack.push_back(redo);
++                }
++                emit undoStackChanged();
++            } else if (!trashInfoPaths.isEmpty()) {
+                 UndoAction action;
+                 action.type = UndoAction::MoveToTrash;
+@@ -772,5 +863,8 @@
+             }
+             m_progress->setRunning(false);
+-            emit operationFinished(allSuccess, allSuccess ? tr("Moved to trash") : tr("Failed to trash some items"));
++            if (!incomplete.isEmpty())
++                warnTransfer(false, tr("Trash copy kept. Could not finish removing: %1").arg(incomplete.join(", ")));
++            else
++                emit operationFinished(allSuccess, allSuccess ? tr("Moved to trash") : tr("Failed to trash some items"));
+         });
+     });
+@@ -789,22 +883,48 @@
+ }
+
++// A volume may fall back to the home trash. Stage across filesystems
++// without letting the transfer engine change a reserved trash name.
++FileOperations::TrashMove FileOperations::moveTrashEntry(const QString& src, const QString& dest) {
++    bool linked = false;
++    if (publish(src, dest, &linked)) return TrashMove::Complete;
++    if (linked) return TrashMove::Published;
++    if (errno != EXDEV) return TrashMove::Failed;
++    QTemporaryDir stage(QFileInfo(dest).absolutePath() + "/.atlas-XXXXXX");
++    std::atomic<bool> cancel{false};
++    qint64 bytes = 0;
++    const auto item = stage.filePath("item");
++    if (!stage.isValid() || !copyRecursively(src, item, cancel, bytes, 0) || !flushTarget(item))
++        return TrashMove::Failed;
++    if (!publish(item, dest, &linked))
++        return linked ? TrashMove::Published : TrashMove::Failed;
++    if (!flushTarget(dest) || !removeRecursively(src))
++        return TrashMove::Published;
++    return TrashMove::Complete;
++}
++
+ void FileOperations::restoreFromTrash(const QString& targetPath) {
+-    QString trashedFile = targetPath;
+-    if (targetPath.endsWith(".trashinfo")) {
+-        const QString baseDir = QFileInfo(QFileInfo(targetPath).absolutePath()).absolutePath();
+-        trashedFile = baseDir + "/files/" + QFileInfo(targetPath).completeBaseName();
+-    }
++    restoreItem(targetPath);
++}
++
++static QString trashPayload(const QString& targetPath) {
++    if (!targetPath.endsWith(".trashinfo")) return targetPath;
++    const QString baseDir = QFileInfo(QFileInfo(targetPath).absolutePath()).absolutePath();
++    return baseDir + "/files/" + QFileInfo(targetPath).completeBaseName();
++}
++
++QString FileOperations::restoreItem(const QString& targetPath) {
++    const QString trashedFile = trashPayload(targetPath);
+
+     const TrashLocation location = TrashLocations::forTrashedFile(trashedFile);
+     if (!location.isValid())
+-        return;
++        return {};
+
+     const QString infoPath = location.infoDir + "/" + QFileInfo(trashedFile).fileName() + ".trashinfo";
+     if (!QFileInfo::exists(infoPath))
+-        return;
++        return {};
+
+     QFile file(infoPath);
+     if (!file.open(QIODevice::ReadOnly | QIODevice::Text))
+-        return;
++        return {};
+
+     QString origPath;
+@@ -819,13 +939,19 @@
+
+     if (origPath.isEmpty())
+-        return;
++        return {};
+
+     QFileInfo destFi(origPath);
+     QDir().mkpath(destFi.absolutePath());
+
+-    if (QFile::rename(trashedFile, origPath)) {
++    origPath = available(origPath, QFileInfo(trashedFile).isDir());
++    const auto result = moveTrashEntry(trashedFile, origPath);
++    if (result == TrashMove::Published)
++        warnTransfer(false, tr("Restored %1 but could not finish trash cleanup").arg(origPath));
++    if (result == TrashMove::Complete) {
+         QFile::remove(infoPath);
+-        emit operationFinished(true, tr("Restored %1").arg(destFi.fileName()));
+-    }
++        emit operationFinished(true, tr("Restored %1").arg(QFileInfo(origPath).fileName()));
++        return origPath;
++    }
++    return {};
+ }
+
+@@ -876,5 +1002,6 @@
+     QFileInfo fi(oldPath);
+     QString newPath = fi.absolutePath() + "/" + newName;
+-    bool success = QFile::rename(oldPath, newPath);
++    QString error;
++    bool success = oldPath != newPath && place(oldPath, newPath, &error);
+     if (success) {
+         UndoAction action;
+@@ -885,54 +1012,9 @@
+         recordUndo(action, m_replay);
+     }
+-    emit operationFinished(success, success ? tr("Renamed successfully") : tr("Rename failed"));
+-}
+-
+-void FileOperations::bulkRename(const QStringList& paths, const QStringList& newNames) {
+-    if (paths.isEmpty() || paths.size() != newNames.size()) {
+-        emit operationFinished(false, tr("Rename failed"));
+-        return;
+-    }
+-
+-    QStringList sources;
+-    QStringList targets;
+-
+-    for (int i = 0; i < paths.size(); ++i) {
+-        const QFileInfo fi(paths.at(i));
+-        const QString name = newNames.at(i).trimmed();
+-
+-        if (!fi.exists()) {
+-            emit operationFinished(false, tr("Rename failed: %1 no longer exists").arg(fi.fileName()));
+-            return;
+-        }
+-        if (name.isEmpty() || name.contains(QLatin1Char('/'))) {
+-            emit operationFinished(false, tr("Rename failed: %1 is not a valid name").arg(name));
+-            return;
+-        }
+-
+-        const QString target = fi.absolutePath() + QLatin1Char('/') + name;
+-        if (target == fi.absoluteFilePath())
+-            continue;
+-
+-        if (targets.contains(target)) {
+-            emit operationFinished(false, tr("Rename failed: %1 would be used twice").arg(name));
+-            return;
+-        }
+-
+-        sources.append(fi.absoluteFilePath());
+-        targets.append(target);
+-    }
+-
+-    if (sources.isEmpty()) {
+-        emit operationFinished(true, tr("Nothing to rename"));
+-        return;
+-    }
+-
+-    for (const QString& target : std::as_const(targets)) {
+-        if (QFileInfo::exists(target) && !sources.contains(target)) {
+-            emit operationFinished(false, tr("Rename failed: %1 already exists").arg(QFileInfo(target).fileName()));
+-            return;
+-        }
+-    }
+-
++    if (!error.isEmpty()) warnTransfer(false, error);
++    else emit operationFinished(success, success ? tr("Renamed successfully") : tr("Rename failed"));
++}
++
++static bool renameBatch(const QStringList& sources, QStringList& targets, QString& error) {
+     QStringList staged;
+     staged.reserve(sources.size());
+@@ -945,22 +1027,69 @@
+         } while (QFileInfo::exists(temp));
+
+-        if (!QFile::rename(sources.at(i), temp)) {
++        if (!publish(sources.at(i), temp, nullptr, &error)) {
+             for (int j = staged.size() - 1; j >= 0; --j)
+-                QFile::rename(staged.at(j), sources.at(j));
+-            emit operationFinished(false, tr("Rename failed: could not rename %1").arg(QFileInfo(sources.at(i)).fileName()));
++                publish(staged.at(j), sources.at(j));
++            return false;
++        }
++        staged.append(temp);
++    }
++
++    for (int i = 0; i < staged.size(); ++i) {
++        if (!place(staged.at(i), targets[i], &error)) {
++            for (int j = i - 1; j >= 0; --j)
++                publish(targets.at(j), staged.at(j));
++            for (int j = staged.size() - 1; j >= 0; --j)
++                publish(staged.at(j), sources.at(j));
++            return false;
++        }
++    }
++
++    return true;
++}
++
++void FileOperations::bulkRename(const QStringList& paths, const QStringList& newNames) {
++    if (paths.isEmpty() || paths.size() != newNames.size()) {
++        emit operationFinished(false, tr("Rename failed"));
++        return;
++    }
++
++    QStringList sources;
++    QStringList targets;
++
++    for (int i = 0; i < paths.size(); ++i) {
++        const QFileInfo fi(paths.at(i));
++        const QString name = newNames.at(i).trimmed();
++
++        if (!fi.exists()) {
++            emit operationFinished(false, tr("Rename failed: %1 no longer exists").arg(fi.fileName()));
+             return;
+         }
+-        staged.append(temp);
+-    }
+-
+-    for (int i = 0; i < staged.size(); ++i) {
+-        if (!QFile::rename(staged.at(i), targets.at(i))) {
+-            for (int j = i - 1; j >= 0; --j)
+-                QFile::rename(targets.at(j), staged.at(j));
+-            for (int j = staged.size() - 1; j >= 0; --j)
+-                QFile::rename(staged.at(j), sources.at(j));
+-            emit operationFinished(false, tr("Rename failed: could not rename %1").arg(QFileInfo(sources.at(i)).fileName()));
++        if (name.isEmpty() || name.contains(QLatin1Char('/'))) {
++            emit operationFinished(false, tr("Rename failed: %1 is not a valid name").arg(name));
+             return;
+         }
++
++        const QString target = fi.absolutePath() + QLatin1Char('/') + name;
++        if (target == fi.absoluteFilePath())
++            continue;
++
++        if (targets.contains(target)) {
++            emit operationFinished(false, tr("Rename failed: %1 would be used twice").arg(name));
++            return;
++        }
++
++        sources.append(fi.absoluteFilePath());
++        targets.append(target);
++    }
++
++    if (sources.isEmpty()) {
++        emit operationFinished(true, tr("Nothing to rename"));
++        return;
++    }
++
++    QString error;
++    if (!renameBatch(sources, targets, error)) {
++        warnTransfer(false, error.isEmpty() ? tr("Rename failed") : error);
++        return;
+     }
+
+@@ -988,10 +1117,5 @@
+     }
+
+-    const QString destination = parentDir + QLatin1Char('/') + trimmed;
+-    if (QFileInfo::exists(destination)) {
+-        emit operationFinished(false, tr("%1 already exists").arg(trimmed));
+-        return;
+-    }
+-
++    const QString destination = available(parentDir + QLatin1Char('/') + trimmed);
+     if (!QFile::copy(templatePath, destination)) {
+         emit operationFinished(false, tr("Could not create %1").arg(trimmed));
+@@ -1011,7 +1135,8 @@
+ }
+
+-void FileOperations::createDirectory(const QString& parentDir, const QString& name) {
++QString FileOperations::createDirectory(const QString& parentDir, const QString& name) {
+     QDir dir(parentDir);
+-    bool success = dir.mkdir(name);
++    const QString path = available(dir.filePath(name), true);
++    bool success = dir.mkdir(path);
+     if (success) {
+         UndoAction action;
+@@ -1019,21 +1144,34 @@
+         action.parentDir = parentDir;
+         action.name = name;
+-        action.newPath = parentDir + "/" + name;
++        action.newPath = path;
+         recordUndo(action, m_replay);
+     }
+     emit operationFinished(success, success ? tr("Folder created") : tr("Failed to create folder"));
++    return success ? path : QString{};
++}
++
++// Compare the descriptor of the actual new file with the current directory
++// entry, without following a replacement symlink. A missing stamp is unsafe.
++static QByteArray emptyStamp(const struct stat& st) {
++    if (!S_ISREG(st.st_mode) || st.st_size != 0)
++        return {};
++    return QByteArray::number(st.st_dev) + ':' + QByteArray::number(st.st_ino) + ':'
++        + QByteArray::number(st.st_ctim.tv_sec) + ':' + QByteArray::number(st.st_ctim.tv_nsec);
+ }
+
+ void FileOperations::createFile(const QString& parentDir, const QString& name, const QString& content) {
+-    QString filePath = parentDir + "/" + name;
++    QString filePath = available(parentDir + "/" + name);
+     QFile file(filePath);
+     bool success = false;
+-    if (file.open(QIODevice::WriteOnly | QIODevice::Text)) {
++    if (file.open(QIODevice::NewOnly | QIODevice::WriteOnly | QIODevice::Text)) {
+         if (!content.isEmpty()) {
+             file.write(content.toUtf8());
+         }
++        UndoAction action;
++        struct stat st{};
++        if (content.isEmpty() && ::fstat(file.handle(), &st) == 0)
++            action.emptyFileStamp = emptyStamp(st);
+         file.close();
+         success = true;
+-        UndoAction action;
+         action.type = UndoAction::CreateFile;
+         action.parentDir = parentDir;
+@@ -1052,33 +1190,27 @@
+
+     if (action.type == UndoAction::Rename) {
+-        if (QFile::rename(action.newPath, action.oldPath)) {
++        if (place(action.newPath, action.oldPath)) {
+             m_redoStack.push_back(action);
+             emit undoStackChanged();
+             emit operationFinished(true, tr("Undid rename"));
+         }
+-    } else if (action.type == UndoAction::CreateDirectory) {
+-        if (removeRecursively(action.newPath)) {
++    } else if (action.type == UndoAction::CreateDirectory || action.type == UndoAction::CreateFile) {
++        const bool folder = action.type == UndoAction::CreateDirectory;
++        struct stat st{};
++        const auto path = QFile::encodeName(action.newPath);
++        const bool removed = folder ? ::rmdir(path.constData()) == 0
++            : !action.emptyFileStamp.isEmpty() && ::lstat(path.constData(), &st) == 0
++                && action.emptyFileStamp == emptyStamp(st) && ::unlink(path.constData()) == 0;
++        if (removed) {
+             m_redoStack.push_back(action);
+             emit undoStackChanged();
+-            emit operationFinished(true, tr("Undid folder creation"));
+-        }
+-    } else if (action.type == UndoAction::CreateFile) {
+-        if (QFile::remove(action.newPath)) {
+-            m_redoStack.push_back(action);
+-            emit undoStackChanged();
+-            emit operationFinished(true, tr("Undid file creation"));
++            emit operationFinished(true, folder ? tr("Undid folder creation") : tr("Undid file creation"));
++        } else {
++            trashItems({action.newPath}, action);
+         }
+     } else if (action.type == UndoAction::Move) {
+-        // Move each item back to the folder it came from. moveFiles falls
+-        // back to copy + delete when the move crossed filesystems.
+-        QMap<QString, QStringList> byFolder;
+-        for (int i = 0; i < action.destPaths.size() && i < action.sourcePaths.size(); ++i)
+-            byFolder[QFileInfo(action.sourcePaths.at(i)).absolutePath()] << action.destPaths.at(i);
+         m_replay = Replay::Undo;
+-        for (auto it = byFolder.cbegin(); it != byFolder.cend(); ++it)
+-            moveFiles(it.value(), it.key());
++        transfer(action.destPaths, action.sourcePaths, action.targetDir, true);
+         m_replay = Replay::None;
+-        m_redoStack.push_back(action);
+-        emit undoStackChanged();
+     } else if (action.type == UndoAction::Copy) {
+         // Copies go to the trash rather than being deleted, in case one was
+@@ -1090,7 +1222,10 @@
+         emit undoStackChanged();
+     } else if (action.type == UndoAction::BulkRename) {
+-        for (int i = action.destPaths.size() - 1; i >= 0; --i) {
+-            if (i < action.sourcePaths.size())
+-                QFile::rename(action.destPaths.at(i), action.sourcePaths.at(i));
++        QString error;
++        if (!renameBatch(action.destPaths, action.sourcePaths, error)) {
++            m_undoStack.push_back(action);
++            emit undoStackChanged();
++            warnTransfer(false, error.isEmpty() ? tr("Rename failed") : error);
++            return;
+         }
+         m_redoStack.push_back(action);
+@@ -1098,8 +1233,12 @@
+         emit operationFinished(true, tr("Undid rename"));
+     } else if (action.type == UndoAction::MoveToTrash) {
++        action.sourcePaths.clear();
+         for (const QString& info : action.trashInfoPaths) {
+-            restoreFromTrash(info);
+-        }
+-        m_redoStack.push_back(action);
++            const auto restored = restoreItem(info);
++            if (!restored.isEmpty())
++                action.sourcePaths << restored;
++        }
++        if (!action.sourcePaths.isEmpty())
++            m_redoStack.push_back(action);
+         emit undoStackChanged();
+         emit operationFinished(true, tr("Undid trash"));
+@@ -1112,6 +1251,26 @@
+     emit undoStackChanged();
+
++    if ((action.type == UndoAction::CreateDirectory || action.type == UndoAction::CreateFile)
++        && !action.trashInfoPaths.isEmpty()) {
++        const auto info = action.trashInfoPaths.first();
++        const auto restored = restoreItem(info);
++        if (restored.isEmpty()) {
++            if (missingEntry(info) || missingEntry(trashPayload(info))) {
++                warnTransfer(false, tr("Redo skipped. Item no longer in Trash: %1").arg(action.newPath));
++                return;
++            }
++            m_redoStack.push_back(action);
++        } else {
++            action.newPath = restored;
++            action.trashInfoPaths.clear();
++            action.emptyFileStamp.clear();
++            m_undoStack.push_back(action);
++        }
++        emit undoStackChanged();
++        return;
++    }
++
+     if (action.type == UndoAction::Rename) {
+-        if (QFile::rename(action.oldPath, action.newPath)) {
++        if (place(action.oldPath, action.newPath)) {
+             m_undoStack.push_back(action);
+             emit undoStackChanged();
+@@ -1119,7 +1278,10 @@
+         }
+     } else if (action.type == UndoAction::BulkRename) {
+-        for (int i = 0; i < action.sourcePaths.size(); ++i) {
+-            if (i < action.destPaths.size())
+-                QFile::rename(action.sourcePaths.at(i), action.destPaths.at(i));
++        QString error;
++        if (!renameBatch(action.sourcePaths, action.destPaths, error)) {
++            m_redoStack.push_back(action);
++            emit undoStackChanged();
++            warnTransfer(false, error.isEmpty() ? tr("Rename failed") : error);
++            return;
+         }
+         m_undoStack.push_back(action);
+@@ -1133,5 +1295,5 @@
+             createFile(action.parentDir, action.name, action.content);
+         } else if (action.type == UndoAction::Move) {
+-            moveFiles(action.sourcePaths, action.targetDir);
++            transfer(action.sourcePaths, action.destPaths, action.targetDir, true);
+         } else if (action.type == UndoAction::Copy) {
+             copyFiles(action.sourcePaths, action.targetDir);
+--- a/src/core/fileoperations.hpp
++++ b/src/core/fileoperations.hpp
+@@ -129,5 +129,5 @@
+     Q_INVOKABLE void renameFile(const QString& oldPath, const QString& newName);
+     Q_INVOKABLE void bulkRename(const QStringList& paths, const QStringList& newNames);
+-    Q_INVOKABLE void createDirectory(const QString& parentDir, const QString& name);
++    Q_INVOKABLE QString createDirectory(const QString& parentDir, const QString& name);
+     Q_INVOKABLE void createFile(const QString& parentDir, const QString& name, const QString& content = "");
+     Q_INVOKABLE void createFromTemplate(const QString& templatePath, const QString& parentDir, const QString& name);
+@@ -145,4 +145,5 @@
+     void customCommandChanged();
+     void undoStackChanged();
++    void transferWarning();
+     void operationFinished(bool success, const QString& message);
+     void completedTasksChanged();
+@@ -161,5 +162,5 @@
+             MoveToTrash,
+             BulkRename
+-        } type;
++        } type = Rename;
+         QString oldPath;
+         QString newPath;
+@@ -171,9 +172,16 @@
+         QString targetDir;
+         QStringList trashInfoPaths;
++        QByteArray emptyFileStamp;
+     };
+
+-    bool copyRecursively(const QString& src, const QString& dest, std::atomic<bool>& cancelFlag, qint64& processedBytes, qint64 totalBytes);
++    void warnTransfer(bool success, const QString& message);
++    void transfer(const QStringList& sources, const QStringList& targets, const QString& directory, bool moving);
++    enum class TrashMove { Failed, Published, Complete };
++    TrashMove moveTrashEntry(const QString& src, const QString& dest);
++    void trashItems(const QStringList& paths, const UndoAction& creation);
++    QString restoreItem(const QString& targetPath);
++    bool copyRecursively(const QString& src, const QString& dest, std::atomic<bool>& cancelFlag, qint64& processedBytes, qint64 totalBytes, int* skipped = nullptr);
+     bool removeRecursively(const QString& path);
+-    qint64 calculateTotalSize(const QStringList& paths);
++    qint64 calculateTotalSize(const QStringList& paths, int* special = nullptr);
+
+     void writeToSystemClipboard(const QStringList& paths, bool cut);
+--- a/qml/main.qml
++++ b/qml/main.qml
+@@ -510,4 +510,9 @@
+         }
+
++        Connections {
++            target: FileOperations
++            function onTransferWarning() { operationsModal.expanded = true; }
++        }
++
+         // Operations & Background Activity Modal
+         OperationsModal {
+@@ -574,8 +579,16 @@
+         NewItemModal {
+             id: newItemModal
++            property var pendingDrop: null
++            onExpandedChanged: if (!expanded) pendingDrop = null
+             onAccepted: text => {
+                 let currentDir = window.getActiveDirectory();
+                 if (title === qsTr("Create New Folder")) {
+-                    FileOperations.createDirectory(currentDir, text);
++                    if (pendingDrop) {
++                        const fullPath = FileOperations.createDirectory(pendingDrop.dest, text);
++                        if (fullPath)
++                            FileOperations.moveFiles(pendingDrop.sources, fullPath);
++                    } else {
++                        FileOperations.createDirectory(currentDir, text);
++                    }
+                 } else if (title === qsTr("Create New File")) {
+                     FileOperations.createFile(currentDir, text);
+@@ -641,13 +654,6 @@
+                     newItemModal.icon = "create_new_folder";
+                     newItemModal.initialText = qsTr("New Folder");
++                    newItemModal.pendingDrop = { dest, sources: sources.slice() };
+                     newItemModal.expanded = true;
+-                    let pendingMove = sources.slice();
+-                    let handler = function(folderName) {
+-                        newItemModal.accepted.disconnect(handler);
+-                        let fullPath = dest + "/" + folderName;
+-                        FileOperations.createDirectory(dest, folderName);
+-                        FileOperations.moveFiles(pendingMove, fullPath);
+-                    };
+-                    newItemModal.accepted.connect(handler);
+                 }
+             }
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -271,2 +271,21 @@
+     RENAME atlas.svg
+ )
++
++include(CTest)
++if(BUILD_TESTING)
++    # Empty Trash must never enumerate mounted volumes during package tests.
++    file(READ src/core/trashlocations.cpp trash_fixture)
++    string(REPLACE "QStorageInfo::mountedVolumes()" "QList<QStorageInfo>{}" trash_fixture "${trash_fixture}")
++    if(trash_fixture MATCHES "mountedVolumes")
++        message(FATAL_ERROR "Unable to isolate the test trash")
++    endif()
++    file(WRITE "${CMAKE_CURRENT_BINARY_DIR}/testtrash.cpp" "${trash_fixture}")
++    add_executable(collision_test tests/caelestia.cpp
++        src/core/fileoperations.cpp "${CMAKE_CURRENT_BINARY_DIR}/testtrash.cpp"
++        src/core/recentfiles.cpp src/core/catboxuploader.cpp src/config/colours.cpp)
++    target_include_directories(collision_test PRIVATE src src/core)
++    target_link_options(collision_test PRIVATE -Wl,--wrap=renameat2 -Wl,--wrap=syncfs)
++    target_link_libraries(collision_test PRIVATE Qt6::Gui Qt6::Concurrent Qt6::Qml Qt6::Network)
++    add_test(NAME collision_test COMMAND collision_test "${CMAKE_CURRENT_SOURCE_DIR}/qml/main.qml")
++    set_tests_properties(collision_test PROPERTIES TIMEOUT 30)
++endif()

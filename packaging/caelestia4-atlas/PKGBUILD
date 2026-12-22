@@ -6,13 +6,14 @@ _pkgname=atlas
 _commit=f93ebc2863300f99ba807a523d708d279dcc8b0b # v1.3.1
 pkgname=caelestia4-atlas
 pkgver=1.3.1
-pkgrel=2
+pkgrel=3
 pkgdesc='Atlas file manager pinned for caelestia_4'
 arch=(x86_64)
 url='https://github.com/AstraSuite/Atlas'
 license=('GPL-3.0-only')
 depends=(qt6-base qt6-declarative qt6-svg qt6-multimedia exiv2)
 makedepends=(cmake ninja git)
+checkdepends=(rsync tar gzip)
 optdepends=('udisks2: external drives (mount, unmount)'
             'gvfs: network locations (SFTP, SMB, FTP, NFS, WebDAV)'
             'xdg-utils: open files with their default application'
@@ -25,8 +26,16 @@ optdepends=('udisks2: external drives (mount, unmount)'
             'papirus-icon-theme: folder colours')
 provides=("$_pkgname")
 conflicts=("$_pkgname" "$_pkgname-git")
-source=("$_pkgname::git+$url.git#commit=$_commit")
-sha256sums=('SKIP')
+source=("$_pkgname::git+$url.git#commit=$_commit" 0001-no-overwrite.patch collision-test.cpp)
+sha256sums=('SKIP'
+            '75a07ab9378ff40846633edc11ed9023aba17e1d17bfc1f6688d986312fde524'
+            '8478132f51ed7e2b76bb91b86559d0dc916885b3bf0a2754a5702173773b15ab')
+
+prepare() {
+  cd "$_pkgname"
+  patch -Np1 -i "$srcdir/0001-no-overwrite.patch"
+  install -Dm644 "$srcdir/collision-test.cpp" tests/caelestia.cpp
+}
 
 build() {
   cd "$_pkgname"
@@ -35,6 +44,10 @@ build() {
     -DCMAKE_INSTALL_PREFIX=/usr \
     -DATLAS_VERSION="$pkgver"
   cmake --build build
+}
+
+check() {
+  ctest --test-dir "$_pkgname/build" --output-on-failure
 }
 
 package() {
