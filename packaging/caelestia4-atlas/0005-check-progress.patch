@@ -1,0 +1,392 @@
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -285,7 +285,7 @@
+         src/core/recentfiles.cpp src/core/catboxuploader.cpp src/config/colours.cpp)
+     target_include_directories(collision_test PRIVATE src src/core)
+     target_link_options(collision_test PRIVATE -Wl,--wrap=renameat2 -Wl,--wrap=renameat -Wl,--wrap=syncfs -Wl,--wrap=futimens -Wl,--wrap=utimensat
+-        -Wl,--wrap=lstat -Wl,--wrap=fstatat -Wl,--wrap=fstat -Wl,--wrap=fstatfs)
++        -Wl,--wrap=lstat -Wl,--wrap=fstatat -Wl,--wrap=fstat -Wl,--wrap=fstatfs -Wl,--wrap=read)
+     target_link_libraries(collision_test PRIVATE Qt6::Gui Qt6::Concurrent Qt6::Qml Qt6::Network)
+     add_test(NAME collision_test COMMAND collision_test "${CMAKE_CURRENT_SOURCE_DIR}/qml/main.qml")
+     set_tests_properties(collision_test PROPERTIES TIMEOUT 30)
+--- a/src/core/fileoperations.cpp
++++ b/src/core/fileoperations.cpp
+@@ -326,6 +326,7 @@
+ }
+
+ struct FileOperations::Retained {
++    bool cancelled = false;
+     int count = 0;
+     QStringList names;
+
+@@ -336,6 +337,8 @@
+     }
+
+     QString message() const {
++        if (cancelled)
++            return tr("Check cancelled. Everything not yet moved stays in the source; the copy is complete.");
+         const QString reason = count == 1
+             ? tr("1 item was kept in the source because it changed or could not be copied")
+             : tr("%1 items were kept in the source because they changed or could not be copied").arg(count);
+@@ -346,6 +349,16 @@
+ // Remember only entries we saw before copying. In particular, never use a
+ // recursive delete on a live tree after staging a cross-filesystem move.
+ struct FileOperations::SourceTree {
++    explicit SourceTree(FileOperations* owner) : op(owner) {}
++    FileOperations* const op;
++
++    bool stop(Retained& kept, const QByteArray& name) const {
++        if (!op->m_cancelRequested.load()) return false;
++        kept.cancelled = true;
++        kept.add(name);
++        return true;
++    }
++
+     enum class Volume { Local, Fat, Other };
+     QHash<dev_t, Volume> volumes;
+
+@@ -405,8 +418,21 @@
+
+     // Compare against the published name, including numbered destinations.
+     // Any read error, short read or concurrent change keeps the source.
+-    static bool sameBytes(int parent, const char* name, int target, const char* copy,
+-                          const struct stat& now) {
++    bool sameBytes(int parent, const char* name, int target, const char* copy,
++                   const struct stat& now) const {
++        // All comparisons run on workers. Queue only values, never references
++        // to this short-lived snapshot or its open descriptors.
++        const auto label = tr("Checking the copy of %1").arg(QFile::decodeName(name));
++        auto report = [progress = op->m_progress, label](qreal value) {
++            QMetaObject::invokeMethod(progress, [progress, label, value] {
++                progress->setStatusText(label);
++                progress->setCurrentItem({});
++                progress->setProgress(value);
++            });
++        };
++        report(0);
++        QElapsedTimer timer;
++        timer.start();
+         constexpr int flags = O_RDONLY | O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC;
+         const int a = ::openat(parent, name, flags);
+         if (a < 0) return false;
+@@ -426,9 +452,15 @@
+         QByteArray left(128 * 1024, Qt::Uninitialized), right(left.size(), Qt::Uninitialized);
+         for (off_t remaining = src.st_size; remaining > 0;) {
+             const auto n = std::min<off_t>(remaining, left.size());
+-            if (::read(a, left.data(), n) != n || ::read(b, right.data(), n) != n ||
++            if (op->m_cancelRequested.load() || ::read(a, left.data(), n) != n ||
++                op->m_cancelRequested.load() || ::read(b, right.data(), n) != n ||
+                 std::memcmp(left.constData(), right.constData(), n) != 0) return false;
++            const bool first = remaining == src.st_size;
+             remaining -= n;
++            if (first || !remaining || timer.elapsed() >= 100) {
++                report(qreal(src.st_size - remaining) / src.st_size);
++                timer.restart();
++            }
+         }
+         struct stat end{};
+         return !::fstatat(target, copy, &end, AT_SYMLINK_NOFOLLOW) && unchanged(dst, end) &&
+@@ -453,6 +485,7 @@
+     // cleanup into a different tree. Unknown names are additions, not ours.
+     bool retireAt(int parent, const QByteArray& name, const QByteArray& path,
+                   int target, const QByteArray& copy, Retained& kept) const {
++        if (stop(kept, name)) return true;
+         const auto it = entries.constFind(path);
+         struct stat now{};
+         if (::fstatat(parent, name.constData(), &now, AT_SYMLINK_NOFOLLOW) != 0)
+@@ -470,8 +503,15 @@
+                                  (changed || it->recent || it->volume != Volume::Local);
+             if (it->size != now.st_size || it->modified.tv_sec != now.st_mtim.tv_sec ||
+                 it->modified.tv_nsec != now.st_mtim.tv_nsec ||
+-                (it->links == 1 && changed && it->volume != Volume::Fat) ||
+-                (compare && !sameBytes(parent, name.constData(), target, copy.constData(), now))) {
++                (it->links == 1 && changed && it->volume != Volume::Fat)) {
++                kept.add(name);
++                return true;
++            }
++            const bool equal = !compare || sameBytes(parent, name.constData(), target, copy.constData(), now);
++            // Publication already succeeded. Keep the copy (and its undo
++            // record), but never unlink the source after a cancelled read.
++            if (stop(kept, name)) return true;
++            if (!equal) {
+                 kept.add(name);
+                 return true;
+             }
+@@ -505,6 +545,7 @@
+             const QByteArray child(entry->d_name);
+             if (child == "." || child == "..") continue;
+             if (!retireAt(fd, child, path + '/' + child, output, child, kept)) return false;
++            if (kept.cancelled) return true;
+         }
+         if (kept.count != before) return true;
+         if (::fstatat(parent, name.constData(), &now, AT_SYMLINK_NOFOLLOW) != 0)
+@@ -637,7 +678,8 @@
+             processedBytes += bytesRead;
+             if (totalBytes > 0) {
+                 qreal p = static_cast<qreal>(processedBytes) / totalBytes;
+-                QMetaObject::invokeMethod(m_progress, [this, p, src]() {
++                QMetaObject::invokeMethod(m_progress, [this, p, src, moving = tree != nullptr]() {
++                    if (moving) m_progress->setStatusText(tr("Moving files..."));
+                     m_progress->setProgress(p);
+                     m_progress->setCurrentItem(src);
+                 });
+@@ -737,7 +779,7 @@
+         done.type = moving ? UndoAction::Move : UndoAction::Copy;
+         done.targetDir = directory;
+         int special = 0;
+-        SourceTree rsyncTree;
++        SourceTree rsyncTree(this);
+         const auto total = calculateTotalSize(sources, &special,
+             moving && engine == RsyncEngine && targets.isEmpty() ? &rsyncTree : nullptr);
+         Retained kept;
+@@ -783,7 +825,7 @@
+                 destinations << requested;
+                 continue;
+             }
+-            SourceTree tree;
++            SourceTree tree(this);
+             QTemporaryDir stage(parent + "/.atlas-XXXXXX");
+             const auto item = stage.filePath(fi.fileName());
+             if (!stage.isValid() || !copyRecursively(src, item, m_cancelRequested, processed, total,
+@@ -860,8 +902,10 @@
+                 }
+             }
+             m_progress->setRunning(false);
+-            m_progress->setProgress(1.0);
+-            if (kept.count)
++            if (!kept.cancelled) m_progress->setProgress(1.0);
++            if (kept.cancelled)
++                warnTransfer(false, kept.message());
++            else if (kept.count)
+                 warnTransfer(ok, (ok ? tr("Move finished") : tr("Move incomplete")) +
+                     ". " + kept.message() +
+                     (error.isEmpty() ? QString{} : " — " + error));
+@@ -1043,8 +1087,10 @@
+ }
+
+ void FileOperations::trashItems(const QStringList& paths, const UndoAction& creation) {
++    m_cancelRequested = false;
++    m_progress->setProgress(0);
++    m_progress->setStatusText(tr("Moving to trash..."));
+     m_progress->setRunning(true);
+-    m_progress->setStatusText(tr("Moving to trash..."));
+
+     const Replay replay = m_replay;
+     (void)QtConcurrent::run([this, paths, replay, creation]() {
+@@ -1117,6 +1163,10 @@
+             }
+             trashedSources << fi.absoluteFilePath();
+             trashInfoPaths << infoFile;
++            if (kept.cancelled) {
++                allSuccess = false;
++                break;
++            }
+         }
+
+         QMetaObject::invokeMethod(this, [this, allSuccess, trashedSources, trashInfoPaths, replay, creation, incomplete, kept]() {
+@@ -1179,7 +1229,7 @@
+     std::atomic<bool> cancel{false};
+     qint64 bytes = 0;
+     const auto item = stage.filePath("item");
+-    SourceTree tree;
++    SourceTree tree(this);
+     if (!stage.isValid() || !copyRecursively(src, item, cancel, bytes, 0, nullptr, &tree) || !flushTarget(item))
+         return TrashMove::Failed;
+     if (!publish(item, dest, &linked))
+@@ -1190,7 +1240,13 @@
+ }
+
+ void FileOperations::restoreFromTrash(const QString& targetPath) {
+-    restoreItem(targetPath);
++    restoreSelection({targetPath});
++}
++
++void FileOperations::restoreSelection(const QStringList& paths) {
++    UndoAction action;
++    action.trashInfoPaths = paths;
++    restoreItems(action, Replay::None);
+ }
+
+ static QString trashPayload(const QString& targetPath) {
+@@ -1199,7 +1255,60 @@
+     return baseDir + "/files/" + QFileInfo(targetPath).completeBaseName();
+ }
+
+-QString FileOperations::restoreItem(const QString& targetPath) {
++// Restore used to block the GUI while reading both files. Keep the whole
++// selection on one worker so Cancel and progress belong to one operation.
++void FileOperations::restoreItems(UndoAction action, Replay replay) {
++    if (action.trashInfoPaths.isEmpty()) return;
++    m_cancelRequested = false;
++    m_progress->setRunning(true);
++    m_progress->setProgress(0);
++    m_progress->setStatusText(tr("Restoring from Trash"));
++    (void)QtConcurrent::run([this, action, replay]() mutable {
++        Retained kept;
++        QStringList warnings;
++        action.sourcePaths.clear();
++        for (const auto& info : action.trashInfoPaths) {
++            const auto restored = restoreItem(info, kept, warnings);
++            if (!restored.isEmpty()) action.sourcePaths << restored;
++            if (kept.cancelled) break;
++        }
++        QMetaObject::invokeMethod(this, [this, action, replay, kept, warnings]() mutable {
++            m_progress->setRunning(false);
++            const auto restored = action.sourcePaths;
++            const bool complete = warnings.isEmpty() && !kept.cancelled &&
++                                  restored.size() == action.trashInfoPaths.size();
++            if (replay == Replay::Undo && !restored.isEmpty()) {
++                m_redoStack.push_back(action);
++                emit undoStackChanged();
++            } else if (replay == Replay::Redo) {
++                const auto info = action.trashInfoPaths.first();
++                if (restored.isEmpty()) {
++                    if (missingEntry(info) || missingEntry(trashPayload(info))) {
++                        warnTransfer(false, tr("Redo skipped. Item no longer in Trash: %1").arg(action.newPath));
++                        return;
++                    }
++                    m_redoStack.push_back(action);
++                } else {
++                    action.newPath = restored.first();
++                    action.trashInfoPaths.clear();
++                    action.emptyFileStamp.clear();
++                    m_undoStack.push_back(action);
++                }
++                emit undoStackChanged();
++            }
++            if (kept.count) warnings << kept.message();
++            if (!warnings.isEmpty())
++                warnTransfer(complete, warnings.join(" — "));
++            else if (!complete)
++                warnTransfer(false, tr("Could not restore all selected items"));
++            else
++                emit operationFinished(true, replay == Replay::Undo ? tr("Undid trash") :
++                    tr("Restored %1").arg(QFileInfo(restored.last()).fileName()));
++        });
++    });
++}
++
++QString FileOperations::restoreItem(const QString& targetPath, Retained& kept, QStringList& warnings) {
+     const QString trashedFile = trashPayload(targetPath);
+
+     const TrashLocation location = TrashLocations::forTrashedFile(trashedFile);
+@@ -1231,17 +1340,13 @@
+     QDir().mkpath(destFi.absolutePath());
+
+     origPath = available(origPath, QFileInfo(trashedFile).isDir());
+-    Retained kept;
++    const int before = kept.count;
+     const auto result = moveTrashEntry(trashedFile, origPath, kept);
+-    if (kept.count) {
+-        warnTransfer(result == TrashMove::Complete, tr("Restoring from Trash") + " — " + kept.message());
+-        return origPath;
+-    }
+     if (result == TrashMove::Published)
+-        warnTransfer(false, tr("Restored %1 but could not finish trash cleanup").arg(origPath));
++        warnings << tr("Restored %1 but could not finish trash cleanup").arg(origPath);
++    if (kept.count != before) return origPath;
+     if (result == TrashMove::Complete) {
+         QFile::remove(infoPath);
+-        emit operationFinished(true, tr("Restored %1").arg(QFileInfo(origPath).fileName()));
+         return origPath;
+     }
+     return {};
+@@ -1476,6 +1581,10 @@
+ }
+
+ void FileOperations::undo() {
++    if (m_progress->running()) {
++        warnTransfer(false, tr("Wait for the current operation to finish"));
++        return;
++    }
+     if (m_undoStack.isEmpty()) return;
+     UndoAction action = m_undoStack.takeLast();
+     emit undoStackChanged();
+@@ -1524,41 +1633,22 @@
+         emit undoStackChanged();
+         emit operationFinished(true, tr("Undid rename"));
+     } else if (action.type == UndoAction::MoveToTrash) {
+-        action.sourcePaths.clear();
+-        for (const QString& info : action.trashInfoPaths) {
+-            const auto restored = restoreItem(info);
+-            if (!restored.isEmpty())
+-                action.sourcePaths << restored;
+-        }
+-        if (!action.sourcePaths.isEmpty())
+-            m_redoStack.push_back(action);
+-        emit undoStackChanged();
+-        emit operationFinished(true, tr("Undid trash"));
++        restoreItems(action, Replay::Undo);
+     }
+ }
+
+ void FileOperations::redo() {
++    if (m_progress->running()) {
++        warnTransfer(false, tr("Wait for the current operation to finish"));
++        return;
++    }
+     if (m_redoStack.isEmpty()) return;
+     UndoAction action = m_redoStack.takeLast();
+     emit undoStackChanged();
+
+     if ((action.type == UndoAction::CreateDirectory || action.type == UndoAction::CreateFile)
+         && !action.trashInfoPaths.isEmpty()) {
+-        const auto info = action.trashInfoPaths.first();
+-        const auto restored = restoreItem(info);
+-        if (restored.isEmpty()) {
+-            if (missingEntry(info) || missingEntry(trashPayload(info))) {
+-                warnTransfer(false, tr("Redo skipped. Item no longer in Trash: %1").arg(action.newPath));
+-                return;
+-            }
+-            m_redoStack.push_back(action);
+-        } else {
+-            action.newPath = restored;
+-            action.trashInfoPaths.clear();
+-            action.emptyFileStamp.clear();
+-            m_undoStack.push_back(action);
+-        }
+-        emit undoStackChanged();
++        restoreItems(action, Replay::Redo);
+         return;
+     }
+
+--- a/src/core/fileoperations.hpp
++++ b/src/core/fileoperations.hpp
+@@ -123,6 +123,7 @@
+     Q_INVOKABLE void deleteFiles(const QStringList& paths, bool permanent = false);
+     Q_INVOKABLE void deletePermanently(const QStringList& paths);
+     Q_INVOKABLE void moveToTrash(const QStringList& paths);
++    Q_INVOKABLE void restoreSelection(const QStringList& paths);
+     Q_INVOKABLE void restoreFromTrash(const QString& trashInfoPath);
+     Q_INVOKABLE void removeFromRecent(const QStringList& paths);
+     Q_INVOKABLE void emptyTrash();
+@@ -181,7 +182,7 @@
+     enum class TrashMove { Failed, Published, Complete };
+     TrashMove moveTrashEntry(const QString& src, const QString& dest, Retained& kept);
+     void trashItems(const QStringList& paths, const UndoAction& creation);
+-    QString restoreItem(const QString& targetPath);
++    QString restoreItem(const QString& targetPath, Retained& kept, QStringList& warnings);
+     bool copyRecursively(const QString& src, const QString& dest, std::atomic<bool>& cancelFlag, qint64& processedBytes, qint64 totalBytes, int* skipped = nullptr, SourceTree* tree = nullptr);
+     bool removeRecursively(const QString& path);
+     qint64 calculateTotalSize(const QStringList& paths, int* special = nullptr, SourceTree* tree = nullptr);
+@@ -197,6 +198,7 @@
+     // finish asynchronously. Each operation snapshots this when it starts to
+     // decide whether to record itself and whether to clear the redo stack.
+     enum class Replay { None, Undo, Redo };
++    void restoreItems(UndoAction action, Replay replay);
+     void recordUndo(const UndoAction& action, Replay replay);
+
+     FileOperationProgress* m_progress = nullptr;
+--- a/qml/main.qml
++++ b/qml/main.qml
+@@ -461,9 +461,7 @@
+                     newItemModal.initialText = "untitled.txt";
+                     newItemModal.expanded = true;
+                 } else if (action === "restore" && item) {
+-                    for (let i = 0; i < targetPaths.length; ++i) {
+-                        FileOperations.restoreFromTrash(targetPaths[i]);
+-                    }
++                    FileOperations.restoreSelection(targetPaths);
+                 } else if (action === "removeFromRecent" && item) {
+                     FileOperations.removeFromRecent(targetPaths);
+                     if (splitContainer.activeModel) {

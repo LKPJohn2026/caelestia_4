@@ -68,6 +68,20 @@ extern "C" int __wrap_fstatfs(int fd, struct statfs* fs) {
     return result;
 }
 
+// Slow only the verification loop so the GUI thread can cancel after
+// observing partial progress. Count reads to catch a late cancellation
+// that preserves the files but still reads both all the way to EOF.
+static std::atomic_bool slowCheck = false;
+static std::atomic_int checkReads = 0;
+extern "C" ssize_t __real_read(int, void*, size_t);
+extern "C" ssize_t __wrap_read(int fd, void* data, size_t size) {
+    if (slowCheck && size == 128 * 1024) {
+        ++checkReads;
+        QThread::msleep(20);
+    }
+    return __real_read(fd, data, size);
+}
+
 static std::atomic_bool denyTimes = false;
 static std::atomic_int deniedFiles = 0, deniedPaths = 0;
 extern "C" int __real_futimens(int, const timespec*);
@@ -122,8 +136,8 @@ extern "C" int __wrap_renameat2(int source, const char* from, int target, const 
             return -1;
         }
     }
-    if ((path.contains("/from/p5-") && !path.contains("/.atlas-")) ||
-        path.endsWith("/from/blocked-trash") || path.endsWith("/from/unsynced") ||
+    if (((path.contains("/from/p5-") || path.contains("/from/p6-")) && !path.contains("/.atlas-")) ||
+        path.endsWith("/Trash/files/p6-restore") || path.endsWith("/from/blocked-trash") || path.endsWith("/from/unsynced") ||
         path.endsWith("/from/f1-standard") || (path.endsWith("/from/f1-rsync") && !path.contains("/.atlas-")) ||
         path.endsWith("/from/g1-move") || path.endsWith("/from/f1-trash") || path.endsWith("/from/f1-single")) {
         errno = EXDEV;
@@ -382,6 +396,68 @@ int main(int argc, char** argv) {
     }
     op->setTransferEngine(FileOperations::StandardEngine);
 
+    // Comparison happens after publication. Cancel from the event loop,
+    // then repeat the same kind of move to check that Cancel is reset.
+    const QByteArray payload(1024 * 1024, 'x');
+    for (const QString& name : {QString("p6-standard"), QString("p6-rsync"), QString("p6-trash"), QString("p6-restore")}) {
+        const bool trashing = name == "p6-trash";
+        const bool restoring = name == "p6-restore";
+        const QString dst = trashing || restoring ? home.filePath("Trash/files/") : b;
+        op->setTransferEngine(name == "p6-rsync" ? FileOperations::RsyncEngine : FileOperations::StandardEngine);
+        auto move = [&](const QString& item) {
+            put(a + item, payload);
+            status.clear();
+            QStringList selection{a + item};
+            if (!restoring && item == name) {
+                put(a + name + "-pending");
+                selection << a + name + "-pending";
+            }
+            if (trashing || restoring) op->moveToTrash(selection);
+            else op->moveFiles(selection, b);
+            wait();
+        };
+        if (restoring) move(name);
+        bool cancelled = false;
+        auto* progress = op->progress();
+        const auto connection = QObject::connect(progress, &atlas::core::FileOperationProgress::progressChanged,
+            &app, [&] {
+                if (!cancelled && progress->running() && progress->progress() > 0 && progress->progress() < 1 &&
+                    progress->statusText().contains("Checking the copy of " + name)) {
+                    cancelled = true;
+                    op->cancelOperation();
+                }
+            });
+        fixture = Fixture::Fat;
+        checkReads = 0;
+        slowCheck = true;
+        if (restoring) {
+            op->restoreFromTrash(home.filePath("Trash/info/" + name + ".trashinfo"));
+            wait();
+        } else {
+            move(name);
+        }
+        slowCheck = false;
+        QObject::disconnect(connection);
+        if (!restoring)
+            check(has(a + name + "-pending") && !QFileInfo::exists(dst + name + "-pending"),
+                  "Cancel processed a later selection");
+        if (trashing || restoring)
+            check(QFileInfo::exists(home.filePath("Trash/info/" + name + ".trashinfo")), "Lost Trash metadata");
+        check(cancelled && checkReads > 0 && checkReads < 16 &&
+              status.contains("Check cancelled. Everything not yet moved stays in the source; the copy is complete.") &&
+              has(a + name, payload) && has(dst + name, payload), qPrintable(name));
+        const auto next = name + "-next";
+        move(next);
+        check(succeeded && !QFileInfo::exists(a + next) && has(dst + next, payload), qPrintable(next));
+        if (restoring) {
+            op->restoreFromTrash(home.filePath("Trash/info/" + next + ".trashinfo"));
+            wait();
+            check(succeeded && has(a + next, payload) && !QFileInfo::exists(dst + next), "Restore after cancellation");
+        }
+        fixture = Fixture::Normal;
+    }
+    op->setTransferEngine(FileOperations::StandardEngine);
+
     // G1: the destination accepts data but refuses explicit modification times.
     put(a + "g1-file");
     put(a + "g1-move");
@@ -490,6 +566,7 @@ int main(int argc, char** argv) {
           QFile::exists(info + "blocked-trash.trashinfo"), "L2 missing metadata or source removal warning");
     ::chmod(QFile::encodeName(blocked + "/locked"), 0755);
     op->restoreFromTrash(info + "blocked-trash.trashinfo");
+    wait();
     check(has(a + "blocked-trash (2)/locked/child"), "L2 published trash was not restorable");
 
     op->createDirectory(a, "populated");
@@ -568,6 +645,7 @@ int main(int argc, char** argv) {
     wait();
     check(succeeded && has(trash + "to-trash/child"), "N4 folder to trash");
     op->restoreFromTrash(info + "to-trash.trashinfo");
+    wait();
     check(succeeded && has(a + "to-trash/child") && !QFileInfo::exists(info + "to-trash.trashinfo"),
           "N4 restore folder from trash");
 
@@ -677,6 +755,7 @@ int main(int argc, char** argv) {
     wait();
     status.clear();
     op->redo();
+    wait();
     check(!succeeded && status.contains("history"), "N1 missing redo was not reported");
     op->redo();
     check(QFileInfo::exists(a + "next") && !op->canRedo(), "N1 emptied trash blocked next redo");
@@ -689,6 +768,29 @@ int main(int argc, char** argv) {
     check(!succeeded && has(a + "visible.atlas-rename-0", "reserved") &&
           has(a + "visible.atlas-rename-1") && status.contains("visible.atlas-rename-1"),
           "N3 interrupted rename needs an exclusive visible recovery name");
+
+    // H1: before the restore callback runs, neither stack may be popped.
+    put(a + "before");
+    op->renameFile(a + "before", "after");
+    op->moveToTrash({a + "after"});
+    wait();
+    op->createFile(a, "later-redo", "");
+    op->undo();
+    op->undo(); // start restoring "after"
+    const QString busy = "Wait for the current operation to finish";
+    op->undo();
+    check(!succeeded && status == busy, "H1 busy undo did not warn");
+    status.clear();
+    op->redo();
+    check(!succeeded && status == busy && !QFileInfo::exists(a + "later-redo"), "H1 busy redo ran");
+    wait();
+    op->undo();
+    check(has(a + "before"), "H1 lost the older undo");
+    op->redo();
+    op->redo();
+    wait();
+    op->redo();
+    check(QFileInfo::exists(a + "later-redo"), "H1 lost the later redo");
 
     return failures ? 1 : 0;
 }
