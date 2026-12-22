@@ -81,7 +81,13 @@ BluetoothAgent::BluetoothAgent(QObject* parent)
     , m_endpoint(new AgentEndpoint(this))
     , m_path(u"/org/caelestia4/agent/"_s + QUuid::createUuid().toString(QUuid::Id128)) {
     m_timeout.setSingleShot(true);
-    connect(&m_timeout, &QTimer::timeout, this, &BluetoothAgent::cancel);
+    m_timeout.setTimerType(Qt::PreciseTimer);
+    connect(&m_timeout, &QTimer::timeout, this, [this] {
+        if (!m_local && !m_request.isEmpty())
+            refuse(displayOnly() ? QDBusMessage{} : m_pending.createErrorReply(canceled, QString{}));
+        else
+            cancel();
+    });
     m_watcher.setWatchMode(QDBusServiceWatcher::WatchForOwnerChange);
     connect(&m_watcher, &QDBusServiceWatcher::serviceOwnerChanged, this,
         [this](const QString&, const QString&, const QString& owner) {
@@ -92,6 +98,7 @@ BluetoothAgent::BluetoothAgent(QObject* parent)
 
 BluetoothAgent::~BluetoothAgent() {
     blockSignals(true);
+    cancelPairing(m_pairPath);
     stop();
 }
 
@@ -99,7 +106,7 @@ void BluetoothAgent::setEnabled(bool enabled) {
     if (m_enabled == enabled)
         return;
     if (enabled) {
-        // Share the same unique bus name as Quickshell's Device1.Pair calls.
+        // Agent1 and Device1.Pair must share the same unique bus name.
         m_bus.emplace(QDBusConnection::systemBus());
         if (!m_bus->isConnected() || !m_bus->registerVirtualObject(m_path, m_endpoint)) {
             m_bus.reset();
@@ -180,6 +187,57 @@ void BluetoothAgent::registerAgent(int retries) {
         });
 }
 
+// Nexus can initiate pairing even when a different agent handles prompts.
+// Keep the original owner for CancelPairing so a restart cannot redirect it.
+bool BluetoothAgent::pairDevice(const QString& path) {
+    if (!m_pairPath.isEmpty() || paused() || !path.startsWith(u"/org/bluez/"))
+        return false;
+    const auto bus = QDBusConnection::systemBus();
+    if (!bus.isConnected())
+        return false;
+    const auto owner = bus.interface()->serviceOwner(bluez).value();
+    if (owner.isEmpty())
+        return false;
+    m_pairOwner = owner;
+    m_pairPath = path;
+    const auto generation = ++m_pairGeneration;
+    const auto call = QDBusMessage::createMethodCall(owner, path, u"org.bluez.Device1"_s, u"Pair"_s);
+    // The default D-Bus timeout expires while a keyboard is still accepting digits.
+    auto* pending = new QDBusPendingCallWatcher(bus.asyncCall(call, 90000), this);
+    connect(pending, &QDBusPendingCallWatcher::finished, this, [this, generation, path](QDBusPendingCallWatcher* result) {
+        result->deleteLater();
+        if (generation != m_pairGeneration)
+            return;
+        // Only a timeout can leave our call outstanding. InProgress, for
+        // example, can refer to a pairing that belongs to another client.
+        const auto error = result->error();
+        if (error.type() == QDBusError::NoReply || error.type() == QDBusError::Timeout ||
+            error.type() == QDBusError::TimedOut || error.name() == u"org.bluez.Error.AuthenticationTimeout")
+            cancelPairing(path);
+        else {
+            m_pairPath.clear();
+            m_pairOwner.clear();
+        }
+        emit pairFinished(path, !result->isError());
+    });
+    return true;
+}
+
+void BluetoothAgent::cancelPairing(const QString& path) {
+    if (path.isEmpty() || path != m_pairPath)
+        return;
+    // A late reply must not finish a newer attempt, even on the same path.
+    ++m_pairGeneration;
+    QDBusConnection::systemBus().send(
+        QDBusMessage::createMethodCall(m_pairOwner, path, u"org.bluez.Device1"_s, u"CancelPairing"_s));
+    m_pairPath.clear();
+    m_pairOwner.clear();
+}
+
+bool BluetoothAgent::paused() const {
+    return m_rejects >= 3 && !m_window.hasExpired(30000);
+}
+
 void BluetoothAgent::setLocked(bool locked) {
     if (m_locked == locked)
         return;
@@ -206,9 +264,13 @@ void BluetoothAgent::watchDevice(bool on) {
 
 void BluetoothAgent::deviceChanged(
     const QString& interface, const QVariantMap& changed, const QStringList&, const QDBusMessage& signal) {
-    if (interface == u"org.bluez.Device1" && signal.service() == m_owner && displayOnly() &&
-        signal.path() == m_request.value(u"device"_s).toString() && changed.value(u"Paired"_s).toBool())
+    if (interface != u"org.bluez.Device1" || signal.service() != m_owner || !displayOnly() ||
+        signal.path() != m_request.value(u"device"_s).toString())
+        return;
+    if (changed.value(u"Paired"_s).toBool())
         cancel();
+    else if (!changed.value(u"Connected"_s, true).toBool())
+        cancel(true);
 }
 
 void BluetoothAgent::finish(const QDBusMessage& response) {
@@ -222,9 +284,42 @@ void BluetoothAgent::finish(const QDBusMessage& response) {
     emit requestChanged();
 }
 
-void BluetoothAgent::cancel() {
-    if (!m_request.isEmpty())
-        finish(displayOnly() ? QDBusMessage{} : m_pending.createErrorReply(canceled, QString{}));
+void BluetoothAgent::cancel(bool peerEnded) {
+    if (m_request.isEmpty())
+        return;
+    const auto response = displayOnly() ? QDBusMessage{} : m_pending.createErrorReply(canceled, QString{});
+    // BlueZ can send both a disconnect and Cancel. Clearing the request
+    // on the first event prevents charging the same attempt twice.
+    if (peerEnded && !m_local)
+        refuse(response, true);
+    else
+        finish(response);
+}
+
+void BluetoothAgent::markLocal(const QString& token) {
+    if (!token.isEmpty() && token == m_request.value(u"token"_s).toString())
+        m_local = true;
+}
+
+void BluetoothAgent::cancelLocal(const QString& token) {
+    if (m_local && !token.isEmpty() && token == m_request.value(u"token"_s).toString())
+        cancel();
+}
+
+void BluetoothAgent::refuse(const QDBusMessage& response, bool silent) {
+    if (m_request.value(u"method"_s) == u"AuthorizeService"_s) {
+        finish(response);
+        if (!silent)
+            emit serviceRefused();
+        return;
+    }
+    m_window.start();
+    ++m_rejects;
+    finish(response);
+    if (m_rejects >= 3)
+        emit pairingPaused();
+    else if (!silent)
+        emit pairingRefused();
 }
 
 bool BluetoothAgent::handle(const QDBusMessage& call) {
@@ -244,18 +339,19 @@ bool BluetoothAgent::handle(const QDBusMessage& call) {
         if (method == u"Release")
             changeOwner({});
         else
-            cancel();
+            cancel(true);
         return true;
     }
-    if (m_locked || (m_rejects >= 3 && !m_window.hasExpired(30000)))
+    if (m_locked || (method != u"AuthorizeService" && paused()))
         return reject();
 
     const auto args = call.arguments();
     const auto path = args.first().value<QDBusObjectPath>().path();
     const bool display = method.startsWith(u"Display");
-    const bool update = !m_request.isEmpty();
-    if (update && (!display || method != m_request.value(u"method"_s).toString() ||
-                      path != m_request.value(u"device"_s).toString()))
+    // Never replace a pending consent reply. A display has already been
+    // acknowledged and can be superseded even if BlueZ omitted Cancel.
+    const bool sameDevice = path == m_request.value(u"device"_s).toString();
+    if (!m_request.isEmpty() && (!displayOnly() || (!display && sameDevice)))
         return reject();
 
     QVariantMap request{ { u"method"_s, method }, { u"device"_s, path } };
@@ -271,10 +367,21 @@ bool BluetoothAgent::handle(const QDBusMessage& call) {
         request.insert(u"uuid"_s, args[1]);
     }
 
-    // A keyboard may still be receiving digits after 20 seconds. Extend display
-    // time on progress only. Never extend the deadline for a consent reply.
-    const bool progress = method == u"DisplayPasskey" &&
-                          request.value(u"entered"_s).toUInt() > m_request.value(u"entered"_s).toUInt();
+    const bool update = display && sameDevice && method == m_request.value(u"method"_s).toString() &&
+                        request.value(u"code"_s) == m_request.value(u"code"_s);
+    const auto entered = request.value(u"entered"_s).toUInt();
+    if (method == u"DisplayPasskey")
+        request.insert(u"hasProgress"_s, entered > 0 || (update && m_request.value(u"hasProgress"_s).toBool()));
+    if (!update) {
+        if (displayOnly())
+            watchDevice(false);
+        m_local = false;
+        // Measure inactivity between requests, not time spent waiting for
+        // input. Three consecutive 20 s timeouts must still trigger a pause.
+        if (m_window.isValid() && m_window.hasExpired(30000))
+            m_rejects = 0;
+    }
+    const bool progress = entered > m_request.value(u"entered"_s).toUInt();
     request.insert(u"token"_s, update ? m_request.value(u"token"_s) : QUuid::createUuid().toString());
     m_request = request;
     if (display) {
@@ -286,7 +393,7 @@ bool BluetoothAgent::handle(const QDBusMessage& call) {
         m_pending = call;
     }
     if (!update || progress)
-        m_timeout.start(20000);
+        m_timeout.start(display ? 60000 : 20000);
     emit requestChanged();
     return true;
 }
@@ -295,12 +402,7 @@ bool BluetoothAgent::answer(const QString& token, bool accept, const QString& in
     if (m_locked || m_request.isEmpty() || displayOnly() || token != m_request.value(u"token"_s).toString())
         return false;
     if (!accept) {
-        if (!m_window.isValid() || m_window.hasExpired(30000)) {
-            m_window.start();
-            m_rejects = 0;
-        }
-        ++m_rejects;
-        finish(m_pending.createErrorReply(rejected, QString{}));
+        refuse(m_pending.createErrorReply(rejected, QString{}));
         return true;
     }
     const auto method = m_pending.member();

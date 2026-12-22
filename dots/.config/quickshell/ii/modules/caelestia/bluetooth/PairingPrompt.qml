@@ -40,7 +40,7 @@ Scope {
             implicitHeight: Math.min(card.implicitHeight, modelData.height)
             exclusionMode: ExclusionMode.Ignore
             WlrLayershell.layer: WlrLayer.Overlay
-            WlrLayershell.keyboardFocus: root.service.needsInput ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
+            WlrLayershell.keyboardFocus: card.keyboardMode
 
             Flickable {
                 anchors.fill: parent

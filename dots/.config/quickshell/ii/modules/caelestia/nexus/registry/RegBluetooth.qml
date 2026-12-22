@@ -26,7 +26,7 @@ QtObject {
                 route: "bluetooth",
                 section: Tr.mark("Bluetooth"),
                 title: Tr.mark("Answer pairing requests here"),
-                desc: Tr.mark("Show prompts for Bluetooth pairing started from this shell"),
+                desc: Tr.mark("Show Bluetooth pairing prompts here, including requests from other devices when no other pairing agent is running"),
                 keywords: [Tr.mark("bluetooth"), Tr.mark("pair"), Tr.mark("pairing")],
                 type: "bool"
             },

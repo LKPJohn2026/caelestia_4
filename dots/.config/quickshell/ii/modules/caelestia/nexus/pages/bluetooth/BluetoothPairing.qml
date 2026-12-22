@@ -19,7 +19,7 @@ PageBase {
 
     readonly property BluetoothAdapter adapter: Bluetooth.defaultAdapter
 
-    // Pairing removes the row from the scan model, so the page must own the completion listener.
+    // Keep the initiating page separate from the lifetime of a scan row.
     property BluetoothDevice pairingDevice
 
     readonly property var agent: E4.BluetoothAgentService
@@ -74,10 +74,10 @@ PageBase {
         }
 
         Connections {
-            target: root.pairingDevice
+            target: root.agent
 
-            function onPairedChanged(): void {
-                if (root.visible && root.pairingDevice?.paired) {
+            function onPairedHere(device: QtObject): void {
+                if (root.visible && root.pairingDevice === device) {
                     root.pairingDevice = null;
                     root.nState.closeSubPage();
                 }
@@ -126,7 +126,9 @@ PageBase {
             list.anchors.top: scanIndicator.bottom
 
             model: ScriptModel {
-                values: Bluetooth.devices.values.filter(d => !d.paired).sort((a, b) => (b.pairing - a.pairing) || (!a.deviceName - !b.deviceName) || a.name.localeCompare(b.name) || a.address.localeCompare(b.address))
+                values: Bluetooth.devices.values.filter(d => !d.paired || d === root.agent.localDevice).sort((a, b) =>
+                    (root.agent.isPairing(b) - root.agent.isPairing(a)) || (!a.deviceName - !b.deviceName)
+                    || a.name.localeCompare(b.name) || a.address.localeCompare(b.address))
             }
 
             delegate: Item {
@@ -134,7 +136,8 @@ PageBase {
 
                 required property BluetoothDevice modelData
                 required property int index
-                property real textOpacity: modelData?.pairing ? 0.5 : 1
+                readonly property bool pairing: root.agent.isPairing(modelData)
+                property real textOpacity: pairing ? 0.5 : 1
 
                 anchors.left: deviceList.list.contentItem.left
                 anchors.right: deviceList.list.contentItem.right
@@ -150,11 +153,11 @@ PageBase {
                     radius: Tokens.rounding.extraSmall
                     bottomLeftRadius: newDevice.index === deviceList?.list.count - 1 ? Tokens.rounding.extraLarge : radius
                     bottomRightRadius: newDevice.index === deviceList?.list.count - 1 ? Tokens.rounding.extraLarge : radius
-                    disabled: !newDevice.modelData || newDevice.modelData.pairing || (root.pairingDevice?.pairing ?? false)
+                    disabled: !newDevice.modelData || newDevice.modelData.pairing || !!root.agent.localDevice || !!root.agent.token
 
                     onClicked: {
                         root.pairingDevice = newDevice.modelData;
-                        root.pairingDevice?.pair();
+                        root.agent.startPairing(root.pairingDevice);
                     }
                 }
 
@@ -189,7 +192,7 @@ PageBase {
 
                         StyledText {
                             Layout.fillWidth: true
-                            text: newDevice.modelData?.pairing ? Tr.tr("Pairing...") : (newDevice.modelData?.address ?? "")
+                            text: newDevice.pairing ? Tr.tr("Pairing...") : (newDevice.modelData?.address ?? "")
                             color: Colours.palette.m3outline
                             font: Tokens.font.label.small
                             elide: Text.ElideRight
@@ -200,7 +203,7 @@ PageBase {
                     Loader {
                         asynchronous: true
                         active: opacity > 0
-                        opacity: newDevice.modelData?.pairing ? 1 : 0
+                        opacity: newDevice.pairing ? 1 : 0
 
                         sourceComponent: LoadingIndicator {
                             implicitSize: Math.round(Tokens.font.icon.medium.pointSize * 1.3)

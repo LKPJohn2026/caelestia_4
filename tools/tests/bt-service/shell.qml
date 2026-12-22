@@ -40,10 +40,20 @@ ShellRoot {
             case 3:
                 if (!BluetoothAgent.locked || !service.hyprlockUp)
                     break;
-                Config.optIn = false;
+                // No-match during startup must keep the launch grace.
+                if (Date.now() - GlobalStates.hyprlockAt < 2500)
+                    return;
                 ++step;
                 return;
             case 4:
+                if (BluetoothAgent.locked && Date.now() - GlobalStates.hyprlockAt < 5000)
+                    return;
+                if (BluetoothAgent.locked || service.hyprlockUp)
+                    break;
+                Config.optIn = false;
+                ++step;
+                return;
+            case 5:
                 if (BluetoothAgent.enabled || !BluetoothAgent.locked)
                     break;
                 console.log("SERVICE PASS");

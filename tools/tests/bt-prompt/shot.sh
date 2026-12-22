@@ -12,7 +12,12 @@ import QtQuick
 import Quickshell
 Singleton {
     property Item pairingPage: null
+    signal pairedHere(QtObject device)
+    function isPairing(device: QtObject): bool { return false; }
+    readonly property var localDevice: null
+    readonly property string token: "fixture"
     readonly property bool active: true
+    readonly property bool startedHere: true
     readonly property bool inlinePrompt: true
     readonly property bool needsInput: false
     readonly property string deviceName: "Test headphones"

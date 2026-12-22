@@ -13277,8 +13277,47 @@ msgstr "Đang quay màn hình"
 msgid "Answer pairing requests here"
 msgstr "Trả lời yêu cầu ghép đôi tại đây"
 
-msgid "Show prompts for Bluetooth pairing started from this shell"
-msgstr "Hiện lời nhắc khi bắt đầu ghép đôi Bluetooth từ giao diện này"
+msgid "Show Bluetooth pairing prompts here, including requests from other devices when no other pairing agent is running"
+msgstr "Hiện lời nhắc ghép đôi Bluetooth tại đây, kể cả yêu cầu từ thiết bị khác khi không có chương trình ghép đôi nào khác đang chạy"
+
+msgid "Bluetooth pairing failed."
+msgstr "Ghép đôi Bluetooth không thành công."
+
+msgid "Bluetooth service request refused."
+msgstr "Yêu cầu sử dụng dịch vụ Bluetooth bị từ chối."
+
+msgid "Bluetooth pairing refused."
+msgstr "Yêu cầu ghép đôi Bluetooth bị từ chối."
+
+msgid "Bluetooth pairing paused. Try again later."
+msgstr "Đã tạm dừng ghép đôi Bluetooth. Vui lòng thử lại sau."
+
+msgid "The other device started this pairing."
+msgstr "Thiết bị kia đã yêu cầu ghép đôi."
+
+msgid "Media controls"
+msgstr "Điều khiển phát đa phương tiện"
+
+msgid "Headset and calls"
+msgstr "Tai nghe và cuộc gọi"
+
+msgid "Keyboard or mouse"
+msgstr "Bàn phím hoặc chuột"
+
+msgid "File transfer"
+msgstr "Truyền tệp"
+
+msgid "Network access"
+msgstr "Truy cập mạng"
+
+msgid "Contacts"
+msgstr "Danh bạ"
+
+msgid "Messages"
+msgstr "Tin nhắn"
+
+msgid "Serial port"
+msgstr "Cổng nối tiếp"
 
 msgid "Enter the device PIN."
 msgstr "Nhập mã PIN của thiết bị."

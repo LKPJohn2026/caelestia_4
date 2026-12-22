@@ -2,6 +2,7 @@ pragma ComponentBehavior: Bound
 
 import QtQuick
 import QtQuick.Layouts
+import Quickshell.Wayland
 import Caelestia.Config
 import Caelestia.I18n
 import qs.modules.caelestia.adapters
@@ -18,13 +19,67 @@ StyledRect {
     readonly property string method: request?.method ?? ""
     readonly property bool displayOnly: method === "DisplayPinCode" || method === "DisplayPasskey"
     readonly property bool guarded: !visible || !token || delay.running
+    // Peer-initiated pairing must never take keystrokes intended for another
+    // application. A click grants input only to this request.
+    property string clickedToken: ""
+    readonly property int keyboardMode: {
+        if (!token || !service.needsInput)
+            return WlrKeyboardFocus.None;
+        // OnDemand can leave focus in the previous app until the pointer
+        // moves again, even though the field already shows a caret.
+        return service.startedHere || clickedToken === token ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None;
+    }
     readonly property bool passkey: method === "RequestPasskey"
     readonly property bool inputValid: !service.needsInput || (passkey ? /^[0-9]{1,6}$/.test(input.text) : validPin(input.text))
     readonly property int inset: Tokens.padding.large
 
+    // The layer can outlive its request for a frame during teardown.
+    visible: !!token
     implicitHeight: content.implicitHeight + 2 * inset
     radius: Tokens.rounding.large
     color: Colours.palette.m3surfaceContainerHigh
+
+    // Only interpret UUIDs in the Bluetooth SIG base namespace.
+    function serviceName(uuid: string): string {
+        const match = /^0000([0-9a-f]{4})-0000-1000-8000-00805f9b34fb$/i.exec(uuid);
+        switch (match?.[1]?.toLowerCase()) {
+        case "110a":
+        case "110b":
+        case "110d":
+            return Tr.tr("Audio");
+        case "110c":
+        case "110e":
+        case "110f":
+            return Tr.tr("Media controls");
+        case "1108":
+        case "1112":
+        case "111e":
+        case "111f":
+            return Tr.tr("Headset and calls");
+        case "1124":
+        case "1812":
+            return Tr.tr("Keyboard or mouse");
+        case "1105":
+        case "1106":
+            return Tr.tr("File transfer");
+        case "1115":
+        case "1116":
+        case "1117":
+            return Tr.tr("Network access");
+        case "112e":
+        case "112f":
+        case "1130":
+            return Tr.tr("Contacts");
+        case "1132":
+        case "1133":
+        case "1134":
+            return Tr.tr("Messages");
+        case "1101":
+            return Tr.tr("Serial port");
+        default:
+            return Safety.visibleText(uuid);
+        }
+    }
 
     // BlueZ limits a PIN to 16 octets, not 16 displayed characters.
     function validPin(text: string): bool {
@@ -47,6 +102,9 @@ StyledRect {
     }
 
     function reset(): void {
+        clickedToken = "";
+        if (!service.startedHere)
+            input.focus = false;
         input.keyToken = "";
         input.clear();
         input.isError = false;
@@ -56,7 +114,7 @@ StyledRect {
     }
 
     function focusInput(): void {
-        if (input.visible && input.enabled)
+        if (input.visible && input.enabled && keyboardMode !== WlrKeyboardFocus.None)
             input.forceActiveFocus();
         else
             input.focus = false;
@@ -128,6 +186,13 @@ StyledRect {
 
         StyledText {
             Layout.fillWidth: true
+            visible: !root.service.startedHere && root.method !== "AuthorizeService"
+            wrapMode: Text.Wrap
+            text: Tr.tr("The other device started this pairing.")
+        }
+
+        StyledText {
+            Layout.fillWidth: true
             wrapMode: Text.Wrap
             color: Colours.palette.m3onSurfaceVariant
             font: Tokens.font.body.medium
@@ -155,7 +220,7 @@ StyledRect {
         StyledText {
             Layout.fillWidth: true
             visible: root.method === "AuthorizeService"
-            text: Safety.visibleText(root.request?.uuid ?? "")
+            text: root.serviceName(root.request?.uuid ?? "")
             textFormat: Text.PlainText
             wrapMode: Text.WrapAnywhere
             maximumLineCount: 3
@@ -175,7 +240,8 @@ StyledRect {
 
         StyledText {
             Layout.fillWidth: true
-            visible: root.method === "DisplayPasskey"
+            objectName: "pairingProgress"
+            visible: root.method === "DisplayPasskey" && root.request.hasProgress === true
             horizontalAlignment: Text.AlignHCenter
             text: Tr.tr("%1 of 6 digits entered").arg(root.request?.entered ?? 0)
         }
@@ -187,6 +253,14 @@ StyledRect {
             Layout.fillWidth: true
             visible: root.service.needsInput
             enabled: visible && !!root.token
+            activeFocusOnTab: false
+            readOnly: root.keyboardMode === WlrKeyboardFocus.None
+            onPressed: event => {
+                if (event.button !== Qt.LeftButton)
+                    return;
+                root.clickedToken = root.token;
+                root.focusInput();
+            }
             onVisibleChanged: Qt.callLater(root.focusInput)
             echoMode: TextInput.Password
             inputMethodHints: Qt.ImhSensitiveData | Qt.ImhNoPredictiveText | (root.passkey ? Qt.ImhDigitsOnly : Qt.ImhNone)
@@ -200,7 +274,7 @@ StyledRect {
 
             function handleKey(event: var, down: bool): void {
                 const reject = event.key === Qt.Key_Escape;
-                if (!root.service.needsInput || (!reject && event.key !== Qt.Key_Return && event.key !== Qt.Key_Enter))
+                if (readOnly || !root.service.needsInput || (!reject && event.key !== Qt.Key_Return && event.key !== Qt.Key_Enter))
                     return;
                 event.accepted = true;
                 if (event.isAutoRepeat)

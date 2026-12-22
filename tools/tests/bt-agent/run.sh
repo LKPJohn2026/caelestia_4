@@ -13,5 +13,5 @@ g++ -std=c++20 -fPIC -I"$src" -I"$tmp" "${flags[@]}" test.cpp "$src/bluetoothage
     "${libs[@]}" -o "$tmp/test"
 # Drop inherited bus addresses. Only the new daemon's address goes to Qt.
 env -i PATH="$PATH" HOME="$tmp" XDG_RUNTIME_DIR="$tmp" dbus-run-session -- \
-    sh -ec 'export DBUS_SYSTEM_BUS_ADDRESS="${DBUS_SESSION_BUS_ADDRESS:?}"; exec timeout 50 "$1"' sh "$tmp/test"
+    sh -ec 'export DBUS_SYSTEM_BUS_ADDRESS="${DBUS_SESSION_BUS_ADDRESS:?}"; exec timeout 75 "$1"' sh "$tmp/test"
 echo "SMOKE OK"

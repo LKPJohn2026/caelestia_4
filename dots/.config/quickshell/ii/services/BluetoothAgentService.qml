@@ -31,14 +31,123 @@ Singleton {
 
     // Only the foreground page that initiated this pairing can replace the shell window.
     property Item pairingPage: null
-    readonly property bool inlinePrompt: active && pairingPage !== null && pairingPage.pairingDevice?.dbusPath === request.device
+    readonly property bool inlinePrompt: startedHere && pairingPage !== null && pairingPage.pairingDevice?.dbusPath === request.device
+
+    // The page can close before BlueZ replies. Only an explicit Nexus click
+    // can start an attempt. Never promote a peer request already on screen.
+    property QtObject localDevice: null
+    property string localToken: ""
+    // Keep the path for CancelPairing even if the device object disappears.
+    property string localPath: ""
+
+    // A replacement device may reuse the same BlueZ path. Only the object
+    // selected in Nexus owns the attempt, even when no agent is enabled.
+    function present(device: QtObject): bool {
+        return !!device && Bluetooth.devices.values.some(d => d === device);
+    }
+
+    Connections {
+        target: root.localDevice ? Bluetooth.devices : null
+        function onValuesChanged(): void {
+            if (!root.present(root.localDevice))
+                root.abandonAttempt();
+        }
+    }
+
+    onLocalDeviceChanged: if (!localDevice && attemptDeadline.running) abandonAttempt()
+
+    Timer {
+        id: attemptDeadline
+        interval: 120000
+        onTriggered: root.abandonAttempt()
+    }
+
+    readonly property bool startedHere: active && token === localToken &&
+        !!localDevice && localPath === request.device
+
+    signal pairedHere(QtObject device)
+
+    function isPairing(device: QtObject): bool {
+        return !!device && (device === localDevice || device.pairing);
+    }
+
+    function startPairing(device: var): void {
+        if (localDevice || token || !present(device) || device.paired || device.pairing)
+            return;
+        if (BluetoothAgent.paused()) {
+            notify(Tr.tr("Bluetooth pairing paused. Try again later."));
+            return;
+        }
+        // Device1.Pair uses the agent's bus connection and a 90 s deadline.
+        // Quickshell's pairing flag belongs to its own shorter Pair call.
+        localDevice = device;
+        localPath = device.dbusPath;
+        attemptDeadline.restart();
+        if (!BluetoothAgent.pairDevice(localPath)) {
+            clearAttempt();
+            notify(Tr.tr("Bluetooth pairing failed."));
+        }
+    }
+
+    function clearAttempt(): void {
+        attemptDeadline.stop();
+        if (localToken)
+            BluetoothAgent.cancelLocal(localToken);
+        localToken = "";
+        localPath = "";
+        localDevice = null;
+    }
+
+    function abandonAttempt(refused = false): void {
+        BluetoothAgent.cancelPairing(localPath);
+        clearAttempt();
+        if (!refused)
+            notify(Tr.tr("Bluetooth pairing failed."));
+    }
+
+    function notify(text: string): void {
+        if (!GlobalStates.screenLocked && (!enabled || !hyprlockUp))
+            Quickshell.execDetached(["notify-send", "-e", "-a", "caelestia4", Tr.tr("Bluetooth"), text]);
+    }
+
+    Connections {
+        target: BluetoothAgent
+        function onPairFinished(path: string, success: bool): void {
+            if (!root.localPath || path !== root.localPath)
+                return;
+            const device = root.localDevice;
+            root.clearAttempt();
+            if (!success) {
+                root.notify(BluetoothAgent.paused() ? Tr.tr("Bluetooth pairing paused. Try again later.") : Tr.tr("Bluetooth pairing failed."));
+                return;
+            }
+            // The click grants trust only to a retained bond on this object.
+            if (root.present(device)) {
+                if (device.bonded)
+                    device.trusted = true;
+                root.pairedHere(device);
+            }
+        }
+        function onServiceRefused(): void { root.notify(Tr.tr("Bluetooth service request refused.")); }
+        function onPairingRefused(): void { root.notify(Tr.tr("Bluetooth pairing refused.")); }
+        function onPairingPaused(): void { root.notify(Tr.tr("Bluetooth pairing paused. Try again later.")); }
+    }
 
     function safeName(name: string): string {
         return Safety.visibleText(name || Tr.tr("Unknown device")).replace(/\n/g, "⏎");
     }
 
     function answer(key: string, accept: bool, input: string): bool {
-        return active && key === token && BluetoothAgent.answer(key, accept, input);
+        if (!active || key !== token)
+            return false;
+        // answer() clears the token synchronously. A local rejection
+        // revokes the click even if BlueZ subsequently reports Paired.
+        const revoke = startedHere && !accept;
+        if (!BluetoothAgent.answer(key, accept, input))
+            return false;
+        if (revoke)
+            abandonAttempt(true);
+        return true;
     }
 
     Binding {
@@ -58,14 +167,22 @@ Singleton {
     function probe(): void {
         if (enabled && !lockProbe.running) {
             lockProbe.probingToken = token;
+            lockProbe.launch = GlobalStates.hyprlockAt;
             lockProbe.running = true;
         }
     }
 
     onTokenChanged: {
         checkedToken = "";
-        if (token)
+        localToken = "";
+        if (token) {
+            const r = BluetoothAgent.request;
+            if (localDevice && localPath === r.device && r.method !== "AuthorizeService") {
+                localToken = token;
+                BluetoothAgent.markLocal(token);
+            }
             probe();
+        }
     }
 
     onEnabledChanged: {
@@ -77,7 +194,9 @@ Singleton {
     Connections {
         target: GlobalStates
         function onHyprlockAtChanged(): void {
+            lockProbe.seen = false;
             root.hyprlockUp = true;
+            root.probe();
         }
     }
 
@@ -92,14 +211,22 @@ Singleton {
         id: lockProbe
 
         property string probingToken
+        property real launch
+        property bool seen: false
         command: ["sh", "-c", 'exec pgrep -r R,S,D,T,t,W,P,I -u "$(id -u)" -x hyprlock']
         stdout: SplitParser { onRead: line => {} }
         onExited: (code, status) => {
             if (!root.enabled)
                 return;
-            // Only a clean no-match unlocks. Keep the shell's launch grace
-            // even if an older probe completes just after lock() was called.
-            root.hyprlockUp = status !== 0 || code !== 1 || Date.now() - GlobalStates.hyprlockAt <= 10000;
+            // A no-match during startup is inconclusive until this launch
+            // was seen. Once seen, a clean no-match means it has exited.
+            if (launch !== GlobalStates.hyprlockAt) {
+                Qt.callLater(root.probe);
+                return;
+            }
+            if (status === 0 && code === 0)
+                seen = true;
+            root.hyprlockUp = status !== 0 || code !== 1 || (!seen && Date.now() - launch <= 10000);
             if (root.token === probingToken)
                 root.checkedToken = probingToken;
             else if (root.token)

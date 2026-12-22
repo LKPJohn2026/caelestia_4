@@ -1,6 +1,7 @@
 import QtQuick
 import QtTest
 import Quickshell
+import Quickshell.Wayland
 import qs.modules.caelestia.bluetooth
 
 ShellRoot {
@@ -10,6 +11,7 @@ ShellRoot {
         id: stub
 
         property var request: ({})
+        property bool startedHere: true
         readonly property string deviceName: "<b>headset</b>"
         readonly property bool active: !!request.token
         readonly property bool needsInput: ["RequestPinCode", "RequestPasskey"].includes(request.method)
@@ -62,7 +64,7 @@ ShellRoot {
     }
 
     function show(method, token, entered = 0) {
-        stub.request = {method, token, entered, code: "sample", uuid: "<i>service</i>"};
+        stub.request = {method, token, entered, hasProgress: entered > 0, code: "sample", uuid: "<i>service</i>"};
     }
 
     function click(item) {
@@ -125,7 +127,11 @@ ShellRoot {
                 root.check(!yes.visible && !no.visible && !input.visible, 11);
                 break;
             case 3:
+                root.check(!root.find(card, i => i.visible && i.text === "0 of 6 digits entered"), 32);
                 root.show("DisplayPasskey", "c", 2);
+                root.check(root.control("pairingProgress")?.visible, 33);
+                stub.request = Object.assign({}, stub.request, {entered: 0});
+                root.check(root.control("pairingProgress")?.visible, 34);
                 root.check(!card.guarded && card.token === "c" && !yes.visible, 12);
                 root.show("DisplayPinCode", "d");
                 root.check(!yes.visible && !input.visible, 13);
@@ -184,12 +190,48 @@ ShellRoot {
                 break;
             case 8:
                 root.keyboardIgnored(5);
+                for (const [id, label] of [["110D", "Audio"], ["1124", "Keyboard or mouse"], ["1106", "File transfer"]]) {
+                    stub.request = Object.assign({}, stub.request, {uuid: "0000" + id + "-0000-1000-8000-00805F9B34FB"});
+                    root.check(!!root.find(card, i => i.visible && i.text === label), 35);
+                }
                 root.show("RequestAuthorization", "h");
                 break;
             case 9:
                 root.keyboardIgnored(5);
                 stub.request = {};
                 root.check(card.guarded && !card.token && stub.answers === 5, 22);
+                stub.startedHere = false;
+                root.show("RequestPinCode", "peer");
+                break;
+            case 10:
+                root.check(!!root.find(card, i => i.visible && i.text === "The other device started this pairing."), 36);
+                root.check(!input.activeFocus && card.keyboardMode === WlrKeyboardFocus.None, 37);
+                events.keyClick(Qt.Key_A, Qt.NoModifier, 1);
+                events.keyClick(Qt.Key_Return, Qt.NoModifier, 1);
+                root.check(!input.text && stub.answers === 5, 38);
+                root.click(input);
+                root.check(input.activeFocus && card.keyboardMode === WlrKeyboardFocus.Exclusive, 39);
+                input.text = "example";
+                events.keyClick(Qt.Key_Return, Qt.NoModifier, 1);
+                root.check(stub.answers === 6 && stub.accepted, 40);
+                root.show("RequestPasskey", "peer2");
+                break;
+            case 11:
+                root.check(!input.activeFocus && !input.text && card.keyboardMode === WlrKeyboardFocus.None, 41);
+                root.click(input);
+                root.check(input.activeFocus && card.keyboardMode === WlrKeyboardFocus.Exclusive, 42);
+                events.keyClick(Qt.Key_Escape, Qt.NoModifier, 1);
+                root.check(stub.answers === 7 && !stub.accepted, 45);
+                stub.request = {};
+                root.check(card.keyboardMode === WlrKeyboardFocus.None && !card.visible, 46);
+                root.check(!root.find(card, i => i.visible && i.text === "The other device started this pairing."), 47);
+                stub.startedHere = true;
+                root.show("RequestPinCode", "local");
+                break;
+            case 12:
+                root.check(input.activeFocus && card.keyboardMode === WlrKeyboardFocus.Exclusive, 43);
+                root.show("RequestConfirmation", "confirm");
+                root.check(card.keyboardMode === WlrKeyboardFocus.None, 44);
                 console.log("CARD PASS");
                 Qt.quit();
             }
