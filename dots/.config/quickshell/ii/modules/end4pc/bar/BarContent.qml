@@ -1,4 +1,4 @@
-// Ported from pctrade/end4-pC fdbcc08 (GPL-3.0-or-later as upstream), modules/ii/bar/BarContent.qml; caelestia4 changes: items only from BarControl's fixed id-to-file map (plan D4), reads end4pc.bar and End4PcAppearance, no glass, one delegate for the three sections, the dynamic island added to the middle when the preset lacks it, told which painted surface it sits on, items under its open card fade out and take no input, and that surface too once it is empty
+// Ported from pctrade/end4-pC fdbcc08 (GPL-3.0-or-later as upstream), modules/ii/bar/BarContent.qml; caelestia4 changes: items only from BarControl's fixed id-to-file map (plan D4), reads end4pc.bar and End4PcAppearance, no glass, one delegate for the three sections, the dynamic island added to the middle when the preset lacks it, told which painted surface it sits on, items under its open card fade out and take no input, and that surface too once it is empty, the island's side widgets carry the hover hook for Caelestia's popouts
 import QtQuick
 import QtQuick.Layouts
 import Quickshell
@@ -411,6 +411,11 @@ Item {
                 anchors.verticalCenter: absoluteCenter.verticalCenter
                 active: root.diEnabled && !End4PcState.islandAdded && root.conf.dynamicIsland.leftWidget !== "none" && root.hasItem(root.conf.dynamicIsland.leftWidget)
                 source: active ? root.getWidgetUrl(root.conf.dynamicIsland.leftWidget) : ""
+                // Not in a BarGroup, so it carries the hover hook for Caelestia's popouts itself
+                CaelestiaPopoutHover {
+                    widgetName: root.conf.dynamicIsland.leftWidget
+                    widget: diLeftWidget.item
+                }
             }
 
             // Dynamic island: right (the same rule as the left one)
@@ -427,6 +432,11 @@ Item {
                 anchors.verticalCenter: absoluteCenter.verticalCenter
                 active: root.diEnabled && !End4PcState.islandAdded && root.conf.dynamicIsland.rightWidget !== "none" && root.hasItem(root.conf.dynamicIsland.rightWidget)
                 source: active ? root.getWidgetUrl(root.conf.dynamicIsland.rightWidget) : ""
+                // Not in a BarGroup, so it carries the hover hook for Caelestia's popouts itself
+                CaelestiaPopoutHover {
+                    widgetName: root.conf.dynamicIsland.rightWidget
+                    widget: diRightWidget.item
+                }
             }
 
             RoundCorner {

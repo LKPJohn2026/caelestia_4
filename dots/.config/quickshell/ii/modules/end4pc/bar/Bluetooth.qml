@@ -1,4 +1,4 @@
-// Ported from pctrade/end4-pC fdbcc08 (GPL-3.0-or-later as upstream), modules/ii/bar/Bluetooth.qml; caelestia4 changes: reads end4pc.bar and End4PcAppearance, devices from End4PcBluetooth, a right click toggles Caelestia's utilities drawer, no style editor
+// Ported from pctrade/end4-pC fdbcc08 (GPL-3.0-or-later as upstream), modules/ii/bar/Bluetooth.qml; caelestia4 changes: reads end4pc.bar and End4PcAppearance, devices from End4PcBluetooth, a right click toggles Caelestia's utilities drawer, no style editor, its popup held back while Caelestia's bluetooth popout is up
 import qs.services
 import qs.modules.common
 import qs.modules.common.widgets
@@ -17,6 +17,9 @@ MouseArea {
     property bool vertical: false
     property bool isMaterial: Config.options.end4pc.bar.cornerStyle === 3 || Config.options.end4pc.bar.cornerStyle === 4
     property bool hovered: containsMouse
+    // caelestia4: set by the group's hover hook (CaelestiaPopoutHover): Caelestia's popout stands in for this item's
+    // own tooltip, which is held back meanwhile
+    property bool caelestiaPopoutHold: false
     readonly property var screen: root.QsWindow?.window?.screen
     // caelestia4: no made-up width for a bar with no screen yet: it only counts as constrained on a known narrow screen
     readonly property bool veryConstrained: !root.vertical && !!root.screen
@@ -128,5 +131,6 @@ MouseArea {
     BluetoothPopup {
         id: bluetoothPopup
         hoverTarget: root
+        caelestiaHeld: root.caelestiaPopoutHold
     }
 }

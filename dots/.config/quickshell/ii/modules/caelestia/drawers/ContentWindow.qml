@@ -139,6 +139,11 @@ StyledWindow {
                 return true;
             if (panels.popouts.currentName.startsWith("traymenu") && (panels.popouts.current as StackView)?.depth > 1)
                 return true;
+            // caelestia4: the Wi-Fi password step of a popout the end-4 bar opened. No hover closes it (it is being
+            // typed into), so a click outside must; on the end-4 bar, which this grab lets through, BarPressWatch sees
+            // it instead. Never true with the Caelestia bar up
+            if (interactions.barPopout.typing)
+                return true;
             return false;
         }
         // caelestia4: the preset's end-4 bar window on this screen is part of the grab (none while it is not up), so a
@@ -267,11 +272,23 @@ StyledWindow {
 
             // Extra width to prevent vertical movement deformation partially detaching panel from bar
             property real extraWidth: panels.popouts.isDetached ? 0 : 0.2
+            // caelestia4: opened by the end-4 bar there is no frame blob to grow out of or to hide behind (it is gone
+            // with the Caelestia bar), so the background is the popout's visible part alone: a rounded shape of its
+            // own that grows out of the bar's edge, with no extra width reaching back toward that edge. And nothing at all
+            // once that part is empty while the end-4 bar is up: upstream leaves the closed background parked left of the
+            // drawer area until the content has unloaded, behind the frame that is not there now
+            readonly property bool barGeom: panels.popoutsWrapper.barGeom
+
+            // caelestia4: a closed drawer's background waits 5 px past the edge of the drawer area, which is where the end-4
+            // bar begins. Near enough to melt with a popout that hangs off that bar: its edge ran down into the bar in
+            // front of whichever drawer happened to wait there (half of a popout on a bottom bar), and not elsewhere.
+            // So the closed ones are left out. An open one melts with it as always
+            exclude: barGeom ? [[dashBg, panels.dashboard], [launcherBg, panels.launcher], [sessionBg, panels.session], [sidebarBg, panels.sidebar], [assistantBg, panels.assistant], [osdBg, panels.osd], [utilsBg, panels.utilities]].filter(d => d[1].offsetScale === 1).map(d => d[0]) : []
 
             panel: panels.popoutsWrapper
             deformAmount: panels.popouts.isDetached ? 0.05 : panels.popouts.hasCurrent ? 0.15 : 0.1
-            x: panels.popoutsWrapper.x + panels.popouts.x + root.insetLeft - panels.popouts.width * extraWidth
-            implicitWidth: panels.popouts.width * (1 + extraWidth)
+            x: barGeom ? panels.popoutsWrapper.x + root.insetLeft : panels.popoutsWrapper.x + panels.popouts.x + root.insetLeft - panels.popouts.width * extraWidth
+            implicitWidth: barGeom ? panels.popoutsWrapper.width : interactions.end4BarActive && !panels.popoutsWrapper.visible ? 0 : panels.popouts.width * (1 + extraWidth)
 
             Behavior on extraWidth {
                 Anim {}

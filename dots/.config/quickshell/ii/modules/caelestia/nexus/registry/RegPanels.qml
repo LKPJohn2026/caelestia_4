@@ -1825,6 +1825,16 @@ QtObject {
                 desc: Tr.mark("Covers the 1 pixel gap Hyprland can leave at the right or bottom edge of a preset's end-4 bar"),
                 keywords: [Tr.mark("bar"), Tr.mark("pixel"), Tr.mark("gap"), Tr.mark("edge"), Tr.mark("end-4"), Tr.mark("workaround")],
                 type: "bool"
+            },
+            // caelestia4: the owner's key (not the preset's): modules/end4pc/bar/PopoutControl.qml opens Caelestia's bar
+            // popouts from the end-4 bar's buttons only while it is on
+            "e4:caelestia.presetBarPopouts": {
+                route: "panels/presetBar",
+                section: Tr.mark("Your settings"),
+                title: Tr.mark("Caelestia popouts on hover"),
+                desc: Tr.mark("Hovering a button of a preset's end-4 bar opens Caelestia's popout for it: volume, network, bluetooth, battery, keyboard layout, updates, tray menus and the window title. Off: the end-4 bar's own tooltips"),
+                keywords: [Tr.mark("bar"), Tr.mark("popout"), Tr.mark("hover"), Tr.mark("tooltip"), Tr.mark("end-4"), Tr.mark("preset"), Tr.mark("volume"), Tr.mark("network"), Tr.mark("bluetooth"), Tr.mark("battery"), Tr.mark("tray")],
+                type: "bool"
             }
         })
 }

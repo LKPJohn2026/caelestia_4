@@ -1,4 +1,4 @@
-// Ported from pctrade/end4-pC fdbcc08 (GPL-3.0-or-later as upstream), modules/ii/bar/SystemIcons.qml; caelestia4 changes: reads end4pc.bar, a click toggles Caelestia's sidebar on this bar's screen, port services for peripherals and notifications, no glass
+// Ported from pctrade/end4-pC fdbcc08 (GPL-3.0-or-later as upstream), modules/ii/bar/SystemIcons.qml; caelestia4 changes: reads end4pc.bar, a click toggles Caelestia's sidebar on this bar's screen, port services for peripherals and notifications, no glass, says which Caelestia popout each icon opens on hover
 import QtQuick
 import QtQuick.Layouts
 import Quickshell
@@ -36,6 +36,42 @@ Item {
         BarControl.toggleDrawer(root.QsWindow.window?.screen ?? null, "sidebar");
     }
 
+    // caelestia4: Caelestia's popout for the icon under (x, y), for the group's hover hook (CaelestiaPopoutHover): the
+    // volume and the muted mic open audio, then the keyboard layout, network, bluetooth, and a low peripheral battery
+    // opens battery. The notification bell has none. The icons sit in one line along the bar, so only the place along
+    // it counts, and the gap between two icons goes half to each (no flicker while the pointer crosses it). An icon
+    // that takes no room (a hidden one, or one the row does not place) has no part. A click anywhere still toggles the
+    // sidebar: the hook takes no press.
+    property bool caelestiaPopoutHold: false
+    function caelestiaPopoutAt(x: real, y: real): var {
+        const parts = [[volumeReveal, "audio"], [micReveal, "audio"], [kbLayout, "kblayout"], [networkIcon, "network"], [bluetoothIcon, "bluetooth"]];
+        for (let i = 0; i < parts.length; i++) {
+            if (root.overPart(parts[i][0], x, y))
+                return {
+                    name: parts[i][1],
+                    anchor: parts[i][0]
+                };
+        }
+        for (let i = 0; i < peripherals.count; i++) {
+            const icon = peripherals.itemAt(i);
+            if (root.overPart(icon, x, y))
+                return {
+                    name: "battery",
+                    anchor: icon
+                };
+        }
+        return null;
+    }
+    function overPart(part: Item, x: real, y: real): bool {
+        if (!part || !part.visible || part.width <= 0 || part.height <= 0)
+            return false;
+        const at = root.mapToItem(part, x, y);
+        const pad = flow.spacing / 2;
+        const size = root.vertical ? part.height : part.width;
+        const pos = root.vertical ? at.y : at.x;
+        return pos >= -pad && pos <= size + pad;
+    }
+
     MouseArea {
         anchors.fill: parent
         onPressed: root.toggleSidebar()
@@ -48,6 +84,7 @@ Item {
         spacing: isMaterial ? 2 : root.vertical ? 6 : 10
 
         Revealer {
+            id: volumeReveal
             reveal: true
             Item {
                 id: volumeItem
@@ -127,6 +164,7 @@ Item {
             }
         }
         Revealer {
+            id: micReveal
             reveal: Audio.source?.audio?.muted ?? false
             MaterialSymbol {
                 text: "mic_off"
@@ -136,6 +174,7 @@ Item {
         }
         // The keyboard layout item is the hyprlandXkbIndicator bar item's file, in this folder
         Loader {
+            id: kbLayout
             source: Qt.resolvedUrl("HyprlandXkbIndicator.qml")
             onLoaded: {
                 if (item && "color" in item)
@@ -143,17 +182,20 @@ Item {
             }
         }
         MaterialSymbol {
+            id: networkIcon
             text: Network.materialSymbol
             iconSize: Appearance.font.pixelSize.larger
             color: root.iconColor
         }
         MaterialSymbol {
+            id: bluetoothIcon
             visible: BluetoothStatus.available
             text: BluetoothStatus.connected ? "bluetooth_connected" : BluetoothStatus.enabled ? "bluetooth" : "bluetooth_disabled"
             iconSize: Appearance.font.pixelSize.larger
             color: root.iconColor
         }
         Repeater {
+            id: peripherals
             model: ScriptModel {
                 values: ES.PeripheralBattery.lowDevices
                 objectProp: "nativePath"
@@ -187,6 +229,8 @@ Item {
 
                 StyledToolTip {
                     textFormat: Text.PlainText
+                    // caelestia4: not while Caelestia's battery popout stands in for it
+                    extraVisibleCondition: !root.caelestiaPopoutHold
                     text: `${modelData.model || Translation.tr("Device")} • ${Math.round(modelData.percentage * 100)}%`
                 }
             }

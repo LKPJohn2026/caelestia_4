@@ -367,6 +367,7 @@ var defaults = {
     "caelestia.idle.screenOffMinutes": 10,
     "caelestia.idle.suspendMinutes": 15,
     "caelestia.overview.altTabSkipEmpty": true,
+    "caelestia.presetBarPopouts": true,
     "caelestia.quickToggles": [],
     "caelestia.randomWallpaper.matchScreen": true,
     "caelestia.randomWallpaper.preferScreenRatio": true,

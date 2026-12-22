@@ -1,4 +1,4 @@
-// Ported from pctrade/end4-pC fdbcc08 (GPL-3.0-or-later as upstream), modules/ii/bar/UtilButtons.qml; caelestia4 changes: reads end4pc.bar and End4PcAppearance, recording through Caelestia's Recorder adapter (no 1 s poll), mode switch and launches as argv (no shell string)
+// Ported from pctrade/end4-pC fdbcc08 (GPL-3.0-or-later as upstream), modules/ii/bar/UtilButtons.qml; caelestia4 changes: reads end4pc.bar and End4PcAppearance, recording through Caelestia's Recorder adapter (no 1 s poll), mode switch and launches as argv (no shell string), says that the mic toggle opens Caelestia's audio popout on hover
 import qs
 import qs.modules.common
 import qs.modules.common.widgets
@@ -33,6 +33,17 @@ Item {
 
     implicitWidth: isMaterial && !root.vertical ? flow.implicitWidth : root.vertical ? End4PcAppearance.verticalBarWidth - 14 : flow.implicitWidth + 4
     implicitHeight: isMaterial && root.vertical ? flow.implicitHeight: isMaterial ? 32 : root.vertical ? flow.implicitHeight + 4 : End4PcAppearance.barHeight
+
+    // caelestia4: Caelestia's audio popout for the mic toggle under (x, y), for the group's hover hook
+    // (CaelestiaPopoutHover). The other buttons open nothing on hover; a click still toggles the mute
+    function caelestiaPopoutAt(x: real, y: real): var {
+        if (!micToggle.active || micToggle.width <= 0)
+            return null;
+        return micToggle.contains(root.mapToItem(micToggle, x, y)) ? {
+            name: "audio",
+            anchor: micToggle
+        } : null;
+    }
 
     // Start a region recording, or stop the one running
     function toggleRecording(): void {
@@ -256,6 +267,7 @@ Item {
         }
 
         Loader {
+            id: micToggle
             active: Config.options.end4pc.bar.utilButtons.showMicToggle
             visible: active
             sourceComponent: root.isMaterial ? micM3 : legacyMic

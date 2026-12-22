@@ -264,6 +264,12 @@ ShellRoot {
         check(B.BarControl.reservedFor("top") > 0 && B.BarControl.reservedFor("bottom") === 0
             && B.BarControl.reservedFor("left") === 0, "BarControl.reservedFor: the top bar takes its edge only ("
             + B.BarControl.reservedFor("top") + ")");
+        // Caelestia's popouts from the bar's buttons (tools/tests/end4-popouts runs them with the drawers' side): with no
+        // preset bar nothing is live, and nothing is asked of a screen that is not there
+        check(B.PopoutControl.wanted === true && B.PopoutControl.active === false && B.PopoutControl.maps("systemIcons")
+            && !B.PopoutControl.maps("clockWidget") && B.PopoutControl.ownerOn(null) === "" && !B.PopoutControl.openOn(null)
+            && B.PopoutControl.show("e4pc-test", "audio", null) === false,
+            "PopoutControl: wanted by default, not active with no preset bar, no popout without a bar item");
     }
 
     // Every bar item, alone (the plain style), plus the helpers that have no layout id
@@ -281,6 +287,11 @@ ShellRoot {
             "FrameEdge: no strip, zone or input while the end-4 bar is off");
         make(bContent, "BarContent");
         make(bGroup, "BarGroup");
+        make(bPopoutHover, "CaelestiaPopoutHover (on an item of its own, as beside the island)");
+        const hook = root.made[root.made.length - 1].data[0];
+        check(hook && hook.owner.startsWith("e4pc-hover-") && hook.live === false && hook.tipHold === false && hook.enabled === false,
+            "CaelestiaPopoutHover: has its own name, and is not live (no hover taken, no tooltip held) with no preset bar");
+        make(bPressWatch, "BarPressWatch (over a bar window's content)");
         make(bActiveWindow, "ActiveWindow");
         make(bAvatar, "Avatar");
         make(bAvatarPopup, "AvatarPopup");
@@ -1548,6 +1559,8 @@ ShellRoot {
     Component { id: bDiSwitch; B.DiViewSwitch {} }
     Component { id: bIslandPanel; B.IslandPanel {} }
     Component { id: bGroup; B.BarGroup { widgetName: "clockWidget"; totalCount: 2 } }
+    Component { id: bPopoutHover; Item { width: 40; height: 40; B.CaelestiaPopoutHover { objectName: "e4pcPopoutHover"; widgetName: "updatesCount" } } }
+    Component { id: bPressWatch; Item { width: 40; height: 40; B.BarPressWatch { screen: null } } }
     Component { id: bActiveWindow; B.ActiveWindow {} }
     Component { id: bAvatar; B.Avatar {} }
     Component { id: bAvatarPopup; B.AvatarPopup {} }

@@ -13315,3 +13315,9 @@ msgstr "Từ chối"
 
 msgid "Accept"
 msgstr "Chấp nhận"
+
+msgid "Caelestia popouts on hover"
+msgstr "Bảng bật ra của Caelestia khi rê chuột"
+
+msgid "Hovering a button of a preset's end-4 bar opens Caelestia's popout for it: volume, network, bluetooth, battery, keyboard layout, updates, tray menus and the window title. Off: the end-4 bar's own tooltips"
+msgstr "Rê chuột lên một nút trên thanh end-4 của preset sẽ mở bảng bật ra của Caelestia cho nút đó: âm lượng, mạng, bluetooth, pin, bố cục bàn phím, cập nhật, menu khay hệ thống và tiêu đề cửa sổ. Tắt: dùng chú thích riêng của thanh end-4"

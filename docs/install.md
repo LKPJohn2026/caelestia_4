@@ -151,6 +151,14 @@ middle of the bar and, if the preset turns it on, end-4's dock. Each installed p
   island's own Lock / Sleep / Reboot / Shutdown strip (the power button still opens the full session menu). A
   vertical bar has no island in it (end-4's has none either): there Super+M opens the same panel at the top centre of
   the screen, and Caelestia's on-screen display and popups stay.
+- **Hover for Caelestia's popouts.** Hovering a button of end-4's bar opens the popout the Caelestia bar has for the
+  same thing, growing out of the bar's edge: the volume icon, a muted mic and the mic button open audio; the Wi-Fi icon
+  and the network speed open the network list (with its password step); bluetooth, the battery (and a low mouse or
+  keyboard battery), the keyboard layout, the updates counter, a pinned tray icon (its menu) and the window title
+  (the window's details) open theirs. A click does what it did before: the status icons still open the sidebar, a
+  right click on a tray icon still opens end-4's menu. The popout takes the place of end-4's own tooltip for that
+  button, and it never shows together with the island's panel. Nexus → Panels → Preset bar → **Caelestia popouts on
+  hover** turns it off; end-4's tooltips are back then.
 - **No dashboard with end-4's bar.** While a preset's end-4 bar is up, the Caelestia dashboard (media, calendar,
   weather, system stats) does not open at all, from the screen edge, a shortcut or a command: Super+M opens the
   island's panel instead. Presets that keep the Caelestia bar keep the dashboard as it was.

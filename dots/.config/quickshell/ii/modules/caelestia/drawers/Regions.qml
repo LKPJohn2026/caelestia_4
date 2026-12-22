@@ -81,8 +81,11 @@ Region {
     }
 
     R {
+        // caelestia4: a popout the end-4 bar opened takes input exactly where it is drawn (the wrapper is already the
+        // visible part; scaled again it would lag behind the picture). It starts past that bar's own input area, so a
+        // click on the bar goes to the bar, also while the popout opens and closes
         panel: root.panels.popoutsWrapper
-        width: panel.width * (1 - root.panels.popoutsWrapper.offsetScale)
+        width: root.panels.popoutsWrapper.barGeom ? panel.width : panel.width * (1 - root.panels.popoutsWrapper.offsetScale)
     }
 
     // A drawer's own input area. The ones against an edge above also take the frame between them and that edge, and

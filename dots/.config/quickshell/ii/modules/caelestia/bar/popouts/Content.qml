@@ -7,6 +7,7 @@ import Quickshell.Services.SystemTray
 import Caelestia.Config
 import qs.modules.caelestia.components
 import qs.modules.caelestia.adapters
+import qs.modules.caelestia.bar.popouts as Pop // caelestia4: by name only, for the PopoutNames singleton (the types here stay this folder's own)
 
 Item {
     id: root
@@ -134,7 +135,7 @@ Item {
 
         Repeater {
             model: ScriptModel {
-                values: SystemTray.items.values.filter(i => i.hasMenu && i.status !== Status.Passive && !GlobalConfig.bar.tray.hiddenIcons.includes(i.id))
+                values: SystemTray.items.values.filter(i => Pop.PopoutNames.trayEligible(i)) // caelestia4: the rule is shared with whoever asks before Content exists
             }
 
             Popout {

@@ -1,4 +1,4 @@
-// Ported from pctrade/end4-pC fdbcc08 (GPL-3.0-or-later as upstream), modules/ii/bar/NetworkSpeed.qml; caelestia4 changes: reads end4pc.bar, samples only while its bar window is shown and the screen is unlocked
+// Ported from pctrade/end4-pC fdbcc08 (GPL-3.0-or-later as upstream), modules/ii/bar/NetworkSpeed.qml; caelestia4 changes: reads end4pc.bar, samples only while its bar window is shown and the screen is unlocked, its popup held back while Caelestia's network popout is up
 import QtQuick
 import QtQuick.Layouts
 import Quickshell
@@ -17,6 +17,9 @@ MouseArea {
     property bool contentColorOverridden: false
 
     property bool vertical: false
+    // caelestia4: set by the group's hover hook (CaelestiaPopoutHover): Caelestia's popout stands in for this item's
+    // own tooltip, which is held back meanwhile
+    property bool caelestiaPopoutHold: false
     property real downloadBytesPerSecond: 0
     property real uploadBytesPerSecond: 0
     property real downloadedBytes: 0
@@ -179,6 +182,7 @@ MouseArea {
 
     NetworkSpeedPopup {
         hoverTarget: root
+        caelestiaHeld: root.caelestiaPopoutHold
         downloadSpeed: root.downloadBytesPerSecond
         uploadSpeed: root.uploadBytesPerSecond
         downloadedBytes: root.downloadedBytes

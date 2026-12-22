@@ -66,6 +66,24 @@ Singleton {
         return typeof s[drawer] === "boolean" && openInShortcutMode(screen, drawer, !s[drawer]);
     }
 
+    // caelestia4: Caelestia's bar popouts for a preset's end-4 bar (modules/end4pc/bar/PopoutControl.qml): hovering one
+    // of its buttons opens the popout that the Caelestia bar's own button would. They go to that screen's Interactions
+    // (drawers/BarPopoutDriver.qml has the rules and the request's fields), which does nothing unless the end-4 bar is
+    // up. A screen with no drawers window (not made yet, or going away with its monitor) takes no popout: false, "".
+    function showBarPopout(screen: ShellScreen, request: var): bool {
+        const wrapper = componentsFor(screen)?.interactionWrapper;
+        return wrapper ? wrapper.showBarPopout(request) : false;
+    }
+
+    function hideBarPopout(screen: ShellScreen, owner: string, how: string): void {
+        componentsFor(screen)?.interactionWrapper?.hideBarPopout(owner, how);
+    }
+
+    // Who holds that screen's popout: the name the hover hook gave in its request, "" when the end-4 bar did not open it
+    function barPopoutOwner(screen: ShellScreen): string {
+        return componentsFor(screen)?.interactionWrapper?.barPopoutOwner ?? "";
+    }
+
     function componentsFor(screen: ShellScreen): Components {
         for (const c of components.instances)
             if (c.modelData === screen)
@@ -125,14 +143,24 @@ Singleton {
         required property var component
 
         readonly property QtObject target: ShellState.componentsFor(screen)
+        // caelestia4: the one set of slots this ref fills, taken once. When a monitor goes, its windows are pointed at
+        // another screen for the moment before they are destroyed: following `target` there, a dying window put itself
+        // into the remaining screen's slot and then cleared it on its way out, so that screen had no interaction
+        // wrapper (bar, panels...) left, and nothing that asks ShellState for them (the end-4 bar's buttons and
+        // popouts) worked there any more
+        property QtObject held: null
+        property bool claimed: false
 
         onTargetChanged: {
-            if (target)
+            if (target && !claimed) {
+                claimed = true;
+                held = target;
                 target[slot] = component;
+            }
         }
         Component.onDestruction: {
-            if (target && target[slot] === component)
-                target[slot] = null;
+            if (held && held[slot] === component)
+                held[slot] = null;
         }
     }
 }

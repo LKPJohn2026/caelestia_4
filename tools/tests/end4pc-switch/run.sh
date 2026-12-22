@@ -34,6 +34,14 @@
 #      must not draw then, KeybindBridge's Super+M / mediaControlsOpen / mediaControlsClose and the mediaControls IPC
 #      must go to the island (End4PcState.setFocusedIslandExpanded) while barActive, and nothing under modules/end4pc
 #      may open the dashboard
+#   7. Caelestia's bar popouts opened from the end-4 bar's buttons (docs/dev/end4-popouts-2026-12-21) change the
+#      Caelestia bar's own: the popout wrapper's geometry must be upstream's expressions unless Wrapper.barDriven, which
+#      only the end-4 driver's opening sets and the finished close clears; that driver (drawers/BarPopoutDriver.qml) must
+#      refuse unless `active`, which Interactions binds to end4BarActive and nothing else, and be the only writer of its
+#      `owner`; Interactions' two hover branches for the Caelestia bar's popouts must still be there, behind an `owner`
+#      that is only ever set while the end-4 bar is up; the input region and the background must take the end-4 kind
+#      only on the wrapper's barGeom; the focus grab must cover the Wi-Fi password step only for the end-4 driver; and
+#      Content.qml's tray list and PopoutNames must be one rule
 # Usage: tools/tests/end4pc-switch/run.sh        Exit: 0 passed, 1 failed
 set -uo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/../../.." || exit 1
@@ -450,6 +458,120 @@ for p in qml:
     if p.startswith(II + "modules/end4pc/") and re.search(r"Drawer\([^)]*\"dashboard\"", code(read(p))):
         opens.append(p[len(II):])
 check(not opens, "nothing under modules/end4pc opens Caelestia's dashboard" + (": " + ", ".join(opens) if opens else ""))
+
+# 7. Caelestia's bar popouts from the end-4 bar leave the Caelestia bar's own alone
+P = C + "bar/popouts/"
+clip = code(read(P + "ClipWrapper.qml"))
+wrap = code(read(P + "Wrapper.qml"))
+drv = code(read(C + "drawers/BarPopoutDriver.qml"))
+check("property real offsetScale: (barGeom ? snaps < 0 || content.isDetached : x > 0) || content.hasCurrent ? 0 : 1\n" in clip
+      and "property int snaps: 0\n" in clip and re.findall(r"\bsnaps [^\n<]*=[^\n]*", clip) == ["snaps += 1;"],
+      "ClipWrapper: upstream's `x > 0` decides open or closed unless the end-4 bar opened the popout (then the state does)")
+check("readonly property bool barGeom: content.barDriven\n" in clip and 'readonly property string growEdge: barGeom ? content.edge : "left"\n' in clip,
+      "ClipWrapper: the end-4 geometry only while Wrapper.barDriven; the left edge otherwise")
+check("        if (barGeom)\n            return barX + ((parent.width - width) / 2 - barX) * detachProg;\n"
+      "        return content.isDetached ? (parent.width - content.nonAnimWidth) / 2 : 0;\n" in clip
+      and re.search(r"if \(content\.isDetached\)\s*return \(parent\.height - content\.nonAnimHeight\) / 2;\s*"
+                    r"const off = content\.currentCenter - borderThickness - content\.nonAnimHeight / 2;\s*"
+                    r"const diff = parent\.height - Math\.floor\(off \+ content\.nonAnimHeight\);\s*"
+                    r"if \(diff < 0\)\s*return off \+ diff;\s*return Math\.max\(off, 0\);", clip),
+      "ClipWrapper: x and y are upstream's expressions when not barGeom")
+check("implicitWidth: growsVertically ? content.implicitWidth : content.implicitWidth * (1 - offsetScale)\n" in clip
+      and "implicitHeight: growsVertically ? shownHeight * (1 - offsetScale) : shownHeight\n" in clip
+      and "readonly property real room: !barGeom || content.isDetached ? Infinity : " in clip
+      and "readonly property real shownHeight: Math.min(content.implicitHeight, room)\n" in clip
+      and "readonly property real overflow: content.implicitHeight - shownHeight\n" in clip
+      and "readonly property real shift: overflow > 0 ? overflow / 2 - Math.min(scroll, overflow) : 0\n" in clip
+      and re.search(r"WheelHandler \{\s*enabled: root\.overflow > 0\n", clip) and clip.count("WheelHandler {") == 1
+      and 'anchors.leftMargin: root.growEdge === "left" ? (-implicitWidth - 5) * root.offsetScale :' in clip
+      and "anchors.verticalCenter: parent.verticalCenter\n" in clip and "anchors.left: parent.left\n" in clip
+      and re.search(r'anchors\.verticalCenterOffset: root\.growEdge === "top" \? [^\n]* : root\.growEdge === "bottom" \? [^\n]* : root\.shift\n', clip),
+      "ClipWrapper: the size and the slide-in are upstream's on the left edge (the width grows, the margin, no offset, no height limit)")
+check(re.search(r"Behavior on x \{\s*enabled: !content\.barAnimsOff\s", clip)
+      and re.search(r"Behavior on y \{\s*enabled: root\.offsetScale < 1 && !content\.barAnimsOff\s", clip)
+      and re.search(r"Behavior on offsetScale \{\s*enabled: !root\.snapping\s", clip)
+      and re.search(r"Behavior on along \{\s*enabled: root\.barGeom &&", clip) and re.search(r"Behavior on detachProg \{\s*enabled: root\.barGeom\s", clip),
+      "ClipWrapper: upstream's Behaviors are off only for the end-4 geometry, whose own run only then")
+check(len(re.findall(r"\bbarDriven = ", wrap)) == 2 and len(re.findall(r"\bbarAnimsOff = ", wrap)) == 2
+      and re.search(r"function driveFromBar\([^)]*\): void \{\s*barAnimsOff = true;.*?barDriven = true;\s*\}", wrap, re.S)
+      and re.search(r"function endBarDrive\(\): void \{\s*barDriven = false;\s*barAnimsOff = false;\s*\}", wrap)
+      and "property bool barDriven: false\n" in wrap and 'property string edge: "left"\n' in wrap,
+      "Wrapper: barDriven is set by driveFromBar and cleared by endBarDrive alone (the Behaviors' switch first, then last)")
+check(re.search(r"Behavior on implicitWidth \{\s*enabled: !root\.growsVertically \|\| root\.offsetScale < 1\s", wrap)
+      and re.search(r"Behavior on implicitHeight \{\s*enabled: root\.growsVertically \|\| root\.offsetScale < 1\s", wrap)
+      and 'readonly property bool growsVertically: barDriven && (edge === "top" || edge === "bottom")\n' in wrap,
+      "Wrapper: the size Behaviors are upstream's unless the end-4 bar opened it from the top or bottom")
+uses = [p[len(II):] for p in qml if re.search(r"\b(driveFromBar|endBarDrive|snapShut)\(", code(read(p)))]
+check(sorted(uses) == ["modules/caelestia/bar/popouts/ClipWrapper.qml", "modules/caelestia/bar/popouts/Wrapper.qml",
+                       "modules/caelestia/drawers/BarPopoutDriver.qml"],
+      "only the end-4 driver starts the end-4 geometry, and only the wrapper ends it" + (": " + ", ".join(sorted(uses))))
+m = re.search(r"function show\(request: var\): bool \{(.*?)\n    \}", drv, re.S)
+body = m.group(1) if m else ""
+check(m and body.lstrip().startswith("if (!root.active || root.fullscreen || root.blocked)\n            return false;")
+      and "BarPopouts.PopoutNames.has(request.name)" in body and "root.popouts.isDetached || root.typing" in body
+      and "root.clip.offsetScale < 1 && (!root.popouts.barDriven || root.popouts.edge !== request.edge)" in body
+      and body.index("return false;\n        root.popouts.driveFromBar(") < body.index("root.popouts.hasCurrent = true;") < body.index("root.owner = request.owner;"),
+      "BarPopoutDriver.show: refused unless active (then: a known name, not detached, not over the password step, not while another closes)")
+check(re.search(r"onActiveChanged: \{\s*if \(!root\.active\) \{\s*root\.hide\(\"\", \"now\"\);\s*root\.clip\.leaveBarGeom\(\);", drv)
+      and re.search(r"function leaveBarGeom\(\): void \{\s*if \(!content\.barDriven\)\s*return;\s*if \(!content\.isDetached\)\s*snapShut\(\);\s*content\.endBarDrive\(\);", clip),
+      "BarPopoutDriver: the moment the Caelestia bar is back, none of the end-4 geometry is left for its own popouts to open in")
+check(len(re.findall(r"root\.owner = ", drv)) == 2 and 'root.owner = "";' in drv and "E4PC" not in drv and "End4Pc" not in drv,
+      "BarPopoutDriver: the only writer of its owner, and it reads nothing of the end-4 side")
+m = re.search(r"function hide\(who: string, how: string\): void \{(.*?)\n    \}", drv, re.S)
+check(m and re.match(r'if \(how === "snap" && who === "" && root\.popouts\.barDriven && !root\.popouts\.isDetached\) \{\s*root\.clip\.snapShut\(\);\s*return;\s*\}\s*'
+                     r'if \(root\.owner === "" \|\| \(who !== "" && who !== root\.owner\)\)\s*return;\s*'
+                     r'if \(how === "press" && !root\.held\)\s*return;', m.group(1).lstrip()),
+      "BarPopoutDriver.hide: only the holder lets go (a late exit of another button does nothing), never the Caelestia bar's popout")
+check('readonly property bool typing: owner !== "" && popouts.hasCurrent && popouts.currentName === "wirelesspassword"\n' in drv
+      and re.search(r"readonly property bool held: typing \|\|", drv)
+      and re.search(r"onTriggered: \{\s*if \(root\.owner !== \"\" && !root\.ownerHovered && !root\.pointerInside && !root\.held\)", drv),
+      "BarPopoutDriver: the password step is held from the moment it shows, and the timer never closes a held popout")
+m = re.search(r"readonly property BarPopoutDriver barPopout: BarPopoutDriver \{(.*?)\n    \}", it, re.S)
+check(m and "active: root.end4BarActive\n" in m.group(1) and "pointerInside: root.containsMouse && root.inBarPopout(root.mouseX, root.mouseY)" in m.group(1)
+      and it.count("BarPopoutDriver {") == 1 and "readonly property string barPopoutOwner: barPopout.owner\n" in it,
+      "Interactions: one end-4 popout driver, active on end4BarActive alone; the pointer counts only while it is in the window")
+check(re.search(r'if \(root\.barPopoutOwner !== ""\) \{\s*\} else if \(!popouts\.currentName\.startsWith\("traymenu"\) \|\| '
+                r'\(\(popouts\.current as StackView\)\?\.depth \?\? 0\) <= 1\) \{\s*popouts\.hasCurrent = false;\s*bar\.closeTray\(\);', it)
+      and re.search(r'\} else if \(root\.barPopoutOwner !== ""\) \{\s*\} else if \(\(!popouts\.currentName\.startsWith\("traymenu"\) \|\| '
+                    r'\(\(popouts\.current as StackView\)\?\.depth \?\? 0\) <= 1\) && !inLeftPanel\(panels\.popoutsWrapper, x, y\)\) \{\s*'
+                    r'popouts\.hasCurrent = false;\s*bar\.closeTray\(\);', it),
+      "Interactions: the Caelestia bar's popout still closes when the pointer leaves it or the window (unless the end-4 driver holds it)")
+check(re.search(r"function showBarPopout\(request: var\): bool \{\s*return root\.barPopout\.show\(request\);", it)
+      and re.search(r"function hideBarPopout\(owner: string, how: string\): void \{\s*root\.barPopout\.hide\(owner, how\);", it)
+      and re.search(r"function showBarPopout\(screen: ShellScreen, request: var\): bool \{\s*const wrapper = componentsFor\(screen\)\?\.interactionWrapper;\s*"
+                    r"return wrapper \? wrapper\.showBarPopout\(request\) : false;", ss)
+      and "componentsFor(screen)?.interactionWrapper?.hideBarPopout(owner, how);" in ss
+      and 'return componentsFor(screen)?.interactionWrapper?.barPopoutOwner ?? "";' in ss,
+      "ShellState.showBarPopout / hideBarPopout / barPopoutOwner reach that screen's Interactions, and do nothing without one")
+check("width: root.panels.popoutsWrapper.barGeom ? panel.width : panel.width * (1 - root.panels.popoutsWrapper.offsetScale)\n" in rg,
+      "Regions: the popout's input region is upstream's unless the end-4 bar opened it (then exactly the visible part)")
+check("x: barGeom ? panels.popoutsWrapper.x + root.insetLeft : panels.popoutsWrapper.x + panels.popouts.x + root.insetLeft - panels.popouts.width * extraWidth\n" in cwin
+      and "implicitWidth: barGeom ? panels.popoutsWrapper.width : interactions.end4BarActive && !panels.popoutsWrapper.visible ? 0 : panels.popouts.width * (1 + extraWidth)\n" in cwin
+      and "readonly property bool barGeom: panels.popoutsWrapper.barGeom\n" in cwin
+      and "property real extraWidth: panels.popouts.isDetached ? 0 : 0.2\n" in cwin,
+      "ContentWindow: the popout's background is upstream's unless the end-4 bar opened it (then the visible part, no extra width), and empty with the popout while that bar is up")
+m = re.search(r"exclude: barGeom \? \[(.*)\]\.filter\(d => d\[1\]\.offsetScale === 1\)\.map\(d => d\[0\]\) : \[\]\n", cwin)
+drawn = set(re.findall(r"PanelBg \{\s*id: (\w+)", cwin)) - {"popoutBg", "notifsBg"}
+check(m and drawn and set(re.findall(r"\[(\w+Bg), panels\.\w+\]", m.group(1))) == drawn,
+      "ContentWindow: no closed drawer's background (parked at the end-4 bar's edge) melts with the popout that bar opened, and with the Caelestia bar nothing is left out")
+check(re.search(r"if \(interactions\.barPopout\.typing\)\s*return true;\s*return false;", cwin),
+      "ContentWindow: the focus grab covers the end-4 driver's password step (a click outside ends it)")
+m = re.search(r"component ComponentRef: QtObject \{(.*?)\n    \}", ss, re.S)
+check(m and re.search(r"onTargetChanged: \{\s*if \(target && !claimed\) \{\s*claimed = true;\s*held = target;\s*target\[slot\] = component;\s*\}\s*\}", m.group(1))
+      and re.search(r"Component\.onDestruction: \{\s*if \(held && held\[slot\] === component\)\s*held\[slot\] = null;\s*\}", m.group(1))
+      and len(re.findall(r"\[slot\] = ", m.group(1))) == 2,
+      "ShellState.ComponentRef: a ref fills one screen's slot, once (a window of a monitor that goes never takes, then clears, another screen's)")
+names = code(read(P + "PopoutNames.qml"))
+content = code(read(P + "Content.qml"))
+fixed = re.findall(r'Popout \{\s*(?:id: \w+\s*)?name: "(\w+)"', content)
+m = re.search(r"readonly property list<string> names: \[([^\]]*)\]", names)
+listed = re.findall(r'"(\w+)"', m.group(1)) if m else []
+check(fixed and sorted(fixed) == sorted(listed) and len(set(listed)) == len(listed),
+      f"PopoutNames.names is Content.qml's fixed popouts ({len(fixed)}), so a name can be checked before Content exists")
+check("values: SystemTray.items.values.filter(i => Pop.PopoutNames.trayEligible(i))" in content and "name: `traymenu-${modelData.id}`" in content
+      and "return `traymenu-${item.id}`;" in names
+      and "return !!item && item.hasMenu && item.status !== Status.Passive && !GlobalConfig.bar.tray.hiddenIcons.includes(item.id);" in names,
+      "Content.qml's tray menus and PopoutNames share one eligibility rule and one name")
 
 print("end4pc-switch: " + ("FAILED" if fail else "passed"))
 sys.exit(fail)

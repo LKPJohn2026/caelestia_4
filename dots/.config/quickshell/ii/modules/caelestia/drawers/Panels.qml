@@ -130,6 +130,10 @@ Item {
 
         screen: root.screen
         borderThickness: root.insetTop // caelestia4: its y is taken from the window's top, so the whole top inset
+        // caelestia4: and the other three, for a popout the end-4 bar opens from another edge than the left
+        insetLeft: root.insetLeft
+        insetRight: root.insetRight
+        insetBottom: root.insetBottom
     }
 
     Utilities.Wrapper {

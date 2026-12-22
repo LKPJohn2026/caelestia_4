@@ -1,4 +1,4 @@
-// Ported from pctrade/end4-pC fdbcc08 (GPL-3.0-or-later as upstream), modules/ii/verticalBar/VerticalBar.qml; caelestia4 changes: reads end4pc.bar and End4PcAppearance, one per Caelestia screen, hidden per screen (not on lock), no IPC/shortcuts of its own, no glass, fills End4PcState's reserved edges, holds the dynamic island's expanded panel (IslandPanel)
+// Ported from pctrade/end4-pC fdbcc08 (GPL-3.0-or-later as upstream), modules/ii/verticalBar/VerticalBar.qml; caelestia4 changes: reads end4pc.bar and End4PcAppearance, one per Caelestia screen, hidden per screen (not on lock), no IPC/shortcuts of its own, no glass, fills End4PcState's reserved edges, holds the dynamic island's expanded panel (IslandPanel), an auto-hiding bar kept shown while Caelestia's popout for one of its buttons is up
 pragma ComponentBehavior: Bound
 
 import QtQuick
@@ -100,6 +100,12 @@ Scope {
                 property bool superShow: false
                 property bool mustShow: hoverRegion.containsMouse || superShow
                     || (bar.conf.autoHide.enable && End4PcState.isFrameHovered(barRoot.screen?.name ?? "", bar.edge))
+                    || PopoutControl.openOn(barRoot.screen)
+                // caelestia4: how far the shown bar reaches from this window's screen edge, as painted (popoutEdge) and
+                // with its input area (popoutReach: the mask below), for Caelestia's popouts (PopoutControl.edgeStart,
+                // as the horizontal Bar.qml); an auto-hiding bar is held shown while its popout is up (mustShow above)
+                readonly property real popoutEdge: barRoot.edgeGap + barContent.width - (bar.conf.cornerStyle === 1 ? End4PcAppearance.hyprlandGapsOut : 0)
+                readonly property real popoutReach: barRoot.edgeGap + barContent.width + bar.conf.autoHide.hoverRegionWidth
                 // Hidden by auto-hide: the content slides out past the screen edge
                 readonly property bool tucked: bar.conf.autoHide.enable && !barRoot.mustShow
                 // M3 (3) keeps a gap between the screen edge and the bar, inside this window
@@ -145,6 +151,11 @@ Scope {
                     id: hoverRegion
                     hoverEnabled: true
                     anchors.fill: parent
+
+                    // A press on the bar ends a Caelestia popout that no hover closes
+                    BarPressWatch {
+                        screen: barRoot.screen
+                    }
 
                     Item {
                         id: hoverMaskRegion

@@ -91,6 +91,37 @@ CustomMouseArea {
             screenState.dashboard = false;
     }
 
+    // caelestia4: the bar popouts while the end-4 bar is up: hovering one of its buttons opens Caelestia's popout for
+    // it. The end-4 bar is another window, so it asks through ShellState.showBarPopout / hideBarPopout, which land
+    // here; BarPopoutDriver keeps the rules (who holds the popout, the hand-off between the two windows, the Wi-Fi
+    // password step). barPopoutOwner is "" unless that driver opened the popout, which it only does while
+    // end4BarActive: with the Caelestia bar up every branch below that reads it is upstream's.
+    readonly property BarPopoutDriver barPopout: BarPopoutDriver {
+        popouts: root.popouts
+        clip: root.panels.popoutsWrapper
+        active: root.end4BarActive
+        fullscreen: root.fullscreen
+        blocked: root.screenState.sidebar || root.screenState.launcher || root.screenState.session || root.screenState.assistant
+        pointerInside: root.containsMouse && root.inBarPopout(root.mouseX, root.mouseY)
+    }
+    readonly property string barPopoutOwner: barPopout.owner
+
+    function showBarPopout(request: var): bool {
+        return root.barPopout.show(request);
+    }
+
+    function hideBarPopout(owner: string, how: string): void {
+        root.barPopout.hide(owner, how);
+    }
+
+    // On the popout as it is drawn now (its visible rectangle, also in the middle of opening and closing)
+    function inBarPopout(x: real, y: real): bool {
+        const panel = root.panels.popoutsWrapper;
+        const left = root.insetLeft + panel.x;
+        const top = root.insetTop + panel.y;
+        return panel.width > 0 && panel.height > 0 && x >= left && x <= left + panel.width && y >= top && y <= top + panel.height;
+    }
+
     function withinPanelHeight(panel: Item, x: real, y: real): bool {
         const panelY = root.insetTop + panel.y;
         return y >= panelY - Config.border.rounding && y <= panelY + panel.height + Config.border.rounding;
@@ -146,7 +177,10 @@ CustomMouseArea {
             if (!utilitiesShortcutActive)
                 screenState.utilities = false;
 
-            if (!popouts.currentName.startsWith("traymenu") || ((popouts.current as StackView)?.depth ?? 0) <= 1) {
+            if (root.barPopoutOwner !== "") {
+                // caelestia4: the end-4 bar's popout. The pointer may be on its way back to the bar's window, so
+                // leaving this one closes nothing: the driver's hand-off does, if it turns up on neither
+            } else if (!popouts.currentName.startsWith("traymenu") || ((popouts.current as StackView)?.depth ?? 0) <= 1) {
                 popouts.hasCurrent = false;
                 bar.closeTray();
             }
@@ -317,10 +351,25 @@ CustomMouseArea {
         // Show popouts on hover (caelestia4: there is no Caelestia bar to show them from while the end-4 bar is up)
         if (!end4BarActive && x < bar.implicitWidth) {
             bar.checkPopout(y);
+        } else if (root.barPopoutOwner !== "") {
+            // caelestia4: the end-4 bar's popout: over another drawer of this window the pointer is off it, and the
+            // driver closes it after the hand-off (pointerInside), not at once
         } else if ((!popouts.currentName.startsWith("traymenu") || ((popouts.current as StackView)?.depth ?? 0) <= 1) && !inLeftPanel(panels.popoutsWrapper, x, y)) {
             popouts.hasCurrent = false;
             bar.closeTray();
         }
+    }
+
+    // caelestia4: the utilities drawer opening (a right click on the end-4 bar's bluetooth item) ends the end-4 bar's
+    // popout too. It takes no clicks from the rest of the screen, so unlike the drawers in `blocked` it does not keep
+    // the next hover from opening one
+    Connections {
+        function onUtilitiesChanged() {
+            if (root.screenState.utilities)
+                root.barPopout.hide("", "now");
+        }
+
+        target: root.screenState
     }
 
     // Monitor individual visibility changes

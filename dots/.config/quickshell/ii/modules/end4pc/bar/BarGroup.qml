@@ -1,4 +1,4 @@
-// Ported from pctrade/end4-pC fdbcc08 (GPL-3.0-or-later as upstream), modules/ii/bar/BarGroup.qml; caelestia4 changes: reads end4pc.bar and End4PcAppearance, never writes config (no right-click style editor, plan D5), no glass
+// Ported from pctrade/end4-pC fdbcc08 (GPL-3.0-or-later as upstream), modules/ii/bar/BarGroup.qml; caelestia4 changes: reads end4pc.bar and End4PcAppearance, never writes config (no right-click style editor, plan D5), no glass, a hover hook for Caelestia's popouts
 import qs.modules.common
 import qs.modules.common.widgets
 import qs.modules.end4pc
@@ -25,6 +25,7 @@ Item {
     property bool morphStartFlat: false
     property bool morphEndFlat: false
     readonly property alias box: background
+    readonly property alias popoutHover: popoutHover
     readonly property bool flatTL: (morphEdge === "top" || morphEdge === "left") && morphStartFlat
     readonly property bool flatTR: (morphEdge === "top" && morphEndFlat) || (morphEdge === "right" && morphStartFlat)
     readonly property bool flatBL: (morphEdge === "bottom" && morphStartFlat) || (morphEdge === "left" && morphEndFlat)
@@ -168,5 +169,14 @@ Item {
         anchors.centerIn: parent
         columnSpacing: 0
         rowSpacing: 0
+    }
+
+    // caelestia4: hovering the item opens Caelestia's popout for it, where it has one (PopoutControl). Here, on the
+    // group, so both bars get it from one place and the whole pill counts, not only the item inside its padding
+    CaelestiaPopoutHover {
+        id: popoutHover
+        widgetName: root.widgetName
+        widget: root.loadedWidget
+        anchorItem: background
     }
 }

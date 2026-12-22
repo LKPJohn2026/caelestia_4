@@ -32,6 +32,43 @@ Item {
     property string detachedMode
     property string queuedMode
 
+    // caelestia4: the popout as a preset's end-4 bar opens it (drawers/BarPopoutDriver.qml). The Caelestia bar is on the
+    // left and gives only `currentCenter`; the end-4 bar may be on any edge, so its driver also says which edge the
+    // popout grows from, where along that edge and how far in from it. All of it counts only while `barDriven`, which is
+    // true from such an opening until the popout has closed again: without it nothing here differs from upstream.
+    //  - edge: "top", "bottom", "left" or "right". Kept until the close has finished, so a popout never jumps to
+    //    another edge while it shrinks.
+    //  - edgeStart: from that screen edge to where the popout starts, in px: past the end-4 bar as it is really shown.
+    //  - currentCenterX: the hovered button's centre along a top or bottom bar (a left or right one uses currentCenter).
+    //  - edgeMargin: how far it keeps from the two ends of that edge. Upstream's goes right up to the frame; with the
+    //    frame gone that is the bare screen edge, where a rounded card looks cut off.
+    //  - barAnimsOff: set before barDriven and cleared after it, so the position Behaviors are already off when the
+    //    geometry switches (a binding and a Behavior's `enabled` on one property have no order between them).
+    property bool barDriven: false
+    property bool barAnimsOff: false
+    property string edge: "left"
+    property real edgeStart: 0
+    property real currentCenterX
+    property real edgeMargin: 0
+    readonly property bool growsVertically: barDriven && (edge === "top" || edge === "bottom")
+
+    function driveFromBar(edge: string, start: real, centre: real, margin: real): void {
+        barAnimsOff = true;
+        root.edge = edge;
+        edgeStart = start;
+        edgeMargin = margin;
+        if (edge === "top" || edge === "bottom")
+            currentCenterX = centre;
+        else
+            currentCenter = centre;
+        barDriven = true;
+    }
+
+    function endBarDrive(): void {
+        barDriven = false;
+        barAnimsOff = false;
+    }
+
     // Dummy object so Tokens attached prop resolves to global config
     // Anim configs are not per-monitor
     readonly property QtObject dummy: QtObject {}
@@ -150,7 +187,11 @@ Item {
         }
     }
 
+    // caelestia4: upstream grows sideways, so the width always animates and the height only once open. A popout that
+    // grows down or up out of a top or bottom bar swaps the two
     Behavior on implicitWidth {
+        enabled: !root.growsVertically || root.offsetScale < 1
+
         Anim {
             duration: root.animLength
             easing: root.animCurve
@@ -158,7 +199,7 @@ Item {
     }
 
     Behavior on implicitHeight {
-        enabled: root.offsetScale < 1
+        enabled: root.growsVertically || root.offsetScale < 1
 
         Anim {
             duration: root.animLength

@@ -1,4 +1,4 @@
-// Ported from pctrade/end4-pC fdbcc08 (GPL-3.0-or-later as upstream), modules/ii/bar/Bar.qml; caelestia4 changes: reads end4pc.bar and End4PcAppearance, one per Caelestia screen, hidden per screen (not on lock), no IPC/shortcuts of its own, no glass, fills End4PcState's reserved edges, holds the dynamic island's expanded panel (IslandPanel), an auto-hiding bar kept shown while that panel is open or closing
+// Ported from pctrade/end4-pC fdbcc08 (GPL-3.0-or-later as upstream), modules/ii/bar/Bar.qml; caelestia4 changes: reads end4pc.bar and End4PcAppearance, one per Caelestia screen, hidden per screen (not on lock), no IPC/shortcuts of its own, no glass, fills End4PcState's reserved edges, holds the dynamic island's expanded panel (IslandPanel), an auto-hiding bar kept shown while that panel is open or closing or while Caelestia's popout for one of its buttons is up
 pragma ComponentBehavior: Bound
 
 import QtQuick
@@ -102,6 +102,14 @@ Scope {
                 property bool mustShow: hoverRegion.containsMouse || superShow
                     || (bar.conf.autoHide.enable && End4PcState.isFrameHovered(barRoot.screen?.name ?? "", bar.conf.bottom ? "bottom" : "top"))
                     || End4PcState.islandExpandedOn(barRoot.screen?.name ?? "") || End4PcState.islandClosingOn(barRoot.screen?.name ?? "")
+                    || PopoutControl.openOn(barRoot.screen)
+                // caelestia4: how far the shown bar reaches from this window's screen edge: as painted (popoutEdge: a
+                // floating bar sits a gap inside its content) and with its input area (popoutReach: the mask below).
+                // Caelestia's popout for a hovered button starts past both (PopoutControl.edgeStart), so it never lies
+                // over the bar or takes a click meant for it. The bar as it is when revealed: an auto-hiding bar is
+                // held shown while its popout is up (mustShow above, the pointer being on the popout then)
+                readonly property real popoutEdge: barContent.height - (bar.conf.cornerStyle === 1 ? End4PcAppearance.hyprlandGapsOut : 0)
+                readonly property real popoutReach: barContent.height + bar.conf.autoHide.hoverRegionWidth
                 // Plain loops: HyprlandData's lists are JS arrays, but no find() on anything that may be a Qt sequence
                 readonly property var thisMonitorData: {
                     const mons = HyprlandData.monitors;
@@ -169,6 +177,11 @@ Scope {
                         fill: parent
                         rightMargin: (Config.options.interactions.deadPixelWorkaround.enable && barRoot.anchors.right) * 1
                         bottomMargin: (Config.options.interactions.deadPixelWorkaround.enable && barRoot.anchors.bottom) * 1
+                    }
+
+                    // A press on the bar ends a Caelestia popout that no hover closes
+                    BarPressWatch {
+                        screen: barRoot.screen
                     }
 
                     Item {

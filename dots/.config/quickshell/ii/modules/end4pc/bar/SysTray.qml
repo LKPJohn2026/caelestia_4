@@ -1,4 +1,4 @@
-// Ported from pctrade/end4-pC fdbcc08 (GPL-3.0-or-later as upstream), modules/ii/bar/SysTray.qml; caelestia4 changes: reads end4pc.bar and End4PcAppearance, PcRippleButton and the fork's StyledPopup, no style editor
+// Ported from pctrade/end4-pC fdbcc08 (GPL-3.0-or-later as upstream), modules/ii/bar/SysTray.qml; caelestia4 changes: reads end4pc.bar and End4PcAppearance, PcRippleButton and the fork's StyledPopup, no style editor, says which pinned icon opens Caelestia's tray menu popout on hover
 import QtQuick
 import QtQuick.Layouts
 import Quickshell
@@ -31,6 +31,26 @@ Item {
     implicitHeight: vertical ? gridLayout.implicitHeight + 6 : End4PcAppearance.barHeight
 
     property list<var> pinnedItems: TrayService.pinnedItems
+
+    // caelestia4: Caelestia's tray menu popout for the pinned icon under (x, y), for the group's hover hook
+    // (CaelestiaPopoutHover): only an icon Caelestia has a menu for (PopoutControl.trayMapped, Caelestia's own rule), and
+    // not while its end-4 menu is open. The overflow button and the icons behind it open nothing on hover.
+    property bool caelestiaPopoutHold: false
+    function caelestiaPopoutAt(x: real, y: real): var {
+        for (let i = 0; i < pinnedIcons.count; i++) {
+            const icon = pinnedIcons.itemAt(i);
+            if (!icon || !icon.visible)
+                continue;
+            const at = root.mapToItem(icon, x, y);
+            if (!icon.contains(at))
+                continue;
+            return PopoutControl.trayMapped(icon.item) && !icon.menuShown ? {
+                name: PopoutControl.trayName(icon.item),
+                anchor: icon
+            } : null;
+        }
+        return null;
+    }
     property list<var> unpinnedItems: TrayService.unpinnedItems
     onUnpinnedItemsChanged: {
         if (unpinnedItems.length == 0) root.closeOverflowMenu()
@@ -147,10 +167,12 @@ Item {
         }
 
         Repeater {
+            id: pinnedIcons
             model: ScriptModel { values: root.pinnedItems }
             delegate: SysTrayItem {
                 required property SystemTrayItem modelData
                 item: modelData
+                popoutHold: root.caelestiaPopoutHold && PopoutControl.trayMapped(modelData)
                 Layout.alignment: Qt.AlignVCenter | Qt.AlignHCenter
                 Layout.fillHeight: !root.vertical
                 Layout.fillWidth: root.vertical

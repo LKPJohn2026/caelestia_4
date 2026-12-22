@@ -1,4 +1,4 @@
-// Ported from pctrade/end4-pC fdbcc08 (GPL-3.0-or-later as upstream), modules/common/widgets/StyledPopup.qml; caelestia4 changes: reads end4pc.bar and End4PcAppearance, no style-editor check, no glass layer, opens on the hovered bar's screen
+// Ported from pctrade/end4-pC fdbcc08 (GPL-3.0-or-later as upstream), modules/common/widgets/StyledPopup.qml; caelestia4 changes: reads end4pc.bar and End4PcAppearance, no style-editor check, no glass layer, opens on the hovered bar's screen, held back while Caelestia's popout stands in for it
 import qs.services
 import qs.modules.common
 import qs.modules.end4pc
@@ -19,8 +19,12 @@ LazyLoader {
     property Item hoverTarget
     default property Item contentItem
     property real popupBackgroundMargin: 0
+    // caelestia4: an item whose hover opens Caelestia's popout sets this from its caelestiaPopoutHold (bar/
+    // CaelestiaPopoutHover.qml): true while that popout stands in for this one, false otherwise and with the feature off
+    property bool caelestiaHeld: false
     readonly property bool shouldShow: root.hoverTarget && root.hoverTarget.containsMouse && Config.options.end4pc.bar.tooltips.enable
         && (!Config.options.end4pc.bar.tooltips.clickToShow || ((root.hoverTarget.pressedButtons ?? Qt.LeftButton) & Qt.LeftButton))
+        && !root.caelestiaHeld
     property bool closing: false
     active: root.shouldShow || root.closing
     onShouldShowChanged: if (!root.shouldShow && root.item) root.closing = true

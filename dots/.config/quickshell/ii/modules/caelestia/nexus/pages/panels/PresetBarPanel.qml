@@ -226,6 +226,10 @@ PageBase {
         }
 
         ToggleRow {
+            setting: "e4:caelestia.presetBarPopouts"
+        }
+
+        ToggleRow {
             setting: "e4:interactions.deadPixelWorkaround.enable"
         }
 

@@ -1,4 +1,4 @@
-// Ported from pctrade/end4-pC fdbcc08 (GPL-3.0-or-later as upstream), modules/ii/bar/SysTrayItem.qml; caelestia4 changes: reads end4pc.bar for the menu and tooltip side, no style editor
+// Ported from pctrade/end4-pC fdbcc08 (GPL-3.0-or-later as upstream), modules/ii/bar/SysTrayItem.qml; caelestia4 changes: reads end4pc.bar for the menu and tooltip side, no style editor, its tooltip held back and its menu opened over Caelestia's tray popout
 pragma ComponentBehavior: Bound
 import QtQuick
 import Quickshell
@@ -17,6 +17,11 @@ MouseArea {
     required property SystemTrayItem item
     property bool targetMenuOpen: false
     readonly property var barConfig: Config.options.end4pc.bar
+    // caelestia4: Caelestia's tray menu popout stands in for this icon's tooltip (SysTray sets it, for pinned icons
+    // only: this file is also the icon in the overflow popup, another window, where hover opens nothing of Caelestia's)
+    property bool popoutHold: false
+    // The icon's own end-4 menu (a right click) is open: no Caelestia menu beside it
+    readonly property bool menuShown: menu.active
 
     signal menuOpened(qsWindow: var)
     signal menuClosed()
@@ -37,8 +42,11 @@ MouseArea {
         if (event.button !== Qt.RightButton || !item.hasMenu) return;
         if (menu.active && menu.item && typeof menu.item.close === "function")
             menu.item.close();
-        else
+        else {
+            // caelestia4: the menu Caelestia's popout showed on hover makes way for this one
+            PopoutControl.closeOn(root.QsWindow.window?.screen ?? null);
             menu.open();
+        }
     }
     onEntered: {
         tooltip.text = TrayService.getTooltipForItem(root.item);
@@ -103,7 +111,7 @@ MouseArea {
     PopupToolTip {
         id: tooltip
         textFormat: Text.PlainText
-        extraVisibleCondition: root.containsMouse
+        extraVisibleCondition: root.containsMouse && !root.popoutHold
         alternativeVisibleCondition: extraVisibleCondition
         anchorEdges: (!root.barConfig.bottom && !root.barConfig.vertical) ? Edges.Bottom : Edges.Top
     }

@@ -54,6 +54,17 @@
 #      already there never registered (onCompleted); a panel kept when its island is rebuilt or the preset moves the
 #      bar; the sidebar request shared by every screen's panel; the panel on another layer than its bar; an
 #      auto-hiding bar sliding away under an open panel; the Material wrapper losing to the clear centre pill
+#  13. Caelestia's bar popouts from the bar's buttons (docs/dev/end4-popouts-2026-12-21; tools/tests/end4-popouts runs
+#      them): the hover hook (bar/CaelestiaPopoutHover.qml) able to take a press (anything but a HoverHandler), not
+#      letting go of its popout when it is destroyed, or not on every BarGroup and both island side widgets; a popout
+#      name in PopoutControl's map or an item's own answer that Caelestia does not have (bar/popouts/PopoutNames.qml),
+#      a mapped id the bar cannot draw, or a part item without its answer; PopoutControl live without the owner's
+#      switch or without a bar that is really up, opening beside the island's panel (open or shrinking), under the lock
+#      or on a hidden bar, or not closing on the switch, the bar going, any edge change, the island (at once), Super+J
+#      and both locks (screenLocked and hyprlockAt); an end-4 tooltip of a mapped item not held back through
+#      caelestiaPopoutHold, or a tray icon in the overflow popup held back (only pinned icons are mapped); an
+#      auto-hiding bar not kept shown under its popout, a press on the bar that a held popout never hears of, or a bar window that does not say where it ends; an island
+#      file knowing of any of this
 # Usage: tools/tests/end4pc-static/run.sh        Exit: 0 passed, 1 failed
 set -uo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/../../.." || exit 2
@@ -457,6 +468,150 @@ sys.exit(1 if bad else 0)
 PY
 ); then ok "nothing unseen takes input, and the panel follows its bar (layer, preset, auto-hide, per-screen sidebar)"
 else bad "something unseen takes input, or the panel lost its bar:"$'\n'"$hits"; fi
+
+# 13. Caelestia's popouts from the bar's buttons
+if hits=$(D="$D" python3 - <<'PY'
+import glob, os, re, sys
+d = os.environ["D"]
+def raw(f):
+    return open(f"{d}/{f}", encoding="utf-8").read()
+def code(f):
+    return re.sub(r"//[^\n]*", "", raw(f))
+bad = []
+hook = code("bar/CaelestiaPopoutHover.qml")
+ctl = code("bar/PopoutControl.qml")
+# the hook is a HoverHandler and nothing that could take a press
+types = re.findall(r"\b([A-Z]\w*) \{", hook)
+if not re.search(r"^HoverHandler \{$", hook, re.M) or sorted(set(types)) != ["Binding", "HoverHandler", "Timer"]:
+    bad.append(f"  CaelestiaPopoutHover.qml: more than a HoverHandler with a timer and a binding ({sorted(set(types))})")
+for word in ("MouseArea", "TapHandler", "DragHandler", "PointHandler", "WheelHandler", "acceptedButtons", "grabPermissions", "blocking",
+             "onPressed", "onClicked", "onTapped", "onWheel"):
+    if re.search(rf"\b{word}\b", hook):
+        bad.append(f"  CaelestiaPopoutHover.qml: {word} (the hook must not be able to take a press)")
+if not re.search(r"Component\.onDestruction: PopoutControl\.drop\(root\.owner, root\.heldScreen\)", hook):
+    bad.append("  CaelestiaPopoutHover.qml: a destroyed hook leaves its popout open")
+if "readonly property bool tipHold: root.live && (!root.settled || (root.owns && root.wantName === root.heldName && root.wantAnchor === root.heldAnchor))\n" not in hook \
+        or "readonly property bool live: PopoutControl.active && PopoutControl.maps(root.widgetName)\n" not in hook \
+        or "enabled: root.live\n" not in hook:
+    bad.append("  CaelestiaPopoutHover.qml: live without PopoutControl.active, or a tooltip held back while the popout is not this item's")
+m = re.search(r"readonly property Timer retry: Timer \{(.*?)\n    \}", hook, re.S)
+if not m or "running: root.live && root.over && root.wantName !== \"\" && !root.holding\n" not in m.group(1) or hook.count("Timer {") != 1:
+    bad.append("  CaelestiaPopoutHover.qml: a timer that runs with no refused hover to ask again for")
+group = code("bar/BarGroup.qml")
+content = code("bar/BarContent.qml")
+if len(re.findall(r"CaelestiaPopoutHover \{", group)) != 1 or "widgetName: root.widgetName\n" not in group or "widget: root.loadedWidget\n" not in group:
+    bad.append("  BarGroup.qml: no hover hook on the group's item")
+for side in ("Left", "Right"):
+    if not re.search(rf"id: di{side}Widget\b.*?CaelestiaPopoutHover \{{\s*widgetName: root\.conf\.dynamicIsland\.{side.lower()}Widget\s*"
+                     rf"widget: di{side}Widget\.item\s*\}}", content, re.S):
+        bad.append(f"  BarContent.qml: the island's {side.lower()} widget has no hover hook")
+users = sorted(os.path.relpath(f, d) for f in glob.glob(f"{d}/**/*.qml", recursive=True)
+               if re.search(r"\bCaelestiaPopoutHover \{", re.sub(r"//[^\n]*", "", open(f, encoding="utf-8").read())))
+if users != ["bar/BarContent.qml", "bar/BarGroup.qml"]:
+    bad.append(f"  the hover hook is made in {users} (only BarGroup and BarContent's island widgets)")
+# the map: names Caelestia has, ids the bar draws, part items that answer
+names_file = f"{d}/../caelestia/bar/popouts/PopoutNames.qml"
+m = re.search(r"readonly property list<string> names: \[([^\]]*)\]", open(names_file, encoding="utf-8").read())
+names = set(re.findall(r'"(\w+)"', m.group(1))) if m else set()
+m = re.search(r"readonly property var itemPopouts: \(\{(.*?)\}\)", ctl, re.S)
+item_map = dict(re.findall(r'"(\w+)": "(\w+)"', m.group(1))) if m else {}
+m = re.search(r"readonly property list<string> partItems: \[([^\]]*)\]", ctl)
+parts = re.findall(r'"(\w+)"', m.group(1)) if m else []
+m = re.search(r"readonly property var itemFiles: \(\{(.*?)\}\)", code("bar/BarControl.qml"), re.S)
+files = dict(re.findall(r'"(\w+)": "(\w+\.qml)"', m.group(1))) if m else {}
+if not names or not item_map or sorted(parts) != ["sysTray", "systemIcons", "utilButtons"]:
+    bad.append(f"  PopoutControl.qml: no map to read (names {len(names)}, items {len(item_map)}, parts {parts})")
+for wid, name in sorted(item_map.items()):
+    if name not in names:
+        bad.append(f"  PopoutControl.itemPopouts: {wid} opens \"{name}\", which Caelestia has no popout for")
+    if wid not in files:
+        bad.append(f"  PopoutControl.itemPopouts: {wid} is not a bar item")
+want = {"activeWindow": "activewindow", "batteryIndicator": "battery", "bluetooth": "bluetooth", "hyprlandXkbIndicator": "kblayout",
+        "networkSpeed": "network", "updatesCount": "updates"}
+if item_map != want:
+    bad.append(f"  PopoutControl.itemPopouts is not the decided mapping: {item_map}")
+answers = {"systemIcons": {"audio", "kblayout", "network", "bluetooth", "battery"}, "utilButtons": {"audio"}, "sysTray": set()}
+for wid in parts:
+    src = code("bar/" + files.get(wid, "missing.qml")) if wid in files else ""
+    m = re.search(r"function caelestiaPopoutAt\(x: real, y: real\): var \{(.*?)\n    \}", src, re.S)
+    if not m:
+        bad.append(f"  {files.get(wid)}: a part item with no caelestiaPopoutAt(x, y)")
+        continue
+    said = set(re.findall(r'"([a-z]+)"', m.group(1)))
+    if said != answers[wid] or not said <= names:
+        bad.append(f"  {files.get(wid)}: caelestiaPopoutAt names {sorted(said)}, wanted {sorted(answers[wid])} (all Caelestia popouts)")
+tray = code("bar/SysTray.qml")
+if "PopoutControl.trayMapped(icon.item) && !icon.menuShown ? {" not in tray or "name: PopoutControl.trayName(icon.item)," not in tray \
+        or "return root.active && CP.PopoutNames.trayEligible(trayItem);" not in ctl or "return CP.PopoutNames.trayName(trayItem);" not in ctl:
+    bad.append("  SysTray.qml / PopoutControl.qml: a pinned icon's menu popout is not Caelestia's own rule and name, or opens beside its end-4 menu")
+# when it is live, what it refuses, what closes it
+if "readonly property bool wanted: Config.options.caelestia.presetBarPopouts\n" not in ctl \
+        or "readonly property bool active: root.wanted && End4PcState.barActive && !End4PcState.orientationHeld\n" not in ctl:
+    bad.append("  PopoutControl.qml: active without the owner's switch, or without an end-4 bar that is really up")
+m = re.search(r"function show\(owner: string, name: string, anchor: Item\): bool \{(.*?)\n    \}", ctl, re.S)
+body = m.group(1) if m else ""
+for need, what in (("if (!root.active || !owner || !anchor)\n            return false;", "not active"),
+                   ("GlobalStates.screenLocked || End4PcState.isBarHidden(screenName)", "the lock or a hidden bar"),
+                   ("End4PcState.islandExpandedOn(screenName) || End4PcState.islandClosingOn(screenName)", "the island's panel open or shrinking")):
+    if need not in body or body.index(need) > body.index("CA.ShellState.showBarPopout("):
+        bad.append(f"  PopoutControl.show: opens in spite of {what}")
+for need, what in ((r"onActiveChanged: \{\s*if \(!root\.active\)\s*root\.closeAll\(\"now\"\);", "the switch going off or the bar going"),
+                   (r"onEdgeChanged: root\.closeAll\(\"now\"\)", "an edge change"),
+                   (r"function onIslandExpandedScreensChanged\(\) \{\s*root\.closeWhere\(name => End4PcState\.islandExpandedOn\(name\), \"snap\"\);", "the island opening (at once)"),
+                   (r"function onBarHiddenScreensChanged\(\) \{\s*root\.closeWhere\(name => End4PcState\.isBarHidden\(name\), \"now\"\);", "Super+J"),
+                   (r"function onScreenLockedChanged\(\) \{\s*if \(GlobalStates\.screenLocked\)\s*root\.closeAll\(\"snap\"\);", "the shell's lock"),
+                   (r"function onHyprlockAtChanged\(\) \{\s*root\.closeAll\(\"snap\"\);", "Hyprlock")):
+    if not re.search(need, ctl):
+        bad.append(f"  PopoutControl.qml: an open popout survives {what}")
+if 'readonly property string edge: BarControl.barEdge\n' not in ctl \
+        or "Math.max((win.popoutEdge ?? 0) + root.gap, win.popoutReach ?? 0)" not in ctl \
+        or "return Math.max(root.barEnd(win), root.dockEnd > 0 ? root.dockEnd + root.gap : 0);" not in ctl or "BarControl.frameInset(root.edge) + (win.margins[root.edge] ?? 0)" not in ctl:
+    bad.append("  PopoutControl.qml: the popout does not start past the bar as it is really shown (frame, margin, paint, input), or past a dock on its edge")
+# a press on either bar window ends a held popout, and nothing is taken from the press: a PointHandler (it only ever watches)
+watch = code("bar/BarPressWatch.qml")
+if re.findall(r"\b([A-Z]\w*) \{", watch) != ["Item", "PointHandler"] or "grabPermissions" in watch or "z: 1000\n" not in watch \
+        or not re.search(r"if \(press\.active\)\s*PopoutControl\.pressed\(root\.screen\);", watch) \
+        or 'CA.ShellState.hideBarPopout(screen, "", "press");' not in ctl:
+    bad.append("  BarPressWatch.qml: a press on the bar does not reach a held popout, or could be taken from the button")
+for f in ("bar/Bar.qml", "verticalBar/VerticalBar.qml"):
+    if not re.search(r"id: hoverRegion\b.*?BarPressWatch \{\s*screen: barRoot\.screen\s*\}", code(f), re.S):
+        bad.append(f"  {f}: a press on the bar does not end the Wi-Fi password step (the bar is inside the drawers' grab)")
+# the bar windows: where they end, and an auto-hiding one stays under its popout
+for f in ("bar/Bar.qml", "verticalBar/VerticalBar.qml"):
+    src = code(f)
+    m = re.search(r"property bool mustShow:(.*?)\n\s*(?://|readonly|property)", raw(f), re.S)
+    if not m or "PopoutControl.openOn(barRoot.screen)" not in m.group(1):
+        bad.append(f"  {f}: an auto-hiding bar slides away under its open popout")
+    if not re.search(r"readonly property real popoutEdge: [^\n]*barContent\.", src) or not re.search(r"readonly property real popoutReach: [^\n]*barContent\.[^\n]*hoverRegionWidth", src):
+        bad.append(f"  {f}: the window does not say where the shown bar and its input end")
+# the mapped items' end-4 tooltips step aside only through the hook's hold
+popup = code("widgets/StyledPopup.qml")
+if "property bool caelestiaHeld: false\n" not in popup or not re.search(r"readonly property bool shouldShow: [^;]*?&& !root\.caelestiaHeld\n", popup, re.S):
+    bad.append("  StyledPopup.qml: shouldShow ignores caelestiaHeld")
+for f, pop in (("bar/BatteryIndicator.qml", "BatteryPopup"), ("bar/Bluetooth.qml", "BluetoothPopup"), ("bar/NetworkSpeed.qml", "NetworkSpeedPopup")):
+    src = code(f)
+    if "property bool caelestiaPopoutHold: false\n" not in src or not re.search(rf"{pop} \{{[^}}]*?caelestiaHeld: root\.caelestiaPopoutHold\n", src, re.S):
+        bad.append(f"  {f}: its {pop} shows beside Caelestia's popout")
+icons = code("bar/SystemIcons.qml")
+if "property bool caelestiaPopoutHold: false\n" not in icons or not re.search(r"StyledToolTip \{[^}]*?extraVisibleCondition: !root\.caelestiaPopoutHold\n", icons, re.S):
+    bad.append("  SystemIcons.qml: a peripheral's tooltip shows beside Caelestia's battery popout")
+item = code("bar/SysTrayItem.qml")
+if "property bool popoutHold: false\n" not in item or "extraVisibleCondition: root.containsMouse && !root.popoutHold\n" not in item \
+        or tray.count("popoutHold:") != 1 or not re.search(r"id: pinnedIcons\s*model: ScriptModel \{ values: root\.pinnedItems \}\s*delegate: SysTrayItem \{[^}]*?"
+                                                           r"popoutHold: root\.caelestiaPopoutHold && PopoutControl\.trayMapped\(modelData\)\n", tray, re.S) \
+        or "property bool caelestiaPopoutHold: false\n" not in tray:
+    bad.append("  SysTray.qml / SysTrayItem.qml: only a pinned, mapped icon's tooltip is held back (the overflow popup's icons never)")
+if not re.search(r"PopoutControl\.closeOn\(root\.QsWindow\.window\?\.screen \?\? null\);\s*menu\.open\(\);", item):
+    bad.append("  SysTrayItem.qml: a right click opens the end-4 menu beside Caelestia's")
+# the island files know nothing of it
+for f in sorted(glob.glob(f"{d}/bar/Di[A-Z]*.qml") + glob.glob(f"{d}/bar/Island*.qml") + [f"{d}/bar/DynamicIsland.qml"]):
+    if re.search(r"PopoutControl|CaelestiaPopoutHover|caelestiaPopout|BarPopout", open(f, encoding="utf-8").read()):
+        bad.append(f"  {os.path.basename(f)}: an island file reaches for the popouts")
+print("\n".join(bad))
+sys.exit(1 if bad else 0)
+PY
+); then ok "Caelestia's popouts from the bar: a hover-only hook on every item, the decided map, live and closed by the right things, tooltips held back only through it"
+else bad "Caelestia's popouts from the bar's buttons:"$'\n'"$hits"; fi
 
 if [[ $fail -eq 0 ]]; then echo "end4pc-static tests: OK"; else echo "end4pc-static tests: FAILED"; fi
 exit $fail

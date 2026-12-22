@@ -235,6 +235,11 @@ Singleton {
                 property bool utilitiesSystem: true // uptime + reload / end-4 settings / session buttons
                 property bool utilitiesSliders: true // brightness / volume / mic sliders
                 property bool desktopWeather: true // weather beside Caelestia's desktop clock (modules/caelestia/background/DesktopClock.qml)
+                // caelestia4: hovering a button of a preset's end-4 bar opens Caelestia's popout for it (volume, network,
+                // bluetooth, battery, keyboard layout, updates, tray menus, the window title) in place of the end-4
+                // tooltip; off: the end-4 bar as it was (modules/end4pc/bar/PopoutControl.qml). The owner's, not a
+                // preset's: no preset writes it
+                property bool presetBarPopouts: true
                 property JsonObject randomWallpaper: JsonObject { // settings > Appearance > Wallpaper (scripts/caelestia4/random-wallpaper.sh)
                     property string source: "wallhaven" // wallhaven | konachan | yandere
                     property bool matchScreen: true // only images at least as large as the biggest monitor
