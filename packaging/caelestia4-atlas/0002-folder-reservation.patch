@@ -1,0 +1,93 @@
+--- a/src/core/fileoperations.cpp
++++ b/src/core/fileoperations.cpp
+@@ -6,6 +6,7 @@
+ #include <fcntl.h>
+ #include <cstdio>
+ #include <QTemporaryDir>
++#include <QScopeGuard>
+
+ #include "catboxuploader.hpp"
+ #include <QDir>
+@@ -60,6 +61,49 @@
+     return ok;
+ }
+
++// On mounts without RENAME_NOREPLACE, reserve a vacant name with mkdir.
++// Pin both parents and the reservation. The kernel will refuse a rename
++// over a nonempty directory, so a concurrent writer's children survive.
++static bool publishFolder(const QString& from, const QString& to) {
++    const QFileInfo source(from), target(to);
++    const auto src = QFile::encodeName(source.fileName());
++    const auto dst = QFile::encodeName(target.fileName());
++    constexpr int flags = O_DIRECTORY | O_PATH | O_CLOEXEC;
++    const int in = ::open(QFile::encodeName(source.absolutePath()).constData(), flags);
++    if (in < 0) return false;
++    const auto closeFd = [](int fd) {
++        const int saved = errno;
++        ::close(fd);
++        errno = saved; // The caller needs EXDEV to select copy-and-delete.
++    };
++    const auto closeIn = qScopeGuard([&] { closeFd(in); });
++    const int out = ::open(QFile::encodeName(target.absolutePath()).constData(), flags);
++    if (out < 0) return false;
++    const auto closeOut = qScopeGuard([&] { closeFd(out); });
++    if (::mkdirat(out, dst.constData(), 0700) != 0) return false;
++
++    const int reserved = ::openat(out, dst.constData(), flags | O_NOFOLLOW);
++    if (reserved < 0) return false;
++    const auto closeReservation = qScopeGuard([&] { closeFd(reserved); });
++    const auto stillReserved = [&] {
++        struct stat held{}, current{};
++        return ::fstat(reserved, &held) == 0 &&
++               ::fstatat(out, dst.constData(), &current, AT_SYMLINK_NOFOLLOW) == 0 &&
++               held.st_dev == current.st_dev && held.st_ino == current.st_ino;
++    };
++    if (!stillReserved()) {
++        errno = EEXIST;
++        return false;
++    }
++    if (::renameat(in, src.constData(), out, dst.constData()) == 0) return true;
++    const int saved = errno;
++    // Never recurse or remove an entry that replaced our reservation, even
++    // if a remote server completed the rename but reported a failure.
++    if (stillReserved()) ::unlinkat(out, dst.constData(), AT_REMOVEDIR);
++    errno = saved;
++    return false;
++}
++
+ static bool publish(const QString& from, const QString& to, bool* linked = nullptr, QString* error = nullptr) {
+     const auto src = QFile::encodeName(from);
+     const auto dst = QFile::encodeName(to);
+@@ -67,14 +111,16 @@
+         return true;
+     if (errno != EINVAL && errno != EOPNOTSUPP && errno != ENOSYS)
+         return false;
+-    // linkat is exclusive and does not follow symlinks. A directory cannot
+-    // be hard-linked; never substitute a check followed by plain rename.
++    // linkat is exclusive and does not follow symlinks. Folders need
++    // a separate reservation because they cannot be hard-linked.
+     struct stat st;
+     if (::lstat(src.constData(), &st) != 0) return false;
+     if (S_ISDIR(st.st_mode)) {
+-        if (error)
+-            *error = FileOperations::tr("This filesystem cannot safely rename folders: %1").arg(to);
+-        errno = EOPNOTSUPP;
++        if (publishFolder(from, to)) return true;
++        const int saved = errno;
++        if (error && saved != EXDEV)
++            *error = FileOperations::tr("Could not safely place the folder at %1").arg(to);
++        errno = saved;
+         return false;
+     }
+     if (::linkat(AT_FDCWD, src.constData(), AT_FDCWD, dst.constData(), 0) != 0)
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -284,7 +284,7 @@
+         src/core/fileoperations.cpp "${CMAKE_CURRENT_BINARY_DIR}/testtrash.cpp"
+         src/core/recentfiles.cpp src/core/catboxuploader.cpp src/config/colours.cpp)
+     target_include_directories(collision_test PRIVATE src src/core)
+-    target_link_options(collision_test PRIVATE -Wl,--wrap=renameat2 -Wl,--wrap=syncfs)
++    target_link_options(collision_test PRIVATE -Wl,--wrap=renameat2 -Wl,--wrap=renameat -Wl,--wrap=syncfs)
+     target_link_libraries(collision_test PRIVATE Qt6::Gui Qt6::Concurrent Qt6::Qml Qt6::Network)
+     add_test(NAME collision_test COMMAND collision_test "${CMAKE_CURRENT_SOURCE_DIR}/qml/main.qml")
+     set_tests_properties(collision_test PROPERTIES TIMEOUT 30)

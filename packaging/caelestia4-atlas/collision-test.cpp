@@ -7,16 +7,56 @@
 #include <QStandardPaths>
 #include <cstdio>
 #include <atomic>
+#include <functional>
 #include <cerrno>
+#include <fcntl.h>
 #include <sys/stat.h>
 #include <unistd.h>
 #include <QRegularExpression>
 
 // Only the test executable sees these failures, never the packaged app.
+static std::atomic_bool denyTimes = false;
+static std::atomic_int deniedFiles = 0, deniedPaths = 0;
+extern "C" int __real_futimens(int, const timespec*);
+extern "C" int __real_utimensat(int, const char*, const timespec*, int);
+extern "C" int __wrap_futimens(int fd, const timespec* times) {
+    if (!denyTimes) return __real_futimens(fd, times);
+    ++deniedFiles;
+    errno = EPERM;
+    return -1;
+}
+extern "C" int __wrap_utimensat(int fd, const char* path, const timespec* times, int flags) {
+    if (!denyTimes) return __real_utimensat(fd, path, times, flags);
+    ++deniedPaths;
+    errno = EPERM;
+    return -1;
+}
 static bool stopAfterHop = false;
 static QByteArray firstHop;
 static std::atomic_bool unsupported = false;
+static std::atomic_bool failFolder = false;
+static std::atomic_bool replaceFolder = false;
+static std::atomic_bool fillFolder = false;
+extern "C" int __real_renameat(int, const char*, int, const char*);
+extern "C" int __wrap_renameat(int source, const char* from, int target, const char* to) {
+    if (replaceFolder) {
+        if (::unlinkat(target, to, AT_REMOVEDIR) != 0 || ::mkdirat(target, to, 0700) != 0)
+            qFatal("Unable to replace test reservation");
+        errno = EIO;
+        return -1;
+    }
+    if (failFolder) {
+        errno = EIO;
+        return -1;
+    }
+    if (fillFolder && ::mkdirat(target, QByteArray(to).append("/concurrent").constData(), 0700) != 0)
+        return -1;
+    return __real_renameat(source, from, target, to);
+}
 static std::atomic_bool failSync = false;
+// Run once at the staging flush, before publication or source removal.
+// The worker executes the edit synchronously; the test need not race a timer.
+static std::function<void()> afterCopy;
 extern "C" int __real_renameat2(int, const char*, int, const char*, unsigned);
 extern "C" int __wrap_renameat2(int source, const char* from, int target, const char* to, unsigned flags) {
     const QByteArray path(from);
@@ -29,7 +69,9 @@ extern "C" int __wrap_renameat2(int source, const char* from, int target, const 
             return -1;
         }
     }
-    if (path.endsWith("/from/blocked-trash") || path.endsWith("/from/unsynced")) {
+    if (path.endsWith("/from/blocked-trash") || path.endsWith("/from/unsynced") ||
+        path.endsWith("/from/f1-standard") || (path.endsWith("/from/f1-rsync") && !path.contains("/.atlas-")) ||
+        path.endsWith("/from/g1-move") || path.endsWith("/from/f1-trash") || path.endsWith("/from/f1-single")) {
         errno = EXDEV;
         return -1;
     }
@@ -41,6 +83,11 @@ extern "C" int __wrap_renameat2(int source, const char* from, int target, const 
 }
 
 extern "C" int __wrap_syncfs(int) {
+    if (afterCopy) {
+        auto edit = std::move(afterCopy);
+        afterCopy = {};
+        edit();
+    }
     if (!failSync)
         return 0;
     errno = EIO;
@@ -208,6 +255,110 @@ int main(int argc, char** argv) {
         status = text;
     });
 
+    // F1: equal-size writes can fit inside a single timestamp second.
+    // Use fixed nanoseconds rather than the speed or precision of the clock.
+    auto stamp = [](const QString& path, long ns) {
+        const timespec times[] = {{0, UTIME_OMIT}, {1600000000, ns}};
+        if (::utimensat(AT_FDCWD, QFile::encodeName(path), times, AT_SYMLINK_NOFOLLOW))
+            qFatal("Could not set fixture timestamp");
+    };
+    auto originalTime = [](const QString& path) {
+        struct stat st{};
+        return ::lstat(QFile::encodeName(path), &st) == 0 &&
+               st.st_mtim.tv_sec == 1600000000 && st.st_mtim.tv_nsec == 123456789;
+    };
+    auto editFile = [](const QString& path, const QByteArray& data) {
+        QFile file(path);
+        if (!file.open(QIODevice::WriteOnly | QIODevice::ExistingOnly | QIODevice::Truncate) ||
+            file.write(data) != data.size() || !file.flush())
+            qFatal("Could not edit fixture");
+    };
+    op->setTransferEngine(FileOperations::StandardEngine);
+    // G1: the destination accepts data but refuses explicit modification times.
+    put(a + "g1-file");
+    put(a + "g1-move");
+    if (!QDir().mkdir(a + "g1-dir") || !QFile::link(a + "g1-file", a + "g1-link")) return 2;
+    denyTimes = true;
+    op->copyFiles({a + "g1-file"}, b);
+    wait();
+    check(succeeded && has(b + "g1-file") && deniedFiles == 1, "G1 file copy failed on EPERM");
+    op->copyFiles({a + "g1-dir"}, b);
+    wait();
+    check(succeeded && QFileInfo(b + "g1-dir").isDir() && deniedPaths == 1, "G1 folder copy failed on EPERM");
+    op->copyFiles({a + "g1-link"}, b);
+    wait();
+    check(succeeded && QFileInfo(b + "g1-link").isSymLink() && deniedPaths == 2, "G1 link copy failed on EPERM");
+    op->moveFiles({a + "g1-move"}, b);
+    wait();
+    denyTimes = false;
+    check(succeeded && has(b + "g1-move") && !QFileInfo::exists(a + "g1-move") && deniedFiles == 2,
+          "G1 cross-device move failed on EPERM");
+
+    put(a + "f1-single");
+    stamp(a + "f1-single", 123456789);
+    op->copyFiles({a + "f1-single"}, b);
+    wait();
+    check(originalTime(b + "f1-single"), "F1 plain copy lost mtime");
+    afterCopy = [&] { editFile(a + "f1-single", "edited"); };
+    op->moveFiles({a + "f1-single"}, b);
+    wait();
+    check(has(a + "f1-single", "edited") && has(b + "f1-single (2)"), "F1 edited standalone file lost");
+    check(status.contains("kept") && status.contains("f1-single"), "F1 retained standalone file not reported");
+
+    for (const QString& name : {QString("f1-standard"), QString("f1-rsync"), QString("f1-trash")}) {
+        const bool trashing = name == "f1-trash";
+        op->setTransferEngine(name == "f1-rsync" ? FileOperations::RsyncEngine : FileOperations::StandardEngine);
+        const QString src = a + name + "/nested/";
+        const QString dst = (trashing ? home.filePath("Trash/files/") : b) + name + "/nested/";
+        if (!QDir().mkpath(src)) return 2;
+        for (auto leaf : {"regular", "edited", "twice", "replaced", "deleted"}) {
+            put(src + leaf);
+            stamp(src + leaf, 123456789);
+        }
+        if (!QFile::link(a + "missing-original", src + "link")) return 2;
+        status.clear();
+        afterCopy = [&, src] {
+            editFile(src + "edited", "new content");
+            editFile(src + "twice", "abc");
+            stamp(src + "twice", 123456790);
+            editFile(src + "twice", "xyz");
+            stamp(src + "twice", 123456791);
+            // Same size and timestamp, different inode. Retain the new object.
+            put(src + "replacement", "new");
+            stamp(src + "replacement", 123456789);
+            if (::rename(QFile::encodeName(src + "replacement"), QFile::encodeName(src + "replaced")) ||
+                !QFile::remove(src + "deleted") || !QFile::link(a + "missing-current", src + "replacement") ||
+                ::rename(QFile::encodeName(src + "replacement"), QFile::encodeName(src + "link")))
+                qFatal("Could not replace fixture");
+            put(src + "added", "added");
+        };
+        if (trashing)
+            op->moveToTrash({a + name});
+        else
+            op->moveFiles({a + name}, b);
+        wait();
+        if (afterCopy) qFatal("F1 staging hook did not run");
+        const auto verify = [&](bool ok, const char* what) {
+            check(ok, qPrintable(name + ": " + what));
+        };
+        verify(status.contains("5 items were kept in the source because they changed or could not be copied") &&
+               status.count(QRegularExpression("edited|twice|replaced|link|added")) == 3, "retained edit count not reported");
+        verify(has(src + "edited", "new content") && has(dst + "edited"), "edit lost");
+        verify(has(src + "twice", "xyz") && has(dst + "twice"), "subsecond edits lost");
+        verify(has(src + "replaced", "new") && has(dst + "replaced"), "replacement inode lost");
+        verify(has(src + "added", "added") && !QFile::exists(dst + "added"), "addition lost");
+        verify(!QFile::exists(src + "deleted") && has(dst + "deleted"), "deleted file resurrected or staged copy lost");
+        verify(QFile::symLinkTarget(src + "link") == a + "missing-current" &&
+               QFile::symLinkTarget(dst + "link") == a + "missing-original", "retargeted symlink lost");
+        verify(!QFile::exists(src + "regular") && has(dst + "regular"), "unchanged sibling left behind");
+        verify(originalTime(dst + "regular"), "destination mtime lost");
+        op->undo();
+        wait();
+        verify(has(src + "edited", "new content") && has(src + "added", "added") &&
+               has(a + name + " (2)/nested/edited") && !QFile::exists(dst + "edited"),
+               "undo did not preserve both versions");
+    }
+
     // A source-consuming custom command must keep its output even on failure.
     op->setTransferEngine(FileOperations::CustomEngine);
     put(a + "custom1");
@@ -286,11 +437,61 @@ int main(int argc, char** argv) {
     op->extractArchive(a + "fresh.tar.gz", b);
     wait();
     check(has(b + "member (3)", "new"), "B2 extract without rename flags");
-    if (!QDir().mkdir(a + "unsupported-dir")) return 2;
-    op->copyFiles({a + "unsupported-dir"}, b);
+    // A filesystem without rename flags still supports exclusive mkdir.
+    if (!QDir().mkdir(a + "tree") || !QDir().mkdir(b + "tree")) return 2;
+    put(a + "tree/new", "new");
+    put(b + "tree/old");
+    op->copyFiles({a + "tree"}, b);
     wait();
-    check(!succeeded && status.contains("filesystem") && QFileInfo(a + "unsupported-dir").isDir(),
-          "B2 unsupported directory needs an explanation");
+    check(succeeded && has(b + "tree/old") && has(b + "tree (2)/new", "new"),
+          "N4 folder copy must preserve existing tree");
+    op->moveFiles({a + "tree"}, b);
+    wait();
+    check(succeeded && has(b + "tree (3)/new", "new") && !QFileInfo::exists(a + "tree"),
+          "N4 folder move without rename flags");
+    op->renameFile(b + "tree (3)", "renamed-tree");
+    check(succeeded && has(b + "renamed-tree/new", "new"), "N4 single folder rename");
+    op->bulkRename({b + "renamed-tree"}, {"bulk-tree"});
+    check(succeeded && has(b + "bulk-tree/new", "new"), "N4 bulk folder rename");
+
+    if (!QDir().mkdir(a + "to-trash")) return 2;
+    put(a + "to-trash/child");
+    op->moveToTrash({a + "to-trash"});
+    wait();
+    check(succeeded && has(trash + "to-trash/child"), "N4 folder to trash");
+    op->restoreFromTrash(info + "to-trash.trashinfo");
+    check(succeeded && has(a + "to-trash/child") && !QFileInfo::exists(info + "to-trash.trashinfo"),
+          "N4 restore folder from trash");
+
+    if (!QDir().mkdir(a + "packed")) return 2;
+    put(a + "packed/content");
+    op->createArchive({a + "packed"}, a + "packed.tar.gz", "tar.gz");
+    wait();
+    op->extractArchive(a + "packed.tar.gz", b);
+    wait();
+    check(succeeded && has(b + "packed/content"), "N4 extract directory");
+
+    failFolder = true;
+    op->renameFile(a + "packed", "failed");
+    failFolder = false;
+    check(!succeeded && has(a + "packed/content") && !QFileInfo::exists(a + "failed"),
+          "N4 failed publication must release empty reservation");
+    fillFolder = true;
+    op->renameFile(a + "packed", "claimed");
+    fillFolder = false;
+    check(!succeeded && has(a + "packed/content") && QFileInfo(a + "claimed/concurrent").isDir(),
+          "N4 never replace or clean another writer's contents");
+    replaceFolder = true;
+    op->renameFile(a + "packed", "replaced-reservation");
+    replaceFolder = false;
+    check(!succeeded && has(a + "packed/content") && QFileInfo(a + "replaced-reservation").isDir(),
+          "N4 failed rename must not clean a different empty directory");
+    if (!QDir().mkdir(a + "cross-folder")) return 2;
+    put(a + "cross-folder/data");
+    op->moveFiles({a + "cross-folder"}, other.path());
+    wait();
+    check(succeeded && !QFileInfo::exists(a + "cross-folder") && has(other.filePath("cross-folder/data")),
+          "N4 failed directory rename must preserve EXDEV for staged move");
     unsupported = false;
 
     const auto oldPath = qgetenv("PATH");

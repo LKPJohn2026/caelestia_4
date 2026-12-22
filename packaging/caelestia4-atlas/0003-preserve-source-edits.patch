@@ -1,0 +1,397 @@
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -284,7 +284,7 @@
+         src/core/fileoperations.cpp "${CMAKE_CURRENT_BINARY_DIR}/testtrash.cpp"
+         src/core/recentfiles.cpp src/core/catboxuploader.cpp src/config/colours.cpp)
+     target_include_directories(collision_test PRIVATE src src/core)
+-    target_link_options(collision_test PRIVATE -Wl,--wrap=renameat2 -Wl,--wrap=renameat -Wl,--wrap=syncfs)
++    target_link_options(collision_test PRIVATE -Wl,--wrap=renameat2 -Wl,--wrap=renameat -Wl,--wrap=syncfs -Wl,--wrap=futimens -Wl,--wrap=utimensat)
+     target_link_libraries(collision_test PRIVATE Qt6::Gui Qt6::Concurrent Qt6::Qml Qt6::Network)
+     add_test(NAME collision_test COMMAND collision_test "${CMAKE_CURRENT_SOURCE_DIR}/qml/main.qml")
+     set_tests_properties(collision_test PROPERTIES TIMEOUT 30)
+--- a/src/core/fileoperations.cpp
++++ b/src/core/fileoperations.cpp
+@@ -4,6 +4,8 @@
+ #include <unistd.h>
+ #include <sys/stat.h>
+ #include <fcntl.h>
++#include <dirent.h>
++#include <QHash>
+ #include <cstdio>
+ #include <QTemporaryDir>
+ #include <QScopeGuard>
+@@ -319,16 +321,127 @@
+     }
+ }
+
+-qint64 FileOperations::calculateTotalSize(const QStringList& paths, int* special) {
++struct FileOperations::Retained {
++    int count = 0;
++    QStringList names;
++
++    void add(const QByteArray& name) {
++        ++count;
++        if (names.size() < 3)
++            names << QFile::decodeName(name).replace('\n', ' ').replace('\r', ' ');
++    }
++
++    QString message() const {
++        const QString reason = count == 1
++            ? tr("1 item was kept in the source because it changed or could not be copied")
++            : tr("%1 items were kept in the source because they changed or could not be copied").arg(count);
++        return reason + " — " + names.join(", ") + (count > names.size() ? "…" : "");
++    }
++};
++
++// Remember only entries we saw before copying. In particular, never use a
++// recursive delete on a live tree after staging a cross-filesystem move.
++struct FileOperations::SourceTree {
++    struct Stamp {
++        dev_t device;
++        ino_t inode;
++        mode_t type;
++        off_t size;
++        timespec modified;
++        timespec changed;
++        nlink_t links;
++    };
++    QHash<QByteArray, Stamp> entries;
++
++    void remember(const QString& path, const struct stat& st) {
++        entries.insert(QFile::encodeName(QFileInfo(path).absoluteFilePath()),
++                       {st.st_dev, st.st_ino, st.st_mode & S_IFMT, st.st_size, st.st_mtim, st.st_ctim, st.st_nlink});
++    }
++
++    bool retire(const QString& path, Retained& kept) const {
++        const QFileInfo fi(path);
++        const auto parent = QFile::encodeName(fi.absolutePath());
++        const int fd = ::open(parent.constData(), O_PATH | O_DIRECTORY | O_CLOEXEC);
++        if (fd < 0) return errno == ENOENT;
++        const auto closeParent = qScopeGuard([fd] { ::close(fd); });
++        return retireAt(fd, QFile::encodeName(fi.fileName()), QFile::encodeName(fi.absoluteFilePath()), kept);
++    }
++
++    // Stay relative to pinned directories. A new symlink must never redirect
++    // cleanup into a different tree. Unknown names are additions, not ours.
++    bool retireAt(int parent, const QByteArray& name, const QByteArray& path, Retained& kept) const {
++        const auto it = entries.constFind(path);
++        struct stat now{};
++        if (::fstatat(parent, name.constData(), &now, AT_SYMLINK_NOFOLLOW) != 0)
++            return errno == ENOENT;
++        if (it == entries.cend() || it->device != now.st_dev || it->inode != now.st_ino ||
++            it->type != (now.st_mode & S_IFMT)) {
++            kept.add(name);
++            return true;
++        }
++        if (!S_ISDIR(now.st_mode)) {
++            // Unlinking another name of a hard-linked file changes ctime.
++            // For single-link files also catch an edit that reset mtime.
++            const bool changed = it->changed.tv_sec != now.st_ctim.tv_sec ||
++                                 it->changed.tv_nsec != now.st_ctim.tv_nsec;
++            if (it->size != now.st_size || it->modified.tv_sec != now.st_mtim.tv_sec ||
++                it->modified.tv_nsec != now.st_mtim.tv_nsec || (it->links == 1 && changed)) {
++                kept.add(name);
++                return true;
++            }
++            return ::unlinkat(parent, name.constData(), 0) == 0 || errno == ENOENT;
++        }
++
++        const int fd = ::openat(parent, name.constData(), O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC);
++        if (fd < 0) return errno == ENOENT;
++        DIR* dir = ::fdopendir(fd);
++        if (!dir) {
++            ::close(fd);
++            return false;
++        }
++        const auto closeDir = qScopeGuard([dir] { ::closedir(dir); });
++        if (::fstat(fd, &now) != 0 || it->device != now.st_dev || it->inode != now.st_ino)
++            return false;
++        const int before = kept.count;
++        for (;;) {
++            errno = 0;
++            const auto* entry = ::readdir(dir);
++            if (!entry) {
++                if (errno) return false;
++                break;
++            }
++            const QByteArray child(entry->d_name);
++            if (child == "." || child == "..") continue;
++            if (!retireAt(fd, child, path + '/' + child, kept)) return false;
++        }
++        if (kept.count != before) return true;
++        if (::fstatat(parent, name.constData(), &now, AT_SYMLINK_NOFOLLOW) != 0)
++            return errno == ENOENT;
++        if (it->device == now.st_dev && it->inode == now.st_ino) {
++            if (::unlinkat(parent, name.constData(), AT_REMOVEDIR) == 0 || errno == ENOENT) return true;
++            if (errno != ENOTEMPTY && errno != EEXIST) return false;
++        }
++        kept.add(name);
++        return true;
++    }
++};
++
++qint64 FileOperations::calculateTotalSize(const QStringList& paths, int* special, SourceTree* tree) {
+     qint64 total = 0;
+     for (const QString& p : paths) {
+         QFileInfo fi(p);
++        // rsync reads the whole selection itself. Reuse the existing size
++        // walk to capture its inputs before starting the process.
++        if (tree) {
++            struct stat st{};
++            if (::lstat(QFile::encodeName(p).constData(), &st) == 0) tree->remember(p, st);
++        }
+         if (fi.isDir() && !fi.isSymLink()) {
+             QDir dir(p);
+             const auto entries = dir.entryInfoList(QDir::Files | QDir::Dirs | QDir::NoDotAndDotDot | QDir::Hidden | QDir::System);
+             QStringList subPaths;
+             for (const auto& e : entries) subPaths << e.absoluteFilePath();
+-            total += calculateTotalSize(subPaths, special);
++            total += calculateTotalSize(subPaths, special, tree);
+         } else {
+             if (special && !fi.isFile() && !fi.isSymLink()) ++*special;
+             total += fi.size();
+@@ -355,38 +468,50 @@
+     }
+ }
+
+-bool FileOperations::copyRecursively(const QString& src, const QString& dest, std::atomic<bool>& cancelFlag, qint64& processedBytes, qint64 totalBytes, int* skipped) {
++bool FileOperations::copyRecursively(const QString& src, const QString& dest, std::atomic<bool>& cancelFlag, qint64& processedBytes, qint64 totalBytes, int* skipped, SourceTree* tree) {
+     if (cancelFlag.load())
+         return false;
+
+     QFileInfo srcInfo(src);
+     QFileInfo destInfo(dest);
++    struct stat st{};
++    if (::lstat(QFile::encodeName(src).constData(), &st) != 0) return false;
++    if (tree) tree->remember(src, st);
++    const timespec times[] = {{0, UTIME_OMIT}, st.st_mtim};
++    // A writable destination can still refuse explicit timestamps.
++    // Preserve mtime where possible without masking data or sync errors.
++    const auto setTime = [&] {
++        (void)::utimensat(AT_FDCWD, QFile::encodeName(dest).constData(), times, AT_SYMLINK_NOFOLLOW);
++    };
+
+     // Prevent copying a file or folder onto its exact self
+     if (srcInfo.canonicalFilePath() == destInfo.canonicalFilePath() && !srcInfo.canonicalFilePath().isEmpty()) {
+         return false;
+     }
+
+-    if (srcInfo.isSymLink()) {
++    if (S_ISLNK(st.st_mode)) {
+         const QString target = rawSymLinkTarget(src);
+         if (target.isEmpty())
+             return false;
+-        return QFile::link(target, dest);
+-    }
+-
+-    if (srcInfo.isDir()) {
++        if (!QFile::link(target, dest)) return false;
++        setTime();
++        return true;
++    }
++
++    if (S_ISDIR(st.st_mode)) {
+         if (!QDir().mkdir(dest) || !QFileInfo(src).isReadable()) return false;
+         QDir dir(src);
+         const auto list = dir.entryInfoList(QDir::Files | QDir::Dirs | QDir::NoDotAndDotDot | QDir::Hidden | QDir::System);
+         for (const auto& item : list) {
+             if (cancelFlag.load()) return false;
+             QString destItem = dest + "/" + item.fileName();
+-            if (!copyRecursively(item.absoluteFilePath(), destItem, cancelFlag, processedBytes, totalBytes, skipped))
++            if (!copyRecursively(item.absoluteFilePath(), destItem, cancelFlag, processedBytes, totalBytes, skipped, tree))
+                 return false;
+         }
++        setTime();
+         return true;
+     } else {
+-        if (!srcInfo.isFile()) {
++        if (!S_ISREG(st.st_mode)) {
+             if (!skipped || !srcInfo.exists()) return false;
+             ++*skipped;
+             return true;
+@@ -396,6 +521,9 @@
+         if (!in.open(QIODevice::ReadOnly) || !out.open(QIODevice::WriteOnly | QIODevice::NewOnly))
+             return false;
+
++        struct stat opened{};
++        if (::fstat(in.handle(), &opened) != 0 || st.st_dev != opened.st_dev || st.st_ino != opened.st_ino)
++            return false;
+         QByteArray buf(64 * 1024, 0);
+         while (!in.atEnd()) {
+             if (cancelFlag.load())
+@@ -420,7 +548,9 @@
+             }
+         }
+
+-        if (!out.flush() || (!skipped && ::fsync(out.handle()) != 0 && errno != EINVAL))
++        if (!out.flush()) return false;
++        (void)::futimens(out.handle(), times);
++        if (!skipped && ::fsync(out.handle()) != 0 && errno != EINVAL)
+             return false;
+         out.close();
+         if (out.error() != QFile::NoError)
+@@ -511,7 +641,10 @@
+         done.type = moving ? UndoAction::Move : UndoAction::Copy;
+         done.targetDir = directory;
+         int special = 0;
+-        const auto total = calculateTotalSize(sources, &special);
++        SourceTree rsyncTree;
++        const auto total = calculateTotalSize(sources, &special,
++            moving && engine == RsyncEngine && targets.isEmpty() ? &rsyncTree : nullptr);
++        Retained kept;
+         qint64 processed = 0;
+         bool ok = true;
+         int skipped = 0;
+@@ -554,17 +687,18 @@
+                 destinations << requested;
+                 continue;
+             }
++            SourceTree tree;
+             QTemporaryDir stage(parent + "/.atlas-XXXXXX");
+             const auto item = stage.filePath(fi.fileName());
+             if (!stage.isValid() || !copyRecursively(src, item, m_cancelRequested, processed, total,
+-                                                      moving ? nullptr : &skipped)) {
++                                                      moving ? nullptr : &skipped, moving ? &tree : nullptr)) {
+                 ok = false;
+                 break;
+             }
+             if (!moving && !fi.isFile() && !fi.isDir() && !fi.isSymLink()) continue;
+             if (m_cancelRequested.load() || (moving && !flushTarget(item)) ||
+                 !publish(item, dest, nullptr, &error) ||
+-                (moving && (!flushTarget(dest) || !removeRecursively(src)))) {
++                (moving && (!flushTarget(dest) || !tree.retire(src, kept)))) {
+                 ok = false;
+                 break;
+             }
+@@ -608,7 +742,7 @@
+                     const auto item = stage.path() + fi.absoluteFilePath();
+                     QString dest = destinations.at(i);
+                     ok = !m_cancelRequested.load() && place(item, dest, &error);
+-                    if (ok && moving) ok = flushTarget(dest) && removeRecursively(src);
++                    if (ok && moving) ok = flushTarget(dest) && rsyncTree.retire(src, kept);
+                     if (ok) {
+                         done.sourcePaths << src;
+                         done.destPaths << dest;
+@@ -618,7 +752,7 @@
+         } else if (!pending.isEmpty()) {
+             ok = false;
+         }
+-        QMetaObject::invokeMethod(this, [this, done, replay, moving, ok, error, skipped]() mutable {
++        QMetaObject::invokeMethod(this, [this, done, replay, moving, ok, error, skipped, kept]() mutable {
+             if (!done.destPaths.isEmpty()) {
+                 if (replay == Replay::Undo) {
+                     // A numbered undo destination is the actual source of redo.
+@@ -631,7 +765,11 @@
+             }
+             m_progress->setRunning(false);
+             m_progress->setProgress(1.0);
+-            if (!error.isEmpty())
++            if (kept.count)
++                warnTransfer(ok, (ok ? tr("Move finished") : tr("Move incomplete")) +
++                    ". " + kept.message() +
++                    (error.isEmpty() ? QString{} : " — " + error));
++            else if (!error.isEmpty())
+                 warnTransfer(false, error);
+             else if (ok && skipped)
+                 warnTransfer(true, tr("Copy completed; skipped %1 special item(s)").arg(skipped));
+@@ -815,6 +953,7 @@
+     const Replay replay = m_replay;
+     (void)QtConcurrent::run([this, paths, replay, creation]() {
+         bool allSuccess = true;
++        Retained kept;
+         QStringList incomplete;
+         QStringList trashedSources;
+         QStringList trashInfoPaths;
+@@ -870,7 +1009,7 @@
+             // The trash entry and its metadata must keep the same reserved name.
+             // Even when source cleanup fails, the published copy needs its
+             // metadata so Restore and Undo can still find the original path.
+-            const auto result = moveTrashEntry(fi.absoluteFilePath(), destFile);
++            const auto result = moveTrashEntry(fi.absoluteFilePath(), destFile, kept);
+             if (result == TrashMove::Failed) {
+                 QFile::remove(infoFile);
+                 allSuccess = false;
+@@ -884,7 +1023,7 @@
+             trashInfoPaths << infoFile;
+         }
+
+-        QMetaObject::invokeMethod(this, [this, allSuccess, trashedSources, trashInfoPaths, replay, creation, incomplete]() {
++        QMetaObject::invokeMethod(this, [this, allSuccess, trashedSources, trashInfoPaths, replay, creation, incomplete, kept]() {
+             if (!creation.newPath.isEmpty()) {
+                 // Redo must restore the edited object, not create an empty one.
+                 if (trashInfoPaths.isEmpty()) {
+@@ -908,8 +1047,13 @@
+                 recordUndo(action, replay);
+             }
+             m_progress->setRunning(false);
+-            if (!incomplete.isEmpty())
+-                warnTransfer(false, tr("Trash copy kept. Could not finish removing: %1").arg(incomplete.join(", ")));
++            if (kept.count || !incomplete.isEmpty()) {
++                QStringList warnings;
++                if (kept.count) warnings << kept.message();
++                if (!incomplete.isEmpty())
++                    warnings << tr("Trash copy kept. Could not finish removing: %1").arg(incomplete.join(", "));
++                warnTransfer(allSuccess, warnings.join(" — "));
++            }
+             else
+                 emit operationFinished(allSuccess, allSuccess ? tr("Moved to trash") : tr("Failed to trash some items"));
+         });
+@@ -930,7 +1074,7 @@
+
+ // A volume may fall back to the home trash. Stage across filesystems
+ // without letting the transfer engine change a reserved trash name.
+-FileOperations::TrashMove FileOperations::moveTrashEntry(const QString& src, const QString& dest) {
++FileOperations::TrashMove FileOperations::moveTrashEntry(const QString& src, const QString& dest, Retained& kept) {
+     bool linked = false;
+     if (publish(src, dest, &linked)) return TrashMove::Complete;
+     if (linked) return TrashMove::Published;
+@@ -939,11 +1083,12 @@
+     std::atomic<bool> cancel{false};
+     qint64 bytes = 0;
+     const auto item = stage.filePath("item");
+-    if (!stage.isValid() || !copyRecursively(src, item, cancel, bytes, 0) || !flushTarget(item))
++    SourceTree tree;
++    if (!stage.isValid() || !copyRecursively(src, item, cancel, bytes, 0, nullptr, &tree) || !flushTarget(item))
+         return TrashMove::Failed;
+     if (!publish(item, dest, &linked))
+         return linked ? TrashMove::Published : TrashMove::Failed;
+-    if (!flushTarget(dest) || !removeRecursively(src))
++    if (!flushTarget(dest) || !tree.retire(src, kept))
+         return TrashMove::Published;
+     return TrashMove::Complete;
+ }
+@@ -990,7 +1135,12 @@
+     QDir().mkpath(destFi.absolutePath());
+
+     origPath = available(origPath, QFileInfo(trashedFile).isDir());
+-    const auto result = moveTrashEntry(trashedFile, origPath);
++    Retained kept;
++    const auto result = moveTrashEntry(trashedFile, origPath, kept);
++    if (kept.count) {
++        warnTransfer(result == TrashMove::Complete, tr("Restoring from Trash") + " — " + kept.message());
++        return origPath;
++    }
+     if (result == TrashMove::Published)
+         warnTransfer(false, tr("Restored %1 but could not finish trash cleanup").arg(origPath));
+     if (result == TrashMove::Complete) {
+--- a/src/core/fileoperations.hpp
++++ b/src/core/fileoperations.hpp
+@@ -176,13 +176,15 @@
+
+     void warnTransfer(bool success, const QString& message);
+     void transfer(const QStringList& sources, const QStringList& targets, const QString& directory, bool moving);
++    struct SourceTree;
++    struct Retained;
+     enum class TrashMove { Failed, Published, Complete };
+-    TrashMove moveTrashEntry(const QString& src, const QString& dest);
++    TrashMove moveTrashEntry(const QString& src, const QString& dest, Retained& kept);
+     void trashItems(const QStringList& paths, const UndoAction& creation);
+     QString restoreItem(const QString& targetPath);
+-    bool copyRecursively(const QString& src, const QString& dest, std::atomic<bool>& cancelFlag, qint64& processedBytes, qint64 totalBytes, int* skipped = nullptr);
++    bool copyRecursively(const QString& src, const QString& dest, std::atomic<bool>& cancelFlag, qint64& processedBytes, qint64 totalBytes, int* skipped = nullptr, SourceTree* tree = nullptr);
+     bool removeRecursively(const QString& path);
+-    qint64 calculateTotalSize(const QStringList& paths, int* special = nullptr);
++    qint64 calculateTotalSize(const QStringList& paths, int* special = nullptr, SourceTree* tree = nullptr);
+
+     void writeToSystemClipboard(const QStringList& paths, bool cut);
+     void syncFromSystemClipboard();
