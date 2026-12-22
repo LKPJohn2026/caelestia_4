@@ -1,0 +1,842 @@
+--- a/src/core.rs
++++ b/src/core.rs
+@@ -3353,5 +3353,5 @@
+             }
+             if !failed.is_empty() {
+-                // The UI offers to delete these permanently instead.
++                // Leave untrashed items in place and report the error.
+                 o.ok = n > 0;
+                 o.result = serde_json::json!({"failed": failed, "error": last_err});
+@@ -3585,5 +3585,7 @@
+             match built {
+                 Ok(target) => {
+-                    fsops::sync_filesystem(&target);
++                    if let Err(e) = fsops::sync_filesystem(&target) {
++                        return Outcome::err(e.to_string());
++                    }
+                     let mut o = Outcome::ok(
+                         Message::key(MessageKey::OutcomeCreatedArchive)
+@@ -3751,5 +3753,5 @@
+         let target = fsops::unique_name(Path::new(&dir.to_string()), &file_name(&tpl));
+         match fsops::copy_tree(&tpl, &target, &fsops::Silent) {
+-            Ok(()) => {
++            Ok(_) => {
+                 // A new document should look new, not inherit the template's age.
+                 let _ = std::fs::File::options()
+@@ -3797,19 +3799,12 @@
+             return QString::default();
+         }
+-        if let Ok(existing) = std::fs::symlink_metadata(&to) {
+-            // Case-only renames on case-insensitive drives hit the same file.
+-            let same = std::fs::symlink_metadata(&from)
+-                .map(|m| {
+-                    std::os::unix::fs::MetadataExt::ino(&m)
+-                        == std::os::unix::fs::MetadataExt::ino(&existing)
+-                })
+-                .unwrap_or(false);
+-            if !same {
+-                return q(&Message::key(MessageKey::OutcomeRenameExists)
+-                    .text(name)
+-                    .to_string());
+-            }
+-        }
+-        match std::fs::rename(&from, &to) {
++        // On FAT a case change still resolves to the source entry. Use the
++        // staged rename shared with undo and redo to free the original spelling.
++        let result = if std::fs::symlink_metadata(&to).is_ok() {
++            batch_rename_pairs(&[(from.clone(), to.clone())])
++        } else {
++            fsops::rename_noreplace(&from, &to).map_err(|e| e.to_string())
++        };
++        match result {
+             Ok(()) => {
+                 if xdg::starred().contains(&from) {
+@@ -4196,5 +4191,7 @@
+     }
+     let _ = fsops::remove_tree(&staging);
+-    fsops::sync_filesystem(parent);
++    if let Err(e) = fsops::sync_filesystem(parent) {
++        failed.get_or_insert_with(|| e.to_string());
++    }
+     Ok((created, failed))
+ }
+@@ -4205,5 +4202,5 @@
+     let sources: std::collections::HashSet<&PathBuf> = pairs.iter().map(|(f, _)| f).collect();
+     let mut targets = std::collections::HashSet::new();
+-    for (_, to) in pairs {
++    for (from, to) in pairs {
+         if !targets.insert(to) {
+             return Err(Message::key(MessageKey::OutcomeRenameDuplicate)
+@@ -4211,5 +4208,16 @@
+                 .to_string());
+         }
+-        if std::fs::symlink_metadata(to).is_ok() && !sources.contains(to) {
++        if sources.contains(to) {
++            continue;
++        }
++        if let Ok(existing) = std::fs::symlink_metadata(to) {
++            use std::os::unix::fs::MetadataExt;
++            // Two hard links also pass this check. The second no-replace
++            // rename will then fail and roll back without replacing either.
++            if std::fs::symlink_metadata(from)
++                .is_ok_and(|m| m.dev() == existing.dev() && m.ino() == existing.ino())
++            {
++                continue;
++            }
+             return Err(Message::key(MessageKey::OutcomeRenameExists)
+                 .text(file_name(to))
+@@ -4217,36 +4225,43 @@
+         }
+     }
++    // Restore the original paths only after unwinding swaps. A concurrent
++    // creation may block rollback; report where the item can be recovered.
++    fn rollback(staged: &[(PathBuf, PathBuf, PathBuf)], done: usize, error: std::io::Error) -> String {
++        let mut errors = vec![error.to_string()];
++        let mut blocked = std::collections::HashSet::new();
++        for (_, stage, target) in staged[..done].iter().rev() {
++            if let Err(err) = fsops::rename_noreplace(target, stage) {
++                errors.push(format!("{}: {err}", target.display()));
++                blocked.insert(stage);
++            }
++        }
++        for (original, stage, _) in staged.iter().rev() {
++            if !blocked.contains(stage) {
++                if let Err(err) = fsops::rename_noreplace(stage, original) {
++                    errors.push(format!("{}: {err}", stage.display()));
++                }
++            }
++        }
++        errors.join("; ")
++    }
++
+     let mut staged: Vec<(PathBuf, PathBuf, PathBuf)> = Vec::new();
+     for (i, (from, to)) in pairs.iter().enumerate() {
+         let tmp = from.with_file_name(format!(".loaf-rename-{}-{}", std::process::id(), i));
+-        if let Err(e) = std::fs::rename(from, &tmp) {
+-            for (f, t, _) in staged.iter().rev() {
+-                let _ = std::fs::rename(t, f);
+-            }
++        if let Err(e) = fsops::rename_noreplace(from, &tmp) {
+             return Err(Message::key(MessageKey::OutcomeItemFailed)
+                 .text(file_name(from))
+-                .text(e.to_string())
++                .text(rollback(&staged, 0, e))
+                 .to_string());
+         }
+         staged.push((from.clone(), tmp, to.clone()));
+     }
+-    let mut finished: Vec<(PathBuf, PathBuf)> = Vec::new();
+-    for (from, tmp, to) in &staged {
+-        if let Err(e) = std::fs::rename(tmp, to) {
+-            // Roll everything back to the original names.
+-            for (f, t) in finished.iter().rev() {
+-                let _ = std::fs::rename(t, f);
+-            }
+-            for (f, t, _) in &staged {
+-                if t.exists() {
+-                    let _ = std::fs::rename(t, f);
+-                }
+-            }
++    for (i, (from, tmp, to)) in staged.iter().enumerate() {
++        if let Err(e) = fsops::rename_noreplace(tmp, to) {
+             return Err(Message::key(MessageKey::OutcomeItemFailed)
+                 .text(file_name(from))
+-                .text(e.to_string())
++                .text(rollback(&staged, i, e))
+                 .to_string());
+         }
+-        finished.push((from.clone(), to.clone()));
+     }
+     Ok(())
+@@ -4291,11 +4306,15 @@
+             (plain, false)
+         };
++        if mode == "copy" && std::fs::symlink_metadata(src).is_ok_and(|m| fsops::special(m.file_type())) {
++            skipped += 1;
++            continue;
++        }
+         let result = match (mode, overwrite) {
+             ("link", true) => fsops::replace_with_link(src, &target),
+             ("link", false) => std::os::unix::fs::symlink(src, &target),
+             ("move", false) => fsops::move_path(src, &target, op),
+-            ("move", true) => fsops::replace(src, &target, true, op),
+-            (_, false) => fsops::copy_tree(src, &target, op),
+-            (_, true) => fsops::replace(src, &target, false, op),
++            ("move", true) => fsops::replace(src, &target, true, op).map(|count| skipped += count),
++            (_, false) => fsops::copy_tree(src, &target, op).map(|count| skipped += count),
++            (_, true) => fsops::replace(src, &target, false, op).map(|count| skipped += count),
+         };
+         match result {
+@@ -4316,5 +4335,8 @@
+         *util::lock(&op.current) = Message::key(MessageKey::OpWritingDrive).to_string();
+         op.publish_soon();
+-        fsops::sync_filesystem(&dest);
++        if let Err(e) = fsops::sync_filesystem(&dest) {
++            errors.push(Message::key(MessageKey::OutcomeItemFailed)
++                .text(file_name(&dest)).text(e.to_string()));
++        }
+     }
+     let created: Vec<String> = pairs
+@@ -4934,4 +4956,16 @@
+         let dup = batch_rename_pairs(&[(d.join("a"), d.join("y")), (d.join("b"), d.join("y"))]);
+         assert!(dup.is_err());
++        let temp = d.join(format!(".loaf-rename-{}-1", std::process::id()));
++        std::fs::write(&temp, b"keep").unwrap();
++        let swap = [(d.join("a"), d.join("b")), (d.join("b"), d.join("a"))];
++        assert!(batch_rename_pairs(&swap).is_err());
++        assert_eq!(std::fs::read(&temp).unwrap(), b"keep");
++        std::fs::remove_file(temp).unwrap();
++        let mut fail_after_swap = swap.to_vec();
++        fail_after_swap.push((d.join("c"), d.join("missing/child")));
++        assert!(batch_rename_pairs(&fail_after_swap).is_err());
++        assert_eq!(std::fs::read(d.join("a")).unwrap(), b"B");
++        assert_eq!(std::fs::read(d.join("b")).unwrap(), b"A");
++        assert_eq!(std::fs::read(d.join("c")).unwrap(), b"C");
+         std::fs::remove_dir_all(&d).unwrap();
+     }
+@@ -4977,2 +5011,32 @@
+     }
+ }
++
++#[cfg(test)]
++mod case_rename_tests {
++    use super::batch_rename_pairs;
++    use std::fs;
++
++    #[test]
++    fn case_alias_needs_two_hops() {
++        let d = std::env::temp_dir().join(format!("loaf-case-{}", std::process::id()));
++        fs::create_dir(&d).unwrap();
++        // A symlink to the parent gives two spellings of the same entry
++        // even on case-sensitive builders. Both disappear on the first hop.
++        fs::create_dir(d.join("source")).unwrap();
++        std::os::unix::fs::symlink("source", d.join("SOURCE")).unwrap();
++        let from = d.join("source/item");
++        let to = d.join("SOURCE/item");
++        fs::write(&from, b"keep").unwrap();
++        assert!(crate::fsops::rename_noreplace(&from, &to).is_err());
++        batch_rename_pairs(&[(from.clone(), to.clone())]).unwrap();
++        assert_eq!(fs::read(&to).unwrap(), b"keep");
++        // Same inode but distinct directory entries: second hop must fail.
++        let other = d.join("source/ITEM");
++        fs::hard_link(&from, &other).unwrap();
++        assert!(batch_rename_pairs(&[(from.clone(), other.clone())]).is_err());
++        assert_eq!(fs::read(&from).unwrap(), b"keep");
++        assert_eq!(fs::read(&other).unwrap(), b"keep");
++        assert_eq!(fs::read_dir(d.join("source")).unwrap().count(), 2);
++        fs::remove_dir_all(d).unwrap();
++    }
++}
+--- a/src/fsops.rs
++++ b/src/fsops.rs
+@@ -223,5 +223,5 @@
+ }
+
+-fn copy_file(src: &Path, dst: &Path, meta: &fs::Metadata, mon: &dyn Monitor) -> io::Result<()> {
++fn copy_file(src: &Path, dst: &Path, meta: &fs::Metadata, mon: &dyn Monitor, moving: bool) -> io::Result<()> {
+     let mut input = fs::File::open(src)?;
+     // create_new: never clobber something that appeared in the meantime.
+@@ -236,4 +236,8 @@
+         )?;
+         set_times(output.as_raw_fd(), meta);
++        // Catch writeback errors on the descriptor that performed the writes.
++        if moving {
++            output.sync_all()?;
++        }
+         Ok(())
+     });
+@@ -245,8 +249,35 @@
+ }
+
+-/// Recursively copies `src` to `dst` (which must not exist). Symlinks are
+-/// copied as links, permissions and timestamps are kept. Special files
+-/// (sockets, fifos, devices) are skipped.
+-pub fn copy_tree(src: &Path, dst: &Path, mon: &dyn Monitor) -> io::Result<()> {
++pub fn special(ft: fs::FileType) -> bool {
++    !ft.is_symlink() && !ft.is_file() && !ft.is_dir()
++}
++
++// A move must not drop a socket or FIFO. Check before creating any output,
++// and repeat the type check while copying in case the tree changed.
++fn preflight(src: &Path, mon: &dyn Monitor) -> io::Result<()> {
++    if mon.cancelled() {
++        return Err(cancelled_err());
++    }
++    let ft = fs::symlink_metadata(src)?.file_type();
++    if special(ft) {
++        return Err(io::ErrorKind::Unsupported.into());
++    }
++    if ft.is_dir() {
++        for child in fs::read_dir(src)? {
++            preflight(&child?.path(), mon)?;
++        }
++    }
++    Ok(())
++}
++
++/// Returns the number of special entries omitted from this copy.
++pub fn copy_tree(src: &Path, dst: &Path, mon: &dyn Monitor) -> io::Result<usize> {
++    copy_exclusive(src, dst, mon, false, |_| Ok(()))
++}
++
++fn copy_exclusive(
++    src: &Path, dst: &Path, mon: &dyn Monitor, moving: bool,
++    finish: impl FnOnce(&Path) -> io::Result<()>,
++) -> io::Result<usize> {
+     if is_inside(dst, src) {
+         return Err(io::Error::new(
+@@ -255,13 +286,37 @@
+         ));
+     }
+-    let result = copy_tree_inner(src, dst, mon);
++    if moving {
++        preflight(src, mon)?;
++    }
++    // Direct exclusive creates also work on mounts without RENAME_NOREPLACE.
++    // Never recursively remove a destination after a failed create: another
++    // writer may own it or have added entries to a directory we created.
++    let mut owned = Vec::new();
++    let result = copy_tree_inner(src, dst, mon, moving, &mut owned).and_then(|skipped| {
++        if !owned.is_empty() {
++            finish(dst)?;
++        }
++        Ok(skipped)
++    });
+     if result.is_err() {
+-        // Leave no half-copied item behind; the source is untouched.
+-        let _ = remove_tree(dst);
++        for (path, is_dir) in &owned {
++            if *is_dir {
++                let _ = fs::set_permissions(path, fs::Permissions::from_mode(0o700));
++            }
++        }
++        for (path, is_dir) in owned.into_iter().rev() {
++            if is_dir {
++                let _ = fs::remove_dir(path);
++            } else {
++                let _ = fs::remove_file(path);
++            }
++        }
+     }
+     result
+ }
+
+-fn copy_tree_inner(src: &Path, dst: &Path, mon: &dyn Monitor) -> io::Result<()> {
++fn copy_tree_inner(src: &Path, dst: &Path, mon: &dyn Monitor, moving: bool,
++                   owned: &mut Vec<(PathBuf, bool)>) -> io::Result<usize> {
++    let mut skipped = 0;
+     if mon.cancelled() {
+         return Err(cancelled_err());
+@@ -272,13 +327,15 @@
+         let target = fs::read_link(src)?;
+         std::os::unix::fs::symlink(&target, dst)?;
++        owned.push((dst.to_owned(), false));
+         set_path_times(dst, &meta);
+         mon.advance(0, src);
+     } else if ft.is_dir() {
+         fs::create_dir(dst)?;
++        owned.push((dst.to_owned(), true));
+         // Keep the folder writable while filling it, apply the real mode after.
+         let _ = fs::set_permissions(dst, fs::Permissions::from_mode(0o700));
+         for entry in fs::read_dir(src)? {
+             let entry = entry?;
+-            copy_tree_inner(&entry.path(), &dst.join(entry.file_name()), mon)?;
++            skipped += copy_tree_inner(&entry.path(), &dst.join(entry.file_name()), mon, moving, owned)?;
+         }
+         ignore_unsupported_perm(fs::set_permissions(
+@@ -289,7 +346,12 @@
+         mon.advance(0, src);
+     } else if ft.is_file() {
+-        copy_file(src, dst, &meta, mon)?;
+-    }
+-    Ok(())
++        copy_file(src, dst, &meta, mon, moving)?;
++        owned.push((dst.to_owned(), false));
++    } else if moving {
++        return Err(io::ErrorKind::Unsupported.into());
++    } else {
++        skipped += 1;
++    }
++    Ok(skipped)
+ }
+
+@@ -307,22 +369,30 @@
+ /// Flushes the filesystem that holds `path` so the data is really on the
+ /// device (important before a USB stick is pulled out).
+-pub fn sync_filesystem(path: &Path) {
+-    let dir = if path.is_dir() {
++pub fn sync_filesystem(path: &Path) -> io::Result<()> {
++    // A destination directory can itself be a link to another volume.
++    let dir = if fs::metadata(path)?.is_dir() {
+         path
+     } else {
+         path.parent().unwrap_or(path)
+     };
+-    if let Ok(f) = fs::File::open(dir) {
+-        unsafe {
+-            libc::syncfs(f.as_raw_fd());
+-        }
+-    }
+-}
+-
+-fn same_device(a: &Path, b_parent: &Path) -> bool {
+-    match (fs::symlink_metadata(a), fs::metadata(b_parent)) {
+-        (Ok(x), Ok(y)) => x.dev() == y.dev(),
+-        _ => false,
+-    }
++    let f = fs::File::open(dir)?;
++    if unsafe { libc::syncfs(f.as_raw_fd()) } != 0 {
++        let error = io::Error::last_os_error();
++        if error.raw_os_error() != Some(libc::EINVAL) {
++            return Err(error);
++        }
++    }
++    Ok(())
++}
++
++// A transferred link is an entry on the destination filesystem, even
++// when its referent is missing or lives on a different drive.
++fn sync_parent(path: &Path) -> io::Result<()> {
++    let parent = path.parent().filter(|p| !p.as_os_str().is_empty());
++    sync_filesystem(parent.unwrap_or(Path::new(".")))
++}
++
++fn needs_copy(error: &io::Error) -> bool {
++    matches!(error.raw_os_error(), Some(libc::EXDEV | libc::EINVAL | libc::ENOSYS | libc::EOPNOTSUPP))
+ }
+
+@@ -343,5 +413,5 @@
+         ));
+     }
+-    match fs::rename(src, dst) {
++    match rename_noreplace(src, dst) {
+         Ok(()) => {
+             let (bytes, _) = measure(&[dst.to_path_buf()], &Silent);
+@@ -349,15 +419,8 @@
+             return Ok(());
+         }
+-        Err(e) if e.raw_os_error() == Some(libc::EXDEV) => {}
+-        Err(e) => {
+-            // Some filesystems report a cross-device rename differently; only
+-            // fall back to copying when we really are on two devices.
+-            if same_device(src, dst.parent().unwrap_or(Path::new("/"))) {
+-                return Err(e);
+-            }
+-        }
+-    }
+-    copy_tree(src, dst, mon)?;
+-    sync_filesystem(dst);
++        Err(e) if needs_copy(&e) => {}
++        Err(e) => return Err(e),
++    }
++    copy_exclusive(src, dst, mon, true, sync_parent)?;
+     remove_tree(src)
+ }
+@@ -380,11 +443,21 @@
+ }
+
+-/// Replaces an existing `dst` with `src` (copied or moved) without ever
+-/// leaving the user with neither: the new data is staged next to `dst`, the
+-/// old item is set aside, the new one renamed in, and only then is the old
+-/// one deleted. Any failure restores the original.
+-pub fn replace(src: &Path, dst: &Path, is_move: bool, mon: &dyn Monitor) -> io::Result<()> {
++// Trash the original path, so Restore knows its real name. If publication
++// loses a race, never overwrite the newcomer, even during rollback.
++fn publish_replacement(staged: &Path, dst: &Path) -> io::Result<()> {
++    let old = crate::trash::trash(dst)?;
++    if let Err(err) = rename_noreplace(staged, dst) {
++        if let Err(restore) = rename_noreplace(&old.trashed, dst) {
++            return Err(io::Error::other(format!("{err}; {}: {restore}", old.trashed.display())));
++        }
++        let _ = fs::remove_file(old.info);
++        return Err(err);
++    }
++    Ok(())
++}
++
++pub fn replace(src: &Path, dst: &Path, is_move: bool, mon: &dyn Monitor) -> io::Result<usize> {
+     if src == dst {
+-        return Ok(());
++        return Ok(0);
+     }
+     if is_inside(dst, src) || is_inside(src, dst) {
+@@ -395,29 +468,32 @@
+     }
+     let staged = staging_name(dst, "new");
++    let renamed = if is_move {
++        match rename_noreplace(src, &staged) {
++            Ok(()) => true,
++            Err(e) if needs_copy(&e) => false,
++            Err(e) => return Err(e),
++        }
++    } else {
++        false
++    };
++    if renamed {
++        if let Err(err) = publish_replacement(&staged, dst) {
++            if let Err(restore) = rename_noreplace(&staged, src) {
++                return Err(io::Error::other(format!("{err}; {}: {restore}", staged.display())));
++            }
++            return Err(err);
++        }
++        return Ok(0);
++    }
++    let skipped = copy_exclusive(src, &staged, mon, is_move, |item| {
++        sync_parent(item)?;
++        publish_replacement(item, dst)
++    })?;
++    // Keep the cross-device original until both data and final name are durable.
++    sync_parent(dst)?;
+     if is_move {
+-        move_path(src, &staged, mon)?;
+-    } else {
+-        copy_tree(src, &staged, mon)?;
+-    }
+-    let old = staging_name(dst, "old");
+-    if let Err(e) = fs::rename(dst, &old) {
+-        // Put things back the way they were.
+-        if is_move {
+-            let _ = move_path(&staged, src, &Silent);
+-        } else {
+-            let _ = remove_tree(&staged);
+-        }
+-        return Err(e);
+-    }
+-    if let Err(e) = fs::rename(&staged, dst) {
+-        let _ = fs::rename(&old, dst);
+-        if is_move {
+-            let _ = move_path(&staged, src, &Silent);
+-        } else {
+-            let _ = remove_tree(&staged);
+-        }
+-        return Err(e);
+-    }
+-    remove_tree(&old)
++        remove_tree(src)?;
++    }
++    Ok(skipped)
+ }
+
+@@ -436,15 +512,9 @@
+     let staged = staging_name(dst, "new");
+     std::os::unix::fs::symlink(src, &staged)?;
+-    let old = staging_name(dst, "old");
+-    if let Err(e) = fs::rename(dst, &old) {
++    let result = publish_replacement(&staged, dst);
++    if result.is_err() {
+         let _ = fs::remove_file(&staged);
+-        return Err(e);
+-    }
+-    if let Err(e) = fs::rename(&staged, dst) {
+-        let _ = fs::rename(&old, dst);
+-        let _ = fs::remove_file(&staged);
+-        return Err(e);
+-    }
+-    remove_tree(&old)
++    }
++    result
+ }
+
+@@ -468,15 +538,7 @@
+         return Ok(());
+     }
+-    let e = io::Error::last_os_error();
+-    match e.raw_os_error() {
+-        // Filesystem without RENAME_NOREPLACE support: best effort.
+-        Some(libc::EINVAL) | Some(libc::ENOSYS) | Some(libc::EOPNOTSUPP) => {
+-            if fs::symlink_metadata(to).is_ok() {
+-                return Err(io::Error::from(io::ErrorKind::AlreadyExists));
+-            }
+-            fs::rename(from, to)
+-        }
+-        _ => Err(e),
+-    }
++    // Unsupported filesystems must fail closed. A check followed by
++    // plain rename can still overwrite a file created between the two.
++    Err(io::Error::last_os_error())
+ }
+
+@@ -545,4 +607,27 @@
+         fs::create_dir_all(&d).unwrap();
+         d
++    }
++
++    #[test]
++    fn failed_transfers_preserve_existing_targets() {
++        let d = tmpdir("clashes");
++        let src = d.join("incoming");
++        let dst = d.join("existing");
++        fs::write(&src, b"new").unwrap();
++        fs::write(&dst, b"old").unwrap();
++        assert!(copy_tree(&src, &dst, &Silent).is_err());
++        assert!(move_path(&src, &dst, &Silent).is_err());
++        assert!(rename_noreplace(&src, &dst).is_err());
++        assert_eq!(fs::read(&src).unwrap(), b"new");
++        assert_eq!(fs::read(&dst).unwrap(), b"old");
++        fs::create_dir(d.join("dir")).unwrap();
++        fs::create_dir(d.join("taken")).unwrap();
++        fs::write(d.join("taken/keep"), b"old").unwrap();
++        assert!(copy_tree(&d.join("dir"), &d.join("taken"), &Silent).is_err());
++        assert_eq!(fs::read(d.join("taken/keep")).unwrap(), b"old");
++        std::os::unix::fs::symlink("missing", d.join("link")).unwrap();
++        assert!(copy_tree(&src, &d.join("link"), &Silent).is_err());
++        assert_eq!(fs::read_link(d.join("link")).unwrap(), Path::new("missing"));
++        fs::remove_dir_all(d).unwrap();
+     }
+
+@@ -679,2 +764,177 @@
+     }
+ }
++
++// Interpose only in this module's unit-test build. Each test runs on a
++// separate thread so a simulated disk failure cannot affect other tests.
++#[cfg(test)]
++mod libc {
++    pub use ::libc::*;
++    use std::cell::Cell;
++    use std::ffi::CStr;
++    thread_local! {
++        pub static FAULT: Cell<&'static str> = const { Cell::new("") };
++    }
++
++    unsafe fn fail(code: i32) -> i32 {
++        *__errno_location() = code;
++        -1
++    }
++
++    pub unsafe fn syncfs(fd: i32) -> i32 {
++        match FAULT.get() {
++            // Only the linked destination has a simulated writeback error.
++            "linked" => {
++                let dir = std::fs::read_link(format!("/proc/self/fd/{fd}")).unwrap();
++                if dir.ends_with("volume") { fail(EIO) } else { 0 }
++            }
++            "flush" => fail(EIO),
++            "unsupported-flush" => fail(EINVAL),
++            _ => ::libc::syncfs(fd),
++        }
++    }
++
++    pub unsafe fn renameat2(a: i32, src: *const c_char, b: i32, dst: *const c_char, flags: u32) -> i32 {
++        let from = CStr::from_ptr(src).to_bytes();
++        let staged = from.windows(10).any(|w| w == b".loaf-new-");
++        match FAULT.get() {
++            "unsupported" => fail(EOPNOTSUPP),
++            "rollback" | "publish" if staged => fail(EIO),
++            "publish" | "flush" | "unsupported-flush" | "cross" if from.ends_with(b"/source") => fail(EXDEV),
++            _ => ::libc::renameat2(a, src, b, dst, flags),
++        }
++    }
++}
++
++#[cfg(test)]
++mod review_tests {
++    use super::*;
++
++    fn paths(tag: &'static str) -> (PathBuf, PathBuf, PathBuf) {
++        libc::FAULT.set(tag);
++        let dir = std::env::temp_dir().join(format!("review-{}-{tag}", std::process::id()));
++        fs::create_dir(&dir).unwrap();
++        (dir.join("source"), dir.join("dest"), dir)
++    }
++
++    #[test]
++    fn linked_destination_flushes_volume() {
++        let (src, dst, d) = paths("linked");
++        let volume = d.join("volume");
++        fs::create_dir(&volume).unwrap();
++        std::os::unix::fs::symlink(&volume, &dst).unwrap();
++        fs::write(&src, b"data").unwrap();
++        copy_tree(&src, &dst.join("file"), &Silent).unwrap();
++        // run_transfer and extract_safely pass the destination directory.
++        assert_eq!(sync_filesystem(&dst).unwrap_err().raw_os_error(), Some(libc::EIO));
++        fs::remove_dir_all(d).unwrap();
++    }
++
++    #[test]
++    fn moving_a_link_flushes_its_parent() {
++        let (src, dst, d) = paths("cross");
++        std::os::unix::fs::symlink("missing", &src).unwrap();
++        move_path(&src, &dst, &Silent).unwrap();
++        assert_eq!(fs::read_link(&dst).unwrap(), Path::new("missing"));
++        std::os::unix::fs::symlink("another-missing", &src).unwrap();
++        replace(&src, &dst, true, &Silent).unwrap();
++        assert_eq!(fs::read_link(&dst).unwrap(), Path::new("another-missing"));
++        assert!(fs::symlink_metadata(&src).is_err());
++        fs::remove_dir_all(d).unwrap();
++    }
++
++    #[test]
++    fn flush_error_preserves_source() {
++        let (src, dst, d) = paths("flush");
++        fs::write(&src, "new").unwrap();
++        let result = move_path(&src, &dst, &Silent);
++        assert!(src.exists(), "move deleted source after failed syncfs");
++        assert_eq!(result.unwrap_err().raw_os_error(), Some(libc::EIO));
++        fs::remove_dir_all(d).unwrap();
++    }
++
++    #[test]
++    fn unsupported_flush_is_tolerated() {
++        let (src, dst, d) = paths("unsupported-flush");
++        fs::write(&src, "data").unwrap();
++        move_path(&src, &dst, &Silent).unwrap();
++        assert_eq!(fs::read(&dst).unwrap(), b"data");
++        assert!(!src.exists());
++        fs::remove_dir_all(d).unwrap();
++    }
++
++    #[test]
++    fn replace_waits_for_publication() {
++        let (src, dst, d) = paths("publish");
++        fs::write(&src, "new").unwrap();
++        fs::write(&dst, "old").unwrap();
++        assert!(replace(&src, &dst, true, &Silent).is_err());
++        assert_eq!(fs::read(&src).unwrap(), b"new");
++        assert_eq!(fs::read(&dst).unwrap(), b"old");
++        assert_eq!(fs::read_dir(&d).unwrap().count(), 2);
++        // A read-only child must not strand a hidden partial copy on failure.
++        fs::remove_file(&src).unwrap();
++        fs::create_dir_all(src.join("readonly")).unwrap();
++        fs::write(src.join("readonly/file"), "keep").unwrap();
++        fs::set_permissions(src.join("readonly"), fs::Permissions::from_mode(0o555)).unwrap();
++        assert!(replace(&src, &dst, true, &Silent).is_err());
++        assert_eq!(fs::read(src.join("readonly/file")).unwrap(), b"keep");
++        assert_eq!(fs::read(&dst).unwrap(), b"old");
++        assert_eq!(fs::read_dir(&d).unwrap().count(), 2);
++        fs::set_permissions(src.join("readonly"), fs::Permissions::from_mode(0o700)).unwrap();
++        fs::remove_dir_all(d).unwrap();
++    }
++
++    #[test]
++    fn failed_putback_names_recovery_path() {
++        let (src, dst, d) = paths("rollback");
++        fs::write(&src, "new").unwrap();
++        fs::write(&dst, "old").unwrap();
++        let staged = staging_name(&dst, "new");
++        let err = replace(&src, &dst, true, &Silent).unwrap_err();
++        assert_eq!(fs::read(&staged).unwrap(), b"new");
++        assert!(err.to_string().contains(staged.to_str().unwrap()));
++        assert_eq!(fs::read(&dst).unwrap(), b"old");
++        fs::remove_dir_all(d).unwrap();
++    }
++
++    #[test]
++    fn copy_read_only_directory() {
++        let (src, dst, d) = paths("readonly");
++        fs::create_dir(&src).unwrap();
++        fs::write(src.join("file"), "data").unwrap();
++        fs::set_permissions(&src, fs::Permissions::from_mode(0o555)).unwrap();
++        copy_tree(&src, &dst, &Silent).unwrap();
++        assert_eq!(fs::read(dst.join("file")).unwrap(), b"data");
++        assert_eq!(fs::metadata(&dst).unwrap().mode() & 0o777, 0o555);
++        for p in [src, dst] {
++            fs::set_permissions(p, fs::Permissions::from_mode(0o700)).unwrap();
++        }
++        fs::remove_dir_all(d).unwrap();
++    }
++
++    #[test]
++    fn no_rename_support() {
++        let (src, dst, d) = paths("unsupported");
++        fs::write(&src, "data").unwrap();
++        copy_tree(&src, &dst, &Silent).unwrap();
++        move_path(&src, &d.join("moved"), &Silent).unwrap();
++        assert!(!src.exists());
++        assert_eq!(fs::read(dst).unwrap(), b"data");
++        assert_eq!(fs::read(d.join("moved")).unwrap(), b"data");
++        fs::remove_dir_all(d).unwrap();
++    }
++
++    #[test]
++    fn special_files_are_skipped_only_on_copy() {
++        let (src, dst, d) = paths("cross");
++        fs::create_dir(&src).unwrap();
++        fs::write(src.join("file"), "data").unwrap();
++        let _socket = std::os::unix::net::UnixListener::bind(src.join("sock")).unwrap();
++        assert_eq!(copy_tree(&src, &dst, &Silent).unwrap(), 1);
++        assert_eq!(fs::read(dst.join("file")).unwrap(), b"data");
++        assert!(!dst.join("sock").exists());
++        assert!(move_path(&src, &d.join("move"), &Silent).is_err());
++        assert!(!d.join("move").exists() && src.join("sock").exists());
++        fs::remove_dir_all(d).unwrap();
++    }
++}
+--- a/src/trash.rs
++++ b/src/trash.rs
+@@ -293,5 +293,5 @@
+     let info = root.join("info").join(format!("{}.trashinfo", chosen));
+     let trashed = root.join("files").join(&chosen);
+-    if let Err(e) = fs::rename(&abs, &trashed) {
++    if let Err(e) = crate::fsops::rename_noreplace(&abs, &trashed) {
+         let _ = fs::remove_file(&info);
+         return Err(e);
+@@ -657,4 +657,19 @@
+         let only_home = [home_trash()];
+         assert!(list_in(&only_home).iter().any(|i| i.trashed == b.trashed));
++        // Both ordinary and link replacement retain the real restore path.
++        let src = d.join("incoming");
++        fs::write(&src, b"incoming").unwrap();
++        for link in [false, true] {
++            let dst = d.join(if link { "link-target" } else { "copy-target" });
++            fs::write(&dst, b"original").unwrap();
++            if link {
++                crate::fsops::replace_with_link(&src, &dst).unwrap();
++            } else {
++                crate::fsops::replace(&src, &dst, false, &crate::fsops::Silent).unwrap();
++            }
++            let item = list_in(&only_home).into_iter().find(|i| i.original == dst).unwrap();
++            assert_eq!(fs::read(item.trashed).unwrap(), b"original");
++            assert_eq!(fs::read(dst).unwrap(), b"incoming");
++        }
+         empty_in(&only_home).unwrap();
+         assert!(fs::read_dir(home_trash().join("files"))
+--- a/src/drives.rs
++++ b/src/drives.rs
+@@ -530,4 +530,11 @@
+ pub fn eject(disk: &str, drives: &[Drive]) -> Result<(), String> {
+     for d in drives.iter().filter(|d| d.disk == disk && d.is_mounted) {
++        // UDisks can unmount a volume even when we cannot read its root.
++        // Only eject gets this exception. Transfer failures stay fatal.
++        if let Err(e) = crate::fsops::sync_filesystem(Path::new(&d.mount_point)) {
++            if e.raw_os_error() != Some(libc::EACCES) {
++                return Err(e.to_string());
++            }
++        }
+         unmount(&d.device)?;
+     }
+@@ -535,5 +542,4 @@
+         lock(&d.crypt_device)?;
+     }
+-    crate::fsops::sync_filesystem(Path::new("/"));
+     udisks(&["power-off", "-b", disk], None).map(|_| ())
+ }
+--- a/qml/main.qml
++++ b/qml/main.qml
+@@ -1561,9 +1561,8 @@
+             try { r = JSON.parse(resultJson); } catch (e) { r = null; }
+             if (kind === "trash" && r && r.failed && r.failed.length > 0) {
+-                var failed = r.failed;
+-                window.askConfirm(qsTr("Can't move to the trash"),
+-                    qsTr("%n item(s) can't be put in the trash on this drive. Delete it permanently instead?", "", failed.length),
+-                    qsTr("Delete Permanently"),
+-                    function() { core.delete_items(JSON.stringify(failed)); });
++                // An unsupported safe rename is not consent to discard data.
++                // Keep permanent deletion a separate, explicit action.
++                window.toast("error", qsTr("Can't move to the trash") +
++                    (r.error ? " — " + theme.resolveRustMessage(r.error) : ""));
+             }
+             if (r && r.reload_drives)
+--- a/qml/ConflictDialog.qml
++++ b/qml/ConflictDialog.qml
+@@ -36,7 +36,7 @@
+         text: dlg.conflicts.length === 1
+             ? (dlg.conflicts[0].is_dir && dlg.conflicts[0].src_is_dir
+-                ? qsTr("A folder with this name already exists. Replacing it removes its current contents.")
+-                : qsTr("An item with this name already exists in the destination."))
+-            : qsTr("Choose what to do with all of them. Items without a conflict are transferred normally.")
++                ? qsTr("A folder with this name already exists. Replace moves the existing folder and its contents to the trash.")
++                : qsTr("Replace moves the existing item to the trash."))
++            : qsTr("Replace moves conflicting items to the trash. Items without a conflict are transferred normally.")
+         color: theme.textMuted
+         font.pixelSize: theme.fs(12)

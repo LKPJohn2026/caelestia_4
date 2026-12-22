@@ -1,0 +1,66 @@
+# Optional trial alongside Atlas. Do not register a directory handler or a portal.
+pkgname=caelestia4-loaf
+pkgver=0.5.3
+pkgrel=1
+_commit=e2038d148189c8671e0a317962177d3c5f905b2a
+pkgdesc='Loaf file manager for optional use alongside Atlas'
+arch=(x86_64)
+url='https://github.com/m-uvex/loaf-fm'
+license=(MIT)
+depends=(qt6-base qt6-declarative qt6-5compat qt6-multimedia qt6-svg hicolor-icon-theme glibc gcc-libs)
+makedepends=(cargo clang cmake ninja pkgconf qt6-tools)
+checkdepends=(dbus 7zip)
+optdepends=('libsecret: remember encrypted drive passphrases' 'polkit: Open as Administrator'
+            'gvfs: network mounts' 'gvfs-smb: SMB shares' 'udisks2: external drives'
+            '7zip: archives' 'ffmpegthumbnailer: video thumbnails' 'xdg-utils: opening files')
+provides=("loaf=$pkgver" "loaf-fm=$pkgver")
+conflicts=(loaf loaf-fm loaf-fm-bin loaf-fm-git loaf-fm-nightly-bin loaf-fm-nightly-git)
+options=('!lto')
+source=("loaf-$pkgver.tar.gz::https://codeload.github.com/m-uvex/loaf-fm/tar.gz/$_commit"
+        0001-file-safety.patch 0002-defaults.patch verify-integration.sh)
+sha256sums=('1fbfc84ccad04db60f25ab9f8a5f875d69d4099e7f4d783e6323ec88544a053a'
+            '5a0edf77cac77b28284d7b5ce48beb15ef9af8a6d12d736a798a7a4cdd4873c7'
+            'aa5f77847b3d0b428023b58990484cf746ed53ee81e0044c1353481b6f94e9ba'
+            'd7ccf7d397b40d93e02ed6f2349a073d7eb9b0dfe013d20190679b2197e38156')
+
+prepare() {
+  cd "loaf-fm-$_commit"
+  patch -Np1 -i "$srcdir/0001-file-safety.patch"
+  patch -Np1 -i "$srcdir/0002-defaults.patch"
+  cargo fetch --locked
+}
+
+build() {
+  cd "loaf-fm-$_commit"
+  cargo build --release --frozen
+}
+
+check() (
+  cd "loaf-fm-$_commit"
+  # The upstream trash tests change XDG_DATA_HOME process-wide.
+  export CARGO_HOME="${CARGO_HOME:-$HOME/.cargo}" RUSTUP_HOME="${RUSTUP_HOME:-$HOME/.rustup}"
+  # Keep Unix socket paths below SUN_LEN. The date tests use UTC boundaries.
+  local sandbox
+  sandbox=$(mktemp -d /tmp/loaf-check.XXXXXX)
+  trap 'rm -rf -- "$sandbox"' EXIT
+  export HOME="$sandbox/home" TMPDIR="$sandbox/tmp" TZ=UTC
+  export XDG_DATA_HOME="$HOME/data" XDG_CONFIG_HOME="$HOME/config" XDG_CACHE_HOME="$HOME/cache" XDG_STATE_HOME="$HOME/state"
+  mkdir -p "$HOME" "$TMPDIR"
+  cargo test --release --frozen -- --test-threads=1
+  bash "$srcdir/verify-integration.sh" "$PWD" "${CARGO_TARGET_DIR:-target}/release/loaf"
+)
+
+package() {
+  cd "loaf-fm-$_commit"
+  install -Dm755 "${CARGO_TARGET_DIR:-target}/release/loaf" "$pkgdir/usr/bin/loaf"
+  # The upstream desktop entry advertises inode/directory. Keep launcher actions
+  # only, and omit both the Hyprland FileChooser descriptor and D-Bus activation.
+  sed '/^MimeType=/d' packaging/assets/loaf.desktop > "$srcdir/loaf.desktop"
+  install -Dm644 "$srcdir/loaf.desktop" -t "$pkgdir/usr/share/applications"
+  local icon
+  for icon in packaging/assets/icons/hicolor/*/apps/loaf.{png,svg}; do
+    [[ -f $icon ]] || continue
+    install -Dm644 "$icon" "$pkgdir/usr/share/${icon#packaging/assets/}"
+  done
+  install -Dm644 LICENSE THIRD-PARTY-LICENSES.md -t "$pkgdir/usr/share/licenses/$pkgname"
+}

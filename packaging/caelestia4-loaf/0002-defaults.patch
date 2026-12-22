@@ -1,0 +1,70 @@
+--- a/qml/Theme.qml
++++ b/qml/Theme.qml
+@@ -57,5 +57,5 @@
+     property bool showAdvancedArchives: false
+     property bool shareViaLinkEnabled: false
+-    property bool smbAutoDiscovery: true
++    property bool smbAutoDiscovery: false
+     property string shareProvider: "local" // "local" (Cloudflare Tunnel), "cloud" (Loaf Cloud - coming soon)
+     property bool shareCompressFolders: true
+--- a/qml/settings/AboutTab.qml
++++ b/qml/settings/AboutTab.qml
+@@ -396,5 +396,5 @@
+
+             LoafSwitch {
+-                checked: typeof core !== "undefined" && core ? core.get_setting("autoUpdate") !== "false" : true
++                checked: typeof core !== "undefined" && core ? core.get_setting("autoUpdate") === "true" : false
+                 onToggled: if (typeof core !== "undefined" && core) core.set_setting("autoUpdate", checked ? "true" : "false")
+             }
+--- a/src/smb.rs
++++ b/src/smb.rs
+@@ -40,5 +40,5 @@
+
+ pub fn discovery_enabled() -> bool {
+-    state::get_bool(DISCOVERY_SETTING, true)
++    state::get_bool(DISCOVERY_SETTING, false)
+ }
+
+--- a/cpp/native.cpp
++++ b/cpp/native.cpp
+@@ -944,16 +944,11 @@
+     // user's services.
+     if (bus.isConnected() && !native->isAdmin() && !newWindow) {
+-        // One object per path, each exporting just its own interface.
++        // Only claim Loaf's own name. Leave Show in Folder with the current manager.
+         auto *appObj = new QObject(native);
+         new LoafAppAdaptor(appObj, native);
+-        auto *fmObj = new QObject(native);
+-        new FileManager1Adaptor(fmObj, native);
+         if (bus.registerService(QString::fromLatin1(kService)))
+             bus.registerObject(QString::fromLatin1(kPath), appObj, QDBusConnection::ExportAdaptors);
+         else
+             qWarning("loaf: another instance already owns %s", kService);
+-        // FileManager1 stays with whichever file manager claimed it first.
+-        if (bus.registerService(QStringLiteral("org.freedesktop.FileManager1")))
+-            bus.registerObject(QStringLiteral("/org/freedesktop/FileManager1"), fmObj, QDBusConnection::ExportAdaptors);
+
+         // The portal backend serves file chooser requests on demand; in
+--- a/qml/main.qml
++++ b/qml/main.qml
+@@ -1419,8 +1419,8 @@
+     Shortcut { sequence: theme.shortcutFor("quit"); onActivated: window.close() }
+
+-    // In-app updates: check at startup and every six hours. With auto-update
+-    // on (the default), a newer build is downloaded for the next launch.
++    // The packaged build only checks automatically after explicit opt-in.
+     function checkForUpdates() {
+-        core.start_update(core.get_setting("autoUpdate") !== "false");
++        if (core.get_setting("autoUpdate") === "true")
++            core.start_update(true);
+     }
+     function maybeShowUpdateNotes() {
+--- a/qml/QuickLook.qml
++++ b/qml/QuickLook.qml
+@@ -2264,5 +2264,5 @@
+
+             ScrollBar.vertical: ScrollBar { policy: ScrollBar.AsNeeded }
+-            ScrollBar.horizontal: ScrollBar { policy: codeLike ? ScrollBar.AsNeeded : ScrollBar.AlwaysOff }
++            ScrollBar.horizontal: ScrollBar { policy: previewFlick.codeLike ? ScrollBar.AsNeeded : ScrollBar.AlwaysOff }
+
+             Column {
