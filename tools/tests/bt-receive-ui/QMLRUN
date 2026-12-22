@@ -1,0 +1,1 @@
+The receive service against a stub receiver and against the installed native one with a stub obexd, and its card and rows offscreen, on private D-Buses. It needs Qt development headers.

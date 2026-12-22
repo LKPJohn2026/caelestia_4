@@ -357,6 +357,7 @@ var defaults = {
     "battery.low": 20,
     "battery.suspend": 3,
     "bluetooth.answerPairingRequests": false,
+    "bluetooth.receiveFiles": false,
     "caelestia.backgroundMute.classes": "^(steam_app_\\d+|gamescope)$",
     "caelestia.backgroundMute.enable": true,
     "caelestia.dashboardTimer": true,

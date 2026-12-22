@@ -1,0 +1,1 @@
+The private obexd test builds the Qt native source and needs Qt development headers and a private D-Bus daemon available in the QML CI environment.

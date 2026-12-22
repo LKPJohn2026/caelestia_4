@@ -30,6 +30,14 @@ QtObject {
                 keywords: [Tr.mark("bluetooth"), Tr.mark("pair"), Tr.mark("pairing")],
                 type: "bool"
             },
+            "e4:bluetooth.receiveFiles": {
+                route: "bluetooth",
+                section: Tr.mark("Bluetooth"),
+                title: Tr.mark("Receive files"),
+                desc: Tr.mark("Ask here when a device sends a file over Bluetooth, and save it in Downloads"),
+                keywords: [Tr.mark("bluetooth"), Tr.mark("receive"), Tr.mark("files"), Tr.mark("downloads")],
+                type: "bool"
+            },
             "x:bluetooth.pairable": {
                 route: "bluetooth",
                 title: Tr.markCtx("Pairable", "bluetooth setting"),

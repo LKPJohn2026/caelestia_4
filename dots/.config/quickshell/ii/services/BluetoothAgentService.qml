@@ -187,12 +187,40 @@ Singleton {
         value: root.enabled
     }
 
+    // BluetoothReceiveService asks for a file through the same lock check,
+    // also while this service itself is off. fileBusy: keep checking, because
+    // files are on their way without a question.
+    property bool fileWatch: false
+    property bool fileBusy: false
+    property string fileToken: ""
+    property string checkedFileToken: ""
+    // Counts the checks begun. checked(n) says that the n-th has its result.
+    property int probes: 0
+
+    signal checked(n: int)
+
+    onFileWatchChanged: {
+        // Turning it on must not refuse a pairing already on screen.
+        if (fileWatch && !enabled) {
+            hyprlockUp = true;
+            probe();
+        }
+    }
+
+    onFileTokenChanged: {
+        checkedFileToken = "";
+        if (fileToken)
+            probe();
+    }
+
     // Hypridle can start Hyprlock without going through the shell. Check before
     // displaying each new token, and poll only while locked or holding a prompt.
     function probe(): void {
-        if (enabled && !lockProbe.running) {
+        if ((enabled || fileWatch) && !lockProbe.running) {
             lockProbe.probingToken = token;
+            lockProbe.probingFile = fileToken;
             lockProbe.launch = GlobalStates.hyprlockAt;
+            ++probes;
             lockProbe.running = true;
         }
     }
@@ -212,8 +240,10 @@ Singleton {
     }
 
     onEnabledChanged: {
-        hyprlockUp = true;
-        if (enabled)
+        // Already known while files are watched, and a file's question may be open.
+        if (!fileWatch)
+            hyprlockUp = true;
+        if (enabled || fileWatch)
             probe();
     }
 
@@ -228,7 +258,7 @@ Singleton {
 
     Timer {
         interval: 1000
-        running: root.enabled && (root.hyprlockUp || root.token !== "")
+        running: (root.enabled || root.fileWatch) && (root.hyprlockUp || root.token !== "" || root.fileToken !== "" || root.fileBusy)
         repeat: true
         onTriggered: root.probe()
     }
@@ -237,12 +267,13 @@ Singleton {
         id: lockProbe
 
         property string probingToken
+        property string probingFile
         property real launch
         property bool seen: false
         command: ["sh", "-c", 'exec pgrep -r R,S,D,T,t,W,P,I -u "$(id -u)" -x hyprlock']
         stdout: SplitParser { onRead: line => {} }
         onExited: (code, status) => {
-            if (!root.enabled)
+            if (!root.enabled && !root.fileWatch)
                 return;
             // A no-match during startup is inconclusive until this launch
             // was seen. Once seen, a clean no-match means it has exited.
@@ -257,6 +288,11 @@ Singleton {
                 root.checkedToken = probingToken;
             else if (root.token)
                 Qt.callLater(root.probe);
+            if (root.fileToken === probingFile)
+                root.checkedFileToken = probingFile;
+            else if (root.fileToken)
+                Qt.callLater(root.probe);
+            root.checked(root.probes);
         }
     }
 }

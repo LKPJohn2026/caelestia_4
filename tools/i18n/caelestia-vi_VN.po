@@ -13360,3 +13360,110 @@ msgstr "Bảng bật ra của Caelestia khi rê chuột"
 
 msgid "Hovering a button of a preset's end-4 bar opens Caelestia's popout for it: volume, network, bluetooth, battery, keyboard layout, updates, tray menus and the window title. Off: the end-4 bar's own tooltips"
 msgstr "Rê chuột lên một nút trên thanh end-4 của preset sẽ mở bảng bật ra của Caelestia cho nút đó: âm lượng, mạng, bluetooth, pin, bố cục bàn phím, cập nhật, menu khay hệ thống và tiêu đề cửa sổ. Tắt: dùng chú thích riêng của thanh end-4"
+
+msgid "Receive files"
+msgstr "Nhận tệp"
+
+msgid "Ask here when a device sends a file over Bluetooth, and save it in Downloads"
+msgstr "Hỏi tại đây khi một thiết bị gửi tệp qua Bluetooth, rồi lưu vào thư mục Tải xuống"
+
+msgid "receive"
+msgstr "nhận"
+
+msgid "downloads"
+msgstr "tải xuống"
+
+msgid "Another app is receiving Bluetooth files now. Close it to receive them here."
+msgstr "Một ứng dụng khác đang nhận tệp qua Bluetooth. Hãy đóng ứng dụng đó để nhận tệp tại đây."
+
+msgid "Receive this file over Bluetooth?"
+msgstr "Nhận tệp này qua Bluetooth?"
+
+msgid "This device isn't paired with this computer."
+msgstr "Thiết bị này chưa ghép đôi với máy tính này."
+
+msgid "Accept also covers the next files of this transfer."
+msgstr "Chấp nhận cũng áp dụng cho các tệp tiếp theo của lần truyền này."
+
+msgid "Unknown size"
+msgstr "Không rõ kích thước"
+
+msgid "File received"
+msgstr "Đã nhận tệp"
+
+msgid "File not received"
+msgstr "Không nhận được tệp"
+
+msgid "File refused"
+msgstr "Đã từ chối tệp"
+
+msgid "Show in folder"
+msgstr "Hiện trong thư mục"
+
+msgid "“%1” from %2."
+msgstr "“%1” từ %2."
+
+msgid "The device didn't give its size, so it may be incomplete."
+msgstr "Thiết bị không cho biết kích thước, nên tệp có thể chưa đầy đủ."
+
+msgid "Nobody answered in time."
+msgstr "Không có ai trả lời kịp thời."
+
+msgid "The connection was lost."
+msgstr "Đã mất kết nối."
+
+msgid "Not enough free space."
+msgstr "Không đủ dung lượng trống."
+
+msgid "Not enough free space. The file stays in %1."
+msgstr "Không đủ dung lượng trống. Tệp vẫn nằm trong %1."
+
+msgid "The destination folder can't be used. The file stays in %1."
+msgstr "Không dùng được thư mục đích. Tệp vẫn nằm trong %1."
+
+msgid "The file couldn't be saved. It stays in %1."
+msgstr "Không lưu được tệp. Tệp vẫn nằm trong %1."
+
+msgid "%n file received"
+msgid_plural "%n files received"
+msgstr[0] "Đã nhận %n tệp"
+
+msgid "From %1."
+msgstr "Từ %1."
+
+msgid "Some came without a size and may be incomplete."
+msgstr "Có tệp không cho biết kích thước nên có thể chưa đầy đủ."
+
+msgid "Bluetooth files are refused"
+msgstr "Tệp gửi qua Bluetooth bị từ chối"
+
+msgid "Other users can write to %1. Make it writable only by you to receive files."
+msgstr "Người dùng khác có thể ghi vào %1. Hãy để chỉ mình bạn có quyền ghi thì mới nhận được tệp."
+
+msgid "Saving…"
+msgstr "Đang lưu…"
+
+msgid "Connecting…"
+msgstr "Đang kết nối…"
+
+msgid "Cancelling…"
+msgstr "Đang hủy…"
+
+msgid "The transfer failed."
+msgstr "Truyền tệp không thành công."
+
+msgctxt "bluetooth file transfer progress"
+msgid "%1 of %2"
+msgstr "%1 trên %2"
+
+msgctxt "bluetooth file transfer state"
+msgid "Waiting"
+msgstr "Đang chờ"
+
+msgctxt "bluetooth file transfer state"
+msgid "Cancelled"
+msgstr "Đã hủy"
+
+msgctxt "bluetooth file transfer state"
+msgid "Failed"
+msgstr "Thất bại"

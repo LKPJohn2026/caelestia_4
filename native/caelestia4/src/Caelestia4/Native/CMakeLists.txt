@@ -7,6 +7,8 @@ qml_module(caelestia4-native
         nativeinfo.cpp
         bluetoothagent.hpp
         bluetoothagent.cpp
+        bluetoothreceiver.hpp
+        bluetoothreceiver.cpp
         hypripc.hpp
         hypripc.cpp
         coloursampler.hpp

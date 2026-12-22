@@ -754,6 +754,8 @@ Singleton {
             property JsonObject bluetooth: JsonObject {
                 // Keep the existing agent in charge until the user opts in.
                 property bool answerPairingRequests: false
+                // obexd takes one receiving agent, so the shell only becomes it when asked to.
+                property bool receiveFiles: false
             }
 
             property JsonObject calendar: JsonObject {

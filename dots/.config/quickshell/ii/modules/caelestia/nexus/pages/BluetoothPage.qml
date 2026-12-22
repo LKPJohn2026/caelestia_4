@@ -261,8 +261,13 @@ PageBase {
         }
 
         ToggleRow {
-            last: true
             setting: "e4:bluetooth.answerPairingRequests"
+        }
+
+        ToggleRow {
+            last: true
+            setting: "e4:bluetooth.receiveFiles"
+            subtext: E4.BluetoothReceiveService.conflict ? Tr.tr("Another app is receiving Bluetooth files now. Close it to receive them here.") : link.desc
         }
     }
 }
