@@ -250,6 +250,7 @@ int main(int argc, char** argv) {
     CHECK(bus.unregisterService("org.bluez"));
     WAIT(!agent->registered());
     CHECK(other.registerVirtualObject("/org/bluez", &manager));
+    CHECK(other.registerVirtualObject(manager.devicePath, &manager));
     CHECK(other.registerService("org.bluez"));
     WAIT(agent->registered() && manager.registrations == 2);
     auto stale = send("RequestAuthorization", {device});
@@ -265,6 +266,18 @@ int main(int argc, char** argv) {
         finish(service, "Rejected");
     }
     CHECK(services == 3 && !agent->paused());
+
+    // Local refusals do not charge the peer throttle.
+    const auto selected = QVariant::fromValue(QDBusObjectPath(path));
+    for (int i = 0; i < 3; ++i) {
+        CHECK(agent->pairDevice(path));
+        auto localRequest = manager.send(other, "RequestAuthorization", {selected});
+        WAIT(!token().isEmpty());
+        CHECK(agent->answer(token(), false, {}));
+        finish(localRequest, "Rejected");
+        agent->cancelPairing(path);
+    }
+    CHECK(!agent->paused());
     for (int i = 0; i < 3; ++i) {
         auto rejected = manager.send(other, "RequestAuthorization", {device});
         WAIT(!token().isEmpty());
@@ -273,7 +286,18 @@ int main(int argc, char** argv) {
     }
     finish(manager.send(other, "RequestAuthorization", {device}), "Rejected");
     CHECK(agent->request().isEmpty() && agent->paused());
-    CHECK(!agent->pairDevice(path));
+
+    // A pause allows only our own pending Pair's device and BlueZ owner.
+    CHECK(agent->pairDevice(path));
+    finish(manager.send(other, "RequestAuthorization", {device}), "Rejected");
+    finish(manager.send(bus, "RequestAuthorization", {selected}), "Rejected");
+    auto localRequest = manager.send(other, "RequestAuthorization", {selected});
+    WAIT(!token().isEmpty());
+    CHECK(agent->answer(token(), true, {}));
+    finish(localRequest);
+    agent->cancelPairing(path);
+    CHECK(agent->paused());
+    finish(manager.send(other, "RequestAuthorization", {selected}), "Rejected");
     agent.reset();
     WAIT(manager.removals == 1);
     agent = std::make_unique<BluetoothAgent>();

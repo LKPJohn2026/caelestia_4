@@ -963,6 +963,9 @@ ShellRoot {
         di.osdOpen = true;
         check(vs.current.item === shown && vs.other.shownId === "notification", "DiViewSwitch: back to a view still fading out keeps it");
         di.osdOpen = false;
+        check(!older.popupShown && !newer.popupShown, "DynamicIsland: queued popups were not shown behind the OSD");
+        vs.settle();
+        check(newer.popupShown && !older.popupShown, "DynamicIsland: only the displayed popup was shown");
         // A critical popup is not hidden by a newer ordinary one; a closed one is skipped
         older.urgency = 2; // NotificationUrgency.Critical
         check(di.latestNotification === older, "DynamicIsland: a critical popup comes before a newer ordinary one");

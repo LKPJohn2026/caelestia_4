@@ -17,6 +17,7 @@ ShellRoot {
         id: device
         readonly property string dbusPath: "/device"
         property bool pairing: false
+        property bool connected: false
         property bool paired: false
         property bool bonded: true
         property bool trusted: false
@@ -27,6 +28,7 @@ ShellRoot {
         id: replacement
         readonly property string dbusPath: device.dbusPath
         property bool pairing: false
+        property bool connected: false
         property bool paired: false
         property bool bonded: true
         property bool trusted: false
@@ -110,10 +112,13 @@ ShellRoot {
             case 9:
                 if (!service.active) return;
                 if (service.startedHere || !service.answer("retry", false, "")) break;
+                BluetoothAgent.pairingPaused();
                 BluetoothAgent.blocked = true;
                 service.startPairing(device);
-                if (service.localDevice || BluetoothAgent.pending) break;
+                if (service.localDevice !== device || !BluetoothAgent.pending)
+                    console.error("SERVICE FAIL peer pause blocked Nexus");
                 BluetoothAgent.blocked = false;
+                BluetoothAgent.finish(false);
                 root.request("audio", device.dbusPath, "AuthorizeService");
                 ++step;
                 return;
@@ -209,11 +214,44 @@ ShellRoot {
                 ++step;
                 return;
             case 19:
-                if (service.localDevice && Date.now() - deadlineStart < 2500) return;
-                if (service.localDevice || Date.now() - deadlineStart < 1000) break;
-                if (BluetoothAgent.cancels !== 3 || BluetoothAgent.pending) break;
+                // The short deadline applies only before the first sign of life.
+                if (service.localDevice && Date.now() - deadlineStart < 1000) return;
+                if (service.localDevice || Date.now() - deadlineStart < 300 || BluetoothAgent.cancels !== 3) break;
                 replacement.paired = true; // expired attempt
                 if (replacement.trusted || root.completions !== 5) break;
+                replacement.paired = false;
+                service.startPairing(replacement);
+                replacement.connected = true;
+                service.leavePairingPage(replacement);
+                replacement.connected = false;
+                deadlineStart = Date.now();
+                ++step;
+                return;
+            case 20:
+                if (Date.now() - deadlineStart < 650) return;
+                if (!BluetoothAgent.pending || !service.localDevice) break;
+                service.cancelAttempt(device); // stale row with the same path
+                if (!BluetoothAgent.pending) break;
+                service.cancelAttempt(replacement);
+                if (BluetoothAgent.pending || service.localDevice || BluetoothAgent.cancels !== 4) break;
+                service.startPairing(replacement);
+                service.leavePairingPage(replacement);
+                if (BluetoothAgent.pending || service.localDevice || BluetoothAgent.cancels !== 5) break;
+                service.startPairing(replacement);
+                root.request("keep", replacement.dbusPath, "DisplayPasskey");
+                service.leavePairingPage(replacement);
+                deadlineStart = Date.now();
+                ++step;
+                return;
+            case 21:
+                if (Date.now() - deadlineStart < 650) return;
+                if (!service.startedHere || !BluetoothAgent.pending) break;
+                BluetoothAgent.request = {};
+                ++step;
+                return;
+            case 22:
+                if (service.localDevice && Date.now() - deadlineStart < 2500) return;
+                if (service.localDevice || Date.now() - deadlineStart < 1500 || BluetoothAgent.cancels !== 6) break;
                 console.log("SERVICE PASS");
                 Qt.quit();
                 return;

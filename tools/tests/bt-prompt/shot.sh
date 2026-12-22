@@ -13,6 +13,7 @@ import Quickshell
 Singleton {
     property Item pairingPage: null
     signal pairedHere(QtObject device)
+    function leavePairingPage(device: QtObject): void {}
     function isPairing(device: QtObject): bool { return false; }
     readonly property var localDevice: null
     readonly property string token: "fixture"

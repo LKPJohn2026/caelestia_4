@@ -63,7 +63,12 @@ Singleton {
             Toaster.toast(Tr.tr("Do not disturb disabled"), Tr.tr("Popup notifications are now enabled"), "do_not_disturb_off");
     }
 
-    onListChanged: {
+    // Keep unseen warnings even if a queued popup never wins the island.
+    // Marking it shown removes it from the next history write.
+    readonly property list<NotifData> history: notClosed.filter(n => !n.isTransient)
+    onHistoryChanged: {
+        if (history.length > historyLimit)
+            Qt.callLater(root.trimHistory);
         if (loaded)
             saveTimer.restart();
     }
@@ -72,7 +77,7 @@ Singleton {
         id: saveTimer
 
         interval: 1000
-        onTriggered: storage.setText(JSON.stringify(root.notClosed.map(n => ({
+        onTriggered: storage.setText(JSON.stringify(root.history.map(n => ({
                     time: n.time,
                     id: n.notificationId,
                     summary: n.summary,
@@ -89,7 +94,7 @@ Singleton {
     }
 
     function trimHistory(): void {
-        for (const n of notClosed.slice(historyLimit))
+        for (const n of history.slice(historyLimit))
             if (!n.popup)
                 n.close();
     }
@@ -114,14 +119,14 @@ Singleton {
         persistenceSupported: true
 
         onNotification: notif => {
+            const popup = root.shouldShowPopup();
             notif.tracked = true;
 
             const comp = notifComp.createObject(root, {
-                popup: root.shouldShowPopup(),
+                popup,
                 notification: notif
             });
             root.list = [comp, ...root.list];
-            root.trimHistory();
         }
     }
 

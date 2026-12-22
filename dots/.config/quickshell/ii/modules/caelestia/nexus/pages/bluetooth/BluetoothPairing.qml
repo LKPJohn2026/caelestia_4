@@ -48,13 +48,16 @@ PageBase {
         setScan(true);
     }
     Component.onDestruction: {
+        agent?.leavePairingPage(pairingDevice);
         if (agent?.pairingPage === root)
             agent.pairingPage = null;
         setScan(false);
     }
     onVisibleChanged: {
-        if (!visible)
+        if (!visible) {
+            agent.leavePairingPage(pairingDevice);
             pairingDevice = null;
+        }
         setScan(visible);
     }
 
@@ -198,6 +201,11 @@ PageBase {
                             elide: Text.ElideRight
                             animate: true
                         }
+                    }
+
+                    PairingCancelButton {
+                        service: root.agent
+                        device: newDevice.modelData
                     }
 
                     Loader {

@@ -190,7 +190,7 @@ void BluetoothAgent::registerAgent(int retries) {
 // Nexus can initiate pairing even when a different agent handles prompts.
 // Keep the original owner for CancelPairing so a restart cannot redirect it.
 bool BluetoothAgent::pairDevice(const QString& path) {
-    if (!m_pairPath.isEmpty() || paused() || !path.startsWith(u"/org/bluez/"))
+    if (!m_pairPath.isEmpty() || !path.startsWith(u"/org/bluez/"))
         return false;
     const auto bus = QDBusConnection::systemBus();
     if (!bus.isConnected())
@@ -313,6 +313,11 @@ void BluetoothAgent::refuse(const QDBusMessage& response, bool silent) {
             emit serviceRefused();
         return;
     }
+    if (m_local) {
+        finish(response);
+        emit pairingRefused();
+        return;
+    }
     m_window.start();
     ++m_rejects;
     finish(response);
@@ -342,11 +347,14 @@ bool BluetoothAgent::handle(const QDBusMessage& call) {
             cancel(true);
         return true;
     }
-    if (m_locked || (method != u"AuthorizeService" && paused()))
-        return reject();
-
     const auto args = call.arguments();
     const auto path = args.first().value<QDBusObjectPath>().path();
+    // A peer's cooldown must not block a Nexus click. Limit the exception
+    // to the device and daemon of the still-outstanding Device1.Pair call.
+    const bool local = method != u"AuthorizeService" && path == m_pairPath && call.service() == m_pairOwner;
+    if (m_locked || (!local && method != u"AuthorizeService" && paused()))
+        return reject();
+
     const bool display = method.startsWith(u"Display");
     // Never replace a pending consent reply. A display has already been
     // acknowledged and can be superseded even if BlueZ omitted Cancel.
@@ -375,7 +383,7 @@ bool BluetoothAgent::handle(const QDBusMessage& call) {
     if (!update) {
         if (displayOnly())
             watchDevice(false);
-        m_local = false;
+        m_local = local;
         // Measure inactivity between requests, not time spent waiting for
         // input. Three consecutive 20 s timeouts must still trigger a pause.
         if (m_window.isValid() && m_window.hasExpired(30000))

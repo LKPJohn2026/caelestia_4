@@ -62,6 +62,22 @@ Singleton {
         onTriggered: root.abandonAttempt()
     }
 
+    // Only shorten the wait for an unreachable device. Once it connects
+    // or asks for input, keep Device1.Pair's full 90-second budget.
+    Timer {
+        id: initialWait
+        interval: 25000
+        onTriggered: root.abandonAttempt()
+    }
+
+    Connections {
+        target: root.localDevice
+        function onConnectedChanged(): void {
+            if (root.localDevice?.connected)
+                initialWait.stop();
+        }
+    }
+
     readonly property bool startedHere: active && token === localToken &&
         !!localDevice && localPath === request.device
 
@@ -74,15 +90,13 @@ Singleton {
     function startPairing(device: var): void {
         if (localDevice || token || !present(device) || device.paired || device.pairing)
             return;
-        if (BluetoothAgent.paused()) {
-            notify(Tr.tr("Bluetooth pairing paused. Try again later."));
-            return;
-        }
         // Device1.Pair uses the agent's bus connection and a 90 s deadline.
         // Quickshell's pairing flag belongs to its own shorter Pair call.
         localDevice = device;
         localPath = device.dbusPath;
         attemptDeadline.restart();
+        if (!device.connected)
+            initialWait.restart();
         if (!BluetoothAgent.pairDevice(localPath)) {
             clearAttempt();
             notify(Tr.tr("Bluetooth pairing failed."));
@@ -90,6 +104,7 @@ Singleton {
     }
 
     function clearAttempt(): void {
+        initialWait.stop();
         attemptDeadline.stop();
         if (localToken)
             BluetoothAgent.cancelLocal(localToken);
@@ -98,10 +113,20 @@ Singleton {
         localDevice = null;
     }
 
-    function abandonAttempt(refused = false): void {
+    function leavePairingPage(device: QtObject): void {
+        if (device && !device.connected && !localToken)
+            cancelAttempt(device);
+    }
+
+    function cancelAttempt(device: QtObject): void {
+        if (device && device === localDevice)
+            abandonAttempt(true);
+    }
+
+    function abandonAttempt(silent = false): void {
         BluetoothAgent.cancelPairing(localPath);
         clearAttempt();
-        if (!refused)
+        if (!silent)
             notify(Tr.tr("Bluetooth pairing failed."));
     }
 
@@ -118,7 +143,7 @@ Singleton {
             const device = root.localDevice;
             root.clearAttempt();
             if (!success) {
-                root.notify(BluetoothAgent.paused() ? Tr.tr("Bluetooth pairing paused. Try again later.") : Tr.tr("Bluetooth pairing failed."));
+                root.notify(Tr.tr("Bluetooth pairing failed."));
                 return;
             }
             // The click grants trust only to a retained bond on this object.
@@ -178,6 +203,7 @@ Singleton {
         if (token) {
             const r = BluetoothAgent.request;
             if (localDevice && localPath === r.device && r.method !== "AuthorizeService") {
+                initialWait.stop();
                 localToken = token;
                 BluetoothAgent.markLocal(token);
             }

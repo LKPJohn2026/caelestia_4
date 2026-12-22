@@ -5,6 +5,7 @@ import QtQuick
 // DiNotifs): shell.qml makes a few of these and puts them in CA.Notifs.list to check which popup the island shows.
 QtObject {
     property bool popup
+    property bool popupShown
     property bool closed
     property int urgency: 1 // NotificationUrgency.Normal
     property string summary

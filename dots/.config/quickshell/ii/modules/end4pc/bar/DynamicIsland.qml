@@ -222,6 +222,13 @@ Item {
     readonly property var latestNotification: root.live && root.showsAlerts
         ? End4PcNotifications.newestPopup(End4PcNotifications.popupList) : null
 
+    // The OSD or another view may outlast a queued popup. Only the
+    // notification actually visible in the pill counts as presented.
+    readonly property var presentedPopup: root.live && !root.handedOver && root.activeContentId === "notification"
+        && viewSwitch.current?.shownId === "notification" && viewSwitch.current.opacity > 0
+        ? root.latestNotification : null
+    onPresentedPopupChanged: if (presentedPopup?.popup) presentedPopup.popupShown = true
+
     // ---- recording (Caelestia's Recorder keeps the elapsed seconds)
     readonly property bool isRecording: CA.Recorder.running
     function formatRecordingTime(s: real): string {

@@ -71,7 +71,7 @@ QtObject {
 }
 QML
 # Supply the fake device model and accelerate only the attempt deadline.
-sed -i '/^import Quickshell.Bluetooth$/d; s/interval: 120000/interval: 1200/' "$tmp/shell/services/BluetoothAgentService.qml"
+sed -i '/^import Quickshell.Bluetooth$/d; s/interval: 120000/interval: 1800/; s/interval: 25000/interval: 400/' "$tmp/shell/services/BluetoothAgentService.qml"
 cat > "$tmp/mock/Caelestia4/Native/BluetoothAgent.qml" <<'QML'
 pragma Singleton
 import QtQuick
@@ -88,7 +88,7 @@ QtObject {
     signal serviceRefused()
     function paused() { return blocked; }
     function pairDevice(path) {
-        if (pending || blocked) return false;
+        if (pending) return false;
         pending = path;
         return true;
     }

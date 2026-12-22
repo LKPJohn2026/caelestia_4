@@ -162,6 +162,11 @@ Item {
         readonly property alias nonAnimHeight: notif.nonAnimHeight
         property int idx
 
+        // ListView also creates offscreen delegates in its cache buffer.
+        readonly property var presented: visible && index >= 0 && height > 0 && list.height > 0
+            && y + height > list.contentY && y < list.contentY + list.height ? modelData : null
+        onPresentedChanged: if (presented?.popup) presented.popupShown = true
+
         onIndexChanged: {
             if (index !== -1)
                 idx = index;

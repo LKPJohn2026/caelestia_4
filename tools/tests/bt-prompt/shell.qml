@@ -11,6 +11,11 @@ ShellRoot {
         id: stub
 
         property var request: ({})
+        property QtObject localDevice: null
+        function cancelAttempt(device) {
+            root.check(device === stub, 49);
+            localDevice = null;
+        }
         property bool startedHere: true
         readonly property string deviceName: "<b>headset</b>"
         readonly property bool active: !!request.token
@@ -33,6 +38,13 @@ ShellRoot {
         implicitWidth: 420
         implicitHeight: 520
         visible: true
+
+        PairingCancelButton {
+            id: cancelButton
+            anchors.bottom: parent.bottom
+            service: stub
+            device: stub
+        }
 
         PairingRequestCard {
             id: card
@@ -232,6 +244,11 @@ ShellRoot {
                 root.check(input.activeFocus && card.keyboardMode === WlrKeyboardFocus.Exclusive, 43);
                 root.show("RequestConfirmation", "confirm");
                 root.check(card.keyboardMode === WlrKeyboardFocus.None, 44);
+                root.check(!cancelButton.visible, 48);
+                stub.localDevice = stub;
+                root.check(cancelButton.visible, 50);
+                root.click(cancelButton);
+                root.check(!cancelButton.visible && !stub.localDevice, 51);
                 console.log("CARD PASS");
                 Qt.quit();
             }

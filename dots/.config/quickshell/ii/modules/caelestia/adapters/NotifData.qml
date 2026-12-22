@@ -14,6 +14,20 @@ QtObject {
     id: notif
 
     property bool popup
+    // Eligibility is not presentation. A popup can expire behind another
+    // island view without ever reaching a screen.
+    property bool popupShown: false
+    readonly property bool isTransient: popupShown && notification?.transient === true
+
+    // A replacement can turn a history entry into a transient notification.
+    // Defer removal until the sidebar has finished iterating over the list.
+    function closeTransient(): void {
+        if (isTransient && !popup && !closed)
+            close();
+    }
+    onPopupChanged: if (!popup && isTransient) Qt.callLater(closeTransient)
+    onIsTransientChanged: if (isTransient && !popup) Qt.callLater(closeTransient)
+
     property bool closed
     property var locks: new Set()
 
@@ -243,8 +257,11 @@ QtObject {
         closed = true;
         if (locks.size === 0 && Notifs.list.includes(this)) {
             Notifs.list = Notifs.list.filter(n => n !== this);
+            const transientPopup = isTransient;
             notification?.dismiss();
-            destroy();
+            // The island draws the last popup through its 100 ms fade (DiViewSwitch).
+            // Leave its text alive for the animation only, outside both lists.
+            destroy(transientPopup ? 150 : 0);
         }
     }
 
