@@ -1,0 +1,42 @@
+diff --git a/qml/main.qml b/qml/main.qml
+index 1aad667..e3dbc3e 100644
+--- a/qml/main.qml
++++ b/qml/main.qml
+@@ -167,7 +167,7 @@ Window {
+         FileDialog {
+             implicitWidth: 1000
+             implicitHeight: 600
+-            onAccepted: path => { console.log("FileDialog onAccepted: path=", path); window.finishDialog({ "uris": ["file://" + path] }, 0) }
++            onAccepted: path => { console.log("FileDialog onAccepted: path=", path); window.finishDialog({ "uris": [path] }, 0) }
+             onRejected: { console.log("FileDialog onRejected"); window.finishDialog({}, 1) }
+         }
+     }
+diff --git a/src/main.cpp b/src/main.cpp
+index c4d7349..ebc5217 100644
+--- a/src/main.cpp
++++ b/src/main.cpp
+@@ -323,7 +323,9 @@ int main(int argc, char* argv[]) {
+             if (results.contains(QStringLiteral("uris"))) {
+                 const QStringList uris = results.value(QStringLiteral("uris")).toStringList();
+                 for (const QString& uri : uris) {
+-                    std::cout << uri.toStdString() << std::endl;
++                    // The dialog answers with a raw path.
++                    std::cout << (uri.startsWith(u'/') ? QUrl::fromLocalFile(uri).toEncoded().toStdString()
++                                                       : uri.toStdString()) << std::endl;
+                 }
+             }
+             QGuiApplication::exit(0);
+diff --git a/src/portal/filechooserportal.cpp b/src/portal/filechooserportal.cpp
+index fc24e6f..a5229c5 100644
+--- a/src/portal/filechooserportal.cpp
++++ b/src/portal/filechooserportal.cpp
+@@ -245,7 +245,8 @@ void FileChooserPortal::finishRequest(const QString& handlePath, quint32 respons
+             if (item.startsWith(QLatin1String("file://"))) {
+                 formattedUris.append(item);
+             } else {
+-                formattedUris.append(QUrl::fromLocalFile(item).toString());
++                // A raw path: "%20" or "#" in a name must survive the round trip.
++                formattedUris.append(QUrl::fromLocalFile(item).toString(QUrl::FullyEncoded));
+             }
+         }
+         sanitizedResults.insert(QStringLiteral("uris"), formattedUris);

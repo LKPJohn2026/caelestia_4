@@ -8,7 +8,7 @@ _pkgname=wormhole
 _commit=f9687c1038df6b567abbb9e0d1be2ec4307e5d9e # v1.0.2-4
 pkgname=caelestia4-wormhole
 pkgver=1.0.2.r4.gf9687c1
-pkgrel=2
+pkgrel=3
 pkgdesc='Wormhole xdg-desktop-portal backend pinned for caelestia_4 (FileChooser)'
 arch=(x86_64)
 url='https://github.com/AstraSuite/Wormhole'
@@ -17,8 +17,16 @@ depends=(qt6-base qt6-declarative qt6-svg qt6-multimedia glib2 libpipewire wayla
 makedepends=(cmake ninja git wayland-protocols)
 provides=("$_pkgname" xdg-desktop-portal-wormhole xdg-desktop-portal-impl)
 conflicts=("$_pkgname" "$_pkgname-git" xdg-desktop-portal-wormhole)
-source=("$_pkgname::git+$url.git#commit=$_commit")
-sha256sums=('SKIP')
+source=("$_pkgname::git+$url.git#commit=$_commit" 0001-encode-chosen-paths.patch uris-test.cpp)
+sha256sums=('SKIP'
+            '2e306910903c584b25df608af7c8dc1b7fcfb5ee0afa985c344e10c7be0a6ed5'
+            '3fe9fa18d9faf5a4ad307acd0c245b1f7cd5e7b19184c422e095561e4ce5734a')
+
+prepare() {
+  cd "$_pkgname"
+  # Upstream answers with "file://" and the bare path: names with "%", "#", "?" or spaces reach applications wrong.
+  patch -Np1 -i "$srcdir/0001-encode-chosen-paths.patch"
+}
 
 build() {
   cd "$_pkgname"
@@ -28,6 +36,20 @@ build() {
     -DWORMHOLE_VERSION=1.0.2 \
     -DINIT_SYSTEM=systemd
   cmake --build build
+}
+
+check() {
+  cd "$_pkgname"
+  local moc cflags libs
+  moc="$(pkg-config --variable=libexecdir Qt6Core)/moc"
+  read -ra cflags <<<"$(pkg-config --cflags Qt6Core Qt6DBus)"
+  read -ra libs <<<"$(pkg-config --libs Qt6Core Qt6DBus)"
+  mkdir -p build/uris
+  "$moc" src/portal/filechooserportal.hpp -o build/uris/portal.moc.cpp
+  "$moc" src/portal/request.hpp -o build/uris/request.moc.cpp
+  g++ -std=c++20 -fPIC -Isrc -Isrc/portal "${cflags[@]}" "$srcdir/uris-test.cpp" src/portal/{filechooserportal,request}.cpp \
+    build/uris/{portal,request}.moc.cpp "${libs[@]}" -o build/uris/test
+  dbus-run-session -- build/uris/test
 }
 
 package() {
