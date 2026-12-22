@@ -6,7 +6,7 @@ _pkgname=atlas
 _commit=f93ebc2863300f99ba807a523d708d279dcc8b0b # v1.3.1
 pkgname=caelestia4-atlas
 pkgver=1.3.1
-pkgrel=6
+pkgrel=7
 pkgdesc='Atlas file manager pinned for caelestia_4'
 arch=(x86_64)
 url='https://github.com/AstraSuite/Atlas'
@@ -26,14 +26,15 @@ optdepends=('udisks2: external drives (mount, unmount)'
             'papirus-icon-theme: folder colours')
 provides=("$_pkgname")
 conflicts=("$_pkgname" "$_pkgname-git")
-source=("$_pkgname::git+$url.git#commit=$_commit" 0001-no-overwrite.patch 0002-folder-reservation.patch 0003-preserve-source-edits.patch 0004-compare-before-removal.patch 0005-check-progress.patch collision-test.cpp)
+source=("$_pkgname::git+$url.git#commit=$_commit" 0001-no-overwrite.patch 0002-folder-reservation.patch 0003-preserve-source-edits.patch 0004-compare-before-removal.patch 0005-check-progress.patch 0006-bluetooth-send.patch collision-test.cpp)
 sha256sums=('SKIP'
             '75a07ab9378ff40846633edc11ed9023aba17e1d17bfc1f6688d986312fde524'
             '1b9fb69166b83889aaac460fb297ecd8d9facd484082cc376c27f0f382d41f41'
             '7c114a15260c87831748ca6d17c5158a3bfe3e86fc52fac8d740867544537994'
             '500d766856f5f248addf9d310a53d451ab595c30bb4cc9ff6664edfa6db7bb92'
             '0fc4340e5a7df4a753ea6fcc8a20ed446368af0a5a2897a9c9c6e1aebb43ff23'
-            'ba8c13440a1320aa5fd22fe66370acaa7513bfa21d387495182733d31b135c21')
+            'bf7f604cf5638cf33a3e6c7ae1524574f44ceedbfcc8c3ff35c7bdf4c7fecb19'
+            'e15a5f283d52ff7d07ff485336f181f6938935acc2ef9ae9c09f770c69b37ed7')
 
 prepare() {
   cd "$_pkgname"
@@ -42,6 +43,7 @@ prepare() {
   patch -Np1 -i "$srcdir/0003-preserve-source-edits.patch"
   patch -Np1 -i "$srcdir/0004-compare-before-removal.patch"
   patch -Np1 -i "$srcdir/0005-check-progress.patch"
+  patch -Np1 -i "$srcdir/0006-bluetooth-send.patch"
   install -Dm644 "$srcdir/collision-test.cpp" tests/caelestia.cpp
 }
 

@@ -31,7 +31,11 @@ PageBase {
         return device.paired ? Tr.trCtx("Paired", "bluetooth device state") : Tr.trCtx("Not paired", "bluetooth device state");
     }
 
+    readonly property var sender: E4.BluetoothSendService
+    Component.onCompleted: sender.refresh()
     onDeviceChanged: {
+        if (device)
+            sender.refresh();
         // Auto close when device lost
         if (!device)
             nState.closeSubPage();
@@ -148,6 +152,15 @@ PageBase {
                     }
                 }
             }
+        }
+
+        TextButton {
+            Layout.alignment: Qt.AlignHCenter
+            Layout.bottomMargin: Tokens.spacing.medium
+            visible: root.sender.rows.length > 0 || !!root.sender.devices[root.device?.dbusPath]
+            disabled: root.sender.opened || root.sender.picking || root.sender.refreshing
+            text: root.sender.opened ? Tr.tr("Send window already open") : root.sender.rows.length ? Tr.tr("Bluetooth transfers") : Tr.tr("Send file")
+            onClicked: root.sender.pick(root.device?.dbusPath ?? "")
         }
 
         // Connection group

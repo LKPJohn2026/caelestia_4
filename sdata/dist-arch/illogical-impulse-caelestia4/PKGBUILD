@@ -2,7 +2,7 @@
 groups=(illogical-impulse)
 pkgname=illogical-impulse-caelestia4
 pkgver=1.0
-pkgrel=3
+pkgrel=4
 pkgdesc='Caelestia shell dependencies of caelestia_4'
 arch=(any)
 license=(None)
@@ -22,6 +22,7 @@ depends=(
   # the shell and its scripts
   archlinux-xdg-menu # kbuildsycoca's menu (dots/.config/uwsm/env-hyprland)
   bluez # Nexus > Bluetooth and the bar's
+  bluez-obex # Bluetooth file transfers
   bluez-utils
   btop # the task manager
   ddcutil # external monitors' brightness

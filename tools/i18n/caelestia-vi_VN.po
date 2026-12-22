@@ -13361,6 +13361,60 @@ msgstr "Bảng bật ra của Caelestia khi rê chuột"
 msgid "Hovering a button of a preset's end-4 bar opens Caelestia's popout for it: volume, network, bluetooth, battery, keyboard layout, updates, tray menus and the window title. Off: the end-4 bar's own tooltips"
 msgstr "Rê chuột lên một nút trên thanh end-4 của preset sẽ mở bảng bật ra của Caelestia cho nút đó: âm lượng, mạng, bluetooth, pin, bố cục bàn phím, cập nhật, menu khay hệ thống và tiêu đề cửa sổ. Tắt: dùng chú thích riêng của thanh end-4"
 
+msgid "Bluetooth file transfer is unavailable. Check bluez-obex."
+msgstr "Không thể truyền tệp qua Bluetooth. Hãy kiểm tra bluez-obex."
+
+msgid "Bluetooth file transfer timed out."
+msgstr "Đã hết thời gian chờ truyền tệp qua Bluetooth."
+
+msgid "Bluetooth file transfer was interrupted."
+msgstr "Quá trình truyền tệp qua Bluetooth đã bị gián đoạn."
+
+msgid "Bluetooth transfers"
+msgstr "Truyền tệp qua Bluetooth"
+
+msgid "Checking Bluetooth devices…"
+msgstr "Đang kiểm tra thiết bị Bluetooth…"
+
+msgid "Could not open the file chooser."
+msgstr "Không thể mở hộp thoại chọn tệp."
+
+msgid "Device out of range or Object Push unavailable."
+msgstr "Thiết bị nằm ngoài phạm vi hoặc không hỗ trợ Object Push."
+
+msgid "File missing, changed or unreadable. Choose a regular local file."
+msgstr "Tệp đã mất, đã thay đổi hoặc không đọc được. Hãy chọn một tệp thông thường trên máy."
+
+msgid "Hide"
+msgstr "Ẩn"
+
+msgid "No paired or connected device offers Object Push."
+msgstr "Không có thiết bị đã ghép đôi hoặc đang kết nối nào hỗ trợ Object Push."
+
+msgid "Refresh"
+msgstr "Làm mới"
+
+msgid "Select files to send"
+msgstr "Chọn tệp để gửi"
+
+msgid "Send"
+msgstr "Gửi"
+
+msgid "Send file"
+msgstr "Gửi tệp"
+
+msgid "Send via Bluetooth"
+msgstr "Gửi qua Bluetooth"
+
+msgid "The other device refused the file."
+msgstr "Thiết bị kia đã từ chối nhận tệp."
+
+msgid "Transfer failed. The device may have refused the file or disconnected."
+msgstr "Truyền tệp thất bại. Có thể thiết bị đã từ chối nhận tệp hoặc ngắt kết nối."
+
+msgid "Turn on Bluetooth to send files."
+msgstr "Hãy bật Bluetooth để gửi tệp."
+
 msgid "Receive files"
 msgstr "Nhận tệp"
 
@@ -13467,3 +13521,29 @@ msgstr "Đã hủy"
 msgctxt "bluetooth file transfer state"
 msgid "Failed"
 msgstr "Thất bại"
+
+msgid "Bluetooth transfer cancelled."
+msgstr "Đã hủy truyền tệp qua Bluetooth."
+
+msgid "Bluetooth transfer complete."
+msgstr "Đã truyền tệp qua Bluetooth."
+
+msgid "Send %n file to %1"
+msgid_plural "Send %n files to %1"
+msgstr[0] "Gửi %n tệp đến %1"
+
+msgid "%n file"
+msgid_plural "%n files"
+msgstr[0] "%n tệp"
+
+msgid "Send window already open"
+msgstr "Cửa sổ gửi đã mở"
+
+
+
+
+msgid "%1 of %2 sent, %3 failed, %4 cancelled"
+msgstr "Đã gửi %1 trên %2, %3 thất bại, %4 đã hủy"
+
+msgid "Invalid files: %1"
+msgstr "Tệp không hợp lệ: %1"

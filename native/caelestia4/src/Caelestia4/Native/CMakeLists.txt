@@ -7,6 +7,10 @@ qml_module(caelestia4-native
         nativeinfo.cpp
         bluetoothagent.hpp
         bluetoothagent.cpp
+        bluetoothsender.hpp
+        bluetoothsender.cpp
+        bluetoothsenddevices.hpp
+        bluetoothsenddevices.cpp
         bluetoothreceiver.hpp
         bluetoothreceiver.cpp
         hypripc.hpp

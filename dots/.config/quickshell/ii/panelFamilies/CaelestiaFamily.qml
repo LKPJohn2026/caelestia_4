@@ -48,6 +48,7 @@ Scope {
     PanelLoader { component: CTranslator.ScreenTranslator {} } // screen translator (end-4 Google Cloud logic, Caelestia style)
     PanelLoader { component: CPolkit.Polkit {} } // polkit auth dialog (end-4 PolkitService, Caelestia style)
     PanelLoader { component: CBluetooth.PairingPrompt {} }
+    PanelLoader { component: CBluetooth.SendPrompt {} }
     PanelLoader { component: CBluetooth.ReceivePrompt {} }
     PanelLoader { component: CSharePicker.SharePicker {} } // screen-share picker for XDPH (scripts/caelestia4/share-picker.py)
     PanelLoader { component: CCheatsheet.Cheatsheet {} } // keybinds + periodic table (end-4 data, Caelestia style)

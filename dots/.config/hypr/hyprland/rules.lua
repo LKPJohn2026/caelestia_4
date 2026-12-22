@@ -21,6 +21,8 @@ hl.window_rule({match = {class = "^(pavucontrol|org\\.pulseaudio\\.pavucontrol|n
 hl.window_rule({match = {class = "kcm_.*" },                                  float = true}) -- KDE settings modules (KDE Connect's)
 -- Caelestia's Nexus control centre sizes itself from the screen height; float it centred like upstream
 hl.window_rule({match = {class = "^(org.quickshell)$", title = "^(Nexus — .*)$" }, float = true, center = true})
+hl.window_rule({match = {class = "^(org\\.quickshell)$", title = "^(Send via Bluetooth|Gửi qua Bluetooth)$" }, float = true, center = true})
+hl.window_rule({match = {title = "^(Select files to send|Chọn tệp để gửi)( .*)?$" }, float = true, size = dialogSize, center = true})
 hl.window_rule({match = {title = ".*Shell conflicts.*" },                    float = true})
 hl.window_rule({match = {class = "^(Zotero)$" },                             float = true, size = dialogSize})
 

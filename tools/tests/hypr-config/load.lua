@@ -35,8 +35,15 @@ local real = {
     define_submap = function(_, a, b) local fn = type(a) == "function" and a or b; if fn then fn() end end,
     version = function() return "0.57.2" end,
 }
+local sendDialog, sendPicker
 local effectsAt -- how many files had loaded when the game effect rule was made
 real.window_rule = function(spec)
+    if type(spec) == "table" and spec.match and spec.match.title == "^(Send via Bluetooth|Gửi qua Bluetooth)$" then
+        sendDialog = spec
+    end
+    if type(spec) == "table" and spec.match and spec.match.title == "^(Select files to send|Chọn tệp để gửi)( .*)?$" then
+        sendPicker = spec
+    end
     if type(spec) == "table" and spec.name == "game-effects" then effectsAt = #order end
     return handle
 end
@@ -84,6 +91,11 @@ check(effectsAt and effectsAt >= idx("custom.gaming") and effectsAt < idx("custo
     "the game effect rule comes after custom/gaming.lua (a game added there gets the effects)")
 check(idx("hyprland.shellOverrides.main") == #order, "the shell overrides (Nexus) load last: Nexus wins over custom/")
 
+check(sendPicker and sendPicker.float and sendPicker.center and sendPicker.size and
+    sendPicker.size[1] == "(monitor_w*0.45)" and sendPicker.size[2] == "(monitor_h*0.45)",
+    "Wormhole Bluetooth picker floats centred above Nexus in English and Vietnamese")
+check(sendDialog and sendDialog.match.class == "^(org\\.quickshell)$" and sendDialog.float and sendDialog.center,
+    "Bluetooth send dialog floats centred in English and Vietnamese")
 check(layerRules["quickshell:bar"] and layerRules["quickshell:bar"].animation == "slide",
     "the end-4 bar layer (quickshell:bar) slides in")
 check(layerRules["quickshell:verticalBar"] and layerRules["quickshell:verticalBar"].animation == "slide",

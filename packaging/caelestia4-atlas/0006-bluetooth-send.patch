@@ -1,0 +1,124 @@
+--- a/src/core/appintegration.cpp
++++ b/src/core/appintegration.cpp
+@@ -1,5 +1,6 @@
+ #include "appintegration.hpp"
+ #include "appcontroller.hpp"
++#include "fileoperations.hpp"
+ #include "mimeservice.hpp"
+ #include "papiruswatcher.hpp"
+
+@@ -166,18 +167,6 @@
+         services.append(s);
+     }
+
+-    // Bluetooth Send To
+-    bool hasBluetooth = !QStandardPaths::findExecutable("gnome-bluetooth-sendto").isEmpty() ||
+-                         !QStandardPaths::findExecutable("bluetooth-sendto").isEmpty() ||
+-                         !QStandardPaths::findExecutable("blueman-sendto").isEmpty();
+-    if (hasBluetooth) {
+-        QVariantMap s;
+-        s["id"] = "bluetooth";
+-        s["name"] = "Bluetooth";
+-        s["icon"] = "bluetooth";
+-        services.append(s);
+-    }
+-
+     // Email Attachment
+     bool hasEmail = !QStandardPaths::findExecutable("xdg-email").isEmpty() ||
+                     !QStandardPaths::findExecutable("thunderbird").isEmpty();
+@@ -210,6 +199,8 @@
+         services.append(sKde);
+     }
+
++    // Add this after the fallback entries, even if the shell is not running.
++    services.append(QVariantMap{{"id", "bluetooth"}, {"name", "Bluetooth"}, {"icon", "bluetooth"}});
+     return services;
+ }
+
+@@ -241,13 +232,7 @@
+             QProcess::startDetached("nearbyshare", paths);
+         }
+     } else if (serviceId == "bluetooth") {
+-        if (!QStandardPaths::findExecutable("gnome-bluetooth-sendto").isEmpty()) {
+-            QProcess::startDetached("gnome-bluetooth-sendto", paths);
+-        } else if (!QStandardPaths::findExecutable("bluetooth-sendto").isEmpty()) {
+-            QProcess::startDetached("bluetooth-sendto", paths);
+-        } else {
+-            QProcess::startDetached("blueman-sendto", paths);
+-        }
++        FileOperations::instance()->sendBluetooth(paths);
+     } else if (serviceId == "email") {
+         QStringList args;
+         for (const auto& p : paths) {
+--- a/src/core/fileoperations.cpp
++++ b/src/core/fileoperations.cpp
+@@ -24,6 +24,9 @@
+ #include <QClipboard>
+ #include <QStandardPaths>
+ #include <QProcess>
++#include <QJsonArray>
++#include <QJsonDocument>
++#include <QJsonObject>
+ #include <QLoggingCategory>
+ #include <QDrag>
+ #include <QMimeData>
+@@ -767,6 +770,49 @@
+     emit operationFinished(success, message);
+ }
+
++// Opening the shell picker grants no consent to transfer. Keep raw path
++// boundaries intact even for newlines and percent signs. Atlas may already
++// have decoded an invalid filename with U+FFFD; never send a possible alias.
++void FileOperations::sendBluetooth(const QStringList& paths) {
++    if (paths.isEmpty()) return;
++    for (const auto& path : paths) {
++        if (!path.startsWith('/') || path.contains(QChar::Null) || !path.isValidUtf16() ||
++            path.contains(QChar::ReplacementCharacter)) {
++            warnTransfer(false, tr("Bluetooth needs absolute paths with valid UTF-8 names."));
++            return;
++        }
++    }
++    // qs expands a bare [a,b] into separate IPC arguments.
++    const QJsonObject selection{{"paths", QJsonArray::fromStringList(paths)}};
++    const auto payload = QJsonDocument(selection).toJson(QJsonDocument::Compact);
++    if (payload.size() >= 128 * 1024) {
++        warnTransfer(false, tr("Too many paths for Bluetooth. Select fewer files."));
++        return;
++    }
++    auto* ipc = new QProcess(this);
++    const auto unavailable = tr("Could not open Bluetooth. Start the caelestia4 shell and try again.");
++    connect(ipc, &QProcess::errorOccurred, this, [this, ipc, unavailable](QProcess::ProcessError error) {
++        if (error == QProcess::FailedToStart) {
++            ipc->deleteLater();
++            warnTransfer(false, unavailable);
++        }
++    });
++    connect(ipc, &QProcess::finished, this, [this, ipc, unavailable](int code, QProcess::ExitStatus status) {
++        ipc->deleteLater();
++        const auto result = ipc->readAllStandardOutput().trimmed();
++        if (status != QProcess::NormalExit || code != 0)
++            warnTransfer(false, unavailable);
++        else if (result == "busy")
++            warnTransfer(false, tr("Bluetooth is busy. Finish the current selection and try again."));
++        else if (result == "invalid")
++            warnTransfer(false, tr("Bluetooth cannot send this selection. Choose local files."));
++        else if (result != "ok")
++            warnTransfer(false, unavailable);
++    });
++    QTimer::singleShot(5000, ipc, &QProcess::kill);
++    ipc->start("qs", {"-c", "ii", "ipc", "call", "bluetoothSend", "choose", QString::fromUtf8(payload)});
++}
++
+ void FileOperations::transfer(const QStringList& sources, const QStringList& targets, const QString& directory, bool moving) {
+     m_cancelRequested = false;
+     m_progress->setRunning(true);
+--- a/src/core/fileoperations.hpp
++++ b/src/core/fileoperations.hpp
+@@ -81,6 +81,7 @@
+
+     Q_INVOKABLE void addCompletedTask(bool success, const QString& message, const QString& url = QString());
+     Q_INVOKABLE void clearCompletedTasks();
++    void sendBluetooth(const QStringList& paths);
+
+     Q_INVOKABLE void undo();
+     Q_INVOKABLE void redo();

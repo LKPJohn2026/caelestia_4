@@ -1,5 +1,9 @@
 #include "core/fileoperations.hpp"
 #include <QDir>
+#include <QProcess>
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QJsonObject>
 #include <QFile>
 #include <QGuiApplication>
 #include <QTemporaryDir>
@@ -791,6 +795,56 @@ int main(int argc, char** argv) {
     wait();
     op->redo();
     check(QFileInfo::exists(a + "later-redo"), "H1 lost the later redo");
+
+    // The stub is the only executable on PATH. No call may reach a real shell.
+    const auto originalPath = qgetenv("PATH");
+    const auto bin = home.filePath("stub");
+    if (!QDir().mkdir(bin)) return 2;
+    qputenv("PATH", QFile::encodeName(bin));
+    int warnings = 0;
+    QObject::connect(op, &FileOperations::transferWarning, &app, [&] { ++warnings; });
+    auto send = [&](const QStringList& files, const QString& error) {
+        warnings = 0;
+        status.clear();
+        op->sendBluetooth(files);
+        QElapsedTimer timer;
+        timer.start();
+        while (!op->findChildren<QProcess*>(QString(), Qt::FindDirectChildrenOnly).empty()) {
+            if (timer.elapsed() > 7000) qFatal("Bluetooth picker did not finish");
+            app.processEvents();
+            QCoreApplication::sendPostedEvents(nullptr, QEvent::DeferredDelete);
+            QThread::msleep(1);
+        }
+        check(error.isEmpty() ? warnings == 0 : warnings == 1 && !succeeded && status.contains(error),
+              "Bluetooth picker warning");
+    };
+    send({a + "one"}, "Start the caelestia4 shell");
+    const auto stub = bin + "/qs";
+    put(stub, R"(#!/bin/sh
+[ "$#" = 7 ] && [ "$1 $2 $3 $4 $5 $6" = "-c ii ipc call bluetoothSend choose" ] || exit 2
+printf '%s' "$7" > "$HOME/arguments"
+echo "$RESULT"
+exit "$CODE"
+)");
+    if (!QFile::setPermissions(stub, QFile::ReadOwner | QFile::ExeOwner)) return 2;
+    qputenv("CODE", "0");
+    qputenv("RESULT", "ok");
+    send({a + QChar::ReplacementCharacter}, "UTF-8");
+    send({"relative"}, "absolute");
+    send({a + QString(131072, 'x')}, "fewer");
+    check(!QFile::exists(home.filePath("arguments")), "Invalid paths reached Bluetooth picker");
+    const QStringList paths{a + "-'quote\"\n%2F $() ;", a + "tiếng Việt"};
+    send(paths, {});
+    QFile args(home.filePath("arguments"));
+    check(args.open(QIODevice::ReadOnly) && QJsonDocument::fromJson(args.readAll()).object().value("paths").toArray() ==
+          QJsonArray::fromStringList(paths), "Bluetooth needs one object containing the original paths");
+    qputenv("RESULT", "busy");
+    send(paths, "busy");
+    qputenv("RESULT", "invalid");
+    send(paths, "local files");
+    qputenv("CODE", "1");
+    send(paths, "Start the caelestia4 shell");
+    qputenv("PATH", originalPath);
 
     return failures ? 1 : 0;
 }
