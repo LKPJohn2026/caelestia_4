@@ -5,12 +5,15 @@ qml_module(caelestia4-native
     SOURCES
         nativeinfo.hpp
         nativeinfo.cpp
+        bluetoothagent.hpp
+        bluetoothagent.cpp
         hypripc.hpp
         hypripc.cpp
         coloursampler.hpp
         coloursampler.cpp
     LIBRARIES
         Qt::Network
+        Qt::DBus
         Qt::Gui
         Qt::Concurrent
 )

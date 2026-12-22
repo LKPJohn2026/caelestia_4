@@ -6,6 +6,7 @@ import Caelestia
 import Caelestia.Config
 import Caelestia.Blobs
 import Caelestia.Components
+import Caelestia4.Native
 
 ShellRoot {
     Item {
@@ -13,7 +14,11 @@ ShellRoot {
         BlobRect { id: blob }
     }
 
-    Component.onCompleted: console.log("SMOKE OK: Caelestia, Caelestia.Config, Caelestia.Blobs, Caelestia.Components imported; BlobRect =", blob)
+    Component.onCompleted: {
+        if (BluetoothAgent.enabled || BluetoothAgent.registered || !BluetoothAgent.locked)
+            throw new Error("Bluetooth agent must start inactive and locked");
+        console.log("SMOKE OK: Caelestia, Caelestia.Config, Caelestia.Blobs, Caelestia.Components imported; BlobRect =", blob);
+    }
 
     // caelestia4: Quickshell connects Qt.quit() only once the root is built (EngineGeneration::onReload, after every
     // Component.onCompleted): called from there it has no receivers and the run lasts until its timeout. A timer fires
