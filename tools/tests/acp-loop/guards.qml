@@ -48,6 +48,22 @@ ShellRoot {
         agents[0] = Object.assign({}, agents[0], { "command": Config.stubCommand(env) });
         Config.options.ai.acp.agents = agents;
     }
+    // Processor time this process has used, in ms (steps of 10): utime and stime of /proc/self/stat. For the speed limits:
+    // other tests run beside this one, so the clock would measure them too
+    function cpuMs(): real {
+        const f = statFile.createObject(root);
+        const text = f.text() ?? "";
+        f.destroy();
+        const fields = text.slice(text.lastIndexOf(")") + 2).split(" ");
+        return (Number(fields[11]) + Number(fields[12])) * 10;
+    }
+    Component {
+        id: statFile
+        FileView {
+            path: "/proc/self/stat"
+            blockLoading: true
+        }
+    }
     function answer(m, optionId) {
         const v = AcpClient.pendingPermission(m);
         return v === null ? false : AcpClient.answerPermission(m, optionId, v.key, v.at);
@@ -169,18 +185,19 @@ ShellRoot {
         } },
         // ---- a burst of tool calls past the session's cap
         { name: "burst", wait: () => AcpClient.ready && !AcpClient.busy, run: () => {
-            root.t0 = Date.now();
+            root.t0 = root.cpuMs();
             AcpClient.sendUserMessage("burst-tools 6000");
         } },
         { name: "burst done", wait: () => !AcpClient.busy, run: () => {
-            const took = Date.now() - root.t0;
-            check(took < 4000, "6000 tool calls handled in " + took + " ms");
+            const took = root.cpuMs() - root.t0;
+            check(took > 0 && took < 2000, "6000 tool calls handled in " + took + " ms");
             check(texts().includes("holds as much as the sidebar keeps"), "the cap's line");
             check(all().length <= 5010, "the messages held: " + all().length);
             check(AcpClient.sendUserMessage("after-full") === false && last().content.includes("/new"), "a full chat takes no more messages: " + last().content);
-            root.t0 = Date.now();
+            root.t0 = root.cpuMs();
             for (const m of all()) AcpClient.pendingPermission(m);
-            check(Date.now() - root.t0 < 300, "every message's box asked once in " + (Date.now() - root.t0) + " ms");
+            const asked = root.cpuMs() - root.t0;
+            check(asked < 300, "every message's box asked once in " + asked + " ms");
             AcpClient.newSession();
         } },
         { name: "burst new", wait: () => AcpClient.ready && !AcpClient.busy && all().length === 0, run: () => AcpClient.sendUserMessage("pong") },
