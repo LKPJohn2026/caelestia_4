@@ -522,13 +522,21 @@ const U = loadJs("modules/common/functions/untrusted.js", ["isWebUrl", "markdown
     assert.strictEqual(C.commandTier(" \n # nothing\n").tier, "write");
     assert.deepStrictEqual(C.commandTier("ls; rm -rf /; pacman -S x").parts.map(p => p.tier), ["read", "danger", "system"]);
     assert.strictEqual(C.commandTier("ls " + "a ".repeat(20000) + "; sudo x").tier, "danger"); // long lines are read to the end
-    // and quickly, whatever they hold (in processor time: other tests run beside this one)
-    const started = process.cpuUsage();
+    // and quickly, whatever they hold: none may take much longer than the others do in this same run, which a loop over
+    // the words inside another does on any machine. (Processor time: other tests run beside this one. On a PC the median
+    // is 11 ms and the slowest 0.3 s; GitHub's machines take up to four times as long for all of them)
+    const times = [];
     for (const word of ["sudo ", "x ", "nohup ", "a=1 ", "'q' ", "$HOME ", "> f ", "| x ", "; x ", "\\\n", "~/.s* ", "-la ", "--zzz ", "*/*/* ", "; ", "-e -e ", "/proc/1/task/ ", "../.c ", "'a {b} ;c' "])
-        for (const head of ["mytool ", "ls ", "xargs ", "find . -exec ", "grep -r ", "hyprctl --batch ", "systemctl ", "find /etc "])
-            assert.ok(["read", "write", "system", "danger"].includes(C.commandTier(head + word.repeat(20000)).tier));
-    const used = process.cpuUsage(started), usedMs = (used.user + used.system) / 1000;
-    assert.ok(usedMs < 20000, `slow: ${usedMs} ms`);
+        for (const head of ["mytool ", "ls ", "xargs ", "find . -exec ", "grep -r ", "hyprctl --batch ", "systemctl ", "find /etc "]) {
+            const cmd = head + word.repeat(20000), t = process.cpuUsage();
+            assert.ok(["read", "write", "system", "danger"].includes(C.commandTier(cmd).tier));
+            const used = process.cpuUsage(t);
+            times.push({ ms: (used.user + used.system) / 1000, cmd: head + word });
+        }
+    times.sort((a, b) => a.ms - b.ms);
+    const median = times[times.length >> 1].ms, slowest = times[times.length - 1], total = times.reduce((n, t) => n + t.ms, 0);
+    assert.ok(slowest.ms < 100 * median, `slow: ${slowest.ms} ms for ${JSON.stringify(slowest.cmd)} with its last word 20000 times, the median is ${median} ms`);
+    assert.ok(total < 60000, `slow: ${total} ms for all of them`);
     ok(`command tiers (${table.length} commands)`);
 
     const parts = c => C.splitCommand(c);
