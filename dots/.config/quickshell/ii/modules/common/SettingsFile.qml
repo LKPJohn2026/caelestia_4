@@ -36,9 +36,29 @@ FileView {
     // keptAs: where the damaged file was copied ("" when it was empty, or not copied yet)
     signal foundDamaged(start: bool, restored: bool, keptAs: string)
 
+    // Once a write is done, FileView loads what it wrote into the adapter, which would undo every setting changed since
+    // that write started. So from such a change on the adapter is taken off the file, and put back when the write is done;
+    // then the change is written too
+    property bool writing: false
+    property var heldAdapter: null
+
+    function write(): void {
+        root.writing = true;
+        root.writeAdapter();
+        root.reload(); // does nothing during a write. When there was nothing new to write, its end is what calls settle()
+    }
+    function settle(): void {
+        root.writing = false;
+        if (!root.heldAdapter)
+            return;
+        root.adapter = root.heldAdapter;
+        root.heldAdapter = null;
+        writeTimer.restart();
+    }
+
     // Called later, both of them: FileView forgets a write that starts while it still reports a read (no saved())
     function writeDefaults(): void {
-        root.writeAdapter();
+        root.write();
     }
 
     function restore(): void {
@@ -55,9 +75,16 @@ FileView {
 
     watchChanges: true
     onFileChanged: reloadTimer.restart()
-    onAdapterUpdated: writeTimer.restart()
+    onAdapterUpdated: {
+        if (root.writing) {
+            root.heldAdapter = root.adapter;
+            root.adapter = null;
+        }
+        writeTimer.restart();
+    }
 
     onLoaded: {
+        root.settle();
         if (!root.guard || root.guard.readable(root.data())) {
             root.attempts = 0;
             root.damaged = false;
@@ -77,17 +104,22 @@ FileView {
             Qt.callLater(root.restore);
     }
     onLoadFailed: error => {
+        root.settle();
         if (error == FileViewError.FileNotFound)
             Qt.callLater(root.writeDefaults);
     }
     // Read again after every write, for the copy above. The file's change alone doesn't always do it: it can come before
     // the write is reported done, and FileView drops a reload in between. The copy would then miss this change
     onSaved: {
+        root.settle();
         root.ready = true;
         reloadTimer.restart();
     }
     // A write that failed must not keep the shell from starting: it has the settings, only not on disk
-    onSaveFailed: root.ready = true
+    onSaveFailed: {
+        root.settle();
+        root.ready = true;
+    }
 
     readonly property Timer reloadTimer: Timer {
         interval: root.delay
@@ -102,7 +134,7 @@ FileView {
     readonly property Timer writeTimer: Timer {
         interval: root.delay
         onTriggered: {
-            if (!root.ready)
+            if (!root.ready || root.writing) // settle() starts this again when the write is done
                 return;
             if (root.retryTimer.running) { // whether the file is damaged isn't known yet
                 restart();
@@ -112,7 +144,7 @@ FileView {
                 root.guard.keepDamaged(root.plainPath, root.data());
                 root.damaged = false;
             }
-            root.writeAdapter();
+            root.write();
         }
     }
 }

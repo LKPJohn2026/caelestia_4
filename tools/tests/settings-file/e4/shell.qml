@@ -37,7 +37,15 @@ ShellRoot {
     Timer {
         id: change
         interval: Number(Quickshell.env("CHANGE_AFTER"))
-        onTriggered: options.size = 99
+        onTriggered: {
+            options.size = 99;
+            if (!Quickshell.env("CHANGE_AGAIN"))
+                return;
+            // Another change once the write of that one has started, and before it can be done
+            file.writeTimer.stop();
+            file.writeTimer.triggered();
+            options.name = "later";
+        }
     }
 
     Timer {
