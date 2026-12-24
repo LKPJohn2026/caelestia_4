@@ -90,6 +90,8 @@ usage.
   (`XDG_PICTURES_DIR` in `user-dirs.dirs`, else `~/Pictures`).
 - It doesn't say whether updates need no password. For that it names `tools/update-sudo-rule.sh status` in the
   clone, which only reads and needs no sudo; `tools/keyring-switch.sh status` is the same for the keyring.
+- It tells an agent never to turn on passwordless sudo ([install.md](install.md#updating)) nor start its helper, and
+  that sudo asking no password is no permission to use it.
 - The home folder is printed as `~`, and this account's folder under `/home` as `/home/<user>`. The account name
   is replaced by `<user>` in version strings. Names are printed as they are (packages, units, IPC targets,
   screens), and so is a path outside the home folder. So the account name is out of home paths and version strings,
@@ -517,7 +519,12 @@ don't ask again for ...". Nothing is answered by a timer and no button is focuse
 An **always** answer is kept by the agent, not by the shell: Claude adds an allow rule to the work folder's
 `.claude/settings.local.json` (by default `~/.local/state/quickshell/user/ai/acp/work/.claude/`). Nexus cannot undo
 it; delete the rule there, or with `/permissions` in `claude` run from that folder. Always buttons are disabled once
-the session has read content from outside (below).
+the session has read content from outside (below). Commands that run something as root ask each time, whatever an earlier
+"always" or your own allow rules say: with an agent entry that has **Claude Code: send its permission rules** on, every
+session starts with ask rules for `sudo`, `sudoedit`, `pkexec`, `run0`, `doas` and `su`. That matters while
+*Passwordless sudo* is on (Nexus > Updates), when no password stops them. It is a speed bump: a script that calls
+`sudo` itself is only asked about as that script, in Auto mode the agent decides what an ask rule means, and another agent has its own
+rules only.
 
 Your deny rules in `command-rules.json` ([Your rules](#your-rules-command-rulesjson)) apply to the agent's commands
 too: a matching command is answered No at once, and the chat says which rule refused it. Allow rules do not apply:

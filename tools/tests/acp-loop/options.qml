@@ -20,11 +20,12 @@ ShellRoot {
     property real since: Date.now()
     property var mark: ({})
     readonly property string log: Quickshell.env("STUB_LOG")
-    // acp.js HANDS_BASH_ASK, written out again here: a change there must be a change here
+    // acp.js HANDS_BASH_ASK and ROOT_BASH_ASK, written out again here: a change there must be a change here
     readonly property var bashAsk: ["Bash(ydotool *)", "Bash(wtype *)", "Bash(dotool *)", "Bash(dotoolc *)",
         "Bash(wlrctl *)", "Bash(xdotool *)", "Bash(hyprctl dispatch *)", "Bash(hyprctl --batch *)",
         "Bash(hyprctl eval *)", "Bash(hyprctl repl *)", "Bash(hyprctl keyword *)", "Bash(hyprctl plugin *)",
-        "Bash(hyprctl -*)", "Bash(qs *)", "Bash(quickshell *)"]
+        "Bash(hyprctl -*)", "Bash(qs *)", "Bash(quickshell *)", "Bash(sudo *)", "Bash(sudoedit *)", "Bash(pkexec *)",
+        "Bash(run0 *)", "Bash(doas *)", "Bash(su *)"]
 
     function check(ok, what) {
         console.log((ok ? "PASS " : "FAIL ") + what);

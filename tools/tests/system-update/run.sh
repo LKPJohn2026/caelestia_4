@@ -7,7 +7,8 @@
 # right before an AUR step or a rebuild that has something to do, once; without a rule once at the start; refused,
 # never again. With --passwordless (the update before a power-off): never asked, nothing reads the terminal, only what
 # the rule (sudo -n) and the AUR service let run, no rebuild, no shell restart; exit 3 when nothing could run (no rule,
-# or a new Qt minor pending).
+# or a new Qt minor pending). With passwordless sudo on for a while nothing is asked; when it ends half way, the steps
+# left ask as they would without it, with a reason, or are left when nobody can answer.
 # Usage: tools/tests/system-update/run.sh
 set -euo pipefail
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
@@ -36,9 +37,9 @@ if sys.argv[1:] == ["components"]:
                                       "needsRebuild": os.environ.get("STUB_NATIVE_REBUILD") == "1"}]}))
 PY
 
-# A clone with one package of ours to rebuild and the plugin's build script
+# A clone with a package of ours to rebuild (a second one is installed with STUB_SECOND=1) and the plugin's build script
 fake_repo="$tmp/repo"
-mkdir -p "$fake_repo/packaging/caelestia4-quickshell" "$fake_repo/tools"
+mkdir -p "$fake_repo/packaging/caelestia4-quickshell" "$fake_repo/packaging/caelestia4-qtengine" "$fake_repo/tools"
 cat >"$fake_repo/tools/build-caelestia-plugin.sh" <<'SH'
 #!/usr/bin/env bash
 echo "PLUGIN" >>"$STUB_LOG"
@@ -63,6 +64,7 @@ case "$1" in
     case "$2" in
       qt6-base) echo "qt6-base $(cat "$STUB_STATE/qt")-1" ;;
       archlinux-keyring|caelestia4-quickshell) echo "$2 1-1" ;;
+      caelestia4-qtengine) [[ -n ${STUB_SECOND:-} ]] && echo "$2 1-1" ;;
       *) exit 1 ;;
     esac ;;
   -Si) [[ $2 == archlinux-keyring ]] ;;
@@ -78,9 +80,11 @@ case "$1" in
   *) echo "yay stub: unexpected $*" >&2; exit 1 ;;
 esac'
 stub makepkg '
+p=$PWD/${PWD##*/}
 case "$1" in
-  -Cfs) echo "MAKEPKG: $PWD" >>"$STUB_LOG"; : >"$PWD/caelestia4-quickshell-1-1-x86_64.pkg.tar.zst" ;;
-  --packagelist) echo "$PWD/caelestia4-quickshell-1-1-x86_64.pkg.tar.zst"; echo "$PWD/caelestia4-quickshell-debug-1-1-x86_64.pkg.tar.zst" ;;
+  -Cfs) echo "MAKEPKG: $PWD" >>"$STUB_LOG"; [[ -z ${STUB_GRANT_ENDS_BUILD:-} ]] || : >"$STUB_STATE/grant-over"
+         : >"$p-1-1-x86_64.pkg.tar.zst" ;;
+  --packagelist) echo "$p-1-1-x86_64.pkg.tar.zst"; echo "$p-debug-1-1-x86_64.pkg.tar.zst" ;;
 esac'
 stub curl 'exit 0'
 stub flock '[[ $# -ge 3 ]] && exec "${@:3}"; exit 0'
@@ -135,7 +139,7 @@ update() {
   local name=$1 mode=$2
   shift 2
   : >"$STUB_LOG"
-  rm -f "$STUB_STATE/password-given"
+  rm -f "$STUB_STATE/password-given" "$STUB_STATE/grant-over"
   echo "6.9" >"$STUB_STATE/qt"
   rc=0
   env STUB_SUDO_MODE="$mode" C4_AUR_SCRIPT="$tmp/aur-update" "$@" bash "$script" </dev/null >"$tmp/out.$name" 2>&1 || rc=$?
@@ -255,6 +259,61 @@ expect "wide: exit 0" code 0
 expect "wide: never asked" none "ASK"
 expect "wide: everything ran" bash -c "grep -q 'YAY: -Sua' '$STUB_LOG' && grep -q MAKEPKG '$STUB_LOG'"
 
+# 10b. passwordless sudo is on for a while, the rule there or not: never asked, everything runs
+for mode in temporary temporary-split; do
+  update "$mode" "$mode" STUB_AUR_PENDING=1 STUB_REBUILD=1
+  expect "$mode: exit 0" code 0
+  expect "$mode: never asked" none "ASK"
+  expect "$mode: everything ran" bash -c "grep -q 'YAY: -Sua' '$STUB_LOG' && grep -q 'ROOT: .*pacman -U .*caelestia4-quickshell' '$STUB_LOG'"
+done
+
+# 10c. it ends half way: asked once from then on, right before the first step that needs it, never in the middle of one
+update grant-keys temporary STUB_GRANT_ENDS="archlinux-keyring" STUB_AUR_PENDING=1
+expect "grant over after the keyrings, no rule: exit 0" code 0
+expect "grant over after the keyrings, no rule: asked once" once "^ASK"
+expect "grant over after the keyrings, no rule: before the repo upgrade" before "^ASK" "ROOT: .*-Syu --noconfirm"
+expect "grant over after the keyrings, no rule: no prompt in the middle" none "IMPLICIT-ASK"
+update grant-keys-refused temporary STUB_GRANT_ENDS="archlinux-keyring" STUB_SUDO_REFUSE=1
+expect "grant over after the keyrings, refused: exit 1" code 1
+expect "grant over after the keyrings, refused: no repo upgrade" none "ROOT: .*-Syu"
+update grant-keys-split temporary-split STUB_GRANT_ENDS="archlinux-keyring"
+expect "grant over after the keyrings, with the rule: exit 0" code 0
+expect "grant over after the keyrings, with the rule: nothing asked" none "ASK"
+expect "grant over after the keyrings, with the rule: the repo upgrade ran" once "ROOT: .*-Syu --noconfirm"
+for mode in temporary temporary-split; do
+  update "$mode-aur" "$mode" STUB_GRANT_ENDS="-Syu" STUB_AUR_PENDING=1
+  expect "$mode, over after the repo upgrade: exit 0" code 0
+  expect "$mode, over after the repo upgrade: asked once" once "^ASK"
+  expect "$mode, over after the repo upgrade: before the AUR step" before "^ASK" "YAY: -Sua"
+  expect "$mode, over after the repo upgrade: no prompt in the middle" none "IMPLICIT-ASK"
+  update "$mode-build" "$mode" STUB_GRANT_ENDS_BUILD=1 STUB_REBUILD=1
+  expect "$mode, over during a build: exit 0" code 0
+  expect "$mode, over during a build: asked once, after it" before "MAKEPKG" "^ASK"
+  expect "$mode, over during a build: before the install" before "^ASK" "ROOT: .*pacman -U"
+  expect "$mode, over during a build: no prompt in the middle" none "IMPLICIT-ASK"
+done
+update grant-build-refused temporary STUB_GRANT_ENDS_BUILD=1 STUB_REBUILD=1 STUB_SUDO_REFUSE=1
+expect "grant over during a build, refused: exit 1" code 1
+expect "grant over during a build, refused: asked once" once "^ASK"
+expect "grant over during a build, refused: not installed" none "ROOT: .*pacman -U"
+# (with more packages to rebuild: a no stands for all of them, and so does the password)
+update grant-build2-refused temporary STUB_GRANT_ENDS_BUILD=1 STUB_REBUILD=1 STUB_SECOND=1 STUB_SUDO_REFUSE=1
+expect "two packages, refused in the first: exit 1" code 1
+expect "two packages, refused in the first: asked once" once "^ASK"
+expect "two packages, refused in the first: no bare prompt later" none "IMPLICIT-ASK"
+expect "two packages, refused in the first: nothing installed" none "ROOT: .*pacman -U"
+expect "two packages, refused in the first: the second isn't built" once "MAKEPKG"
+expect "two packages, refused in the first: the plugin still built" once "PLUGIN"
+update grant-build2 temporary STUB_GRANT_ENDS_BUILD=1 STUB_REBUILD=1 STUB_SECOND=1
+expect "two packages, over in the first: exit 0" code 0
+expect "two packages, over in the first: asked once" once "^ASK"
+expect "two packages, over in the first: both installed" bash -c "[[ \$(grep -c 'ROOT: .*pacman -U' '$STUB_LOG') -eq 2 ]]"
+expect "two packages, over in the first: no bare prompt" none "IMPLICIT-ASK"
+update grant-between2 temporary STUB_GRANT_ENDS="pacman -U --noconfirm" STUB_REBUILD=1 STUB_SECOND=1
+expect "two packages, over between them: asked once" once "^ASK"
+expect "two packages, over between them: before the second is built" before "^ASK" "MAKEPKG: .*qtengine"
+expect "two packages, over between them: no bare prompt" none "IMPLICIT-ASK"
+
 # 11. the repo upgrade fails: stops there, nothing from the AUR
 update failed split STUB_AUR_PENDING=1 STUB_ROOT_FAIL="-Syu --noconfirm"
 expect "repo upgrade failed: exit 1" code 1
@@ -304,7 +363,7 @@ pupdate() {
   local name=$1 mode=$2
   shift 2
   : >"$STUB_LOG"
-  rm -f "$STUB_STATE/password-given"
+  rm -f "$STUB_STATE/password-given" "$STUB_STATE/grant-over"
   echo "6.9" >"$STUB_STATE/qt"
   rc=0
   timeout 60 env STUB_SUDO_MODE="$mode" C4_AUR_SCRIPT="$tmp/aur-update" "$@" bash "$script" --passwordless </dev/null >"$tmp/out.$name" 2>&1 || rc=$?
@@ -322,6 +381,23 @@ expect "passwordless split: the AUR service runs" once "AURSERVICE"
 expect "passwordless split: no rebuild" bash -c "! grep -qE 'MAKEPKG|PLUGIN|NATIVE' '$STUB_LOG'"
 expect "passwordless split: the rebuild left for Update everything, said" bash -c "grep -q 'NOTIFY: .*needs a rebuild' '$STUB_LOG'"
 expect "passwordless split: the shell isn't restarted" bash -c "! grep -q 'restart caelestia4-shell' '$STUB_LOG'"
+
+# 16b. passwordless sudo is on for a while: as the pacman-wide rule. It ends half way: nothing more without a rule (exit
+# 3, so the shutdown service may still update), only the repo upgrade with one; never a prompt
+mv "$tmp/aur-update" "$tmp/aur-update.away"
+pupdate pw-temporary temporary STUB_AUR_PENDING=1
+expect "passwordless, temporary: exit 0" code 0
+expect "passwordless, temporary: never asked" none "ASK"
+expect "passwordless, temporary: the helper runs, its sudo never asks" bash -c "grep -q 'YAY: -Sua .*--sudoflags -n' '$STUB_LOG'"
+pupdate pw-over temporary STUB_AUR_PENDING=1 STUB_GRANT_ENDS="archlinux-keyring"
+expect "passwordless, over after the keyrings, no rule: exit 3" code 3
+expect "passwordless, over after the keyrings, no rule: never asked" none "ASK"
+expect "passwordless, over after the keyrings, no rule: no repo upgrade tried" none "-Syu"
+pupdate pw-over-split temporary-split STUB_AUR_PENDING=1 STUB_GRANT_ENDS="-Syu"
+expect "passwordless, over after the repo upgrade: exit 0" code 0
+expect "passwordless, over after the repo upgrade: never asked" none "ASK"
+expect "passwordless, over after the repo upgrade: the AUR left" none "YAY: -Sua"
+mv "$tmp/aur-update.away" "$tmp/aur-update"
 
 # 17. no rule: nothing runs as root, exit 3
 pupdate pw-off off STUB_AUR_PENDING=1

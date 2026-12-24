@@ -77,6 +77,8 @@ StyledRect {
             return !root.privacyShown;
         if (entry.id === "updates") // caelestia4
             return !root.updatesPending;
+        if (entry.id === "passwordlessSudo") // caelestia4
+            return !PasswordlessSudo.active;
         return false;
     }
 
@@ -101,10 +103,11 @@ StyledRect {
             model: ScriptModel {
                 id: model
 
-                // caelestia4: privacy + updates are always offered (they collapse when idle) unless shell.json lists them
+                // caelestia4: passwordless sudo, privacy + updates are always offered (they collapse when idle) unless
+                // shell.json lists them
                 values: {
                     const list = root.Config.bar.statusIcons.values;
-                    const extras = ["privacy", "updates"].filter(id => !list.some(e => e.id === id)).map(id => ({
+                    const extras = ["passwordlessSudo", "privacy", "updates"].filter(id => !list.some(e => e.id === id)).map(id => ({
                                 id: id,
                                 enabled: true
                             }));
@@ -115,6 +118,54 @@ StyledRect {
             DelegateChooser {
                 role: "id"
 
+                // caelestia4: sudo asks for no password for now (adapters/PasswordlessSudo), and for how long still. A
+                // click ends it, which asks nothing
+                DelegateChoice {
+                    roleValue: "passwordlessSudo"
+                    delegate: EntryWrapper {
+                        margin: Tokens.spacing.extraSmall / 2
+
+                        Item {
+                            objectName: "barPasswordlessSudo"
+                            clip: true
+                            implicitWidth: sudoCol.implicitWidth
+                            implicitHeight: PasswordlessSudo.active ? sudoCol.implicitHeight : 0
+
+                            Column {
+                                id: sudoCol
+
+                                MaterialIcon {
+                                    anchors.horizontalCenter: parent.horizontalCenter
+                                    text: "lock_open"
+                                    color: Colours.palette.m3error
+                                    fontStyle: Tokens.font.icon.medium
+                                    fill: 1
+                                }
+
+                                // (Smaller where a language's unit is too long for the bar)
+                                StyledText {
+                                    anchors.horizontalCenter: parent.horizontalCenter
+                                    visible: text.length > 0
+                                    width: Math.min(implicitWidth, (root?.implicitWidth ?? 0) - Tokens.padding.extraSmall) // (root is null while the bar goes away)
+                                    horizontalAlignment: Text.AlignHCenter
+                                    fontSizeMode: Text.HorizontalFit
+                                    minimumPointSize: 5
+                                    text: PasswordlessSudo.remaining
+                                    color: Colours.palette.m3error
+                                    font: Tokens.font.label.small
+                                }
+                            }
+
+                            HoverHandler {
+                                cursorShape: Qt.PointingHandCursor
+                            }
+
+                            TapHandler {
+                                onTapped: PasswordlessSudo.turnOff()
+                            }
+                        }
+                    }
+                }
                 // caelestia4: privacy (mic / screen capture in use) and pending updates
                 DelegateChoice {
                     roleValue: "privacy"

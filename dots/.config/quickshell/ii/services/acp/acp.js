@@ -80,6 +80,10 @@ const HANDS_BASH_ASK = ["Bash(ydotool *)", "Bash(wtype *)", "Bash(dotool *)", "B
     "Bash(xdotool *)", "Bash(hyprctl dispatch *)", "Bash(hyprctl --batch *)", "Bash(hyprctl eval *)",
     "Bash(hyprctl repl *)", "Bash(hyprctl keyword *)", "Bash(hyprctl plugin *)", "Bash(hyprctl -*)", "Bash(qs *)",
     "Bash(quickshell *)"];
+// Ask rules sent with every Claude session as well: programs that run a command as root. The password used to be the
+// last stop for these, but while Passwordless sudo is on (Nexus > Updates) sudo asks for none, so an "always" answer or
+// an allow rule kept from before must not let one through. The same speed bump, not a boundary
+const ROOT_BASH_ASK = ["Bash(sudo *)", "Bash(sudoedit *)", "Bash(pkexec *)", "Bash(run0 *)", "Bash(doas *)", "Bash(su *)"];
 
 // A computer-use server's name as config may list it. Never our own server: a deny on it would end the settings tools
 const HANDS_SERVER_RE = /^[A-Za-z0-9_-]{1,64}$/;
@@ -361,7 +365,7 @@ function sessionMetaOptions(cfg) {
     if (!isObject(cfg) || cfg.claudeMeta !== true) return null;
     const names = handsServerList(cfg.handsServers).names;
     const denied = deniedHandsServers(cfg);
-    const ask = HANDS_BASH_ASK.slice();
+    const ask = HANDS_BASH_ASK.concat(ROOT_BASH_ASK);
     if (cfg.computerUse === true && denied.length === 0) for (const n of names) ask.push("mcp__" + n);
     return { claudeCode: { options: {
         allowDangerouslySkipPermissions: false,

@@ -25,11 +25,13 @@ Singleton {
     // The repo upgrade runs with no password (the rule of tools/update-sudo-rule.sh, or another); with the wide one any
     // pacman command does (that tool's older rule, or one from another sudoers file, passwordlessEntry, which that tool
     // can't change), else AUR updates (unless aurService, below) and rebuilds still ask. Unknown: sudo doesn't say (taken
-    // as off)
+    // as off). Temporary: Passwordless sudo is on (PasswordlessSudo) and lets everything through until it ends; the others
+    // then say what stays after it
     property bool passwordlessUpdates
     property bool passwordlessWide
     property bool passwordlessWideOther
     property bool passwordlessUnknown
+    property bool passwordlessTemporary
     property string passwordlessEntry
     // tools/aur-update-service.sh status: AUR updates through caelestia4-aur-update.service (no password, no root for
     // this account). Outdated: on, but installed from another version of this clone (enable again). Other: on for another
@@ -143,7 +145,38 @@ Singleton {
     // Asked of sudo itself (scripts/caelestia4/update-sudo-state.sh, which runs nothing as root), only where it's shown:
     // when a password is needed, every try is an alert in sudo's log
     function checkPasswordless(): void {
-        passwordlessProc.running = true;
+        // (Asked while sudo is still answering: that answer may be from before the change, so ask once more after it)
+        if (passwordlessProc.running)
+            passwordlessProc.again = true;
+        else
+            passwordlessProc.running = true;
+    }
+
+    // caelestia4: Passwordless sudo turned on, turned off or ended by itself: sudo's answer changed with it. Only when a page
+    // has asked before (see checkPasswordless). Asked at once, except where the time ran out by itself (the grant is still
+    // there then): sudo lets everything through to the end of that very second. And asked a moment later, then and after
+    // turning it on, as the helper writes the state this follows just before the rule
+    Connections {
+        function onActiveChanged(): void {
+            if (!root.passwordlessChecked && !passwordlessProc.running)
+                return;
+            const timeIsUp = !PasswordlessSudo.active && PasswordlessSudo.grant !== null;
+            if (!timeIsUp)
+                root.checkPasswordless();
+            if (timeIsUp || PasswordlessSudo.active)
+                settledTimer.restart();
+            else
+                settledTimer.stop();
+        }
+
+        target: PasswordlessSudo
+    }
+
+    Timer {
+        id: settledTimer
+
+        interval: 2000
+        onTriggered: root.checkPasswordless()
     }
 
     function since(): string {
@@ -203,11 +236,15 @@ Singleton {
                 root.checkAurService();
             if (root.shutdownServiceChecked)
                 root.checkShutdownService();
+            if (PasswordlessSudo.setupChecked)
+                PasswordlessSudo.checkSetup();
         }
     }
 
     Process {
         id: passwordlessProc
+
+        property bool again
 
         command: ["bash", Quickshell.shellPath("scripts/caelestia4/update-sudo-state.sh")]
         stdout: StdioCollector {
@@ -215,16 +252,28 @@ Singleton {
         }
         stderr: StdioCollector {}
         onExited: code => {
-            // The state (split, wide own, wide other, off, off unlisted or unknown), then the deciding sudoers file
+            // The state (split, wide own, wide other, wide temporary, off, off unlisted or unknown), then the deciding
+            // sudoers file
             const lines = code === 0 ? passwordlessOut.text.split("\n") : [];
             const words = (lines[0] ?? "off").trim().split(" ");
             const state = words[0] || "off";
-            root.passwordlessUpdates = state === "split" || state === "wide";
-            root.passwordlessWide = state === "wide";
-            root.passwordlessWideOther = state === "wide" && words[1] !== "own";
+            const entry = (lines[1] ?? "").trim();
+            // While Passwordless sudo is on, any command runs with no password. That ends by itself: not the older
+            // pacman-wide rule, nor another file's. The second line still names the repo upgrade's own rule when that one
+            // is there (sudo reads it last), so its switch keeps showing the truth
+            const temporary = state === "wide" && words[1] === "temporary";
+            const wide = state === "wide" && !temporary;
+            root.passwordlessTemporary = temporary;
+            root.passwordlessUpdates = state === "split" || wide || (temporary && entry.endsWith("/zz-caelestia4-update"));
+            root.passwordlessWide = wide;
+            root.passwordlessWideOther = wide && words[1] !== "own";
             root.passwordlessUnknown = state === "unknown";
-            root.passwordlessEntry = (lines[1] ?? "").trim();
+            root.passwordlessEntry = entry;
             root.passwordlessChecked = true;
+            if (again) {
+                again = false;
+                Qt.callLater(root.checkPasswordless);
+            }
         }
     }
 

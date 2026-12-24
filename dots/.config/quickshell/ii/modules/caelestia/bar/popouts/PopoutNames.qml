@@ -13,7 +13,7 @@ Singleton {
     id: root
 
     // Content.qml's fixed popouts, by name (tools/tests/end4pc-static pins the two lists together)
-    readonly property list<string> names: ["activewindow", "network", "wirelesspassword", "bluetooth", "battery", "audio", "kblayout", "lockstatus", "privacy", "updates"]
+    readonly property list<string> names: ["activewindow", "network", "wirelesspassword", "bluetooth", "battery", "audio", "kblayout", "lockstatus", "privacy", "updates", "passwordlesssudo"]
 
     // The tray icons that get a menu popout: the one rule for Content.qml's list and for whoever asks beforehand
     function trayEligible(item: var): bool {

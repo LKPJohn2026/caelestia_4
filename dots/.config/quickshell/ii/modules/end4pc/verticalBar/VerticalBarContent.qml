@@ -9,6 +9,7 @@ import qs.modules.common
 import qs.modules.end4pc
 import qs.modules.end4pc.widgets
 import qs.modules.end4pc.bar
+import qs.modules.caelestia.adapters as CA
 
 // caelestia4: the vertical bar's three sections, top to bottom: the preset's left, middle and right layouts, each a
 // column of BarGroups holding the items. Changes from the fork:
@@ -146,7 +147,7 @@ Item {
     // caelestia4: with a larger text size a full bar's sections would run into each other on a low screen; they are drawn
     // smaller together then, never below their size at 100 % (as BarContent.fit)
     readonly property real fit: {
-        const length = Math.max(topItem.height, bottomItem.height) + absoluteCenter.height / 2;
+        const length = Math.max(topItem.height, bottomItem.height + sudoSign.height) + absoluteCenter.height / 2;
         const room = contentContainer.height / 2 - root.endMargin; // (the margin keeps its size)
         return Appearance.fontScale > 1 && length > room && room > 0 ? Math.max(1 / Appearance.fontScale, room / length) : 1;
     }
@@ -421,6 +422,37 @@ Item {
                 Repeater {
                     model: root.useTabWrapper ? [] : root.entries(root.effectiveRightLayout, false)
                     delegate: groupDelegate
+                }
+            }
+        }
+
+        // caelestia4: sudo asks for no password for now: as in BarContent, above the bottom section (at the bar's end when
+        // that is empty), or below the middle of a bar that has nothing else
+        Loader {
+            id: sudoSign
+            objectName: "e4pcPasswordlessSudo"
+            active: CA.PasswordlessSudo.active
+            anchors.left: parent.left
+            anchors.right: parent.right
+            height: active ? implicitHeight : 0
+            scale: root.fit
+            transformOrigin: root.centerOnly ? Item.Top : Item.Bottom
+            // (Where the section ends as drawn: root.fit)
+            y: root.centerOnly
+                ? absoluteCenter.y + absoluteCenter.height / 2 * (1 + root.fit) + Appearance.scaled(8)
+                : bottomItem.y + bottomItem.height * (1 - root.fit) - sudoSign.height - (bottomItem.height > 0 ? Appearance.scaled(4) : 0)
+            sourceComponent: BarGroup {
+                vertical: true
+                widgetName: "passwordlessSudo"
+                totalCount: 1
+                paintMaterialPill: root.isMaterial
+                bgColor: Appearance.colors.colError
+                ownColor: Appearance.colors.colError
+                Loader {
+                    Layout.fillWidth: true
+                    sourceComponent: PasswordlessSudoSign {
+                        vertical: true
+                    }
                 }
             }
         }

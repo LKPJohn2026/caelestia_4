@@ -20,6 +20,10 @@ shouldn't. For example:
 - the scripts that run `sudo`: `tools/update-sudo-rule.sh` (and the sudoers rule it installs),
   `tools/aur-update-service.sh` (and the `caelestia4-aur` build account, the `caelestia4-aur-update.service` unit and
   the polkit rule it installs) with `tools/aur-update/aur-update.sh`, which that unit runs as root,
+  `tools/passwordless-sudo-setup.sh` (and the sudoers include and polkit action it installs) with
+  `tools/passwordless-sudo/passwordless-sudo.sh`, the helper that runs as root: turning passwordless sudo on without the
+  account's password, for an account that couldn't use sudo before, or it staying on past its end (not: a program that
+  already runs as root through it making it last longer, which anything with root can do),
   `tools/greetd-setup.sh`, `tools/fonts-install.sh` and the update script (`scripts/caelestia4/system-update.sh`,
   with `scripts/caelestia4/update-sudo-state.sh`, which names the rule's commands);
   and the installers that change your session (`tools/install-main.sh`, `tools/uwsm-setup.sh`,

@@ -69,6 +69,8 @@ if [[ $(grep -c 'PanelWindow' "$shell/$f") -ne 1 ]] || ! grep -qE '^[[:space:]]+
 fi
 sed -i -E 's/^([[:space:]]+)PanelWindow \{$/\1TestPanelWindow {/' "$shell/$f"
 cp "$here/stubs/modules/end4pc/widgets/TestPanelWindow.qml" "$(dirname "$shell/$f")/"
+# Passwordless sudo: never the state of the PC the test runs on (shell.qml plays one)
+sed -i 's#"/run/caelestia4-sudo"#"/nonexistent"#' "$shell/modules/caelestia/adapters/PasswordlessSudo.qml"
 # An installed library preset, named as the one in use: the dock's pin write (DockPins) keeps pins for it
 mkdir -p "$home/.local/share/caelestia4/presets/e4pc-testpreset" "$home/.local/state/caelestia4"
 echo '{"mode": "dark"}' >"$home/.local/share/caelestia4/presets/e4pc-testpreset/meta.json"

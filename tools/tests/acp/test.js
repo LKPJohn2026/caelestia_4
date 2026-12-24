@@ -22,7 +22,7 @@ const names = ["parseLine", "newConn", "request", "notify", "respond", "respondE
     "TOOL_FIELD_CAP", "MODE_FIX_MAX", "utf8Bytes", "promptLineBytes", "jsonEscapedBytes",
     // Phase 3
     "sessionMetaOptions", "handsServerList", "setHandsConfig", "handsKind", "commandPrograms", "handsRefusal",
-    "HANDS_BASH_ASK", "TAINT_REASONS", "handsCheck", "handsHeld"];
+    "HANDS_BASH_ASK", "ROOT_BASH_ASK", "TAINT_REASONS", "handsCheck", "handsHeld"];
 const A = new Function(text.replace(/^\.pragma library\s*/, "") + `\nreturn { ${names.join(", ")} };`)();
 const safetySrc = fs.readFileSync(path.join(II, "services/ai/safety.js"), "utf8").replace(/^\.pragma library\s*/, "");
 const Safety = new Function(safetySrc + "\nreturn { ruleDecision };")();
@@ -1313,7 +1313,7 @@ const click = { sessionUpdate: "tool_call", toolCallId: "toolu_H1", name: "mcp__
     assert.deepStrictEqual(Object.keys(meta.claudeCode.options.settings), ["permissions"]);
     assert.deepStrictEqual(Object.keys(meta.claudeCode.options.settings.permissions), ["ask", "deny"]);
     assert.strictEqual(meta.claudeCode.options.allowDangerouslySkipPermissions, false);
-    assert.deepStrictEqual(meta.claudeCode.options.settings.permissions, { ask: A.HANDS_BASH_ASK,
+    assert.deepStrictEqual(meta.claudeCode.options.settings.permissions, { ask: A.HANDS_BASH_ASK.concat(A.ROOT_BASH_ASK),
         deny: ["mcp__handsy", "mcp__hypruse"] }, "computer use off: the hands servers denied");
     for (const r of ["Bash(ydotool *)", "Bash(wtype *)", "Bash(dotool *)", "Bash(dotoolc *)", "Bash(wlrctl *)",
         "Bash(xdotool *)", "Bash(hyprctl dispatch *)", "Bash(hyprctl --batch *)", "Bash(hyprctl eval *)",
@@ -1321,9 +1321,12 @@ const click = { sessionUpdate: "tool_call", toolCallId: "toolu_H1", name: "mcp__
         "Bash(quickshell *)"])
         assert.ok(A.HANDS_BASH_ASK.includes(r), r);
     assert.strictEqual(A.HANDS_BASH_ASK.length, 15);
+    // Commands as root always ask: while Passwordless sudo is on, no password stops them
+    assert.deepStrictEqual(A.ROOT_BASH_ASK, ["Bash(sudo *)", "Bash(sudoedit *)", "Bash(pkexec *)", "Bash(run0 *)",
+        "Bash(doas *)", "Bash(su *)"]);
     const on = A.sessionMetaOptions({ claudeMeta: true, computerUse: true, handsServers: ["handsy"] });
     assert.deepStrictEqual(on.claudeCode.options.settings.permissions,
-        { ask: A.HANDS_BASH_ASK.concat(["mcp__handsy"]), deny: [] }, "computer use on: asked, never allowed");
+        { ask: A.HANDS_BASH_ASK.concat(A.ROOT_BASH_ASK, ["mcp__handsy"]), deny: [] }, "computer use on: asked, never allowed");
     const blocked = A.sessionMetaOptions({ claudeMeta: true, computerUse: true, handsServers: ["handsy"],
         handsBlocked: true });
     assert.deepStrictEqual(blocked.claudeCode.options.settings.permissions.deny, ["mcp__handsy"],

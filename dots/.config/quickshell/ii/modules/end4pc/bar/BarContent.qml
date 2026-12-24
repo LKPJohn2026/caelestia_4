@@ -10,6 +10,7 @@ import qs.modules.common.widgets
 import qs.modules.common.functions
 import qs.modules.end4pc
 import qs.modules.end4pc.widgets
+import qs.modules.caelestia.adapters as CA
 
 // caelestia4: the bar's three sections (left, middle, right), each a row of BarGroups holding the preset's items.
 // - Layout ids come from the preset (Config.options.end4pc.bar.layouts) and name files, so they are checked twice
@@ -150,7 +151,7 @@ Item {
     // side sections run into the middle one. The three are drawn smaller together when that happens, by as much as it
     // takes and never below their size at 100 %
     readonly property real islandSideWidth: Math.max(diLeftWidget.width, diRightWidget.width)
-    readonly property real fit: root.fitFor(Math.max(leftSection.width, rightSection.width)
+    readonly property real fit: root.fitFor(Math.max(leftSection.width, rightSection.width + sudoSign.width)
         + absoluteCenter.width / 2 + (root.islandSideWidth > 0 ? root.islandSideWidth + Appearance.scaled(8) : 0), contentContainer.width / 2 - root.sideMargin) // (the margin keeps its size)
     function fitFor(length: real, room: real): real {
         return Appearance.fontScale > 1 && length > room && room > 0 ? Math.max(1 / Appearance.fontScale, room / length) : 1;
@@ -187,7 +188,7 @@ Item {
             return false;
         // The side widgets lie on the whole bar's background only: beside the centre pill, not on it
         const onBar = surface === barBackground;
-        if (onBar && (root.staysBeside(diLeftWidget, cover) || root.staysBeside(diRightWidget, cover)))
+        if (onBar && (root.staysBeside(diLeftWidget, cover) || root.staysBeside(diRightWidget, cover) || root.staysBeside(sudoSign, cover)))
             return false;
         const rows = onBar ? [leftRow, middleRow, rightRow] : surface === centerPill ? [middleRow] : [centerMaterialRow];
         for (const row of rows) {
@@ -593,6 +594,42 @@ Item {
                 Repeater {
                     model: root.useTabWrapper ? [] : root.entries(root.effectiveRightLayout, false)
                     delegate: groupDelegate
+                }
+            }
+        }
+
+        // caelestia4: sudo asks for no password for now: Caelestia's red icon, which must be seen on this bar too, whatever
+        // the preset's layouts hold. So it is no layout id: beside the right section (at the bar's end when that is
+        // empty), or beside the middle of a bar that has nothing else. Its own item, so none of the preset's is made again
+        // when it comes or goes
+        Loader {
+            id: sudoSign
+            objectName: "e4pcPasswordlessSudo"
+            readonly property bool besideIsland: diRightWidget.active && diRightWidget.width > 0
+            active: CA.PasswordlessSudo.active
+            opacity: root.underIsland(sudoSign, root.islandCover) ? 0 : 1
+            enabled: !root.underIsland(sudoSign, root.islandCover)
+            Behavior on opacity {
+                IslandFade {}
+            }
+            width: active ? implicitWidth : 0
+            height: root.useTabWrapper ? implicitHeight : parent.height
+            scale: root.fit
+            transformOrigin: root.centerOnly ? Item.Left : Item.Right
+            anchors.verticalCenter: parent.verticalCenter
+            // (Where the section ends as drawn: root.fit)
+            x: root.centerOnly
+                ? absoluteCenter.x + absoluteCenter.width / 2 * (1 + root.fit) + (sudoSign.besideIsland ? (diRightWidget.width + Appearance.scaled(8)) * root.fit : 0) + Appearance.scaled(8)
+                : rightSection.x + rightSection.width * (1 - root.fit) - sudoSign.width - (rightSection.width > 0 ? Appearance.scaled(4) : 0)
+            sourceComponent: BarGroup {
+                widgetName: "passwordlessSudo"
+                totalCount: 1
+                paintMaterialPill: root.isMaterial
+                bgColor: Appearance.colors.colError
+                ownColor: Appearance.colors.colError
+                Loader {
+                    Layout.fillHeight: true
+                    sourceComponent: PasswordlessSudoSign {}
                 }
             }
         }

@@ -145,6 +145,7 @@ Status legend:
 | Plugin config coverage | ✅ | 136 of the plugin's 200 config keys have a Nexus row (upstream's Nexus: 101), none that upstream has is missing. Without rows: `lock.*` and `general.idle.*` (hyprlock / hypridle instead) and hand-edited lists (workspace icons, `launcher.actions`, tray `iconSubs`) |
 | One Nexus window | ✅ 2026-10-27 | opening it again focuses the open window (upstream PR #2208 only blocks the second one) |
 | Updating repo + AUR packages with no questions, in one click; the repo upgrade with no password (optional sudo rule naming only it and the keyrings), AUR updates with no password (optional service building them under an account of its own, started through polkit); rebuilds ask | ✅ added | shaped after Omarchy's update: `scripts/caelestia4/system-update.sh`, `tools/update-sudo-rule.sh`, `tools/aur-update-service.sh` |
+| Passwordless sudo for a while: 15 minutes, 1 hour, 4 hours or until restart; the password is asked each time it is turned on, a red bar icon shows the time left and turns it off | ✅ added | shaped after Omarchy's passwordless sudo. Off until set up once (`tools/passwordless-sudo-setup.sh`, or Nexus > Updates). While on, anything running as you, AI agents included, gets full control, and what it changed stays. The end is in the sudo rule, which is in memory only; `sudo` alone, other apps still ask |
 
 ---
 

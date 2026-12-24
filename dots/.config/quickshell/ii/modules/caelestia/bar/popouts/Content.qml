@@ -133,6 +133,13 @@ Item {
             }
         }
 
+        Popout {
+            name: "passwordlesssudo"
+            sourceComponent: PasswordlessSudoPopout {
+                popouts: root.popouts
+            }
+        }
+
         Repeater {
             model: ScriptModel {
                 values: SystemTray.items.values.filter(i => Pop.PopoutNames.trayEligible(i)) // caelestia4: the rule is shared with whoever asks before Content exists

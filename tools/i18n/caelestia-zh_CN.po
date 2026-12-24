@@ -13241,3 +13241,100 @@ msgstr "错误：%1"
 
 msgid "warning: %1"
 msgstr "警告：%1"
+
+msgid "Passwordless sudo"
+msgstr "免密码 sudo"
+
+msgid "Passwordless sudo is on"
+msgstr "免密码 sudo 已开启"
+
+msgid "Passwordless sudo is off"
+msgstr "免密码 sudo 已关闭"
+
+msgid "Until restart"
+msgstr "直到重启"
+
+msgid "Until %1"
+msgstr "直到 %1"
+
+msgid "sudo asks for your password again"
+msgstr "sudo 会重新要求输入密码"
+
+msgid "Couldn't turn on passwordless sudo"
+msgstr "无法开启免密码 sudo"
+
+msgid "Couldn't turn off passwordless sudo"
+msgstr "无法关闭免密码 sudo"
+
+msgid "This account isn't allowed to run everything with sudo, so it can't turn this on"
+msgstr "此账户无权通过 sudo 运行所有命令，因此无法开启"
+
+msgid "Another sudo rule on this computer still asks for the password"
+msgstr "这台电脑上的另一条 sudo 规则仍要求输入密码"
+
+msgid "The password wasn't accepted, or the password dialog couldn't open"
+msgstr "密码未通过验证，或无法打开密码对话框"
+
+msgid "Run this in a terminal: %1"
+msgstr "请在终端中运行：%1"
+
+msgid "Any program running as you, AI agents included, can change anything on this computer now. What it changes stays after this ends"
+msgstr "现在，你账户下运行的任何程序（包括 AI 智能体）都可以更改这台电脑上的任何内容。所做的更改在结束后仍会保留"
+
+msgid "Lets sudo run with no password for a while. Any program running as you, AI agents included, can then change anything on this computer, and what it changes stays"
+msgstr "让 sudo 在一段时间内无需密码即可运行。在此期间，你账户下运行的任何程序（包括 AI 智能体）都可以更改这台电脑上的任何内容，所做的更改会保留"
+
+msgid "Turn off now"
+msgstr "立即关闭"
+
+msgid "Passwordless sudo is on · %1 · click to turn it off, right-click to change the time"
+msgstr "免密码 sudo 已开启 · %1 · 点击关闭，右键点击更改时长"
+
+msgid "Passwordless sudo is off · click to choose for how long"
+msgstr "免密码 sudo 已关闭 · 点击选择开启时长"
+
+msgid "Not set up"
+msgstr "未设置"
+
+msgid "Turn on: %1"
+msgstr "开启：%1"
+
+msgid "Change to: %1"
+msgstr "更改为：%1"
+
+msgid "Set up passwordless sudo"
+msgstr "设置免密码 sudo"
+
+msgid "Update passwordless sudo"
+msgstr "更新免密码 sudo"
+
+msgid "Remove passwordless sudo"
+msgstr "移除免密码 sudo"
+
+msgid "Installed from an older version of caelestia_4. In a terminal; asks for the password"
+msgstr "安装自旧版 caelestia_4。在终端中进行，会要求输入密码"
+
+msgid "Set up passwordless sudo?"
+msgstr "设置免密码 sudo？"
+
+msgid "This adds a Passwordless sudo button to the quick toggles, and buttons here, that let sudo run with no password for 15 minutes, 1 hour, 4 hours or until restart. Setting it up doesn't turn it on: turning it on asks for your password each time, and it ends by itself. Turning it off early asks nothing.\n\nWhile it is on, any program running as you, AI agents included, can change anything on this computer, and what it changes stays. Password windows of other apps still appear.\n\nA terminal asks for your password once. To undo it, remove it here."
+msgstr "这会在快捷开关中添加“免密码 sudo”按钮，并在此处添加相应按钮，让 sudo 在 15 分钟、1 小时、4 小时内或直到重启前无需密码即可运行。设置后并不会直接开启：每次开启都会要求输入你的密码，到时自动结束。提前关闭则不会询问。\n\n开启期间，你账户下运行的任何程序（包括 AI 智能体）都可以更改这台电脑上的任何内容，所做的更改会保留。其他应用的密码窗口仍会出现。\n\n终端会要求输入一次密码。要撤销，在此处将其移除即可。"
+
+msgctxt "button"
+msgid "Set up"
+msgstr "设置"
+
+msgid "Off: updates ask for the password again once passwordless sudo ends"
+msgstr "已关闭：免密码 sudo 结束后，更新会重新要求输入密码"
+
+msgid "On for the shell's Shutdown and Restart buttons while passwordless sudo is on: repo and AUR updates install with no password. Once it ends, repo upgrades need the password again"
+msgstr "免密码 sudo 开启期间，已对 Shell 的“关机”和“重启”按钮开启：仓库和 AUR 更新无需密码即可安装。结束后，仓库升级会重新需要密码"
+
+msgid "sudo runs with no password for 15 minutes, 1 hour, 4 hours or until restart. Any program running as you can then change anything on this computer"
+msgstr "sudo 在 15 分钟、1 小时、4 小时内或直到重启前无需密码即可运行。在此期间，你账户下运行的任何程序都可以更改这台电脑上的任何内容"
+
+msgid "admin"
+msgstr "管理员"
+
+msgid "administrator"
+msgstr "系统管理员"

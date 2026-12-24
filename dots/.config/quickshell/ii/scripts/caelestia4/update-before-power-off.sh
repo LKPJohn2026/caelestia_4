@@ -195,7 +195,9 @@ run() {
   rm -f "$CHECKUPDATES_DB/db.lck" # (of a check that was killed: one worker runs at a time)
 
   # What runs with no password here: the repo upgrade through the sudo rule, AUR updates through the service (or the
-  # older pacman-wide rule). With no rule, nothing does: the shutdown service, as root, updates instead if installed
+  # older pacman-wide rule). With no rule, nothing does: the shutdown service, as root, updates instead if installed.
+  # Passwordless sudo that is on now (wide temporary) counts as the wide rule; system-update.sh asks again before each
+  # step, and says 3 below when it ended meanwhile
   source "$here/update-sudo-state.sh"
   c4_sudo_state
   if [[ $c4_state != split && $c4_state != wide ]]; then

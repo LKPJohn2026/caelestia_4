@@ -37,6 +37,15 @@ QtObject {
                 keywords: [Tr.mark("updates"), Tr.mark("shutdown"), Tr.mark("restart"), Tr.mark("reboot"), Tr.mark("power off"), Tr.mark("poweroff"), Tr.mark("automatic"), Tr.mark("pacman"), Tr.mark("aur")],
                 type: "bool"
             },
+            // caelestia4: Passwordless sudo for a while: not a setting (it ends by itself), so a title and search words only;
+            // the page's row is found through ActionMark
+            "x:updates.passwordlessSudo": {
+                route: "updates",
+                section: Tr.mark("Passwordless sudo"),
+                title: Tr.mark("Passwordless sudo"),
+                desc: Tr.mark("sudo runs with no password for 15 minutes, 1 hour, 4 hours or until restart. Any program running as you can then change anything on this computer"),
+                keywords: [Tr.mark("sudo"), Tr.mark("password"), Tr.mark("root"), Tr.mark("admin"), Tr.mark("administrator"), Tr.mark("passwordless"), Tr.mark("terminal")]
+            },
             // caelestia4: end-4's update check settings, used by SystemUpdates (the bar icon, its popout, this page)
             "e4:updates.enableCheck": {
                 route: "updates",

@@ -1,0 +1,3 @@
+Needs this fork's Quickshell (qs) and the Caelestia plugin; runs offscreen with a made-up home, a private D-Bus and no
+desktop. pkexec, sudo and id are stubs on a PATH that holds nothing else, so no real rule, password or root is ever in
+reach. tools/ci-qml.sh runs it: tools/tests/passwordless-sudo-ui/run.sh
