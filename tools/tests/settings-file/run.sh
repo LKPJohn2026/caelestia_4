@@ -10,6 +10,12 @@ mkdir -p "$T/e4/modules/common"
 cp e4/shell.qml "$T/e4/"
 cp ../../../dots/.config/quickshell/ii/modules/common/SettingsFile.qml "$T/e4/modules/common/"
 cp -R plugin "$T/"
+# FileView drops a reload that comes while a write is still being reported done. This copy never hears of the file's
+# changes, so every one of them is missed, not one now and then
+cp -R "$T/e4" "$T/unseen"
+sed -i 's/^    watchChanges: true$/    watchChanges: false/' "$T/unseen/modules/common/SettingsFile.qml"
+grep -q '^    watchChanges: false$' "$T/unseen/modules/common/SettingsFile.qml" ||
+  { echo "settings-file: SettingsFile.qml no longer has the 'watchChanges: true' line this test changes"; exit 1; }
 
 E4='{"name": "mine", "size": 5, "sub": {"on": true}}'
 SHELL_JSON='{"bar": {"persistent": false}, "notifs": {"defaultExpireTimeout": 4321, "expire": false}}'
@@ -28,6 +34,7 @@ home() { # home <case>: its folders; sets f (the file), good (the last good copy
 start() { # start <case> [VAR=value ...]: its shell, in the background
   local name=$1 root=e4; shift
   [[ $name == plugin-* ]] && root=plugin
+  [[ $name == unseen ]] && root=unseen
   local h=$T/cases/$name
   env -i PATH="$PATH" LANG=C.UTF-8 HOME="$h" XDG_CONFIG_HOME="$h/.config" XDG_STATE_HOME="$h/state" XDG_RUNTIME_DIR="$h/run" \
     QT_QPA_PLATFORM=offscreen QML_IMPORT_PATH="$qml" QS_DISABLE_CRASH_HANDLER=1 FILE="$h/.config/config.json" "$@" \
@@ -36,6 +43,7 @@ start() { # start <case> [VAR=value ...]: its shell, in the background
 ready() { for _ in {1..100}; do grep -q READY "$T/cases/$1/log" 2>/dev/null && return; sleep .05; done; }
 
 home good; echo "$E4" > "$f"; start good CHANGE_AFTER=200
+home unseen; echo "$E4" > "$f"; start unseen CHANGE_AFTER=200
 home url; echo "$E4" > "$good"; echo "${E4:0:30}" > "$f"; start url FILE="file://$f" CHANGE_AFTER=400
 home missing; start missing CHANGE_AFTER=400
 home cut; echo "$E4" > "$good"; echo "${E4:0:30}" > "$f"; start cut CHANGE_AFTER=400
@@ -80,6 +88,8 @@ TYPO='{"name": "typo" "size": 6}'
 
 use good; says "READY name=mine size=5 on=true" "read"; json "$ALL" "one change keeps the rest"; silent; nokept
 if cmp -s "$f" "$good"; then ok "good: the last good copy follows the file"; else bad "good: the last good copy follows the file"; fi
+use unseen; json "$ALL" "one change keeps the rest"
+if cmp -s "$f" "$good"; then ok "unseen: a write reaches the last good copy by itself"; else bad "unseen: a write reaches the last good copy by itself"; fi
 use url; says "READY name=mine size=5 on=true" "a file:// address works too"; json "$ALL" "one change keeps the rest"; kept "${E4:0:30}"
 use missing; says "READY name=default" "starts from the defaults"; json 'd["name"] == "default" and d["size"] == 99' "made, and changed"; silent; nokept
 use cut; says "DAMAGED start=true restored=true kept=true" "reported"; says "READY name=mine size=5 on=true" "the last good settings are back"; json "$ALL" "one change keeps the rest"; kept "${E4:0:30}"

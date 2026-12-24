@@ -80,8 +80,13 @@ FileView {
         if (error == FileViewError.FileNotFound)
             Qt.callLater(root.writeDefaults);
     }
+    // Read again after every write, for the copy above. The file's change alone doesn't always do it: it can come before
+    // the write is reported done, and FileView drops a reload in between. The copy would then miss this change
+    onSaved: {
+        root.ready = true;
+        reloadTimer.restart();
+    }
     // A write that failed must not keep the shell from starting: it has the settings, only not on disk
-    onSaved: root.ready = true
     onSaveFailed: root.ready = true
 
     readonly property Timer reloadTimer: Timer {
