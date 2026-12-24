@@ -56,6 +56,7 @@ ready() { for _ in {1..400}; do grep -q READY "$T/cases/$1/log" 2>/dev/null && r
 
 home good; echo "$E4" > "$f"; start good CHANGE_AFTER=200
 home unseen; echo "$E4" > "$f"; start unseen CHANGE_AFTER=200
+home during; echo "$E4" > "$f"; start during CHANGE_AFTER=200 CHANGE_AGAIN=1
 home url; echo "$E4" > "$good"; echo "${E4:0:30}" > "$f"; start url FILE="file://$f" CHANGE_AFTER=400
 home missing; start missing CHANGE_AFTER=400
 home cut; echo "$E4" > "$good"; echo "${E4:0:30}" > "$f"; start cut CHANGE_AFTER=400
@@ -103,6 +104,7 @@ use good; says "READY name=mine size=5 on=true" "read"; json "$ALL" "one change 
 if cmp -s "$f" "$good"; then ok "good: the last good copy follows the file"; else bad "good: the last good copy follows the file"; fi
 use unseen; json "$ALL" "one change keeps the rest"
 if cmp -s "$f" "$good"; then ok "unseen: a write reaches the last good copy by itself"; else bad "unseen: a write reaches the last good copy by itself"; fi
+use during; says "END name=later size=99" "a change during a write stays"; json 'd == {"name": "later", "size": 99, "sub": {"on": True}}' "and is saved"
 use url; says "READY name=mine size=5 on=true" "a file:// address works too"; json "$ALL" "one change keeps the rest"; kept "${E4:0:30}"
 use missing; says "READY name=default" "starts from the defaults"; json 'd["name"] == "default" and d["size"] == 99' "made, and changed"; silent; nokept
 use cut; says "DAMAGED start=true restored=true kept=true" "reported"; says "READY name=mine size=5 on=true" "the last good settings are back"; json "$ALL" "one change keeps the rest"; kept "${E4:0:30}"
