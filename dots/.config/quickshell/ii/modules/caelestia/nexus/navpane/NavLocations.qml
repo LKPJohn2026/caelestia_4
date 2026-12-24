@@ -195,7 +195,7 @@ VerticalFadeFlickable {
 
                 Accessible.role: Accessible.PageTab
                 Accessible.name: item.modelData.label
-                Accessible.description: item.changedText ? item.modelData.description + ". " + item.changedText : item.modelData.description
+                Accessible.description: item.changedText ? Tr.trCtx("%1. %2", "two sentences").arg(item.modelData.description).arg(item.changedText) : item.modelData.description
                 Accessible.selected: item.isCurrentPage
 
                 // caelestia4: the rail shows the label as a tooltip

@@ -365,7 +365,7 @@ PageBase {
                     });
                 })
                 readonly property list<MenuItem> scaleItems: root.scales.map(s => root.menuItemComp.createObject(monitor, {
-                        text: `${Math.round(s * 100)} %`,
+                        text: Tr.tr("%1 %").arg(Math.round(s * 100)),
                         value: s
                     }))
 
@@ -393,7 +393,7 @@ PageBase {
                     subtext: Tr.tr("Size of everything on this screen")
                     menuItems: monitor.scaleItems
                     active: monitor.scaleItems.find(i => Math.abs(i.value - monitor.curScale) < 0.001) ?? null
-                    fallbackText: `${Math.round(monitor.curScale * 100)} %`
+                    fallbackText: Tr.tr("%1 %").arg(Math.round(monitor.curScale * 100))
                     onSelected: item => root.setPending(monitor.modelData.name, "scale", item.value)
                 }
 

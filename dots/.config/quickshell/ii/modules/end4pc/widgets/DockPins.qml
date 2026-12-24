@@ -191,11 +191,11 @@ Singleton {
         }
         onExited: (code, status) => {
             if (code !== 0) {
-                // preset-import says why in one line ("no installed preset ...", "pins are kept for N presets at
-                // most ..."). Shown escaped and cut short: the toast may render rich text.
-                const why = root.plain((saverErr.text ?? "").trim().split("\n").pop() ?? "", 200);
-                root.noteOnce(saver.preset, Translation.tr("Dock pins changed for now only"),
-                    why !== "" ? why : Translation.tr("They could not be kept for this preset."));
+                // preset-import says why in one line, in English: that goes to the log, the toast says it in the
+                // user's language
+                const why = (saverErr.text ?? "").trim().split("\n").pop() ?? "";
+                console.warn(`DockPins: pins not kept for ${saver.preset}: ${why}`);
+                root.noteOnce(saver.preset, Translation.tr("Dock pins changed for now only"), root.saveProblem(why));
             }
             if (root.saveAgain) {
                 root.saveAgain = false;
@@ -204,9 +204,16 @@ Singleton {
         }
     }
 
-    function plain(text: string, max: int): string {
-        const cut = text.length > max ? `${text.slice(0, max)}…` : text;
-        return cut.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+    // The toast's text for preset-import's error line. The two limits are named, since the user can do something about
+    // them; anything else (a preset removed meanwhile, a store that can't be written) gets the general text.
+    function saveProblem(why: string): string {
+        const presets = /^pins are kept for (\d+) presets at most/.exec(why);
+        if (presets)
+            return Translation.tr("Pins are kept for at most %1 presets. Reset the dock pins of another preset first.").arg(presets[1]);
+        const pins = /^at most (\d+) pins/.exec(why);
+        if (pins)
+            return Translation.tr("A dock holds at most %1 pinned apps.").arg(pins[1]);
+        return Translation.tr("They could not be kept for this preset.");
     }
 
     // A timed warning toast ("keep" is the push-pin icon's name, not a lifetime: Toaster closes it after its usual

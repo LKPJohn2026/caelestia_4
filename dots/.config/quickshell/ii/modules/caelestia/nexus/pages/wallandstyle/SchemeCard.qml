@@ -4,6 +4,7 @@
 import QtQuick
 import QtQuick.Layouts
 import Caelestia.Config
+import Caelestia.I18n
 import qs.modules.caelestia.components
 import qs.modules.caelestia.adapters
 
@@ -16,6 +17,21 @@ StyledRect {
 
     function c(role: string): color {
         return `#${root.colours?.[role] ?? "808080"}`;
+    }
+
+    // caelestia4: the flavours that are plain words; the others are names (mocha, moon, storm)
+    function flavourName(flavour: string): string {
+        switch (flavour) {
+        case "default":
+            return Tr.trCtx("Default", "colour scheme flavour");
+        case "hard":
+            return Tr.trCtx("Hard", "colour scheme flavour");
+        case "medium":
+            return Tr.trCtx("Medium", "colour scheme flavour");
+        case "soft":
+            return Tr.trCtx("Soft", "colour scheme flavour");
+        }
+        return flavour;
     }
 
     Layout.fillWidth: true
@@ -87,7 +103,7 @@ StyledRect {
 
             StyledText {
                 Layout.fillWidth: true
-                text: root.modelData.flavour
+                text: root.flavourName(root.modelData.flavour)
                 color: root.c("outline")
                 font: Tokens.font.label.small
                 elide: Text.ElideRight

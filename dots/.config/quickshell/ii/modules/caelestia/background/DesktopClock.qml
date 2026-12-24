@@ -8,6 +8,7 @@ import Caelestia.I18n
 import qs.modules.caelestia.components
 import qs.modules.caelestia.adapters
 import qs.modules.common as E4C // caelestia4: keep (desktopWeather setting)
+import qs.services as E4 // caelestia4: the language's time order
 
 Item {
     id: root
@@ -26,6 +27,11 @@ Item {
     readonly property color safeTertiary: useLightSet ? Colours.palette.m3tertiaryContainer : Colours.palette.m3tertiary
     // caelestia4: weather beside the date (end-4's desktop weather widget, Caelestia style). Settings > Desktop.
     readonly property bool showWeather: E4C.Config.options.caelestia.desktopWeather
+    // caelestia4: Japanese, Korean and Chinese put 午後 / 오후 before the time
+    readonly property bool markerFirst: E4.Translation.timeParts(Time.date).markerFirst
+    // caelestia4: letter spacing is for Latin names in capitals; Chinese, Japanese and Korean characters already fill
+    // their cells, and spread out they look scattered
+    readonly property real nameSpacing: /^(ja|ko|zh)/.test(Tr.locale.name) ? 0 : 1
 
     implicitWidth: layout.implicitWidth + (Tokens.padding.large * 4 * root.clockScale)
     implicitHeight: layout.implicitHeight + (Tokens.padding.extraLargeIncreased * root.clockScale)
@@ -83,6 +89,10 @@ Item {
             RowLayout {
                 spacing: Tokens.spacing.small
 
+                AmPm {
+                    active: Units.twelveHourClock && root.markerFirst
+                }
+
                 StyledText {
                     text: Time.hourStr
                     font: Tokens.font.clock.size(Tokens.font.headline.medium.pointSize * 3 * root.clockScale).weight(Font.Bold).build()
@@ -103,19 +113,8 @@ Item {
                     color: root.safeSecondary
                 }
 
-                Loader {
-                    asynchronous: true
-                    Layout.alignment: Qt.AlignTop
-                    Layout.topMargin: Tokens.padding.large * 1.4 * root.clockScale
-
-                    active: Units.twelveHourClock
-                    visible: active
-
-                    sourceComponent: StyledText {
-                        text: Time.amPmStr
-                        font: Tokens.font.clock.size(Tokens.font.title.medium.pointSize * root.clockScale).build()
-                        color: root.safeSecondary
-                    }
+                AmPm {
+                    active: Units.twelveHourClock && !root.markerFirst
                 }
             }
 
@@ -134,7 +133,7 @@ Item {
 
                 StyledText {
                     text: Time.format("MMMM").toUpperCase()
-                    font: Tokens.font.clock.size(Tokens.font.title.medium.pointSize * root.clockScale).letterSpacing(4).weight(Font.Bold).build()
+                    font: Tokens.font.clock.size(Tokens.font.title.medium.pointSize * root.clockScale).letterSpacing(4 * root.nameSpacing).weight(Font.Bold).build()
                     color: root.safeSecondary
                 }
 
@@ -146,7 +145,7 @@ Item {
 
                 StyledText {
                     text: Time.format("dddd")
-                    font: Tokens.font.clock.size(Tokens.font.body.large.pointSize * root.clockScale).letterSpacing(2).build()
+                    font: Tokens.font.clock.size(Tokens.font.body.large.pointSize * root.clockScale).letterSpacing(2 * root.nameSpacing).build()
                     color: root.safeSecondary
                 }
             }
@@ -184,7 +183,7 @@ Item {
 
                     StyledText {
                         text: Weather.description
-                        font: Tokens.font.clock.size(Tokens.font.body.large.pointSize * root.clockScale).letterSpacing(1).build()
+                        font: Tokens.font.clock.size(Tokens.font.body.large.pointSize * root.clockScale).letterSpacing(root.nameSpacing).build()
                         color: root.safeSecondary
                     }
 
@@ -206,6 +205,20 @@ Item {
         interval: 30 * 60 * 1000
         repeat: true
         onTriggered: Weather.reload()
+    }
+
+    // caelestia4: the AM/PM marker, before or after the time (see markerFirst)
+    component AmPm: Loader {
+        asynchronous: true
+        Layout.alignment: Qt.AlignTop
+        Layout.topMargin: Tokens.padding.large * 1.4 * root.clockScale
+        visible: active
+
+        sourceComponent: StyledText {
+            text: Time.amPmStr
+            font: Tokens.font.clock.size(Tokens.font.title.medium.pointSize * root.clockScale).build()
+            color: root.safeSecondary
+        }
     }
 
     Behavior on clockScale {

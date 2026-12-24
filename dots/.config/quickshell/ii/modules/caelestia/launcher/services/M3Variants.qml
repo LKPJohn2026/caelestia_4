@@ -71,6 +71,7 @@ Searcher {
             description: Tr.tr("All colours are greyscale, no chroma.")
         }
     ]
+    key: "searchText" // caelestia4
     useFuzzy: GlobalConfig.launcher.useFuzzy.variants
 
     component Variant: QtObject {
@@ -78,6 +79,8 @@ Searcher {
         required property string icon
         required property string name
         required property string description
+        // caelestia4: also found by its English name, whatever the language
+        readonly property string searchText: `${name} ${({ tonalspot: "tonal spot", fruitsalad: "fruit salad" })[variant] ?? variant}`
 
         function onClicked(list: AppList): void {
             list.screenState.launcher = false;

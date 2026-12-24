@@ -8,6 +8,7 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
 import qs.modules.caelestia.components // caelestia4: last, so StyledText is Caelestia's
+import Caelestia4.Native
 
 Rectangle {
     id: root
@@ -18,6 +19,14 @@ Rectangle {
     readonly property string displayedText: isInput ? inputLoader.item.text : 
         root.text.length > 0 ? outputLoader.item.text : ""
     default property alias actionButtons: actions.data
+    // caelestia4: a Japanese, Korean or Chinese text in the shapes of its own language, not of the shell's: 直 differs in
+    // each. The names are the ones `trans -list-languages` gives; empty for any other language
+    readonly property string languageFamily: {
+        const translator = Config.options.language.translator;
+        const language = root.isInput ? translator.sourceLanguage : translator.targetLanguage;
+        const codes = { "日本語": "ja_JP", "한국어": "ko_KR", "简体中文": "zh_CN", "繁體中文": "zh_TW", "粵語": "zh_TW", "文言": "zh_TW" };
+        return FontFallback.familyFor(codes[language] ?? language);
+    }
     Layout.fillWidth: true
     implicitHeight: Math.max(150, inputColumn.implicitHeight)
     color: Colours.tPalette.m3surfaceContainerHigh
@@ -40,6 +49,8 @@ Rectangle {
                 placeholderText: root.placeholderText
                 wrapMode: TextEdit.Wrap
                 textFormat: TextEdit.PlainText
+                // caelestia4: the placeholder is in the shell's language
+                font.family: root.languageFamily && text.length > 0 ? root.languageFamily : Appearance.font.family.main
                 font.pixelSize: Appearance.font.pixelSize.small
                 color: Colours.palette.m3onSurface
                 padding: 15
@@ -57,6 +68,8 @@ Rectangle {
                 id: outputTextArea
                 padding: 15
                 wrapMode: Text.Wrap
+                // caelestia4: the placeholder is in the shell's language
+                font.family: root.languageFamily && root.text.length > 0 ? root.languageFamily : CC.Tokens.font.body.small.family
                 font.pixelSize: Appearance.font.pixelSize.small
                 color: root.text.length > 0 ? Colours.palette.m3onSurface : Colours.palette.m3outline
                 text: root.text.length > 0 ? root.text : root.placeholderText

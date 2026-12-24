@@ -10,17 +10,19 @@
 #      registry/E4Defaults.js matches modules/common/Config.qml, and every setting kept in both shell.json and
 #      config.json is synced from its Caelestia key, and scripts/caelestia4/settings-catalogue.json (what
 #      settings.py reads) matches the registry (tools/nexus-coverage.py; reads files only)
-#   7. no monitor data: connector names, monitor descriptions, modes and scales are read at run time, never written
+#   7. translations: every text of the shell in every complete language (COMPLETE in tools/i18n-missing.py), and none
+#      that lost a placeholder, a tag or a line break or holds another language's script (msgfmt -c included)
+#   8. no monitor data: connector names, monitor descriptions, modes and scales are read at run time, never written
 #      in (tools/lint-monitors.sh; generic patterns, Caelestia's vendored shell included, see that file)
-#   8. a warning (not a failure) when core.hooksPath points into a working tree (tools/git-hooks/install.sh fixes it)
-#   9. every offline test in tools/tests/<name>/ (run.sh or run.py; throwaway repos, fake HOMEs and stub commands,
+#   9. a warning (not a failure) when core.hooksPath points into a working tree (tools/git-hooks/install.sh fixes it)
+#  10. every offline test in tools/tests/<name>/ (run.sh or run.py; throwaway repos, fake HOMEs and stub commands,
 #      never the real system). Only listed: a folder with a QML or QMLRUN file, which needs this fork's Quickshell and
 #      is run by tools/ci-qml.sh (.github/workflows/qml.yml), and one with a MANUAL file, which needs a desktop. A
 #      new folder is picked up by its run file alone; one with none is a helper (tools/tests/voxtype-stub, acp-stub).
 #      Phase 3's: acp, handoff, crash-report, agent-panic, nexus-redaction (with the shared vectors), settings-cli,
 #      assistant-options, agent-binds here; dictation-loop, notif-ask, crash-watch, agent-binds-loop and acp-loop in
 #      ci-qml.sh (tools/tests/ai-safety/checks.js pins that each stays wired)
-# Needs: bash, git, luac5.4 (or luac), jq, python3, shellcheck; the tests also node, lua, visudo (sudo) and PyGObject.
+# Needs: bash, git, luac5.4 (or luac), jq, python3, shellcheck, msgfmt (gettext); the tests also node, lua, visudo (sudo) and PyGObject.
 # Locally a missing tool is skipped with a note; in CI (CI=true) it fails.
 set -uo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.." || exit 2
@@ -84,6 +86,12 @@ echo "== Nexus coverage"
 if ! command -v python3 >/dev/null; then missing python3
 else
   python3 -I tools/nexus-coverage.py --strict --check-defaults --check-mirrors --check-catalogue || fail=1
+fi
+
+echo "== Translations"
+if ! command -v python3 >/dev/null; then missing python3
+else
+  python3 -I tools/i18n-missing.py --all --strict || fail=1
 fi
 
 echo "== Monitor data"

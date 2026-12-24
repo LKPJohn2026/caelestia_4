@@ -108,6 +108,34 @@ try:
     check(code == 0 and t is not None and t["appearance"]["greeting_msg"] == "Welcome back!",
           "a language name with ../ isn't a path: English")
 
+    # Other languages' catalogues, as short ones made here: only which file is read and which locale is written matter
+    folder = root / "tree/dots/.config/quickshell/ii/translations"
+    for name in ("ja_JP", "zh_CN", "zh_TW"):
+        (folder / f"{name}.json").write_text(json.dumps({"Welcome back!": name, "%A, %d %B": "%m/%d %A /*keep*/"}))
+
+    def greeting(env_extra, ui):
+        code, log, t, _ = run(root, "", env_extra, ui=ui)
+        if code or t is None:
+            return log.strip()[-200:]
+        clock = t["widget"]["clock"]
+        return t["appearance"]["greeting_msg"], clock["locale"], "%m/%d %A" in clock["format"]
+
+    for env_extra, ui, want, what in (
+            ({"LC_TIME": "vi_VN.UTF-8"}, "ja_JP", ("ja_JP", "ja_JP", True),
+             "a language chosen in the shell: the clock's too, whatever the system's dates are in"),
+            ({"LC_TIME": "vi_VN.UTF-8"}, "en_US", ("Welcome back!", "vi_VN", False),
+             "a chosen language with no catalogue: the system's clock"),
+            ({"LANG": "ja_JP.UTF-8", "LC_TIME": "vi_VN.UTF-8"}, "auto", ("ja_JP", "vi_VN", False),
+             "Automatic: the greeting in LANG's language, the clock in LC_TIME's with the plain order"),
+            ({"LANG": "ja"}, "auto", ("ja_JP", "ja", True), "Automatic, LANG=ja: Japanese"),
+            ({"LANG": "zh_HK.UTF-8"}, "auto", ("zh_TW", "zh_HK", True), "Automatic, zh_HK: Traditional Chinese"),
+            ({"LANG": "zh_SG.UTF-8"}, "", ("zh_CN", "zh_SG", True), "Automatic (empty), zh_SG: Simplified Chinese"),
+            ({"LANG": "en_US.UTF-8", "LC_ALL": "zh_TW.UTF-8"}, "auto", ("zh_TW", "zh_TW", True), "LC_ALL wins over LANG"),
+            ({"LANG": "en_US.UTF-8", "LANGUAGE": "ja:en"}, "auto", ("ja_JP", "en_US", False), "LANGUAGE wins over LANG"),
+            ({"LANG": "C.UTF-8", "LANGUAGE": "ja"}, "auto", ("Welcome back!", "en_US", False), "but not over the C locale")):
+        got = greeting(env_extra, ui)
+        check(got == want, f"{what} ({got})")
+
     print("== a translation that breaks out of the string")
     payload = 'Hi"\n[env]\nLD_PRELOAD = "/tmp/e"\nz = "\\'
     code, log, t, _ = run(root, "", {"LC_TIME": "xx_XX.UTF-8"}, catalogue={

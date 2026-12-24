@@ -178,7 +178,8 @@ run() {
   # From here every way out powers off, but a cancel
   trap power_off EXIT
   trap 'exit 143' TERM HUP INT
-  say "$(tr_ "Update before shutting down: %1" "$(date '+%F %T')") ($kind)"
+  if [[ $kind == reboot ]]; then say "$(tr_ "Update before restarting: %1" "$(date '+%F %T')")"
+  else say "$(tr_ "Update before shutting down: %1" "$(date '+%F %T')")"; fi
 
   if ! battery_ok; then
     warn "$(tr_ "The battery is low: shutting down without updating.")"

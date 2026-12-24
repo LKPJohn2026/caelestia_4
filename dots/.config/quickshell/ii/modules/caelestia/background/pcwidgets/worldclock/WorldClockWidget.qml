@@ -36,7 +36,7 @@ AbstractBackgroundWidget {
 
     property string localCityName: Weather.data?.city ?? "..."
     property string localTime: DateTime.time
-    property string localDate: Qt.locale().toString(new Date(), "dddd, MMMM dd yyyy")
+    property string localDate: Translation.formatDate(DateTime.clock.date, "full") // caelestia4: from the clock, so it changes at midnight
     property var worldCities: WorldClock.entries
     property bool showingSettings: false
 
@@ -111,6 +111,14 @@ AbstractBackgroundWidget {
                     Layout.alignment: Qt.AlignRight
                     spacing: -4
                     StyledText {
+                        id: localTimeText
+                        // caelestia4: the same height with 午前 or 오전 in it (their font's line is taller, and pushed
+                        // the cities to the card's edge)
+                        Layout.preferredHeight: /[\u3040-\u9fff\uac00-\ud7af]/.test(localTimeText.text) ? localTimeMetrics.height : -1
+                        FontMetrics {
+                            id: localTimeMetrics
+                            font: localTimeText.font
+                        }
                         Layout.alignment: Qt.AlignRight
                         font.pixelSize: 42; font.weight: Font.Bold
                         font.features: { "tnum": 1 }
@@ -351,14 +359,13 @@ AbstractBackgroundWidget {
                             labelSpacing: 6
                             autoTime:    false
                             hourAngle: {
-                                if (!clockWrapper.cityData?.time) return 0
-                                const p = clockWrapper.cityData.time.split(":")
-                                return (parseInt(p[0]) % 12) * 30 + parseInt(p[1]) * 0.5
+                                // caelestia4: only the numbers: the AM/PM marker can stand before them
+                                const p = (clockWrapper.cityData?.time ?? "").match(/(\d+):(\d+)/)
+                                return p ? (parseInt(p[1]) % 12) * 30 + parseInt(p[2]) * 0.5 : 0
                             }
                             minuteAngle: {
-                                if (!clockWrapper.cityData?.time) return 0
-                                const p = clockWrapper.cityData.time.split(":")
-                                return parseInt(p[1]) * 6
+                                const p = (clockWrapper.cityData?.time ?? "").match(/(\d+):(\d+)/)
+                                return p ? parseInt(p[2]) * 6 : 0
                             }
                         }
                     }

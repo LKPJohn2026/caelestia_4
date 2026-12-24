@@ -14,12 +14,22 @@ Item {
     property alias visibleModel: visibleModel
     property string activeLabel: ""
     property int activeIndex: -1
-    property var _xkbMap: ({})
+    property var _xkbMap: ({}) // layout code -> its English description
+    // caelestia4: English description -> the same in the shell's language, from xkeyboard-config's own translations
+    property var _xkbNames: ({})
+    property bool _namesAgain: false
+    readonly property string _localeName: Tr.locale.name
     property bool _notifiedLimit: false
     // caelestia4: Caelestia4.Native's HyprIpc (reads Hyprland's socket, no hyprctl fork), made at run time so a missing
     // module cannot stop this file (and the bar's popouts) loading; null until first used, or when it is not there
     property var _hyprIpcHolder: null
     property bool _hyprIpcTried: false
+
+    on_LocaleNameChanged: {
+        _xkbNames = {};
+        _relabel();
+        _translateNames();
+    }
 
     function start() {
         xkbXmlBase.running = true;
@@ -123,7 +133,7 @@ Item {
             const desc = (m[2] || "").trim();
             if (!code || !desc)
                 continue;
-            map[code] = _short(desc);
+            map[code] = desc;
         }
 
         if (Object.keys(map).length === 0)
@@ -131,27 +141,58 @@ Item {
 
         _xkbMap = map;
 
-        if (layoutsModel.count > 0) {
-            const tmp = [];
-            for (let i = 0; i < layoutsModel.count; i++) {
-                const it = layoutsModel.get(i);
-                tmp.push({
-                    layoutIndex: it.layoutIndex,
-                    token: it.token,
-                    label: _pretty(it.token)
-                });
-            }
-            layoutsModel.clear();
-            tmp.forEach(t => layoutsModel.append(t));
-            _readActiveLayouts();
-        }
+        _relabel();
+        _translateNames();
     }
 
-    function _short(desc) {
+    // caelestia4: the names again, in place (after the descriptions, their translations or the language changed)
+    function _relabel() {
+        for (const list of [layoutsModel, visibleModel])
+            for (let i = 0; i < list.count; i++)
+                list.setProperty(i, "label", _pretty(list.get(i).token));
+        activeLabel = (activeIndex >= 0 && activeIndex < layoutsModel.count) ? layoutsModel.get(activeIndex).label : "";
+    }
+
+    // caelestia4: ask gettext for the configured layouts' names only; English stays when it has none
+    function _translateNames() {
+        if (_localeName.startsWith("en") || _localeName === "C")
+            return;
+        if (xkbNames.running) {
+            _namesAgain = true;
+            return;
+        }
+        const wanted = [];
+        for (let i = 0; i < layoutsModel.count; i++) {
+            const desc = _xkbMap[_code(layoutsModel.get(i).token)];
+            if (desc && !_xkbNames[desc] && !wanted.includes(desc))
+                wanted.push(desc);
+        }
+        if (wanted.length === 0)
+            return;
+        xkbNames.asked = wanted;
+        xkbNames.askedLocale = _localeName;
+        xkbNames.running = true;
+    }
+
+    function _onNames(text) {
+        if (xkbNames.askedLocale !== _localeName)
+            return;
+        const lines = text.split("\n");
+        const names = Object.assign({}, _xkbNames);
+        xkbNames.asked.forEach((desc, i) => {
+            if (lines[i])
+                names[desc] = lines[i];
+        });
+        _xkbNames = names;
+        _relabel();
+    }
+
+    // desc: the English description, which gives the region code; shown: the same in the shell's language
+    function _short(desc, shown) {
         const m = desc.match(/^(.*)\((.*)\)$/);
         if (!m)
-            return desc;
-        const lang = m[1].trim();
+            return shown;
+        const lang = shown.replace(/\s*[(（][^()（）]*[)）]$/, "").trim() || m[1].trim(); // Chinese has full-width brackets
         const region = m[2].trim();
         const code = (region.split(/[,\s-]/)[0] || region).slice(0, 2).toUpperCase();
         // TRANSLATORS: %1 = language, %2 = layout code
@@ -176,6 +217,7 @@ Item {
             });
             idx++;
         }
+        _translateNames();
     }
 
     function _rebuildVisible() {
@@ -196,11 +238,16 @@ Item {
         }
     }
 
+    function _code(token) {
+        return token.replace(/\(.*\)$/, "").trim();
+    }
+
     function _pretty(token) {
-        const code = token.replace(/\(.*\)$/, "").trim();
-        if (_xkbMap[code])
+        const code = _code(token);
+        const desc = _xkbMap[code];
+        if (desc)
             // TRANSLATORS: %1 = layout code, %2 = layout name
-            return Tr.trCtx("%1 - %2", "keyboard layout code and name").arg(code.toUpperCase()).arg(_xkbMap[code]);
+            return Tr.trCtx("%1 - %2", "keyboard layout code and name").arg(code.toUpperCase()).arg(_short(desc, _xkbNames[desc] ?? desc));
         // TRANSLATORS: %1 = layout code, %2 = layout name
         return Tr.trCtx("%1 - %2", "keyboard layout code and name").arg(code.toUpperCase()).arg(code);
     }
@@ -234,6 +281,28 @@ Item {
         command: ["xmllint", "--xpath", "//layout/configItem[name and description]", "/usr/share/X11/xkb/rules/evdev.xml"]
         stdout: StdioCollector {
             onStreamFinished: model._buildXmlMap(text)
+        }
+    }
+
+    Process {
+        id: xkbNames
+
+        property list<string> asked: []
+        property string askedLocale: ""
+
+        // One line per name. LANGUAGE picks the catalogue whatever the system's language is
+        command: ["sh", "-c", 'for d; do gettext -d xkeyboard-config "$d"; echo; done', "sh", ...asked]
+        environment: ({
+                LANGUAGE: askedLocale
+            })
+        stdout: StdioCollector {
+            onStreamFinished: model._onNames(text)
+        }
+        onExited: {
+            if (model._namesAgain) {
+                model._namesAgain = false;
+                Qt.callLater(model._translateNames);
+            }
         }
     }
 

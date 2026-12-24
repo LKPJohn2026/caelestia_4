@@ -106,89 +106,9 @@ QtObject {
             page.nState.navigate(pe.route + "#" + pid);
     }
 
-    // A value as the UI says it: option labels, On/Off, units ("12 px"), quoted text
+    // A value as the UI says it: option labels, On/Off, units ("12 px"), quoted text (SettingFormat)
     function format(v: var): string {
-        if (v === undefined || v === null)
-            return "";
-        const opt = (entry?.options ?? []).find(o => s.same(o.value, v));
-        if (opt)
-            return Tr.tr(opt.label);
-        if (typeof v === "boolean" || entry?.type === "bool")
-            return v ? Tr.trCtx("On", "setting value") : Tr.trCtx("Off", "setting value");
-        // caelestia4: a duration in its best unit ("300" s reads "5 min")
-        if (typeof v === "number" && entry?.type === "duration")
-            return formatDuration(v, entry?.unit ?? "ms");
-        if (typeof v === "number") {
-            const n = String(Math.round(v * (entry?.scale ?? 1) * 100) / 100);
-            switch (entry?.unit) {
-            case "ms":
-                return Tr.tr("%1 ms").arg(n);
-            case "s":
-                return Tr.tr("%1 s").arg(n);
-            case "min":
-                return Tr.tr("%1 min").arg(n);
-            case "days":
-                return Tr.trN("%n day", "%n days", Number(n));
-            case "%":
-                return Tr.tr("%1 %").arg(n);
-            case "px":
-                return Tr.tr("%1 px").arg(n);
-            case "K":
-                return Tr.tr("%1 K").arg(n);
-            case "pt":
-                return Tr.tr("%1 pt").arg(n);
-            case "°":
-                return Tr.tr("%1°").arg(n);
-            }
-            return n;
-        }
-        if (typeof v === "string")
-            return v.length ? "“" + v + "”" : Tr.trCtx("empty", "an empty text setting");
-        if (Array.isArray(v))
-            return v.length ? Tr.trN("%n item", "%n items", v.length) : Tr.trCtx("none", "an empty list setting");
-        return "";
-    }
-
-    // caelestia4: durations (DurationRow). Milliseconds in each unit; the largest unit, not below `unit`, that
-    // holds `v` (in `unit`) a whole number of times
-    readonly property var durationUnits: ({
-            ms: 1,
-            s: 1000,
-            min: 60000,
-            h: 3600000
-        })
-
-    function bestDurationUnit(v: real, unit: string): string {
-        const ms = v * (durationUnits[unit] ?? 1);
-        const order = ["h", "min", "s", "ms"];
-        for (const u of order) {
-            if (durationUnits[u] < (durationUnits[unit] ?? 1))
-                break;
-            if (ms !== 0 && Math.abs(ms) >= durationUnits[u] && Math.abs(ms % durationUnits[u]) < 1e-6)
-                return u;
-        }
-        return unit;
-    }
-
-    function durationUnitText(u: string): string {
-        switch (u) {
-        case "ms":
-            return Tr.trCtx("ms", "unit after a number");
-        case "s":
-            return Tr.trCtx("s", "unit after a number");
-        case "min":
-            return Tr.trCtx("min", "unit after a number");
-        case "h":
-            return Tr.trCtx("h", "unit after a number");
-        }
-        return u;
-    }
-
-    function formatDuration(v: real, unit: string): string {
-        const u = bestDurationUnit(v, unit);
-        const n = Math.round(v * (durationUnits[unit] ?? 1) / durationUnits[u] * 100) / 100;
-        // TRANSLATORS: a duration, e.g. "5 min": %1 the number, %2 the unit
-        return Tr.trCtx("%1 %2", "a duration").arg(n).arg(durationUnitText(u));
+        return SettingFormat.format(entry, v, s);
     }
 
     // ---- internals

@@ -154,10 +154,51 @@ QtObject {
         return [...mods.map(m => root.modNames[m]), root.keyLabel(k.key)];
     }
 
-    // The words for a shortcut keybinds.lua gives no description (s: a shortcut from nexus-keybinds.py list)
+    // caelestia4: a direction inside a shortcut's words ("Focus <Direction>")
+    function dirName(dir: string): string {
+        switch (dir.toLowerCase()) {
+        // TRANSLATORS: put into a shortcut's words in place of <Direction>, e.g. "Focus <Direction>"
+        case "left":
+            return Tr.trCtx("left", "direction");
+        case "right":
+            return Tr.trCtx("right", "direction");
+        case "up":
+            return Tr.trCtx("up", "direction");
+        }
+        return Tr.trCtx("down", "direction");
+    }
+
+    // caelestia4: a description from keybinds.lua in the shell's language. The cheatsheet (KeybindCategory.qml) shows
+    // the same lines, translated with their category as the context, a number or direction in them as a token:
+    // "Focus <Number>" in "keybind: Workspace". A line with no translation stays as it is written
+    function titleWords(s: var): string {
+        const title = s.title;
+        // a name the user typed in Nexus is never translated
+        if (s.source === "added")
+            return title;
+        const num = /^(.*) (\d+)$/.exec(title);
+        const dir = /^(.*) (left|right|up|down)$/i.exec(title);
+        // the category can come from a header above the line instead of the description; the cheatsheet has no category
+        // for such a line, so plain "keybind" is tried too
+        const category = s.descCategory || s.category;
+        for (const ctx of category ? ["keybind: " + category, "keybind"] : ["keybind"]) {
+            // the whole line first: "Send to workspace left" has its own translation
+            const whole = Tr.trCtx(title, ctx);
+            if (whole !== title)
+                return whole;
+            const line = num ? num[1] + " <Number>" : dir ? dir[1] + " <Direction>" : "";
+            const said = line ? Tr.trCtx(line, ctx) : "";
+            if (said !== line)
+                return num ? said.replace("<Number>", num[2]) : said.replace("<Direction>", root.dirName(dir[2]));
+        }
+        return title;
+    }
+
+    // The words for a shortcut (s: one from nexus-keybinds.py list): its description, or what its action does when
+    // keybinds.lua gives none
     function actionWords(s: var): string {
         if (s.title)
-            return s.title;
+            return root.titleWords(s);
         const a = s.action ?? {};
         const args = a.args ?? {};
         const ws = String(args.workspace ?? "");

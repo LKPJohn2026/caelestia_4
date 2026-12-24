@@ -24,6 +24,9 @@ AbstractBackgroundWidget {
     property real fontSize: root.configEntry.fontSize
     property bool editing: false
 
+    // caelestia4: the shipped text in the shell's language, until the user writes their own
+    readonly property string content: root.configEntry.content === "Hello world" ? Translation.tr("Hello world") : root.configEntry.content
+
     readonly property color textColor: root.configEntry.color === "" ? root.colText : Appearance.getColorFromName(root.configEntry.color)
 
     implicitWidth: Math.max(editor.implicitWidth, editor.length === 0 ? placeholder.implicitWidth : 0) + root.padding * 2
@@ -45,7 +48,7 @@ AbstractBackgroundWidget {
     }
 
     function startEditing() {
-        editor.text = root.configEntry.content;
+        editor.text = root.content;
         root.editing = true;
         editor.cursorPosition = editor.length;
         editor.forceActiveFocus();
@@ -53,8 +56,8 @@ AbstractBackgroundWidget {
 
     function finishEditing(save) {
         if (!root.editing) return;
-        if (save) root.configEntry.content = editor.text;
-        editor.text = Qt.binding(() => root.configEntry.content);
+        if (save && editor.text !== root.content) root.configEntry.content = editor.text;
+        editor.text = Qt.binding(() => root.content);
         root.editing = false;
     }
 
@@ -82,7 +85,7 @@ AbstractBackgroundWidget {
         id: editor
         anchors.centerIn: parent
         enabled: root.editing
-        text: root.configEntry.content
+        text: root.content
         textFormat: TextEdit.PlainText
         selectByMouse: true
         color: root.textColor

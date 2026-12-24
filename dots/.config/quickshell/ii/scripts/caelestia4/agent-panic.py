@@ -36,13 +36,14 @@ When idle, no stop command, ydotool stop, stamp or notification is needed.
 4. $XDG_RUNTIME_DIR/caelestia4-temp/acp/panic.stamp gets { version, at (epoch ms), stopped: [...] } (0600), so a
    live shell can say what happened and offer to start ydotool again. `stopped` holds "builtin-request", "builtin-command", "agent", "hands:<name>" and
    "ydotool".
-5. One critical notification, "Agent stopped", in fixed English words (the script has no translations). It comes
-   last, after every kill, so it never holds up the kill path. The notification server is the shell's: with the shell
+5. One critical notification, "Agent stopped", in the shell's language (tr.py; English when that can't be read). It
+   comes last, after every kill, and its words are looked up only then, so it never holds up the kill path. The notification server is the shell's: with the shell
    stuck it times out (2 s) and is lost, and the shell shows the stamp's line and the blocked tools when it resumes.
 No synthetic key events (no key-up for held keys: that would be simulated input). Exit 0 even when nothing ran. The
 whole run stays under 8 s. Nothing about the agent's work is read or logged: only pids, counts and exit codes.
 Standard library only; run as python3 -I.
 """
+import importlib.util
 import json
 import os
 import re
@@ -507,29 +508,51 @@ def write_stamp(folder, stopped, rotated, team, count, epoch):
         return False
 
 
-def summary(stopped, team, count):
+def translator():
+    """tr() of tr.py beside this file; English when it is missing or fails, so the notification always goes out"""
+    def english(text, *args):
+        for i, arg in enumerate(args, 1):
+            text = text.replace(f"%{i}", str(arg))
+        return text
+
+    try:
+        sys.dont_write_bytecode = True  # no __pycache__ among the shell's files
+        path = os.path.join(os.path.dirname(os.path.realpath(__file__)), "tr.py")
+        spec = importlib.util.spec_from_file_location("c4_tr", path)
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        module.tr("Agent stopped")  # reads the catalogue now, where a failure still has a way out
+        return module.tr
+    except Exception:  # whatever it is: the words matter less than saying that the agent stopped
+        return english
+
+
+def summary(tr, stopped, team, count):
     parts = []
-    for kind in ("request", "command"):
-        if "builtin-" + kind in stopped:
-            parts.append("the built-in " + kind)
+    if "builtin-request" in stopped:
+        parts.append(tr("the built-in request"))
+    if "builtin-command" in stopped:
+        parts.append(tr("the built-in command"))
     if "agent" in stopped:
-        parts.append("the agent")
+        parts.append(tr("the agent"))
     hands = sum(1 for s in stopped if s.startswith("hands:"))
     if hands:
-        parts.append(f"{hands} computer-use tool" + ("s" if hands > 1 else ""))
+        parts.append(tr("1 computer-use tool") if hands == 1 else tr("%1 computer-use tools", hands))
     if "ydotool" in stopped:
         parts.append("ydotool")
     if team == "stopped":
-        parts.append(f"{count} review worker" + ("s" if count > 1 else ""))
+        parts.append(tr("1 review worker") if count == 1 else tr("%1 review workers", count))
+    lines = [tr("Stopped: %1.", ", ".join(parts))] if parts else []
     if team == "unconfirmed":
-        return ("Stopped: " + ", ".join(parts) + ". " if parts else "") + "Review stop unconfirmed."
-    return ("Stopped: " + ", ".join(parts) + ".") if parts else "Nothing was running."
+        lines.append(tr("Review stop unconfirmed."))
+    return " ".join(lines) or tr("Nothing was running.")
 
 
 def notify(stopped, team, count):
+    tr = translator()
     try:
-        title = "Stop unconfirmed" if team == "unconfirmed" else "Agent stopped"
-        subprocess.run(["notify-send", "-a", "caelestia4", "-u", "critical", title, summary(stopped, team, count)],
+        title = tr("Stop unconfirmed") if team == "unconfirmed" else tr("Agent stopped")
+        subprocess.run(["notify-send", "-a", "caelestia4", "-u", "critical", title, summary(tr, stopped, team, count)],
                        stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
                        timeout=max(0.5, left(NOTIFY_TIMEOUT)))
     except (OSError, subprocess.TimeoutExpired):

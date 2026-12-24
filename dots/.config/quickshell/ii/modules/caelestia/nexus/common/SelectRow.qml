@@ -37,7 +37,7 @@ ConnectedRect {
             item.destroy();
         const opts = link.active ? (link.entry?.options ?? []) : [];
         root._optionItems = opts.map(o => optionComp.createObject(root, {
-                text: Tr.tr(o.label),
+                mark: o.label,
                 icon: o.icon ?? "",
                 value: o.value
             }));
@@ -54,7 +54,13 @@ ConnectedRect {
     Component {
         id: optionComp
 
-        MenuItem {}
+        // caelestia4: the text is a binding on the option's marked label, so the menu follows a language change (the
+        // language page shows one while it changes)
+        MenuItem {
+            property string mark
+
+            text: Tr.tr(mark)
+        }
     }
 
     signal selected(item: MenuItem)

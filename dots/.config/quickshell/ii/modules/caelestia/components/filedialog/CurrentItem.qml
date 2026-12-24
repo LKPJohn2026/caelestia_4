@@ -84,7 +84,7 @@ Item {
                 function onCurrentItemChanged(): void {
                     if (root.currentItem)
                         // TRANSLATORS: %1 = name of the selected file
-                        content.text = Tr.trCtx('"%1" selected', "selected file").arg(root.currentItem.modelData.name);
+                        content.text = Tr.trCtx("\"%1\" selected", "selected file").arg(root.currentItem.modelData.name);
                 }
 
                 target: root

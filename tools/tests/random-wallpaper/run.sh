@@ -13,7 +13,7 @@ ok() { echo "ok: $1"; }
 bad() { echo "FAIL: $1"; fails=$((fails + 1)); }
 
 mkdir -p "$tmp/bin" "$tmp/home" "$tmp/pics" "$tmp/ii/scripts/caelestia4" "$tmp/ii/scripts/colors"
-cp "$repo/dots/.config/quickshell/ii/scripts/caelestia4/random-wallpaper.sh" "$tmp/ii/scripts/caelestia4/"
+cp "$repo/dots/.config/quickshell/ii/scripts/caelestia4/"{random-wallpaper,tr}.sh "$tmp/ii/scripts/caelestia4/"
 log="$tmp/calls.log"
 cat >"$tmp/bin/curl" <<EOF
 #!/usr/bin/env bash

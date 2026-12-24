@@ -180,7 +180,7 @@ function fill(template, args) {
 // pillText: the context percent, then " · 5h 29%" and " · 0.03 USD" when shown. level: "high" when a limit's use or
 // the context is at 90% or more, "warn" at 75%, else "ok". tooltipLines: [{ key, text, resetsAt }]: a line with a
 // reset time has resetsAt (epoch seconds) and "%1" left in its text for the time, which QML formats with
-// Qt.formatDateTime; this file formats no date. nowMs is the clock (passed in): a reset already past is not shown
+// Translation.formatTime; this file formats no date. nowMs is the clock (passed in): a reset already past is not shown
 function usageView(usage, nowMs, words, opts) {
     const out = { pillText: "", level: "ok", tooltipLines: [] };
     if (!isObject(usage)) return out;
@@ -307,20 +307,22 @@ function jsonText(value) {
 }
 
 // What a tool printed: rawOutput (a string as it is, anything else as JSON), else its content: text blocks, diffs as
-// a "diff" fence with the path. -> [{ text, lang }]
-function toolOutput(entry) {
+// a "diff" fence with the path. words.hidden: { content, terminal }, said in place of what is not shown.
+// -> [{ text, lang }]
+function toolOutput(entry, words) {
     const raw = entry.rawOutput;
     if (typeof raw === "string" && raw.length > 0) return [{ text: raw, lang: "" }];
     if (raw !== null && raw !== undefined && typeof raw !== "string") {
         const t = jsonText(raw);
         if (t !== "" && t !== "{}" && t !== "[]") return [{ text: t, lang: "" }];
     }
+    const hidden = isObject(words) && isObject(words.hidden) ? words.hidden : {};
     const parts = [];
     for (const c of asArray(entry.content)) {
         if (!isObject(c)) continue;
         if (c.type === "content" && isObject(c.content)) {
             if (c.content.type === "text" && typeof c.content.text === "string") parts.push({ text: c.content.text, lang: "" });
-            else parts.push({ text: "[content not shown]", lang: "" });
+            else parts.push({ text: hidden.content ?? "[content not shown]", lang: "" });
         } else if (c.type === "diff") {
             const p = typeof c.path === "string" ? cut(c.path, 500) : "";
             const lines = ["--- " + p, "+++ " + p];
@@ -328,14 +330,14 @@ function toolOutput(entry) {
             if (typeof c.newText === "string") for (const l of c.newText.split("\n")) lines.push("+" + l);
             parts.push({ text: lines.join("\n"), lang: "diff" });
         } else if (c.type === "terminal") {
-            parts.push({ text: "[terminal output not shown]", lang: "" });
+            parts.push({ text: hidden.terminal ?? "[terminal output not shown]", lang: "" });
         }
     }
     return parts;
 }
 
 // A tool call's message: a status line of our own words (its kind and status), then its title, its input and its
-// output, each in a fence. words: { kinds: {kind: text}, statuses: {status: text} }; deps: { breakFences, capOutput,
+// output, each in a fence. words: { kinds: {kind: text}, statuses: {status: text}, hidden }; deps: { breakFences, capOutput,
 // limit (ai.toolOutputLimit, 0 = all) }
 function toolText(entry, words, deps) {
     if (!isObject(entry)) return "";
@@ -351,7 +353,7 @@ function toolText(entry, words, deps) {
         const input = jsonText(entry.rawInput);
         if (input !== "" && input !== "{}") out.push(fence(deps.capOutput(input, 4000), "json", deps.breakFences));
     }
-    for (const part of toolOutput(entry))
+    for (const part of toolOutput(entry, words))
         out.push(fence(deps.capOutput(part.text, limit), part.lang, deps.breakFences));
     return out.join("\n\n");
 }

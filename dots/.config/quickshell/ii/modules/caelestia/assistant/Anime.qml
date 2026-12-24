@@ -120,7 +120,7 @@ Item {
             if (commandObj) {
                 commandObj.execute(args);
             } else {
-                Booru.addSystemMessage(Translation.tr("Unknown command: ") + command);
+                Booru.addSystemMessage(Translation.tr("Unknown command: %1").arg(command));
             }
         }
         else if (inputText.trim() == "+") {
@@ -368,7 +368,7 @@ Item {
                     padding: CC.Tokens.padding.medium
                     color: activeFocus ? Colours.palette.m3onSurface : Colours.palette.m3onSurfaceVariant
                     renderType: Text.NativeRendering
-                    placeholderText: Translation.tr('Enter tags, or "%1" for commands').arg(root.commandPrefix)
+                    placeholderText: Translation.tr("Enter tags, or \"%1\" for commands").arg(root.commandPrefix)
 
                     background: null
 

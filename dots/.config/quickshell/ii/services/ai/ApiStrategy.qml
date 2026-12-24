@@ -1,6 +1,12 @@
 import QtQuick
 
 QtObject {
+    // caelestia4: words the strategies write in the chat, translated by Ai.qml. %1 is the call, name(arguments)
+    property string functionText: "[[ Function: %1 ]]"
+    property string notBuiltText: "Could not build the request (disk full?)"
+    function functionLine(name: string, args: var): string {
+        return "\n\n" + functionText.replace("%1", () => `${name}(${JSON.stringify(args, null, 2)})`) + "\n";
+    }
     function buildEndpoint(model: AiModel): string { throw new Error("Not implemented") }
     function buildRequestData(model: AiModel, messages, systemPrompt: string, temperature: real, tools: list<var>, filePath: string) { throw new Error("Not implemented") }
     function buildAuthorizationHeader(apiKeyEnvVarName: string): string { throw new Error("Not implemented") }

@@ -1600,13 +1600,22 @@ const U = loadJs("modules/common/functions/untrusted.js", ["isWebUrl", "markdown
         assert.ok(e2.commandExecutionProc.output.limit === 100 && e2.commandExecutionProc.timedOut === false && e2.commandExecutionProc.sandboxCommand === null);
         // addOutput: what the process prints goes through the buffer into the message, then into the pinned content line
         const addOutput = new Function("commandExecutionProc", "Safety", extractFunction(src, "addOutput") + "\nreturn addOutput;");
-        const proc = { baseMessageContent: "[[ Output of run_shell_command ]]", output: S.outputBuffer(50), message: { functionResponse: "" } };
+        const proc = { baseMessageContent: "[[ Output of run_shell_command ]]", output: S.outputBuffer(50), message: { functionResponse: "" },
+            shownOutput: null, shownText: null, cutText: "[... %1 left out in the user's language ...]" };
         const add = addOutput(proc, S);
         for (let k = 0; k < 400; k++) add("line " + k);
         add("[[ Command exited with code 0 (0) ]]");
         assert.ok(proc.message.functionResponse.startsWith("line 0\nline 1\n") && proc.message.functionResponse.endsWith("code 0 (0) ]]\n"));
         assert.ok(proc.message.functionResponse.length < 110 && /characters left out/.test(proc.message.functionResponse));
         assert.ok(proc.message.content === proc.message.rawContent && proc.message.content.includes("line 0\nline 1"));
+        assert.ok(proc.message.content.includes("left out in the user's language"));
+        // the shell's own line: the model gets the English one, the bubble the translated one
+        const proc2 = { baseMessageContent: "", output: S.outputBuffer(500), message: { functionResponse: "" }, shownOutput: null, shownText: null, cutText: "" };
+        const add2 = addOutput(proc2, S);
+        add2("line 0");
+        add2("[[ exited ]]", "[[ đã thoát ]]");
+        assert.ok(proc2.message.functionResponse === "line 0\n[[ exited ]]\n", proc2.message.functionResponse);
+        assert.ok(proc2.message.content.includes("line 0\n[[ đã thoát ]]") && !proc2.message.content.includes("[[ exited ]]"));
     }
     ok("tool output is capped for the model and the chat");
 

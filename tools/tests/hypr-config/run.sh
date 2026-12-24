@@ -16,6 +16,8 @@ T=$(mktemp -d "${TMPDIR:-/tmp}/c4-hypr-config.XXXXXX")
 trap 'rm -rf -- "$T"' EXIT
 mkdir -p "$T/home/.config"
 cp -R dots/.config/hypr "$T/home/.config/hypr"
+mkdir -p "$T/home/.config/quickshell/ii"
+cp -R dots/.config/quickshell/ii/translations "$T/home/.config/quickshell/ii/"
 if (cd "$T" && env -i PATH="/usr/bin:/bin" HOME="$T/home" "$lua" "$OLDPWD/tools/tests/hypr-config/load.lua" "$T/home/.config/hypr"); then
   echo "hypr-config tests: OK"
 else echo "hypr-config tests: FAILED"; exit 1; fi

@@ -43,9 +43,9 @@ SettingRow {
             dialog.open();
     }
 
-    // Lowercase, accents off, đ to d (as the settings search folds text)
+    // Lowercase, accents off, đ to d, full-width letters as the usual ones (as the settings search folds text)
     function fold(s: string): string {
-        return String(s ?? "").normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[đĐ]/g, "d").toLowerCase();
+        return String(s ?? "").replace(/[\uff01-\uff9f]+/g, m => m.normalize("NFKC")).normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[đĐ]/g, "d").normalize("NFC").toLowerCase();
     }
 
     // The installed families, read again each time the dialog opens
@@ -252,7 +252,8 @@ SettingRow {
 
                             // A few letters in the font itself (a symbol font's name could not be read in it)
                             StyledText {
-                                text: "Aa Ăă 123"
+                                // TRANSLATORS: letters that show what a font looks like: a few of your language's own
+                                text: Tr.trCtx("Aa Ăă 123", "a font's sample letters")
                                 color: fontItem.selected ? Colours.palette.m3onTertiaryContainer : Colours.palette.m3onSurfaceVariant
                                 font.family: fontItem.modelData
                                 font.pointSize: Tokens.font.body.small.pointSize

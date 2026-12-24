@@ -135,6 +135,8 @@ ItemList {
                     Layout.fillWidth: true
                     text: {
                         const net = network.modelData;
+                        // caelestia4: an open network has no security type, and the row ended at "Security: "
+                        const security = net.security || Tr.trCtx("Open", "wifi security type");
                         let status = "";
                         if (net.active)
                             status = Tr.trCtx("Connected", "network connected");
@@ -142,8 +144,8 @@ ItemList {
                             status = Tr.trCtx("Saved", "network saved");
                         if (status)
                             // TRANSLATORS: %1 = security type, %2 = connection status
-                            return Tr.trCtx("Security: %1 • %2", "network security and status").arg(net.security).arg(status);
-                        return Tr.trCtx("Security: %1", "network security").arg(net.security);
+                            return Tr.trCtx("Security: %1 • %2", "network security and status").arg(security).arg(status);
+                        return Tr.trCtx("Security: %1", "network security").arg(security);
                     }
                     color: Colours.palette.m3outline
                     font: Tokens.font.label.small

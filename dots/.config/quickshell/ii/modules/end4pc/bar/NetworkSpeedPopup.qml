@@ -117,7 +117,7 @@ StyledPopup {
 
             StyledText {
                 textFormat: Text.PlainText
-                text: `${root.formatTotal(card.total)} ${Translation.tr("this session")}`
+                text: Translation.tr("%1 this session").arg(root.formatTotal(card.total))
                 color: Appearance.colors.colOnSurfaceVariant
                 opacity: 0.6
                 font.pixelSize: Appearance.font.pixelSize.smallest
@@ -206,7 +206,7 @@ StyledPopup {
                 Layout.fillWidth: true
                 visible: End4PcNetwork.networkInterface !== ""
                 icon: "settings_ethernet"
-                label: Translation.tr("Interface")
+                label: Translation.tr("Network interface")
                 value: End4PcNetwork.networkInterface
             }
 

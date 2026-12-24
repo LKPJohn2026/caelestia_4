@@ -6,33 +6,44 @@ import Caelestia.I18n
 QtObject {
     readonly property var entries: ({
             // Language & region (pages/LanguageAndRegion.qml)
-            // The page lists the languages (Tr.supportedLanguages); the option here names the default
+            // caelestia4: the one language of the shell. ServiceLoader copies it into end-4's language.ui. The names are
+            // plain texts on purpose: each language is written in itself, whatever the shell speaks (Qt would call
+            // en_US "American English"). A language that only end-4's parts have shows on the page while it is chosen
             "c:general.language": {
                 route: "language",
                 section: Tr.mark("Language"),
-                title: Tr.mark("Panels and settings language"),
-                desc: Tr.mark("The bar, dashboard, launcher, notifications and these settings"),
-                keywords: [Tr.mark("language"), Tr.mark("locale"), Tr.mark("translation"), Tr.mark("vietnamese"), Tr.mark("english"), Tr.mark("ui")],
+                title: Tr.mark("Language"),
+                desc: Tr.mark("The whole shell: the panels, these settings, the widgets, the assistant and the lock screen"),
+                keywords: [Tr.mark("language"), Tr.mark("locale"), Tr.mark("translation"), Tr.mark("ui"), Tr.mark("assistant"), Tr.mark("overlay"), Tr.mark("widgets"), Tr.mark("lock screen"), Tr.mark("english"), Tr.mark("vietnamese"), Tr.mark("japanese"), Tr.mark("korean"), Tr.mark("chinese"), "Tiếng Việt", "日本語", "한국어", "中文", "简体中文", "繁體中文"],
                 type: "enum",
                 options: [
                     {
                         value: "",
                         label: Tr.mark("Automatic")
-                    }
-                ]
-            },
-            // The page lists end-4's languages (E4.Translation)
-            "e4:language.ui": {
-                route: "language",
-                section: Tr.mark("Language"),
-                title: Tr.mark("Widgets and assistant language"),
-                desc: Tr.mark("Desktop widgets, the assistant, overlay, region selector and lock screen, which have their own translations"),
-                keywords: [Tr.mark("language"), Tr.mark("locale"), Tr.mark("translation"), Tr.mark("assistant"), Tr.mark("overlay"), Tr.mark("widgets"), Tr.mark("lock screen"), Tr.mark("translator"), Tr.mark("end-4")],
-                type: "enum",
-                options: [
+                    },
                     {
-                        value: "auto",
-                        label: Tr.mark("Automatic")
+                        value: "en_US",
+                        label: "English"
+                    },
+                    {
+                        value: "vi_VN",
+                        label: "Tiếng Việt"
+                    },
+                    {
+                        value: "ja_JP",
+                        label: "日本語"
+                    },
+                    {
+                        value: "ko_KR",
+                        label: "한국어"
+                    },
+                    {
+                        value: "zh_CN",
+                        label: "简体中文"
+                    },
+                    {
+                        value: "zh_TW",
+                        label: "繁體中文"
                     }
                 ]
             },
@@ -153,12 +164,21 @@ QtObject {
                 desc: Tr.mark("How the date reads on the desktop's digital clock and a preset's end-4 bar clock"),
                 keywords: [Tr.mark("date"), Tr.mark("format"), Tr.mark("day"), Tr.mark("month"), Tr.mark("year"), Tr.mark("clock"), Tr.mark("desktop"), Tr.mark("widget"), Tr.mark("bar"), Tr.mark("end-4")],
                 type: "string",
-                // caelestia4: Qt date formats (QLocale::toString). The page (LanguageAndRegion.qml) shows each as
-                // today's date and has a "Custom…" item for any other format
+                // caelestia4: Qt date formats (QLocale::toString), written by services/Translation.qml's formatPattern: the
+                // first one, the default, takes the order of the language. The page (LanguageAndRegion.qml) shows each
+                // as today's date and has a "Custom…" item for any other format
                 options: [
                     {
                         value: "ddd, dd/MM",
+                        label: Tr.mark("Short date, in the order of your language")
+                    },
+                    {
+                        value: "ddd, d/M",
                         label: Tr.mark("Short day, day/month")
+                    },
+                    {
+                        value: "M/d (ddd)",
+                        label: Tr.mark("Month/day, short day")
                     },
                     {
                         value: "dddd, d MMMM",
@@ -175,6 +195,10 @@ QtObject {
                     {
                         value: "yyyy-MM-dd",
                         label: Tr.mark("Year-month-day")
+                    },
+                    {
+                        value: "yyyy/MM/dd (ddd)",
+                        label: Tr.mark("Year/month/day, short day")
                     },
                     {
                         value: "d MMM yyyy",
@@ -194,6 +218,10 @@ QtObject {
                 options: [
                     {
                         value: "dd/MM",
+                        label: Tr.mark("In the order of your language")
+                    },
+                    {
+                        value: "d/M",
                         label: Tr.mark("Day/month")
                     },
                     {

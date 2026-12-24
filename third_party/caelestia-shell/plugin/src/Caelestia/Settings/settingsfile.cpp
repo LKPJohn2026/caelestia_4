@@ -175,7 +175,10 @@ SettingsFile::LoadResult SettingsFile::load(bool reportErrors) {
         if (reportErrors) {
             qCWarning(lcSettingsFile, "Failed to parse %s as JSON: %s", qUtf8Printable(m_path),
                 qUtf8Printable(error.errorString()));
-            emit readFailed(mark(u"Failed to parse: %1"_s, { error.errorString() }));
+            // caelestia4: the line instead of Qt's own message, which is English in every language. (error.offset
+            // counts bytes, so a column would be wrong in a file with other letters than English ones)
+            const auto line = data.left(error.offset).count('\n') + 1;
+            emit readFailed(mark(u"The file has a mistake on line %1"_s, { QString::number(line) }));
         } else {
             qCDebug(lcSettingsFile, "Failed to parse %s as JSON: %s", qUtf8Printable(m_path),
                 qUtf8Printable(error.errorString()));

@@ -70,6 +70,7 @@ private:
     [[nodiscard]] QString translatePlural(
         const QString& text, const QString& plural, int n, const QString& context) const;
 
+    [[nodiscard]] QString matchLanguage(const QStringList& langs) const;
     [[nodiscard]] QString langForLocale() const;
     [[nodiscard]] QString resolveLanguage(const QString& language) const;
     void setLanguage(const QString& language);

@@ -32,7 +32,7 @@ A feature-by-feature comparison with both upstreams is in [docs/feature-comparis
 | **Desktop** | Caelestia's desktop clock or end-4's cookie / digital clock, quote and weather widgets; video wallpapers (mpvpaper) |
 | **Recording** | gpu-screen-recorder (hardware encoding), pause / resume, region or full screen, path copied to the clipboard |
 | **Lock screen** | hyprlock in Caelestia's layout: clock, weather, system, media, resources, notifications |
-| **Localisation** | full Vietnamese translation of both shells (end-4's JSON catalogue + Caelestia's gettext catalogue) |
+| **Localisation** | English, Vietnamese, Japanese, Korean, Simplified Chinese and Traditional Chinese, each complete in both shells (end-4's JSON catalogues + Caelestia's gettext catalogues), with one setting for both |
 
 ## Status and requirements
 

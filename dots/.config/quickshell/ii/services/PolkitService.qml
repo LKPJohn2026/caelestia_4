@@ -13,13 +13,11 @@ Singleton {
     property bool interactionAvailable: false
     property string cleanMessage: {
         if (!root.flow) return "";
-        return root.flow.message.endsWith(".")
-            ? root.flow.message.slice(0, -1)
-            : root.flow.message
+        return root.flow.message.replace(/[.。]$/, "") // caelestia4: the Chinese and Japanese full stop too
     }
     property string cleanPrompt: {
         const inputPrompt = PolkitService.flow?.inputPrompt.trim() ?? "";
-        const cleanedInputPrompt = inputPrompt.endsWith(":") ? inputPrompt.slice(0, -1) : inputPrompt;
+        const cleanedInputPrompt = inputPrompt.replace(/\s*[:：]$/, ""); // caelestia4: the full-width colon too
         const usePasswordChars = !PolkitService.flow?.responseVisible ?? true
         return cleanedInputPrompt || (usePasswordChars ? Translation.tr("Password") : Translation.tr("Input"))
     }

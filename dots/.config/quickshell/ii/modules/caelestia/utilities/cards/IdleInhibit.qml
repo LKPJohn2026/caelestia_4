@@ -5,6 +5,7 @@ import Caelestia.I18n
 import qs.modules.caelestia.components
 import qs.modules.caelestia.components.controls
 import qs.modules.caelestia.adapters
+import qs.services as E4 // caelestia4: Translation (AM/PM on the side the language puts it)
 
 StyledRect {
     id: root
@@ -96,7 +97,7 @@ StyledRect {
 
                 anchors.centerIn: parent
                 // TRANSLATORS: %1 = a clock time, e.g. 14:30
-                text: Tr.tr("Active since %1").arg(Tr.formatDateTime(new Date(IdleInhibitor.enabledSince), Units.twelveHourClock ? "hh:mm a" : "hh:mm"))
+                text: Tr.tr("Active since %1").arg(E4.Translation.formatTime(new Date(IdleInhibitor.enabledSince)))
                 color: Colours.palette.m3onPrimary
                 font: Tokens.font.body.builders.small.size(Math.round(Tokens.font.body.small.pointSize * 0.9)).build()
             }

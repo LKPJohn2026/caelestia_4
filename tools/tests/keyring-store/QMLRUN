@@ -1,0 +1,3 @@
+Needs this fork's Quickshell (qs), jq and python3; runs offscreen with a made-up home and a stub secret-tool, no desktop, no
+D-Bus and never the real keyring. tools/ci-qml.sh runs it (run.sh, passing on its SMOKE OK line):
+tools/tests/keyring-store/run.sh

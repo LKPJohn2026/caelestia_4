@@ -48,6 +48,7 @@ PageBase {
         return Object.keys(root.workspaces).filter(ws => root.workspaces[ws] === name).sort((a, b) => (parseInt(a) || 0) - (parseInt(b) || 0) || a.localeCompare(b)).join(", ");
     }
     property string status
+    property string runLabel // what is running, as run() was told
     property string doneStatus
 
     // "Use presets": the switch shows the state asked for while the script puts it in place (it sets the key)
@@ -130,7 +131,8 @@ PageBase {
             if (said.indexOf(s) < 0)
                 said.push(s);
         }
-        return said.join(" ");
+        // caelestia4: none of them ends with a full stop; the one between them is the language's (。 in Japanese and Chinese)
+        return said.reduce((a, b) => Tr.trCtx("%1. %2", "two sentences").arg(a).arg(b));
     }
 
     function addSource(link: string): void {
@@ -222,10 +224,11 @@ PageBase {
         return p ? (p.title || p.name || "") : "";
     }
 
-    // label while it runs (the script's own lines follow), done once it exits
+    // label while it runs (with the count of the files downloaded, see runProc), done once it exits
     function run(args: list<string>, label: string, done: string): void {
         if (runProc.running)
             return;
+        root.runLabel = label;
         root.status = label;
         root.doneStatus = done;
         runProc.command = [root.script, ...args];
@@ -274,7 +277,7 @@ PageBase {
             return "";
         const d = new Date(root.fetched * 1000);
         // TRANSLATORS: %1 = when the gallery was last fetched (a date and time)
-        return Tr.tr("Fetched %1").arg(d.toLocaleString(Qt.locale(), Locale.ShortFormat));
+        return Tr.tr("Fetched %1").arg(Tr.formatDateTime(d, Locale.ShortFormat));
     }
 
     title: Tr.tr("Presets")
@@ -315,7 +318,16 @@ PageBase {
         property string nextApply // a preset to apply once this run is done (Reset dock pins on the preset in use)
 
         stdout: SplitParser {
-            onRead: data => root.status = data.trim()
+            // caelestia4: only the progress lines ("3/12 wallpaper.png") show, as a count after the label; the others
+            // are for a terminal (paths, options of the script)
+            onRead: data => {
+                const m = /^\s*(\d+)\/(\d+) /.exec(data);
+                if (m)
+                    // TRANSLATORS: %1 = what is running, e.g. "Installing Hu Tao…", %2 = files downloaded, %3 = all files
+                    root.status = Tr.trCtx("%1 %2/%3", "what is running, then files done / all files").arg(root.runLabel).arg(m[1]).arg(m[2]);
+                else
+                    root.status = root.runLabel;
+            }
         }
         onExited: code => {
             if (code === 0 && root.runProc.nextApply) {
@@ -413,17 +425,21 @@ PageBase {
                 // TRANSLATORS: %1 = a repo, %2 = how many presets it has
                 : Tr.tr("%1: all %2 presets are already in the list, nothing added").arg(d.repo).arg(d.total);
                 if (d.stale)
-                    said += " " + Tr.tr("(compared with the list kept from before: GitHub couldn't be reached)");
+                    said = Tr.trCtx("%1 %2", "a result, then a remark in brackets").arg(said).arg(Tr.tr("(compared with the list kept from before: GitHub couldn't be reached)"));
                 root.addMessage = said;
-                // TRANSLATORS: %1 = the names of the presets left out
                 const shown = skipped.slice(0, 12).map(x => {
                     const a = x.name.split("--").pop();
                     const b = x.of.split("--").pop();
                     return a === b ? a : `${a} (${b})`;
                 });
-                root.addSkipped = shown.length === 0 ? "" : Tr.tr("Skipped: %1").arg(shown.join(", "))
-                    // TRANSLATORS: %1 = how many more presets were left out
-                    + (skipped.length > shown.length ? " " + Tr.tr("and %1 more").arg(skipped.length - shown.length) : "");
+                if (shown.length === 0)
+                    root.addSkipped = "";
+                else if (skipped.length > shown.length)
+                    // TRANSLATORS: %1 = the names of the presets left out, %2 = how many more were left out
+                    root.addSkipped = Tr.tr("Skipped: %1 and %2 more").arg(shown.join(", ")).arg(skipped.length - shown.length);
+                else
+                    // TRANSLATORS: %1 = the names of the presets left out
+                    root.addSkipped = Tr.tr("Skipped: %1").arg(shown.join(", "));
                 if (d.added > 0) {
                     sourceField.clear();
                     searchField.clear();

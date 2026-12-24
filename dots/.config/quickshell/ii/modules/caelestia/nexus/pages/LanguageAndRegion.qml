@@ -7,26 +7,34 @@ import qs.modules.caelestia.components
 import qs.modules.caelestia.components.controls
 import qs.modules.caelestia.adapters
 import qs.modules.caelestia.nexus.common
-import qs.services as E4 // caelestia4: keep (Translation: end-4 languages)
+import qs.services as E4 // caelestia4: keep (Translation: dates in the chosen language, end-4's languages)
 
 PageBase {
     id: root
 
-    readonly property Component e4LangComp: Component {
+    readonly property Component menuItemComp: Component {
         MenuItem {}
     }
-    readonly property list<MenuItem> e4LangItems: ["auto", ...E4.Translation.allAvailableLanguages].map(l => e4LangComp.createObject(root, {
-            // caelestia4: "Automatic" on every row of this page
-            text: l === "auto" ? Tr.tr("Automatic") : l,
-            value: l
-        }))
+
+    // caelestia4: a language written in itself, for one that isn't among the row's choices
+    function languageName(code: string): string {
+        const locale = Qt.locale(code);
+        const name = locale.name === "C" ? code : locale.nativeLanguageName || code;
+        return E4.Translation.allAvailableLanguages.includes(E4.Translation.languageCode) ? Tr.tr("%1 (partly translated)").arg(name) : name;
+    }
 
     // caelestia4: long date format: the presets are the registry entry's `options` (labels for search and Changed);
     // the menu shows each one as today's date. "Custom…" (or a saved value that is no preset) shows the raw field
     readonly property var dateNow: new Date()
+    // The presets that read differently today: the language's own order is the same as one of the others in most
+    // languages. Of two that read the same the chosen one stays, else the first
+    function distinct(options: var, chosen: var): var {
+        const texts = options.map(o => E4.Translation.formatPattern(root.dateNow, o.value));
+        return options.filter((o, i) => o.value === chosen || !options.some((p, j) => j !== i && texts[j] === texts[i] && (p.value === chosen || j < i)));
+    }
     readonly property var datePresets: dateRow.link.entry?.options ?? []
-    readonly property list<MenuItem> dateItems: datePresets.map(o => e4LangComp.createObject(root, {
-            text: Qt.locale().toString(root.dateNow, o.value),
+    readonly property list<MenuItem> dateItems: distinct(datePresets, dateRow.link.value).map(o => menuItemComp.createObject(root, {
+            text: E4.Translation.formatPattern(root.dateNow, o.value),
             value: o.value
         }))
     property bool dateCustomPicked
@@ -45,8 +53,8 @@ PageBase {
 
     // caelestia4: short date format (a preset's vertical end-4 bar clock), the same way as the long one above
     readonly property var shortDatePresets: shortDateRow.link.entry?.options ?? []
-    readonly property list<MenuItem> shortDateItems: shortDatePresets.map(o => e4LangComp.createObject(root, {
-            text: Qt.locale().toString(root.dateNow, o.value),
+    readonly property list<MenuItem> shortDateItems: distinct(shortDatePresets, shortDateRow.link.value).map(o => menuItemComp.createObject(root, {
+            text: E4.Translation.formatPattern(root.dateNow, o.value),
             value: o.value
         }))
     property bool shortDateCustomPicked
@@ -74,39 +82,26 @@ PageBase {
             text: Tr.tr("Language")
         }
 
+        // caelestia4: one row for the whole shell; the choices are the registry entry's. A language that only end-4's
+        // parts are translated into (or one set by hand) is listed while it is the choice, so it can be seen and kept
         SelectRow {
+            id: langRow
+
+            readonly property string chosen: String(link.value ?? "")
+            // zh_HK or en_GB by hand: Tr resolves it to one of the choices, and the row shows that one
+            readonly property string known: (link.entry?.options ?? []).some(o => o.value === chosen) ? chosen : Tr.language
+            readonly property bool other: chosen !== "" && !(link.entry?.options ?? []).some(o => o.value === known)
+
             setting: "c:general.language"
-            menuItems: [autoLang, ...langItems.instances]
+            menuItems: other ? [..._optionItems, otherLang] : _optionItems
+            active: other ? otherLang : (_optionItems.find(i => i.value === known) ?? null)
 
             MenuItem {
-                id: autoLang
+                id: otherLang
 
-                text: Tr.tr("Automatic")
-                value: ""
+                text: langRow.other ? root.languageName(langRow.chosen) : ""
+                value: langRow.chosen
             }
-
-            Variants {
-                id: langItems
-
-                model: Tr.supportedLanguages
-
-                MenuItem {
-                    required property string modelData
-
-                    value: modelData
-                    text: {
-                        const locale = Qt.locale(modelData);
-                        return locale.name === "C" ? modelData : locale.nativeLanguageName || locale.name;
-                    }
-                }
-            }
-        }
-
-        // caelestia4: the language of the parts that come from end-4 and use its own translations
-        // (E4.Translation, language.ui)
-        SelectRow {
-            setting: "e4:language.ui"
-            menuItems: root.e4LangItems
         }
 
         // Time & date
@@ -124,7 +119,7 @@ PageBase {
             setting: "e4:time.dateFormat"
             // caelestia4: keep the entry's description and add today's date in the chosen format
             // TRANSLATORS: %1 = what the setting does, %2 = today's date written in the chosen format
-            subtext: Tr.tr("%1. Today: %2").arg(link.desc).arg(Qt.locale().toString(root.dateNow, String(link.value ?? "")))
+            subtext: Tr.tr("%1. Today: %2").arg(link.desc).arg(E4.Translation.formatPattern(root.dateNow, String(link.value ?? "")))
             menuItems: [...root.dateItems, dateCustomItem]
             active: root.dateCustom ? dateCustomItem : (root.dateItems.find(i => i.value === link.value) ?? null)
             onSelected: item => root.dateCustomPicked = item === dateCustomItem
@@ -155,7 +150,7 @@ PageBase {
 
             setting: "e4:time.shortDateFormat"
             // TRANSLATORS: %1 = what the setting does, %2 = today's date written in the chosen format
-            subtext: Tr.tr("%1. Today: %2").arg(link.desc).arg(Qt.locale().toString(root.dateNow, String(link.value ?? "")))
+            subtext: Tr.tr("%1. Today: %2").arg(link.desc).arg(E4.Translation.formatPattern(root.dateNow, String(link.value ?? "")))
             menuItems: [...root.shortDateItems, shortDateCustomItem]
             active: root.shortDateCustom ? shortDateCustomItem : (root.shortDateItems.find(i => i.value === link.value) ?? null)
             onSelected: item => root.shortDateCustomPicked = item === shortDateCustomItem

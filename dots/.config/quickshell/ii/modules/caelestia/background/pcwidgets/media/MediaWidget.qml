@@ -333,7 +333,7 @@ AbstractBackgroundWidget {
 
                         StyledText {
                             Layout.fillWidth: true
-                            text: root.currentPlayer?.trackArtist ?? Translation.tr("Play")
+                            text: root.currentPlayer ? (root.currentPlayer.trackArtist ?? "") : Translation.tr("Nothing playing")
                             font.pixelSize: Appearance.font.pixelSize.small
                             font.weight: Font.DemiBold
                             color: Appearance.colors.colOnPrimaryContainer
@@ -341,7 +341,7 @@ AbstractBackgroundWidget {
                         }
                         StyledText {
                             Layout.fillWidth: true
-                            text: root.currentPlayer?.trackTitle ?? Translation.tr("Something")
+                            text: root.currentPlayer?.trackTitle ?? ""
                             font.pixelSize: Appearance.font.pixelSize.smaller
                             color: Appearance.colors.colOnPrimaryContainer
                             opacity: 0.6
@@ -473,7 +473,7 @@ AbstractBackgroundWidget {
 
                     StyledText {
                         Layout.fillWidth: true
-                        text: root.currentPlayer?.trackArtist ?? Translation.tr("Play")
+                        text: root.currentPlayer ? (root.currentPlayer.trackArtist ?? "") : Translation.tr("Nothing playing")
                         font.pixelSize: Appearance.font.pixelSize.normal
                         font.weight: Font.DemiBold
                         color: Appearance.colors.colOnPrimaryContainer
@@ -481,7 +481,7 @@ AbstractBackgroundWidget {
                     }
                     StyledText {
                         Layout.fillWidth: true
-                        text: root.currentPlayer?.trackTitle ?? Translation.tr("Something")
+                        text: root.currentPlayer?.trackTitle ?? ""
                         font.pixelSize: Appearance.font.pixelSize.small
                         color: Appearance.colors.colOnPrimaryContainer
                         opacity: 0.65
@@ -628,7 +628,7 @@ AbstractBackgroundWidget {
 
                             StyledText {
                                 Layout.fillWidth: true
-                                text: root.currentPlayer?.trackArtist ?? Translation.tr("Play")
+                                text: root.currentPlayer ? (root.currentPlayer.trackArtist ?? "") : Translation.tr("Nothing playing")
                                 font.pixelSize: Appearance.font.pixelSize.normal
                                 font.weight: Font.DemiBold
                                 color: Appearance.colors.colOnPrimaryContainer
@@ -637,7 +637,7 @@ AbstractBackgroundWidget {
 
                             StyledText {
                                 Layout.fillWidth: true
-                                text: root.currentPlayer?.trackTitle ?? Translation.tr("Something")
+                                text: root.currentPlayer?.trackTitle ?? ""
                                 font.pixelSize: Appearance.font.pixelSize.small
                                 color: Appearance.colors.colOnPrimaryContainer
                                 opacity: 0.65
@@ -834,16 +834,17 @@ AbstractBackgroundWidget {
 
                             StyledText {
                                 Layout.fillWidth: true
-                                text: root.currentPlayer?.trackTitle ?? Translation.tr("Play")
+                                text: root.currentPlayer ? (root.currentPlayer.trackTitle ?? "") : Translation.tr("Nothing playing")
                                 font.pixelSize: Appearance.font.pixelSize.small
                                 font.weight: Font.DemiBold
-                                font.italic: true
+                                // caelestia4: Chinese, Japanese and Korean have no italic: Qt would only slant them
+                                font.italic: !/[\u1100-\u11ff\u3040-\u30ff\u3130-\u318f\u3400-\u9fff\uac00-\ud7af]/.test(text)
                                 color: Appearance.colors.colOnSurface
                                 elide: Text.ElideRight
                             }
                             StyledText {
                                 Layout.fillWidth: true
-                                text: root.currentPlayer?.trackArtist ?? Translation.tr("Something")
+                                text: root.currentPlayer?.trackArtist ?? ""
                                 font.pixelSize: Appearance.font.pixelSize.smaller
                                 color: Appearance.colors.colOnSurface
                                 opacity: 0.65

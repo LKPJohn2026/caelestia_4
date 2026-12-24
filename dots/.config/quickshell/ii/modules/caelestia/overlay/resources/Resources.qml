@@ -20,7 +20,7 @@ StyledOverlayWidget {
     title: Translation.tr("Resources")
     Component.onCompleted: ResourceUsage.consumers++ // caelestia4: ResourceUsage (end4-pC's) polls only while used
     Component.onDestruction: ResourceUsage.consumers--
-    minimumWidth: 300
+    minimumWidth: Math.max(300, tabRow.implicitWidth + Tokens.padding.medium * 2) // caelestia4: room for the three buttons in every language
     minimumHeight: 200
     property list<var> resources: [
         {
@@ -55,6 +55,8 @@ StyledOverlayWidget {
             spacing: Tokens.spacing.medium
 
             RowLayout {
+                id: tabRow
+
                 Layout.fillWidth: true
                 spacing: Tokens.spacing.small
 

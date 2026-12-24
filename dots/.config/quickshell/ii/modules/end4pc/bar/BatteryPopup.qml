@@ -10,11 +10,9 @@ import QtQuick.Layouts
 StyledPopup {
     id: root
 
-    function formatTime(seconds) {
-        var h = Math.floor(seconds / 3600)
-        var m = Math.floor((seconds % 3600) / 60)
-        if (h > 0) return `${h}h, ${m}m`
-        return `${m}m`
+    // The estimate moves all the time, so no seconds
+    function wholeMinutes(seconds) {
+        return Translation.duration(Math.floor(seconds / 60) * 60, 2)
     }
 
     readonly property bool healthKnown: Battery.health > 0
@@ -62,8 +60,12 @@ StyledPopup {
                         if (Battery.chargeState == 4)
                             return Translation.tr("Fully charged")
                         if (Battery.isCharging)
-                            return Translation.tr("Charging") + (root.showTime ? " · " + formatTime(Battery.timeToFull) : "")
-                        return Translation.tr("Time to empty") + (root.showTime ? " · " + formatTime(Battery.timeToEmpty) : "")
+                            return root.showTime
+                                ? Translation.tr("Charging · %1").arg(root.wholeMinutes(Battery.timeToFull))
+                                : Translation.tr("Charging")
+                        return root.showTime
+                            ? Translation.tr("Time to empty · %1").arg(root.wholeMinutes(Battery.timeToEmpty))
+                            : Translation.tr("Time to empty")
                     }
                 }
             }
@@ -91,7 +93,7 @@ StyledPopup {
                 value: root.healthKnown ? Battery.health / 100 : 0
                 valueText: root.healthKnown ? "" : "—"
                 sublabel: End4PcBattery.chargeCycles > 0
-                    ? `${End4PcBattery.chargeCycles} ${Translation.tr("cycles")}`
+                    ? Translation.tr("%1 cycles").arg(End4PcBattery.chargeCycles)
                     : Translation.tr("N/A")
                 sublabelColor: Appearance.colors.colOnSurfaceVariant
                 cardWidth: 160

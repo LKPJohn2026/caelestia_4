@@ -3,16 +3,21 @@
 
 -- The size of small dialogs and tool windows
 local dialogSize = {"(monitor_w*0.45)", "(monitor_h*0.45)"}
+-- caelestia4: the shell's own window titles, each as a pattern of its translations (title_patterns in lib/init.lua)
+local titles = title_patterns({ "Choose wallpaper", "Select files to send", "Send via Bluetooth", "Shell conflicts killer" })
 
 -- Disable blur for every window (Xwayland context menus included)
 hl.window_rule({match = {class = ".*" }, no_blur = true })
 
 -- Floating
+-- caelestia4: the portal's file pickers (Wormhole, GTK's as the fallback) by their class: their titles come from the
+-- app that asks, in any language
+hl.window_rule({match = {class = "^(wormhole|xdg-desktop-portal-gtk)$" }, float = true, center = true})
 -- File pickers and save dialogs (Gale's "Select the mod file to import" too)
 hl.window_rule({match = {title = "^(Open File|Select a File|Open Folder|Select the mod file to import|Save As|Library|File Upload)(.*)$" },
     float = true, center = true})
 hl.window_rule({match = {title = "^(.*)(wants to save|wants to open)$" }, float = true, center = true})
-hl.window_rule({match = {title = "^(Choose wallpaper)(.*)$" },
+hl.window_rule({match = {title = "^" .. titles["Choose wallpaper"] .. "( .*)?$" },
     float = true, center = true, size = {"(monitor_w*0.60)", "(monitor_h*0.65)"} })
 hl.window_rule({match = {class = "^(blueberry\\.py)$" },                     float = true})
 hl.window_rule({match = {class = "^(guifetch)$" },                           float = true}) -- FlafyDev/guifetch
@@ -21,9 +26,9 @@ hl.window_rule({match = {class = "^(pavucontrol|org\\.pulseaudio\\.pavucontrol|n
 hl.window_rule({match = {class = "kcm_.*" },                                  float = true}) -- KDE settings modules (KDE Connect's)
 -- Caelestia's Nexus control centre sizes itself from the screen height; float it centred like upstream
 hl.window_rule({match = {class = "^(org.quickshell)$", title = "^(Nexus — .*)$" }, float = true, center = true})
-hl.window_rule({match = {class = "^(org\\.quickshell)$", title = "^(Send via Bluetooth|Gửi qua Bluetooth)$" }, float = true, center = true})
-hl.window_rule({match = {title = "^(Select files to send|Chọn tệp để gửi)( .*)?$" }, float = true, size = dialogSize, center = true})
-hl.window_rule({match = {title = ".*Shell conflicts.*" },                    float = true})
+hl.window_rule({match = {class = "^(org\\.quickshell)$", title = "^" .. titles["Send via Bluetooth"] .. "$" }, float = true, center = true})
+hl.window_rule({match = {title = "^" .. titles["Select files to send"] .. "( .*)?$" }, float = true, size = dialogSize, center = true})
+hl.window_rule({match = {title = "^" .. titles["Shell conflicts killer"] .. "$" }, float = true})
 hl.window_rule({match = {class = "^(Zotero)$" },                             float = true, size = dialogSize})
 
 -- Tiling

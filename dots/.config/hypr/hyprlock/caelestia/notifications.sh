@@ -7,10 +7,10 @@
 source "${XDG_CONFIG_HOME:-$HOME/.config}/quickshell/ii/scripts/caelestia4/tr.sh" 2>/dev/null || _tr_catalogue() { _tr_file=""; }
 _tr_catalogue
 exec python3 -I - "${_tr_file:-}" "${XDG_STATE_HOME:-$HOME/.local/state}/caelestia/notifs.json" "${XDG_CACHE_HOME:-$HOME/.cache}/quickshell/notifications/notifications.json" <<'EOF'
-import html, json, sys, time
+import html, json, sys, time, unicodedata
 
 SHOW = 4      # newest notifications listed
-WIDTH = 42    # characters per line before "…"
+WIDTH = 42    # columns per line before "…" (a Japanese, Korean or Chinese character takes two)
 
 from datetime import datetime
 
@@ -49,14 +49,30 @@ if not notifs:
     print(f'<span alpha="70%">{tr("No notifications")}</span>')
     sys.exit()
 
+# The shell's own scripts send English names with notify-send -a (Strings.qml has the same list)
+SENDERS = {
+    "Wallpaper switcher": tr("Wallpaper switcher"),
+    "Recorder": tr("Recorder"),
+    "Presets": tr("Presets"),
+    "Shell": tr("Shell"),
+}
+
+def columns(s):
+    return sum(2 if unicodedata.east_asian_width(c) in "WF" else 0 if unicodedata.combining(c) else 1 for c in s)
+
 def cut(s, n):
     s = " ".join(str(s or "").split())
-    return s if len(s) <= n else s[: n - 1] + "…"
+    if columns(s) <= n:
+        return s
+    while s and columns(s) > n - 1:
+        s = s[:-1]
+    return s + "…"
 
 print(f"<b>{tr('%1 notifications', len(notifs))}</b>")
 for n in notifs[:SHOW]:
-    app = cut(n.get("appName") or tr("Application"), 16)
-    summary = cut(n.get("summary"), WIDTH - len(app) - 3)
+    name = str(n.get("appName") or "")
+    app = cut(SENDERS.get(name, name) or tr("Application"), 16)
+    summary = cut(n.get("summary"), WIDTH - columns(app) - 3)
     when = time.strftime("%H:%M", time.localtime(when_ms(n) / 1000))
     print(f'<span alpha="70%">{html.escape(app)} ·</span> {html.escape(summary)}  <span alpha="50%">{when}</span>')
 if len(notifs) > SHOW:

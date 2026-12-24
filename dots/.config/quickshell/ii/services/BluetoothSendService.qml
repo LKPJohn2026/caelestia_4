@@ -90,7 +90,8 @@ Singleton {
             return;
         selectDevice(path);
         picking = true;
-        BluetoothSendDevices.chooseFiles(Tr.tr("Select files to send"));
+        // Translation, not Tr: the window rule finds this title in translations/*.json (title_patterns in rules.lua)
+        BluetoothSendDevices.chooseFiles(Translation.tr("Select files to send"));
     }
 
     function valid(paths: var): bool {

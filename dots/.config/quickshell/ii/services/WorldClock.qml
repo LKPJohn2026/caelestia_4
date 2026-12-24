@@ -85,11 +85,30 @@ Singleton {
         }
     }
 
-    function labelFor(tz) {
+    // caelestia4: the first part of a time zone's name, in the chosen language. The city names (several hundred) stay
+    // as the time zone list has them
+    readonly property var regionNames: ({
+        "Africa": Translation.tr("Africa"),
+        "America": Translation.tr("America"),
+        "Antarctica": Translation.tr("Antarctica"),
+        "Arctic": Translation.tr("Arctic"),
+        "Asia": Translation.tr("Asia"),
+        "Atlantic": Translation.tr("Atlantic"),
+        "Australia": Translation.tr("Australia"),
+        "Europe": Translation.tr("Europe"),
+        "Indian": Translation.tr("Indian Ocean"),
+        "Pacific": Translation.tr("Pacific")
+    })
+
+    function cityFor(tz) {
         const parts = tz.split("/")
-        const city = (parts[parts.length - 1] ?? tz).replace(/_/g, " ")
-        const region = parts[0] ?? ""
-        return region ? `${city} (${region})` : city
+        return (parts[parts.length - 1] ?? tz).replace(/_/g, " ")
+    }
+
+    function labelFor(tz) {
+        const city = root.cityFor(tz)
+        const region = tz.split("/")[0] ?? ""
+        return region ? Translation.tr("%1 (%2)").arg(city).arg(root.regionNames[region] ?? region) : city
     }
 
     readonly property var comboModel: root.timezoneList.map(tz => ({ label: root.labelFor(tz), tz: tz, icon: "" }))
@@ -110,14 +129,6 @@ Singleton {
     onTimezonesChanged: root.refreshOffsets()
     onActiveChanged: root.refreshOffsets()
     Component.onCompleted: root.refreshOffsets()
-
-    readonly property string ampmToken: {
-        const fmt = Config.options?.time.format ?? "HH:mm"
-        if (fmt.includes("AP")) return "AP"
-        if (fmt.includes("ap")) return "ap"
-        return ""
-    }
-    readonly property bool use24h: root.ampmToken === ""
 
     property var now: new Date()
     Timer {
@@ -207,17 +218,8 @@ Singleton {
     function timeStringFor(index) {
         const cd = root.cityDate(index)
         if (!cd) return "--:--"
-        let h = cd.getUTCHours()
-        let m = cd.getUTCMinutes()
-        if (root.use24h) {
-            return pad(h) + ":" + pad(m)
-        }
-        let h12 = h % 12
-        if (h12 === 0) h12 = 12
-        const base = pad(h12) + ":" + pad(m)
-        // caelestia4: the locale's markers, as the main clock's Qt.locale().toString() writes them ("CH", not "PM")
-        const marker = h >= 12 ? Qt.locale().pmText : Qt.locale().amText
-        return base + " " + (root.ampmToken === "AP" ? marker.toUpperCase() : marker.toLowerCase())
+        // caelestia4: written as the main clock is (DateTime.time): its format, the language's AM/PM marker and side
+        return Translation.formatTime(new Date(2000, 0, 1, cd.getUTCHours(), cd.getUTCMinutes()))
     }
 
     function offsetLabelFor(index) {
@@ -239,7 +241,7 @@ Singleton {
 
     readonly property var entries: root.timezones.map((tz, i) => ({
         tz: tz,
-        name: root.labelFor(tz).split(" (")[0],
+        name: root.cityFor(tz),
         time: root.timeStringFor(i),
         offset: root.offsetLabelFor(i),
         isDay: root.isDaytimeFor(i)

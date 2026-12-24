@@ -19,6 +19,8 @@ qml_module(caelestia4-native
         coloursampler.cpp
         settingsguard.hpp
         settingsguard.cpp
+        fontfallback.hpp
+        fontfallback.cpp
     LIBRARIES
         Qt::Network
         Qt::DBus

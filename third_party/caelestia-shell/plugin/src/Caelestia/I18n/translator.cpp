@@ -36,6 +36,9 @@ constexpr qsizetype k_transOffset = 16;
 constexpr qsizetype k_entrySize = 8;
 constexpr qsizetype k_entryOffsetField = 4;
 
+// caelestia4: the language the texts in the code are written in
+const QString k_sourceLang = u"en_US"_s;
+
 QString resourceDir() {
     static const QString k_s = u":/qt/qml/Caelestia/I18n/"_s;
     return k_s;
@@ -89,9 +92,12 @@ QString Translator::language() const {
 
 QLocale Translator::locale() const {
     const auto system = QLocale::system();
-    if (m_language.isEmpty() || system.name() == m_language || system.bcp47Name() == m_language)
+    const QLocale wanted(m_language);
+    // caelestia4: by language and script, not by name: the same language as the system's keeps the system's own region
+    // (dates in Hong Kong's or Britain's way), though its texts come from the zh_TW catalogue or are the source texts
+    if (m_language.isEmpty() || (wanted.language() == system.language() && wanted.script() == system.script()))
         return system;
-    return QLocale(m_language);
+    return wanted;
 }
 
 void Translator::setLanguageQml(const QString& language) {
@@ -157,6 +163,9 @@ QStringList Translator::findSupportedLangs() {
     const QDirListing listing(resourceDir(), { u"*.mo"_s }, QDirListing::IteratorFlag::FilesOnly);
     for (const auto& f : listing)
         langs << f.completeBaseName();
+    // caelestia4: the source texts are English, so it needs no catalogue to be chosen
+    if (!langs.contains(k_sourceLang))
+        langs.prepend(k_sourceLang);
     return langs;
 }
 
@@ -168,6 +177,11 @@ void Translator::loadTranslations() {
         return;
 
     QFile file(resourceDir() + m_language + u".mo"_s);
+    // caelestia4: English, or a language only end-4's half has: the source texts, which is no fault
+    if (!file.exists()) {
+        qCDebug(lcI18n) << "No catalog for" << m_language << "- using the source texts";
+        return;
+    }
     if (!file.open(QIODevice::ReadOnly)) {
         qCWarning(lcI18n) << "Failed to open catalog for" << m_language;
         return;
@@ -304,13 +318,30 @@ QString Translator::translatePlural(const QString& text, const QString& plural, 
 }
 
 QString Translator::langForLocale() const {
-    const auto langs = QLocale::system().uiLanguages(QLocale::TagSeparator::Underscore);
+    const auto lang = matchLanguage(QLocale::system().uiLanguages(QLocale::TagSeparator::Underscore));
+    if (lang.isEmpty())
+        qCDebug(lcI18n) << "No catalog for any of the system UI languages";
+    // caelestia4: a system in French with English second (LANGUAGE=fr:en) stays French: the texts here are the source
+    // texts either way, and the dates and end-4's half, which may have a French catalogue, follow the empty name
+    if (lang == k_sourceLang && QLocale::system().language() != QLocale::English)
+        return {};
+    return lang;
+}
+
+// caelestia4: the first of these names (most wanted first, as QLocale::uiLanguages gives them) that we have texts for
+QString Translator::matchLanguage(const QStringList& langs) const {
     for (const auto& lang : langs) {
         if (m_supportedLanguages.contains(lang))
             return lang;
+        // Any English: the source texts. Without this a system set to en_GB with a second language would get the second
+        if (lang == u"en"_s || lang.startsWith(u"en_"_s))
+            return k_sourceLang;
+        // Hong Kong and Macau read Traditional Chinese, Singapore Simplified: Qt names the script for them
+        if (lang.startsWith(u"zh_Hant"_s) && m_supportedLanguages.contains(u"zh_TW"_s))
+            return u"zh_TW"_s;
+        if (lang.startsWith(u"zh_Hans"_s) && m_supportedLanguages.contains(u"zh_CN"_s))
+            return u"zh_CN"_s;
     }
-
-    qCDebug(lcI18n) << "No catalog for any of the system UI languages";
     return {};
 }
 
@@ -318,12 +349,19 @@ QString Translator::resolveLanguage(const QString& language) const {
     if (language.isEmpty())
         return langForLocale();
 
-    if (!m_supportedLanguages.contains(language)) {
+    if (m_supportedLanguages.contains(language))
+        return language;
+
+    const QLocale wanted(language);
+    if (wanted.language() == QLocale::C) {
         qCWarning(lcI18n) << "Unsupported language" << language << "- falling back to the system locale";
         return langForLocale();
     }
 
-    return language;
+    // caelestia4: a language without a catalogue here (end-4's half may have one, e.g. fr_FR) is still the one that was
+    // chosen: the source texts with its dates, never the system's language
+    const auto lang = matchLanguage(wanted.uiLanguages(QLocale::TagSeparator::Underscore));
+    return lang.isEmpty() ? wanted.name() : lang;
 }
 
 void Translator::setLanguage(const QString& language) {

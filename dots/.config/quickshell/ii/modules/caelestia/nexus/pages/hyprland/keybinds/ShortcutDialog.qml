@@ -141,7 +141,8 @@ NexusDialog {
                 parts.push(Tr.tr("Part of a mode, such as virtual machine mode: it can be turned off here, not moved."));
             if (s.locked)
                 parts.push(Tr.tr("Also works on the lock screen."));
-            return parts.join(" ");
+            // caelestia4: the space between two sentences is the language's (none in Japanese and Chinese)
+            return parts.length ? parts.reduce((a, b) => Tr.trCtx("%1 %2", "two sentences, one after the other; the first ends with its own full stop").arg(a).arg(b)) : "";
         }
         color: Colours.palette.m3onSurfaceVariant
         font: Tokens.font.label.small

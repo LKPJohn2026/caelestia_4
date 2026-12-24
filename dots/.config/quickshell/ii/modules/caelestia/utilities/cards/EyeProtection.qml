@@ -66,16 +66,13 @@ StyledRect {
             visible: root.night.automatic
             spacing: Tokens.spacing.small
 
-            StyledText {
-                text: Tr.tr("From")
-                color: Colours.palette.m3onSurfaceVariant
-            }
+            // caelestia4: only one word, between the times: "From … to …" has no word order that fits every language
             TimeField {
                 text: root.night.from
                 onTimeSet: value => root.night.from = value
             }
             StyledText {
-                text: Tr.tr("to")
+                text: Tr.trCtx("to", "time range")
                 color: Colours.palette.m3onSurfaceVariant
             }
             TimeField {

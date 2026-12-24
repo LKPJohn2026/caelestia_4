@@ -52,7 +52,8 @@ Item {
             id: result
 
             color: {
-                if (text.includes("error: ") || text.includes("warning: "))
+                // caelestia4: the marked result still holds the English text, the shown one is translated
+                if (root.math.length > 0 && /(error|warning): %1/.test(Qalculator.result))
                     return Colours.palette.m3error;
                 if (!root.math)
                     return Colours.palette.m3onSurfaceVariant;

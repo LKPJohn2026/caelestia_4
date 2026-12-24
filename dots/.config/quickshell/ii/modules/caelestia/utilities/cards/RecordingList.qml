@@ -12,7 +12,7 @@ import qs.modules.caelestia.components.containers
 import qs.modules.caelestia.components.controls
 import qs.modules.caelestia.adapters
 import qs.modules.caelestia.utils
-import qs.services as E4 // caelestia4: AppLauncher (apps get their own unit under uwsm)
+import qs.services as E4 // caelestia4: AppLauncher (apps get their own unit under uwsm), Translation
 
 ColumnLayout {
     id: root
@@ -95,7 +95,7 @@ ColumnLayout {
                     const [year, month, day, hour, minute, second] = matches.slice(1).map(Number);
                     const date = new Date(year, month - 1, day, hour, minute, second); // caelestia4: months start from 0
                     const dateStr = date.toLocaleDateString(Tr.locale, Locale.ShortFormat); // caelestia4: the shell's language, like the time next to it
-                    const timeStr = Tr.formatDateTime(date, Units.twelveHourClock ? "h:mm a" : "hh:mm");
+                    const timeStr = E4.Translation.formatTime(date); // caelestia4: AM/PM on the side the language puts it
                     // TRANSLATORS: %1 = date, %2 = time
                     return Tr.tr("Recording at %1 %2").arg(dateStr).arg(timeStr);
                 }

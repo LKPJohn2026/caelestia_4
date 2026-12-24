@@ -11,7 +11,7 @@ config.toml gets the GPU only as /dev/dri paths and must be the template with th
 hyprland.lua gets the keyboard layout only as layout names, the colours (there and in regreet.css) only as hex, and
 the monitors only as allow-listed fields of each hl.monitor rule, written again (never the user's Lua as it is).
 """
-import importlib.util, json, os, re, shutil, subprocess, sys, tomllib
+import glob, importlib.util, json, os, re, shutil, subprocess, sys, tomllib
 
 src, out, cfg, state, aq = sys.argv[1:]
 
@@ -104,10 +104,6 @@ if not layout:
 # Layout names only (us, de,fr, gb+intl): it goes into hyprland.lua's kb_layout = "..."
 if not isinstance(layout, str) or not re.fullmatch(r"[A-Za-z0-9_,+-]+", layout):
     layout = "us"
-# A locale name (en_US, vi_VN, sr_RS@latin), else en_US: it goes into regreet.toml
-locale = (os.environ.get("LC_TIME") or os.environ.get("LANG") or "en_US.UTF-8").split(".")[0]
-if not re.fullmatch(r"[A-Za-z]{2,3}(_[A-Za-z]{2})?(@[A-Za-z0-9]+)?", locale):
-    locale = "en_US"
 
 # Wallpaper: end-4's path, or its first-frame thumbnail for a video
 try:
@@ -151,15 +147,45 @@ def toml_inner(s):
 
 open(os.path.join(out, "hyprland.lua"), "w").write(fill("hyprland.lua.in", {
     "MONITORS": monitors, "BACKGROUND": colours["background"], "KB_LAYOUT": layout}))
-# In the shell's language (its catalogue), else the locale's. Only a language name: it's part of a file path
+TRANSLATIONS = os.path.join(src, "../../dots/.config/quickshell/ii/translations")
+
+
+def catalogue_name(name):
+    """The catalogue for a language or locale name, or "": the same rules as scripts/caelestia4/tr.sh and tr.py (this
+    runs from the clone, on the clone's catalogues). Only a language name: it's part of a file path"""
+    if not isinstance(name, str) or not re.fullmatch(r"[A-Za-z]+(_[A-Za-z]+)*", name):
+        return ""
+    if os.path.isfile(os.path.join(TRANSLATIONS, f"{name}.json")):
+        return name
+    lang = name.split("_")[0]
+    if lang == "zh":  # Hong Kong and Macao read Traditional Chinese, everyone else Simplified
+        same = ["zh_TW" if re.match(r"zh_(TW|HK|MO|Hant)", name) else "zh_CN"]
+    else:
+        same = sorted(os.path.basename(f)[:-5] for f in glob.glob(os.path.join(glob.escape(TRANSLATIONS), f"{lang}_*.json")))
+    return same[0] if same and os.path.isfile(os.path.join(TRANSLATIONS, f"{same[0]}.json")) else ""
+
+
+# The shell's language, else the locale's (LANGUAGE first, as Qt and gettext do, unless the locale is C)
 language = shell_config.get("language")
-ui = language.get("ui", "auto") if isinstance(language, dict) else "auto"
-if ui == "auto":
-    ui = (os.environ.get("LC_MESSAGES") or os.environ.get("LANG") or "").split(".")[0]
-if not isinstance(ui, str) or not re.fullmatch(r"[A-Za-z_]+", ui):
-    ui = ""
+chosen = language.get("ui", "auto") if isinstance(language, dict) else "auto"
+automatic = chosen in ("", "auto")
+if automatic:
+    chosen = next((os.environ[n] for n in ("LC_ALL", "LC_MESSAGES", "LANG") if os.environ.get(n)), "")
+    chosen = re.split(r"[.@]", chosen, maxsplit=1)[0]
+    if chosen not in ("", "C", "POSIX") and os.environ.get("LANGUAGE"):  # a list: the first one with a catalogue
+        names = [re.split(r"[.@]", n, maxsplit=1)[0] for n in os.environ["LANGUAGE"].split(":") if n]
+        chosen = next(filter(catalogue_name, names), chosen)
+ui = catalogue_name(chosen)
+# The clock's locale, for its weekday and month: a language chosen in the shell, else the system's for dates. ReGreet
+# has the names of every locale built in, generated on this system or not. A plain locale name: it goes into regreet.toml
+if ui and not automatic:
+    locale = {"he_HE": "he_IL"}.get(ui, ui)  # (that catalogue's name isn't a locale's)
+else:
+    locale = next((os.environ[n] for n in ("LC_ALL", "LC_TIME", "LANG") if os.environ.get(n)), "").split(".")[0]
+if not re.fullmatch(r"[A-Za-z]{2,3}(_[A-Za-z]{2})?(@[A-Za-z0-9]+)?", locale):  # en_US, sr_RS@latin
+    locale = "en_US"
 try:
-    catalogue = json.load(open(os.path.join(src, "../../dots/.config/quickshell/ii/translations", f"{ui}.json"))) if ui else {}
+    catalogue = json.load(open(os.path.join(TRANSLATIONS, f"{ui}.json"))) if ui else {}
     catalogue = catalogue if isinstance(catalogue, dict) else {}
 except (OSError, ValueError):
     catalogue = {}
@@ -173,8 +199,9 @@ def tr(text):
 # Every value is inside "..." in the template (DATE_FORMAT inside a longer string), so each is escaped for that
 regreet = fill("regreet.toml.in", {k: toml_inner(v) for k, v in {
     "GREETING": tr("Welcome back!"),
-    # with words of its own only in the clock's locale: weekday and month names come from that
-    "DATE_FORMAT": tr("%A, %d %B") if ui.split("_")[0] == locale.split("_")[0] else "%A, %d %B",
+    # in the language's own order only when the clock's locale has the same language: the weekday and month names come
+    # from that one
+    "DATE_FORMAT": tr("%A, %d %B") if ui and ui.split("_")[0] == locale.split("_")[0] else "%A, %d %B",
     "BACKGROUND_PATH": bg_path, "DARK_SUFFIX": "-dark" if dark else "",
     "ICON_THEME": "breeze-dark" if dark else "breeze", "LOCALE": locale}.items()} | {"DARK": "true" if dark else "false"})
 # The same tables as the template, nothing more: ReGreet hands an [env] table to every session it logs in

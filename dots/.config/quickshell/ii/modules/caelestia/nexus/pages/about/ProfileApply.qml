@@ -35,7 +35,7 @@ Singleton {
         const job = root.queue[0];
         root.queue = root.queue.slice(1);
         // TRANSLATORS: the name of the backup made before a profile is applied; %1 is a date and time
-        job.backupName = Tr.tr("Before %1").arg(new Date().toLocaleString(Qt.locale(), Locale.ShortFormat));
+        job.backupName = Tr.tr("Before %1").arg(Tr.formatDateTime(new Date(), Locale.ShortFormat));
         proc.job = job;
         proc.command = [root.script, "apply", job.id, job.backupName];
         proc.running = true;

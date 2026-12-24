@@ -7,7 +7,7 @@
 -- An app: enable, match (list of window fields to match, any one), command (argv to start it), move (gather strays).
 -- An app may give "commands" instead: alternatives, the first one installed is started ("command" wins if set).
 -- Changes from upstream: apps start as their own systemd unit (uwsm-app), btop runs in kitty, parse errors and apps
--- that aren't installed are shown with notify-send (no caelestia CLI here), Discord's clients count as Discord, and
+-- that aren't installed are shown as notifications (hypr-notice.sh, no caelestia CLI here), Discord's clients count as Discord, and
 -- Super+S with nothing shown and an empty scratchpad shows the special workspace used last.
 
 local json = require("hyprland.lib.json") -- rxi's json.lua (MIT)
@@ -126,6 +126,11 @@ local function shell_join(argv)
     return table.concat(quoted, " ")
 end
 
+-- Tell the user something, in the shell's language (the texts are in hypr-notice.sh)
+local function notice(...)
+    hl.exec_cmd("$HOME/.config/quickshell/$qsConfig/scripts/caelestia4/hypr-notice.sh " .. shell_join({ ... }))
+end
+
 local function load_config()
     local config = default_config()
     local f = io.open(config_dir .. "/caelestia/cli.json", "r")
@@ -139,9 +144,9 @@ local function load_config()
     if ok and type(conf_or_err) == "table" then
         merge(config, conf_or_err.toggles or {})
     else
-        local reason = ok and "Expected a JSON object" or tostring(conf_or_err):gsub("^.-:%d+: ", "")
-        hl.exec_cmd("notify-send -u critical -a Hyprland " ..
-            shell_join({ "Special workspaces: can't read ~/.config/caelestia/cli.json", reason }))
+        -- "": valid JSON, but not an object (the script has the words for it)
+        local reason = ok and "" or tostring(conf_or_err):gsub("^.-:%d+: ", "")
+        notice("specialws-unreadable", reason)
     end
     return config
 end
@@ -194,11 +199,9 @@ local function place_apps(apps, special_workspace)
                 if argv then
                     hl.dispatch(hl.dsp.exec_cmd(app(shell_join(argv)), { workspace = target }))
                 elseif malformed then
-                    hl.exec_cmd("notify-send -a Hyprland " .. shell_join({ "Special workspaces: \"" .. app_name .. "\" in ~/.config/caelestia/cli.json",
-                        "Its command must be a list: [\"program\", \"arg\", ...]" }))
+                    notice("specialws-malformed", app_name)
                 elseif #tried > 0 then
-                    hl.exec_cmd("notify-send -a Hyprland " .. shell_join({ "Special workspaces: " .. table.concat(tried, ", ") ..
-                        " isn't installed", "Install it, or set another app under \"toggles\" in ~/.config/caelestia/cli.json" }))
+                    notice("specialws-missing", table.concat(tried, ", "))
                 end
             elseif app_conf.move then
                 for _, w in ipairs(windows) do

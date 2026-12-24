@@ -20,7 +20,7 @@ SettingRow {
     property real value: link.active ? Number(link.shownValue ?? 0) : 0
     property string unit: link.entry?.unit ?? "ms"
     property real from: link.entry?.min ?? 0
-    property real to: link.entry?.max ?? 86400000 / (link.durationUnits[unit] ?? 1)
+    property real to: link.entry?.max ?? 86400000 / (SettingFormat.durationUnits[unit] ?? 1)
     // The units offered: the stored one and the larger ones up to `maxUnit`
     property string maxUnit: "h"
     readonly property var units: {
@@ -30,8 +30,8 @@ SettingRow {
         return all.slice(lo, hi + 1);
     }
     // The unit the box counts in: the one picked, else the best for the value
-    readonly property string shownUnit: _picked || link.bestDurationUnit(value, unit)
-    readonly property real factor: (link.durationUnits[shownUnit] ?? 1) / (link.durationUnits[unit] ?? 1)
+    readonly property string shownUnit: _picked || SettingFormat.bestDurationUnit(value, unit)
+    readonly property real factor: (SettingFormat.durationUnits[shownUnit] ?? 1) / (SettingFormat.durationUnits[unit] ?? 1)
 
     signal moved(value: real)
 
@@ -124,7 +124,7 @@ SettingRow {
                     id: unitText
 
                     anchors.centerIn: parent
-                    text: root.link.durationUnitText(unitChip.modelData)
+                    text: SettingFormat.durationUnitText(unitChip.modelData)
                     color: unitChip.selected ? Colours.palette.m3onSecondaryContainer : Colours.palette.m3onSurface
                     font: Tokens.font.label.medium
                 }

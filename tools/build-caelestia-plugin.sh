@@ -20,6 +20,7 @@ GIT_REVISION="acd4024b2"
 # caelestia4: our translations (tools/i18n/caelestia-<lang>.po) go into the plugin's catalogs (trs/<lang>.po)
 TRS="$SRC/plugin/src/Caelestia/I18n/trs"
 mkdir -p "$TRS"
+rm -f -- "$TRS"/*.po # a language taken out of tools/i18n leaves the plugin too (trs/ is git-ignored)
 for po in "$REPO_ROOT"/tools/i18n/caelestia-*.po; do
   [[ -e "$po" ]] || continue
   lang=$(basename "$po" .po); lang=${lang#caelestia-}

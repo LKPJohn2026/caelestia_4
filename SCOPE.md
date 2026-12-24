@@ -6,7 +6,8 @@ requests go where they can be fixed, and so that nobody spends a weekend on a pu
 ## In scope
 
 - **The shell**: Caelestia's UI on end-4's services (`dots/.config/quickshell/ii`), the adapters between them, the
-  Nexus control centre, the colour pipeline, the lock screen, and the Vietnamese and English translations.
+  Nexus control centre, the colour pipeline, the lock screen, and the English, Vietnamese, Japanese, Korean,
+  Simplified Chinese and Traditional Chinese texts.
 - **The Hyprland config** in `dots/.config/hypr` (the Lua config, Hyprland 0.55 or newer).
 - **The session**: uwsm, the systemd user units, the tools in `tools/` that install them (`install-main.sh`,
   `uwsm-setup.sh`, `greetd-setup.sh`, `fonts-install.sh`) and the update script

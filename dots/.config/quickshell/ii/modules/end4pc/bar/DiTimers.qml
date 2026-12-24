@@ -33,7 +33,7 @@ RowLayout {
         icon: diTimersRoot.di.timerRunning() ? "pause" : "play_arrow"
         iconSize: diTimersRoot.di.isMaterial ? 24 : 16
         color: diTimersRoot.di.contentColor
-        label: diTimersRoot.di.timerRunning() ? Tr.tr("Pause") : Translation.tr("Play")
+        label: diTimersRoot.di.timerRunning() ? Tr.tr("Pause") : Tr.tr("Start")
         onClicked: diTimersRoot.di.toggleActiveTimer()
     }
 

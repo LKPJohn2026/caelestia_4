@@ -93,7 +93,7 @@ ApiStrategy {
                 const functionName = functionCall.function.name;
                 const functionArgs = JSON.parse(functionCall.function.arguments) || {}; // Args are given as string???
                 const functionId = functionCall.id;
-                const newContent = `\n\n[[ Function: ${functionName}(${JSON.stringify(functionArgs, null, 2)}) ]]\n`;
+                const newContent = functionLine(functionName, functionArgs);
                 message.rawContent += newContent;
                 message.content += newContent;
                 message.functionName = functionName;

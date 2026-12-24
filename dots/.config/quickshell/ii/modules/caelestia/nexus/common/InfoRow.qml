@@ -3,6 +3,7 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Layouts
 import Caelestia.Config
+import Caelestia.I18n
 import qs.modules.caelestia.components
 import qs.modules.caelestia.adapters
 import qs.modules.caelestia.nexus.common
@@ -22,7 +23,7 @@ ConnectedRect {
 
     Accessible.role: Accessible.StaticText
     Accessible.name: label.text
-    Accessible.description: [subtext, value.text].filter(s => s).join(". ")
+    Accessible.description: subtext && value.text ? Tr.trCtx("%1. %2", "two sentences").arg(subtext).arg(value.text) : subtext || value.text
 
     Component {
         id: iconComp

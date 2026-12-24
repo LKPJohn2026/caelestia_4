@@ -3,6 +3,7 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Layouts
 import Caelestia.Config
+import Caelestia.I18n
 import qs.modules.caelestia.components
 import qs.modules.caelestia.adapters
 
@@ -123,7 +124,8 @@ StyledRect {
                                 anchors.verticalCenter: parent.verticalCenter
                                 anchors.leftMargin: homeIcon.active ? Tokens.padding.extraSmall : 0
 
-                                text: folder.modelData
+                                // caelestia4: "Home" is the path's token (cwd), only its text is translated, as in the sidebar
+                                text: folder.index === 0 && folder.modelData === "Home" ? Tr.tr("Home") : folder.modelData
                                 color: folder.index < root.dialog.cwd.length - 1 ? Colours.palette.m3onSurfaceVariant : Colours.palette.m3onSurface
                                 font: Tokens.font.body.builders.small.weight(Font.Bold).build()
                             }

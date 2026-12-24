@@ -20,15 +20,12 @@ Singleton {
     property bool loaded: false
     property var keyringData: ({})
     
-    property var properties: {
+    // caelestia4: these say which entry is ours, so they are never translated: with another text the keyring would
+    // make a second entry instead of replacing the first
+    readonly property var properties: ({
         "application": "illogical-impulse",
-        "explanation": Translation.tr("For storing API keys and other sensitive information"),
-    }
-    property var propertiesAsArgs: Object.keys(root.properties).reduce(
-        function(arr, key) {
-            return arr.concat([key, root.properties[key]]);
-        }, []
-    )
+        "explanation": "For storing API keys and other sensitive information",
+    })
     property string keyringLabel: Translation.tr("%1 Safe Storage").arg("illogical-impulse")
 
     function setNestedField(path, value) {
@@ -69,17 +66,70 @@ Singleton {
         getData.running = true;
     }
 
+    // caelestia4: a save asked for while one runs is done after it, with the data of then
+    property bool saving: false
+    property bool saveAgain: false
+
     function saveKeyringData() {
+        if (root.saving) {
+            root.saveAgain = true;
+            return;
+        }
+        root.saving = true;
+        saveData.exited = false;
+        saveData.streamDone = false;
         saveData.stdinEnabled = true;
         saveData.running = true;
     }
 
+    // caelestia4: keys of source that target does not have, at every level; a value target has always stays
+    function addMissing(target, source) {
+        for (const key of Object.keys(source)) {
+            if (target[key] === undefined) target[key] = source[key];
+            else if (target[key] !== null && typeof target[key] === "object" && source[key] !== null && typeof source[key] === "object")
+                root.addMissing(target[key], source[key]);
+        }
+        return target;
+    }
+
+    // caelestia4: a save ended. store.sh prints the data when it found keys in an entry of an earlier version: they are
+    // taken over here too, or the next save would drop them
+    function saveEnded() {
+        if (!saveData.exited || !saveData.streamDone) return;
+        root.saving = false;
+        const found = savedOutput.text.trim();
+        if (found.startsWith("{")) {
+            try {
+                root.keyringData = root.addMissing(JSON.parse(JSON.stringify(root.keyringData ?? {})), JSON.parse(found));
+            } catch (e) {
+                console.error("[KeyringStorage] Could not read the keys of an earlier entry");
+            }
+        }
+        if (!root.saveAgain) return;
+        root.saveAgain = false;
+        root.saveKeyringData();
+    }
+
     Process {
         id: saveData
-        command: [
-            "secret-tool", "store", "--label=" + keyringLabel,
-            ...propertiesAsArgs,
-        ]
+        property bool exited: false
+        property bool streamDone: false
+        // caelestia4: through a script, which also clears away an entry an earlier version saved under a translated
+        // text, once its keys are in the new one
+        command: ["bash", Quickshell.shellPath("services/keyring/store.sh"), root.keyringLabel,
+            root.properties.application, root.properties.explanation]
+        onExited: (exitCode, exitStatus) => {
+            if (exitCode !== 0) console.error("[KeyringStorage] The keyring did not take the data, exit code " + exitCode);
+            saveData.exited = true;
+            root.saveEnded();
+        }
+        stdout: StdioCollector {
+            id: savedOutput
+            onStreamFinished: {
+                saveData.streamDone = true;
+                root.saveEnded();
+            }
+        }
         onRunningChanged: {
             if (saveData.running) {
                 // console.log("[KeyringStorage] Saving with command: '" + saveData.command.join("' '") + "'");

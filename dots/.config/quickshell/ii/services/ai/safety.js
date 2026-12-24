@@ -1503,9 +1503,14 @@ function ruleDecision(cmd, rules, tainted) {
 
 // ---- Output, the sandbox, the window class
 
+function cutLine(cutText, left) {
+    return (typeof cutText === "string" && cutText !== "" ? cutText : "[... %1 characters left out ...]").replace("%1", String(left));
+}
+
 // Tool output for the model and the chat: unchanged up to limit characters, else its first 60% and last 40% around a
-// line that says how much is gone. limit <= 0 (or not a number) is no cap
-function capOutput(text, limit) {
+// line that says how much is gone. limit <= 0 (or not a number) is no cap. cutText: that line for the chat, %1 the
+// number (default: the English one, which the model gets)
+function capOutput(text, limit, cutText) {
     const s = String(text ?? ""), max = Math.floor(Number(limit));
     if (!(max > 0) || s.length <= max) return s;
     const low = k => { const c = s.charCodeAt(k); return c >= 0xDC00 && c <= 0xDFFF; };
@@ -1515,7 +1520,7 @@ function capOutput(text, limit) {
     if (tail < s.length && tail > 0 && low(tail) && high(tail - 1)) tail += 1;
     let left = 0;
     for (let k = head; k < tail; k++) if (!(low(k) && k > head && high(k - 1))) left += 1;
-    return s.slice(0, head) + "\n[... " + left + " characters left out ...]\n" + s.slice(tail);
+    return s.slice(0, head) + "\n" + cutLine(cutText, left) + "\n" + s.slice(tail);
 }
 
 // A running command's output, kept within the cap while it comes in (a command can print without end): the first
@@ -1549,14 +1554,14 @@ function outputAdd(buf, text) {
     return buf;
 }
 
-function outputText(buf) {
+function outputText(buf, cutText) {
     if (buf.mid === 0) return buf.head + buf.tail;
     const low = ch => { const c = ch.charCodeAt(0); return c >= 0xDC00 && c <= 0xDFFF; };
     const high = ch => { const c = ch.charCodeAt(0); return c >= 0xD800 && c <= 0xDBFF; };
     let head = buf.head, tail = buf.tail;
     if (head.length > 0 && high(head[head.length - 1]) && low(buf.midFirst)) head = head.slice(0, -1); // no half pair
     if (tail.length > 0 && low(tail[0]) && high(buf.midLast)) tail = tail.slice(1);
-    return head + "\n[... " + buf.left + " characters left out ...]\n" + tail;
+    return head + "\n" + cutLine(cutText, buf.left) + "\n" + tail;
 }
 
 // The user's command rules file: { "deny": [glob], "allow": [glob] }. What can't be read gives no allow rules (so

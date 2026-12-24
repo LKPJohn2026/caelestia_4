@@ -10,7 +10,7 @@ QuickToggleModel {
     property bool auto: Config.options.light.night.automatic
 
     name: Translation.tr("Night Light")
-    statusText: (auto ? Translation.tr("Auto, ") : "") + (toggled ? Translation.tr("Active") : Translation.tr("Inactive"))
+    statusText: auto ? (toggled ? Translation.tr("Auto, Active") : Translation.tr("Auto, Inactive")) : (toggled ? Translation.tr("Active") : Translation.tr("Inactive"))
 
     toggled: Hyprsunset.temperatureActive
     icon: auto ? "night_sight_auto" : "bedtime"

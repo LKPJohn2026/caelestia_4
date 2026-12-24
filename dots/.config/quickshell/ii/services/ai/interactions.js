@@ -204,7 +204,8 @@ function handleDelta(st, ev, msg) {
     }
 }
 
-function handleStop(st, ev, msg) {
+// functionLine (ApiStrategy.qml): the line that names a call in the chat, in the user's language
+function handleStop(st, ev, msg, functionLine) {
     const step = st.steps[ev.index];
     if (!step)
         return;
@@ -222,14 +223,15 @@ function handleStop(st, ev, msg) {
         step.arguments = args ?? {};
         st.calls.push({ "name": step.name, "args": step.arguments, "id": step.id });
         closeThink(st, msg);
-        append(msg, `\n\n[[ Function: ${step.name}(${JSON.stringify(step.arguments, null, 2)}) ]]\n`);
+        append(msg, typeof functionLine === "function" ? functionLine(step.name, step.arguments)
+            : `\n\n[[ Function: ${step.name}(${JSON.stringify(step.arguments, null, 2)}) ]]\n`);
     }
     if (step.type === "google_search_call")
         addQueries(msg, step.arguments?.queries);
 }
 
 // One SSE event (parsed JSON). Returns { tokenUsage } when usage arrives.
-function handleEvent(st, ev, msg) {
+function handleEvent(st, ev, msg, functionLine) {
     switch (ev.event_type) {
     case "step.start":
         st.steps[ev.index] = copy(ev.step ?? {});
@@ -245,7 +247,7 @@ function handleEvent(st, ev, msg) {
         handleDelta(st, ev, msg);
         return {};
     case "step.stop":
-        handleStop(st, ev, msg);
+        handleStop(st, ev, msg, functionLine);
         return {};
     case "interaction.completed": {
         closeThink(st, msg);
@@ -270,13 +272,13 @@ function handleEvent(st, ev, msg) {
 }
 
 // One stdout line from curl.
-function handleLine(st, line, msg) {
+function handleLine(st, line, msg, functionLine) {
     if (line.startsWith("data:")) {
         st.sawSse = true;
         const data = line.slice(5).trim();
         if (data === "[DONE]" || data.length === 0)
             return {};
-        return handleEvent(st, JSON.parse(data), msg);
+        return handleEvent(st, JSON.parse(data), msg, functionLine);
     }
     if (line.startsWith("event:") || line.startsWith("id:") || line.startsWith(":")) {
         st.sawSse = true;

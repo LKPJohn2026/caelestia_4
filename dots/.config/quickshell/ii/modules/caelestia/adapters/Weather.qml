@@ -7,6 +7,7 @@ import Caelestia
 import Caelestia.Config
 import Caelestia.I18n
 import qs.modules.caelestia.utils
+import qs.services as E4 // caelestia4: keep (Translation: times in the chosen language)
 
 Singleton {
     id: root
@@ -28,8 +29,17 @@ Singleton {
     readonly property string feelsLike: formatTemp(cc?.feelsLikeC)
     readonly property int humidity: cc?.humidity ?? 0
     readonly property real windSpeed: cc?.windSpeed ?? 0
-    readonly property string sunrise: cc ? Tr.formatDateTime(new Date(cc.sunrise), Units.twelveHourClock ? "h:mm A" : "h:mm") : "--:--"
-    readonly property string sunset: cc ? Tr.formatDateTime(new Date(cc.sunset), Units.twelveHourClock ? "h:mm A" : "h:mm") : "--:--"
+    // caelestia4: the AM/PM marker on the language's side (午後3:04)
+    readonly property string sunrise: cc ? E4.Translation.formatTime(new Date(cc.sunrise)) : "--:--"
+    readonly property string sunset: cc ? E4.Translation.formatTime(new Date(cc.sunset)) : "--:--"
+
+    // caelestia4: the language for place names ("zh-TW": a bare "zh" doesn't say which script). The names already shown
+    // are asked for again when it changes
+    readonly property string geoLang: (Tr.locale.name === "C" ? "en" : Tr.locale.name).replace("_", "-")
+    onGeoLangChanged: {
+        if (city || loc) // not while the shell starts: ServiceLoader asks then
+            reload(true);
+    }
 
     readonly property var cachedCities: new Map()
 
@@ -39,7 +49,8 @@ Singleton {
         return Units.formatTemp(value, unit, compact);
     }
 
-    function reload(): void {
+    // caelestia4: `again`: ask for the automatic location's name even though the location is known (a new language)
+    function reload(again = false): void {
         const configLocation = GlobalConfig.services.weatherLocation;
 
         if (configLocation) {
@@ -49,12 +60,15 @@ Singleton {
             } else {
                 fetchCoordsFromCity(configLocation);
             }
-        } else if ((!loc || timer.elapsed() > 900) && !ipApiRequestPending && Date.now() >= ipApiBlockedUntil) {
+        } else if ((!loc || again || timer.elapsed() > 900) && !ipApiRequestPending && Date.now() >= ipApiBlockedUntil) {
             ipApiRequestPending = true;
 
             // caelestia4: plain http, as ip-api's free tier has no https: the lookup (and the reply) can be seen and
             // changed on the way. Setting services.weatherLocation skips it.
-            Requests.get("http://ip-api.com/json?fields=status,message,city,lat,lon", (text, metadata) => {
+            // It has city names in a few languages; the others get the English one
+            const nameLang = geoLang === "zh-CN" ? geoLang : geoLang.split("-")[0];
+            const langQuery = ["zh-CN", "ja", "de", "es", "fr", "ru"].includes(nameLang) ? `&lang=${nameLang}` : "";
+            Requests.get(`http://ip-api.com/json?fields=status,message,city,lat,lon${langQuery}`, (text, metadata) => {
                 ipApiRequestPending = false;
                 recordIpApiRateLimit(metadata);
 
@@ -160,14 +174,20 @@ Singleton {
         return mapping[cityName] || cityName;
     }
 
-    function cacheCity(coords: string, cityName: string): void {
-        cachedCities.set(coords, cityName);
+    // caelestia4: kept per language: "ja-JP|35.6,139.7"
+    function cityKey(coords: string): string {
+        return `${geoLang}|${coords}`;
+    }
+
+    function cacheCity(key: string, cityName: string): void {
+        cachedCities.set(key, cityName);
         citiesSaveTimer.restart();
     }
 
     function fetchCityFromCoords(coords: string): void {
-        if (cachedCities.has(coords)) {
-            city = cachedCities.get(coords);
+        const key = cityKey(coords);
+        if (cachedCities.has(key)) {
+            city = cachedCities.get(key);
             return;
         }
 
@@ -178,9 +198,8 @@ Singleton {
         }
 
         const [lat, lon] = coords.split(",").map(s => s.trim());
-        const lang = Tr.locale.name.split("_")[0] || "en";
 
-        const nominatimUrl = `https://nominatim.openstreetmap.org/reverse?lat=${lat}&lon=${lon}&format=geocodejson&accept-language=${lang}`;
+        const nominatimUrl = `https://nominatim.openstreetmap.org/reverse?lat=${lat}&lon=${lon}&format=geocodejson&accept-language=${geoLang}`;
         const nominatimHeaders = {
             "User-Agent": `caelestia-shell/${CUtils.version} (+https://github.com/caelestia-dots/shell)`
         };
@@ -198,8 +217,11 @@ Singleton {
             if (geo) {
                 const geoCity = geo.type === "city" ? geo.name : geo.city;
                 if (geoCity) {
-                    city = fixCityName(geoCity);
-                    cacheCity(coords, city);
+                    const name = fixCityName(geoCity);
+                    cacheCity(key, name);
+                    // caelestia4: an answer in a language left behind must not replace the new one's
+                    if (key === cityKey(coords))
+                        city = name;
                     return;
                 }
             }
@@ -295,8 +317,9 @@ Singleton {
 
     function getWeatherCondition(code: string): string {
         const conditions = {
-            "0": Tr.tr("Clear"),
-            "1": Tr.tr("Clear"),
+            // caelestia4: with a context: on its own "Clear" was translated as the button that empties a list
+            "0": Tr.trCtx("Clear", "weather condition"),
+            "1": Tr.trCtx("Clear", "weather condition"),
             "2": Tr.tr("Partly cloudy"),
             "3": Tr.tr("Overcast"),
             "45": Tr.tr("Fog"),
@@ -378,7 +401,7 @@ Singleton {
                 return;
 
             const data = {};
-            root.cachedCities.forEach((cityName, coords) => data[coords] = cityName);
+            root.cachedCities.forEach((cityName, key) => data[key] = cityName);
             citiesStorage.setText(JSON.stringify(data));
         }
     }
@@ -395,9 +418,10 @@ Singleton {
         onLoaded: {
             try {
                 const data = JSON.parse(text());
-                for (const [coords, cityName] of Object.entries(data))
-                    if (!root.cachedCities.has(coords))
-                        root.cachedCities.set(coords, cityName);
+                // caelestia4: a key without a language is from before names were kept per language
+                for (const [key, cityName] of Object.entries(data))
+                    if (key.includes("|") && !root.cachedCities.has(key))
+                        root.cachedCities.set(key, cityName);
             } catch (error) {
                 console.warn(lc, `Unable to parse cached cities: ${error}`);
             }

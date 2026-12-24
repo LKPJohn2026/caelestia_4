@@ -208,7 +208,7 @@ StyledRect {
                         anchors.verticalCenterOffset: 1
 
                         sourceComponent: MaterialIcon {
-                            text: Icons.getNotifIcon(root.modelData?.summary ?? "", root.modelData?.urgency ?? NotificationUrgency.Normal)
+                            text: Icons.getNotifIcon(root.modelData?.summary ?? "", root.modelData?.urgency ?? NotificationUrgency.Normal, root.modelData?.appName ?? "")
                             color: root.modelData?.urgency === NotificationUrgency.Critical ? Colours.palette.m3onError : root.modelData?.urgency === NotificationUrgency.Low ? Colours.palette.m3onSurface : Colours.palette.m3onSecondaryContainer
                             fontStyle: Tokens.font.icon.medium
                         }
@@ -277,7 +277,7 @@ StyledRect {
             TextMetrics {
                 id: appNameMetrics
 
-                text: root.modelData?.appName ?? ""
+                text: Strings.notifApp(root.modelData?.appName ?? "") // caelestia4: the shell's own senders are translated
                 font: appName.font
                 elide: Text.ElideRight
                 elideWidth: expandBtn.x - time.width - timeSep.width - summary.x - root.Tokens.spacing.small * 3

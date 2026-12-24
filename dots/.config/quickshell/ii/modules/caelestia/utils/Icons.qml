@@ -215,8 +215,9 @@ Singleton {
         return weatherIcons[code] ?? "air";
     }
 
-    function getNotifIcon(summary: string, urgency: int): string {
-        const fallback = urgency === NotificationUrgency.Critical ? "release_alert" : "chat";
+    function getNotifIcon(summary: string, urgency: int, appName = ""): string {
+        // caelestia4: the rules look for English words, so the recorder's translated notifications go by their sender
+        const fallback = urgency === NotificationUrgency.Critical ? "release_alert" : appName === "Recorder" ? "screen_record" : "chat";
         return matchIcon(summary.toLowerCase(), notifIconRules, fallback);
     }
 

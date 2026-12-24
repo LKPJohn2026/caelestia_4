@@ -15,6 +15,9 @@ Scope {
     // undefined means "leave it alone". Reads the global layer (GlobalConfig), not a screen's Config.
     // Clock format: Auto follows the locale; end-4's clocks use time.format (desktop cookie / digital clock, DateTime)
     readonly property var end4Wanted: ({
+            // One language for the whole shell. This one can also be taken over from config.json, see adoptLanguage
+            // (a name by hand that is no language gives the system's, for the scripts that read this copy too)
+            "language.ui": root.isLanguage(GlobalConfig.general.language) ? GlobalConfig.general.language : "auto",
             "time.format": Units.twelveHourClock ? "h:mm AP" : "hh:mm",
             // AI chat, settings app, overlay
             "appearance.transparency.enable": GlobalConfig.appearance.transparency.enabled,
@@ -51,9 +54,35 @@ Scope {
         return node;
     }
 
+    // caelestia4: whether Qt knows a language of this name (an empty name would be the system's)
+    function isLanguage(name: string): bool {
+        return name.trim() !== "" && Qt.locale(name).name !== "C";
+    }
+
+    // caelestia4: the language goes both ways. language.ui was a setting of its own, scripts/ai/gemini-translate.sh writes
+    // it, and an edit of either file by hand should count. language.synced holds what both last agreed on, so whichever
+    // differs from it is the one that was changed; with both changed, Caelestia's wins. On the first start with one
+    // language setting it is "auto": a language picked for the end-4 parts alone, and none for the panels, becomes the shell's.
+    // True when general.language was changed here, which brings syncEnd4 back
+    function adoptLanguage(): bool {
+        const language = E4C.Config.options.language;
+        const wanted = end4Wanted["language.ui"];
+        const found = language.ui.trim() || "auto";
+        if (found !== wanted && wanted === language.synced && (found === "auto" || isLanguage(found))) {
+            language.synced = found;
+            GlobalConfig.general.language = found === "auto" ? "" : found;
+            return true;
+        }
+        if (language.synced !== wanted)
+            language.synced = wanted;
+        return false;
+    }
+
     function syncEnd4(): void {
         // caelestia4: before config.json is loaded the options are end-4's defaults; a write then would be lost
         if (!E4C.Config.ready)
+            return;
+        if (adoptLanguage())
             return;
         for (const [path, want] of Object.entries(end4Wanted)) {
             if (want === undefined || end4Value(path) === want)

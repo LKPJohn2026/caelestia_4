@@ -15,10 +15,19 @@ ColumnLayout {
         : Appearance.colors.colOnSecondaryContainer
     property var textHorizontalAlignment: Text.AlignHCenter
 
+    // caelestia4: 午前 and 오전 in the time have a taller line and reach lower than digits and Latin letters: the time keeps
+    // its height and the date below moves down, so they don't overlap
+    readonly property bool cjkTime: /[\u3040-\u9fff\uac00-\ud7af]/.test(timeTextTop.text)
+
     // Time
     ClockText {
         id: timeTextTop
-        text: clockColumn.isVertical ? DateTime.time.split(":")[0].padStart(2, "0") : DateTime.time
+        Layout.preferredHeight: clockColumn.cjkTime ? timeMetrics.height : -1
+        FontMetrics {
+            id: timeMetrics
+            font: timeTextTop.font
+        }
+        text: clockColumn.isVertical ? DateTime.hourStr : DateTime.time
         color: clockColumn.colText
         horizontalAlignment: Text.AlignHCenter
         font {
@@ -39,7 +48,7 @@ ColumnLayout {
         visible: active
         sourceComponent: ClockText {
             id: timeTextBottom
-            text: DateTime.time.split(":")[1].split(" ")[0].padStart(2, "0")
+            text: DateTime.minuteStr
             color: clockColumn.colText
             horizontalAlignment: clockColumn.textHorizontalAlignment
             font {
@@ -55,6 +64,8 @@ ColumnLayout {
     ClockText {
         visible: Config.options.background.widgets.clock.digital.showDate
         Layout.topMargin: -20
+        // (as padding, since the text's change animation puts it back at the y it was made at)
+        topPadding: clockColumn.cjkTime ? Math.round(timeTextTop.font.pixelSize * 0.2) : 0
         Layout.fillWidth: true
         text: DateTime.longDate
         color: clockColumn.colText

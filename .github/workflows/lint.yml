@@ -26,7 +26,7 @@ jobs:
       - name: Tools
         # What ci-lint.sh and its tests (tools/tests/*/run.*) need, and only what the runner image lacks (it usually
         # has python3, node, jq, shellcheck, visudo and PyGObject, not luac or lua: tools/tests/agent-binds runs
-        # nexus-keybinds.py, which needs lua). Ubuntu's mirrors fail now and then (DNS,
+        # nexus-keybinds.py, which needs lua; msgfmt checks the translations). Ubuntu's mirrors fail now and then (DNS,
         # a mirror down): apt retries each download, each apt-get is cut off after 3 minutes, and the step is tried 3
         # times a minute apart before the job fails. ci-lint.sh and the tests fail on anything still missing (CI=true)
         run: |
@@ -38,6 +38,7 @@ jobs:
             { command -v lua5.4 >/dev/null || command -v lua >/dev/null; } || need+=(lua5.4)
           command -v jq >/dev/null || need+=(jq)
           command -v shellcheck >/dev/null || need+=(shellcheck)
+          command -v msgfmt >/dev/null || need+=(gettext)
           PATH="$PATH:/usr/sbin:/sbin" command -v visudo >/dev/null || need+=(sudo)
           has_gi || need+=(python3-gi gir1.2-glib-2.0)
           [ "${#need[@]}" -eq 0 ] && { echo "all tools there"; exit 0; }

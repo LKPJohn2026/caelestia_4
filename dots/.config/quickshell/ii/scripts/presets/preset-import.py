@@ -98,6 +98,7 @@ import fcntl
 import filecmp
 import hashlib
 import http.client as http_client
+import importlib.util
 import json
 import os
 import re
@@ -1746,11 +1747,24 @@ def forget(ws):
     save(WORKSPACES, mapping)
 
 
+def tr(text):
+    """The text in the shell's language (caelestia4/tr.py); English when that can't be loaded. Only the notifications go
+    through it: Nexus says the rest in its own words, and what is printed is for a terminal"""
+    try:
+        sys.dont_write_bytecode = True  # no __pycache__ among the shell's files
+        spec = importlib.util.spec_from_file_location("c4_tr", Path(__file__).resolve().parent.parent / "caelestia4/tr.py")
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        return module.tr(text)
+    except Exception:  # a notification is never worth a preset that isn't applied
+        return text
+
+
 def notify(text):
     # one notification, replaced by the next press's; none without libnotify
     if shutil.which("notify-send"):
         subprocess.run(["notify-send", "-a", "Presets", "-i", "palette",
-                        "-h", "string:x-canonical-private-synchronous:preset", "Preset", text], check=False)
+                        "-h", "string:x-canonical-private-synchronous:preset", tr("Preset"), text], check=False)
 
 
 def list_presets(as_json):
@@ -2391,7 +2405,7 @@ def main():
         if not args.save_layout:
             print("presets are off (turn them on: Nexus > Wallpaper & style > Presets, or --enable)")
             if args.step:
-                notify("Presets are off")
+                notify(tr("Presets are off"))
         return
     if args.save_layout:
         return save_layout()

@@ -224,32 +224,9 @@ Item {
 
                     SelectRow {
                         setting: "c:general.language"
-                        label: Tr.tr("Language")
-                        subtext: Tr.tr("For the panels and these settings")
-                        menuItems: [autoLang, ...langItems.instances]
-
-                        MenuItem {
-                            id: autoLang
-
-                            text: Tr.tr("Automatic")
-                            value: ""
-                        }
-
-                        Variants {
-                            id: langItems
-
-                            model: Tr.supportedLanguages
-
-                            MenuItem {
-                                required property string modelData
-
-                                value: modelData
-                                text: {
-                                    const locale = Qt.locale(modelData);
-                                    return locale.name === "C" ? modelData : locale.nativeLanguageName || locale.name;
-                                }
-                            }
-                        }
+                        subtext: Tr.tr("For the whole shell")
+                        // caelestia4: a language that isn't among the choices (one of end-4's)
+                        fallbackText: Tr.locale.nativeLanguageName
                     }
 
                     // x:appearance.darkTheme: the colour scheme's mode, as Wallpaper & style sets it

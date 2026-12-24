@@ -9,6 +9,8 @@ StyledRect {
 
     required property var dialog
     required property FolderContents folder
+    // caelestia4: both buttons as wide as the longer label; which one that is depends on the language
+    readonly property real buttonWidth: Math.max(selectText.implicitWidth, cancelText.implicitWidth) + Tokens.padding.medium * 2
 
     implicitHeight: inner.implicitHeight + Tokens.padding.medium * 2
 
@@ -50,7 +52,7 @@ StyledRect {
             color: Colours.tPalette.m3surfaceContainerHigh
             radius: Tokens.rounding.medium
 
-            implicitWidth: cancelText.implicitWidth + Tokens.padding.medium * 2
+            implicitWidth: root.buttonWidth
             implicitHeight: cancelText.implicitHeight + Tokens.padding.medium * 2
 
             StateLayer {
@@ -73,7 +75,7 @@ StyledRect {
             color: Colours.tPalette.m3surfaceContainerHigh
             radius: Tokens.rounding.medium
 
-            implicitWidth: cancelText.implicitWidth + Tokens.padding.medium * 2
+            implicitWidth: root.buttonWidth
             implicitHeight: cancelText.implicitHeight + Tokens.padding.medium * 2
 
             StateLayer {

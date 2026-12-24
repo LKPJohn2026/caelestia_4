@@ -613,7 +613,7 @@ Singleton {
                         property real y: 300
                         property real z: 0
                         property string content: "Hello world"
-                        property string fontFamily: "Caveat"
+                        property string fontFamily: "Pacifico" // caelestia4: was Caveat, which has no Vietnamese letters with two marks
                         property int fontSize: 72
                         property string color: "" // "" = automatic, otherwise an Appearance color name
                         property string alignment: "center" // "left", "center", "right"
@@ -801,7 +801,10 @@ Singleton {
             }
 
             property JsonObject language: JsonObject {
-                property string ui: "auto" // UI language. "auto" for system locale, or specific language code like "zh_CN", "en_US"
+                // caelestia4: the shell's copy of Caelestia's general.language ("auto": the system's), for the scripts that
+                // read this file. A value written here by hand goes into general.language (ServiceLoader)
+                property string ui: "auto"
+                property string synced: "auto" // caelestia4: `ui` as ServiceLoader last left it, to tell a hand edit from an old copy
                 property JsonObject translator: JsonObject {
                     property string engine: "auto" // Run `trans -list-engines` for available engines. auto should use google
                     property string targetLanguage: "auto" // Run `trans -list-all` for available languages

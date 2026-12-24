@@ -33,8 +33,8 @@ Item {
     property color colMinuteHand: Appearance.colors.colTertiary
     property color colSecondHand: Appearance.colors.colPrimary
 
-    readonly property list<string> clockNumbers: DateTime.time.split(/[: ]/)
-    readonly property int clockHour: parseInt(clockNumbers[0]) % 12
+    // caelestia4: from the clock, not read back from the shown time, which can start with the AM/PM marker (午後3:04)
+    readonly property int clockHour: DateTime.hour24 % 12
     readonly property int clockMinute: DateTime.clock.minutes
     readonly property int clockSecond: DateTime.clock.seconds
 

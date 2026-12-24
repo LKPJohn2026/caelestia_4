@@ -127,14 +127,25 @@ Singleton {
         "fiveHourShort": Translation.tr("5h %1%"),
         "cost": Translation.tr("Cost so far: %1 (equivalent; since the agent started)"),
         "lastTurn": Translation.tr("Last turn: %1 in, %2 out, %3 cached"),
-        "group": Qt.locale().groupSeparator || ","
+        "group": Translation.locale?.groupSeparator || ","
     })
     readonly property var words: ({
         "kinds": root.kindWords,
         "statuses": root.statusWords,
         "plan": Translation.tr("Plan"),
-        "notes": { "stopped": Translation.tr("Stopped.") }
+        "notes": { "stopped": Translation.tr("Stopped.") },
+        "hidden": root.hiddenWords
     })
+    // What stands in a message for something the chat does not show (acp.js setWords, present.js toolOutput)
+    readonly property var hiddenWords: ({
+        "cut": Translation.tr("[... cut ...]"),
+        "image": Translation.tr("[image not shown]"),
+        "audio": Translation.tr("[audio not shown]"),
+        "file": Translation.tr("[file: %1]"),
+        "content": Translation.tr("[content not shown]"),
+        "terminal": Translation.tr("[terminal output not shown]")
+    })
+    onHiddenWordsChanged: if (root.sess) Acp.setWords(root.sess, root.hiddenWords)
 
     function kindText(kind: string): string {
         return root.kindWords[kind] ?? root.kindWords.other;
@@ -283,6 +294,7 @@ Singleton {
     readonly property bool usageShowLimits: Config.options?.ai?.acp?.usage?.showLimits ?? true
     onUsageShowCostChanged: root.refreshUsage()
     onUsageShowLimitsChanged: root.refreshUsage()
+    onUsageWordsChanged: root.refreshUsage() // another language
 
     // Computer use (ai.acp.computerUse, ai.acp.handsServers, handsBlocked): sent to the agent only at a session's start
     // (startParams()), so a change while a session runs restarts the agent at the next send (sendUserMessage). Until
@@ -1150,7 +1162,8 @@ Singleton {
 
     function resetTime(epochS: real): string {
         const d = new Date(epochS * 1000);
-        return Qt.formatDateTime(d, d.toDateString() === new Date().toDateString() ? "hh:mm" : "ddd hh:mm");
+        const time = Translation.formatTime(d);
+        return d.toDateString() === new Date().toDateString() ? time : Translation.formatDate(d, "weekdayShort") + " " + time;
     }
 
     // The configured computer-use server names: ai.acp.handsServers holds { name, stop, match } entries (a plain name
@@ -1201,6 +1214,7 @@ Singleton {
         const cfg = Object.assign({}, root.startCfg ?? root.handsConfig(),
             { "scanCommand": Safety.scanCommand, "claudeMeta": root.startMeta });
         Acp.setHandsConfig(root.sess, cfg);
+        Acp.setWords(root.sess, root.hiddenWords);
     }
 
     // The options changed while a session runs. The agent keeps what its start sent until the next send restarts it;
@@ -1386,7 +1400,7 @@ Singleton {
         const entry = m?.kind === "tool" ? root.sess.toolCalls[m.toolCallId] : null;
         return Present.messageContent(m, entry, root.words, {
             "breakFences": Safety.breakFences,
-            "capOutput": Safety.capOutput,
+            "capOutput": (text, limit) => Safety.capOutput(text, limit, Translation.tr("[... %1 characters left out ...]")),
             "limit": Config.options?.ai?.toolOutputLimit ?? 12000
         });
     }
@@ -1680,7 +1694,7 @@ Singleton {
         if (res.error) {
             const kind = Acp.errorKind(res.error);
             if (kind === "auth") {
-                root.addMessage(Translation.tr("The agent is not signed in. %1").arg(root.agent.login), root.interfaceRole);
+                root.addMessage(Translation.tr("The agent is not signed in. %1").arg(Translation.tr(root.agent.login)), root.interfaceRole);
                 root.fail();
                 return;
             }
@@ -1831,7 +1845,7 @@ Singleton {
         if (root.discardTurn) {
             // The chat was cleared: a new session follows, and nothing of this turn is shown
         } else if (r.notice === "auth")
-            root.addMessage(Translation.tr("The agent is not signed in. %1").arg(root.agent.login), root.interfaceRole);
+            root.addMessage(Translation.tr("The agent is not signed in. %1").arg(Translation.tr(root.agent.login)), root.interfaceRole);
         else if (r.notice === "error")
             root.addMessage(Translation.tr("The agent could not answer: %1").arg(root.plainError(r.error.message)), root.interfaceRole);
         else if (r.notice === "max_tokens")

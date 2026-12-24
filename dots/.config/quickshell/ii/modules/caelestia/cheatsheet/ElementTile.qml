@@ -52,6 +52,9 @@ StyledRect {
         width: parent.width - 6
         horizontalAlignment: Text.AlignHCenter
         elide: Text.ElideRight
+        // Long names (Rutherfordium, マグネシウム) shrink before they are cut
+        fontSizeMode: Text.HorizontalFit
+        minimumPointSize: 6
         text: root.modelData.name ? Tr.trCtx(root.modelData.name, "chemical element") : ""
         font: Tokens.font.label.small
         color: Colours.palette.m3onSurfaceVariant

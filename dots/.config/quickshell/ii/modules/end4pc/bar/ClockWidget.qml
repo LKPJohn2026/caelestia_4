@@ -15,8 +15,18 @@ BarWidgetSwitcher {
     property color contentColor: Appearance.colors.colOnLayer1
     property bool contentColorOverridden: false
     readonly property bool showDate: true
-    readonly property string dateTimeString: DateTime.time
-    readonly property bool hasAmPm: dateTimeString.toLowerCase().includes("am") || dateTimeString.toLowerCase().includes("pm")
+    // caelestia4: the time and its AM/PM marker apart ({time, marker, markerFirst}; no marker on a 24-hour clock). The
+    // fork looked for the letters am and pm, but the marker is the language's own (CH, 午後, 오후), and Japanese, Korean
+    // and Chinese write it before the time.
+    readonly property var timeParts: Translation.timeParts(DateTime.clock.date)
+    readonly property bool hasAmPm: timeParts.marker !== ""
+    // One entry per line of the vertical bar's clock
+    readonly property var timeLines: {
+        const lines = root.timeParts.time.split(":");
+        if (!root.hasAmPm)
+            return lines;
+        return root.timeParts.markerFirst ? [root.timeParts.marker].concat(lines) : lines.concat([root.timeParts.marker]);
+    }
 
     colDefault: Component {
         ColumnLayout {
@@ -29,7 +39,7 @@ BarWidgetSwitcher {
                 spacing: -4
 
                 Repeater {
-                    model: root.dateTimeString.split(/[: ]/)
+                    model: root.timeLines
                     delegate: StyledText {
                         textFormat: Text.PlainText
                         required property string modelData
@@ -38,7 +48,7 @@ BarWidgetSwitcher {
                         font.letterSpacing: -0.9
                         font.features: { "tnum": 1 }
                         font.pixelSize: {
-                            if (modelData.match(/am|pm/i))
+                            if (modelData === root.timeParts.marker)
                                 return Appearance.font.pixelSize.smaller;
                             else
                                 return Appearance.font.pixelSize.large;
@@ -72,7 +82,7 @@ BarWidgetSwitcher {
                 spacing: -4
 
                 Repeater {
-                    model: DateTime.time.split(/[: ]/)
+                    model: root.timeLines
                     delegate: StyledText {
                         textFormat: Text.PlainText
                         required property string modelData
@@ -80,8 +90,9 @@ BarWidgetSwitcher {
                         horizontalAlignment: Text.AlignHCenter
                         font.letterSpacing: -0.2
                         font.features: { "tnum": 1 }
-                        font.pixelSize: modelData.match(/am|pm/i)
-                            ? Appearance.font.pixelSize.smallest - 2
+                        // Two letters stay readable at 8 px; Japanese, Korean and Chinese characters need more
+                        font.pixelSize: modelData === root.timeParts.marker
+                            ? Appearance.font.pixelSize.smallest - (root.timeParts.markerFirst ? 0 : 2)
                             : Appearance.font.pixelSize.small
                         color: Appearance.colors.colPrimary
                         text: modelData.padStart(2, "0")
@@ -137,11 +148,6 @@ BarWidgetSwitcher {
     rowMaterial: Component {
         RowLayout {
             spacing: 4
-            id: pill
-
-            property var timeParts: DateTime.time.split(/[: ]/)
-            property string ampm: timeParts.find(part => /^(am|pm)$/i.test(part)) ?? ""
-            property string time: timeParts.filter(part => !/^(am|pm)$/i.test(part)).join(":")
 
             StyledText {
                 textFormat: Text.PlainText
@@ -155,46 +161,53 @@ BarWidgetSwitcher {
                 leftPadding: 5
             }
 
-            Rectangle {
-                implicitWidth: timeText.implicitWidth + 16
-                implicitHeight: 24
-                Layout.alignment: Qt.AlignVCenter
-                radius: Appearance.rounding.full
-                color: Appearance.colors.colPrimary
+            // The time and, partly over its edge, the marker: the other way round where the language puts it first
+            RowLayout {
+                spacing: 4
+                layoutDirection: root.timeParts.markerFirst ? Qt.RightToLeft : Qt.LeftToRight
 
-                StyledText {
-                    id: timeText
-                    textFormat: Text.PlainText
-                    anchors.fill: parent
-                    horizontalAlignment: Text.AlignHCenter
-                    verticalAlignment: Text.AlignVCenter
-                    font.pixelSize: Appearance.font.pixelSize.smallie
-                    color: Appearance.colors.colOnPrimary
-                    font.weight: Font.Bold
-                    text: pill.time
-                    font.features: { "tnum": 1 }
-                    font.letterSpacing: -0.4
-                }
-            }
-
-            Rectangle {
-                visible: pill.ampm !== ""
-                z: 1
-                implicitWidth: ampmText.implicitWidth + 8
-                implicitHeight: 24
-                radius: Appearance.rounding.full
-                color: Appearance.colors.colTertiaryContainer
-                Layout.alignment: Qt.AlignVCenter
-                Layout.leftMargin: -10
-                StyledText {
-                    id: ampmText
-                    textFormat: Text.PlainText
-                    anchors.fill: parent
-                    horizontalAlignment: Text.AlignHCenter
-                    verticalAlignment: Text.AlignVCenter
-                    font.pixelSize: Appearance.font.pixelSize.smaller
+                Rectangle {
+                    implicitWidth: timeText.implicitWidth + 16
+                    implicitHeight: 24
+                    Layout.alignment: Qt.AlignVCenter
+                    radius: Appearance.rounding.full
                     color: Appearance.colors.colPrimary
-                    text: pill.ampm
+
+                    StyledText {
+                        id: timeText
+                        textFormat: Text.PlainText
+                        anchors.fill: parent
+                        horizontalAlignment: Text.AlignHCenter
+                        verticalAlignment: Text.AlignVCenter
+                        font.pixelSize: Appearance.font.pixelSize.smallie
+                        color: Appearance.colors.colOnPrimary
+                        font.weight: Font.Bold
+                        text: root.timeParts.time
+                        font.features: { "tnum": 1 }
+                        font.letterSpacing: -0.4
+                    }
+                }
+
+                Rectangle {
+                    visible: root.hasAmPm
+                    z: 1
+                    implicitWidth: ampmText.implicitWidth + 8
+                    implicitHeight: 24
+                    radius: Appearance.rounding.full
+                    color: Appearance.colors.colTertiaryContainer
+                    Layout.alignment: Qt.AlignVCenter
+                    Layout.leftMargin: root.timeParts.markerFirst ? 0 : -10
+                    Layout.rightMargin: root.timeParts.markerFirst ? -10 : 0
+                    StyledText {
+                        id: ampmText
+                        textFormat: Text.PlainText
+                        anchors.fill: parent
+                        horizontalAlignment: Text.AlignHCenter
+                        verticalAlignment: Text.AlignVCenter
+                        font.pixelSize: Appearance.font.pixelSize.smaller
+                        color: Appearance.colors.colPrimary
+                        text: root.timeParts.marker
+                    }
                 }
             }
         }

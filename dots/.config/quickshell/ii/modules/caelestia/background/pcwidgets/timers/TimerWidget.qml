@@ -106,6 +106,11 @@ AbstractBackgroundWidget {
                 }
 
                 StyledText {
+                    // caelestia4: a longer label (ストップウォッチ) shrinks to the card, then elides
+                    Layout.fillWidth: true
+                    fontSizeMode: Text.HorizontalFit
+                    minimumPixelSize: 10
+                    elide: Text.ElideRight
                     text: timerCard.label
                     font.pixelSize: Appearance.font.pixelSize.small
                     color: timerCard.textColor

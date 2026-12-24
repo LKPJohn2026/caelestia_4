@@ -34,7 +34,8 @@ Scope {
             readonly property ScreenName configScreenName: ScreenName { window: win }
             contentItem.Config.screen: configScreenName.name
             contentItem.Tokens.screen: configScreenName.name
-            title: Tr.tr("Send via Bluetooth")
+            // Not Tr: the window rule finds this title in translations/*.json (title_patterns in rules.lua)
+            title: E4.Translation.tr("Send via Bluetooth")
             color: Colours.palette.m3surface
             implicitWidth: 500
             implicitHeight: 440

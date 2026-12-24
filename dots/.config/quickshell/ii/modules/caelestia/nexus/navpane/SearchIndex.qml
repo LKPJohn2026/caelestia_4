@@ -88,11 +88,29 @@ QtObject {
 
     // ---- text helpers
 
-    // Lowercase, accents off, đ to d: "Độ trong suốt" -> "do trong suot"
+    // caelestia4: Japanese and Chinese are written without spaces, and Korean joins particles and compound words, so
+    // letters of these scripts match anywhere in a text, not only where a word starts (cjkScore). Kana, Chinese
+    // characters and Hangul syllables, without their punctuation (「」 and ・ end a word)
+    readonly property string _cjkLetters: "\\u3005-\\u3007\\u3040-\\u30fa\\u30fc-\\u30ff\\u3400-\\u9fff\\uac00-\\ud7a3"
+    readonly property var _cjk: new RegExp(`[${_cjkLetters}]`)
+    // The words of a folded text; a change between Latin and these letters ends one ("wi-fi接続" is "wi", "fi", "接続")
+    readonly property var _wordRe: new RegExp(`[a-z0-9]+|[${_cjkLetters}]+`, "g")
+    // The same for a typed word, where the rest stays together ("wi-fi"), without the punctuation of these scripts
+    readonly property var _tokenRe: new RegExp(`[${_cjkLetters}]+|[^${_cjkLetters}\\u3000-\\u303f\\u30fb]+`, "g")
+    readonly property var _cjkSpaceRe: new RegExp(`([${_cjkLetters}])\\s+(?=[${_cjkLetters}])`, "g")
+
+    // caelestia4: full-width Latin and half-width katakana, which input methods type, as the usual letters: "Ｗｉ－Ｆｉ"
+    // is "Wi-Fi"
+    function plainWidth(s: string): string {
+        return String(s).replace(/[\uff01-\uff9f]+/g, m => m.normalize("NFKC"));
+    }
+
+    // Lowercase, accents off, đ to d: "Độ trong suốt" -> "do trong suot". caelestia4: put together again (NFC) at the
+    // end, as NFD also takes Hangul syllables and voiced kana ("ダ") apart, which are letters of their own
     function fold(s: string): string {
         if (!s)
             return "";
-        return String(s).normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[đĐ]/g, "d").toLowerCase();
+        return root.plainWidth(s).normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[đĐ]/g, "d").normalize("NFC").toLowerCase();
     }
 
     // A Tr.mark string's English text (the msgid); other strings as they are
@@ -113,12 +131,12 @@ QtObject {
     }
 
     function words(s: string): var {
-        return s.split(/[^a-z0-9]+/).filter(w => w.length > 0);
+        return s.match(root._wordRe) ?? [];
     }
 
     // caelestia4: lowercase with the accents kept, for telling "mờ" from "mới" when the query has accents
     function lower(s: string): string {
-        return s ? String(s).normalize("NFC").toLowerCase() : "";
+        return s ? root.plainWidth(s).normalize("NFC").toLowerCase() : "";
     }
 
     function hasAccents(s: string): bool {
@@ -268,6 +286,8 @@ QtObject {
             const other = root.fold(otherText);
             it.fOther = fPath + " " + other;
             it.otherWords = root.words(other);
+            // caelestia4: for cjkScore: the texts apart, each with a copy without the spaces between these letters
+            it.cjkTexts = [it.fTitle, fPath, other].map(t => root._cjk.test(t) ? [t, t.replace(root._cjkSpaceRe, "$1")] : null);
             it.rOtherWords = root.rawWords(root.lower(otherText));
             it.prepTitle = Fuzzy.prepare(it.fTitle);
             it.prepTitleEn = it.fTitleEn === it.fTitle ? null : Fuzzy.prepare(it.fTitleEn);
@@ -469,7 +489,7 @@ QtObject {
         case "e4":
             {
                 const s = root._settings[it.id];
-                return s ? root.format(e, s.value, s) : "";
+                return s ? SettingFormat.format(e, s.value, s) : "";
             }
         case "h":
             {
@@ -482,48 +502,9 @@ QtObject {
                     v = Number(v);
                 else if (typeof v === "string")
                     v = v.replace(/^"(.*)"$/, "$1");
-                return root.format(e, v, null);
+                return SettingFormat.format(e, v, null);
             }
         }
-        return "";
-    }
-
-    // As RowSetting.format (same strings)
-    function format(entry: var, v: var, s: var): string {
-        if (v === undefined || v === null)
-            return "";
-        const same = (a, b) => s ? s.same(a, b) : String(a) === String(b);
-        const opt = (entry?.options ?? []).find(o => same(o.value, v));
-        if (opt)
-            return Tr.tr(opt.label);
-        if (typeof v === "boolean" || entry?.type === "bool")
-            return v ? Tr.trCtx("On", "setting value") : Tr.trCtx("Off", "setting value");
-        if (typeof v === "number") {
-            const n = String(Math.round(v * (entry?.scale ?? 1) * 100) / 100);
-            switch (entry?.unit) {
-            case "ms":
-                return Tr.tr("%1 ms").arg(n);
-            case "s":
-                return Tr.tr("%1 s").arg(n);
-            case "min":
-                return Tr.tr("%1 min").arg(n);
-            case "%":
-                return Tr.tr("%1 %").arg(n);
-            case "px":
-                return Tr.tr("%1 px").arg(n);
-            case "K":
-                return Tr.tr("%1 K").arg(n);
-            case "pt":
-                return Tr.tr("%1 pt").arg(n);
-            case "°":
-                return Tr.tr("%1°").arg(n);
-            }
-            return n;
-        }
-        if (typeof v === "string")
-            return v.length ? "“" + v + "”" : Tr.trCtx("empty", "an empty text setting");
-        if (Array.isArray(v))
-            return v.length ? Tr.trN("%n item", "%n items", v.length) : Tr.trCtx("none", "an empty list setting");
         return "";
     }
 
@@ -541,7 +522,6 @@ QtObject {
             rawTokens: []
         };
         const rest = [];
-        const rawRest = [];
         for (const raw of root.query.trim().split(/\s+/)) {
             const w = root.fold(raw);
             if (w === "is:changed" || w === "is:modified")
@@ -550,13 +530,17 @@ QtObject {
                 out.advanced = true;
             else if (w.length) {
                 rest.push(w);
-                rawRest.push(root.hasAccents(raw) ? root.lower(raw) : "");
+                const accents = root.hasAccents(raw);
+                // caelestia4: "wi-fi設定" and "「通知」" hold the words "wi-fi", "設定" and "通知"
+                const parts = !accents && root._cjk.test(w) ? w.match(root._tokenRe) : [w];
+                for (const part of parts) {
+                    out.tokens.push(part);
+                    out.rawTokens.push(accents ? root.lower(raw) : "");
+                }
             }
         }
         out.text = rest.join(" ");
-        out.tokens = rest;
-        out.rawTokens = rawRest;
-        out.rawText = rawRest.some(r => r.length) ? root.lower(root.query.trim().split(/\s+/).filter(r => !/^is:/i.test(r)).join(" ")) : "";
+        out.rawText = out.rawTokens.some(r => r.length) ? root.lower(root.query.trim().split(/\s+/).filter(r => !/^is:/i.test(r)).join(" ")) : "";
         return out;
     }
 
@@ -574,9 +558,42 @@ QtObject {
         return (whole ? 920 : 860) - Math.min(50, t.length - q.length);
     }
 
+    // caelestia4: tokenScore for a word in Japanese, Chinese or Korean, found anywhere in a text. Scores as there: title
+    // 1 (a word of its own) or 0.75, path 0.6 or 0.45, description and keywords 0.45 or 0.35. A longer word also
+    // matches over a space ("배경화면" finds "배경 화면"), without its last "ー" ("ブラウザー" finds "ブラウザ") and, a
+    // little lower, as words typed without a space between them ("通知音量", "通知の音量": "通知" and "音量")
+    function cjkScore(it: var, tok: string): real {
+        const whole = root._cjkFind(it, tok);
+        if (whole > 0 || tok.length < 3 || !it.cjkTexts.some(t => t))
+            return whole;
+        const pair = (a, b) => {
+            const first = root._cjkFind(it, a);
+            const second = first > 0 ? root.cjkScore(it, b) : 0;
+            return second > 0 ? 0.8 * (first + second) / 2 : 0;
+        };
+        // "of" between two words
+        const linked = /^(.+?)[の的](.+)$/.exec(tok);
+        let best = linked ? pair(linked[1], linked[2]) : 0;
+        for (let i = 2; best === 0 && i <= tok.length - 2; i++)
+            best = pair(tok.slice(0, i), tok.slice(i));
+        return best;
+    }
+
+    function _cjkFind(it: var, tok: string): real {
+        const short = tok.length >= 4 && tok.endsWith("ー") ? tok.slice(0, -1) : tok;
+        for (let i = 0; i < 3; i++) {
+            const texts = it.cjkTexts[i];
+            if (texts && (texts[0].includes(short) || (short.length >= 3 && texts[1].includes(short))))
+                return [it.titleWords, it.pathWords, it.otherWords][i].includes(tok) ? [1, 0.6, 0.45][i] : [0.75, 0.45, 0.35][i];
+        }
+        return 0;
+    }
+
     // How well one query word matches the item: 1 a whole title word, down to 0.2 inside some word; 0: nowhere. A
     // word typed with accents only matches words that have them ("bàn" is not "bảng")
     function tokenScore(it: var, tok: string, rawTok: string): real {
+        if (!rawTok && root._cjk.test(tok))
+            return root.cjkScore(it, tok);
         const whole = w => w === tok || w === tok + "s";
         const agrees = rawWords => !rawTok || rawWords.some(w => root.accentsAgree(w, rawTok));
         const field = (words, rawWords, wholeScore, prefixScore) => {
@@ -632,7 +649,8 @@ QtObject {
         // Fuzzy, on the title (each word must match): typos
         let fuzzy = 1;
         for (const tok of tokens) {
-            if (tok.length < 2) {
+            // caelestia4: two Chinese characters or syllables with others between them are another word, not a typo
+            if (tok.length < (root._cjk.test(tok) ? 3 : 2)) {
                 fuzzy = 0;
                 break;
             }

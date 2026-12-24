@@ -219,7 +219,7 @@ PageBase {
                 // caelestia4: the registry's description, then the values as Look & feel shows them (the saved
                 // values, in %; Colours.transparency.base is lowered in light mode)
                 // TRANSLATORS: %1/%2 = whole percentages, the same numbers as "Panel opacity" and "Inner layer opacity" in Look & feel
-                subtext: transparencyRow.link.desc + ". " + Tr.tr("Panel opacity %1 %, inner layers %2 %").arg(Math.round(Tokens.transparency.base * 100)).arg(Math.round(Tokens.transparency.layers * 100))
+                subtext: Tr.trCtx("%1. %2", "two sentences").arg(transparencyRow.link.desc).arg(Tr.tr("Panel opacity %1 %, inner layers %2 %").arg(Math.round(Tokens.transparency.base * 100)).arg(Math.round(Tokens.transparency.layers * 100)))
 
                 // caelestia4: end-4 parts (AI chat, settings app, overlay) follow it, also after a reset or Undo
                 MirrorWatch {

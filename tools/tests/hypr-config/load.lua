@@ -35,14 +35,14 @@ local real = {
     define_submap = function(_, a, b) local fn = type(a) == "function" and a or b; if fn then fn() end end,
     version = function() return "0.57.2" end,
 }
-local sendDialog, sendPicker
+local sendDialog, sendPicker, portalPicker
 local effectsAt -- how many files had loaded when the game effect rule was made
 real.window_rule = function(spec)
-    if type(spec) == "table" and spec.match and spec.match.title == "^(Send via Bluetooth|Gửi qua Bluetooth)$" then
-        sendDialog = spec
-    end
-    if type(spec) == "table" and spec.match and spec.match.title == "^(Select files to send|Chọn tệp để gửi)( .*)?$" then
-        sendPicker = spec
+    local title = type(spec) == "table" and spec.match and spec.match.title or ""
+    if title:find("Send via Bluetooth", 1, true) then sendDialog = spec end
+    if title:find("Select files to send", 1, true) then sendPicker = spec end
+    if type(spec) == "table" and spec.match and spec.match.class == "^(wormhole|xdg-desktop-portal-gtk)$" then
+        portalPicker = spec
     end
     if type(spec) == "table" and spec.name == "game-effects" then effectsAt = #order end
     return handle
@@ -93,9 +93,17 @@ check(idx("hyprland.shellOverrides.main") == #order, "the shell overrides (Nexus
 
 check(sendPicker and sendPicker.float and sendPicker.center and sendPicker.size and
     sendPicker.size[1] == "(monitor_w*0.45)" and sendPicker.size[2] == "(monitor_h*0.45)",
-    "Wormhole Bluetooth picker floats centred above Nexus in English and Vietnamese")
+    "Wormhole Bluetooth picker floats centred above Nexus")
 check(sendDialog and sendDialog.match.class == "^(org\\.quickshell)$" and sendDialog.float and sendDialog.center,
-    "Bluetooth send dialog floats centred in English and Vietnamese")
+    "Bluetooth send dialog floats centred")
+-- the patterns are made from the shell's translations/*.json (title_patterns), which run.sh copies to the made-up home
+check(sendDialog and sendDialog.match.title:find("^%^%(Send via Bluetooth|.*%)%$$") and
+    sendDialog.match.title:find("Gửi qua Bluetooth", 1, true) and
+    sendPicker and sendPicker.match.title:find("^%^%(Select files to send|.*%)%( %.%*%)%?%$$") and
+    sendPicker.match.title:find("Chọn tệp để gửi", 1, true),
+    "both are found by their translated titles too")
+check(portalPicker and portalPicker.float and portalPicker.center,
+    "the portal's file pickers float centred by their class, whatever their title")
 check(layerRules["quickshell:bar"] and layerRules["quickshell:bar"].animation == "slide",
     "the end-4 bar layer (quickshell:bar) slides in")
 check(layerRules["quickshell:verticalBar"] and layerRules["quickshell:verticalBar"].animation == "slide",

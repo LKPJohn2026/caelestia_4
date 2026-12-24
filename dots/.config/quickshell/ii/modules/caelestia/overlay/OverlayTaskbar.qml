@@ -9,6 +9,7 @@ import Caelestia.Config
 import qs as E4G // caelestia4: keep (GlobalStates)
 import Quickshell.Services.UPower
 import qs.modules.common as E4C // caelestia4: keep (Persistent)
+import qs.services as E4
 import qs.modules.caelestia.components
 import qs.modules.caelestia.components.controls
 import qs.modules.caelestia.adapters
@@ -88,7 +89,7 @@ StyledRect {
 
         StyledText {
             Layout.rightMargin: Tokens.padding.small
-            text: Time.timeStr
+            text: E4.Translation.formatTime(Time.date) // caelestia4: Time.timeStr is only for splitting ("03:04:PM")
             font: Tokens.font.clock.size(Tokens.font.title.large.pointSize).weight(Font.Bold).build()
             color: Colours.palette.m3primary
         }

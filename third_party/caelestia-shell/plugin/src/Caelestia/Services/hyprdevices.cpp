@@ -1,5 +1,6 @@
 #include "hyprdevices.hpp"
 
+#include <qhash.h>
 #include <qjsonarray.h>
 
 #include <algorithm>
@@ -16,6 +17,7 @@ using Qt::StringLiterals::operator""_s;
 namespace {
 
 using util::i18n::mark;
+using util::i18n::markCtx;
 
 const config::UtilitiesToasts* toastConfig() {
     return config::ConfigSingleton::instance()->utilities()->toasts();
@@ -42,13 +44,26 @@ void toastNumLock(bool enabled) {
     Toaster::instance()->toast(title, message, icon);
 }
 
+// caelestia4: Hyprland gives XKB's English names. The layouts of the shell's own languages are translated; any other
+// name is shown as it is
+QString layoutName(const QString& layout) {
+    static const QHash<QString, QString> names{
+        { u"English (US)"_s, markCtx(u"English (US)"_s, u"keyboard layout"_s) },
+        { u"Vietnamese"_s, markCtx(u"Vietnamese"_s, u"keyboard layout"_s) },
+        { u"Japanese"_s, markCtx(u"Japanese"_s, u"keyboard layout"_s) },
+        { u"Korean"_s, markCtx(u"Korean"_s, u"keyboard layout"_s) },
+        { u"Chinese"_s, markCtx(u"Chinese"_s, u"keyboard layout"_s) },
+    };
+    return names.value(layout, layout);
+}
+
 void toastKbLayout(const QString& layout) {
     if (!toastConfig()->kbLayoutChanged())
         return;
 
     Toaster::instance()->toast(
         // TRANSLATORS: %1 = an XKB keyboard layout name, e.g. English (US)
-        mark(u"Keyboard layout changed"_s), mark(u"Layout changed to: %1"_s, { layout }), u"keyboard"_s);
+        mark(u"Keyboard layout changed"_s), mark(u"Layout changed to: %1"_s, { layoutName(layout) }), u"keyboard"_s);
 }
 
 } // namespace

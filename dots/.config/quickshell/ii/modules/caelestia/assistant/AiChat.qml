@@ -767,12 +767,13 @@ Inline w/ backslash and round brackets \\(e^{i\\pi} + 1 = 0\\)
             // caelestia4: this backend's commands (spelled out, not root.commands: tools/tests/ai-safety runs this
             // function with the built-in assistant's alone)
             const commandObj = (root.acpMode ? root.acpCommands : root.allCommands).find(cmd => cmd.name === `${command}`);
+            const unknown = Translation.tr("Unknown command: %1").replace("%1", () => command);
             if (commandObj) {
                 commandObj.execute(args);
             } else if (root.acpMode) {
-                AcpClient.addMessage(Translation.tr("Unknown command: ") + command, AcpClient.interfaceRole);
+                AcpClient.addMessage(unknown, AcpClient.interfaceRole);
             } else {
-                Ai.addMessage(Translation.tr("Unknown command: ") + command, Ai.interfaceRole);
+                Ai.addMessage(unknown, Ai.interfaceRole);
             }
         } else if (root.handoffReasons?.length > 0) { // caelestia4: a hand-off's text was put in the input
             taken = root.sendHandoff(inputText);
@@ -1014,6 +1015,14 @@ Inline w/ backslash and round brackets \\(e^{i\\pi} + 1 = 0\\)
         root.handleInput(root.commandPrefix + command);
     }
 
+    // caelestia4: a tool mode's name to show; the id itself is what /tool takes
+    function toolName(tool: string): string {
+        if (tool === "functions") return Translation.tr("Functions");
+        if (tool === "search") return Translation.tr("Search");
+        if (tool === "none") return Translation.tr("None");
+        return tool;
+    }
+
     // caelestia4: the quick chips' picker (mode, model, tool): what it lists, the current one marked
     property string pickerKind: ""
     function pickerOptions(kind: string): var {
@@ -1024,7 +1033,7 @@ Inline w/ backslash and round brackets \\(e^{i\\pi} + 1 = 0\\)
         if (kind === "model")
             return Ai.modelList.map(id => ({ "value": id, "label": Ai.models[id]?.name ?? id, "current": id === Ai.currentModelId }));
         if (kind === "tool")
-            return Ai.availableTools.map(t => ({ "value": t, "label": t.charAt(0).toUpperCase() + t.slice(1), "current": t === Ai.currentTool }));
+            return Ai.availableTools.map(t => ({ "value": t, "label": root.toolName(t), "current": t === Ai.currentTool }));
         return [];
     }
     function togglePicker(kind: string) {
@@ -1915,7 +1924,7 @@ Inline w/ backslash and round brackets \\(e^{i\\pi} + 1 = 0\\)
                             : root.dictating
                             ? "● " + Translation.tr("Listening… click or press %1 to stop").arg(root.dictationKey)
                             : root.acpMode ? Translation.tr("Message the agent... \"%1\" for commands, \"%1%1\" for the agent's").arg(root.commandPrefix)
-                            : Translation.tr('Message the model... "%1" for commands').arg(root.commandPrefix)
+                            : Translation.tr("Message the model... \"%1\" for commands").arg(root.commandPrefix)
                         placeholderTextColor: "transparent"
 
                         background: null
@@ -1964,7 +1973,7 @@ Inline w/ backslash and round brackets \\(e^{i\\pi} + 1 = 0\\)
                                     return {
                                         name: `${messageInputField.text.trim().split(" ").length == 1 ? (root.commandPrefix + "model ") : ""}${model.target}`,
                                         displayName: `${Ai.models[model.target].name}`,
-                                        description: `${Ai.models[model.target].description}`
+                                        description: Translation.tr(Ai.models[model.target].description)
                                     };
                                 });
                             } else if (messageInputField.text.startsWith(`${root.commandPrefix}prompt`)) {
@@ -2020,7 +2029,7 @@ Inline w/ backslash and round brackets \\(e^{i\\pi} + 1 = 0\\)
                                     return {
                                         name: `${messageInputField.text.trim().split(" ").length == 1 ? (root.commandPrefix + "load ") : ""}${chatName}`,
                                         displayName: `${chatName}`,
-                                        description: Translation.tr(`Load chat from %1`).arg(file.target)
+                                        description: Translation.tr("Load chat from %1").arg(file.target)
                                     };
                                 });
                             } else if (messageInputField.text.startsWith(`${root.commandPrefix}tool`)) {
@@ -2160,7 +2169,7 @@ Inline w/ backslash and round brackets \\(e^{i\\pi} + 1 = 0\\)
                         QuickChip { // the built-in assistant's tool
                             visible: !root.acpMode
                             icon: "service_toolbox"
-                            text: Ai.currentTool.charAt(0).toUpperCase() + Ai.currentTool.slice(1)
+                            text: root.toolName(Ai.currentTool)
                             dropDown: true
                             open: root.pickerKind === "tool"
                             tooltip: Translation.tr("Current tool: %1\nSet it with %2tool TOOL").arg(Ai.currentTool).arg(root.commandPrefix)

@@ -183,6 +183,19 @@ Singleton {
             || (e.kind === "unit-failed" && title.startsWith("caelestia4-shell.service "));
     }
 
+    // An event in the user's language. Its title is one of crash-report.py's three English forms, which the agent
+    // reads; another text (a title that was cut) is shown as it is
+    function eventText(e): string {
+        const title = typeof e.title === "string" ? e.title : "";
+        const crash = e.kind === "qs-crash" ? /^Quickshell crashed(?: \((.+)\))?$/.exec(title) : null;
+        if (crash) return crash[1] ? Translation.tr("Quickshell crashed (%1)").arg(crash[1]) : Translation.tr("Quickshell crashed");
+        const unit = e.kind === "unit-failed" ? /^(.+) failed$/.exec(title) : null;
+        if (unit) return Translation.tr("%1 failed").arg(unit[1]);
+        const core = e.kind === "coredump" ? /^(.+) dumped core \((.+)\)$/.exec(title) : null;
+        if (core) return Translation.tr("%1 dumped core (%2)").arg(core[1]).arg(core[2]);
+        return title;
+    }
+
     function markupEscaped(s: string): string {
         return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
     }
@@ -193,7 +206,7 @@ Singleton {
         const summary = events.some(e => root.isShellEvent(e)) ? Translation.tr("The shell crashed")
             : Translation.tr("A service failed");
         const last = events[events.length - 1];
-        let body = Safety.visibleText(typeof last.title === "string" ? last.title : "").replace(/\s+/g, " ").trim();
+        let body = Safety.visibleText(root.eventText(last)).replace(/\s+/g, " ").trim();
         body = root.markupEscaped(body.slice(0, 200));
         if (events.length > 1) body += ` (+${events.length - 1})`;
         const argv = ["notify-send", "-a", "caelestia4", "-p", "-w", "-A", "ask=" + Translation.tr("Ask the agent"),

@@ -24,10 +24,18 @@ Singleton {
 
     property Component aiMessageComponent: AiMessageData {}
     property Component aiModelComponent: AiModel {}
-    property Component geminiApiStrategy: GeminiApiStrategy {}
+    // caelestia4: the strategies' own chat lines, in the shell's language (OpenAI's writes none)
+    property Component geminiApiStrategy: GeminiApiStrategy {
+        functionText: Translation.tr("[[ Function: %1 ]]")
+    }
     property Component openaiApiStrategy: OpenAiApiStrategy {}
-    property Component mistralApiStrategy: MistralApiStrategy {}
-    property Component interactionsApiStrategy: InteractionsApiStrategy {} // caelestia4: Gemini Interactions API
+    property Component mistralApiStrategy: MistralApiStrategy {
+        functionText: Translation.tr("[[ Function: %1 ]]")
+    }
+    property Component interactionsApiStrategy: InteractionsApiStrategy { // caelestia4: Gemini Interactions API
+        functionText: Translation.tr("[[ Function: %1 ]]")
+        notBuiltText: Translation.tr("Could not build the request (disk full?)")
+    }
     readonly property string interfaceRole: "interface"
     readonly property string apiKeyEnvVarName: "API_KEY"
 
@@ -285,6 +293,13 @@ Singleton {
     readonly property string commandRulesPath: `${Directories.shellConfig}/ai/command-rules.json`
     property var commandRules: null
     property string commandRulesError: ""
+    // Safety.parseRules' errors, as shown; "unknown key: ..." is made where it is said
+    readonly property var commandRulesErrorTexts: ({
+        "not valid JSON": Translation.tr("not valid JSON"),
+        "not a JSON object": Translation.tr("not a JSON object"),
+        "deny is not a list of texts": Translation.tr("deny is not a list of texts"),
+        "allow is not a list of texts": Translation.tr("allow is not a list of texts")
+    })
     property bool commandRulesWarned: false
     // The folder is made first: a file in a folder that did not exist when the watch was set up is never seen
     property bool commandRulesFolderReady: false
@@ -516,7 +531,11 @@ Singleton {
     // - key_get_description: Description of pricing and how to get an API key
     // - api_format: The API format of the model. Can be "openai" or "gemini". Default is "openai".
     // - extraParams: Extra parameters to be passed to the model. This is a JSON object.
-    property var models: Config.options.policies.ai === 2 ? {} : {
+    // caelestia4: the built-in models apart from the ones added while the shell runs (addModel): an assignment to
+    // models would end its binding, and the built-in descriptions would stay in the language of the shell's start
+    property var addedModels: ({})
+    readonly property var models: Object.assign({}, root.builtinModels, root.addedModels)
+    readonly property var builtinModels: Config.options.policies.ai === 2 ? {} : {
         // caelestia4: Gemini models on the Interactions API (Google's recommended API; generateContent is legacy).
         // Model list as of 2026-10 (https://ai.google.dev/gemini-api/docs/models): 2.5 models are restricted to
         // existing users and not accepted by the Interactions API; 3.8 Flash / 3.5 Flash-Lite are the recommended
@@ -640,7 +659,7 @@ Singleton {
     }
 
     function addModel(modelName, data) {
-        root.models = Object.assign({}, root.models, {
+        root.addedModels = Object.assign({}, root.addedModels, {
             [modelName]: aiModelComponent.createObject(this, data)
         });
     }
@@ -656,14 +675,13 @@ Singleton {
                     // caelestia4: from the server's API, with what each model can do (the tool mode is only
                     // offered to a model that can call tools); plain names when only the `ollama` command answered
                     const installed = Ollama.modelList(data);
-                    root.modelList = [...root.modelList, ...installed.map(item => item.name)];
                     installed.forEach(item => {
                         const model = item.name;
                         const safeModelName = root.safeModelName(model);
                         root.addModel(safeModelName, {
                             "name": guessModelName(model),
                             "icon": guessModelLogo(model),
-                            "description": Translation.tr("Local Ollama model | %1").arg(model),
+                            "description": Qt.binding(() => Translation.tr("Local Ollama model | %1").arg(model)), // caelestia4: follows the language
                             "homepage": `https://ollama.com/library/${model}`,
                             "endpoint": "http://localhost:11434/v1/chat/completions",
                             "model": model,
@@ -672,9 +690,6 @@ Singleton {
                             "capabilities": item.capabilities,
                         })
                     });
-
-                    root.modelList = Object.keys(root.models);
-
                 } catch (e) {
                     console.log("Could not fetch Ollama models:", e);
                 }
@@ -813,7 +828,7 @@ Singleton {
 
     function addApiKeyAdvice(model) {
         root.addMessage(
-            Translation.tr('To set an API key, pass it with the %4 command\n\nTo view the key, pass "get" with the command<br/>\n\n### For %1:\n\n**Link**: %2\n\n%3')
+            Translation.tr("To set an API key, pass it with the %4 command\n\nTo view the key, pass \"get\" with the command<br/>\n\n### For %1:\n\n**Link**: %2\n\n%3")
                 .arg(model.name).arg(model.key_get_link).arg(model.key_get_description ?? Translation.tr("<i>No further instruction provided</i>")).arg("/key"), 
             Ai.interfaceRole
         );
@@ -1209,11 +1224,14 @@ Singleton {
     }
 
     // caelestia4: shellNote marks a result the shell wrote itself (a refusal, "not run"): not content from outside
-    function createFunctionOutputMessage(name, output, includeOutputInChat = true, shellNote = false) {
+    // shownOutput: what the chat shows in the user's language, when the model gets another text (output, in English)
+    function createFunctionOutputMessage(name, output, includeOutputInChat = true, shellNote = false, shownOutput = output) {
+        const text = Translation.tr("[[ Output of %1 ]]").arg(name)
+            + (includeOutputInChat ? ("\n\n<think>\n" + shownOutput + "\n</think>") : "");
         return aiMessageComponent.createObject(root, {
             "role": "user",
-            "content": `[[ Output of ${name} ]]${includeOutputInChat ? ("\n\n<think>\n" + output + "\n</think>") : ""}`,
-            "rawContent": `[[ Output of ${name} ]]${includeOutputInChat ? ("\n\n<think>\n" + output + "\n</think>") : ""}`,
+            "content": text,
+            "rawContent": text,
             "functionName": name,
             "functionResponse": output,
             "shellNote": shellNote,
@@ -1225,8 +1243,8 @@ Singleton {
         });
     }
 
-    function addFunctionOutputMessage(name, output, shellNote = false) {
-        const aiMessage = createFunctionOutputMessage(name, output, true, shellNote);
+    function addFunctionOutputMessage(name, output, shellNote = false, shownOutput = output) {
+        const aiMessage = createFunctionOutputMessage(name, output, true, shellNote, shownOutput);
         const id = idForMessage(aiMessage);
         root.messageIDs = [...root.messageIDs, id];
         root.messageByID[id] = aiMessage;
@@ -1243,7 +1261,8 @@ Singleton {
         // caelestia4: a call the strategy could not read (arguments that are not JSON): the model is told, and
         // nothing runs on a guess
         if (call.error) {
-            addFunctionOutputMessage(call.name || "unknown_function", call.errorText ?? `Error: ${call.error}. Nothing was run.`, true);
+            addFunctionOutputMessage(call.name || "unknown_function", call.errorText ?? `Error: ${call.error}. Nothing was run.`, true,
+                Translation.tr("The tool call could not be read, so nothing was run."));
             root.continueTurn();
             return;
         }
@@ -1314,6 +1333,7 @@ Singleton {
         commandExecutionProc.baseMessageContent = responseMessage.content;
         commandExecutionProc.shellCommand = message.functionCall.args.command;
         commandExecutionProc.output = Safety.outputBuffer(Config.options?.ai?.toolOutputLimit ?? 12000);
+        commandExecutionProc.shownOutput = null;
         commandExecutionProc.timedOut = false;
         commandExecutionProc.stoppedByUser = false;
         commandExecutionProc.outputCut = false;
@@ -1337,6 +1357,9 @@ Singleton {
         // command printed, within the cap; how it ended
         property var sandboxCommand: null
         property var output: Safety.outputBuffer(0)
+        readonly property string cutText: Translation.tr("[... %1 characters left out ...]")
+        property var shownOutput: null // the same for the chat, from the first line that is shown in other words
+        property var shownText: null // functionResponse as the chat shows it
         property bool timedOut: false
         property bool stoppedByUser: false
         property bool outputCut: false
@@ -1348,16 +1371,22 @@ Singleton {
         command: root.guardedLaunch("command", Safety.cappedArgv(sandboxCommand ?? ["bash", "-c", shellCommand]))
 
         // caelestia4: stdout and stderr, a line at a time, kept within ai.toolOutputLimit (the start and the latest
-        // part): this is what the bubble shows and what the model is sent
-        function addOutput(line: string) {
+        // part): this is what the bubble shows and what the model is sent. shownLine: a line of the shell's own in the
+        // user's language, for the bubble alone
+        function addOutput(line: string, shownLine) {
             // caelestia4: a stopped command can still print after its message was destroyed (chat cleared or loaded)
             if (!commandExecutionProc.message) return;
+            if (shownLine !== undefined && !commandExecutionProc.shownOutput)
+                commandExecutionProc.shownOutput = Object.assign({}, commandExecutionProc.output);
+            if (commandExecutionProc.shownOutput) Safety.outputAdd(commandExecutionProc.shownOutput, (shownLine ?? line) + "\n");
             Safety.outputAdd(commandExecutionProc.output, line + "\n");
             commandExecutionProc.message.functionResponse = Safety.outputText(commandExecutionProc.output);
+            commandExecutionProc.shownText = Safety.outputText(commandExecutionProc.shownOutput ?? commandExecutionProc.output,
+                commandExecutionProc.cutText);
             // caelestia4: in a fence, not <tt>: the think block's text goes through Untrusted.markdownSafe, which
             // shows a tag as text, and copies a fenced block as it is (monospace, spaces kept). The output can't
             // close the fence or the think block early (Safety.breakFences)
-            const updatedContent = commandExecutionProc.baseMessageContent + `\n\n<think>\n\`\`\`\n${Safety.breakFences(commandExecutionProc.message.functionResponse)}\n\`\`\`\n</think>`;
+            const updatedContent = commandExecutionProc.baseMessageContent + `\n\n<think>\n\`\`\`\n${Safety.breakFences(commandExecutionProc.shownText ?? commandExecutionProc.message.functionResponse)}\n\`\`\`\n</think>`;
             commandExecutionProc.message.rawContent = updatedContent;
             commandExecutionProc.message.content = updatedContent;
         }
@@ -1392,7 +1421,8 @@ Singleton {
             else if (commandExecutionProc.outputCut && commandExecutionProc.outputBytes >= Safety.outputByteCap())
                 commandExecutionProc.addOutput(Translation.tr("[[ Stopped: the command printed more than %1 bytes, the rest was not read ]]").arg(Safety.outputByteCap()));
             else
-                commandExecutionProc.addOutput(`[[ Command exited with code ${exitCode} (${exitStatus}) ]]`);
+                commandExecutionProc.addOutput(`[[ Command exited with code ${exitCode} (${exitStatus}) ]]`,
+                    Translation.tr("[[ Command exited with code %1 (%2) ]]").arg(exitCode).arg(exitStatus));
             root.taintTurn("command-output"); // caelestia4: what a command prints is content from outside
             root.continueTurn(); // Continue
         }
@@ -1432,9 +1462,11 @@ Singleton {
             addFunctionOutputMessage(name, Translation.tr("Switched to search mode. Continue with the user's request."))
             root.continueTurn();
         } else if (name === "get_shell_config") {
-            const configJson = CF.ObjectUtils.toPlainObject(Config.options)
+            const configText = JSON.stringify(CF.ObjectUtils.toPlainObject(Config.options));
+            const limit = 5 * (Config.options?.ai?.toolOutputLimit ?? 12000);
             // caelestia4: the user's own config is not content from outside, but it is long: capped
-            addFunctionOutputMessage(name, Safety.capOutput(JSON.stringify(configJson), 5 * (Config.options?.ai?.toolOutputLimit ?? 12000)));
+            addFunctionOutputMessage(name, Safety.capOutput(configText, limit), false,
+                Safety.capOutput(configText, limit, Translation.tr("[... %1 characters left out ...]")));
             root.continueTurn();
         } else if (name === "set_shell_config") {
             // A key that holds a command, a path, an address or a safeguard is refused before any box is shown
@@ -1499,7 +1531,11 @@ Singleton {
             // from outside. Everything else asks, as before; with no rules file, that is every command
             if (root.commandRulesError !== "" && !root.commandRulesWarned) {
                 root.commandRulesWarned = true;
-                root.addMessage(Translation.tr("The command rules file can't be used (%1), so no command is allowed without asking: %2").arg(root.commandRulesError).arg(root.commandRulesPath), root.interfaceRole);
+                const unknownKey = "unknown key: ";
+                const error = root.commandRulesError.startsWith(unknownKey)
+                    ? Translation.tr("unknown key: %1").arg(root.commandRulesError.slice(unknownKey.length))
+                    : root.commandRulesErrorTexts?.[root.commandRulesError] ?? root.commandRulesError;
+                root.addMessage(Translation.tr("The command rules file can't be used (%1), so no command is allowed without asking: %2").arg(error).arg(root.commandRulesPath), root.interfaceRole);
             }
             const verdict = Safety.ruleDecision(args.command, root.commandRules, root.turn?.tainted !== false);
             if (verdict.decision === "deny") {

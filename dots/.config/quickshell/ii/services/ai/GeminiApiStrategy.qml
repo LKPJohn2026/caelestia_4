@@ -137,7 +137,7 @@ ApiStrategy {
                 const functionCall = dataJson.candidates[0]?.content?.parts[0]?.functionCall;
                 message.functionName = functionCall.name;
                 message.functionCall = functionCall.name;
-                const newContent = `\n\n[[ Function: ${functionCall.name}(${JSON.stringify(functionCall.args, null, 2)}) ]]\n`
+                const newContent = functionLine(functionCall.name, functionCall.args);
                 message.rawContent += newContent;
                 message.content += newContent;
                 return { functionCall: { name: functionCall.name, args: functionCall.args }, finished: finished };

@@ -13,6 +13,15 @@ Item {
     property color colText: Appearance.colors.colOnSurface
     readonly property string variant: Config.options.background.widgets.clock.daily.variant
     readonly property date now: DateTime.clock.date
+    // caelestia4: a script face for the greeting and the weekday. "cursive" is whatever fontconfig picks (here a font
+    // without Latin letters). It isn't slanted on top: a script face has no use for it, and Chinese, Japanese and
+    // Korean have no italic
+    readonly property string scriptFont: "Pacifico"
+
+    // caelestia4: the full stop is only for names that end in a letter ("Thursday.", but 木曜日 and 12月)
+    function withStop(name: string): string {
+        return /[.\u3040-\u9fff\uac00-\ud7af]$/.test(name) ? name : name + ".";
+    }
     readonly property string greeting: {
         const h = DateTime.hour24;
         if (h < 6) return Translation.tr("Good night");
@@ -97,7 +106,7 @@ Item {
             RowLayout {
                 spacing: 10
                 Txt {
-                    text: Qt.locale().toString(root.now, "dd")
+                    text: Translation.locale.toString(root.now, "dd")
                     font {
                         pixelSize: 64
                         weight: 500
@@ -106,11 +115,11 @@ Item {
                 ColumnLayout {
                     spacing: -4
                     Txt {
-                        text: Qt.locale().toString(root.now, "ddd")
+                        text: Translation.formatDate(root.now, "weekdayShort")
                         font.pixelSize: 20
                     }
                     Txt {
-                        text: Qt.locale().toString(root.now, "MMMM")
+                        text: Translation.locale.toString(root.now, "MMMM")
                         font.pixelSize: 20
                     }
                 }
@@ -165,15 +174,21 @@ Item {
                 font {
                     pixelSize: 56
                     weight: 300
-                    italic: true
-                    family: "cursive"
+                    family: root.scriptFont
                 }
             }
             Txt {
                 Layout.preferredWidth: 300
                 Layout.fillWidth: false
                 wrapMode: Text.WordWrap
-                text: Translation.tr("Today, it's %1 %2 of %3 with %4").arg(Qt.locale().toString(root.now, "dddd")).arg(Qt.locale().toString(root.now, "d")).arg(Qt.locale().toString(root.now, "MMMM")).arg(Weather.data?.description ?? "").toUpperCase()
+                // caelestia4: all four at once, not arg() after arg(): Japanese and Chinese have the day right after the
+                // month ("%3%2日"), and the day's "24" put there first would make "%324", which arg() reads as %32
+                text: {
+                    // Simplified Chinese's long month is in characters: 十二月24日. Its short one is 12月
+                    const month = Translation.locale.toString(root.now, Translation.locale.name.startsWith("zh") ? "MMM" : "MMMM");
+                    const parts = [Translation.formatDate(root.now, "weekday"), Translation.locale.toString(root.now, "d"), month, Weather.data?.description ?? ""];
+                    return Translation.tr("Today, it's %1 %2 of %3 with %4").replace(/%([1-4])/g, (m, i) => parts[i - 1]).toUpperCase();
+                }
                 font {
                     pixelSize: 26
                     weight: 700
@@ -199,7 +214,8 @@ Item {
                     implicitHeight: 28
                 }
                 Txt {
-                    text: DateTime.time.split("").join(" ").toUpperCase()
+                    // caelestia4: a marker such as 午後 stays in one piece
+                    text: DateTime.time.toUpperCase().split("").join(" ").replace(/([\u3040-\u9fff\uac00-\ud7af]) (?=[\u3040-\u9fff\uac00-\ud7af])/g, "$1")
                     font {
                         pixelSize: Appearance.font.pixelSize.larger
                         weight: 600
@@ -236,13 +252,12 @@ Item {
                 }
             }
             Txt {
-                text: Qt.locale().toString(root.now, "dddd") + "."
+                text: root.withStop(Translation.formatDate(root.now, "weekday"))
                 color: Appearance.colors.colPrimary
                 font {
                     pixelSize: 84
-                    italic: true
                     weight: 400
-                    family: "cursive"
+                    family: root.scriptFont
                 }
             }
             Rectangle {
@@ -253,7 +268,8 @@ Item {
                 StyledText {
                     id: dateLabel
                     anchors.centerIn: parent
-                    text: Qt.locale().toString(root.now, "MMM. dd, yyyy")
+                    // caelestia4: that order and its full stop are English; the others write the date their own way
+                    text: Translation.languageCode.startsWith("en") ? Translation.locale.toString(root.now, "MMM. dd, yyyy") : Translation.formatPattern(root.now, "d MMM yyyy")
                     color: Appearance.colors.colOnSecondaryContainer
                 }
             }
@@ -285,7 +301,7 @@ Item {
                 }
                 spacing: 0
                 StyledText {
-                    text: Qt.locale().toString(root.now, "dd")
+                    text: Translation.locale.toString(root.now, "dd")
                     color: Appearance.colors.colOnPrimary
                     font {
                         pixelSize: Appearance.font.pixelSize.normal
@@ -293,15 +309,22 @@ Item {
                     }
                 }
                 StyledText {
-                    text: Qt.locale().toString(root.now, "MMM") + "."
+                    id: monthLabel
+                    // caelestia4: a longer name ("thg 12.") shrinks to the card
+                    Layout.fillWidth: true
+                    fontSizeMode: Text.HorizontalFit
+                    minimumPixelSize: 40
+                    text: root.withStop(Translation.locale.toString(root.now, "MMM"))
                     color: Appearance.colors.colOnPrimary
                     font {
                         pixelSize: 96
                         weight: 900
+                        // caelestia4: "12" as bold as the 月 beside it, which comes from a font without axes
+                        variableAxes: /[\u3040-\u9fff\uac00-\ud7af]/.test(monthLabel.text) ? Object.assign({}, Appearance.font.variableAxes.main, { wght: 900 }) : Appearance.font.variableAxes.main
                     }
                 }
                 StyledText {
-                    text: Translation.tr("Today's %1").arg(Qt.locale().toString(root.now, "dddd"))
+                    text: Translation.tr("Today's %1").arg(Translation.formatDate(root.now, "weekday"))
                     color: Appearance.colors.colOnPrimary
                     font {
                         pixelSize: Appearance.font.pixelSize.larger
@@ -309,6 +332,8 @@ Item {
                     }
                 }
                 StyledText {
+                    Layout.fillWidth: true
+                    wrapMode: Text.WordWrap // caelestia4: a long description left the card
                     text: (Weather.data?.temp ?? "") + " " + (Weather.data?.description ?? "")
                     color: Appearance.colors.colOnPrimary
                     opacity: 0.8

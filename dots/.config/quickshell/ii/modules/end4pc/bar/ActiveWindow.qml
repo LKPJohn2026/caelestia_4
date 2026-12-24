@@ -87,7 +87,7 @@ Item {
             elide: Text.ElideRight
             text: root.focusingThisMonitor && root.activeWindow?.activated && root.biggestWindow
                 ? (root.activeWindow?.title ?? "")
-                : (root.biggestWindow?.title ?? `${Translation.tr("Workspace")} ${WM.activeWorkspaceForMonitor(root.monitor?.name ?? "")?.id ?? 1}`)
+                : (root.biggestWindow?.title ?? Translation.tr("Workspace %1").arg(WM.activeWorkspaceForMonitor(root.monitor?.name ?? "")?.id ?? 1))
         }
     }
 }

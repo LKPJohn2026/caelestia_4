@@ -15,6 +15,22 @@ Singleton {
         return percent(Math.round(value * 100));
     }
 
+    // caelestia4: the shown name of a notification's sender. The shell's own scripts send English words with
+    // notify-send -a, which stay the key everywhere else (grouping, askAgent.js); an app's own name is left alone.
+    function notifApp(name: string): string {
+        switch (name) {
+        case "Wallpaper switcher":
+            return Tr.trCtx("Wallpaper switcher", "notification sender");
+        case "Recorder":
+            return Tr.trCtx("Recorder", "notification sender");
+        case "Presets":
+            return Tr.trCtx("Presets", "notification sender");
+        case "Shell":
+            return Tr.trCtx("Shell", "notification sender");
+        }
+        return name;
+    }
+
     function testRegexList(filterList: list<string>, target: string): bool {
         const regexChecker = /^\^.*\$$/;
         for (const filter of filterList) {

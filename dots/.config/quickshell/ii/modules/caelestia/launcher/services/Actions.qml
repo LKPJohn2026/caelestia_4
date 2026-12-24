@@ -19,6 +19,7 @@ Searcher {
 
     // caelestia4: plus "Search settings", which types ">settings " (see NexusSettings)
     list: [...variants.instances, searchSettings]
+    key: "searchText" // caelestia4
     useFuzzy: GlobalConfig.launcher.useFuzzy.actions
 
     Variants {
@@ -44,6 +45,10 @@ Searcher {
     component Action: QtObject {
         required property var modelData
         readonly property string name: modelData.name ? Tr.trMarked(modelData.name) : Tr.trCtx("Unnamed", "launcher action with no name")
+        // caelestia4: a default action is also found by its English name, whatever the language (">shutdown" needs no
+        // input method). A marked name ends with its English text (util/i18n.hpp); the owner's own names are not marked
+        readonly property string englishName: String(modelData.name ?? "").split(/[\x01-\x04]/).pop()
+        readonly property string searchText: englishName && englishName !== name ? `${name} ${englishName}` : name
         readonly property string desc: modelData.description ? Tr.trMarked(modelData.description) : Tr.trCtx("No description", "launcher action with no description")
         readonly property string icon: modelData.icon ?? "help_outline"
         readonly property list<string> command: modelData.command ?? []

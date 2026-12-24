@@ -18,6 +18,8 @@ StyledRect {
 
     required property string modelData // category name; "" = uncategorized
     readonly property string categoryName: modelData
+    // The category of the shortcuts added in Nexus (nexus-keybinds.py writes "Added: ..."): marked here, as no Lua file has it
+    readonly property string addedCategory: Tr.markCtx("Added", "keybind category")
     readonly property bool isCategorized: categoryName.length > 0
     readonly property var opts: E4C.Config.options.cheatsheet
     property real maxModsWidth: 0

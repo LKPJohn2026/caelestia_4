@@ -346,7 +346,7 @@ Singleton {
                         "width": 1000,
                         "height": 1000,
                         "aspect_ratio": 1,
-                        "tags": "[no tags]",
+                        "tags": Translation.tr("[no tags]"),
                         "rating": "s",
                         "is_nsfw": false,
                         "md5": Qt.md5(line),
@@ -398,8 +398,8 @@ Singleton {
         if (found.key) {
             provider = found.key
             Persistent.states.booru.provider = provider
-            root.addSystemMessage(Translation.tr("Provider set to ") + providers[provider].name
-                + (provider == "zerochan" ? Translation.tr(". Notes for Zerochan:\n- You must enter a color\n- Set your zerochan username in `sidebar.booru.zerochan.username` config option. You [might be banned for not doing so](https://www.zerochan.net/api#:~:text=The%20request%20may%20still%20be%20completed%20successfully%20without%20this%20custom%20header%2C%20but%20your%20project%20may%20be%20banned%20for%20being%20anonymous.)!") : ""))
+            root.addSystemMessage(Translation.tr("Provider set to %1").arg(providers[provider].name)
+                + (provider == "zerochan" ? "\n" + Translation.tr("Notes for Zerochan:\n- You must enter a color\n- Set your zerochan username in `sidebar.booru.zerochan.username` config option. You [might be banned for not doing so](https://www.zerochan.net/api#:~:text=The%20request%20may%20still%20be%20completed%20successfully%20without%20this%20custom%20header%2C%20but%20your%20project%20may%20be%20banned%20for%20being%20anonymous.)!") : ""))
         } else if (found.matches.length > 1) {
             root.addSystemMessage(Translation.tr("\"%1\" matches several providers: %2").arg(query).arg(found.matches.join(", ")))
         } else {

@@ -13,6 +13,7 @@ import qs.modules.common.functions
 import qs.modules.end4pc
 import qs.modules.end4pc.services
 import qs.modules.caelestia.adapters as CA
+import qs.modules.caelestia.utils as CU
 
 // caelestia4: what the dynamic island expands into. The fork's island is a 32 px pill that never expands: its Super+M
 // opened the media card under the bar (modules/ii/mediaControls/MediaControls.qml). The owner asked for an island that
@@ -495,7 +496,7 @@ Item {
                                         }
                                         StyledText {
                                             Layout.fillWidth: true
-                                            text: notifCard.modelData?.appName ?? ""
+                                            text: CU.Strings.notifApp(notifCard.modelData?.appName ?? "") // the shell's own senders are translated
                                             textFormat: Text.PlainText
                                             elide: Text.ElideRight
                                             font.pixelSize: Appearance.font.pixelSize.smaller

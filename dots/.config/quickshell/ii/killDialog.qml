@@ -17,6 +17,7 @@ import qs.services
 import qs.modules.common
 import qs.modules.common.widgets
 import qs.modules.common.functions
+import Caelestia4.Native
 
 ApplicationWindow {
     id: root
@@ -33,6 +34,13 @@ ApplicationWindow {
         Qt.quit()
     }
     title: Translation.tr("Shell conflicts killer")
+
+    // caelestia4: this window is its own process, so it sets the shapes of Han characters itself, as shell.qml does
+    Binding {
+        target: FontFallback
+        property: "language"
+        value: Translation.languageCode
+    }
 
     Component.onCompleted: {
         Config.readWriteDelay = 0;
@@ -74,10 +82,8 @@ ApplicationWindow {
             font.pixelSize: Appearance.font.pixelSize.normal
         }
         StyledText {
-            font {
-                pixelSize: Appearance.font.pixelSize.smaller
-                italic: true
-            }
+            // caelestia4: not italic: Japanese, Korean and Chinese have none, and Qt would only slant them
+            font.pixelSize: Appearance.font.pixelSize.smaller
             text: conflictGroup.description
             color: Appearance.colors.colSubtext
         }
@@ -134,6 +140,10 @@ ApplicationWindow {
                     verticalCenter: parent.verticalCenter
                     leftMargin: 12
                 }
+                // caelestia4: a longer title (Japanese) takes a second line instead of running under the close button
+                width: Math.min(implicitWidth, parent.width - (windowControlsRow.implicitWidth + 12) * (Config.options.windows.centerTitle ? 2 : 1))
+                wrapMode: Text.Wrap
+                horizontalAlignment: Config.options.windows.centerTitle ? Text.AlignHCenter : Text.AlignLeft
                 color: Appearance.colors.colOnLayer0
                 text: Translation.tr("Kill conflicting programs?")
                 font {

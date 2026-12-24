@@ -221,6 +221,12 @@ def live_binds():
         return []
 
 
+def split_desc(desc):
+    """("Window: Close") -> ("Window", "Close"); a description without a category: ("", it)"""
+    category, colon, title = desc.partition(":")
+    return (category.strip(), title.strip()) if colon else ("", desc)
+
+
 CATEGORY_HEADER = re.compile(r"^\s*--##!\s*(.*\S)?")
 CATEGORY_END = re.compile(r"^\s*--#!\s*$")
 # Number-row and keypad key codes (keybinds.lua binds both beside the digits): code -> digit
@@ -282,10 +288,9 @@ def build(p):
         path = first.get("file", "")
         if path not in cats_cache:
             cats_cache[path] = file_categories(path)
-        category, title = "", desc
-        if ":" in desc:
-            category, title = desc.split(":", 1)
-            category, title = category.strip(), title.strip()
+        category, title = split_desc(desc)
+        # caelestia4: only the description's own, not a header's: the context its translation is under (KeyNames.qml)
+        g["descCategory"] = category
         if not category:
             category = cats_cache[path].get(first.get("line", 0), "")
         opts = [b["opts"] if isinstance(b["opts"], dict) else {} for b in binds]
@@ -331,10 +336,10 @@ def build(p):
         if k in known or bare in known or b.get("submap") == "nexus-capture":
             continue
         known.add(k)
-        d = b.get("description") or ""
+        category, title = split_desc(b.get("description") or "")
         out.append({"id": "other|" + k[0] + "|" + k[1], "submap": k[0], "keys": canonical(keys),
-                    "currentKeys": canonical(keys), "source": "other", "title": d.split(":", 1)[-1].strip(),
-                    "category": "", "action": {"name": "unknown"}, "mouse": bool(b.get("mouse")),
+                    "currentKeys": canonical(keys), "source": "other", "title": title,
+                    "category": "", "descCategory": category, "action": {"name": "unknown"}, "mouse": bool(b.get("mouse")),
                     "locked": bool(b.get("locked")), "release": bool(b.get("release")), "repeating": bool(b.get("repeat")),
                     "internal": False, "hidden": False, "count": 1, "status": "other"})
     # turned off here but made outside the two files: still listed, so it can be turned back on
@@ -388,6 +393,7 @@ def link_untitled(out):
             variant = "also"
         if twin:
             s["sameAs"], s["variant"], s["title"] = twin["id"], variant, twin["title"]
+            s["descCategory"] = twin["descCategory"]
             s["category"] = twin["category"] or s["category"]
         if not s["category"]:
             name = s["action"].get("name", "")

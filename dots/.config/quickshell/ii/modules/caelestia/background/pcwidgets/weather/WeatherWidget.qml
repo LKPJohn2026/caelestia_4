@@ -317,6 +317,7 @@ AbstractBackgroundWidget {
                         opacity: 0.7
                     }
                     StyledText {
+                        Layout.fillWidth: true // caelestia4: else it never elides
                         text: Weather.data?.city ?? "--"
                         font.pixelSize: Appearance.font.pixelSize.small
                         font.weight: Font.Medium
@@ -507,6 +508,7 @@ AbstractBackgroundWidget {
                         spacing: -2
 
                         StyledText {
+                            Layout.fillWidth: true // caelestia4: else it never elides and pushes the icon out of the card
                             text: Weather.data?.description ?? ""
                             font.pixelSize: Appearance.font.pixelSize.normal
                             font.weight: Font.DemiBold
@@ -514,6 +516,7 @@ AbstractBackgroundWidget {
                             elide: Text.ElideRight
                         }
                         StyledText {
+                            Layout.fillWidth: true
                             text: Weather.data?.city ?? "--"
                             font.pixelSize: Appearance.font.pixelSize.small
                             color: Appearance.colors.colOnPrimaryContainer
@@ -683,6 +686,9 @@ AbstractBackgroundWidget {
                                 opacity: 0.7
                             }
                             StyledText {
+                                // caelestia4: gives way when there is no room, and takes no more than the text needs
+                                Layout.fillWidth: true
+                                Layout.maximumWidth: Math.ceil(implicitWidth)
                                 text: Weather.data?.city ?? "--"
                                 font.pixelSize: Appearance.font.pixelSize.small
                                 font.weight: Font.Medium
@@ -699,6 +705,8 @@ AbstractBackgroundWidget {
                         spacing: 2
 
                         StyledText {
+                            Layout.fillWidth: true // caelestia4: else it never elides and pushes the icon out of the card
+                            Layout.maximumWidth: Math.ceil(implicitWidth)
                             text: Weather.data?.description ?? ""
                             font.pixelSize: Appearance.font.pixelSize.normal
                             font.weight: Font.DemiBold

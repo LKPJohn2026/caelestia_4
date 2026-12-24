@@ -10,6 +10,7 @@ import qs.modules.caelestia.components
 import qs.modules.caelestia.components.controls
 import qs.modules.caelestia.components.effects
 import qs.modules.caelestia.adapters
+import qs.services as E4 // caelestia4: Translation (dates in the language's own order)
 
 CustomMouseArea {
     id: root
@@ -39,6 +40,13 @@ CustomMouseArea {
 
     acceptedButtons: Qt.MiddleButton
     onClicked: root.screenState.dashboardDate = new Date()
+
+    // caelestia4: dashboardDate is set when the shell starts, so a shell that ran into a new month opened on the old one
+    Component.onCompleted: {
+        const now = new Date();
+        if (nonAnimCurrMonth !== now.getMonth() || nonAnimCurrYear !== now.getFullYear())
+            screenState.dashboardDate = now;
+    }
 
     Anim {
         id: trOutAnim
@@ -141,7 +149,8 @@ CustomMouseArea {
                     }
 
                     anchors.centerIn: parent
-                    text: grid.title
+                    // caelestia4: not grid.title, which is always month then year ("12月 2026") and misses some language changes
+                    text: E4.Translation.formatDate(new Date(root.currYear, root.currMonth, 1), "monthYear")
                     color: Colours.palette.m3primary
                     font: Tokens.font.title.builders.small.capitalisation(Font.Capitalize).build()
                 }

@@ -88,7 +88,7 @@ StyledPopup {
                     StyledText {
                         textFormat: Text.PlainText
                         Layout.fillWidth: true
-                        text: `${root.deviceType(modelData)} · ${Translation.tr("Connected")}`
+                        text: Translation.tr("%1 · Connected").arg(root.deviceType(modelData))
                         font.pixelSize: Appearance.font.pixelSize.smaller
                         color: Appearance.colors.colOnSurfaceVariant
                         opacity: 0.7

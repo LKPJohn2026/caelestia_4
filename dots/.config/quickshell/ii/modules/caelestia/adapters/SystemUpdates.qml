@@ -11,6 +11,7 @@ import Quickshell
 import Quickshell.Io
 import Caelestia.I18n
 import qs.modules.common as E4C // caelestia4: keep (end-4's updates.* settings)
+import qs.services as E4 // caelestia4: keep (Translation: dates and times in the chosen language)
 
 Singleton {
     id: root
@@ -153,7 +154,10 @@ Singleton {
             return Tr.tr("Checked just now");
         if (mins < 60)
             return Tr.tr("Checked %1 min ago").arg(mins);
-        return Tr.tr("Checked %1").arg(Tr.formatDateTime(new Date(checked), "ddd hh:mm"));
+        // caelestia4: the time as the clock is set
+        const when = new Date(checked);
+        const checkedText = `${E4.Translation.formatDate(when, "weekdayShort")} ${E4.Translation.formatTime(when)}`;
+        return Tr.tr("Checked %1").arg(checkedText);
     }
 
     // The last result right away; a fresh check when it's older than the check interval

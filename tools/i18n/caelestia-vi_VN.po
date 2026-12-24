@@ -1,5 +1,6 @@
 # Vietnamese translation of the Caelestia shell UI (caelestia4). Edit here, then: tools/build-caelestia-plugin.sh
-# Strings are found with tools/i18n-missing.py (Tr.tr / Tr.trCtx / Tr.trN in dots/.config/quickshell/ii).
+# Strings are found with tools/i18n-missing.py: the QML's Tr.tr / Tr.trCtx / Tr.trN, the plugin's C++, the shortcuts in
+# Hyprland's Lua files and the periodic table.
 msgid ""
 msgstr ""
 "Project-Id-Version: caelestia4\n"
@@ -13559,3 +13560,921 @@ msgstr "Thông báo mà ứng dụng đánh dấu là khẩn vẫn bật lên. C
 
 msgid "The last good settings are back"
 msgstr "Đã khôi phục các cài đặt tốt gần nhất"
+
+msgctxt "keybind: Shell"
+msgid "Open the agent"
+msgstr "Mở agent"
+
+msgctxt "keybind: Shell"
+msgid "Continue the agent's session in a terminal"
+msgstr "Tiếp tục phiên của agent trong terminal"
+
+msgctxt "keybind: Shell"
+msgid "Dictate into the assistant"
+msgstr "Đọc chính tả vào trợ lý"
+
+msgctxt "keybind: Shell"
+msgid "Stop the agent, its computer-use tools and running reviews"
+msgstr "Dừng agent, công cụ điều khiển máy tính của nó và các lượt xem lại đang chạy"
+
+msgctxt "keybind: Workspace"
+msgid "Hide or show all its windows"
+msgstr "Ẩn/hiện mọi cửa sổ trong không gian làm việc"
+
+msgctxt "weather condition"
+msgid "Clear"
+msgstr "Trời quang"
+
+msgctxt "keybind category"
+msgid "Added"
+msgstr "Đã thêm"
+
+msgid "Backend: %1 (not synced)"
+msgstr "Nền tảng: %1 (không đồng bộ)"
+
+msgctxt "two sentences"
+msgid "%1. %2"
+msgstr "%1. %2"
+
+msgctxt "a font's sample letters"
+msgid "Aa Ăă 123"
+msgstr "Aa Ăă 123"
+
+msgctxt "two sentences, one after the other; the first ends with its own full stop"
+msgid "%1 %2"
+msgstr "%1 %2"
+
+msgid "For the whole shell"
+msgstr "Cho toàn bộ shell"
+
+msgid "%1 (partly translated)"
+msgstr "%1 (đã dịch một phần)"
+
+msgctxt "a date, then a time"
+msgid "%1 %2"
+msgstr "%1 %2"
+
+msgctxt "direction"
+msgid "left"
+msgstr "bên trái"
+
+msgctxt "direction"
+msgid "right"
+msgstr "bên phải"
+
+msgctxt "direction"
+msgid "up"
+msgstr "phía trên"
+
+msgctxt "direction"
+msgid "down"
+msgstr "phía dưới"
+
+msgctxt "what is running, then files done / all files"
+msgid "%1 %2/%3"
+msgstr "%1 %2/%3"
+
+msgctxt "a result, then a remark in brackets"
+msgid "%1 %2"
+msgstr "%1 %2"
+
+msgid "Skipped: %1 and %2 more"
+msgstr "Đã bỏ qua: %1 và %2 preset khác"
+
+msgctxt "colour scheme flavour"
+msgid "Default"
+msgstr "Mặc định"
+
+msgctxt "colour scheme flavour"
+msgid "Hard"
+msgstr "Đậm"
+
+msgctxt "colour scheme flavour"
+msgid "Medium"
+msgstr "Vừa"
+
+msgctxt "colour scheme flavour"
+msgid "Soft"
+msgstr "Dịu"
+
+msgid "The whole shell: the panels, these settings, the widgets, the assistant and the lock screen"
+msgstr "Toàn bộ shell: các bảng, phần cài đặt này, tiện ích, trợ lý và màn hình khóa"
+
+msgid "chinese"
+msgstr "tiếng trung"
+
+msgid "japanese"
+msgstr "tiếng nhật"
+
+msgid "korean"
+msgstr "tiếng hàn"
+
+msgid "Short date, in the order of your language"
+msgstr "Ngày dạng ngắn, theo thứ tự của ngôn ngữ bạn dùng"
+
+msgid "Month/day, short day"
+msgstr "Tháng/ngày, thứ viết tắt"
+
+msgid "Year/month/day, short day"
+msgstr "Năm/tháng/ngày, thứ viết tắt"
+
+msgid "In the order of your language"
+msgstr "Theo thứ tự của ngôn ngữ bạn dùng"
+
+msgctxt "notification sender"
+msgid "Wallpaper switcher"
+msgstr "Trình đổi hình nền"
+
+msgctxt "notification sender"
+msgid "Recorder"
+msgstr "Ghi hình"
+
+msgctxt "notification sender"
+msgid "Presets"
+msgstr "Preset"
+
+msgctxt "notification sender"
+msgid "Shell"
+msgstr "Shell"
+
+msgctxt "chemical element"
+msgid "Hydrogen"
+msgstr "Hydrogen"
+
+msgctxt "chemical element"
+msgid "Helium"
+msgstr "Helium"
+
+msgctxt "chemical element"
+msgid "Lithium"
+msgstr "Lithium"
+
+msgctxt "chemical element"
+msgid "Beryllium"
+msgstr "Beryllium"
+
+msgctxt "chemical element"
+msgid "Boron"
+msgstr "Boron"
+
+msgctxt "chemical element"
+msgid "Carbon"
+msgstr "Carbon"
+
+msgctxt "chemical element"
+msgid "Nitrogen"
+msgstr "Nitơ"
+
+msgctxt "chemical element"
+msgid "Oxygen"
+msgstr "Oxygen"
+
+msgctxt "chemical element"
+msgid "Fluorine"
+msgstr "Fluorine"
+
+msgctxt "chemical element"
+msgid "Neon"
+msgstr "Neon"
+
+msgctxt "chemical element"
+msgid "Magnesium"
+msgstr "Magnesium"
+
+msgctxt "chemical element"
+msgid "Silicon"
+msgstr "Silicon"
+
+msgctxt "chemical element"
+msgid "Phosphorus"
+msgstr "Phosphorus"
+
+msgctxt "chemical element"
+msgid "Chlorine"
+msgstr "Chlorine"
+
+msgctxt "chemical element"
+msgid "Argon"
+msgstr "Argon"
+
+msgctxt "chemical element"
+msgid "Calcium"
+msgstr "Calcium"
+
+msgctxt "chemical element"
+msgid "Scandium"
+msgstr "Scandium"
+
+msgctxt "chemical element"
+msgid "Titanium"
+msgstr "Titanium"
+
+msgctxt "chemical element"
+msgid "Vanadium"
+msgstr "Vanadium"
+
+msgctxt "chemical element"
+msgid "Chromium"
+msgstr "Chromium"
+
+msgctxt "chemical element"
+msgid "Manganese"
+msgstr "Manganese"
+
+msgctxt "chemical element"
+msgid "Cobalt"
+msgstr "Cobalt"
+
+msgctxt "chemical element"
+msgid "Nickel"
+msgstr "Nickel"
+
+msgctxt "chemical element"
+msgid "Gallium"
+msgstr "Gallium"
+
+msgctxt "chemical element"
+msgid "Germanium"
+msgstr "Germanium"
+
+msgctxt "chemical element"
+msgid "Arsenic"
+msgstr "Arsenic"
+
+msgctxt "chemical element"
+msgid "Selenium"
+msgstr "Selenium"
+
+msgctxt "chemical element"
+msgid "Bromine"
+msgstr "Bromine"
+
+msgctxt "chemical element"
+msgid "Krypton"
+msgstr "Krypton"
+
+msgctxt "chemical element"
+msgid "Rubidium"
+msgstr "Rubidium"
+
+msgctxt "chemical element"
+msgid "Strontium"
+msgstr "Strontium"
+
+msgctxt "chemical element"
+msgid "Yttrium"
+msgstr "Yttrium"
+
+msgctxt "chemical element"
+msgid "Zirconium"
+msgstr "Zirconium"
+
+msgctxt "chemical element"
+msgid "Niobium"
+msgstr "Niobium"
+
+msgctxt "chemical element"
+msgid "Molybdenum"
+msgstr "Molybdenum"
+
+msgctxt "chemical element"
+msgid "Technetium"
+msgstr "Technetium"
+
+msgctxt "chemical element"
+msgid "Ruthenium"
+msgstr "Ruthenium"
+
+msgctxt "chemical element"
+msgid "Rhodium"
+msgstr "Rhodium"
+
+msgctxt "chemical element"
+msgid "Palladium"
+msgstr "Palladium"
+
+msgctxt "chemical element"
+msgid "Cadmium"
+msgstr "Cadmium"
+
+msgctxt "chemical element"
+msgid "Indium"
+msgstr "Indium"
+
+msgctxt "chemical element"
+msgid "Antimony"
+msgstr "Antimony"
+
+msgctxt "chemical element"
+msgid "Tellurium"
+msgstr "Tellurium"
+
+msgctxt "chemical element"
+msgid "Iodine"
+msgstr "Iodine"
+
+msgctxt "chemical element"
+msgid "Xenon"
+msgstr "Xenon"
+
+msgctxt "chemical element"
+msgid "Cesium"
+msgstr "Caesium"
+
+msgctxt "chemical element"
+msgid "Barium"
+msgstr "Barium"
+
+msgctxt "chemical element"
+msgid "Lanthanum"
+msgstr "Lanthanum"
+
+msgctxt "chemical element"
+msgid "Hafnium"
+msgstr "Hafnium"
+
+msgctxt "chemical element"
+msgid "Tantalum"
+msgstr "Tantalum"
+
+msgctxt "chemical element"
+msgid "Tungsten"
+msgstr "Tungsten"
+
+msgctxt "chemical element"
+msgid "Rhenium"
+msgstr "Rhenium"
+
+msgctxt "chemical element"
+msgid "Osmium"
+msgstr "Osmium"
+
+msgctxt "chemical element"
+msgid "Iridium"
+msgstr "Iridium"
+
+msgctxt "chemical element"
+msgid "Platinum"
+msgstr "Platinum"
+
+msgctxt "chemical element"
+msgid "Thallium"
+msgstr "Thallium"
+
+msgctxt "chemical element"
+msgid "Bismuth"
+msgstr "Bismuth"
+
+msgctxt "chemical element"
+msgid "Polonium"
+msgstr "Polonium"
+
+msgctxt "chemical element"
+msgid "Astatine"
+msgstr "Astatine"
+
+msgctxt "chemical element"
+msgid "Radon"
+msgstr "Radon"
+
+msgctxt "chemical element"
+msgid "Francium"
+msgstr "Francium"
+
+msgctxt "chemical element"
+msgid "Radium"
+msgstr "Radium"
+
+msgctxt "chemical element"
+msgid "Actinium"
+msgstr "Actinium"
+
+msgctxt "chemical element"
+msgid "Rutherfordium"
+msgstr "Rutherfordium"
+
+msgctxt "chemical element"
+msgid "Dubnium"
+msgstr "Dubnium"
+
+msgctxt "chemical element"
+msgid "Seaborgium"
+msgstr "Seaborgium"
+
+msgctxt "chemical element"
+msgid "Bohrium"
+msgstr "Bohrium"
+
+msgctxt "chemical element"
+msgid "Hassium"
+msgstr "Hassium"
+
+msgctxt "chemical element"
+msgid "Meitnerium"
+msgstr "Meitnerium"
+
+msgctxt "chemical element"
+msgid "Darmstadtium"
+msgstr "Darmstadtium"
+
+msgctxt "chemical element"
+msgid "Roentgenium"
+msgstr "Roentgenium"
+
+msgctxt "chemical element"
+msgid "Copernicium"
+msgstr "Copernicium"
+
+msgctxt "chemical element"
+msgid "Nihonium"
+msgstr "Nihonium"
+
+msgctxt "chemical element"
+msgid "Flerovium"
+msgstr "Flerovium"
+
+msgctxt "chemical element"
+msgid "Moscovium"
+msgstr "Moscovium"
+
+msgctxt "chemical element"
+msgid "Livermorium"
+msgstr "Livermorium"
+
+msgctxt "chemical element"
+msgid "Tennessine"
+msgstr "Tennessine"
+
+msgctxt "chemical element"
+msgid "Oganesson"
+msgstr "Oganesson"
+
+msgctxt "chemical element"
+msgid "Cerium"
+msgstr "Cerium"
+
+msgctxt "chemical element"
+msgid "Praseodymium"
+msgstr "Praseodymium"
+
+msgctxt "chemical element"
+msgid "Neodymium"
+msgstr "Neodymium"
+
+msgctxt "chemical element"
+msgid "Promethium"
+msgstr "Promethium"
+
+msgctxt "chemical element"
+msgid "Samarium"
+msgstr "Samarium"
+
+msgctxt "chemical element"
+msgid "Europium"
+msgstr "Europium"
+
+msgctxt "chemical element"
+msgid "Gadolinium"
+msgstr "Gadolinium"
+
+msgctxt "chemical element"
+msgid "Terbium"
+msgstr "Terbium"
+
+msgctxt "chemical element"
+msgid "Dysprosium"
+msgstr "Dysprosium"
+
+msgctxt "chemical element"
+msgid "Holmium"
+msgstr "Holmium"
+
+msgctxt "chemical element"
+msgid "Erbium"
+msgstr "Erbium"
+
+msgctxt "chemical element"
+msgid "Thulium"
+msgstr "Thulium"
+
+msgctxt "chemical element"
+msgid "Ytterbium"
+msgstr "Ytterbium"
+
+msgctxt "chemical element"
+msgid "Lutetium"
+msgstr "Lutetium"
+
+msgctxt "chemical element"
+msgid "Thorium"
+msgstr "Thorium"
+
+msgctxt "chemical element"
+msgid "Protactinium"
+msgstr "Protactinium"
+
+msgctxt "chemical element"
+msgid "Uranium"
+msgstr "Uranium"
+
+msgctxt "chemical element"
+msgid "Neptunium"
+msgstr "Neptunium"
+
+msgctxt "chemical element"
+msgid "Plutonium"
+msgstr "Plutonium"
+
+msgctxt "chemical element"
+msgid "Americium"
+msgstr "Americium"
+
+msgctxt "chemical element"
+msgid "Curium"
+msgstr "Curium"
+
+msgctxt "chemical element"
+msgid "Berkelium"
+msgstr "Berkelium"
+
+msgctxt "chemical element"
+msgid "Californium"
+msgstr "Californium"
+
+msgctxt "chemical element"
+msgid "Einsteinium"
+msgstr "Einsteinium"
+
+msgctxt "chemical element"
+msgid "Fermium"
+msgstr "Fermium"
+
+msgctxt "chemical element"
+msgid "Mendelevium"
+msgstr "Mendelevium"
+
+msgctxt "chemical element"
+msgid "Nobelium"
+msgstr "Nobelium"
+
+msgctxt "chemical element"
+msgid "Lawrencium"
+msgstr "Lawrencium"
+
+msgid "Cloudy"
+msgstr "Nhiều mây"
+
+msgid "Sleet"
+msgstr "Mưa lẫn tuyết"
+
+msgid "Hail"
+msgstr "Mưa đá"
+
+msgid "You might want to plug in a charger"
+msgstr "Có lẽ bạn nên cắm sạc"
+
+msgid "Did you see the previous message?"
+msgstr "Bạn có thấy thông báo trước không?"
+
+msgid "You should probably plug in a charger <b>now</b>"
+msgstr "Bạn nên cắm sạc <b>ngay</b> đi"
+
+msgid "PLUG THE CHARGER RIGHT NOW!!"
+msgstr "CẮM SẠC NGAY LẬP TỨC!!"
+
+msgctxt "launcher action"
+msgid "Calculator"
+msgstr "Máy tính"
+
+msgid "Do simple maths equations (powered by Qalc)"
+msgstr "Tính các phép toán đơn giản (dùng Qalc)"
+
+msgctxt "launcher action"
+msgid "Scheme"
+msgstr "Bộ màu"
+
+msgid "Change the current colour scheme"
+msgstr "Đổi bộ màu hiện tại"
+
+msgctxt "launcher action"
+msgid "Wallpaper"
+msgstr "Hình nền"
+
+msgid "Change the current wallpaper"
+msgstr "Đổi hình nền hiện tại"
+
+msgctxt "launcher action"
+msgid "Variant"
+msgstr "Biến thể"
+
+msgid "Change the current scheme variant"
+msgstr "Đổi biến thể bộ màu hiện tại"
+
+msgctxt "launcher action"
+msgid "Random"
+msgstr "Ngẫu nhiên"
+
+msgid "Switch to a random wallpaper"
+msgstr "Chuyển sang một hình nền ngẫu nhiên"
+
+msgctxt "launcher action"
+msgid "Light"
+msgstr "Sáng"
+
+msgid "Change the scheme to light mode"
+msgstr "Chuyển bộ màu sang chế độ sáng"
+
+msgctxt "launcher action"
+msgid "Dark"
+msgstr "Tối"
+
+msgid "Change the scheme to dark mode"
+msgstr "Chuyển bộ màu sang chế độ tối"
+
+msgctxt "launcher action"
+msgid "Shutdown"
+msgstr "Tắt máy"
+
+msgid "Shutdown the system"
+msgstr "Tắt máy tính"
+
+msgctxt "launcher action"
+msgid "Reboot"
+msgstr "Khởi động lại"
+
+msgid "Reboot the system"
+msgstr "Khởi động lại máy tính"
+
+msgctxt "launcher action"
+msgid "Logout"
+msgstr "Đăng xuất"
+
+msgid "Log out of the current session"
+msgstr "Đăng xuất khỏi phiên hiện tại"
+
+msgctxt "launcher action"
+msgid "Lock"
+msgstr "Khóa màn hình"
+
+msgid "Lock the current session"
+msgstr "Khóa phiên hiện tại"
+
+msgctxt "launcher action"
+msgid "Sleep"
+msgstr "Ngủ"
+
+msgid "Suspend then hibernate"
+msgstr "Tạm ngưng rồi ngủ đông"
+
+msgctxt "launcher action"
+msgid "Settings"
+msgstr "Cài đặt"
+
+msgid "Configure the shell"
+msgstr "Thiết lập shell"
+
+msgid "Config loaded with %n issue."
+msgid_plural "Config loaded with %n issues."
+msgstr[0] "Đã tải cấu hình, có %n vấn đề."
+
+msgid "Config loaded successfully!"
+msgstr "Đã tải cấu hình thành công!"
+
+msgid "Config loaded"
+msgstr "Đã tải cấu hình"
+
+msgid "Failed to parse token config"
+msgstr "Không đọc được cấu hình token"
+
+msgid "Failed to parse token config for %1"
+msgstr "Không đọc được cấu hình token cho %1"
+
+msgid "Failed to parse config"
+msgstr "Không đọc được cấu hình"
+
+msgid "Failed to parse config for %1"
+msgstr "Không đọc được cấu hình cho %1"
+
+msgid "Failed to save config"
+msgstr "Không lưu được cấu hình"
+
+msgid "Failed to save config for %1"
+msgstr "Không lưu được cấu hình cho %1"
+
+msgctxt "temperature"
+msgid "%1°"
+msgstr "%1°"
+
+msgctxt "temperature"
+msgid "%1°F"
+msgstr "%1°F"
+
+msgctxt "temperature"
+msgid "%1 K"
+msgstr "%1 K"
+
+msgctxt "temperature"
+msgid "%1°C"
+msgstr "%1°C"
+
+msgid "%1 B"
+msgstr "%1 B"
+
+msgid "%1 KB"
+msgstr "%1 KB"
+
+msgid "%1 MB"
+msgstr "%1 MB"
+
+msgid "%1 GB"
+msgstr "%1 GB"
+
+msgid "%1 TB"
+msgstr "%1 TB"
+
+msgid "%1 KiB"
+msgstr "%1 KiB"
+
+msgid "%1 MiB"
+msgstr "%1 MiB"
+
+msgid "%1 GiB"
+msgstr "%1 GiB"
+
+msgid "%1 TiB"
+msgstr "%1 TiB"
+
+msgid "%1 B/s"
+msgstr "%1 B/s"
+
+msgid "%1 KB/s"
+msgstr "%1 KB/s"
+
+msgid "%1 MB/s"
+msgstr "%1 MB/s"
+
+msgid "%1 GB/s"
+msgstr "%1 GB/s"
+
+msgid "%1 TB/s"
+msgstr "%1 TB/s"
+
+msgid "%1 KiB/s"
+msgstr "%1 KiB/s"
+
+msgid "%1 MiB/s"
+msgstr "%1 MiB/s"
+
+msgid "%1 GiB/s"
+msgstr "%1 GiB/s"
+
+msgid "%1 TiB/s"
+msgstr "%1 TiB/s"
+
+msgctxt "used / total amount"
+msgid "%1 / %2"
+msgstr "%1 / %2"
+
+msgid "Caps lock is currently disabled"
+msgstr "Caps Lock hiện đang tắt"
+
+msgid "Caps lock is currently enabled"
+msgstr "Caps Lock hiện đang bật"
+
+msgid "Num lock is currently disabled"
+msgstr "Num Lock hiện đang tắt"
+
+msgid "Num lock is currently enabled"
+msgstr "Num Lock hiện đang bật"
+
+msgctxt "keyboard layout"
+msgid "English (US)"
+msgstr "Tiếng Anh (Mỹ)"
+
+msgctxt "keyboard layout"
+msgid "Vietnamese"
+msgstr "Tiếng Việt"
+
+msgctxt "keyboard layout"
+msgid "Japanese"
+msgstr "Tiếng Nhật"
+
+msgctxt "keyboard layout"
+msgid "Korean"
+msgstr "Tiếng Hàn"
+
+msgctxt "keyboard layout"
+msgid "Chinese"
+msgstr "Tiếng Trung"
+
+msgid "Keyboard layout changed"
+msgstr "Đã đổi bố cục bàn phím"
+
+msgid "Layout changed to: %1"
+msgstr "Đã đổi bố cục sang: %1"
+
+msgid "Enable hibernation to use this feature."
+msgstr "Hãy bật ngủ đông để dùng tính năng này."
+
+msgid "Hibernate failed"
+msgstr "Ngủ đông thất bại"
+
+msgid "Expected an integer, got the real %1"
+msgstr "Cần số nguyên, nhưng nhận được số thực %1"
+
+msgid "Integer %1 is out of range, expected between %2 and %3"
+msgstr "Số nguyên %1 nằm ngoài phạm vi, cần từ %2 đến %3"
+
+msgid "Could not convert %1 to %2"
+msgstr "Không chuyển được %1 thành %2"
+
+msgid "Invalid enum value %1. Expected one of %2"
+msgstr "Giá trị enum không hợp lệ: %1. Cần một trong: %2"
+
+msgctxt "expected type"
+msgid "a boolean"
+msgstr "giá trị boolean"
+
+msgctxt "expected type"
+msgid "an integer"
+msgstr "số nguyên"
+
+msgctxt "expected type"
+msgid "a number"
+msgstr "số"
+
+msgctxt "expected type"
+msgid "a string"
+msgstr "chuỗi"
+
+msgctxt "expected type"
+msgid "an array"
+msgstr "mảng"
+
+msgctxt "expected type"
+msgid "an object"
+msgstr "đối tượng"
+
+msgctxt "received type"
+msgid "null"
+msgstr "null"
+
+msgctxt "received type"
+msgid "a boolean"
+msgstr "giá trị boolean"
+
+msgctxt "received type"
+msgid "a number"
+msgstr "số"
+
+msgctxt "received type"
+msgid "a string"
+msgstr "chuỗi"
+
+msgctxt "received type"
+msgid "an array"
+msgstr "mảng"
+
+msgctxt "received type"
+msgid "an object"
+msgstr "đối tượng"
+
+msgctxt "received type"
+msgid "nothing"
+msgstr "không có gì"
+
+msgid "Expected %1 or %2, got %3"
+msgstr "Cần %1 hoặc %2, nhưng nhận được %3"
+
+msgid "Expected %1, %2 or %3, got %4"
+msgstr "Cần %1, %2 hoặc %3, nhưng nhận được %4"
+
+msgid "Expected one of: %1, %2, %3, %4; got %5"
+msgstr "Cần một trong: %1, %2, %3, %4; nhưng nhận được %5"
+
+msgid "Expected %1, got %2"
+msgstr "Cần %1, nhưng nhận được %2"
+
+msgid "Global options should not be defined in overlay files"
+msgstr "Không nên đặt tùy chọn chung trong tệp ghi đè của từng màn hình"
+
+msgid "Unknown option %1"
+msgstr "Tùy chọn không xác định: %1"
+
+msgid "Failed to open: %1"
+msgstr "Không mở được: %1"
+
+msgid "The file has a mistake on line %1"
+msgstr "Tệp có lỗi ở dòng %1"
+
+msgid "Failed to create parent directory"
+msgstr "Không tạo được thư mục cha"
+
+msgid "Failed to write: %1"
+msgstr "Không ghi được: %1"
+
+msgid "error: %1"
+msgstr "lỗi: %1"
+
+msgid "warning: %1"
+msgstr "cảnh báo: %1"

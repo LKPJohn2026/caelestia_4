@@ -57,10 +57,20 @@ AbstractBackgroundWidget {
     }
 
     property int monthShift: 0
-    readonly property var today: new Date()
+    // caelestia4: the day follows the clock (new Date() alone stayed on the day the widget was made); the key changes
+    // once a day, so the grid isn't rebuilt every minute
+    readonly property string dayKey: Qt.formatDate(DateTime.clock.date, "yyyy-MM-dd")
+    readonly property var today: {
+        const p = dayKey.split("-").map(Number)
+        return new Date(p[0], p[1] - 1, p[2])
+    }
+    // caelestia4: the week starts on the day the language starts it (0 = Sunday)
+    readonly property int firstDay: Translation.firstDayOfWeek
+    // 1 January 2023 was a Sunday
+    readonly property var weekdayNames: [0, 1, 2, 3, 4, 5, 6].map(i => Translation.formatDate(new Date(2023, 0, 1 + (root.firstDay + i) % 7), "weekdayNarrow"))
 
     property var viewingDate: {
-        let d = new Date()
+        let d = new Date(root.today)
         d.setDate(1)
         d.setMonth(d.getMonth() + monthShift)
         return d
@@ -70,7 +80,7 @@ AbstractBackgroundWidget {
         const year  = date.getFullYear()
         const month = date.getMonth()
         const firstOfMonth   = new Date(year, month, 1)
-        const startOffset    = (firstOfMonth.getDay() + 6) % 7
+        const startOffset    = (firstOfMonth.getDay() - root.firstDay + 7) % 7
         const daysInMonth    = new Date(year, month + 1, 0).getDate()
         const daysInPrevMonth = new Date(year, month, 0).getDate()
 
@@ -178,13 +188,13 @@ AbstractBackgroundWidget {
                             anchors.centerIn: parent
                             spacing: 4
                             StyledText {
-                                text: root.today.toLocaleDateString(Qt.locale(), "MMM").toUpperCase()
+                                text: Translation.locale.toString(root.today, "MMM").toUpperCase()
                                 font.pixelSize: Appearance.font.pixelSize.normal
                                 font.weight: Font.Bold
                                 color: Appearance.colors.colOnPrimary
                             }
                             StyledText {
-                                text: root.today.toLocaleDateString(Qt.locale(), "ddd").toUpperCase()
+                                text: Translation.formatDate(root.today, "weekdayShort").toUpperCase()
                                 font.pixelSize: Appearance.font.pixelSize.normal
                                 font.weight: Font.Bold
                                 color: Appearance.colors.colOnPrimary
@@ -226,7 +236,7 @@ AbstractBackgroundWidget {
                     StyledText {
                         id: monthText
                         anchors.centerIn: parent
-                        text: root.today.toLocaleDateString(Qt.locale(), "MMMM yyyy")
+                        text: Translation.formatDate(root.today, "monthYear")
                         font.pixelSize: Appearance.font.pixelSize.small
                         font.weight: Font.Bold
                         color: Appearance.colors.colOnPrimary
@@ -241,13 +251,13 @@ AbstractBackgroundWidget {
                     Layout.topMargin: 4
 
                     Repeater {
-                        model: ["Mo","Tu","We","Th","Fr","Sa","Su"]
+                        model: root.weekdayNames
                         delegate: Item {
                             implicitWidth: (card.implicitWidth - 28) / 7
                             implicitHeight: 20
                             StyledText {
                                 anchors.centerIn: parent
-                                text: Translation.tr(modelData)
+                                text: modelData
                                 font.pixelSize: Appearance.font.pixelSize.smaller
                                 font.weight: Font.Bold
                                 color: Appearance.colors.colOnPrimaryContainer
@@ -304,7 +314,7 @@ AbstractBackgroundWidget {
                         font.pixelSize: Appearance.font.pixelSize.normal
                         font.weight: Font.Medium
                         color: Appearance.colors.colOnPrimaryContainer
-                        text: root.viewingDate.toLocaleDateString(Qt.locale(), "MMMM yyyy")
+                        text: Translation.formatDate(root.viewingDate, "monthYear")
                     }
 
                     Rectangle {
@@ -348,7 +358,7 @@ AbstractBackgroundWidget {
                     Layout.alignment: Qt.AlignHCenter
                     spacing: 4
                     Repeater {
-                        model: ["Mo","Tu","We","Th","Fr","Sa","Su"]
+                        model: root.weekdayNames
                         delegate: StyledText {
                             Layout.preferredWidth: 28
                             horizontalAlignment: Text.AlignHCenter
@@ -356,7 +366,7 @@ AbstractBackgroundWidget {
                             font.weight: Font.Bold
                             color: Appearance.colors.colOnPrimaryContainer
                             opacity: 0.6
-                            text: Translation.tr(modelData)
+                            text: modelData
                         }
                     }
                 }
@@ -419,14 +429,14 @@ AbstractBackgroundWidget {
                     Item { Layout.fillHeight: true }
 
                     StyledText {
-                        text: root.today.toLocaleDateString(Qt.locale(), "MMMM").toUpperCase()
+                        text: Translation.formatDate(root.today, "month").toUpperCase()
                         font.pixelSize: Appearance.font.pixelSize.normal
                         font.weight: Font.Bold
                         color: Appearance.colors.colOnPrimaryContainer
                         opacity: 0.6
                     }
                     StyledText {
-                        text: root.today.toLocaleDateString(Qt.locale(), "dddd")
+                        text: Translation.formatDate(root.today, "weekday")
                         font.pixelSize: Appearance.font.pixelSize.larger
                         font.weight: Font.DemiBold
                         color: Appearance.colors.colOnPrimaryContainer
@@ -456,7 +466,7 @@ AbstractBackgroundWidget {
                             Layout.topMargin: 10
                             spacing: 4
                             Repeater {
-                                model: ["Mo","Tu","We","Th","Fr","Sa","Su"]
+                                model: root.weekdayNames
                                 delegate: StyledText {
                                     Layout.preferredWidth: 24
                                     horizontalAlignment: Text.AlignHCenter
@@ -464,7 +474,7 @@ AbstractBackgroundWidget {
                                     font.weight: Font.Bold
                                     color: Appearance.colors.colOnPrimaryContainer
                                     opacity: 0.6
-                                    text: Translation.tr(modelData)
+                                    text: modelData
                                 }
                             }
                         }

@@ -47,7 +47,7 @@ ApiStrategy {
     }
 
     function parseResponseLine(line, message) {
-        return Interactions.handleLine(root.state, line, message);
+        return Interactions.handleLine(root.state, line, message, root.functionLine);
     }
 
     function onRequestFinished(message) {
@@ -100,7 +100,7 @@ ApiStrategy {
             s += 'cp "$dir/request.json" "$dir/request.full.json"\n';
         }
         // caelestia4: an empty body (disk full) is an error here, not a request. On stdout, which is what the chat shows
-        s += '[ -s "$dir/request.full.json" ] || { echo "Could not build the request (disk full?)"; exit 1; }\n';
+        s += '[ -s "$dir/request.full.json" ] || { printf "%s\\n" ' + q(root.notBuiltText) + '; exit 1; }\n';
         s += `curl --no-buffer -sS ${q(root.endpoint)} -H 'Content-Type: application/json' ${buildAuthorizationHeader("API_KEY")} --data-binary @"$dir/request.full.json"\n`;
         return s;
     }

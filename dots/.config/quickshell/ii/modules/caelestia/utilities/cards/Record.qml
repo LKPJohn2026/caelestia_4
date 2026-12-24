@@ -83,8 +83,9 @@ StyledRect {
             SplitButton {
                 disabled: Recorder.running
 
-                active: menuItems.find(m => root.props.recordingMode === m.icon + m.text) ?? menuItems[0]
-                menu.onItemSelected: item => root.props.recordingMode = item.icon + item.text
+                // caelestia4: kept by the icon alone (each item has its own): the text changes with the language
+                active: menuItems.find(m => root.props.recordingMode === m.icon) ?? menuItems[0]
+                menu.onItemSelected: item => root.props.recordingMode = item.icon
 
                 menuItems: [
                     MenuItem {

@@ -66,7 +66,7 @@ SettingRow {
         if (!root.overnight)
             return d;
         const note = Tr.tr("Ends the next day");
-        return d ? d + " " + note : note;
+        return d ? Tr.trCtx("%1 %2", "two sentences, one after the other; the first ends with its own full stop").arg(d).arg(note) : note;
     }
 
     RowPulse {

@@ -10,8 +10,19 @@ Item {
 
     property string style: Config.options.background.widgets.clock.cookie.dateStyle
     property color color: Appearance.colors.colOnSecondaryContainer
-    property real angleStep: 12 * Math.PI / 180
-    property string dateText: Qt.locale().toString(DateTime.clock.date, "ddd dd")
+    property string dateText: Translation.locale.toString(DateTime.clock.date, "ddd dd")
+    // caelestia4: each character's own place on the ring, in degrees: 12 for a letter or a digit, 20 for a Chinese,
+    // Japanese or Korean character, which is as wide as it is high and overlapped its neighbour at 12
+    readonly property var layoutAngles: {
+        const at = [];
+        let sum = 0;
+        for (let i = 0; i < root.dateText.length; i++) {
+            const w = /[\u1100-\u11ff\u2e80-\u9fff\uac00-\ud7af\uf900-\ufaff\uff00-\uff60]/.test(root.dateText.charAt(i)) ? 20 : 12;
+            at.push(sum + w / 2 - 6);
+            sum += w;
+        }
+        return { at: at, total: sum };
+    }
     
     readonly property int clockSecond: DateTime.clock.seconds
     readonly property string dialStyle: Config.options.background.widgets.clock.cookie.dialNumberStyle
@@ -24,7 +35,7 @@ Item {
 
     rotation: {
         if (!Config.options.time.secondPrecision) return 0
-        else return (360 / 60 * clockSecond) + 180 - (angleStep / Math.PI * 180 * dateText.length) / 2
+        else return (360 / 60 * clockSecond) + 180 - root.layoutAngles.total / 2
     }
 
     Repeater {
@@ -32,7 +43,7 @@ Item {
 
         delegate: Text {
             required property int index
-            property real angle: index * root.angleStep - Math.PI / 2
+            property real angle: (root.layoutAngles.at[index] ?? 0) * Math.PI / 180 - Math.PI / 2
             x: root.width / 2 + root.radius * Math.cos(angle) - width / 2
             y: root.height / 2 + root.radius * Math.sin(angle) - height / 2
             rotation: angle * 180 / Math.PI + 90

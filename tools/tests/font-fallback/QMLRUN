@@ -1,0 +1,2 @@
+Needs our native module (Caelestia4.Native) and Qt's headers (g++, pkg-config); runs offscreen with a made-up home, no desktop and no D-Bus.
+tools/ci-qml.sh runs it (run.sh, passing on its SMOKE OK line): tools/tests/font-fallback/run.sh

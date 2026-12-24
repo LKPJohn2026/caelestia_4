@@ -70,6 +70,8 @@
     "e4:conflictKiller.autoKillTrays": "No effect: ConflictKiller only checks notification daemons (the kded6 tray check was removed in caelestia4), so the tray branch never runs",
     "e4:end4pc.*": "Written by presets only: every apply replaces the whole tree with the applied preset's end-4 bar and dock (dock pins changed on the dock are kept per preset in ~/.local/state/caelestia4/dock-pins.json and win). Read by modules/end4pc (End4PcState, BarControl, Bar, VerticalBar, Dock, FrameEdge). No editor on purpose: the next apply would overwrite any change. Nexus > Panels > Preset bar shows it read-only, and profiles and Export leave it out. The owner's own bar settings are c:bar.* plus the few e4:bar.* rows; there is no owner dock. floatStyleShadow, media.alwaysVisible, media.showLyrics and workspaces.showNumberDelay are kept for fork parity and have no reader",
     "e4:language.translator.engine": "No reader. modules/caelestia/assistant/Translator.qml reads only the source/target languages and the delay, not the engine",
+    "e4:language.synced": "Internal state: ServiceLoader.qml keeps the language both files last agreed on here, to tell a language.ui changed by hand from an old copy",
+    "e4:language.ui": "Mirrors c:general.language (empty = \"auto\"). Read by scripts/caelestia4/tr.sh and tr.py and tools/greetd-gen.py. A value written by hand is taken over into c:general.language. Synced from c:general.language (ServiceLoader)",
     "e4:launcher.pinnedApps": "No reader in caelestia4 (end-4's dock/launcher pins). The Caelestia launcher uses c:launcher.favouriteApps",
     "e4:light.antiFlashbang.enable": "Only read by end-4's services/Brightness.qml, which caelestia4 never creates (adapters/Brightness.qml replaces it); the Anti-flashbang toggle uses HyprlandAntiFlashbangShader",
     "e4:lock.centerClock": "Read by pcwidgets/clock/ClockWidget.qml while locked. Not in Nexus yet: the lock screen is being reworked and its look options will change",
@@ -92,7 +94,7 @@
     "e4:sidebar.quickSliders.*": "Read only by end-4's right sidebar (removed). Caelestia's Utilities Sliders card is used instead",
     "e4:sidebar.quickToggles.*": "Read only by end-4's right sidebar quick toggles (removed). Caelestia Utilities uses c:utilities.quickToggles",
     "e4:time.dateWithYearFormat": "Only feeds DateTime.date (DateTime.qml:23), whose one user is Weather.qml:83 lastRefresh, and nothing shows lastRefresh",
-    "e4:time.format": "Mirrors c:services.clockFormat. ServiceLoader.qml:16 already writes it from Caelestia's 12/24-hour setting. Synced from c:services.clockFormat (ServiceLoader)",
+    "e4:time.format": "Mirrors c:services.clockFormat. ServiceLoader.qml (end4Wanted) already writes it from Caelestia's 12/24-hour setting. Synced from c:services.clockFormat (ServiceLoader)",
     "e4:waffles.*": "Read only by modules/waffle/*, a panel family removed 2026-10-11 (shell.qml) that caelestia4 never loads. No reader left",
     "e4:workSafety.enable.wallpaper": "No reader: only Config.qml declares it. services/LauncherSearch.qml reads workSafety.enable.clipboard alone, and no wallpaper code checks work safety",
     "e4:workSafety.triggerCondition.fileKeywords": "No reader. services/LauncherSearch.qml checks only networkNameKeywords and linkKeywords (lines 131/138)"

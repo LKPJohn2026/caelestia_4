@@ -133,7 +133,7 @@ Status legend:
 | Audio: devices, per-app volumes | ✅ C | |
 | Apps: all apps, app info | ✅ C | |
 | Notifications settings | ✅ C | Caelestia popups / toasts; end-4 settings keep its own options |
-| Language & region | ✅ C | UI language here is the Caelestia part only; end-4 text follows Settings > Apps > Language |
+| Language & region | ✅ C | One language setting for the whole shell (Caelestia's and end-4's texts, dates and the lock screen); Automatic follows the system |
 | About | ✅ C | |
 | Updates (upstream: placeholder) | ✅ added | Arch repo + AUR packages and new caelestia_4 commits (system.py); same data as the bar's updates icon and popout |
 | Plugins (upstream: placeholder) | ✅ added | Quickshell, the Caelestia plugin and Hyprland plugins: versions, the Qt each was built with, rebuild needed |
@@ -218,7 +218,7 @@ Status legend:
 | Video wallpapers (mpvpaper) | ✅ | |
 | Random wallpaper from Wallhaven / Konachan / yande.re | ✅ | + size and screen-shape filters |
 | Auto styling with Gemini (pick a palette from the wallpaper) | ✅ E | settings |
-| Translations: generate with Gemini | ✅ E | + full Vietnamese (end-4 and Caelestia parts) |
+| Translations: generate with Gemini | ✅ E | + full Vietnamese, Japanese, Korean, Simplified Chinese and Traditional Chinese (end-4 and Caelestia parts) |
 | Conflict killer (other trays / notification daemons) | ✅ | |
 | Keyring storage of API keys | ✅ | KWallet |
 | Battery warnings, updates check, privacy indicator | ✅ | |

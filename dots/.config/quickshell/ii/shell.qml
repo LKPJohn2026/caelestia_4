@@ -22,12 +22,21 @@ import QtQuick.Window
 import Quickshell
 import Quickshell.Io
 import Quickshell.Hyprland
+import Caelestia4.Native
 
 ShellRoot {
     id: root
 
     // Stuff for every panel family
     ReloadPopup {}
+
+    // caelestia4: Han characters (直, 骨) in the shapes of the shell's language, live. With a language that has none,
+    // fontconfig chooses for them, from LANG
+    Binding {
+        target: FontFallback
+        property: "language"
+        value: Translation.languageCode
+    }
 
     Component.onCompleted: {
         // caelestia4: no hot reload when the config files change. After a reload, icons looked up through the icon

@@ -7,7 +7,14 @@ import QtQuick
 
 Column {
     id: root
-    property list<string> clockNumbers: DateTime.time.split(/[: ]/)
+    // caelestia4: the AM/PM marker above the time in the languages that say it first
+    readonly property var timeParts: Translation.timeParts(DateTime.clock.date)
+    property list<string> clockNumbers: {
+        const numbers = [DateTime.hourStr, DateTime.minuteStr];
+        if (!root.timeParts.marker)
+            return numbers;
+        return root.timeParts.markerFirst ? [root.timeParts.marker].concat(numbers) : numbers.concat([root.timeParts.marker]);
+    }
     property bool isEnabled: Config.options.background.widgets.clock.cookie.timeIndicators
     property color color: Appearance.colors.colOnSecondaryContainer
 

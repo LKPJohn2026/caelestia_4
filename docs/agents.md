@@ -1174,7 +1174,7 @@ the shell.
   job run it (`QMLRUN`).
 - Phase 3's other tests: `tools/tests/handoff` (the fences and warnings), `crash-report` and `nexus-redaction` (the
   report and its shared redaction vectors), `agent-panic` (the script against the real `timeout`, relay and
-  `setsid` process shape), `assistant-options` (the options, Nexus rows and Vietnamese strings), `agent-binds` (the
+  `setsid` process shape), `assistant-options` (the options and Nexus rows), `agent-binds` (the
   binds through `nexus-keybinds.py`), and in Quickshell `dictation-loop` (with a stub `voxtype`, never the real one),
   `notif-ask`, `crash-watch` and `agent-binds-loop` (the `assistant` IPC target). `tools/tests/assistant-docs`
   checks that what this page says about them (binds, IPC, defaults, quoted lines, the ask rules, the report's limits)

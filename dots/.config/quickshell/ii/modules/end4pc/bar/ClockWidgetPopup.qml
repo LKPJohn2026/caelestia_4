@@ -25,21 +25,25 @@ StyledPopup {
         width: 340
 
         Row {
-            width: parent.width
+            leftPadding: 5
 
-            StyledText {
-                textFormat: Text.PlainText
-                text: Qt.locale().toString(root.today, " MMMM")
-                font.pixelSize: Appearance.font.pixelSize.huge
-                font.weight: Font.Bold
-                color: Appearance.colors.colOnLayer1
-            }
-
-            StyledText {
-                textFormat: Text.PlainText
-                text: " " + Qt.locale().toString(root.today, "yyyy")
-                font.pixelSize: Appearance.font.pixelSize.huge
-                color: Appearance.colors.colOnSurfaceVariant
+            Repeater {
+                // caelestia4: the year lighter than the month where it comes last ("December| 2026"). Japanese, Korean and
+                // Chinese put it first, in one word with the month: one text
+                model: {
+                    const text = Translation.formatDate(root.today, "monthYear")
+                    const m = /^(.+?)(\s*\d{4})$/.exec(text)
+                    return m ? [m[1], m[2]] : [text]
+                }
+                delegate: StyledText {
+                    required property string modelData
+                    readonly property bool isYear: /^\s*\d{4}$/.test(modelData)
+                    textFormat: Text.PlainText
+                    text: modelData
+                    font.pixelSize: Appearance.font.pixelSize.huge
+                    font.weight: isYear ? Font.Normal : Font.Bold
+                    color: isYear ? Appearance.colors.colOnSurfaceVariant : Appearance.colors.colOnLayer1
+                }
             }
         }
 
@@ -54,9 +58,10 @@ StyledPopup {
 
                     readonly property var date: {
                         const today = root.today
-                        const dow = today.getDay()
+                        // days since the week began, on the day the language starts it
+                        const past = (today.getDay() - Translation.firstDayOfWeek + 7) % 7
                         const d = new Date(today)
-                        d.setDate(today.getDate() - dow + index)
+                        d.setDate(today.getDate() - past + index)
                         return d
                     }
                     readonly property bool isToday: {
@@ -80,7 +85,7 @@ StyledPopup {
                         StyledText {
                             textFormat: Text.PlainText
                             Layout.alignment: Qt.AlignHCenter
-                            text: Qt.locale().toString(date, "ddd").slice(0, 2)
+                            text: Translation.formatDate(date, "weekdayNarrow")
                             font.pixelSize: Appearance.font.pixelSize.smaller
                             color: isToday
                                 ? Appearance.colors.colPrimary

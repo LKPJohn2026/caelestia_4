@@ -50,7 +50,9 @@ What it does, in order, asking before anything you might not want:
 
 Reboot (or log out) and pick **Hyprland (uwsm-managed)**. The shell runs as the `caelestia4-shell` user unit
 (`systemctl --user restart caelestia4-shell`, or Ctrl+Super+R). After the first login, `tools/greetd-setup.sh` again
-gives the login screen your colours and wallpaper.
+gives the login screen your colours, wallpaper and language. It copies them, so run it again after changing the language.
+
+Japanese, Korean and Chinese need a font that has them: install `noto-fonts-cjk` before you choose one of these languages.
 
 The configs have to be in `~/.config`: with `XDG_CONFIG_HOME` set to anywhere else the installers stop without changing
 anything. `XDG_CACHE_HOME` can be anywhere, and so can `XDG_STATE_HOME`, set the same in the session and for the
@@ -454,10 +456,12 @@ The shell reads two settings files: Caelestia's `~/.config/caelestia/shell.json`
 `~/.config/illogical-impulse/config.json`. A few settings exist in both. Nexus shows the Caelestia one, and the running
 shell copies it into end-4's (`end4Wanted` in `modules/caelestia/ServiceLoader.qml`) when it starts, when the value
 changes and when `config.json` is loaded again. The copy is one way: change these in Nexus or in `shell.json`, since an
-edit of the end-4 key alone is put back.
+edit of the end-4 key alone is put back. The language is the exception: a `language.ui` changed by hand is taken over into
+`general.language` (`language.synced` is the shell's own note of the last copy; leave it alone).
 
 | `shell.json` (Caelestia) | `config.json` (end-4) |
 |---|---|
+| `general.language` (`en_US`, `vi_VN`, `ja_JP`, `ko_KR`, `zh_CN`, `zh_TW`; empty: the system's) | `language.ui` (empty is `auto`) |
 | `appearance.transparency.enabled` | `appearance.transparency.enable` |
 | `appearance.font.mono.family` | `appearance.fonts.monospace` (an empty family isn't copied) |
 | `services.weatherLocation` | `bar.weather.city` |

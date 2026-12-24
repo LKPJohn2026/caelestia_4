@@ -219,7 +219,7 @@ end
 hl.bind("ALT + F4",
     function()
         hl.exec_cmd(
-            "notify-send \"Wrong close keybind\" \"Super+Q to close. Use Alt+F4 for Windows VMs\" -a Hyprland")
+            qsScripts .. "/caelestia4/hypr-notice.sh close-key")
     end,
     { non_consuming = true })
 hl.bind("SUPER + Q", hl.dsp.window.close(), { description = "Window: Close" })
@@ -353,11 +353,11 @@ hl.define_submap("virtual-machine", function()
         local currentsubmap = hl.get_current_submap()
         if currentsubmap == "virtual-machine" then
             hl.dispatch(hl.dsp.exec_cmd(
-                "notify-send 'Exited Virtual Machine submap' 'Keybinds re-enabled' -a 'Hyprland'"))
+                qsScripts .. "/caelestia4/hypr-notice.sh vm-off"))
             hl.dispatch(hl.dsp.submap("reset"))
         elseif currentsubmap == "" then
             hl.dispatch(hl.dsp.exec_cmd(
-                "notify-send 'Entered Virtual Machine submap' 'Keybinds disabled. hit SUPER+ALT+F1 to escape' -a 'Hyprland'"))
+                qsScripts .. "/caelestia4/hypr-notice.sh vm-on"))
             hl.dispatch(hl.dsp.submap("virtual-machine"))
         end
     end, { submap_universal = true })

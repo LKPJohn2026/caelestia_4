@@ -19,7 +19,7 @@ StyledPopup {
             spacing: 5
 
             ResourceCard {
-                label: "RAM"
+                label: Translation.tr("RAM")
                 iconText: "memory"
                 iconShape: MaterialShape.Shape.Clover4Leaf
                 value: ResourceUsage.memoryUsed / ResourceUsage.memoryTotal
@@ -27,7 +27,7 @@ StyledPopup {
             }
 
             ResourceCard {
-                label: "CPU"
+                label: Translation.tr("CPU")
                 iconText: "planner_review"
                 iconShape: MaterialShape.Shape.Gem
                 value: ResourceUsage.cpuUsage
@@ -42,7 +42,7 @@ StyledPopup {
             spacing: 5
 
             ResourceCard {
-                label: "Swap"
+                label: Translation.tr("Swap")
                 iconText: "swap_horiz"
                 iconShape: MaterialShape.Shape.Bun
                 value: ResourceUsage.swapUsedPercentage
@@ -50,7 +50,7 @@ StyledPopup {
             }
 
             ResourceCard {
-                label: "Disk"
+                label: Translation.tr("Disk")
                 iconText: "hard_drive"
                 iconShape: MaterialShape.Shape.Circle
                 value: ResourceUsage.diskUsedPercentage

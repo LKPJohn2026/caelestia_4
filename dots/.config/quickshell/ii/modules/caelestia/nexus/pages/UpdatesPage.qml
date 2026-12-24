@@ -10,6 +10,7 @@ import qs.modules.caelestia.components.controls
 import qs.modules.caelestia.adapters
 import qs.modules.caelestia.nexus.common
 import qs.modules.common as E4C // caelestia4: keep (end-4's updates.updateBeforePowerOff)
+import qs.services as E4 // caelestia4: keep (Translation: dates and times in the shell's language)
 
 // caelestia4: Nexus > Updates (upstream has only a placeholder): pending Arch repo and AUR updates and new commits
 // for this caelestia_4 clone, from SystemUpdates (shared with the bar's updates icon and popout). Updating runs in a
@@ -100,6 +101,11 @@ PageBase {
     // that covers a power-off from anywhere else (tools/update-at-shutdown-service.sh)
     readonly property bool powerOffUpdate: E4C.Config.options.updates.updateBeforePowerOff ?? false
 
+    // caelestia4: "Thu, 24 Dec 15:04", in the order of the shell's language and with the clock setting
+    function shortWhen(d: date): string {
+        return Tr.trCtx("%1 %2", "a date, then a time").arg(E4.Translation.formatDate(d, "weekdayMonthDayShort")).arg(E4.Translation.formatTime(d));
+    }
+
     // The shutdown service's last run ("EPOCH KIND RESULT COUNT"), in words; "" when there is none
     function shutdownLastText(line: string): string {
         const parts = (line ?? "").split(" ");
@@ -116,7 +122,7 @@ PageBase {
             "locked": Tr.tr("pacman's lock was left behind: nothing updated"),
             "busy": Tr.tr("pacman was busy: nothing updated")
         }[parts[2]] ?? parts[2] ?? "";
-        return Tr.tr("Last at shutdown: %1, %2").arg(Tr.formatDateTime(new Date(when * 1000), "ddd dd/MM hh:mm")).arg(result);
+        return Tr.tr("Last at shutdown: %1, %2").arg(root.shortWhen(new Date(when * 1000))).arg(result);
     }
 
     function powerOffSubtext(): string {
@@ -136,7 +142,7 @@ PageBase {
         else
             text = Tr.tr("On: repo and AUR updates install before shutting down or restarting, with no password; shell rebuilds wait for Update everything. Not below 30 % battery");
         const last = root.shutdownLastText(SystemUpdates.shutdownLast);
-        return last ? `${text}. ${last}` : text;
+        return last ? Tr.trCtx("%1. %2", "two sentences").arg(text).arg(last) : text;
     }
 
     title: Tr.tr("Updates")
@@ -489,7 +495,7 @@ PageBase {
 
                 label: modelData.subject
                 value: modelData.hash
-                subtext: Tr.formatDateTime(new Date(modelData.date), "ddd dd/MM hh:mm")
+                subtext: root.shortWhen(new Date(modelData.date))
             }
         }
 

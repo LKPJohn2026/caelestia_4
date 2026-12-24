@@ -34,6 +34,11 @@ Item {
     property string sourceLanguage: Config.options.language.translator.sourceLanguage
     property string hostLanguage: targetLanguage
 
+    // caelestia4: a language as shown: "auto" is a word of the settings file and of `trans`, not for the screen
+    function languageName(language: string): string {
+        return language === "auto" ? Translation.tr("Auto") : language;
+    }
+
     // States
     property bool showLanguageSelector: false
     property bool languageSelectorTarget: false // true for target language, false for source language
@@ -121,7 +126,7 @@ Item {
 
                 LanguageSelectorButton { // Target language button
                     id: targetLanguageButton
-                    displayText: root.targetLanguage
+                    displayText: root.languageName(root.targetLanguage)
                     onClicked: {
                         root.showLanguageSelectorDialog(true);
                     }
@@ -160,7 +165,7 @@ Item {
 
         LanguageSelectorButton { // Source language button
             id: sourceLanguageButton
-            displayText: root.sourceLanguage
+            displayText: root.languageName(root.sourceLanguage)
             onClicked: {
                 root.showLanguageSelectorDialog(false);
             }
@@ -199,14 +204,15 @@ Item {
         sourceComponent: SelectionDialog {
             id: languageSelectorDialog
             titleText: Translation.tr("Select Language")
-            items: root.languages
-            defaultChoice: root.languageSelectorTarget ? root.targetLanguage : root.sourceLanguage
+            items: root.languages.map(language => root.languageName(language))
+            defaultChoice: root.languageName(root.languageSelectorTarget ? root.targetLanguage : root.sourceLanguage)
             onCanceled: () => {
                 root.showLanguageSelector = false;
             }
-            onSelected: (result) => {
+            onSelected: (choice) => {
                 root.showLanguageSelector = false;
-                if (!result || result.length === 0) return; // No selection made
+                if (!choice || choice.length === 0) return; // No selection made
+                const result = choice === root.languageName("auto") ? "auto" : choice; // caelestia4: its value, not the shown text
 
                 if (root.languageSelectorTarget) {
                     root.targetLanguage = result;

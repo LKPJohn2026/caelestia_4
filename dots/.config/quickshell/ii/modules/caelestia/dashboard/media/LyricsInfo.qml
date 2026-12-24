@@ -150,8 +150,14 @@ Item {
                 opacity: 0
 
                 StyledText {
+                    // caelestia4: two of the backend's enum names are words, the others are brands
+                    readonly property string backendName: {
+                        const name = CUtils.enumToString(Lyrics, "backend");
+                        return name === "Auto" ? Tr.trCtx("Auto", "lyrics backend") : name === "Local" ? Tr.trCtx("Local", "lyrics backend") : name === "QQMusic" ? "QQ Music" : name;
+                    }
+
                     // TRANSLATORS: %1 = lyrics backend name, e.g. LRCLIB
-                    text: Tr.tr("Backend: %1").arg(CUtils.enumToString(Lyrics, "backend")) + (Lyrics.synced ? "" : ` (${Tr.tr("not synced")})`) // caelestia4
+                    text: Lyrics.synced ? Tr.tr("Backend: %1").arg(backendName) : Tr.tr("Backend: %1 (not synced)").arg(backendName) // caelestia4
                     color: Colours.palette.m3onSurfaceVariant
                     animate: true
                 }

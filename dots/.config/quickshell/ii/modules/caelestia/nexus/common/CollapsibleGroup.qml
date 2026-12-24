@@ -112,7 +112,10 @@ ColumnLayout {
         activeFocusOnTab: true
         Accessible.role: Accessible.Button
         Accessible.name: root.title
-        Accessible.description: [root.summary, root.expanded ? Tr.trCtx("Expanded", "a collapsible section") : Tr.trCtx("Collapsed", "a collapsible section")].filter(s => s).join(". ")
+        Accessible.description: {
+            const state = root.expanded ? Tr.trCtx("Expanded", "a collapsible section") : Tr.trCtx("Collapsed", "a collapsible section");
+            return root.summary ? Tr.trCtx("%1. %2", "two sentences").arg(root.summary).arg(state) : state;
+        }
         Accessible.onPressAction: root.toggle()
         Keys.onSpacePressed: root.toggle()
         Keys.onReturnPressed: root.toggle()

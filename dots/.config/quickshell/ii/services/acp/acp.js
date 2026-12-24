@@ -30,6 +30,9 @@ const COMMANDS_CAP = 300;
 const TITLE_CAP = 120;
 const INDEX_MAX = 50;
 const CUT_MARK = "[... cut ...]";
+// Shown in place of what this client leaves out; setWords gives them in the user's language ("%1" is the file)
+const HIDDEN_WORDS = { cut: CUT_MARK, image: "[image not shown]", audio: "[audio not shown]", file: "[file: %1]",
+    content: "[content not shown]" };
 
 // What one session may make the shell hold: the text of its messages and tool calls, and its number of messages. Past
 // either, nothing more is added and the turn is stopped: a looping or hostile agent can't run the shell out of memory
@@ -379,6 +382,16 @@ function setHandsConfig(s, cfg) {
     s.scanCommand = typeof c.scanCommand === "function" ? c.scanCommand : null;
 }
 
+// The words of HIDDEN_WORDS in the user's language; one left out stays English
+function setWords(s, words) {
+    s.words = isObject(words) ? words : {};
+}
+
+function hiddenWord(s, key) {
+    const w = isObject(s) && isObject(s.words) ? s.words[key] : undefined;
+    return typeof w === "string" && w !== "" ? w : HIDDEN_WORDS[key];
+}
+
 // The only prompt we send: one text block
 function textPrompt(sessionId, text) {
     return { sessionId: sessionId, prompt: [{ type: "text", text: String(text) }] };
@@ -488,30 +501,31 @@ function nextKey(s, prefix) {
 }
 
 // A content block as text: text as it is, everything else as a plain marker (no image, audio or file is shown)
-function blockText(block) {
+function blockText(s, block) {
     if (!isObject(block)) return "";
     if (block.type === "text") return typeof block.text === "string" ? block.text : "";
-    if (block.type === "image") return "[image not shown]";
-    if (block.type === "audio") return "[audio not shown]";
-    if (block.type === "resource_link") return "[file: " + str(block.uri, URI_CAP) + "]";
-    if (block.type === "resource") return "[file: " + str(isObject(block.resource) ? block.resource.uri : "", URI_CAP) + "]";
-    return "[content not shown]";
+    if (block.type === "image") return hiddenWord(s, "image");
+    if (block.type === "audio") return hiddenWord(s, "audio");
+    if (block.type === "resource_link") return hiddenWord(s, "file").replace("%1", () => str(block.uri, URI_CAP));
+    if (block.type === "resource")
+        return hiddenWord(s, "file").replace("%1", () => str(isObject(block.resource) ? block.resource.uri : "", URI_CAP));
+    return hiddenWord(s, "content");
 }
 
 // Text added to a message, up to MESSAGE_CHAR_CAP; past it one cut mark and nothing more for that message
-function appendText(m, add) {
+function appendText(s, m, add) {
     if (m.cut || add.length === 0) return false;
     if (m.text.length + add.length <= MESSAGE_CHAR_CAP) {
         m.text += add;
         return true;
     }
-    m.text = m.text + cutText(add, MESSAGE_CHAR_CAP - m.text.length) + CUT_MARK;
+    m.text = m.text + cutText(add, MESSAGE_CHAR_CAP - m.text.length) + hiddenWord(s, "cut");
     m.cut = true;
     return true;
 }
 
 function applyChunk(s, kind, u, effects) {
-    const add = blockText(u.content);
+    const add = blockText(s, u.content);
     const messageId = str(u.messageId, 200);
     if (kind === "user" && add.trim() === INTERRUPTED_TEXT) {
         if (!room(s, 0, true)) return;
@@ -523,13 +537,13 @@ function applyChunk(s, kind, u, effects) {
     if (same) {
         if (last.cut || add.length === 0 || !room(s, add.length, false)) return;
         const before = last.text.length;
-        if (appendText(last, add)) effects.push({ op: "change", key: s.lastKey });
+        if (appendText(s, last, add)) effects.push({ op: "change", key: s.lastKey });
         s.held += last.text.length - before;
         return;
     }
     if (!room(s, add.length, true)) return;
     const m = { kind: kind, text: "", messageId: messageId, toolCallId: "", cut: false };
-    appendText(m, add);
+    appendText(s, m, add);
     s.held += m.text.length;
     addMessage(s, nextKey(s, kind), m, effects);
 }
@@ -761,12 +775,12 @@ function handsAfterUpdate(s, entry, fields, effects, prevStatus) {
 
 // A tool call's input, output or content as kept -> { value, size }: whole up to TOOL_FIELD_CAP characters of JSON,
 // else that JSON cut, as text (content as one text block, so the message still shows it)
-function keptField(v, asContent) {
+function keptField(s, v, asContent) {
     let t;
     try { t = JSON.stringify(v); } catch (e) { t = undefined; }
     if (typeof t !== "string") return { value: asContent ? [] : null, size: 0 };
     if (t.length <= TOOL_FIELD_CAP) return { value: v, size: t.length };
-    const cut = cutText(t, TOOL_FIELD_CAP) + CUT_MARK;
+    const cut = cutText(t, TOOL_FIELD_CAP) + hiddenWord(s, "cut");
     return { value: asContent ? [{ type: "content", content: { type: "text", text: cut } }] : cut, size: cut.length };
 }
 
@@ -793,7 +807,7 @@ function upsertTool(s, fields) {
     else if (entry.name === "" && typeof claudeMetaOf(fields).toolName === "string")
         entry.name = cutText(claudeMetaOf(fields).toolName, 200);
     const take = (name, value, asContent) => {
-        const k = keptField(value, asContent);
+        const k = keptField(s, value, asContent);
         const grow = k.size - sizes[name];
         if (grow > 0 && !room(s, grow, false)) return;
         entry[name] = k.value;
@@ -1360,7 +1374,8 @@ function permissionView(s, key, taint, locked) {
         let t;
         try { t = JSON.stringify(tc.rawInput, null, 2); } catch (e) { t = ""; }
         t = typeof t === "string" ? t : "";
-        inputText = t.length <= INPUT_TEXT_CAP ? t : cutText(t, INPUT_TEXT_CAP - CUT_MARK.length - 1) + "\n" + CUT_MARK;
+        const mark = hiddenWord(s, "cut");
+        inputText = t.length <= INPUT_TEXT_CAP ? t : cutText(t, INPUT_TEXT_CAP - mark.length - 1) + "\n" + mark;
     }
     const kind = typeof tc.kind === "string" && TOOL_KINDS.indexOf(tc.kind) >= 0 ? tc.kind : "other";
     const toolName = str(tc.name, 200);

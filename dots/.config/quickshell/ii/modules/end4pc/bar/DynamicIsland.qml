@@ -770,17 +770,19 @@ Item {
                 }
                 spacing: 6
 
+                // caelestia4: the pill's width is fixed, so a long text (Japanese, or "Critical Battery") shrinks
+                // a little and is then cut, instead of pushing the percentage out of the pill
                 StyledText {
+                    Layout.fillWidth: true
                     Layout.alignment: Qt.AlignVCenter
                     text: root.batteryStatusText()
                     textFormat: Text.PlainText
                     font.pixelSize: Appearance.font.pixelSize.small
                     font.weight: Font.DemiBold
+                    fontSizeMode: Text.HorizontalFit
+                    minimumPixelSize: 10
+                    elide: Text.ElideRight
                     color: root.batteryAlertColor()
-                }
-
-                Item {
-                    Layout.fillWidth: true
                 }
 
                 MaterialSymbol {

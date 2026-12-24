@@ -72,7 +72,7 @@ PageBase {
             return [];
         const words = root.query.split(/\s+/);
         return root.kb.shortcuts.filter(s => {
-            const hay = [root.names.actionWords(s), root.names.label(s.currentKeys), root.categoryTitle(s.category ?? ""), s.category ?? ""].join(" ").toLowerCase();
+            const hay = [root.names.actionWords(s), s.title ?? "", root.names.label(s.currentKeys), root.categoryTitle(s.category ?? ""), s.category ?? ""].join(" ").toLowerCase();
             return words.every(w => hay.indexOf(w) >= 0);
         });
     }

@@ -101,7 +101,7 @@ AbstractBackgroundWidget {
     }
 
     readonly property string greetingText: greetingFor(DateTime.hour24)
-    readonly property string todayString: Translation.tr("Today") + " • " + DateTime.clock.date.toLocaleDateString(Qt.locale(), "dddd d MMM")
+    readonly property string todayString: Translation.tr("Today") + " • " + Translation.formatDate(DateTime.clock.date, "weekdayMonthDayShort")
 
     // Uptime split into days / hours / minutes for the 2x3 stats row
     // caelestia4: from DateTime (the one /proc/uptime reader) instead of forking `cat /proc/uptime` every minute
@@ -203,7 +203,7 @@ AbstractBackgroundWidget {
                         StyledText {
                             Layout.fillWidth: true
                             text: root.todayString
-                            // caelestia4: a long date ("Hôm nay • Chủ Nhật 29 thg 11") shrinks to fit before it elides
+                            // caelestia4: a long date ("Hôm nay • CN, 29 thg 11") shrinks to fit before it elides
                             fontSizeMode: Text.HorizontalFit
                             minimumPixelSize: Appearance.font.pixelSize.smallest
                             font.pixelSize: Appearance.font.pixelSize.smaller
@@ -473,7 +473,7 @@ AbstractBackgroundWidget {
                     }
                     StyledText {
                         Layout.fillWidth: true
-                        text: Translation.tr("Up") + " • " + DateTime.uptime
+                        text: Translation.tr("Up • %1").arg(DateTime.uptime)
                         font.pixelSize: Appearance.font.pixelSize.smaller
                         color: Appearance.colors.colOnPrimaryContainer
                         opacity: 0.6

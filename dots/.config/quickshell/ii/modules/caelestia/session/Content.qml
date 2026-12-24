@@ -74,9 +74,13 @@ Column {
 
                 StyledText {
                     anchors.horizontalCenter: parent.horizontalCenter
+                    // The card keeps the buttons' width, so a long word gets a smaller font and wraps
+                    width: Tokens.sizes.session.button - Tokens.padding.small
+                    horizontalAlignment: Text.AlignHCenter
+                    wrapMode: Text.Wrap
                     text: modelData.text
                     color: Colours.palette.m3onErrorContainer
-                    font: Tokens.font.label.small
+                    font: Tokens.font.label.builders.small.size(8).build()
                 }
             }
         }

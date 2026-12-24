@@ -56,7 +56,7 @@ PageBase {
 
     function when(iso: string): string {
         const d = new Date(iso);
-        return isNaN(d.getTime()) ? "" : d.toLocaleString(Qt.locale(), Locale.ShortFormat);
+        return isNaN(d.getTime()) ? "" : Tr.formatDateTime(d, Locale.ShortFormat);
     }
 
     // The profile (or backup) other than `except` that has this name, as the script checks it; null if none
@@ -113,7 +113,7 @@ PageBase {
             // Settings in page order (as Changed settings lists them), the ones Nexus has no row for last
             const order = Object.keys(Registry.entries);
             const rank = d => d.entryId ? order.indexOf(d.entryId) : order.length;
-            root.changes = root.distinct(list.map(c => root.describe(c))).sort((a, b) => rank(a) - rank(b));
+            root.changes = list.map(c => root.describe(c)).sort((a, b) => rank(a) - rank(b));
             applyDialog.open();
         });
     }
@@ -124,7 +124,8 @@ PageBase {
     }
 
     // {title, place, from, to} for one change: the registry setting whose id is the longest start of the path, else
-    // the last key in words. null in the change is the default
+    // the key itself, as the settings file has it (caelestia4: words made from it would be English in every language).
+    // null in the change is the default
     function describe(c: var): var {
         const store = c.path[0];
         const screen = store === "screens" ? c.path[1] : "";
@@ -146,46 +147,13 @@ PageBase {
         return {
             sid: exact ? entry.id : "",
             entryId: entry?.id ?? "",
-            title: entry ? Tr.tr(entry.title) : root.keyTitle(keys, 1),
-            keys,
+            title: entry ? Tr.tr(entry.title) : keys.join("."),
             place: placeParts.join(" · "),
             from: exact ? null : root.plain(c.old),
             to: exact ? null : root.plain(c.new),
             oldValue: c.old,
             newValue: c.new
         };
-    }
-
-    // caelestia4: a title from the last `depth` keys, for a setting with no registry entry. A last key that says little
-    // on its own ("enable", "value") gives way to the one before it: transparency.enable → "Transparency"
-    function keyTitle(keys: var, depth: int): string {
-        const vague = ["enable", "enabled", "active", "show", "value", "mode", "type", "style", "list", "items"];
-        let ks = keys.filter(k => typeof k === "string");
-        if (ks.length > 1 && vague.includes(String(ks[ks.length - 1]).toLowerCase()))
-            ks = ks.slice(0, -1);
-        return ks.slice(-depth).map(k => root.words(k)).filter(w => w).join(" › ");
-    }
-
-    // caelestia4: rows with no registry entry that would show the same title take more of their keys until they differ
-    function distinct(list: var): var {
-        for (let depth = 2; depth <= 4; depth++) {
-            const seen = {};
-            for (const d of list)
-                if (!d.entryId)
-                    seen[d.title + "\n" + d.place] = (seen[d.title + "\n" + d.place] ?? 0) + 1;
-            const dup = list.filter(d => !d.entryId && seen[d.title + "\n" + d.place] > 1);
-            if (!dup.length)
-                break;
-            for (const d of dup)
-                d.title = root.keyTitle(d.keys, depth);
-        }
-        return list;
-    }
-
-    // "weatherLocation" → "Weather location"
-    function words(key: string): string {
-        const w = String(key).replace(/([a-z0-9])([A-Z])/g, "$1 $2").replace(/[_-]+/g, " ").toLowerCase().trim();
-        return w ? w[0].toUpperCase() + w.slice(1) : "";
     }
 
     // A value with no registry entry, short
