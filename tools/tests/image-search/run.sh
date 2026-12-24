@@ -28,7 +28,7 @@ page=${!#}; page=${page#file://}
 search() { # search <case> [VAR=value ...] -- args: sets out, status
   out=$T/$1; mkdir -p "$out"; shift
   local vars=(); while [[ $1 != -- ]]; do vars+=("$1"); shift; done; shift
-  env -i PATH="$T/bin:$PATH" LANG=C.UTF-8 HOME="$T/home" XDG_RUNTIME_DIR="$T/run" OUT="$out" CAELESTIA4_SEARCH_PAGE_LIFE=0.5 \
+  env -i PATH="$T/bin:$PATH" LANG=C.UTF-8 HOME="$T/home" XDG_RUNTIME_DIR="$T/run" OUT="$out" CAELESTIA4_SEARCH_PAGE_LIFE=2 \
     "${vars[@]}" "$script" "$@" >/dev/null 2>&1; status=$?
 }
 picture() { head -c 5000 /dev/urandom > "$T/picture"; }
@@ -54,6 +54,8 @@ check "a picture that isn't temporary stays" '[[ -e $T/picture ]]'
 
 echo '{"search": {"imageSearch": {"imageSearchEngineBaseUrl": "https://search.example/?u="}}}' > "$config"
 picture; search other -- "$T/picture"
+# The script doesn't wait for the browser there, so its stub may still be starting
+for _ in {1..100}; do [[ -s $out/opened ]] && break; sleep .05; done
 check "another address gets the picture's link" '[[ $(<"$out/opened") == "-- browser.desktop https://search.example/?u=https://files.example/a.jpg" ]]'
 picture; search other-stays BROWSER_STAYS=1 -- "$T/picture"
 check "and nothing waits for that browser to close" '[[ -z $(ls -A "$T/run") ]]'
