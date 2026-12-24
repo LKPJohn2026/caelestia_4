@@ -418,6 +418,10 @@ ShellRoot {
         const step = (label, fn) => steps.push([label, fn]);
         const wait = (label, fn) => steps.push([label, () => fn() === true]);
 
+        // The home is empty, so the shell first writes config.json with the defaults. A setting changed before that write
+        // is done goes back to its default with it (FileView loads what it wrote), and then no preset bar ever comes
+        wait("the settings are ready", () => Config.ready);
+
         // ================= the Caelestia bar up: nothing of this is live, and the geometry is upstream's
         step("start", () => {
             root.slot = slotComp.createObject(root);

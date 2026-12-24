@@ -190,7 +190,8 @@ ShellRoot {
         } },
         { name: "burst done", wait: () => !AcpClient.busy, run: () => {
             const took = root.cpuMs() - root.t0;
-            check(took > 0 && took < 2000, "6000 tool calls handled in " + took + " ms");
+            // (0.5 s on a PC, up to 2.3 s on GitHub's machines; 1 ms more for each line is 6 s and more)
+            check(took > 0 && took < 4000, "6000 tool calls handled in " + took + " ms");
             check(texts().includes("holds as much as the sidebar keeps"), "the cap's line");
             check(all().length <= 5010, "the messages held: " + all().length);
             check(AcpClient.sendUserMessage("after-full") === false && last().content.includes("/new"), "a full chat takes no more messages: " + last().content);
