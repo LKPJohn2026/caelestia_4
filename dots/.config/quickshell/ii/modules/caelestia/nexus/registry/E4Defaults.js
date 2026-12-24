@@ -533,6 +533,7 @@ var defaults = {
     "notifications.forceMonitor.enable": false,
     "notifications.forceMonitor.name": "",
     "notifications.timeout": 7000,
+    "notifications.urgentInDnd": true,
     "osd.timeout": 1000,
     "osk.layout": "qwerty_full",
     "osk.pinnedOnStartup": false,

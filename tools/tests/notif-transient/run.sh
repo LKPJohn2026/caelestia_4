@@ -13,7 +13,7 @@ cp "$src"/end4pc/services/End4PcNotifications.qml "$dst/end4pc/services/"
 # Stub compositor features only. Use the actual notification server, timer and history.
 sed -i "s/PanelWindow {/FloatingWindow {/" "$dst/caelestia/adapters/NotifData.qml"
 # A small cap exercises normal trimming of unseen transient notices.
-sed -i 's/historyLimit: 200/historyLimit: 8/' "$dst/caelestia/adapters/Notifs.qml"
+sed -i 's/historyLimit: 200/historyLimit: 9/' "$dst/caelestia/adapters/Notifs.qml"
 cat > "$dst/caelestia/components/misc/CustomShortcut.qml" <<'QML'
 import QtQuick
 QtObject {
@@ -37,6 +37,16 @@ QtObject {
     property var monitors: ({values: []})
     property var focusedMonitor: null
     property var focusedSpecialWorkspace: null
+}
+QML
+mkdir -p "$dst/common"
+cat > "$dst/common/Config.qml" <<'QML'
+pragma Singleton
+import QtQuick
+QtObject {
+    property QtObject options: QtObject {
+        property QtObject notifications: QtObject { property bool urgentInDnd: true }
+    }
 }
 QML
 cat > "$dst/caelestia/utils/Paths.qml" <<'QML'
@@ -73,12 +83,14 @@ env -i PATH="$PATH" LANG=C.UTF-8 HOME="$tmp/home" XDG_RUNTIME_DIR="$tmp/run" XDG
         send 0 sidebar "{\"transient\": <1>}" 10000
         send 2 converted "{\"transient\": <true>}" 10000
         send 3 saved "{}" 10000
-        for mode in DND FULLSCREEN; do
+        # Do not disturb: an urgent one pops up, unless notifications.urgentInDnd is off; never over fullscreen apps
+        for mode in DND URGENT URGENTOFF FULLSCREEN; do
             for ((i=0;i<100;i++)); do
                 grep -q "$mode" "$2" && break
                 sleep .05
             done
-            send 0 "${mode,,}" "{\"transient\": <1>}" 300
+            if [[ $mode != URGENT* ]]; then send 0 "${mode,,}" "{\"transient\": <1>}" 300; fi
+            if [[ $mode != DND ]]; then send 0 "${mode,,}-urgent" "{\"urgency\": <byte 2>}" 400; fi
             send 0 "${mode,,}-end" "{}" 300
         done
         wait "$pid"
@@ -93,6 +105,7 @@ import sys
 from pathlib import Path
 state = Path(sys.argv[1])
 for name, expected in [("initial", ["buried", "convert", "normal", "oldest", "temporary", "transient"]), ("caelestia/notifs.json", ["buried", "dnd", "dnd-end", "fullscreen", "fullscreen-end", "normal", "saved", "sidebar"])]:
-    assert sorted(n["summary"] for n in json.loads((state / name).read_text())) == expected, name
+    found = sorted(n["summary"] for n in json.loads((state / name).read_text()))
+    assert found == expected, (name, found)
 PY2
 echo "SMOKE OK"

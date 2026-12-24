@@ -1,0 +1,2 @@
+Needs this fork's Quickshell (qs); runs offscreen with a made-up home, no desktop and no D-Bus, and never looks at or
+stops a real recording (pgrep and ps are stubs). tools/ci-qml.sh runs it: tools/tests/recorder-sign/run.sh

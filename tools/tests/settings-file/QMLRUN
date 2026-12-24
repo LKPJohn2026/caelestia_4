@@ -1,0 +1,2 @@
+Needs this fork's Quickshell (qs), the Caelestia plugin and our native module; runs offscreen with a made-up home, no desktop and no D-Bus.
+tools/ci-qml.sh runs it (run.sh, passing on its SMOKE OK line): tools/tests/settings-file/run.sh

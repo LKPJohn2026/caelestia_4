@@ -6275,8 +6275,8 @@ msgstr "Mô hình AI phóng to hình nền nhỏ. Đổi mô hình sẽ tạo b�
 msgid "The GIF follows the music's beats per minute divided by this. Higher is slower"
 msgstr "GIF theo nhịp mỗi phút của nhạc chia cho số này. Càng cao càng chậm"
 
-msgid "The Search action opens this address with the picture's link added at the end"
-msgstr "Hành động Tìm kiếm mở địa chỉ này, với liên kết của ảnh thêm vào cuối"
+msgid "Google Lens gets the picture straight from your browser. Any other address needs a link to it, so the picture is first put on uguu.se, where anyone with the link can see it for a few hours"
+msgstr "Google Lens nhận ảnh thẳng từ trình duyệt của bạn. Địa chỉ khác cần một liên kết tới ảnh, nên ảnh được đưa lên uguu.se trước, và ai có liên kết đều xem được trong vài giờ"
 
 msgid "The assistant, overlay and desktop widgets pick how see-through they are from the wallpaper"
 msgstr "Trợ lý, lớp phủ và tiện ích màn nền tự chọn độ trong suốt theo hình nền"
@@ -13547,3 +13547,15 @@ msgstr "Đã gửi %1 trên %2, %3 thất bại, %4 đã hủy"
 
 msgid "Invalid files: %1"
 msgstr "Tệp không hợp lệ: %1"
+
+msgid "Only urgent notifications pop up now"
+msgstr "Giờ chỉ thông báo khẩn mới bật lên"
+
+msgid "Urgent ones in Do not disturb"
+msgstr "Thông báo khẩn khi Không làm phiền"
+
+msgid "Notifications an app marks as urgent still pop up. The others wait in the sidebar"
+msgstr "Thông báo mà ứng dụng đánh dấu là khẩn vẫn bật lên. Các thông báo khác chờ trong thanh bên"
+
+msgid "The last good settings are back"
+msgstr "Đã khôi phục các cài đặt tốt gần nhất"

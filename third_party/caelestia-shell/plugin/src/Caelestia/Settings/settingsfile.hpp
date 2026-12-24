@@ -39,6 +39,7 @@ private:
     int m_loadRetries;
     std::optional<QJsonValue> m_lastData;
     std::optional<QJsonValue> m_pendingWrite;
+    bool m_firstLoad = true; // caelestia4: a damaged file gets its last good copy back only when the shell starts
 
     void onFileChanged();
     void onDirChanged();
@@ -48,6 +49,12 @@ private:
     void onLoadDebounced();
     void save();
     void writeNow();
+
+    // caelestia4: a file that can't be parsed is never replaced without a copy of it (see settingsfile.cpp)
+    [[nodiscard]] QString goodCopyPath() const;
+    void keepGoodCopy(const QByteArray& data) const;
+    void keepDamaged() const;
+    bool restoreGoodCopy();
 };
 
 } // namespace caelestia::shell::settings

@@ -1,5 +1,6 @@
 #include "settingsfile.hpp"
 
+#include <qdatetime.h>
 #include <qdir.h>
 #include <qfile.h>
 #include <qfileinfo.h>
@@ -8,6 +9,7 @@
 #include <qjsonobject.h>
 #include <qloggingcategory.h>
 #include <qsavefile.h>
+#include <qthread.h>
 
 #include <utility>
 
@@ -28,6 +30,20 @@ namespace {
 
 // Max retries for loads which fail due to malformed JSON, e.g. partial writes
 constexpr int k_maxLoadRetries = 3;
+
+// caelestia4: as SettingsFile::load reads one
+std::optional<QJsonValue> parse(const QByteArray& data) {
+    QJsonParseError error;
+    const auto doc = QJsonDocument::fromJson(data, &error);
+    if (error.error != QJsonParseError::NoError)
+        return std::nullopt;
+    return doc.isObject() ? QJsonValue(doc.object()) : QJsonValue(doc.array());
+}
+
+QByteArray contents(const QString& path) {
+    QFile file(path);
+    return file.open(QIODevice::ReadOnly) ? file.readAll() : QByteArray();
+}
 
 } // namespace
 
@@ -118,6 +134,8 @@ void SettingsFile::onLoadDebounced() {
 }
 
 SettingsFile::LoadResult SettingsFile::load(bool reportErrors) {
+    // caelestia4: also when there is no file yet: one made later is not what the shell started with
+    const bool firstLoad = std::exchange(m_firstLoad, false);
     QFile file(m_path);
 
     if (!file.exists()) {
@@ -136,8 +154,19 @@ SettingsFile::LoadResult SettingsFile::load(bool reportErrors) {
         return LoadResult::Error;
     }
 
-    const auto data = file.readAll();
+    auto data = file.readAll();
     file.close();
+
+    // caelestia4: a file that can't be parsed while the shell starts: another program may be in the middle of writing
+    // it, so it is read again a few times (later loads retry in onLoadDebounced), then its last good copy is back
+    if (firstLoad) {
+        for (int i = 0; i < k_maxLoadRetries && !parse(data); ++i) {
+            QThread::msleep(50);
+            data = contents(m_path);
+        }
+        if (!parse(data) && restoreGoodCopy())
+            return LoadResult::Changed;
+    }
 
     QJsonParseError error;
     const auto doc = QJsonDocument::fromJson(data, &error);
@@ -158,6 +187,8 @@ SettingsFile::LoadResult SettingsFile::load(bool reportErrors) {
 
     if (json == m_lastData)
         return LoadResult::Unchanged;
+
+    keepGoodCopy(data);
 
     // Clear pending write, stuff loaded from file should take precedence
     m_pendingWrite = std::nullopt;
@@ -204,6 +235,8 @@ void SettingsFile::writeNow() {
         return;
     }
 
+    keepDamaged(); // caelestia4
+
     // Write atomically
     QSaveFile file(m_path);
 
@@ -223,9 +256,74 @@ void SettingsFile::writeNow() {
     }
 
     m_lastData = json;
+    keepGoodCopy(data);
     qCDebug(lcSettingsFile) << "Saved" << m_path;
 
     initWatcher(); // The file may have just been created, or replaced by the rename
+}
+
+// caelestia4: a settings file that is cut short (a crash, a full disk) or has a mistake in it reads as no settings at
+// all, and the next change used to write only itself over the user's whole file. Now such a file is copied beside itself
+// before anything replaces it, and when it is found damaged while the shell starts, the last copy that could be read
+// goes back in its place. The shell does the same for its own JSON files (modules/common/SettingsFile.qml), with the
+// copies in the same folder
+QString SettingsFile::goodCopyPath() const {
+    auto state = qEnvironmentVariable("XDG_STATE_HOME");
+    if (state.isEmpty())
+        state = QDir::homePath() + u"/.local/state"_s;
+    auto name = QFileInfo(m_path).absoluteFilePath();
+    return state + u"/caelestia4/settings-copies/"_s + name.replace(u'/', u'%');
+}
+
+void SettingsFile::keepGoodCopy(const QByteArray& data) const {
+    // What only lives until logout has nothing to go back to
+    const auto runtime = qEnvironmentVariable("XDG_RUNTIME_DIR");
+    if (!runtime.isEmpty() && m_path.startsWith(runtime + u'/'))
+        return;
+
+    const auto path = goodCopyPath();
+    if (contents(path) == data)
+        return;
+
+    QSaveFile file(path);
+    if (!QDir().mkpath(QFileInfo(path).absolutePath()) || !file.open(QIODevice::WriteOnly)) {
+        qCWarning(lcSettingsFile, "Failed to keep a copy of %s", qUtf8Printable(m_path));
+        return;
+    }
+    file.setPermissions(QFile::permissions(m_path));
+    file.write(data);
+    if (!file.commit())
+        qCWarning(lcSettingsFile, "Failed to keep a copy of %s", qUtf8Printable(m_path));
+}
+
+// Copies the file beside itself when it can't be parsed
+void SettingsFile::keepDamaged() const {
+    const auto data = contents(m_path);
+    if (data.isEmpty() || parse(data))
+        return;
+
+    const auto base = m_path + u".broken-"_s + QDateTime::currentDateTime().toString(u"yyyyMMdd-hhmmss"_s);
+    auto copy = base;
+    for (int i = 2; QFile::exists(copy); ++i)
+        copy = base + u'-' + QString::number(i);
+    if (QFile::copy(m_path, copy))
+        qCWarning(lcSettingsFile, "%s can't be parsed: kept as %s", qUtf8Printable(m_path), qUtf8Printable(copy));
+    else
+        qCWarning(lcSettingsFile, "Failed to keep the damaged %s", qUtf8Printable(m_path));
+}
+
+bool SettingsFile::restoreGoodCopy() {
+    const auto good = parse(contents(goodCopyPath()));
+    if (!good)
+        return false;
+
+    m_lastData = good;
+    m_pendingWrite = good;
+    writeNow(); // keeps the damaged file first
+    qCWarning(lcSettingsFile, "%s was damaged: its last good copy is back", qUtf8Printable(m_path));
+    emit changed();
+    emit readFailed(mark(u"The last good settings are back"_s));
+    return true;
 }
 
 } // namespace caelestia::shell::settings

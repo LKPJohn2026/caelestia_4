@@ -1818,5 +1818,17 @@
   "Updating before shutting down. Enter: skip the update and shut down now · Esc, or close this window: don't shut down": "Đang cập nhật trước khi tắt máy. Enter: bỏ qua cập nhật và tắt máy ngay · Esc, hoặc đóng cửa sổ này: không tắt máy",
   "Waiting for the update that is already running…": "Đang chờ bản cập nhật đang chạy…",
   "Couldn't check for updates: shutting down without updating.": "Không kiểm tra được cập nhật: tắt máy mà không cập nhật.",
-  "The other update is still running: shutting down without waiting any longer.": "Bản cập nhật kia vẫn đang chạy: tắt máy mà không chờ thêm."
+  "The other update is still running: shutting down without waiting any longer.": "Bản cập nhật kia vẫn đang chạy: tắt máy mà không chờ thêm.",
+  "The damaged file is kept as %1": "Tệp hỏng được giữ lại tại %1",
+  "Settings file was damaged": "Tệp cài đặt bị hỏng",
+  "Settings file can't be read": "Không đọc được tệp cài đặt",
+  "There is a mistake in it, so the settings in use stay. Correct it in %1, or change any setting: that writes the file again and keeps yours beside it.": "Trong tệp có lỗi, nên các cài đặt đang dùng được giữ nguyên. Hãy sửa lỗi trong %1, hoặc đổi một cài đặt bất kỳ: khi đó tệp được ghi lại và tệp của bạn được giữ bên cạnh.",
+  "The last good settings are back.": "Đã khôi phục các cài đặt tốt gần nhất.",
+  "There was no good copy to go back to, so the settings start from the defaults.": "Không có bản sao tốt để khôi phục, nên các cài đặt bắt đầu lại từ mặc định.",
+  "Couldn't search for the picture": "Không tìm kiếm được bằng ảnh",
+  "No room for a temporary file": "Không còn chỗ cho tệp tạm",
+  "The picture is empty": "Ảnh bị trống",
+  "The picture couldn't be read": "Không đọc được ảnh",
+  "The picture couldn't be uploaded": "Không tải được ảnh lên",
+  "Searching with Google Lens…": "Đang tìm bằng Google Lens…"
 }

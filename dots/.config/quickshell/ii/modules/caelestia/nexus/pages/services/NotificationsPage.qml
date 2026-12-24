@@ -89,6 +89,10 @@ PageBase {
         }
 
         ToggleRow {
+            setting: "e4:notifications.urgentInDnd"
+        }
+
+        ToggleRow {
             setting: "c:notifs.openExpanded"
         }
 
