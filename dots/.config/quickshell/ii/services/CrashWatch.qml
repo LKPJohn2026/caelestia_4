@@ -238,8 +238,9 @@ Singleton {
         root.open = root.open.filter(o => o.proc !== proc);
         if (proc.nid >= 0) root.liveIds = root.liveIds.filter(i => i !== proc.nid);
         proc.bundle = null;
+        // Dropped only once it has ended (onExited): dropping a running one kills it, often before the TERM got to it
         if (proc.running) proc.running = false;
-        Qt.callLater(() => proc.destroy());
+        else Qt.callLater(() => proc.destroy());
     }
 
     function ask(bundle) {
@@ -270,7 +271,8 @@ Singleton {
             }
             onExited: (exitCode, exitStatus) => {
                 console.log(`[CrashWatch] notification ended (exit code ${exitCode})`);
-                root.endNotice(notice);
+                if (notice.ended) Qt.callLater(() => notice.destroy());
+                else root.endNotice(notice);
             }
         }
     }
