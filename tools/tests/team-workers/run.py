@@ -68,11 +68,16 @@ elif "stop" in args:
 HOOKS = r'''
 root = Path(ENV["XDG_RUNTIME_DIR"])
 original = proc
+parents = iter(range(1 << 22, 1 << 30))
 
 def proc(pid):
     uid, ticks, group, _, parent = original(pid)
     path = root/("member-"+str(pid))
     cg = BASE+"/"+unit(path.read_text()) if path.exists() else "/outside"
+    # A stop can end a worker's parent between two looks at it. Here that happens
+    # every time, and the worker still has to get its signal.
+    if path.exists():
+        parent = next(parents)
     return uid, ticks, group, cg, parent
 
 def populated(path):

@@ -263,7 +263,11 @@ def signal_owned(r, sig, until):
                 continue
             pin = os.pidfd_open(pid)
             try:
-                if proc(pid) == identity:
+                # Not the parent: this same round may just have ended it, and
+                # the child has another one since. Skipped for that, it would
+                # stay. Nor the process group, which a child may change.
+                again = proc(pid)
+                if (again[0], again[1], again[3]) == (identity[0], identity[1], identity[3]):
                     signal.pidfd_send_signal(pin, sig)
             finally:
                 os.close(pin)
