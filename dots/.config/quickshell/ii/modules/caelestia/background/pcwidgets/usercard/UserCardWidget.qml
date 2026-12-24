@@ -182,10 +182,10 @@ AbstractBackgroundWidget {
                         StyledText {
                             Layout.fillWidth: true
                             text: Translation.tr("Hi, %1!").arg(root.username)
-                            font.pixelSize: Appearance.font.pixelSize.normal
+                            font.pixelSize: Appearance.font.basePixelSize.normal
                             // caelestia4: a long name shrinks to fit before it elides
                             fontSizeMode: Text.HorizontalFit
-                            minimumPixelSize: Appearance.font.pixelSize.smaller
+                            minimumPixelSize: Appearance.font.basePixelSize.smaller
                             font.weight: Font.Bold
                             color: Appearance.colors.colOnPrimaryContainer
                             elide: Text.ElideRight
@@ -194,7 +194,7 @@ AbstractBackgroundWidget {
                         StyledText {
                             Layout.fillWidth: true
                             text: root.greetingText
-                            font.pixelSize: Appearance.font.pixelSize.small
+                            font.pixelSize: Appearance.font.basePixelSize.small
                             color: Appearance.colors.colOnPrimaryContainer
                             opacity: 0.8
                             elide: Text.ElideRight
@@ -205,8 +205,8 @@ AbstractBackgroundWidget {
                             text: root.todayString
                             // caelestia4: a long date ("Hôm nay • CN, 29 thg 11") shrinks to fit before it elides
                             fontSizeMode: Text.HorizontalFit
-                            minimumPixelSize: Appearance.font.pixelSize.smallest
-                            font.pixelSize: Appearance.font.pixelSize.smaller
+                            minimumPixelSize: Appearance.font.basePixelSize.smallest
+                            font.pixelSize: Appearance.font.basePixelSize.smaller
                             color: Appearance.colors.colOnPrimaryContainer
                             opacity: 0.6
                             elide: Text.ElideRight
@@ -351,7 +351,7 @@ AbstractBackgroundWidget {
                             MaterialSymbol {
                                 Layout.alignment: Qt.AlignTop
                                 Layout.topMargin: 2
-                                iconSize: Appearance.font.pixelSize.normal
+                                iconSize: Appearance.font.basePixelSize.normal
                                 text: root.currentQuip.icon
                                 color: Appearance.colors.colOnPrimaryContainer
                                 opacity: 0.85
@@ -360,7 +360,7 @@ AbstractBackgroundWidget {
                             StyledText {
                                 Layout.fillWidth: true
                                 wrapMode: Text.WordWrap
-                                font.pixelSize: Appearance.font.pixelSize.small
+                                font.pixelSize: Appearance.font.basePixelSize.small
                                 color: Appearance.colors.colOnPrimaryContainer
                                 opacity: 0.85
                                 text: root.currentQuip.text
@@ -384,12 +384,12 @@ AbstractBackgroundWidget {
                                     anchors.centerIn: parent
                                     spacing: 4
                                     MaterialSymbol {
-                                        iconSize: Appearance.font.pixelSize.normal
+                                        iconSize: Appearance.font.basePixelSize.normal
                                         text: "lock"
                                         color: Appearance.colors.colPrimaryContainer
                                     }
                                     StyledText {
-                                        font.pixelSize: Appearance.font.pixelSize.small
+                                        font.pixelSize: Appearance.font.basePixelSize.small
                                         font.weight: Font.DemiBold
                                         color: Appearance.colors.colPrimaryContainer
                                         text: GlobalStates.screenLocked ? Translation.tr("Locked") : Translation.tr("Lock")
@@ -411,7 +411,7 @@ AbstractBackgroundWidget {
                                 border.color: Appearance.colors.colOnPrimaryContainer
                                 MaterialSymbol {
                                     anchors.centerIn: parent
-                                    iconSize: Appearance.font.pixelSize.normal
+                                    iconSize: Appearance.font.basePixelSize.normal
                                     text: "settings"
                                     color: Appearance.colors.colOnPrimaryContainer
                                 }
@@ -431,7 +431,7 @@ AbstractBackgroundWidget {
                                 border.color: Appearance.colors.colOnPrimaryContainer
                                 MaterialSymbol {
                                     anchors.centerIn: parent
-                                    iconSize: Appearance.font.pixelSize.normal
+                                    iconSize: Appearance.font.basePixelSize.normal
                                     text: "power_settings_new"
                                     color: Appearance.colors.colOnPrimaryContainer
                                 }
@@ -466,7 +466,7 @@ AbstractBackgroundWidget {
                     StyledText {
                         Layout.fillWidth: true
                         text: root.userDisplay
-                        font.pixelSize: Appearance.font.pixelSize.small
+                        font.pixelSize: Appearance.font.basePixelSize.small
                         font.weight: Font.DemiBold
                         color: Appearance.colors.colOnPrimaryContainer
                         elide: Text.ElideRight
@@ -474,7 +474,7 @@ AbstractBackgroundWidget {
                     StyledText {
                         Layout.fillWidth: true
                         text: Translation.tr("Up • %1").arg(DateTime.uptime)
-                        font.pixelSize: Appearance.font.pixelSize.smaller
+                        font.pixelSize: Appearance.font.basePixelSize.smaller
                         color: Appearance.colors.colOnPrimaryContainer
                         opacity: 0.6
                         elide: Text.ElideRight
@@ -589,7 +589,7 @@ AbstractBackgroundWidget {
                             Layout.topMargin: -6
                             Layout.leftMargin: 4
                             text: root.userDisplay
-                            font.pixelSize: Appearance.font.pixelSize.normal
+                            font.pixelSize: Appearance.font.basePixelSize.normal
                             font.weight: Font.Bold
                             color: Appearance.colors.colOnPrimaryContainer
                             elide: Text.ElideRight
@@ -604,14 +604,14 @@ AbstractBackgroundWidget {
                                 StyledText {
                                     Layout.alignment: Qt.AlignHCenter
                                     text: root.uptimeDays
-                                    font.pixelSize: Appearance.font.pixelSize.normal
+                                    font.pixelSize: Appearance.font.basePixelSize.normal
                                     font.weight: Font.Bold
                                     color: Appearance.colors.colOnPrimaryContainer
                                 }
                                 StyledText {
                                     Layout.alignment: Qt.AlignHCenter
                                     text: Translation.tr("days")
-                                    font.pixelSize: Appearance.font.pixelSize.smaller
+                                    font.pixelSize: Appearance.font.basePixelSize.smaller
                                     color: Appearance.colors.colOnPrimaryContainer
                                     opacity: 0.6
                                 }
@@ -629,14 +629,14 @@ AbstractBackgroundWidget {
                                 StyledText {
                                     Layout.alignment: Qt.AlignHCenter
                                     text: root.uptimeHours
-                                    font.pixelSize: Appearance.font.pixelSize.normal
+                                    font.pixelSize: Appearance.font.basePixelSize.normal
                                     font.weight: Font.Bold
                                     color: Appearance.colors.colOnPrimaryContainer
                                 }
                                 StyledText {
                                     Layout.alignment: Qt.AlignHCenter
                                     text: Translation.tr("hours")
-                                    font.pixelSize: Appearance.font.pixelSize.smaller
+                                    font.pixelSize: Appearance.font.basePixelSize.smaller
                                     color: Appearance.colors.colOnPrimaryContainer
                                     opacity: 0.6
                                 }
@@ -654,14 +654,14 @@ AbstractBackgroundWidget {
                                 StyledText {
                                     Layout.alignment: Qt.AlignHCenter
                                     text: root.uptimeMinutes
-                                    font.pixelSize: Appearance.font.pixelSize.normal
+                                    font.pixelSize: Appearance.font.basePixelSize.normal
                                     font.weight: Font.Bold
                                     color: Appearance.colors.colOnPrimaryContainer
                                 }
                                 StyledText {
                                     Layout.alignment: Qt.AlignHCenter
                                     text: Translation.tr("min")
-                                    font.pixelSize: Appearance.font.pixelSize.smaller
+                                    font.pixelSize: Appearance.font.basePixelSize.smaller
                                     color: Appearance.colors.colOnPrimaryContainer
                                     opacity: 0.6
                                 }
@@ -682,12 +682,12 @@ AbstractBackgroundWidget {
                                     anchors.centerIn: parent
                                     spacing: 4
                                     MaterialSymbol {
-                                        iconSize: Appearance.font.pixelSize.normal
+                                        iconSize: Appearance.font.basePixelSize.normal
                                         text: "lock"
                                         color: Appearance.colors.colPrimaryContainer
                                     }
                                     StyledText {
-                                        font.pixelSize: Appearance.font.pixelSize.small
+                                        font.pixelSize: Appearance.font.basePixelSize.small
                                         font.weight: Font.DemiBold
                                         color: Appearance.colors.colPrimaryContainer
                                         text: GlobalStates.screenLocked ? Translation.tr("Locked") : Translation.tr("Lock")
@@ -710,7 +710,7 @@ AbstractBackgroundWidget {
 
                                 MaterialSymbol {
                                     anchors.centerIn: parent
-                                    iconSize: Appearance.font.pixelSize.normal
+                                    iconSize: Appearance.font.basePixelSize.normal
                                     text: "power_settings_new"
                                     color: Appearance.colors.colOnPrimaryContainer
                                 }

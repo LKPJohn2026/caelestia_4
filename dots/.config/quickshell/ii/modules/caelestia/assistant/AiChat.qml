@@ -876,6 +876,7 @@ Inline w/ backslash and round brackets \\(e^{i\\pi} + 1 = 0\\)
                 wrapMode: statusItem.wrap ? Text.Wrap : Text.NoWrap
                 // caelestia4: already plain in Caelestia's StyledText; kept explicit for the agent's title
                 textFormat: Text.PlainText
+                font.family: CC.Tokens.font.body.small.family // caelestia4: a size of its own drops the panel's font
                 font.pixelSize: Appearance.font.pixelSize.small
                 text: statusItem.statusText
                 color: statusItem.colour // caelestia4

@@ -51,7 +51,7 @@ Item {
         if (rail)
             return 72 - navMargin * 2;
         if (layoutMode === "medium")
-            return 280;
+            return Math.max(280, Math.min(Math.round(280 * Math.max(1, Config.appearance.font.scale)), Math.round(width / 3))); // wider with a larger text (Look & feel)
         return Math.min(Tokens.sizes.nexus.maxNavWidth, Math.round(width / 3));
     }
     // Where the content area (the hole in the blob frame) starts

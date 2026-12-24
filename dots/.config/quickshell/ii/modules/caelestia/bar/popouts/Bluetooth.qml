@@ -16,7 +16,7 @@ ColumnLayout {
 
     required property PopoutState popouts
 
-    width: 300
+    width: Math.round(300 * Math.max(1, Config.appearance.font.scale)) // caelestia4: wider with a larger text (Nexus)
     spacing: Tokens.spacing.small
 
     StyledText {

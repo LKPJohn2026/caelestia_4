@@ -38,8 +38,8 @@ MouseArea {
         }
     }
 
-    implicitWidth: vertical ? 36 : speedColumn.implicitWidth + 8
-    implicitHeight: vertical ? speedColumn.implicitHeight + 6 : 32
+    implicitWidth: vertical ? Appearance.scaled(36) : speedColumn.implicitWidth + Appearance.scaled(8)
+    implicitHeight: vertical ? speedColumn.implicitHeight + Appearance.scaled(6) : Appearance.scaled(32)
 
     hoverEnabled: !Config.options.end4pc.bar.tooltips.clickToShow
 
@@ -135,7 +135,7 @@ MouseArea {
 
         readonly property string rateText: root.formatRate(rate, root.vertical)
 
-        spacing: root.vertical ? 1 : 3
+        spacing: root.vertical ? 1 : Appearance.scaled(3)
 
         MaterialSymbol {
             text: speedLine.iconName
@@ -165,7 +165,7 @@ MouseArea {
     ColumnLayout {
         id: speedColumn
         anchors.centerIn: parent
-        spacing: -3
+        spacing: -Appearance.scaled(3)
 
         SpeedLine {
             iconName: "arrow_upward"

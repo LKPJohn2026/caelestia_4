@@ -21,6 +21,7 @@ taskManager = "~/.config/hypr/hyprland/scripts/launch_first_available.sh 'gnome-
 
 workspaceGroupSize = 10
 
--- caelestia4: the cursor theme and size set at login (execs.lua); the Bibata cursor comes with the install
+-- caelestia4: the cursor theme and size set at login (execs.lua); the Bibata cursor comes with the install.
+-- Another theme goes in ~/.config/uwsm/env-hyprland.d/ too (export XCURSOR_THEME=...), see uwsm/env-hyprland
 cursorTheme = "Bibata-Modern-Classic"
 cursorSize = 24

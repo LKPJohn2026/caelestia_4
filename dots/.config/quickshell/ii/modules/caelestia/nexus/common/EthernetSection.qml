@@ -171,10 +171,10 @@ ColumnLayout {
 
                 Item {
                     Layout.rightMargin: Tokens.spacing.small
-                    opacity: ethRow.isConnected && root?.cappedWidth > Tokens.sizes.nexus.networkShowEthDetailWidth ? 1 : 0
+                    opacity: ethRow.isConnected && root?.cappedWidth > Math.round(Tokens.sizes.nexus.networkShowEthDetailWidth * Math.max(1, Config.appearance.font.scale)) ? 1 : 0
                     visible: opacity > 0
 
-                    implicitWidth: ethRow.isConnected && root?.cappedWidth > Tokens.sizes.nexus.networkShowEthDetailWidth ? ethDetailRow.implicitWidth : 0
+                    implicitWidth: ethRow.isConnected && root?.cappedWidth > Math.round(Tokens.sizes.nexus.networkShowEthDetailWidth * Math.max(1, Config.appearance.font.scale)) ? ethDetailRow.implicitWidth : 0
                     implicitHeight: ethDetailRow.implicitHeight
 
                     onVisibleChanged: {

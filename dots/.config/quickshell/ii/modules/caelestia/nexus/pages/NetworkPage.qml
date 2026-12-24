@@ -274,10 +274,10 @@ PageBase {
 
                     Item {
                         Layout.rightMargin: Tokens.spacing.small
-                        opacity: provider.isConnected && root?.cappedWidth > Tokens.sizes.nexus.networkShowVpnDetailWidth ? 1 : 0
+                        opacity: provider.isConnected && root?.cappedWidth > Math.round(Tokens.sizes.nexus.networkShowVpnDetailWidth * Math.max(1, Config.appearance.font.scale)) ? 1 : 0
                         visible: opacity > 0
 
-                        implicitWidth: provider.isConnected && root?.cappedWidth > Tokens.sizes.nexus.networkShowVpnDetailWidth ? providerDetailRow.implicitWidth : 0
+                        implicitWidth: provider.isConnected && root?.cappedWidth > Math.round(Tokens.sizes.nexus.networkShowVpnDetailWidth * Math.max(1, Config.appearance.font.scale)) ? providerDetailRow.implicitWidth : 0
                         implicitHeight: providerDetailRow.implicitHeight
 
                         Behavior on opacity {

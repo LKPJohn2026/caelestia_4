@@ -210,8 +210,8 @@ check("x: panel.x + root.bar.implicitWidth + root.win.reservedLeft" in rg
 lb = read(II + "modules/ii/lock/LockBackdrop.qml")
 lbc = code(lb)
 check(IMPORT.search(lb) and "readonly property real frame: root.borderThickness * (E4PC.End4PcState.caelestiaHidden ? 0 : 1)" in lbc
-      and all(f"anchors.{e.lower()}Margin: frame + E4PC.End4PcState.reserved{e}" in lbc for e in ("Top", "Bottom", "Right"))
-      and "anchors.leftMargin: E4PC.End4PcState.caelestiaHidden ? E4PC.End4PcState.reservedLeft :" in lbc
+      and all(f"anchors.{e.lower()}Margin: root.snapToDevice(frame + E4PC.End4PcState.reserved{e})" in lbc for e in ("Top", "Bottom", "Right"))
+      and "anchors.leftMargin: root.snapToDevice(E4PC.End4PcState.caelestiaHidden ? E4PC.End4PcState.reservedLeft :" in lbc
       and "anchors.margins" not in lbc,
       "LockBackdrop: the preset widgets keep clear of the bar that is up, as on the desktop")
 

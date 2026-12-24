@@ -68,6 +68,13 @@ StyledRect {
         }
     }
 
+    TextMetrics {
+        id: percentMetrics
+
+        font: Tokens.font.body.small
+        text: "100%"
+    }
+
     component SliderRow: RowLayout {
         id: row
 
@@ -113,7 +120,7 @@ StyledRect {
         }
 
         StyledText {
-            Layout.preferredWidth: 40
+            Layout.preferredWidth: Math.max(40, Math.ceil(percentMetrics.advanceWidth)) // the same in each row, so the sliders line up
             horizontalAlignment: Text.AlignRight
             text: `${Math.round(row.value * 100)}%`
             color: Colours.palette.m3onSurfaceVariant

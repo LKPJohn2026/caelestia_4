@@ -77,8 +77,8 @@ MouseArea {
         id: textComp
         StyledText {
             textFormat: Text.PlainText
-            leftPadding: 5
-            rightPadding: 3
+            leftPadding: Appearance.scaled(5)
+            rightPadding: Appearance.scaled(3)
             font.pixelSize: Appearance.font.pixelSize.small
             color: root.isMaterial ? Appearance.colors.colPrimary : root.contentColor
             text: CA.SystemUpdates.count
@@ -88,8 +88,8 @@ MouseArea {
     Component {
         id: spinnerComp
         MaterialSymbol {
-            leftPadding: 5
-            rightPadding: 3
+            leftPadding: Appearance.scaled(5)
+            rightPadding: Appearance.scaled(3)
             text: "progress_activity"
             iconSize: Appearance.font.pixelSize.normal
             color: root.isMaterial ? Appearance.colors.colPrimary : root.contentColor
@@ -111,7 +111,7 @@ MouseArea {
     Component {
         id: rowContent
         RowLayout {
-            spacing: 4
+            spacing: Appearance.scaled(4)
 
             // Default
             MaterialSymbol {
@@ -127,8 +127,8 @@ MouseArea {
             // Material
             Rectangle {
                 visible: root.isMaterial
-                width: 24
-                height: 24
+                width: Appearance.scaled(24)
+                height: Appearance.scaled(24)
                 radius: Appearance.rounding.full
                 color: CA.SystemUpdates.updateStronglyAdvised ? Appearance.m3colors.m3error
                     : CA.SystemUpdates.updateAdvised ? Appearance.colors.colTertiary
@@ -152,7 +152,7 @@ MouseArea {
     Component {
         id: colContent
         ColumnLayout {
-            spacing: 4
+            spacing: Appearance.scaled(4)
 
             MaterialSymbol {
                 visible: !root.isMaterial
@@ -166,8 +166,8 @@ MouseArea {
 
             Rectangle {
                 visible: root.isMaterial
-                width: 24
-                height: 24
+                width: Appearance.scaled(24)
+                height: Appearance.scaled(24)
                 radius: Appearance.rounding.full
                 color: CA.SystemUpdates.updateStronglyAdvised ? Appearance.m3colors.m3error
                     : CA.SystemUpdates.updateAdvised ? Appearance.colors.colTertiary

@@ -5,6 +5,7 @@ pragma ComponentBehavior: Bound
 
 import QtQuick
 import QtQuick.Layouts
+import Quickshell
 import Caelestia.Config
 import Caelestia.I18n
 import qs.modules.caelestia.components
@@ -18,6 +19,8 @@ Item {
 
     property bool stopwatch: false
     readonly property var timer: E4.TimerService
+    // Text size (Nexus) makes the texts larger; the fixed sizes grow with them, as far as the screen has room
+    readonly property real textScale: Math.max(1, Math.min(Config.appearance.font.scale, (((QsWindow.window as QsWindow)?.width ?? Infinity) * 0.85) / 840, (((QsWindow.window as QsWindow)?.height ?? Infinity) * 0.8) / 480))
 
     // 10 ms units (stopwatch) -> "mm:ss.cc"
     function fmtCs(t: real): string {
@@ -26,8 +29,8 @@ Item {
         return `${Math.floor(s / 60).toString().padStart(2, "0")}:${(s % 60).toString().padStart(2, "0")}.${(cs % 100).toString().padStart(2, "0")}`;
     }
 
-    implicitWidth: 840 // same as the Weather tab, so the dashboard width stays steady
-    implicitHeight: 480
+    implicitWidth: Math.round(840 * textScale) // same as the Weather tab, so the dashboard width stays steady
+    implicitHeight: Math.round(480 * textScale)
     focus: true
 
     Keys.onPressed: event => {
@@ -60,12 +63,14 @@ Item {
 
                 StyledText {
                     text: root.stopwatch ? Tr.tr("Stopwatch") : Tr.tr("Pomodoro")
-                    font: Tokens.font.body.builders.large.size(28).weight(Font.DemiBold).build()
+                    font: Tokens.font.body.builders.large.size(Tokens.font.headline.medium.pointSize).weight(Font.DemiBold).build()
                     color: Colours.palette.m3onSurface
                 }
 
                 StyledText {
                     text: root.stopwatch ? Tr.tr("Space start / pause · L lap · R reset") : Tr.tr("%1 min focus · %2 min break · long break every %3").arg(Math.round(timer.focusTime / 60)).arg(Math.round(timer.breakTime / 60)).arg(timer.cyclesBeforeLongBreak)
+                    width: parent.width // as wide as the buttons leave, cut with "…"
+                    elide: Text.ElideRight
                     font: Tokens.font.body.small
                     color: Colours.palette.m3onSurfaceVariant
                 }
@@ -136,7 +141,7 @@ Item {
 
             ColumnLayout {
                 Layout.fillWidth: false // layouts fill by default; keep the controls 300 px so the ring gets the rest
-                Layout.preferredWidth: 300
+                Layout.preferredWidth: Math.round(300 * root.textScale)
                 Layout.alignment: Qt.AlignVCenter
                 spacing: Tokens.spacing.medium
 
@@ -255,7 +260,7 @@ Item {
                 anchors.right: parent.right
                 anchors.top: parent.top
                 anchors.bottom: parent.bottom
-                width: 300
+                width: Math.round(300 * root.textScale)
                 radius: Tokens.rounding.large
                 color: Colours.tPalette.m3surfaceContainer
                 clip: true
@@ -280,7 +285,7 @@ Item {
                         StyledText {
                             text: `${lap.number}.`
                             color: Colours.palette.m3onSurfaceVariant
-                            Layout.preferredWidth: 32
+                            Layout.preferredWidth: Math.round(32 * root.textScale)
                         }
 
                         StyledText {

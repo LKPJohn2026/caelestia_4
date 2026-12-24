@@ -32,7 +32,7 @@ AbstractWidget {
         : canvas.height > 0 ? scaledScreenHeight / canvas.height : 1
     // caelestia4: device pixels per logical pixel inside the widget (the scale above times the screen's 1.5x, say):
     // what its textures are drawn at, so the Scale doesn't stretch them soft (WidgetScale)
-    readonly property real dpr: (QsWindow.window as QsWindow)?.devicePixelRatio ?? 1
+    readonly property real dpr: WidgetScale.windowRatio(root) // on the lock surface too
     readonly property real renderScale: widgetScale * dpr
     readonly property real drawnWidth: width * widgetScale
     readonly property real drawnHeight: height * widgetScale

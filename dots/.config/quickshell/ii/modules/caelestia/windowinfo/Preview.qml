@@ -52,7 +52,7 @@ Item {
                     Layout.alignment: Qt.AlignHCenter
                     text: Tr.tr("No active client")
                     color: Colours.palette.m3outline
-                    font: Tokens.font.body.builders.large.size(28).weight(Font.Medium).build()
+                    font: Tokens.font.body.builders.large.size(Tokens.font.headline.medium.pointSize).weight(Font.Medium).build()
                 }
 
                 StyledText {

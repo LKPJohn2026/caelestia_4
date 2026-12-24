@@ -138,7 +138,7 @@ AbstractBackgroundWidget {
         StyledText {
             anchors.centerIn: parent
             text: parent.day
-            font.pixelSize: Appearance.font.pixelSize.smaller
+            font.pixelSize: Appearance.font.basePixelSize.smaller
             font.weight: parent.bold || parent.isToday ? Font.Bold : Font.Normal
             color: parent.isToday
                 ? Appearance.colors.colOnPrimary
@@ -189,13 +189,13 @@ AbstractBackgroundWidget {
                             spacing: 4
                             StyledText {
                                 text: Translation.locale.toString(root.today, "MMM").toUpperCase()
-                                font.pixelSize: Appearance.font.pixelSize.normal
+                                font.pixelSize: Appearance.font.basePixelSize.normal
                                 font.weight: Font.Bold
                                 color: Appearance.colors.colOnPrimary
                             }
                             StyledText {
                                 text: Translation.formatDate(root.today, "weekdayShort").toUpperCase()
-                                font.pixelSize: Appearance.font.pixelSize.normal
+                                font.pixelSize: Appearance.font.basePixelSize.normal
                                 font.weight: Font.Bold
                                 color: Appearance.colors.colOnPrimary
                                 opacity: 0.7
@@ -237,7 +237,7 @@ AbstractBackgroundWidget {
                         id: monthText
                         anchors.centerIn: parent
                         text: Translation.formatDate(root.today, "monthYear")
-                        font.pixelSize: Appearance.font.pixelSize.small
+                        font.pixelSize: Appearance.font.basePixelSize.small
                         font.weight: Font.Bold
                         color: Appearance.colors.colOnPrimary
                     }
@@ -258,7 +258,7 @@ AbstractBackgroundWidget {
                             StyledText {
                                 anchors.centerIn: parent
                                 text: modelData
-                                font.pixelSize: Appearance.font.pixelSize.smaller
+                                font.pixelSize: Appearance.font.basePixelSize.smaller
                                 font.weight: Font.Bold
                                 color: Appearance.colors.colOnPrimaryContainer
                                 opacity: 0.5
@@ -282,7 +282,7 @@ AbstractBackgroundWidget {
                                 StyledText {
                                     anchors.centerIn: parent
                                     text: modelData.day
-                                    font.pixelSize: Appearance.font.pixelSize.smaller
+                                    font.pixelSize: Appearance.font.basePixelSize.smaller
                                     font.weight: modelData.isToday ? Font.Bold : Font.Normal
                                     color: modelData.isToday
                                         ? Appearance.colors.colOnPrimary
@@ -311,7 +311,7 @@ AbstractBackgroundWidget {
 
                     StyledText {
                         Layout.fillWidth: true
-                        font.pixelSize: Appearance.font.pixelSize.normal
+                        font.pixelSize: Appearance.font.basePixelSize.normal
                         font.weight: Font.Medium
                         color: Appearance.colors.colOnPrimaryContainer
                         text: Translation.formatDate(root.viewingDate, "monthYear")
@@ -325,7 +325,7 @@ AbstractBackgroundWidget {
                         MaterialSymbol {
                             anchors.centerIn: parent
                             text: "chevron_left"
-                            iconSize: Appearance.font.pixelSize.normal
+                            iconSize: Appearance.font.basePixelSize.normal
                             color: Appearance.colors.colOnPrimaryContainer
                         }
                         MouseArea {
@@ -343,7 +343,7 @@ AbstractBackgroundWidget {
                         MaterialSymbol {
                             anchors.centerIn: parent
                             text: "chevron_right"
-                            iconSize: Appearance.font.pixelSize.normal
+                            iconSize: Appearance.font.basePixelSize.normal
                             color: Appearance.colors.colOnPrimaryContainer
                         }
                         MouseArea {
@@ -362,7 +362,7 @@ AbstractBackgroundWidget {
                         delegate: StyledText {
                             Layout.preferredWidth: 28
                             horizontalAlignment: Text.AlignHCenter
-                            font.pixelSize: Appearance.font.pixelSize.smaller
+                            font.pixelSize: Appearance.font.basePixelSize.smaller
                             font.weight: Font.Bold
                             color: Appearance.colors.colOnPrimaryContainer
                             opacity: 0.6
@@ -430,14 +430,14 @@ AbstractBackgroundWidget {
 
                     StyledText {
                         text: Translation.formatDate(root.today, "month").toUpperCase()
-                        font.pixelSize: Appearance.font.pixelSize.normal
+                        font.pixelSize: Appearance.font.basePixelSize.normal
                         font.weight: Font.Bold
                         color: Appearance.colors.colOnPrimaryContainer
                         opacity: 0.6
                     }
                     StyledText {
                         text: Translation.formatDate(root.today, "weekday")
-                        font.pixelSize: Appearance.font.pixelSize.larger
+                        font.pixelSize: Appearance.font.basePixelSize.larger
                         font.weight: Font.DemiBold
                         color: Appearance.colors.colOnPrimaryContainer
                         opacity: 0.8
@@ -470,7 +470,7 @@ AbstractBackgroundWidget {
                                 delegate: StyledText {
                                     Layout.preferredWidth: 24
                                     horizontalAlignment: Text.AlignHCenter
-                                    font.pixelSize: Appearance.font.pixelSize.smaller
+                                    font.pixelSize: Appearance.font.basePixelSize.smaller
                                     font.weight: Font.Bold
                                     color: Appearance.colors.colOnPrimaryContainer
                                     opacity: 0.6

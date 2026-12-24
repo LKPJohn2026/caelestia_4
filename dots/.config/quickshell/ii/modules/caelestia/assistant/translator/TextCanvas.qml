@@ -68,7 +68,8 @@ Rectangle {
                 id: outputTextArea
                 padding: 15
                 wrapMode: Text.Wrap
-                // caelestia4: the placeholder is in the shell's language
+                // caelestia4: a size of its own drops the panel's font, so the family is named; the placeholder is in the
+                // shell's language
                 font.family: root.languageFamily && root.text.length > 0 ? root.languageFamily : CC.Tokens.font.body.small.family
                 font.pixelSize: Appearance.font.pixelSize.small
                 color: root.text.length > 0 ? Colours.palette.m3onSurface : Colours.palette.m3outline
@@ -90,6 +91,7 @@ Rectangle {
                 sourceComponent: Text {
                     text: Translation.tr("%1 characters").arg(inputLoader.item.text.length)
                     color: Colours.palette.m3onSurface
+                    font.family: CC.Tokens.font.body.small.family // caelestia4: a size of its own drops the panel's font
                     font.pixelSize: Appearance.font.pixelSize.smaller
                 }
             }

@@ -160,7 +160,7 @@ AbstractBackgroundWidget {
             StyledText {
                 Layout.fillWidth: true
                 horizontalAlignment: Text.AlignHCenter
-                font.pixelSize: Appearance.font.pixelSize.smaller
+                font.pixelSize: Appearance.font.basePixelSize.smaller
                 color: Appearance.colors.colOnPrimaryContainer
                 opacity: 0.4
                 text: "PNG · JPG · WEBP · AVIF · BMP · PDF · TIFF"
@@ -235,7 +235,7 @@ AbstractBackgroundWidget {
                     anchors.centerIn: parent
                     anchors.verticalCenterOffset: 22
                     horizontalAlignment: Text.AlignHCenter
-                    font.pixelSize: Appearance.font.pixelSize.small
+                    font.pixelSize: Appearance.font.basePixelSize.small
                     width: parent.width - 24
                     wrapMode: Text.WrapAtWordBoundaryOrAnywhere
                     color: {
@@ -291,7 +291,7 @@ AbstractBackgroundWidget {
                 StyledText {
                     Layout.leftMargin: 3
                     text: Translation.tr("Convert to:")
-                    font.pixelSize: Appearance.font.pixelSize.small
+                    font.pixelSize: Appearance.font.basePixelSize.small
                     color: Appearance.colors.colOnPrimaryContainer
                     opacity: 0.7
                     Layout.alignment: Qt.AlignVCenter

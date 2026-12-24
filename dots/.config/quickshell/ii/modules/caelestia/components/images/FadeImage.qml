@@ -1,6 +1,6 @@
 import QtQuick
-import Quickshell
 import qs.modules.caelestia.components
+import qs.modules.common.functions as E4F // caelestia4: WidgetScale, a picture's sourceSize on a scaled screen
 
 Image {
     id: root
@@ -22,7 +22,7 @@ Image {
     asynchronous: true
     fillMode: Image.PreserveAspectCrop
 
-    sourceSize: Qt.size(width, height) // caelestia4: Qt applies the devicePixelRatio itself
+    sourceSize: E4F.WidgetScale.sourceSize(root, width, height) // caelestia4: sharp on a scaled screen
 
     retainWhileLoading: true
     opacity: 0

@@ -1,7 +1,7 @@
 groups=(illogical-impulse)
 pkgname=illogical-impulse-hyprland
 pkgver=1.0
-pkgrel=5
+pkgrel=6
 pkgdesc='Illogical Impulse Hyprland relatated packages'
 arch=(any)
 license=(None)
@@ -9,4 +9,5 @@ depends=(
   hyprland
   hyprsunset
   wl-clipboard
+  xorg-xrdb # the scale for X11 programs (dots/.config/hypr/hyprland/x11scale.lua)
 )

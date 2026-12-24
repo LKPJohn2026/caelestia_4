@@ -49,7 +49,7 @@ Item {
 
     RowLayout {
         anchors.centerIn: parent
-        spacing: 8
+        spacing: Appearance.scaled(8)
 
         Repeater {
             model: diSessionRoot.actions
@@ -57,8 +57,8 @@ Item {
                 id: actionDelegate
                 required property var modelData
                 required property int index
-                implicitWidth: 34
-                implicitHeight: 34
+                implicitWidth: Appearance.scaled(34)
+                implicitHeight: Appearance.scaled(34)
 
                 readonly property bool isFocused: diSessionRoot.focusedIndex === actionDelegate.index
 
@@ -66,9 +66,9 @@ Item {
                     anchors.fill: parent
                     wrappedShape: MaterialShape.Shape.Cookie12Sided
                     text: actionDelegate.modelData.icon
-                    iconSize: 18
+                    iconSize: Appearance.scaled(18)
                     fill: actionDelegate.isFocused ? 1 : 0
-                    padding: 4
+                    padding: Appearance.scaled(4)
                     color: actionDelegate.isFocused ? Appearance.colors.colPrimary : Appearance.colors.colLayer1
                     colSymbol: actionDelegate.isFocused ? Appearance.colors.colOnPrimary : Appearance.colors.colOnLayer1
 

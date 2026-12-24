@@ -29,6 +29,7 @@ end
 -- Default configurations --
 require("hyprland.execs")
 require("hyprland.general")
+require("hyprland.x11scale") -- caelestia4: the screen's scale for X11 programs
 require("hyprland.input") -- caelestia4: keyboard, mouse, touchpad, gestures, cursor (split from general.lua)
 require("hyprland.animations") -- caelestia4: curves and animations (split from general.lua)
 require("hyprland.rules")

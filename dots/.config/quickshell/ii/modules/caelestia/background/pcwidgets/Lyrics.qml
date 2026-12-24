@@ -74,9 +74,9 @@ Item {
                     text: LyricsService.slots[index] ?? ""
                     readonly property int dist: Math.abs(index - LyricsService.before)
                     font.pixelSize: {
-                        if (dist === 0) return Appearance.font.pixelSize.normal * root.fontScale
-                        if (dist === 1) return Appearance.font.pixelSize.small * root.fontScale
-                        return Appearance.font.pixelSize.smaller * root.fontScale
+                        if (dist === 0) return Appearance.font.basePixelSize.normal * root.fontScale
+                        if (dist === 1) return Appearance.font.basePixelSize.small * root.fontScale
+                        return Appearance.font.basePixelSize.smaller * root.fontScale
                     }
                     opacity: {
                         if (dist === 0) return 1.0

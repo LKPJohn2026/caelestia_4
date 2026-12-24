@@ -15,7 +15,7 @@ ToolbarButton {
         anchors.centerIn: parent
         horizontalAlignment: Text.AlignHCenter
         verticalAlignment: Text.AlignVCenter
-        iconSize: 22
+        iconSize: Appearance.scaledFor(iconBtn, 22)
         text: iconBtn.text
         color: iconBtn.colText
         animateChange: true

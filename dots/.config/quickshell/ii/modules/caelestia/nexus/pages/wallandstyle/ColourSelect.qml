@@ -14,6 +14,7 @@ import qs.modules.caelestia.components.controls
 import qs.modules.caelestia.adapters
 import qs.modules.caelestia.nexus.common
 import qs.modules.common as E4C // caelestia4: keep (end-4 palette type, switchwall.sh path)
+import qs.modules.common.functions as E4F
 
 PageBase {
     id: root
@@ -124,9 +125,11 @@ PageBase {
                     color: Colours.tPalette.m3surfaceContainerHigh
 
                     Image {
+                        id: wallThumb
+
                         anchors.fill: parent
                         source: Wallpapers.current
-                        sourceSize: Qt.size(width, height)
+                        sourceSize: E4F.WidgetScale.sourceSize(wallThumb, width, height)
                         fillMode: Image.PreserveAspectCrop
                         asynchronous: true
                     }

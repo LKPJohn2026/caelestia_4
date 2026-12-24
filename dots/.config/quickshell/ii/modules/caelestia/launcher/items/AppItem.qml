@@ -13,7 +13,7 @@ Item {
     required property DesktopEntry modelData
     required property ScreenState screenState
 
-    implicitHeight: Tokens.sizes.launcher.itemHeight
+    implicitHeight: Math.round(Tokens.sizes.launcher.itemHeight * Math.max(1, Config.appearance.font.scale)) // caelestia4: as in AppList
 
     anchors.left: parent?.left
     anchors.right: parent?.right
@@ -37,7 +37,7 @@ Item {
 
             asynchronous: true
             source: Quickshell.iconPath(root.modelData?.icon, "image-missing")
-            implicitSize: parent.height * 0.8
+            implicitSize: Math.round(parent.height * 0.4) * 2 // caelestia4: even: a fraction is stretched, an odd size is at 1.5x
 
             anchors.verticalCenter: parent.verticalCenter
         }
@@ -55,6 +55,8 @@ Item {
 
                 text: root.modelData?.name ?? ""
                 font: Tokens.font.body.medium
+                elide: Text.ElideRight // caelestia4: a long name ran under the heart and off the row
+                width: comment.width
             }
 
             StyledText {

@@ -26,7 +26,7 @@ Item {
     FloatingActionButton {
         id: fabWidget
         onClicked: e => root.clicked(e)
-        baseSize: 48
+        baseSize: Appearance.scaledFor(fabWidget, 48)
         colBackground: Appearance.colors.colTertiaryContainer
         colBackgroundHover: Appearance.colors.colTertiaryContainerHover
         colRipple: Appearance.colors.colTertiaryContainerActive

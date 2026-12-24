@@ -69,10 +69,10 @@ Item {
         : (isMaterial
             ? materialRow.implicitWidth
             : Math.max(
-                root.barConfig.media.minWidth,
-                Math.min(rowLayout.implicitWidth + 8, root.barConfig.media.maxWidth)
+                Appearance.scaled(root.barConfig.media.minWidth),
+                Math.min(rowLayout.implicitWidth + Appearance.scaled(8), Appearance.scaled(root.barConfig.media.maxWidth))
             ))
-    implicitHeight: vertical ? (isMaterial ? 32 : mediaCircProg.implicitHeight + 12) : End4PcAppearance.barHeight
+    implicitHeight: vertical ? (isMaterial ? Appearance.scaled(32) : mediaCircProg.implicitHeight + Appearance.scaled(12)) : End4PcAppearance.barHeight
 
     // Moves the progress ring. Only the plain styles draw one, and only while the bar shows and something plays.
     Timer {
@@ -112,15 +112,15 @@ Item {
         visible: active
         anchors.centerIn: parent
         sourceComponent: ClippedFilledCircularProgress {
-            implicitSize: 20
+            implicitSize: Appearance.scaled(20)
             lineWidth: Appearance.rounding.unsharpen
             value: (root.activePlayer?.length ?? 0) > 0 ? root.activePlayer.position / root.activePlayer.length : 0
             colPrimary: root.contentColor
             enableAnimation: false
             Item {
                 anchors.centerIn: parent
-                width: 20
-                height: 20
+                width: Appearance.scaled(20)
+                height: Appearance.scaled(20)
                 PlayIcon {}
             }
         }
@@ -132,8 +132,8 @@ Item {
         anchors.centerIn: parent
         color: Appearance.colors.colSecondaryContainer
         radius: Appearance.rounding.full
-        implicitWidth: 32
-        implicitHeight: 32
+        implicitWidth: Appearance.scaled(32)
+        implicitHeight: Appearance.scaled(32)
         PlayIcon {}
     }
 
@@ -144,19 +144,19 @@ Item {
         visible: active
         anchors.fill: parent
         sourceComponent: RowLayout {
-            spacing: 4
+            spacing: Appearance.scaled(4)
             ClippedFilledCircularProgress {
                 Layout.alignment: Qt.AlignVCenter
-                Layout.leftMargin: 3
-                implicitSize: 20
+                Layout.leftMargin: Appearance.scaled(3)
+                implicitSize: Appearance.scaled(20)
                 lineWidth: Appearance.rounding.unsharpen
                 value: (root.activePlayer?.length ?? 0) > 0 ? root.activePlayer.position / root.activePlayer.length : 0
                 colPrimary: root.contentColor
                 enableAnimation: false
                 Item {
                     anchors.centerIn: parent
-                    width: 20
-                    height: 20
+                    width: Appearance.scaled(20)
+                    height: Appearance.scaled(20)
                     PlayIcon {}
                 }
             }
@@ -182,7 +182,7 @@ Item {
         anchors.centerIn: parent
         sourceComponent: RowLayout {
             id: innerRow
-            spacing: 6
+            spacing: Appearance.scaled(6)
 
             // No player: the owner's avatar, name and distro
             Loader {
@@ -190,20 +190,20 @@ Item {
                 visible: active
                 Layout.alignment: Qt.AlignVCenter
                 sourceComponent: RowLayout {
-                    spacing: 6
+                    spacing: Appearance.scaled(6)
 
                     UserAvatar {
-                        implicitWidth: 26
-                        implicitHeight: 26
+                        implicitWidth: Appearance.scaled(26)
+                        implicitHeight: Appearance.scaled(26)
                         Layout.alignment: Qt.AlignVCenter
-                        Layout.leftMargin: -2
+                        Layout.leftMargin: -Appearance.scaled(2)
                         iconSize: Appearance.font.pixelSize.normal
                     }
 
                     ColumnLayout {
-                        spacing: -3
+                        spacing: -Appearance.scaled(3)
                         Layout.alignment: Qt.AlignVCenter
-                        Layout.topMargin: 2
+                        Layout.topMargin: Appearance.scaled(2)
 
                         StyledText {
                             text: Config.options.profile.displayName === "" ? SystemInfo.username : Config.options.profile.displayName
@@ -211,7 +211,7 @@ Item {
                             font.pixelSize: Appearance.font.pixelSize.smaller
                             color: root.contentColor
                             elide: Text.ElideRight
-                            Layout.maximumWidth: 120
+                            Layout.maximumWidth: Appearance.scaled(120)
                         }
 
                         StyledText {
@@ -220,8 +220,8 @@ Item {
                             opacity: 0.7
                             elide: Text.ElideRight
                             textFormat: Text.PlainText
-                            Layout.rightMargin: 8
-                            Layout.maximumWidth: 120
+                            Layout.rightMargin: Appearance.scaled(8)
+                            Layout.maximumWidth: Appearance.scaled(120)
                             text: SystemInfo.distroName
                         }
                     }
@@ -234,17 +234,17 @@ Item {
                 visible: active
                 Layout.alignment: Qt.AlignVCenter
                 sourceComponent: RowLayout {
-                    spacing: 6
+                    spacing: Appearance.scaled(6)
 
                     // Art
                     Rectangle {
                         id: artRect
-                        implicitWidth: 26
-                        implicitHeight: 26
+                        implicitWidth: Appearance.scaled(26)
+                        implicitHeight: Appearance.scaled(26)
                         radius: Appearance.rounding.full
                         color: Appearance.colors.colSecondaryContainer
                         Layout.alignment: Qt.AlignVCenter
-                        Layout.leftMargin: -2
+                        Layout.leftMargin: -Appearance.scaled(2)
 
                         layer.enabled: true
                         layer.effect: OpacityMask {
@@ -262,8 +262,7 @@ Item {
                             fillMode: Image.PreserveAspectCrop
                             asynchronous: true
                             antialiasing: true
-                            sourceSize.width: artRect.width * 2
-                            sourceSize.height: artRect.height * 2
+                            sourceSize: WidgetScale.sourceSize(artImage, artRect.width, artRect.height)
                             visible: root.displayedArtFilePath !== "" && status === Image.Ready
                         }
 
@@ -279,9 +278,9 @@ Item {
 
                     // Title + Artist
                     ColumnLayout {
-                        spacing: -4
+                        spacing: -Appearance.scaled(4)
                         Layout.alignment: Qt.AlignVCenter
-                        Layout.topMargin: 2
+                        Layout.topMargin: Appearance.scaled(2)
 
                         StyledText {
                             id: artistText
@@ -290,7 +289,7 @@ Item {
                             font.pixelSize: Appearance.font.pixelSize.smaller
                             color: root.contentColor
                             elide: Text.ElideRight
-                            Layout.maximumWidth: 120
+                            Layout.maximumWidth: Appearance.scaled(120)
                             Behavior on text {
                                 SequentialAnimation {
                                     NumberAnimation { target: artistText; property: "x"; to: -artistText.width; duration: 150; easing.type: Easing.InQuad }
@@ -301,14 +300,14 @@ Item {
                         }
                         StyledText {
                             id: titleText
-                            Layout.topMargin: (!root.activePlayer || root.trackArtist.length === 0) ? -13 : 0
+                            Layout.topMargin: (!root.activePlayer || root.trackArtist.length === 0) ? -Appearance.scaled(13) : 0
                             text: StringUtils.cleanMusicTitle(root.trackTitle) || Translation.tr("No media")
                             textFormat: Text.PlainText
                             font.pixelSize: Appearance.font.pixelSize.smallie
                             color: root.contentColor
                             elide: Text.ElideRight
                             opacity: 0.7
-                            Layout.maximumWidth: 120
+                            Layout.maximumWidth: Appearance.scaled(120)
                             Behavior on text {
                                 SequentialAnimation {
                                     NumberAnimation { target: titleText; property: "x"; to: -artistText.width; duration: 150; easing.type: Easing.InQuad }
@@ -321,9 +320,9 @@ Item {
 
                     // Play/Pause
                     PcRippleButton {
-                        implicitWidth: 40
-                        implicitHeight: 23
-                        buttonRadius: root.isPlaying ? Appearance.rounding.normal : 13
+                        implicitWidth: Appearance.scaled(40)
+                        implicitHeight: Appearance.scaled(23)
+                        buttonRadius: root.isPlaying ? Appearance.rounding.normal : Appearance.scaled(13)
                         colBackground: root.isPlaying ? Appearance.colors.colPrimary : Appearance.colors.colSurfaceContainerLow
                         colBackgroundHover: root.isPlaying ? Appearance.colors.colPrimaryHover : Appearance.colors.colPrimaryContainerHover
                         colRipple: root.isPlaying ? Appearance.colors.colPrimaryActive : Appearance.colors.colPrimaryContainerActive
@@ -340,11 +339,11 @@ Item {
 
                     // Next (right click: previous)
                     PcRippleButton {
-                        implicitWidth: 26
-                        implicitHeight: 26
-                        Layout.leftMargin: -4
-                        Layout.rightMargin: -2
-                        buttonRadius: 13
+                        implicitWidth: Appearance.scaled(26)
+                        implicitHeight: Appearance.scaled(26)
+                        Layout.leftMargin: -Appearance.scaled(4)
+                        Layout.rightMargin: -Appearance.scaled(2)
+                        buttonRadius: Appearance.scaled(13)
                         colBackground: "transparent"
                         colBackgroundHover: Appearance.colors.colPrimaryContainerHover
                         colRipple: Appearance.colors.colPrimaryContainerActive

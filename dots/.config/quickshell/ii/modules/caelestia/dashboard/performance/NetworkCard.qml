@@ -14,7 +14,7 @@ StyledRect {
     radius: Tokens.rounding.extraLarge
 
     implicitWidth: Tokens.sizes.dashboard.perfNetworkCardWidth
-    implicitHeight: Tokens.sizes.dashboard.perfNetworkCardHeight
+    implicitHeight: Math.round(Tokens.sizes.dashboard.perfNetworkCardHeight * Math.max(1, Config.appearance.font.scale)) // caelestia4: larger texts leave the graph its room
 
     ServiceRef {
         service: NetworkUsage

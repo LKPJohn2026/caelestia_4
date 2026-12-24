@@ -16,7 +16,7 @@ ColumnLayout {
     }
 
     spacing: Tokens.spacing.small
-    width: Tokens.sizes.bar.kbLayoutWidth
+    width: Math.round(Tokens.sizes.bar.kbLayoutWidth * Math.max(1, Config.appearance.font.scale)) // caelestia4: wider with a larger text (Nexus)
 
     Component.onCompleted: kb.start()
 
@@ -42,7 +42,7 @@ ColumnLayout {
 
         clip: true
         interactive: true
-        implicitHeight: Math.min(contentHeight, 320)
+        implicitHeight: Math.min(contentHeight, Math.round(320 * Math.max(1, Config.appearance.font.scale)))
         visible: kb.visibleModel.count > 0
         spacing: Tokens.spacing.small
 

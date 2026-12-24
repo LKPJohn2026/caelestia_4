@@ -48,23 +48,43 @@ Item {
     id: root
 
     readonly property var barConf: Config.options.end4pc.bar
-    readonly property real pillHeight: 32
-    readonly property real idleCollapsedWidth: 144
+    readonly property real pillHeight: Appearance.scaled(32)
+    readonly property real idleCollapsedWidth: Appearance.scaled(144)
     property real idleTextContentWidth: 0
     readonly property real idleWidth: Math.max(root.idleCollapsedWidth, root.idleTextContentWidth)
-    readonly property real mediaCollapsedWidth: 140
-    readonly property real mediaExpandedWidthCap: 220
+    readonly property real mediaCollapsedWidth: Appearance.scaled(140)
+    readonly property real mediaExpandedWidthCap: Appearance.scaled(220)
     property real mediaTextContentWidth: 0
     property bool mediaTrackInfoVisible: mediaHoverHandler.hovered || mediaTrackChangeTimer.running
     readonly property real mediaExpandedWidth: Math.min(root.mediaExpandedWidthCap, root.mediaTextContentWidth)
     readonly property real mediaWidth: root.mediaTrackInfoVisible ? root.mediaExpandedWidth : root.mediaCollapsedWidth
-    readonly property real timerWidth: 130
-    readonly property real osdWidth: 132
-    readonly property real notificationWidth: 220
-    readonly property real batteryWidth: 170
-    readonly property real recordingWidth: 110
-    readonly property real badgeSize: 32
-    readonly property real badgeSpacing: 6
+    readonly property real timerWidth: Appearance.scaled(130)
+    readonly property real osdWidth: Appearance.scaled(132)
+    readonly property real notificationWidth: Appearance.scaled(220)
+    // As wide as its text and number in any language need, with batteryComponent's icon, margins and spacing
+    readonly property real batteryWidth: Math.max(Appearance.scaled(170), Math.ceil(batteryTextMetrics.implicitWidth)
+        + Math.ceil(batteryNumberMetrics.implicitWidth) + Appearance.scaled(54))
+    StyledText {
+        id: batteryTextMetrics
+        visible: false
+        text: root.batteryStatusText()
+        textFormat: Text.PlainText
+        font.pixelSize: Appearance.font.pixelSize.small
+        font.weight: Font.DemiBold
+    }
+    StyledText {
+        id: batteryNumberMetrics
+        visible: false
+        text: `${Math.round(Battery.percentage * 100)}`
+        textFormat: Text.PlainText
+        font.pixelSize: Appearance.font.pixelSize.small
+        font.features: {
+            "tnum": 1
+        }
+    }
+    readonly property real recordingWidth: Appearance.scaled(110)
+    readonly property real badgeSize: Appearance.scaled(32)
+    readonly property real badgeSpacing: Appearance.scaled(6)
     readonly property bool isMaterial: root.barConf.cornerStyle === 3 || root.barConf.cornerStyle === 4
 
     // ---- the pill's colours, one pair: every view writes in contentColor (only the recording, battery and OSD marks
@@ -86,7 +106,7 @@ Item {
     readonly property string screenName: root.screen?.name ?? ""
 
     // ---- the session strip (the fork's diSessionOpen, per screen here) and the expanded panel
-    readonly property real sessionWidth: 164
+    readonly property real sessionWidth: Appearance.scaled(164)
     // (While the panel is open the strip is the panel's)
     readonly property bool sessionOpen: root.live && !root.expanded && End4PcState.islandSessionOn(root.screenName)
     readonly property bool expanded: End4PcState.islandExpandedOn(root.screenName)
@@ -136,7 +156,8 @@ Item {
             return Qt.rect(0, 0, 0, 0);
         const from = root.windowOrigin(win, root.screen.width, root.screen.height);
         const at = item.mapToItem(null, 0, 0);
-        return Qt.rect(from.x + at.x, from.y + at.y, item.width, item.height);
+        const end = item.mapToItem(null, item.width, item.height); // as drawn: a full bar draws its items smaller (BarContent.fit)
+        return Qt.rect(from.x + at.x, from.y + at.y, end.x - at.x, end.y - at.y);
     }
     // A screen x in the bar window's own coordinates (End4PcState.islandCovers is kept in those)
     function windowX(screenX: real): real {
@@ -729,15 +750,15 @@ Item {
             RowLayout {
                 anchors {
                     fill: parent
-                    rightMargin: 10
+                    rightMargin: Appearance.scaled(10)
                 }
                 spacing: 0
 
                 DiButton {
                     Layout.fillHeight: true
-                    implicitWidth: 32
+                    implicitWidth: Appearance.scaled(32)
                     icon: "stop_circle"
-                    iconSize: root.isMaterial ? 26 : 16
+                    iconSize: root.isMaterial ? Appearance.scaled(26) : Appearance.scaled(16)
                     color: Appearance.colors.colError
                     label: Translation.tr("Stop")
                     onClicked: CA.Recorder.stop()
@@ -765,23 +786,20 @@ Item {
             RowLayout {
                 anchors {
                     fill: parent
-                    leftMargin: 10
-                    rightMargin: 10
+                    leftMargin: Appearance.scaled(10)
+                    rightMargin: Appearance.scaled(10)
                 }
-                spacing: 6
+                spacing: Appearance.scaled(6)
 
-                // caelestia4: the pill's width is fixed, so a long text (Japanese, or "Critical Battery") shrinks
-                // a little and is then cut, instead of pushing the percentage out of the pill
                 StyledText {
-                    Layout.fillWidth: true
                     Layout.alignment: Qt.AlignVCenter
+                    Layout.fillWidth: true // cut short only where the expanded panel has less room
+                    Layout.maximumWidth: Math.ceil(implicitWidth)
+                    elide: Text.ElideRight
                     text: root.batteryStatusText()
                     textFormat: Text.PlainText
                     font.pixelSize: Appearance.font.pixelSize.small
                     font.weight: Font.DemiBold
-                    fontSizeMode: Text.HorizontalFit
-                    minimumPixelSize: 10
-                    elide: Text.ElideRight
                     color: root.batteryAlertColor()
                 }
 
@@ -789,7 +807,7 @@ Item {
                     Layout.alignment: Qt.AlignVCenter
                     text: root.batteryIcon()
                     fill: 1
-                    iconSize: 16
+                    iconSize: Appearance.scaled(16)
                     color: root.batteryAlertColor()
                 }
 

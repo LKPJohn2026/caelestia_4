@@ -142,7 +142,7 @@ ConnectedRect {
             id: input
 
             Layout.fillWidth: root.narrow
-            Layout.preferredWidth: root.narrow ? -1 : (root.smallField ? Tokens.sizes.nexus.smallTextFieldWidth : Tokens.sizes.nexus.textFieldWidth)
+            Layout.preferredWidth: root.narrow ? -1 : Math.round((root.smallField ? Tokens.sizes.nexus.smallTextFieldWidth : Tokens.sizes.nexus.textFieldWidth) * Math.max(1, Config.appearance.font.scale))
             Layout.maximumWidth: root.narrow ? Number.POSITIVE_INFINITY : root.width / 2
             Layout.alignment: Qt.AlignVCenter
             verticalPadding: Tokens.padding.small

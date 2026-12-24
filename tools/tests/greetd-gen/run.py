@@ -216,6 +216,12 @@ try:
     lua = (out / "hyprland.lua").read_text() if (out / "hyprland.lua").exists() else ""
     check(code == 0 and "os.execute" not in lua and 'output = "", mode = "preferred"' in lua,
           "no plain rule at all: Hyprland's defaults")
+    check('scale = "auto"' in lua and '"Virtual-" .. n' in lua,
+          "the scale that suits the screen then, with a virtual machine's screens apart")
+    check('hl.on("monitor.added"' in lua and "physical_width <= 0" in lua, "and a screen without a size at scale 1")
+    if luac := shutil.which("luac5.4") or shutil.which("luac"):
+        check(subprocess.run([luac, "-p", str(out / "hyprland.lua")], capture_output=True).returncode == 0,
+              "hyprland.lua parses with the defaults too")
 
     print("== other picture formats")
     jxl = walls / "x.jxl"

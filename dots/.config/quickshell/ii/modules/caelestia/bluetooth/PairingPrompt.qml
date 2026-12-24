@@ -3,6 +3,7 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import Quickshell
 import Quickshell.Wayland
+import Caelestia.Config
 import qs.services as E4
 import qs.modules.caelestia.adapters
 import qs.modules.caelestia.components.containers
@@ -36,7 +37,7 @@ Scope {
             required property ShellScreen modelData
             screen: modelData
             name: "bluetooth-pairing"
-            implicitWidth: Math.min(420, modelData.width)
+            implicitWidth: Math.min(Math.round(420 * Math.max(1, contentItem.Config.appearance.font.scale)), modelData.width)
             implicitHeight: Math.min(card.implicitHeight, modelData.height)
             exclusionMode: ExclusionMode.Ignore
             WlrLayershell.layer: WlrLayer.Overlay

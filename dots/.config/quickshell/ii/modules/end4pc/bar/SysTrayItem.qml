@@ -28,8 +28,8 @@ MouseArea {
 
     hoverEnabled: true
     acceptedButtons: Qt.LeftButton | Qt.RightButton
-    implicitWidth: 20
-    implicitHeight: 20
+    implicitWidth: Appearance.scaled(20)
+    implicitHeight: Appearance.scaled(20)
     onPressed: (event) => {
         switch (event.button) {
         case Qt.LeftButton:

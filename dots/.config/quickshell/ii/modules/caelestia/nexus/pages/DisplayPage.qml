@@ -39,6 +39,7 @@ PageBase {
         return p && (p.x !== m.x || p.y !== m.y);
     })
 
+    // caelestia4: the usual scales; the menu shows what they come to at the screen's mode (cleanScales)
     readonly property list<real> scales: [1, 1.25, 1.5, 1.6, 1.75, 2, 2.5, 3]
 
     readonly property list<MenuItem> rotationItems: [
@@ -59,6 +60,29 @@ PageBase {
             value: 3
         }
     ]
+
+    // caelestia4: the scale nearest to `scale` that Hyprland takes at this mode ("WxH@RATE"). Both sides of the screen
+    // must come out as whole logical pixels, in steps of 1/120; any other scale gets changed, with a red warning on
+    // screen. The same search, in the same order, as Hyprland's own (CMonitor::applyMonitorRule); 0: none near enough
+    function cleanScale(mode: string, scale: real): real {
+        const [w, h] = mode.split("@")[0].split("x").map(Number);
+        const clean = n => n > 0 && Number.isInteger(w / (n / 120)) && Number.isInteger(h / (n / 120));
+        const near = Math.round(scale * 120);
+        for (let i = 0; i < 90; i++) {
+            if (clean(near + i))
+                return (near + i) / 120;
+            if (clean(near - i))
+                return (near - i) / 120;
+        }
+        return 0;
+    }
+
+    // caelestia4: what the Scale menu offers at a mode: the usual scales, each moved to the nearest clean one. A screen's
+    // own scale is in it too, when it's another one (a rule written by hand)
+    function cleanScales(mode: string, current: real): var {
+        const all = scales.concat(current).map(s => cleanScale(mode, s)).filter(s => s > 0);
+        return all.filter((s, i) => all.indexOf(s) === i).sort((a, b) => a - b);
+    }
 
     function modeOf(m): string {
         return `${m.width}x${m.height}@${m.refreshRate.toFixed(2)}`;
@@ -93,7 +117,9 @@ PageBase {
         const p = pending[m.name];
         previous = [snapshot(m)];
         trialScreen = m.name;
-        monitorCall(m.name, p.mode ?? modeOf(m), `${m.x}x${m.y}`, p.scale ?? m.scale, p.transform ?? m.transform);
+        const mode = p.mode ?? modeOf(m);
+        // caelestia4: a new resolution can need another scale. 1 is clean at any
+        monitorCall(m.name, mode, `${m.x}x${m.y}`, cleanScale(mode, p.scale ?? m.scale) || 1, p.transform ?? m.transform);
         startTrial();
     }
 
@@ -353,7 +379,8 @@ PageBase {
                 readonly property var p: root.pending[modelData.name] ?? {}
                 readonly property bool dirty: Object.keys(p).length > 0
                 readonly property string mode: p.mode ?? root.modeOf(modelData)
-                readonly property real curScale: p.scale ?? modelData.scale
+                // caelestia4: as Apply will send it: a mode picked above can need another scale
+                readonly property real curScale: root.cleanScale(mode, p.scale ?? modelData.scale) || 1
                 readonly property int curTransform: p.transform ?? modelData.transform
 
                 // One MenuItem per mode the monitor reports (availableModes, "WxH@RATEHz")
@@ -364,7 +391,7 @@ PageBase {
                         value: `${res}@${Number(hz).toFixed(2)}`
                     });
                 })
-                readonly property list<MenuItem> scaleItems: root.scales.map(s => root.menuItemComp.createObject(monitor, {
+                readonly property list<MenuItem> scaleItems: root.cleanScales(mode, modelData.scale).map(s => root.menuItemComp.createObject(monitor, {
                         text: Tr.tr("%1 %").arg(Math.round(s * 100)),
                         value: s
                     }))

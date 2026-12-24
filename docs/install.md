@@ -126,7 +126,8 @@ tools/greetd-setup.sh             # optional, sudo: the login screen (greetd + R
   one, `system/udev/99-caelestia4-dgpu.rules` gives the NVIDIA card a stable name and the session then renders on it
   (not for a laptop whose panel is on the iGPU).
 - **Monitors**: Nexus → Display saves your layout to `~/.config/hypr/monitors.lua`; until then Hyprland uses each
-  monitor's preferred mode at scale 1.
+  monitor's preferred mode, at the scale that suits its pixel density (1 in a virtual machine, or when it reports no
+  size, as some projectors do).
 
 ## Presets and the bar
 

@@ -24,8 +24,8 @@ Item {
     readonly property bool isPlaying: activePlayer?.isPlaying ?? false
     readonly property list<real> points: End4PcState.visualizerPoints
     property int barCount: 20
-    property real dotSize: 3
-    property real dotSpacing: 3
+    property real dotSize: Appearance.scaled(3)
+    property real dotSpacing: Appearance.scaled(3)
     property real maxBarHeight: (vertical ? End4PcAppearance.verticalBarWidth : End4PcAppearance.barHeight) * 0.7
     property real maxVisualizerValue: 1000
 

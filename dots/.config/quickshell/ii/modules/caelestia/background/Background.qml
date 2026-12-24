@@ -156,7 +156,7 @@ Variants {
                 anchors.topMargin: win.snapToDevice(frame + E4PC.End4PcState.reservedTop)
                 anchors.bottomMargin: win.snapToDevice(frame + E4PC.End4PcState.reservedBottom)
                 anchors.rightMargin: win.snapToDevice(frame + E4PC.End4PcState.reservedRight)
-                anchors.leftMargin: win.snapToDevice(E4PC.End4PcState.caelestiaHidden ? E4PC.End4PcState.reservedLeft : Tokens.sizes.bar.innerWidth + Math.max(Tokens.padding.small, Config.border.thickness))
+                anchors.leftMargin: win.snapToDevice(E4PC.End4PcState.caelestiaHidden ? E4PC.End4PcState.reservedLeft : Math.round(Tokens.sizes.bar.innerWidth * Math.max(1, Config.appearance.font.scale)) + Math.max(Tokens.padding.small, Config.border.thickness))
                 wallpaperItem: wallpaper
             }
         }
@@ -173,7 +173,7 @@ Variants {
             anchors.topMargin: Tokens.padding.extraLargeIncreased + E4PC.End4PcState.reservedTop
             anchors.bottomMargin: Tokens.padding.extraLargeIncreased + E4PC.End4PcState.reservedBottom
             anchors.rightMargin: Tokens.padding.extraLargeIncreased + E4PC.End4PcState.reservedRight
-            anchors.leftMargin: Tokens.padding.extraLargeIncreased + (E4PC.End4PcState.caelestiaHidden ? E4PC.End4PcState.reservedLeft : Tokens.sizes.bar.innerWidth + Math.max(Tokens.padding.small, Config.border.thickness))
+            anchors.leftMargin: Tokens.padding.extraLargeIncreased + (E4PC.End4PcState.caelestiaHidden ? E4PC.End4PcState.reservedLeft : Math.round(Tokens.sizes.bar.innerWidth * Math.max(1, Config.appearance.font.scale)) + Math.max(Tokens.padding.small, Config.border.thickness))
 
             state: Config.background.desktopClock.position
             states: [

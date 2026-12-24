@@ -25,11 +25,11 @@ Item {
 
     UserAvatar {
         id: avatar
-        width: diIdleRoot.di.isMaterial ? diIdleRoot.di.pillHeight : diIdleRoot.di.pillHeight - 8
+        width: diIdleRoot.di.isMaterial ? diIdleRoot.di.pillHeight : diIdleRoot.di.pillHeight - Appearance.scaled(8)
         height: width
         anchors {
             left: parent.left
-            leftMargin: diIdleRoot.di.isMaterial ? 0 : 4
+            leftMargin: diIdleRoot.di.isMaterial ? 0 : Appearance.scaled(4)
             verticalCenter: parent.verticalCenter
         }
         iconSize: Appearance.font.pixelSize.normal
@@ -45,14 +45,14 @@ Item {
         id: rightSideRow
         anchors {
             right: parent.right
-            rightMargin: 10
+            rightMargin: Appearance.scaled(10)
             verticalCenter: parent.verticalCenter
         }
-        spacing: 8
+        spacing: Appearance.scaled(8)
 
         RowLayout {
             Layout.alignment: Qt.AlignVCenter
-            spacing: 4
+            spacing: Appearance.scaled(4)
 
             Revealer {
                 reveal: !diIdleRoot.systemIconsElsewhere && CA.Audio.sourceMuted
@@ -90,7 +90,7 @@ Item {
 
                     RowLayout {
                         id: notifRow
-                        spacing: 2
+                        spacing: Appearance.scaled(2)
                         MaterialSymbol {
                             text: "notifications"
                             iconSize: Appearance.font.pixelSize.normal
@@ -138,7 +138,7 @@ Item {
             Component {
                 id: weatherComponent
                 RowLayout {
-                    spacing: 4
+                    spacing: Appearance.scaled(4)
 
                     MaterialSymbol {
                         fill: 0
@@ -163,8 +163,8 @@ Item {
         }
 
         // The idle pill grows to fit what it shows (the island reads idleTextContentWidth)
-        readonly property real computedIdleWidth: avatar.width + (diIdleRoot.di.isMaterial ? 0 : 4) + 10
-            + rightSideRow.implicitWidth + 10
+        readonly property real computedIdleWidth: avatar.width + (diIdleRoot.di.isMaterial ? 0 : Appearance.scaled(4)) + Appearance.scaled(10)
+            + rightSideRow.implicitWidth + Appearance.scaled(10)
         onComputedIdleWidthChanged: diIdleRoot.di.idleTextContentWidth = rightSideRow.computedIdleWidth
         Component.onCompleted: diIdleRoot.di.idleTextContentWidth = rightSideRow.computedIdleWidth
     }

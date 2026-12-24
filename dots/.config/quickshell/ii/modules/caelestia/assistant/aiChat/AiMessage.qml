@@ -35,7 +35,7 @@ Rectangle {
 
     // caelestia4: a card; in a wide page (Ctrl+O, a wide detached window) it keeps to a readable width, centred
     anchors.horizontalCenter: parent?.horizontalCenter
-    width: Math.min(parent?.width ?? 0, 760)
+    width: Math.min(parent?.width ?? 0, Appearance.scaled(760))
     implicitHeight: columnLayout.implicitHeight + root.messagePadding * 2
 
     radius: CC.Tokens.rounding.large
@@ -105,8 +105,8 @@ Rectangle {
 
             Rectangle { // the avatar
                 Layout.alignment: Qt.AlignVCenter
-                implicitWidth: 24
-                implicitHeight: 24
+                implicitWidth: Appearance.scaled(24) // caelestia4: the icon in it follows the text size
+                implicitHeight: implicitWidth
                 radius: CC.Tokens.rounding.full
                 color: root.role === 'user' ? Colours.palette.m3primaryContainer
                     : root.role === 'interface' ? Colours.tPalette.m3surfaceContainerHighest : Colours.palette.m3secondaryContainer

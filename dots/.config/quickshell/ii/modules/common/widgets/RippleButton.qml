@@ -134,7 +134,7 @@ Button {
     background: Rectangle {
         id: buttonBackground
         radius: root.buttonEffectiveRadius
-        implicitHeight: 30
+        implicitHeight: Appearance.scaledFor(root, 30)
 
         color: root.buttonColor
         Behavior on color {

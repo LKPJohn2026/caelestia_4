@@ -26,5 +26,11 @@ check "several trailing slashes, empty entries and repeats dropped, order kept" 
   "/opt/a//::/opt/b:/opt/a:/usr/share///" "$base:/opt/a:/opt/b"
 check "the root dir stays /" "/" "$base:/"
 
+# The pointer's theme: the one the Hyprland config sets, and no size (X11 programs would take it as device pixels)
+cursor=$(env -i HOME=/h PATH="$PATH" sh -c '. "$1" >/dev/null 2>&1; printf "%s|%s" "$XCURSOR_THEME" "${XCURSOR_SIZE-none}"' sh "$env_file")
+theme=$(sed -n 's/^cursorTheme = "\(.*\)"$/\1/p' "$repo/dots/.config/hypr/hyprland/variables.lua")
+if [[ -n "$theme" && "$cursor" == "$theme|none" ]]; then ok "XCURSOR_THEME is variables.lua's cursorTheme, no XCURSOR_SIZE"
+else bad "the cursor: got '$cursor', want '$theme|none'"; fi
+
 if (( fails )); then echo "$fails failed"; exit 1; fi
 echo "uwsm-env: OK"

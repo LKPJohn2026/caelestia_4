@@ -27,8 +27,8 @@ Item {
     readonly property bool isMaterial: root.barConfig.cornerStyle === 3 || root.barConfig.cornerStyle === 4
 
     visible: SystemTray.items.values.length > 0
-    implicitWidth: vertical ? End4PcAppearance.verticalBarWidth : (isMaterial ? pill.implicitWidth - 4 : gridLayout.implicitWidth)
-    implicitHeight: vertical ? gridLayout.implicitHeight + 6 : End4PcAppearance.barHeight
+    implicitWidth: vertical ? End4PcAppearance.verticalBarWidth : (isMaterial ? pill.implicitWidth - Appearance.scaled(4) : gridLayout.implicitWidth)
+    implicitHeight: vertical ? gridLayout.implicitHeight + Appearance.scaled(6) : End4PcAppearance.barHeight
 
     property list<var> pinnedItems: TrayService.pinnedItems
 
@@ -93,16 +93,16 @@ Item {
         anchors.centerIn: parent
         color: "transparent"
         radius: Appearance.rounding.full
-        implicitWidth: root.vertical ? 32 : gridLayout.implicitWidth
-        implicitHeight: root.vertical ? gridLayout.implicitHeight + 12 : 32
+        implicitWidth: root.vertical ? Appearance.scaled(32) : gridLayout.implicitWidth
+        implicitHeight: root.vertical ? gridLayout.implicitHeight + Appearance.scaled(12) : Appearance.scaled(32)
     }
 
     GridLayout {
         id: gridLayout
         columns: root.vertical ? 1 : -1
         anchors.centerIn: parent
-        rowSpacing: 4
-        columnSpacing: -6
+        rowSpacing: Appearance.scaled(4)
+        columnSpacing: -Appearance.scaled(6)
 
         PcRippleButton {
             id: trayOverflowButton
@@ -111,8 +111,8 @@ Item {
             downAction: () => root.trayOverflowOpen = !root.trayOverflowOpen
 
             Layout.alignment: Qt.AlignVCenter | Qt.AlignHCenter
-            background.implicitWidth: 24
-            background.implicitHeight: 24
+            background.implicitWidth: Appearance.scaled(24)
+            background.implicitHeight: Appearance.scaled(24)
             background.anchors.centerIn: this
             colBackgroundToggled: Appearance.colors.colSecondaryContainer
             colBackgroundToggledHover: Appearance.colors.colSecondaryContainerHover
@@ -148,8 +148,8 @@ Item {
                     id: trayOverflowLayout
                     anchors.centerIn: parent
                     columns: Math.ceil(Math.sqrt(root.unpinnedItems.length))
-                    columnSpacing: 6
-                    rowSpacing: 6
+                    columnSpacing: Appearance.scaled(6)
+                    rowSpacing: Appearance.scaled(6)
 
                     Repeater {
                         model: root.unpinnedItems
@@ -176,8 +176,8 @@ Item {
                 Layout.alignment: Qt.AlignVCenter | Qt.AlignHCenter
                 Layout.fillHeight: !root.vertical
                 Layout.fillWidth: root.vertical
-                Layout.leftMargin:  6
-                Layout.rightMargin: 6
+                Layout.leftMargin:  Appearance.scaled(6)
+                Layout.rightMargin: Appearance.scaled(6)
                 onMenuClosed: root.releaseFocus()
                 onMenuOpened: (qsWindow) => root.setExtraWindowAndGrabFocus(qsWindow)
             }

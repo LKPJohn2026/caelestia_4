@@ -334,7 +334,7 @@ AbstractBackgroundWidget {
                         StyledText {
                             Layout.fillWidth: true
                             text: root.currentPlayer ? (root.currentPlayer.trackArtist ?? "") : Translation.tr("Nothing playing")
-                            font.pixelSize: Appearance.font.pixelSize.small
+                            font.pixelSize: Appearance.font.basePixelSize.small
                             font.weight: Font.DemiBold
                             color: Appearance.colors.colOnPrimaryContainer
                             elide: Text.ElideRight
@@ -342,7 +342,7 @@ AbstractBackgroundWidget {
                         StyledText {
                             Layout.fillWidth: true
                             text: root.currentPlayer?.trackTitle ?? ""
-                            font.pixelSize: Appearance.font.pixelSize.smaller
+                            font.pixelSize: Appearance.font.basePixelSize.smaller
                             color: Appearance.colors.colOnPrimaryContainer
                             opacity: 0.6
                             elide: Text.ElideRight
@@ -474,7 +474,7 @@ AbstractBackgroundWidget {
                     StyledText {
                         Layout.fillWidth: true
                         text: root.currentPlayer ? (root.currentPlayer.trackArtist ?? "") : Translation.tr("Nothing playing")
-                        font.pixelSize: Appearance.font.pixelSize.normal
+                        font.pixelSize: Appearance.font.basePixelSize.normal
                         font.weight: Font.DemiBold
                         color: Appearance.colors.colOnPrimaryContainer
                         elide: Text.ElideRight
@@ -482,7 +482,7 @@ AbstractBackgroundWidget {
                     StyledText {
                         Layout.fillWidth: true
                         text: root.currentPlayer?.trackTitle ?? ""
-                        font.pixelSize: Appearance.font.pixelSize.small
+                        font.pixelSize: Appearance.font.basePixelSize.small
                         color: Appearance.colors.colOnPrimaryContainer
                         opacity: 0.65
                         elide: Text.ElideRight
@@ -629,7 +629,7 @@ AbstractBackgroundWidget {
                             StyledText {
                                 Layout.fillWidth: true
                                 text: root.currentPlayer ? (root.currentPlayer.trackArtist ?? "") : Translation.tr("Nothing playing")
-                                font.pixelSize: Appearance.font.pixelSize.normal
+                                font.pixelSize: Appearance.font.basePixelSize.normal
                                 font.weight: Font.DemiBold
                                 color: Appearance.colors.colOnPrimaryContainer
                                 elide: Text.ElideRight
@@ -638,7 +638,7 @@ AbstractBackgroundWidget {
                             StyledText {
                                 Layout.fillWidth: true
                                 text: root.currentPlayer?.trackTitle ?? ""
-                                font.pixelSize: Appearance.font.pixelSize.small
+                                font.pixelSize: Appearance.font.basePixelSize.small
                                 color: Appearance.colors.colOnPrimaryContainer
                                 opacity: 0.65
                                 elide: Text.ElideRight
@@ -835,7 +835,7 @@ AbstractBackgroundWidget {
                             StyledText {
                                 Layout.fillWidth: true
                                 text: root.currentPlayer ? (root.currentPlayer.trackTitle ?? "") : Translation.tr("Nothing playing")
-                                font.pixelSize: Appearance.font.pixelSize.small
+                                font.pixelSize: Appearance.font.basePixelSize.small
                                 font.weight: Font.DemiBold
                                 // caelestia4: Chinese, Japanese and Korean have no italic: Qt would only slant them
                                 font.italic: !/[\u1100-\u11ff\u3040-\u30ff\u3130-\u318f\u3400-\u9fff\uac00-\ud7af]/.test(text)
@@ -845,7 +845,7 @@ AbstractBackgroundWidget {
                             StyledText {
                                 Layout.fillWidth: true
                                 text: root.currentPlayer?.trackArtist ?? ""
-                                font.pixelSize: Appearance.font.pixelSize.smaller
+                                font.pixelSize: Appearance.font.basePixelSize.smaller
                                 color: Appearance.colors.colOnSurface
                                 opacity: 0.65
                                 elide: Text.ElideRight

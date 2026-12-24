@@ -24,7 +24,7 @@ Item {
     property bool acceptEnabled: true
     property bool enterAccepts: true
     property bool tall
-    property real preferredWidth: Tokens.sizes.nexus.maxDialogWidth * 1.4
+    property real preferredWidth: Math.round(Tokens.sizes.nexus.maxDialogWidth * 1.4 * Math.max(1, Config.appearance.font.scale)) // caelestia4: with the text size (Look & feel)
     property Item initialFocus
     property Item rootParent
     readonly property bool opened: _open
@@ -161,7 +161,7 @@ Item {
 
         anchors.centerIn: parent
         width: Math.min(root.preferredWidth, Math.max(0, root.width - Tokens.padding.large * 2))
-        height: root.tall ? Math.min(maxHeight, Tokens.sizes.nexus.maxDialogHeight * 1.3) : Math.min(maxHeight, column.implicitHeight + Tokens.padding.extraLarge + Tokens.padding.largeIncreased)
+        height: root.tall ? Math.min(maxHeight, Math.round(Tokens.sizes.nexus.maxDialogHeight * 1.3 * Math.max(1, Config.appearance.font.scale))) : Math.min(maxHeight, column.implicitHeight + Tokens.padding.extraLarge + Tokens.padding.largeIncreased)
         radius: Tokens.rounding.extraLargeIncreased
         color: Colours.palette.m3surfaceContainerHigh
         scale: root._open ? 1 : 0.95

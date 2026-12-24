@@ -22,7 +22,7 @@ StyledPopup {
 
     ColumnLayout {
         spacing: 8
-        width: 340
+        width: Appearance.scaled(340)
 
         Row {
             leftPadding: 5
@@ -72,7 +72,7 @@ StyledPopup {
                     }
 
                     Layout.fillWidth: true
-                    height: 56
+                    implicitHeight: Appearance.scaled(56) // a layout takes a later change of implicitHeight, not of height
                     radius: Appearance.rounding.normal
                     color: isToday
                         ? Appearance.colors.colPrimaryContainer
@@ -122,7 +122,7 @@ StyledPopup {
                     shape: MaterialShape.Shape.Clover4Leaf
                     text: "checklist"
                     iconSize: Appearance.font.pixelSize.large
-                    implicitSize: 36
+                    implicitSize: Appearance.scaled(36)
                     color: Appearance.colors.colPrimaryContainer
                     colSymbol: Appearance.colors.colPrimary
                 }
@@ -138,7 +138,7 @@ StyledPopup {
             }
 
             Column {
-                width: parent.width - 36 - 6
+                width: parent.width - Appearance.scaled(36) - 6
                 spacing: 2
 
                 Repeater {
@@ -156,7 +156,7 @@ StyledPopup {
                         readonly property real smallRadius: Appearance.rounding.unsharpenmore
 
                         width: parent.width
-                        height: 32
+                        height: Appearance.scaled(32)
                         topLeftRadius:     isFirst ? bigRadius : smallRadius
                         topRightRadius:    isFirst ? bigRadius : smallRadius
                         bottomLeftRadius:  isLast  ? bigRadius : smallRadius
@@ -182,7 +182,7 @@ StyledPopup {
 
                 Rectangle {
                     width: parent.width
-                    height: 64
+                    height: Appearance.scaled(64)
                     visible: root.openTodos.length === 0
                     radius: Appearance.rounding.normal
                     color: Appearance.colors.colSurfaceContainerHigh
@@ -199,10 +199,11 @@ StyledPopup {
 
         Rectangle {
             width: parent.width
-            height: 10
+            implicitHeight: uptimeRow.implicitHeight // as tall as its text
             color: "transparent"
 
             RowLayout {
+                id: uptimeRow
                 anchors.centerIn: parent
                 spacing: 6
 

@@ -88,7 +88,18 @@ except OSError:  # none saved yet: Hyprland's defaults
 rules = [monitor_rule(fields) for _, fields in monitors_save.rules(mon)]
 if None in rules:
     print(f"monitors.lua: {rules.count(None)} rule(s) without a plain output and mode left out")
-monitors = "\n".join(r for r in rules if r) or 'hl.monitor({ output = "", mode = "preferred", position = "auto", scale = 1 })'
+# No rule: as the session's general.lua, the scale that suits each screen, and 1 on a virtual machine's
+monitors = "\n".join(r for r in rules if r) or """hl.monitor({ output = "", mode = "preferred", position = "auto", scale = "auto" })
+for n = 1, 8 do
+    local screen = "Virtual-" .. n
+    hl.monitor({ output = screen, mode = "preferred", position = "auto", scale = 1 })
+end
+hl.on("monitor.added", function(screen) -- no true size (a projector, some TVs): "auto" would call it very dense
+    local size = screen.physical_width .. "x" .. screen.physical_height
+    if screen.physical_width <= 0 or screen.physical_height <= 0 or size == "160x90" or size == "160x100" then
+        hl.monitor({ output = screen.name, mode = "preferred", position = "auto", scale = 1 })
+    end
+end)"""
 
 # The session's keyboard; outside a session (a TTY, SSH), the machine's
 try:

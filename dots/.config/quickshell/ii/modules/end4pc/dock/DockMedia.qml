@@ -129,6 +129,7 @@ Item {
             id: blurredArt
             anchors.fill: parent
             source: root.displayedArtFilePath
+            sourceSize.width: DockStyle.mediaLength // caelestia4: not the whole cover in memory; it is blurred anyway
             fillMode: Image.PreserveAspectCrop
             cache: false
             antialiasing: true
@@ -161,8 +162,9 @@ Item {
                 Layout.alignment:  DockStyle.vertical ? Qt.AlignHCenter : Qt.AlignVCenter
                 Layout.leftMargin: DockStyle.vertical ? 0 : root.artMargin + 2
                 Layout.topMargin:  DockStyle.vertical ? root.artMargin + 2 : 0
-                implicitWidth:     36
-                implicitHeight:    36
+                // caelestia4: with the text size, as far as the card has room for it
+                implicitWidth:     Math.min(Appearance.scaled(36), Math.max(36, (DockStyle.vertical ? card.width : card.height) - root.artMargin * 2))
+                implicitHeight:    implicitWidth
                 color:  ColorUtils.transparentize(root.blendedColors.colLayer1, 0.5)
                 radius: Appearance.rounding.small
 
@@ -181,8 +183,6 @@ Item {
                     fillMode: Image.PreserveAspectCrop
                     cache: false
                     antialiasing: true
-                    sourceSize.width:  artRect.width
-                    sourceSize.height: artRect.height
                 }
             }
 
@@ -199,7 +199,7 @@ Item {
                     Layout.fillWidth: true
                     text: root.trackArtist
                     textFormat: Text.PlainText
-                    font.pixelSize: Appearance.font.pixelSize.small - 2
+                    font.pixelSize: Appearance.scaled(13)
                     color: root.blendedColors.colSubtext
                     elide: Text.ElideRight
                 }
@@ -208,7 +208,7 @@ Item {
                     Layout.fillWidth: true
                     text: StringUtils.cleanMusicTitle(root.trackTitle) || Translation.tr("Untitled")
                     textFormat: Text.PlainText
-                    font.pixelSize: Appearance.font.pixelSize.normal - 4
+                    font.pixelSize: Appearance.scaled(12)
                     color: root.blendedColors.colOnLayer0
                     elide: Text.ElideRight
                     opacity: 0.7
@@ -228,8 +228,8 @@ Item {
 
                 // Play / Pause
                 PcRippleButton {
-                    implicitWidth:  26
-                    implicitHeight: 26
+                    implicitWidth:  Appearance.scaled(26)
+                    implicitHeight: Appearance.scaled(26)
                     buttonRadius: root.isPlaying
                         ? Appearance.rounding.normal
                         : implicitWidth / 2
@@ -260,8 +260,8 @@ Item {
 
                 // Next
                 PcRippleButton {
-                    implicitWidth:  28
-                    implicitHeight: 28
+                    implicitWidth:  Appearance.scaled(28)
+                    implicitHeight: Appearance.scaled(28)
                     colBackground:      ColorUtils.transparentize(root.blendedColors.colSecondaryContainer, 1)
                     colBackgroundHover: root.blendedColors.colSecondaryContainerHover
                     colRipple:          root.blendedColors.colSecondaryContainerActive

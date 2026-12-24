@@ -17,8 +17,8 @@ import qs.modules.caelestia.utils
 StyledOverlayWidget {
     id: root
     title: Translation.tr("Recorder")
-    minimumWidth: 310
-    minimumHeight: 150
+    minimumWidth: Math.round(310 * Math.max(1, Config.appearance.font.scale)) // with the text size set in Nexus
+    minimumHeight: Math.round(150 * Math.max(1, Config.appearance.font.scale))
 
     // caelestia4: Caelestia style: four round tonal actions with labels, and a text button for the folder
     contentItem: OverlayBackground {
@@ -92,7 +92,7 @@ StyledOverlayWidget {
 
         signal clicked
 
-        Layout.preferredWidth: 72 // fixed, so four fit and long labels wrap instead of overflowing
+        Layout.preferredWidth: Math.round(72 * Math.max(1, Config.appearance.font.scale)) // fixed, so four fit and long labels wrap instead of overflowing
         Layout.alignment: Qt.AlignTop
         spacing: Tokens.spacing.extraSmall
 

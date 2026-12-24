@@ -179,7 +179,7 @@ PageBase {
             sourceComponent: VerticalFadeListView {
                 id: list
 
-                implicitWidth: Tokens.sizes.nexus.popupWidth
+                implicitWidth: Math.round(Tokens.sizes.nexus.popupWidth * Math.max(1, Config.appearance.font.scale)) // caelestia4: with the text size (Look & feel)
                 implicitHeight: CUtils.clamp(row.popupHeight, Tokens.sizes.nexus.minPopupHeight, Tokens.sizes.nexus.maxPopupHeight)
 
                 model: row.apps

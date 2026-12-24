@@ -20,7 +20,7 @@ PcRippleButton {
     property real buttonPadding: 5
     readonly property var barScreen: root.QsWindow?.window?.screen ?? null
 
-    implicitWidth: isMaterial ? 32 : 22
+    implicitWidth: isMaterial ? Appearance.scaled(32) : Appearance.scaled(22)
     implicitHeight: implicitWidth
 
     buttonRadius: Appearance.rounding.full
@@ -34,7 +34,7 @@ PcRippleButton {
         anchors.centerIn: parent
         visible: !root.isMaterial
         text: "power_settings_new"
-        iconSize: 18
+        iconSize: Appearance.scaled(18)
         color: root.contentColor
     }
 
@@ -46,6 +46,6 @@ PcRippleButton {
         color: Appearance.colors.colOnPrimary
         colSymbol: Appearance.colors.colPrimary
         wrappedShape: MaterialShape.Shape.Cookie12Sided
-        padding: 2
+        padding: Appearance.scaled(2)
     }
 }

@@ -21,6 +21,8 @@ Item {
     required property HyprlandMonitor monitor
     readonly property HyprlandWorkspace wsObj: Hypr.workspaceByAddress(ws) // caelestia4: one lookup, shared
 
+    readonly property int rowSize: Math.round(Tokens.sizes.bar.innerWidth * Math.max(1, Config.appearance.font.scale)) - Tokens.padding.small // caelestia4: the bar grows with the text size (Nexus)
+
     required property int displayType
     required property bool showWindows
     required property var iconRules
@@ -89,7 +91,7 @@ Item {
         id: shapeComponent
 
         MaterialShape {
-            implicitSize: Tokens.sizes.bar.innerWidth - Tokens.padding.small
+            implicitSize: root.rowSize
 
             color: root.fgColour
             scale: root.focused ? 2 / 3 : root.isOccupied ? 1 / 3 : 1 / 4
@@ -143,7 +145,8 @@ Item {
             }
             color: root.fgColour
             verticalAlignment: Qt.AlignVCenter
-            font.family: Tokens.font.workspaces
+            // caelestia4: the whole font: setting its family alone would drop the token's size
+            font: Tokens.font.body.builders.small.family(Tokens.font.workspaces).build()
         }
     }
 
@@ -185,7 +188,7 @@ Item {
             id: indicator
 
             Layout.alignment: Qt.AlignHCenter | Qt.AlignTop
-            Layout.preferredHeight: Tokens.sizes.bar.innerWidth - Tokens.padding.small
+            Layout.preferredHeight: root.rowSize
             sourceComponent: {
                 if (root.displayType === BarWorkspaceDisplay.Icons)
                     return iconLoaderComponent;

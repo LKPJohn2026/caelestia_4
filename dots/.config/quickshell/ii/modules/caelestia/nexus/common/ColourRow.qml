@@ -23,6 +23,7 @@ SettingRow {
     property string automaticText: Tr.tr("Automatic")
     readonly property bool isValid: _hexRe.test(value)
     readonly property alias field: field
+    readonly property int swatchSize: Math.round(28 * Math.max(1, Config.appearance.font.scale)) // the swatches hold icons, which follow the text size
     // The scheme colours offered as chips: [role, label]
     readonly property var paletteRoles: [["m3primary", Tr.tr("Primary")], ["m3secondary", Tr.tr("Secondary")], ["m3tertiary", Tr.tr("Tertiary")], ["m3error", Tr.tr("Error")], ["m3primaryContainer", Tr.tr("Primary container")], ["m3secondaryContainer", Tr.tr("Secondary container")], ["m3tertiaryContainer", Tr.tr("Tertiary container")], ["m3onSurface", Tr.tr("Text")], ["m3outline", Tr.tr("Outline")]]
 
@@ -57,9 +58,9 @@ SettingRow {
     focusItem: field
 
     Rectangle {
-        implicitWidth: 28
-        implicitHeight: 28
-        radius: 14
+        implicitWidth: root.swatchSize
+        implicitHeight: root.swatchSize
+        radius: width / 2
         color: root.isValid ? (root.value.startsWith("#") ? root.value : "#" + root.value) : "transparent"
         border.width: 1
         border.color: Colours.palette.m3outline
@@ -77,12 +78,12 @@ SettingRow {
         id: field
 
         Layout.fillWidth: root.controlBelow
-        Layout.preferredWidth: root.controlBelow ? -1 : Tokens.sizes.nexus.smallTextFieldWidth * 1.4
+        Layout.preferredWidth: root.controlBelow ? -1 : Math.round(Tokens.sizes.nexus.smallTextFieldWidth * 1.4 * Math.max(1, Config.appearance.font.scale))
         savedText: root.value
         hint: root.allowAutomatic ? root.automaticText : "#rrggbb"
         validate: text => root.normalise(text) !== undefined
         emptyIsValid: root.allowAutomatic
-        font.family: Tokens.font.mono.small.family
+        font: Tokens.font.mono.small // whole: one part alone would drop the rest of the panel's font
         Accessible.name: root.label
         Accessible.description: root.accessibleDescription
         onCommit: text => root.write(root.normalise(text))
@@ -97,7 +98,7 @@ SettingRow {
         StyledRect {
             visible: root.allowAutomatic
             implicitWidth: autoRow.implicitWidth + Tokens.padding.medium * 2
-            implicitHeight: 28
+            implicitHeight: root.swatchSize
             radius: Tokens.rounding.full
             color: root.value === "" ? Colours.palette.m3secondaryContainer : Colours.layer(Colours.palette.m3surfaceContainerHighest, 2)
 
@@ -140,9 +141,9 @@ SettingRow {
                 readonly property string hex: root.hexOf(chipColour)
                 readonly property bool selected: hex !== "" && hex === root.normalise(root.value)
 
-                implicitWidth: 28
-                implicitHeight: 28
-                radius: 14
+                implicitWidth: root.swatchSize
+                implicitHeight: root.swatchSize
+                radius: width / 2
                 color: chipColour
                 border.width: selected ? 2 : 1
                 border.color: selected ? Colours.palette.m3onSurface : Colours.palette.m3outlineVariant

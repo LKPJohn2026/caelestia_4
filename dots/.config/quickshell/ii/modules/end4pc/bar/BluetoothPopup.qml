@@ -34,12 +34,12 @@ StyledPopup {
 
     ColumnLayout {
         id: contentLayout
-        implicitWidth: 280
+        implicitWidth: Appearance.scaled(280)
         spacing: 8
 
         Rectangle {
             visible: End4PcBluetooth.connectedDevices.length === 0
-            implicitWidth: 280
+            implicitWidth: Appearance.scaled(280)
             implicitHeight: visible ? emptyText.implicitHeight + 24 : 0
             radius: Appearance.rounding.normal
             color: Appearance.colors.colLayer1Base
@@ -60,7 +60,7 @@ StyledPopup {
 
             delegate: Rectangle {
                 required property var modelData
-                implicitWidth: 280
+                implicitWidth: Appearance.scaled(280)
                 implicitHeight: cardContent.implicitHeight + 24
                 radius: Appearance.rounding.normal
                 color: Appearance.colors.colSurfaceContainerLow

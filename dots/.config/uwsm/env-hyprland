@@ -32,6 +32,10 @@ export XDG_DATA_DIRS="$_c4_dirs"
 unset _c4_dirs _c4_ifs _c4_dir
 
 # Themes
+# The cursor for programs that load it themselves (same as cursorTheme in hypr/hyprland/variables.lua). No XCURSOR_SIZE:
+# X11 programs would take it as device pixels, whatever the scale; theirs comes from hypr/hyprland/x11scale.lua, and
+# 24 is the default everywhere else
+export XCURSOR_THEME=Bibata-Modern-Classic
 export QT_QPA_PLATFORM="wayland;xcb"
 # Qt apps: Caelestia's platform theme (caelestia4-qtengine; caelestia-cli writes its colours and config, cli.json
 # enableQt). Was Plasma's (kde), which goes with Plasma

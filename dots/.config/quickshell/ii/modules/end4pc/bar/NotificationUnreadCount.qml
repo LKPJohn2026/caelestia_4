@@ -28,13 +28,13 @@ MaterialSymbol {
             right: parent.right
             top: parent.top
             rightMargin: root.showUnreadCount ? 0 : 1
-            topMargin: root.showUnreadCount ? 0 : 3
+            topMargin: root.showUnreadCount ? 0 : Appearance.scaled(3)
         }
         radius: Appearance.rounding.full
         color: root.isDi ? Appearance.colors.colOnLayer1 : (root.isMaterial ? Appearance.colors.colOnPrimary : Appearance.colors.colOnLayer0)
         z: 1
 
-        implicitHeight: root.showUnreadCount ? Math.max(notificationCounterText.implicitWidth, notificationCounterText.implicitHeight) : 8
+        implicitHeight: root.showUnreadCount ? Math.max(notificationCounterText.implicitWidth, notificationCounterText.implicitHeight) : Appearance.scaled(8)
         implicitWidth: implicitHeight
 
         StyledText {

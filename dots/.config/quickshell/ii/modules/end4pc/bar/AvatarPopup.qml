@@ -27,7 +27,7 @@ PopupWindow {
 
     signal popupClosed()
 
-    readonly property real cardWidth: 372
+    readonly property real cardWidth: Appearance.scaled(372)
     readonly property int columns: 4
     readonly property real cardRadius: 24
     readonly property real cardPadding: 8
@@ -236,8 +236,8 @@ PopupWindow {
                         spacing: 14
 
                         Item {
-                            implicitWidth: 92
-                            implicitHeight: 92
+                            implicitWidth: Appearance.scaled(92)
+                            implicitHeight: Appearance.scaled(92)
 
                             MaterialShape {
                                 anchors.fill: parent
@@ -247,9 +247,9 @@ PopupWindow {
 
                             UserAvatar {
                                 anchors.centerIn: parent
-                                width: 72
-                                height: 72
-                                iconSize: 36
+                                width: Appearance.scaled(72)
+                                height: Appearance.scaled(72)
+                                iconSize: Appearance.scaled(36)
                             }
                         }
 
@@ -289,8 +289,8 @@ PopupWindow {
 
                         PcRippleButton {
                             Layout.alignment: Qt.AlignTop
-                            implicitWidth: 36
-                            implicitHeight: 36
+                            implicitWidth: Appearance.scaled(36)
+                            implicitHeight: Appearance.scaled(36)
                             visible: root.hasFolder
                             buttonRadius: width / 2
                             colBackground: ColorUtils.transparentize(Appearance.colors.colPrimary, 0.8)
@@ -347,7 +347,7 @@ PopupWindow {
 
                 Rectangle {
                     Layout.fillWidth: true
-                    implicitHeight: root.hasFolder && avatarModel.count > 0 ? Math.min(grid.contentHeight, root.gridMaxHeight) + root.gridPadding * 2 : 110
+                    implicitHeight: root.hasFolder && avatarModel.count > 0 ? Math.min(grid.contentHeight, root.gridMaxHeight) + root.gridPadding * 2 : Appearance.scaled(110)
                     radius: root.innerRadius
                     color: Appearance.colors.colLayer2Base
 
@@ -389,13 +389,13 @@ PopupWindow {
                                 }
 
                                 Image {
+                                    id: avatarPicture
                                     anchors.fill: parent
                                     source: tile.filePath
                                     fillMode: Image.PreserveAspectCrop
                                     asynchronous: true
                                     cache: true
-                                    sourceSize.width: 128
-                                    sourceSize.height: 128
+                                    sourceSize: WidgetScale.sourceSize(avatarPicture, avatarClip.width * 1.1, avatarClip.height * 1.1) // 1.1: as large as it gets under the pointer
                                 }
                             }
 
@@ -420,7 +420,7 @@ PopupWindow {
                                 anchors.bottom: avatarClip.bottom
                                 anchors.rightMargin: -4
                                 anchors.bottomMargin: -4
-                                width: 20
+                                width: Appearance.scaled(20)
                                 height: width
                                 radius: width / 2
                                 color: Appearance.colors.colPrimary
@@ -452,7 +452,7 @@ PopupWindow {
                         MaterialSymbol {
                             Layout.alignment: Qt.AlignHCenter
                             text: root.hasFolder ? "image_not_supported" : "add_photo_alternate"
-                            iconSize: 32
+                            iconSize: Appearance.scaled(32)
                             color: Appearance.colors.colSubtext
                         }
                         StyledText {

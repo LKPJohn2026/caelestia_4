@@ -33,7 +33,7 @@ Scope {
 
     readonly property real cardWidth: Appearance.sizes.mediaControlsWidth - Appearance.sizes.elevationMargin * 2
     // The content is under 500 px high (IslandPanelContent); some more for a larger font
-    readonly property real cardMaxHeight: 560
+    readonly property real cardMaxHeight: Appearance.scaled(560)
     // Around the shape: the curve's overshoot (under 2 %) and the shadow
     readonly property real room: 24
     // The least the card keeps from the screen's sides
@@ -128,7 +128,7 @@ Scope {
     // (End4PcState.registerIsland also drops a screen whose island is rebuilt)
     readonly property string barGeometry: JSON.stringify([root.conf.cornerStyle, root.conf.showBackground, root.conf.showFrame,
         root.conf.frameThickness, root.conf.borderless, root.conf.centerOnlyReserveFrame, root.conf.autoHide.enable,
-        root.conf.layouts.leftLayout, root.conf.layouts.middleLayout, root.conf.layouts.rightLayout])
+        root.conf.layouts.leftLayout, root.conf.layouts.middleLayout, root.conf.layouts.rightLayout, Appearance.fontScale])
     onBarGeometryChanged: End4PcState.dropIslands()
 
     Variants {

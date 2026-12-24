@@ -30,7 +30,7 @@ PcRippleButton {
 
     horizontalPadding: 12
     implicitWidth: contentItem.implicitWidth + horizontalPadding * 2
-    implicitHeight: menuEntry.isSeparator ? 1 : 36
+    implicitHeight: menuEntry.isSeparator ? 1 : Appearance.scaled(36)
     Layout.topMargin: menuEntry.isSeparator ? 4 : 0
     Layout.bottomMargin: menuEntry.isSeparator ? 4 : 0
     Layout.fillWidth: true
@@ -68,8 +68,8 @@ PcRippleButton {
         // Interaction: checkbox or radio button
         Item {
             visible: root.hasSpecialInteraction || root.forceSpecialInteractionColumn
-            implicitWidth: 20
-            implicitHeight: 20
+            implicitWidth: Appearance.scaled(20)
+            implicitHeight: Appearance.scaled(20)
 
             Loader {
                 anchors.fill: parent
@@ -88,7 +88,7 @@ PcRippleButton {
 
                 sourceComponent: MaterialSymbol {
                     text: root.menuEntry.checkState === Qt.PartiallyChecked ? "check_indeterminate_small" : "check"
-                    iconSize: 20
+                    iconSize: Appearance.scaled(20)
                 }
             }
         }
@@ -96,8 +96,8 @@ PcRippleButton {
         // Button icon
         Item {
             visible: root.hasIcon || root.forceIconColumn
-            implicitWidth: 20
-            implicitHeight: 20
+            implicitWidth: Appearance.scaled(20)
+            implicitHeight: Appearance.scaled(20)
 
             Loader {
                 anchors.centerIn: parent
@@ -105,7 +105,7 @@ PcRippleButton {
                 sourceComponent: IconImage {
                     asynchronous: true
                     source: root.menuEntry.icon
-                    implicitSize: 20
+                    implicitSize: Appearance.scaled(20)
                     mipmap: true
                 }
             }
@@ -124,7 +124,7 @@ PcRippleButton {
 
             sourceComponent: MaterialSymbol {
                 text: "chevron_right"
-                iconSize: 20
+                iconSize: Appearance.scaled(20)
             }
         }
     }

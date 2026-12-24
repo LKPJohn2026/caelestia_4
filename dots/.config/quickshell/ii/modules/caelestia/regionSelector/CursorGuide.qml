@@ -67,7 +67,7 @@ Item {
 
         x: Tokens.padding.medium
         y: Tokens.padding.medium
-        implicitHeight: 36
+        implicitHeight: Math.round(36 * Math.max(1, Config.appearance.font.scale)) // the icon and the text in it follow the text size
         implicitWidth: root.showDescription ? row.implicitWidth + Tokens.padding.medium * 2 : implicitHeight
         clip: true
         topLeftRadius: Tokens.rounding.extraSmall

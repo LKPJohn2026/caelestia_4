@@ -64,7 +64,7 @@ Menu {
     }
 
     background: Rectangle {
-        implicitWidth: 190
+        implicitWidth: Appearance.scaledFor(root.editor, 190)
         radius: Appearance.rounding.small + 4
         color: Appearance.m3colors.m3surfaceContainer
         border.width: 1
@@ -76,7 +76,7 @@ Menu {
 
         property string iconName: ""
 
-        implicitHeight: 38
+        implicitHeight: Appearance.scaledFor(root.editor, 38)
         leftPadding: 12
         rightPadding: 12
 
@@ -91,13 +91,13 @@ Menu {
 
             MaterialSymbol {
                 text: entry.iconName
-                iconSize: 20
+                iconSize: Appearance.scaledFor(root.editor, 20)
                 color: Appearance.colors.colOnLayer1
             }
             StyledText {
                 Layout.fillWidth: true
                 text: entry.text
-                font.pixelSize: Appearance.font.pixelSize.small
+                font.pixelSize: Appearance.textSizesFor(root.editor).small
                 color: Appearance.colors.colOnLayer1
                 elide: Text.ElideRight
             }

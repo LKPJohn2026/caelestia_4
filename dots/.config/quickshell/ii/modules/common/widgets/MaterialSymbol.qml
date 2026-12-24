@@ -4,7 +4,7 @@ import QtQuick
 
 StyledText {
     id: root
-    property real iconSize: Appearance?.font.pixelSize.small ?? 16
+    property real iconSize: Appearance?.textSizesFor(root).small ?? 16
     property real fill: 0
     property real truncatedFill: fill.toFixed(1) // Reduce memory consumption spikes from constant font remapping
     // caelestia4: native glyphs are drawn once at the window's scale, so a desktop widget's Scale stretches them soft;

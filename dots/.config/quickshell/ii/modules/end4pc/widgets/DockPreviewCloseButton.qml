@@ -7,7 +7,7 @@ import QtQuick
 
 // Round close button used in the dock's window preview popup.
 GroupButton {
-    property real size: 30
+    property real size: Appearance.scaled(30)
     colBackgroundHover: ColorUtils.transparentize(DockStyle.popupTextColor, 0.88)
     colBackgroundActive: ColorUtils.transparentize(DockStyle.popupTextColor, 0.8)
     baseWidth: size

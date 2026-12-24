@@ -14,14 +14,14 @@ Item {
     property bool vertical: false
     readonly property bool isMaterial: Config.options.end4pc.bar.cornerStyle === 3 || Config.options.end4pc.bar.cornerStyle === 4
 
-    implicitWidth: vertical ? End4PcAppearance.verticalBarWidth : avatar.width + (root.isMaterial ? 0 : 8)
-    implicitHeight: vertical ? avatar.height + 8 : End4PcAppearance.barHeight
+    implicitWidth: vertical ? End4PcAppearance.verticalBarWidth : avatar.width + (root.isMaterial ? 0 : Appearance.scaled(8))
+    implicitHeight: vertical ? avatar.height + Appearance.scaled(8) : End4PcAppearance.barHeight
 
     UserAvatar {
         id: avatar
         anchors.centerIn: parent
-        width: root.isMaterial ? 32 : 24
-        height: root.isMaterial ? 32 : 24
+        width: root.isMaterial ? Appearance.scaled(32) : Appearance.scaled(24)
+        height: root.isMaterial ? Appearance.scaled(32) : Appearance.scaled(24)
         iconSize: Appearance.font.pixelSize.larger
         scale: clickArea.pressed ? 0.92 : (clickArea.containsMouse ? 1.1 : 1)
 

@@ -166,7 +166,7 @@ PanelWindow {
         readonly property bool shown: root.visible && (overlayLoader.item?.loading ?? true)
 
         anchors.centerIn: parent
-        implicitWidth: error ? 520 : statusRow.implicitWidth + Tokens.padding.extraLarge * 2
+        implicitWidth: error ? Math.round(520 * Math.max(1, Config.appearance.font.scale)) : statusRow.implicitWidth + Tokens.padding.extraLarge * 2
         implicitHeight: (error ? errorCol.implicitHeight : statusRow.implicitHeight) + Tokens.padding.extraLarge * 2
         radius: Tokens.rounding.extraLarge
         color: Colours.tPalette.m3surface
@@ -232,8 +232,8 @@ PanelWindow {
 
             StyledRect {
                 Layout.alignment: Qt.AlignHCenter
-                implicitWidth: 64
-                implicitHeight: 64
+                implicitWidth: Math.round(64 * Math.max(1, Config.appearance.font.scale))
+                implicitHeight: implicitWidth
                 radius: Tokens.rounding.full
                 color: Colours.palette.m3errorContainer
 
@@ -356,8 +356,8 @@ PanelWindow {
             StyledRect {
                 id: keyPill
 
-                Layout.preferredWidth: root.keyFieldOpen ? 460 : 0
-                implicitHeight: 44
+                Layout.preferredWidth: root.keyFieldOpen ? Math.round(460 * Math.max(1, Config.appearance.font.scale)) : 0
+                implicitHeight: Math.round(44 * Math.max(1, Config.appearance.font.scale))
                 visible: Layout.preferredWidth > 0
                 clip: true
                 radius: Tokens.rounding.full

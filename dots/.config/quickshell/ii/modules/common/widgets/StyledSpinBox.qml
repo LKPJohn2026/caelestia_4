@@ -9,7 +9,7 @@ import QtQuick.Controls
 SpinBox {
     id: root
 
-    property real baseHeight: 35
+    property real baseHeight: Appearance.scaledFor(root, 35)
     property real radius: Appearance.rounding.small
     property real innerButtonRadius: Appearance.rounding.unsharpen
     editable: true
@@ -23,7 +23,7 @@ SpinBox {
 
     contentItem: Item {
         implicitHeight: root.baseHeight
-        implicitWidth: Math.max(labelText.implicitWidth, 40)
+        implicitWidth: Math.max(labelText.implicitWidth, Appearance.scaledFor(root, 40))
 
         StyledTextInput {
             id: labelText
@@ -32,7 +32,7 @@ SpinBox {
             color: Appearance.colors.colOnLayer2
             font.family: Appearance.font.family.numbers
             font.variableAxes: Appearance.font.variableAxes.numbers
-            font.pixelSize: Appearance.font.pixelSize.small
+            font.pixelSize: Appearance.textSizesFor(root).small
             validator: root.validator
             onTextChanged: {
                 root.value = parseFloat(text);
@@ -62,7 +62,7 @@ SpinBox {
         MaterialSymbol {
             anchors.centerIn: parent
             text: "remove"
-            iconSize: 20
+            iconSize: Appearance.scaledFor(root, 20)
             color: Appearance.colors.colOnLayer2
         }
     }
@@ -89,7 +89,7 @@ SpinBox {
         MaterialSymbol {
             anchors.centerIn: parent
             text: "add"
-            iconSize: 20
+            iconSize: Appearance.scaledFor(root, 20)
             color: Appearance.colors.colOnLayer2
         }
     }

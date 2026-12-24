@@ -12,12 +12,13 @@ ClipRect {
     id: root
 
     property real animPerc: UPower.displayDevice.percentage
+    readonly property real textScale: Math.max(1, Config.appearance.font.scale) // caelestia4: the tank grows with its texts
 
     color: Colours.palette.m3secondaryContainer
     radius: Tokens.rounding.large
 
-    implicitWidth: Config.dashboard.performance.showCpu || (Config.dashboard.performance.showGpu && Gpu.type !== GpuType.None) || Config.dashboard.performance.showStorage || Config.dashboard.performance.showMemory ? Tokens.sizes.dashboard.perfBattWidth : Tokens.sizes.dashboard.perfBattWidthSingle
-    implicitHeight: Tokens.sizes.dashboard.perfBattHeight
+    implicitWidth: textScale * (Config.dashboard.performance.showCpu || (Config.dashboard.performance.showGpu && Gpu.type !== GpuType.None) || Config.dashboard.performance.showStorage || Config.dashboard.performance.showMemory ? Tokens.sizes.dashboard.perfBattWidth : Tokens.sizes.dashboard.perfBattWidthSingle)
+    implicitHeight: Tokens.sizes.dashboard.perfBattHeight * textScale
 
     Behavior on animPerc {
         Anim {}

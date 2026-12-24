@@ -10,6 +10,9 @@ import qs.modules.common.functions
 ComboBox {
     id: root
 
+    // caelestia4: the popup lies in the window's overlay, so its texts ask for this box's size, not their own
+    readonly property QtObject textSizes: Appearance.textSizesFor(root)
+
     property string buttonIcon: ""
     property real buttonRadius: height / 2
     property color colBackground: Appearance.colors.colSecondaryContainer
@@ -53,7 +56,7 @@ ComboBox {
         root.popup.close()
     }
 
-    implicitHeight: 40
+    implicitHeight: Appearance.scaledFor(root, 40)
     Layout.fillWidth: true
 
     background: Rectangle {
@@ -99,7 +102,7 @@ ComboBox {
             x: parent.width - width - 16
             y: parent.height / 2 - height / 2
             text: "keyboard_arrow_down"
-            iconSize: Appearance.font.pixelSize.larger
+            iconSize: root.textSizes.larger
             color: root.colText
 
             rotation: root.popup.visible ? 180 : 0
@@ -131,7 +134,7 @@ ComboBox {
                         }
                         return root.buttonIcon;
                     }
-                    iconSize: Appearance.font.pixelSize.larger
+                    iconSize: root.textSizes.larger
                     color: root.colText
                 }
             }
@@ -157,7 +160,7 @@ ComboBox {
             readonly property bool selected: root.currentIndex === itemDelegate.modelData.realIndex
 
             width: ListView.view ? ListView.view.width : root.width
-            implicitHeight: 42
+            implicitHeight: Appearance.scaledFor(root, 42)
             onClicked: root.pick(itemDelegate.modelData.realIndex)
 
             property color color: {
@@ -195,17 +198,17 @@ ComboBox {
 
                 Loader {
                     Layout.alignment: Qt.AlignVCenter
-                    Layout.preferredHeight: Appearance.font.pixelSize.larger
+                    Layout.preferredHeight: root.textSizes.larger
                     active: itemDelegate.modelData.icon.length > 0
                     visible: active
                     sourceComponent: Item {
                         implicitWidth: icon.implicitWidth
-                        implicitHeight: Appearance.font.pixelSize.larger
+                        implicitHeight: root.textSizes.larger
                         MaterialSymbol {
                             id: icon
                             anchors.centerIn: parent
                             text: itemDelegate.modelData.icon
-                            iconSize: Appearance.font.pixelSize.larger
+                            iconSize: root.textSizes.larger
                             color: itemDelegate.colText
                         }
                     }
@@ -213,7 +216,8 @@ ComboBox {
 
                 StyledText {
                     Layout.fillWidth: true
-                    Layout.preferredHeight: Appearance.font.pixelSize.larger
+                    Layout.preferredHeight: root.textSizes.larger
+                    font.pixelSize: root.textSizes.small
                     color: itemDelegate.colText
                     text: itemDelegate.modelData.label
                     elide: Text.ElideRight
@@ -235,8 +239,8 @@ ComboBox {
         scale: drawnScale
         transformOrigin: Popup.TopLeft
         readonly property real popupHeight: Math.min(
-            searchField.implicitHeight + 12 + (root.visibleCount * 42) + topPadding + bottomPadding,
-            320
+            searchField.implicitHeight + 12 + (root.visibleCount * Appearance.scaledFor(root, 42)) + topPadding + bottomPadding,
+            Appearance.scaledFor(root, 320)
         )
         y: root.popupAbove || opensUp ? -popupHeight - 4 : root.height + 4
         width: root.width
@@ -301,7 +305,7 @@ ComboBox {
                     MaterialSymbol {
                         Layout.leftMargin: 6
                         text: "search"
-                        iconSize: Appearance.font.pixelSize.larger
+                        iconSize: root.textSizes.larger
                         color: root.colSearchHint
                     }
 
@@ -314,7 +318,7 @@ ComboBox {
                         color: root.colOnSearch
                         background: null
                         font.family: Appearance.font.family.main
-                        font.pixelSize: Appearance.font.pixelSize.normal
+                        font.pixelSize: root.textSizes.normal
                         onTextChanged: root.searchText = text
                         Keys.onDownPressed: listView.incrementCurrentIndex()
                         Keys.onUpPressed: listView.decrementCurrentIndex()
@@ -327,7 +331,7 @@ ComboBox {
                     MaterialSymbol {
                         visible: searchField.text.length > 0
                         text: "close"
-                        iconSize: Appearance.font.pixelSize.normal
+                        iconSize: root.textSizes.normal
                         color: root.colSearchHint
                         Layout.rightMargin: 6
                         MouseArea {
@@ -345,7 +349,7 @@ ComboBox {
             StyledListView {
                 id: listView
                 Layout.fillWidth: true
-                Layout.preferredHeight: Math.min(contentHeight, 320 - root.popup.topPadding - root.popup.bottomPadding - searchField.implicitHeight - 12)
+                Layout.preferredHeight: Math.min(contentHeight, Appearance.scaledFor(root, 320) - root.popup.topPadding - root.popup.bottomPadding - searchField.implicitHeight - 12)
                 clip: true
                 spacing: 0
                 popin: false

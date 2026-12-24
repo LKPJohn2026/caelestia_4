@@ -17,6 +17,10 @@ Item {
 
     required property ScreenState screenState
     required property FileDialog facePicker
+    // caelestia4: the fixed sizes below grow with the text size (Dash)
+    property real textScale: 1
+    readonly property int cardWidth: Math.round(Tokens.sizes.dashboard.userWidth * textScale)
+    readonly property int logoSize: Math.round(Tokens.sizes.dashboard.logoSize * textScale)
 
     property color pfpFallbackColour: Colours.layer(Colours.palette.m3surfaceContainerHighest, 2)
 
@@ -149,7 +153,7 @@ Item {
         id: logoShape
 
         x: Tokens.padding.extraSmall
-        implicitSize: Tokens.sizes.dashboard.logoSize + Tokens.padding.small * 2
+        implicitSize: root.logoSize + Tokens.padding.small * 2
         shape: MaterialShape.Gem
         color: Colours.palette.m3primaryContainer
 
@@ -170,7 +174,7 @@ Item {
             id: icon
 
             source: SysInfo.osLogo
-            implicitSize: Tokens.sizes.dashboard.logoSize
+            implicitSize: root.logoSize
             colour: Colours.palette.m3onPrimaryContainer
         }
     }
@@ -179,8 +183,8 @@ Item {
         id: caelestiaLogo
 
         Logo {
-            implicitWidth: Tokens.sizes.dashboard.logoSize
-            implicitHeight: Tokens.sizes.dashboard.logoSize
+            implicitWidth: root.logoSize
+            implicitHeight: root.logoSize
             topColour: Colours.palette.m3primary
             bottomColour: Colours.palette.m3onPrimaryContainer
         }
@@ -193,7 +197,7 @@ Item {
         anchors.left: pfpContainer.right
         anchors.bottomMargin: -Tokens.padding.small // Clamshell is taller than what it is visually
         anchors.leftMargin: -Tokens.padding.extraLargeIncreased
-        implicitSize: Tokens.sizes.dashboard.uptimeSize + Tokens.padding.small * 2
+        implicitSize: Math.round(Tokens.sizes.dashboard.uptimeSize * root.textScale) + Tokens.padding.small * 2
         shape: MaterialShape.ClamShell
         color: Colours.palette.m3tertiaryContainer
 
@@ -217,7 +221,7 @@ Item {
 
         // TRANSLATORS: %1 = system uptime, e.g. "2 days, 3 hours"
         text: Tr.trCtx("up %1", "system uptime").arg(SysInfo.uptimeShort)
-        width: Tokens.sizes.dashboard.userWidth - x - Tokens.padding.extraLarge
+        width: root.cardWidth - x - Tokens.padding.extraLarge
         elide: Text.ElideRight
     }
 
@@ -283,7 +287,7 @@ Item {
                 text: SysInfo.wm + "..."
                 color: Colours.palette.m3onSecondaryContainer
                 font: Tokens.font.body.builders.small.vaxis("slnt", -4).build()
-                width: Math.min(implicitWidth, Tokens.sizes.dashboard.userWidth - wmContainer.x - Tokens.padding.medium * 2 - wmIcon.implicitWidth - wmLabel.spacing - Tokens.padding.extraLarge)
+                width: Math.min(implicitWidth, root.cardWidth - wmContainer.x - Tokens.padding.medium * 2 - wmIcon.implicitWidth - wmLabel.spacing - Tokens.padding.extraLarge)
                 elide: Text.ElideRight
             }
         }

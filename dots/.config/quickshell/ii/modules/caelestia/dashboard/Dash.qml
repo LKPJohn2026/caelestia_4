@@ -1,5 +1,7 @@
 import "dash"
+import QtQuick
 import QtQuick.Layouts
+import Quickshell
 import Caelestia.Config
 import qs.modules.caelestia.components
 import qs.modules.caelestia.components.filedialog
@@ -10,6 +12,8 @@ GridLayout {
 
     required property ScreenState screenState
     required property FileDialog facePicker
+    // caelestia4: Text size (Nexus) makes the texts larger; the fixed sizes grow with them, as far as the screen has room
+    readonly property real textScale: Math.max(1, Math.min(Config.appearance.font.scale, (((QsWindow.window as QsWindow)?.width ?? Infinity) * 0.85) / 871))
 
     rowSpacing: Tokens.spacing.medium
     columnSpacing: Tokens.spacing.medium
@@ -17,7 +21,7 @@ GridLayout {
     Rect {
         Layout.column: 2
         Layout.columnSpan: 3
-        Layout.preferredWidth: Tokens.sizes.dashboard.userWidth
+        Layout.preferredWidth: user.cardWidth
         Layout.fillHeight: true
 
         radius: Tokens.rounding.extraLarge
@@ -27,13 +31,14 @@ GridLayout {
 
             screenState: root.screenState
             facePicker: root.facePicker
+            textScale: root.textScale
         }
     }
 
     Rect {
         Layout.row: 0
         Layout.columnSpan: 2
-        Layout.preferredWidth: Tokens.sizes.dashboard.weatherWidth
+        Layout.preferredWidth: Math.round(Tokens.sizes.dashboard.weatherWidth * root.textScale)
         Layout.preferredHeight: weather.implicitHeight
 
         radius: Tokens.rounding.extraLarge * 1.5
@@ -95,6 +100,8 @@ GridLayout {
 
         Media {
             id: media
+
+            textScale: root.textScale
         }
     }
 

@@ -198,7 +198,7 @@ Scope {
             readonly property var windows: root.items.map((it, i) => ({ it, i })).filter(e => e.it.kind === "window")
             readonly property var workspaces: root.items.map((it, i) => ({ it, i })).filter(e => e.it.kind === "workspace")
 
-            implicitWidth: Math.max(560, Math.min(4, Math.max(1, windows.length)) * (cardWidth + Tokens.spacing.medium) - Tokens.spacing.medium) + Tokens.padding.extraLarge * 2
+            implicitWidth: Math.max(Math.round(560 * Math.max(1, Config.appearance.font.scale)), Math.min(4, Math.max(1, windows.length)) * (cardWidth + Tokens.spacing.medium) - Tokens.spacing.medium) + Tokens.padding.extraLarge * 2
             implicitHeight: layout.implicitHeight + Tokens.padding.extraLarge * 2
             radius: Tokens.rounding.extraLarge
             color: Colours.tPalette.m3surface
@@ -324,7 +324,7 @@ Scope {
                             readonly property int minY: outs.length > 0 ? Math.min(...outs.map(o => o.y)) : 0
                             readonly property int spanW: outs.length > 0 ? Math.max(1, Math.max(...outs.map(o => o.x + o.w)) - minX) : 1
                             readonly property int spanH: outs.length > 0 ? Math.max(1, Math.max(...outs.map(o => o.y + o.h)) - minY) : 1
-                            readonly property real k: Math.min(width / spanW, 140 / spanH)
+                            readonly property real k: Math.min(width / spanW, Math.round(140 * Math.max(1, Config.appearance.font.scale)) / spanH)
 
                             visible: dialog.screens.length > 0
                             Layout.fillWidth: true

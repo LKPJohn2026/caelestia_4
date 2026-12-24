@@ -53,6 +53,14 @@ ColumnLayout {
         }
     }
 
+    IconButton {
+        id: rowProbe // caelestia4: only measured (see the list's height)
+
+        visible: false
+        icon: "delete_forever"
+        type: IconButton.Text
+    }
+
     StyledListView {
         id: list
 
@@ -64,7 +72,14 @@ ColumnLayout {
 
         Layout.fillWidth: true
         Layout.rightMargin: -Tokens.spacing.small
-        implicitHeight: (Tokens.font.body.large.pointSize + Tokens.padding.small) * (root.props.recordingListExpanded ? 10 : 3)
+        implicitHeight: {
+            const rows = root.props.recordingListExpanded ? 10 : 3;
+            const base = (Tokens.font.body.large.pointSize + Tokens.padding.small) * rows;
+            // caelestia4: a row is as tall as its buttons, almost twice what `base` counts, so whole rows get their real
+            // height (up to a third of the screen; the rest scrolls). An empty list stays as it was
+            const room = ((QsWindow.window as QsWindow)?.height ?? 0) / 3;
+            return Math.max(base, Math.min(room, rowProbe.implicitHeight * Math.min(count, rows)));
+        }
         clip: true
 
         StyledScrollBar.vertical: StyledScrollBar {

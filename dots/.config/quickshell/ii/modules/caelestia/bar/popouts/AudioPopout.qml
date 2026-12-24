@@ -28,7 +28,7 @@ Item {
         objects: root.appStreams
     }
 
-    implicitWidth: Tokens.sizes.bar.audioWidth
+    implicitWidth: Math.round(Tokens.sizes.bar.audioWidth * Math.max(1, Config.appearance.font.scale)) // caelestia4: wider with a larger text (Nexus)
     implicitHeight: layout.implicitHeight + Tokens.padding.medium * 2
 
     ButtonGroup {

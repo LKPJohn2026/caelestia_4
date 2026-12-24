@@ -13,11 +13,14 @@ Rectangle {
     required property real value
     required property string sublabel
     property color sublabelColor: Appearance.colors.colOnSurfaceVariant
-    property int cardWidth: 150 
+    property int cardWidth: Appearance.scaled(150)
     property string valueText: ""
 
     width: cardWidth
-    height: 96 
+    implicitWidth: cardWidth
+    // caelestia4: as tall as its rows need. implicitHeight too: a layout reads a plain height only once
+    implicitHeight: Math.max(Appearance.scaled(96), cardColumn.implicitHeight + 24)
+    height: implicitHeight
     radius: 16 
     
     color: Appearance.colors.colSurfaceContainerLow
@@ -29,6 +32,7 @@ Rectangle {
     }
 
     ColumnLayout {
+        id: cardColumn
         anchors.fill: parent
         anchors.margins: 12
         spacing: 6
@@ -42,7 +46,7 @@ Rectangle {
                 shape: root.iconShape
                 text: root.iconText
                 iconSize: Appearance.font.pixelSize.huge
-                implicitSize: 28
+                implicitSize: Appearance.scaled(28)
                 color: "transparent" // I know that you are going to give me color one day =P
                 colSymbol: root.usageColor(root.value)
                 Layout.alignment: Qt.AlignVCenter
@@ -90,7 +94,7 @@ Rectangle {
             Layout.fillWidth: true
             value: root.value
             highlightColor: root.usageColor(root.value)
-            valueBarHeight: 6 
+            valueBarHeight: Appearance.scaled(6)
 
         }
     }

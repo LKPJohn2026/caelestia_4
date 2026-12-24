@@ -292,6 +292,7 @@ Item {
                             // caelestia4: a long tag elides inside the Flow (the description box has it whole)
                             Layout.maximumWidth: Math.max(0, tagSuggestions.width - CC.Tokens.padding.large * 5)
                             elide: Text.ElideRight
+                            font.family: CC.Tokens.font.body.small.family // caelestia4: a size of its own drops the panel's font
                             font.pixelSize: Appearance.font.pixelSize.small
                             color: Colours.palette.m3onSecondaryContainer
                             horizontalAlignment: Text.AlignRight
@@ -300,6 +301,7 @@ Item {
                         StyledText {
                             Layout.fillWidth: false
                             visible: modelData.count !== undefined
+                            font.family: CC.Tokens.font.body.small.family // caelestia4: a size of its own drops the panel's font
                             font.pixelSize: Appearance.font.pixelSize.smaller
                             color: Colours.palette.m3onSecondaryContainer
                             horizontalAlignment: Text.AlignLeft

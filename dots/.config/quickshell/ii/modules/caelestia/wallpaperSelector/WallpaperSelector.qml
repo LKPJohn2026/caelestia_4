@@ -178,7 +178,7 @@ Scope {
             // ---- Places
             StyledRect {
                 Layout.fillHeight: true
-                Layout.preferredWidth: 200
+                Layout.preferredWidth: Math.round(200 * Math.max(1, Config.appearance.font.scale))
                 radius: Tokens.rounding.large
                 color: Colours.tPalette.m3surfaceContainer
 

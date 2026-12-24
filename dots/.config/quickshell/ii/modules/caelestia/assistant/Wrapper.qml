@@ -30,7 +30,7 @@ Item {
 
     visible: offsetScale < 1
     anchors.leftMargin: (-implicitWidth - 5) * offsetScale
-    implicitWidth: extended ? E4C.Appearance.sizes.sidebarWidthExtended : E4C.Appearance.sizes.sidebarWidth
+    implicitWidth: extended ? E4C.Appearance.sizes.sidebarWidthExtended : Math.min(E4C.Appearance.sizes.sidebarWidthExtended, Math.round(E4C.Appearance.sizes.sidebarWidth * Math.max(1, Config.appearance.font.scale))) // a larger text (Nexus) gets a wider panel
     opacity: 1 - offsetScale
 
     onShouldBeActiveChanged: {

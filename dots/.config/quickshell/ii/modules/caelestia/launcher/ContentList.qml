@@ -1,6 +1,7 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
+import Quickshell // caelestia4: QsWindow
 import Caelestia.Config
 import Caelestia.I18n
 import qs.modules.caelestia.components
@@ -21,6 +22,12 @@ Item {
 
     readonly property bool showWallpapers: search.text.startsWith(`${GlobalConfig.launcher.actionPrefix}wallpaper `)
     readonly property var currentList: showWallpapers ? wallpaperList.item : appList.item // Can be either ListView or PathView, so can't type properly
+    // caelestia4: wider with larger text, so a row and the search hint keep as many words, up to 80 % of the screen
+    readonly property real itemWidth: {
+        const base = Tokens.sizes.launcher.itemWidth;
+        const screenWidth = (QsWindow.window as QsWindow)?.screen?.width ?? 0;
+        return Math.max(base, Math.min(Math.round(base * Config.appearance.font.scale), Math.round(screenWidth * 0.8)));
+    }
     property string animState: showWallpapers ? "wallpapers" : "apps"
 
     anchors.horizontalCenter: parent.horizontalCenter
@@ -34,7 +41,7 @@ Item {
             name: "apps"
 
             PropertyChanges {
-                root.implicitWidth: root.Tokens.sizes.launcher.itemWidth
+                root.implicitWidth: root.itemWidth
                 root.implicitHeight: Math.min(root.maxHeight, appList.implicitHeight > 0 ? appList.implicitHeight : empty.implicitHeight)
                 appList.active: true
             }
@@ -48,7 +55,7 @@ Item {
             name: "wallpapers"
 
             PropertyChanges {
-                root.implicitWidth: Math.max(root.Tokens.sizes.launcher.itemWidth * 1.2, wallpaperList.implicitWidth)
+                root.implicitWidth: Math.max(root.itemWidth * 1.2, wallpaperList.implicitWidth)
                 root.implicitHeight: root.Tokens.sizes.launcher.wallpaperHeight
                 wallpaperList.active: true
             }

@@ -71,7 +71,7 @@ AbstractBackgroundWidget {
                     StyledText {
                         Layout.topMargin: -4
                         Layout.leftMargin: 8
-                        font.pixelSize: Appearance.font.pixelSize.huge
+                        font.pixelSize: Appearance.font.basePixelSize.huge
                         font.weight: Font.Medium
                         color: Appearance.colors.colOnPrimaryContainer
                         text: Translation.tr("Notes")
@@ -149,7 +149,7 @@ AbstractBackgroundWidget {
                             MaterialSymbol {
                                 anchors.centerIn: parent
                                 text: "delete"
-                                iconSize: Appearance.font.pixelSize.larger
+                                iconSize: Appearance.font.basePixelSize.larger
                                 color: Appearance.colors.colOnError
                             }
 
@@ -176,7 +176,7 @@ AbstractBackgroundWidget {
                         implicitWidth: 28; implicitHeight: 28
                         MaterialSymbol {
                             anchors.centerIn: parent
-                            iconSize: Appearance.font.pixelSize.normal
+                            iconSize: Appearance.font.basePixelSize.normal
                             text: "arrow_back"
                             color: Appearance.colors.colOnPrimaryContainer
                         }

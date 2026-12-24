@@ -85,7 +85,7 @@ OverlayBackground {
         StyledTextField {
             id: fpsField
 
-            Layout.preferredWidth: 200
+            Layout.preferredWidth: Math.round(200 * Math.max(1, Config.appearance.font.scale))
             leadingIcon: "speed"
             placeholderText: root.currentState === FpsLimiterContent.State.Error ? root.errorText : root.mangohudMissing ? Translation.tr("FPS limit (needs MangoHud)") : Translation.tr("FPS limit (0 = off)")
             inputMethodHints: Qt.ImhDigitsOnly

@@ -10,7 +10,7 @@ RippleButton {
     id: root
     property string iconText: "add"
     property bool expanded: false
-    property real baseSize: 56
+    property real baseSize: Appearance.scaledFor(root, 56)
     property real elementSpacing: 5
     implicitWidth: expanded ? (Math.max(contentRowLayout.implicitWidth + 10 * 2, baseSize)) : baseSize
     implicitHeight: baseSize
@@ -34,7 +34,7 @@ RippleButton {
             anchors.verticalCenter: parent.verticalCenter
             horizontalAlignment: Text.AlignHCenter
             verticalAlignment: Text.AlignVCenter
-            iconSize: 26
+            iconSize: Appearance.scaledFor(root, 26)
             color: root.colOnBackground
             text: root.iconText
         }
@@ -55,7 +55,7 @@ RippleButton {
                     }
                     text: root.buttonText
                     color: Appearance.colors.colOnPrimaryContainer
-                    font.pixelSize: 14
+                    font.pixelSize: Appearance.scaledFor(root, 14)
                     font.weight: 450
                 }
             }

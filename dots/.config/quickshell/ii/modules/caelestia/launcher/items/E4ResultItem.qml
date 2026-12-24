@@ -31,7 +31,7 @@ Item {
         result?.execute?.();
     }
 
-    implicitHeight: Tokens.sizes.launcher.itemHeight
+    implicitHeight: Math.round(Tokens.sizes.launcher.itemHeight * Math.max(1, Config.appearance.font.scale)) // caelestia4: as in AppList
 
     anchors.left: parent?.left
     anchors.right: parent?.right
@@ -54,8 +54,8 @@ Item {
         Item {
             id: icon
 
-            implicitWidth: parent.height * 0.8
-            implicitHeight: parent.height * 0.8
+            implicitWidth: Math.round(parent.height * 0.4) * 2 // as AppItem's
+            implicitHeight: implicitWidth
             anchors.verticalCenter: parent.verticalCenter
 
             IconImage {
@@ -78,7 +78,7 @@ Item {
                 anchors.centerIn: parent
                 visible: root.iconType === E4M.LauncherSearchResult.IconType.Text
                 text: root.iconName
-                font.pixelSize: icon.height * 0.7
+                font.pixelSize: icon.parent.height * 0.56
             }
         }
 

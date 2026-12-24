@@ -5,6 +5,7 @@ pragma ComponentBehavior: Bound
 
 import QtQuick
 import QtQuick.Layouts
+import Quickshell
 import Caelestia.Config
 import Caelestia.I18n
 import qs.modules.caelestia.components
@@ -17,6 +18,8 @@ Item {
     id: root
 
     property bool showDone: false
+    // Text size (Nexus) makes the texts larger; the tab grows with them, as far as the screen has room
+    readonly property real textScale: Math.max(1, Math.min(Config.appearance.font.scale, (((QsWindow.window as QsWindow)?.width ?? Infinity) * 0.85) / 840, (((QsWindow.window as QsWindow)?.height ?? Infinity) * 0.8) / 480))
     readonly property var tasks: E4.Todo.list.map((item, i) => Object.assign({}, item, {
             originalIndex: i
         }))
@@ -33,8 +36,8 @@ Item {
         root.showDone = false;
     }
 
-    implicitWidth: 840 // same as the Weather tab, so the dashboard width stays steady
-    implicitHeight: 480
+    implicitWidth: Math.round(840 * textScale) // same as the Weather tab, so the dashboard width stays steady
+    implicitHeight: Math.round(480 * textScale)
     focus: true
 
     Keys.onPressed: event => {
@@ -62,7 +65,7 @@ Item {
 
                 StyledText {
                     text: Tr.tr("Tasks")
-                    font: Tokens.font.body.builders.large.size(28).weight(Font.DemiBold).build()
+                    font: Tokens.font.body.builders.large.size(Tokens.font.headline.medium.pointSize).weight(Font.DemiBold).build()
                     color: Colours.palette.m3onSurface
                 }
 
@@ -172,7 +175,12 @@ Item {
                             Layout.fillWidth: true
                             text: task.modelData.content
                             wrapMode: Text.Wrap
-                            font.strikeout: task.modelData.done
+                            // the whole font: setting one part alone would drop the token's family and size
+                            font: {
+                                const f = Qt.font(Tokens.font.body.small);
+                                f.strikeout = task.modelData.done;
+                                return f;
+                            }
                             color: task.modelData.done ? Colours.palette.m3onSurfaceVariant : Colours.palette.m3onSurface
                         }
 

@@ -152,7 +152,7 @@ AbstractBackgroundWidget {
                 Layout.leftMargin: 12
                 Layout.rightMargin: 4
                 text: Translation.tr("Ctrl+Enter to save · Esc to cancel")
-                font.pixelSize: Appearance.font.pixelSize.smaller
+                font.pixelSize: Appearance.font.basePixelSize.smaller
                 color: Appearance.colors.colSubtext
             }
             IconToolbarButton {

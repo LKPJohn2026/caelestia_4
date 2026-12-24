@@ -15,8 +15,8 @@ RadioButton {
     indicator: Rectangle {
         id: outerCircle
 
-        implicitWidth: 20
-        implicitHeight: 20
+        implicitWidth: Math.round(10 * Math.max(1, Config.appearance.font.scale)) * 2 // caelestia4: with the text size (Nexus)
+        implicitHeight: implicitWidth
         radius: Tokens.rounding.full
         color: "transparent"
         border.color: root.checked ? Colours.palette.m3primary : Colours.palette.m3onSurfaceVariant
@@ -32,8 +32,8 @@ RadioButton {
 
         StyledRect {
             anchors.centerIn: parent
-            implicitWidth: 8
-            implicitHeight: 8
+            implicitWidth: Math.round(4 * Math.max(1, Config.appearance.font.scale)) * 2
+            implicitHeight: implicitWidth
 
             radius: Tokens.rounding.full
             color: Qt.alpha(Colours.palette.m3primary, root.checked ? 1 : 0)

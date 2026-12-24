@@ -158,7 +158,7 @@ SettingRow {
         id: field
 
         Layout.fillWidth: root.controlBelow
-        Layout.preferredWidth: root.controlBelow ? -1 : Tokens.sizes.nexus.textFieldWidth
+        Layout.preferredWidth: root.controlBelow ? -1 : Math.round(Tokens.sizes.nexus.textFieldWidth * Math.max(1, Config.appearance.font.scale))
         Layout.maximumWidth: root.controlBelow ? Number.POSITIVE_INFINITY : root.width / 2
         savedText: root.shorten(root.value)
         hint: root.hint

@@ -554,7 +554,7 @@ QtObject {
                 route: "hyprland/rendering",
                 section: Tr.mark("Advanced"),
                 title: Tr.mark("Sharp X11 apps on scaled displays"),
-                desc: Tr.mark("X11 apps draw at scale 1 instead of being stretched (they may look smaller)"),
+                desc: Tr.mark("X11 apps draw sharp instead of being stretched (the few that ignore the display scale look smaller)"),
                 keywords: [Tr.mark("xwayland"), Tr.mark("x11"), Tr.mark("scaling"), Tr.mark("blurry"), Tr.mark("hidpi")],
                 type: "bool",
                 applies: "appRestart",

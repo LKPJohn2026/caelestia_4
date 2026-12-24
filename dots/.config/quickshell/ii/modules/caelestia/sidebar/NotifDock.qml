@@ -12,6 +12,7 @@ import qs.modules.caelestia.components.controls
 import qs.modules.caelestia.components.effects
 import qs.modules.caelestia.adapters
 import qs.modules.caelestia.utils
+import qs.modules.common.functions as E4F // caelestia4: WidgetScale, a picture's sourceSize on a scaled screen
 
 Item {
     id: root
@@ -96,10 +97,15 @@ Item {
                 spacing: Tokens.spacing.extraLarge
 
                 Image {
+                    id: noNotifsPic
+
+                    // caelestia4: its own size on the layout, which else would be sourceSize's device pixels
+                    Layout.preferredWidth: Math.min(Math.round(clipRect.width * 0.8), implicitWidth)
+                    Layout.preferredHeight: implicitWidth > 0 ? Layout.preferredWidth * implicitHeight / implicitWidth : 0
                     asynchronous: true
                     source: Paths.absolutePath(Config.paths.noNotifsPic)
                     fillMode: Image.PreserveAspectFit
-                    sourceSize.width: clipRect.width * 0.8 // caelestia4: Qt applies the devicePixelRatio itself
+                    sourceSize: E4F.WidgetScale.sourceSize(noNotifsPic, Math.round(clipRect.width * 0.8), 0) // caelestia4: sharp on a scaled screen
 
                     layer.enabled: true
                     layer.effect: Colouriser {

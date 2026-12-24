@@ -1,6 +1,7 @@
 import "media"
 import QtQuick
 import QtQuick.Layouts
+import Quickshell
 import M3Shapes
 import Caelestia.Config
 import Caelestia.I18n
@@ -11,9 +12,12 @@ Item {
     id: root
 
     required property ScreenState screenState
+    // caelestia4: Text size (Nexus) makes the texts larger; the fixed sizes grow with them, as far as the screen has room
+    readonly property real textScale: Math.max(1, Math.min(Config.appearance.font.scale, (((QsWindow.window as QsWindow)?.width ?? Infinity) * 0.85) / Tokens.sizes.dashboard.mediaTabWidth))
+    readonly property int sectionWidth: Math.round(Tokens.sizes.dashboard.mediaSectionWidth * textScale)
 
-    implicitWidth: Tokens.sizes.dashboard.mediaTabWidth
-    implicitHeight: Tokens.sizes.dashboard.mediaTabHeight
+    implicitWidth: Math.round(Tokens.sizes.dashboard.mediaTabWidth * textScale)
+    implicitHeight: Math.round(Tokens.sizes.dashboard.mediaTabHeight * textScale)
 
     BackgroundShapes {
         anchors.fill: parent
@@ -26,7 +30,8 @@ Item {
 
         CoverVisualiser {
             Layout.fillHeight: true
-            implicitWidth: Tokens.sizes.dashboard.mediaSectionWidth
+            implicitWidth: root.sectionWidth
+            coverSize: Math.round(Tokens.sizes.dashboard.mediaCoverArtSize * root.textScale)
         }
 
         Item {
@@ -143,7 +148,7 @@ Item {
 
                     LyricsAndSelector {
                         Layout.fillHeight: true
-                        implicitWidth: Tokens.sizes.dashboard.mediaSectionWidth
+                        implicitWidth: root.sectionWidth
                     }
                 }
             }

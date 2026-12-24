@@ -37,10 +37,11 @@ Scope {
             // Not Tr: the window rule finds this title in translations/*.json (title_patterns in rules.lua)
             title: E4.Translation.tr("Send via Bluetooth")
             color: Colours.palette.m3surface
-            implicitWidth: 500
-            implicitHeight: 440
-            minimumSize.width: 350
-            minimumSize.height: 280
+            readonly property real textScale: Math.max(1, contentItem.Config.appearance.font.scale) // the text size set in Nexus
+            implicitWidth: Math.round(500 * textScale)
+            implicitHeight: Math.round(440 * textScale)
+            minimumSize.width: Math.round(350 * textScale)
+            minimumSize.height: Math.round(280 * textScale)
             onVisibleChanged: if (!visible && !GlobalStates.screenLocked) service.close()
 
             ColumnLayout {

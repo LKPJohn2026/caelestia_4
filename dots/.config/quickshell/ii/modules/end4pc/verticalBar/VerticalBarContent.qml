@@ -32,8 +32,8 @@ Item {
     readonly property bool hasTabs: root.isMaterialHug || root.isSplitHug
     readonly property bool useTabWrapper: root.isMaterial || root.isSplitHug
     readonly property bool isPanel: root.conf.cornerStyle === 5
-    readonly property real splitGroupSpacing: root.conf.borderless === "transparent" ? -4 : root.conf.borderless === "segmented" ? -2 : 2
-    readonly property real columnSpacing: root.conf.borderless === "transparent" ? -4
+    readonly property real splitGroupSpacing: root.conf.borderless === "transparent" ? -Appearance.scaled(4) : root.conf.borderless === "segmented" ? -2 : 2
+    readonly property real columnSpacing: root.conf.borderless === "transparent" ? -Appearance.scaled(4)
         : (root.conf.borderless === "segmented" && root.isPanel) ? 3
         : root.conf.borderless === "segmented" ? -2
         : root.isPanel ? 4 : 2
@@ -45,7 +45,7 @@ Item {
         : End4PcAppearance.colUiBackground
     // The gap above the top section and below the bottom one
     readonly property real endMargin: root.hasTabs ? 0
-        : (root.useTabWrapper ? End4PcAppearance.gapsOut : (root.conf.cornerStyle === 1 || root.isPanel ? 4 : 10))
+        : (root.useTabWrapper ? End4PcAppearance.gapsOut : (root.conf.cornerStyle === 1 || root.isPanel ? Appearance.scaled(4) : Appearance.scaled(10)))
 
     readonly property bool trayHasItems: SystemTray.items.values.length > 0
 
@@ -143,6 +143,14 @@ Item {
         }
     }
 
+    // caelestia4: with a larger text size a full bar's sections would run into each other on a low screen; they are drawn
+    // smaller together then, never below their size at 100 % (as BarContent.fit)
+    readonly property real fit: {
+        const length = Math.max(topItem.height, bottomItem.height) + absoluteCenter.height / 2;
+        const room = contentContainer.height / 2 - root.endMargin; // (the margin keeps its size)
+        return Appearance.fontScale > 1 && length > room && room > 0 ? Math.max(1 / Appearance.fontScale, room / length) : 1;
+    }
+
     property var screen: root.QsWindow?.window?.screen ?? null
 
     // The one delegate of every section: a vertical BarGroup around the item's Loader. modelData is an entries() entry.
@@ -193,7 +201,7 @@ Item {
         visible: root.centerOnly && root.conf.showBackground && root.conf.cornerStyle !== 2
         anchors.horizontalCenter: parent.horizontalCenter
         anchors.verticalCenter: parent.verticalCenter
-        height: middleCol.implicitHeight + 7
+        height: root.fit * (middleCol.implicitHeight + Appearance.scaled(7))
         width: parent.width - (root.conf.cornerStyle === 1 ? End4PcAppearance.hyprlandGapsOut * 2 : 0)
         color: root.frameFill
         radius: root.conf.cornerStyle === 1 ? Appearance.rounding.windowRounding : 0
@@ -213,6 +221,8 @@ Item {
         // Top (the preset's left layout)
         Item {
             id: topItem
+            scale: root.fit
+            transformOrigin: !root.hasTabs ? Item.Top : root.conf.bottom ? Item.TopRight : Item.TopLeft
             anchors.top: parent.top
             anchors.topMargin: root.endMargin
             anchors.left: parent.left
@@ -228,7 +238,7 @@ Item {
                 anchors.top: parent.top
                 anchors.left: parent.left
                 anchors.right: parent.right
-                height: root.effectiveLeftLayout.length > 0 ? topMaterialCol.implicitHeight + (root.hasTabs ? 16 : 10) : 0
+                height: root.effectiveLeftLayout.length > 0 ? topMaterialCol.implicitHeight + (root.hasTabs ? Appearance.scaled(16) : Appearance.scaled(10)) : 0
                 radius: root.hasTabs ? 0 : Appearance.rounding.full
                 color: root.materialPillBgColor
 
@@ -240,7 +250,7 @@ Item {
                 ColumnLayout {
                     id: topMaterialCol
                     anchors.centerIn: parent
-                    spacing: root.isSplitHug ? root.splitGroupSpacing : 3
+                    spacing: root.isSplitHug ? root.splitGroupSpacing : Appearance.scaled(3)
 
                     Repeater {
                         model: root.useTabWrapper ? root.entries(root.effectiveLeftLayout, true) : []
@@ -277,6 +287,8 @@ Item {
         // Center (the preset's middle layout)
         Item {
             id: absoluteCenter
+            scale: root.fit
+            transformOrigin: !root.hasTabs ? Item.Center : root.conf.bottom ? Item.Right : Item.Left
             anchors.centerIn: parent
             width: parent.width
             height: root.useTabWrapper
@@ -301,7 +313,7 @@ Item {
                 anchors.verticalCenter: parent.verticalCenter
                 anchors.left: parent.left
                 anchors.right: parent.right
-                height: root.effectiveMiddleLayout.length > 0 ? centerMaterialCol.implicitHeight + (root.hasTabs ? 16 : 10) : 0
+                height: root.effectiveMiddleLayout.length > 0 ? centerMaterialCol.implicitHeight + (root.hasTabs ? Appearance.scaled(16) : Appearance.scaled(10)) : 0
                 radius: root.hasTabs ? 0 : Appearance.rounding.full
                 color: root.materialPillBgColor
 
@@ -313,7 +325,7 @@ Item {
                 ColumnLayout {
                     id: centerMaterialCol
                     anchors.centerIn: parent
-                    spacing: root.isSplitHug ? root.splitGroupSpacing : 3
+                    spacing: root.isSplitHug ? root.splitGroupSpacing : Appearance.scaled(3)
 
                     Repeater {
                         model: root.useTabWrapper ? root.entries(root.effectiveMiddleLayout, true) : []
@@ -350,6 +362,8 @@ Item {
         // Bottom (the preset's right layout)
         Item {
             id: bottomItem
+            scale: root.fit
+            transformOrigin: !root.hasTabs ? Item.Bottom : root.conf.bottom ? Item.BottomRight : Item.BottomLeft
             anchors.bottom: parent.bottom
             anchors.bottomMargin: root.endMargin
             anchors.left: parent.left
@@ -376,7 +390,7 @@ Item {
                 anchors.bottom: parent.bottom
                 anchors.left: parent.left
                 anchors.right: parent.right
-                height: root.effectiveRightLayout.length > 0 ? bottomMaterialCol.implicitHeight + (root.hasTabs ? 16 : 10) : 0
+                height: root.effectiveRightLayout.length > 0 ? bottomMaterialCol.implicitHeight + (root.hasTabs ? Appearance.scaled(16) : Appearance.scaled(10)) : 0
                 radius: root.hasTabs ? 0 : Appearance.rounding.full
                 color: root.materialPillBgColor
 
@@ -388,7 +402,7 @@ Item {
                 ColumnLayout {
                     id: bottomMaterialCol
                     anchors.centerIn: parent
-                    spacing: root.isSplitHug ? root.splitGroupSpacing : 3
+                    spacing: root.isSplitHug ? root.splitGroupSpacing : Appearance.scaled(3)
 
                     Repeater {
                         model: root.useTabWrapper ? root.entries(root.effectiveRightLayout, true) : []

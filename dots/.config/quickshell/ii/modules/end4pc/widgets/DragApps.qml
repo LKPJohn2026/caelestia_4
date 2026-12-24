@@ -35,7 +35,7 @@ Item {
     readonly property bool previewsEnabled: Config.options.end4pc.dock.showPreviews
     property real maxWindowPreviewHeight: 200
     property real maxWindowPreviewWidth: 300
-    property real windowControlsHeight: 30
+    property real windowControlsHeight: Appearance.scaled(30)
     property Item lastHoveredButton: null
     property bool buttonHovered: false
     property bool requestDockShow: previewLoader.item?.show ?? false
@@ -578,7 +578,7 @@ Item {
                                 spacing: 6
 
                                 IconImage {
-                                    implicitSize: 16
+                                    implicitSize: Appearance.scaled(16)
                                     // Guarded so the icon lookup only runs when the header is shown.
                                     source: previewPopup.mergedHeader
                                         ? IconPath.appIconPath(previewPopup.appTopLevel.appId)

@@ -90,14 +90,14 @@ AbstractBackgroundWidget {
 
             StyledText {
                 text: statCard.value
-                font.pixelSize: Appearance.font.pixelSize.hugeass
+                font.pixelSize: Appearance.font.basePixelSize.hugeass
                 font.weight: Font.Bold
                 color: statCard.textColor
             }
 
             StyledText {
                 text: statCard.label
-                font.pixelSize: Appearance.font.pixelSize.small
+                font.pixelSize: Appearance.font.basePixelSize.small
                 color: statCard.textColor
                 opacity: 0.6
             }

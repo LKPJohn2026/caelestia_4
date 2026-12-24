@@ -246,16 +246,29 @@ SettingRow {
                     font: Tokens.font.label.small
                 }
 
+                FontMetrics {
+                    id: iconMetrics
+
+                    font: Tokens.font.icon.medium
+                }
+
+                FontMetrics {
+                    id: nameMetrics
+
+                    font: Tokens.font.label.small
+                }
+
                 GridView {
                     id: grid
 
-                    readonly property real minCell: 100
+                    readonly property real minCell: Math.round(100 * Math.max(1, Config.appearance.font.scale))
 
                     Layout.fillWidth: true
                     Layout.fillHeight: true
                     clip: true
                     cellWidth: width / Math.max(1, Math.floor(width / minCell))
-                    cellHeight: 84
+                    // An icon over a name of up to two lines, and the margins of the tile and of its card (2 px a side)
+                    cellHeight: Math.ceil(iconMetrics.height + nameMetrics.height * 2) + 2 + Tokens.padding.small * 2 + 4
                     model: dialog.shown
                     currentIndex: dialog.shown.indexOf(dialog.chosen)
                     highlightFollowsCurrentItem: false

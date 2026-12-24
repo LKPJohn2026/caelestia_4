@@ -119,7 +119,7 @@ Rectangle {
             Layout.alignment: Qt.AlignHCenter
             sourceComponent: Item {
                 implicitHeight: root.imageHeight * root.scale
-                implicitWidth: imagePreview.implicitWidth
+                implicitWidth: root.imageWidth * root.scale // (the picture's own implicitWidth is in device pixels)
                 StyledImage {
                     id: imagePreview
                     anchors.fill: parent
@@ -128,8 +128,6 @@ Rectangle {
                     antialiasing: true
                     width: root.imageWidth * root.scale
                     height: root.imageHeight * root.scale
-                    sourceSize.width: root.imageWidth * root.scale
-                    sourceSize.height: root.imageHeight * root.scale
 
                     layer.enabled: true
                     layer.effect: OpacityMask {

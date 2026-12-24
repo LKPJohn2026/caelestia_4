@@ -12,15 +12,15 @@ import Qt5Compat.GraphicalEffects
 ProgressBar {
     id: root
     property bool vertical: false
-    property real valueBarWidth: 30
-    property real valueBarHeight: 18
+    property real valueBarWidth: Appearance.scaled(30)
+    property real valueBarHeight: Appearance.scaled(18)
     property color highlightColor: Appearance?.colors.colOnSecondaryContainer ?? "#685496"
     property color trackColor: ColorUtils.transparentize(highlightColor, 0.5) ?? "#F1D3F9"
     property alias radius: contentItem.radius
     property string text
     property bool showTip: true 
-    property real tipWidth: 2   
-    property real tipHeight: 10  
+    property real tipWidth: Appearance.scaled(2)
+    property real tipHeight: Appearance.scaled(10)
     
     default property Item textMask: Item {
         width: valueBarWidth
@@ -35,7 +35,7 @@ ProgressBar {
     
     text: Math.round(value * 100)
     font {
-        pixelSize: 13
+        pixelSize: Appearance.scaled(13)
         weight: text.length > 2 ? Font.Medium : Font.DemiBold
     }
     
@@ -58,7 +58,7 @@ ProgressBar {
                 bottom: parent.bottom
             }
             width: root.valueBarWidth
-            radius: 6
+            radius: Appearance.scaled(6)
             color: root.trackColor
             
             Rectangle {

@@ -2,6 +2,7 @@
 import QtQuick
 import Qt5Compat.GraphicalEffects
 import qs.modules.common
+import qs.modules.common.functions
 import qs.modules.common.widgets
 
 // caelestia4: the playing track's cover while the island is (or grows into) its panel: one picture from the pill's 24 or
@@ -13,8 +14,8 @@ Item {
     property string source: ""
     property real radius: 0
     // The pill's cover size, the one Qt already holds the picture for
-    property real pillSize: 24
-    property real fullSize: 114
+    property real pillSize: Appearance.scaled(24)
+    property real fullSize: Appearance.scaled(114)
     // 0 in the pill, 1 in the card
     property real progress: 0
     // Nothing more to wait for before this can stand in for the pill's cover
@@ -42,14 +43,14 @@ Item {
             fillMode: Image.PreserveAspectCrop
             asynchronous: true
             retainWhileLoading: true
-            sourceSize.width: root.pillSize * 2
-            sourceSize.height: root.pillSize * 2
+            sourceSize: WidgetScale.sourceSize(small, root.pillSize, root.pillSize)
             visible: root.source !== "" && (status === Image.Ready || (kept && status === Image.Loading))
             // The next track's cover comes over the last one, not over a bare square
             property bool kept: false
             onStatusChanged: kept = status === Image.Ready || (kept && status === Image.Loading)
         }
         Image {
+            id: large
             anchors.fill: parent
             source: root.source
             fillMode: Image.PreserveAspectCrop
@@ -57,15 +58,14 @@ Item {
             retainWhileLoading: true
             // Its own copy: kept in Qt's cache it would stay after the panel is gone
             cache: false
-            sourceSize.width: root.fullSize * 2
-            sourceSize.height: root.fullSize * 2
+            sourceSize: WidgetScale.sourceSize(large, root.fullSize, root.fullSize)
             opacity: Math.max(0, Math.min(1, root.progress * 4))
             visible: small.visible && status === Image.Ready && opacity > 0
         }
         MaterialSymbol {
             anchors.centerIn: parent
             text: "music_note"
-            iconSize: 14 + Math.max(0, root.progress) * 26
+            iconSize: Appearance.scaled(14) + Math.max(0, root.progress) * Appearance.scaled(26)
             color: Appearance.colors.colOnLayer1
             visible: !small.visible
         }

@@ -12,6 +12,7 @@ import Caelestia.I18n
 import qs // caelestia4: keep
 import qs.services as E4 // caelestia4: keep
 import qs.modules.common as E4C // caelestia4: keep
+import qs.modules.common.functions as E4F // caelestia4: keep
 import qs.modules.caelestia.components
 import qs.modules.caelestia.components.containers
 import qs.modules.caelestia.components.effects
@@ -264,6 +265,8 @@ Scope {
                     // Header: title, selected workspace, hints
                     RowLayout {
                         Layout.fillWidth: true
+                        // No wider than the screen, whatever the text size: the hints are cut then
+                        Layout.preferredWidth: Math.min(implicitWidth, win.width - Tokens.padding.extraLarge * 4)
                         Layout.leftMargin: Tokens.padding.small
                         Layout.rightMargin: Tokens.padding.small
                         spacing: Tokens.spacing.medium
@@ -302,6 +305,10 @@ Scope {
                         }
 
                         StyledText {
+                            Layout.fillWidth: true
+                            Layout.preferredWidth: Math.ceil(implicitWidth) // (the layout rounds down, which would cut it)
+                            Layout.maximumWidth: Math.ceil(implicitWidth)
+                            elide: Text.ElideRight
                             text: root.altTabbing ? Tr.tr("Tab  next   •   Shift+Tab  previous   •   release Alt  switch   •   Esc  cancel") : Tr.tr("Click  go   •   Drag window  move   •   Middle-click  close   •   Arrows / Tab  select   •   Enter  switch")
                             color: Colours.palette.m3onSurfaceVariant
                             font: Tokens.font.body.small
@@ -343,10 +350,11 @@ Scope {
 
                                 // Wallpaper, dimmed (less on the selected workspace)
                                 Image {
+                                    id: tileWallpaper
+
                                     anchors.fill: parent
                                     source: Wallpapers.forWorkspace(String(parent.ws)) // caelestia4: upstream #2210
-                                    sourceSize.width: win.tileW
-                                    sourceSize.height: win.tileH
+                                    sourceSize: E4F.WidgetScale.sourceSize(tileWallpaper, win.tileW, win.tileH)
                                     fillMode: Image.PreserveAspectCrop
                                     asynchronous: true
                                     cache: true
@@ -364,6 +372,7 @@ Scope {
                                     visible: tile.wins.length === 0
                                     text: tile.ws
                                     color: Qt.alpha(Colours.palette.m3onSurface, 0.3)
+                                    font.family: Tokens.font.headline.large.family
                                     font.pixelSize: win.tileH * 0.4
                                     font.weight: Font.DemiBold
                                 }
@@ -496,7 +505,7 @@ Scope {
 
                     IconImage {
                         anchors.centerIn: parent
-                        implicitSize: Math.min(parent.width, parent.height) * 0.4
+                        implicitSize: Math.round(Math.min(parent.width, parent.height) * 0.2) * 2 // even: sharp at 1.5x too
                         source: win.dragItem?.iconPath ?? ""
                         mipmap: true
                     }

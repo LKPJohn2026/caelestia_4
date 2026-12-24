@@ -11,10 +11,10 @@ RowLayout {
     required property Item di
     anchors {
         fill: parent
-        leftMargin: diOsdRoot.di.isMaterial ? 0 : 4
-        rightMargin: 10
+        leftMargin: diOsdRoot.di.isMaterial ? 0 : Appearance.scaled(4)
+        rightMargin: Appearance.scaled(10)
     }
-    spacing: 6
+    spacing: Appearance.scaled(6)
 
     MaterialShapeWrappedMaterialSymbol {
         Layout.alignment: Qt.AlignVCenter
@@ -22,9 +22,9 @@ RowLayout {
         color: Appearance.colors.colPrimary
         colSymbol: Appearance.colors.colOnPrimary
         text: diOsdRoot.di.osdIcon()
-        iconSize: diOsdRoot.di.isMaterial ? 20 : 16
+        iconSize: diOsdRoot.di.isMaterial ? Appearance.scaled(20) : Appearance.scaled(16)
         fill: 1
-        padding: 4
+        padding: Appearance.scaled(4)
     }
 
     Item {

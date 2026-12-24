@@ -190,6 +190,10 @@ ConnectedRect {
             menuItems: root._optionItems
             disabled: root.link.blocked
             opacity: root.link.blocked ? 0.5 : 1
+            // caelestia4: a long choice is cut before it runs over the row's name (a narrow window with a larger text)
+            readonly property real labelRoom: rowLayout.width - rowLayout.spacing * 2 - Math.min(label.implicitWidth, rowLayout.width * 0.4) - iconLabel.implicitWidth - textRow.spacing - horizontalPadding * 2 - expandBtn.implicitWidth - spacing
+            label.Layout.maximumWidth: rowLayout.width > 0 ? Math.max(0, Math.floor(labelRoom)) : Infinity
+            label.elide: splitButton.label.implicitWidth > labelRoom ? Text.ElideRight : Text.ElideNone
             stateLayer.onClicked: splitButton.expanded = !splitButton.expanded
             // Opened with the mouse: take focus (no ring) so Esc closes it
             onExpandedChanged: {

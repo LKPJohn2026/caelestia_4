@@ -110,14 +110,14 @@ AbstractBackgroundWidget {
 
                 StyledText {
                     text: Weather.data?.temp ?? "--°"
-                    font.pixelSize: Appearance.font.pixelSize.hugeass
+                    font.pixelSize: Appearance.font.basePixelSize.hugeass
                     font.weight: Font.Bold
                     color: Appearance.colors.colOnPrimaryContainer
                 }
                 StyledText {
                     Layout.fillWidth: true
                     text: Weather.data?.city ?? "--"
-                    font.pixelSize: Appearance.font.pixelSize.small
+                    font.pixelSize: Appearance.font.basePixelSize.small
                     color: Appearance.colors.colOnPrimaryContainer
                     opacity: 0.6
                     elide: Text.ElideRight
@@ -180,7 +180,7 @@ AbstractBackgroundWidget {
                     StyledText {
                         Layout.fillWidth: true
                         text: Weather.data?.city ?? "--"
-                        font.pixelSize: Appearance.font.pixelSize.normal
+                        font.pixelSize: Appearance.font.basePixelSize.normal
                         font.weight: Font.Bold
                         color: Appearance.colors.colOnPrimaryContainer
                         elide: Text.ElideRight
@@ -189,7 +189,7 @@ AbstractBackgroundWidget {
                     StyledText {
                         Layout.fillWidth: true
                         text: Weather.data?.description ?? "--"
-                        font.pixelSize: Appearance.font.pixelSize.smaller
+                        font.pixelSize: Appearance.font.basePixelSize.smaller
                         color: Appearance.colors.colOnPrimaryContainer
                         opacity: 0.65
                         elide: Text.ElideRight
@@ -220,7 +220,7 @@ AbstractBackgroundWidget {
                                 }
                                 StyledText {
                                     text: Weather.data?.humidity ?? "--"
-                                    font.pixelSize: Appearance.font.pixelSize.smaller
+                                    font.pixelSize: Appearance.font.basePixelSize.smaller
                                     font.weight: Font.Bold
                                     color: Appearance.colors.colOnPrimaryContainer
                                 }
@@ -243,7 +243,7 @@ AbstractBackgroundWidget {
                                 }
                                 StyledText {
                                     text: Weather.data?.cr ?? "--"
-                                    font.pixelSize: Appearance.font.pixelSize.smaller
+                                    font.pixelSize: Appearance.font.basePixelSize.smaller
                                     font.weight: Font.Bold
                                     color: Appearance.colors.colOnPrimaryContainer
                                 }
@@ -296,7 +296,7 @@ AbstractBackgroundWidget {
                         StyledText {
                             Layout.fillWidth: true
                             text: Weather.data?.description ?? "--"
-                            font.pixelSize: Appearance.font.pixelSize.smaller
+                            font.pixelSize: Appearance.font.basePixelSize.smaller
                             font.weight: Font.Medium
                             color: Appearance.colors.colOnPrimaryContainer
                             opacity: 0.6
@@ -311,7 +311,7 @@ AbstractBackgroundWidget {
                     spacing: 4
 
                     MaterialSymbol {
-                        iconSize: Appearance.font.pixelSize.normal
+                        iconSize: Appearance.font.basePixelSize.normal
                         text: "location_on"
                         color: Appearance.colors.colPrimary
                         opacity: 0.7
@@ -319,7 +319,7 @@ AbstractBackgroundWidget {
                     StyledText {
                         Layout.fillWidth: true // caelestia4: else it never elides
                         text: Weather.data?.city ?? "--"
-                        font.pixelSize: Appearance.font.pixelSize.small
+                        font.pixelSize: Appearance.font.basePixelSize.small
                         font.weight: Font.Medium
                         color: Appearance.colors.colOnPrimaryContainer
                         opacity: 0.7
@@ -356,13 +356,13 @@ AbstractBackgroundWidget {
                                 spacing: 0
                                 StyledText {
                                     text: Translation.tr("Humidity")
-                                    font.pixelSize: Appearance.font.pixelSize.smaller
+                                    font.pixelSize: Appearance.font.basePixelSize.smaller
                                     color: Appearance.colors.colOnPrimaryContainer
                                     opacity: 0.6
                                 }
                                 StyledText {
                                     text: Weather.data?.humidity ?? "--"
-                                    font.pixelSize: Appearance.font.pixelSize.small
+                                    font.pixelSize: Appearance.font.basePixelSize.small
                                     font.weight: Font.Bold
                                     color: Appearance.colors.colOnPrimaryContainer
                                 }
@@ -391,13 +391,13 @@ AbstractBackgroundWidget {
                                 spacing: 0
                                 StyledText {
                                     text: Translation.tr("Rain")
-                                    font.pixelSize: Appearance.font.pixelSize.smaller
+                                    font.pixelSize: Appearance.font.basePixelSize.smaller
                                     color: Appearance.colors.colOnPrimaryContainer
                                     opacity: 0.6
                                 }
                                 StyledText {
                                     text: Weather.data?.cr ?? "--"
-                                    font.pixelSize: Appearance.font.pixelSize.small
+                                    font.pixelSize: Appearance.font.basePixelSize.small
                                     font.weight: Font.Bold
                                     color: Appearance.colors.colOnPrimaryContainer
                                 }
@@ -427,13 +427,13 @@ AbstractBackgroundWidget {
                                 spacing: 0
                                 StyledText {
                                     text: Translation.tr("Wind")
-                                    font.pixelSize: Appearance.font.pixelSize.smaller
+                                    font.pixelSize: Appearance.font.basePixelSize.smaller
                                     color: Appearance.colors.colOnPrimaryContainer
                                     opacity: 0.6
                                 }
                                 StyledText {
                                     text: Weather.data?.wind ?? "--"
-                                    font.pixelSize: Appearance.font.pixelSize.small
+                                    font.pixelSize: Appearance.font.basePixelSize.small
                                     font.weight: Font.Bold
                                     color: Appearance.colors.colOnPrimaryContainer
                                 }
@@ -462,13 +462,13 @@ AbstractBackgroundWidget {
                                 spacing: 0
                                 StyledText {
                                     text: Translation.tr("Visibility")
-                                    font.pixelSize: Appearance.font.pixelSize.smaller
+                                    font.pixelSize: Appearance.font.basePixelSize.smaller
                                     color: Appearance.colors.colOnPrimaryContainer
                                     opacity: 0.6
                                 }
                                 StyledText {
                                     text: Weather.data?.visib ?? "--"
-                                    font.pixelSize: Appearance.font.pixelSize.small
+                                    font.pixelSize: Appearance.font.basePixelSize.small
                                     font.weight: Font.Bold
                                     color: Appearance.colors.colOnPrimaryContainer
                                 }
@@ -510,7 +510,7 @@ AbstractBackgroundWidget {
                         StyledText {
                             Layout.fillWidth: true // caelestia4: else it never elides and pushes the icon out of the card
                             text: Weather.data?.description ?? ""
-                            font.pixelSize: Appearance.font.pixelSize.normal
+                            font.pixelSize: Appearance.font.basePixelSize.normal
                             font.weight: Font.DemiBold
                             color: Appearance.colors.colOnPrimaryContainer
                             elide: Text.ElideRight
@@ -518,7 +518,7 @@ AbstractBackgroundWidget {
                         StyledText {
                             Layout.fillWidth: true
                             text: Weather.data?.city ?? "--"
-                            font.pixelSize: Appearance.font.pixelSize.small
+                            font.pixelSize: Appearance.font.basePixelSize.small
                             color: Appearance.colors.colOnPrimaryContainer
                             opacity: 0.6
                             elide: Text.ElideRight
@@ -567,7 +567,7 @@ AbstractBackgroundWidget {
                             }
                             StyledText {
                                 text: Weather.data?.humidity ?? "--"
-                                font.pixelSize: Appearance.font.pixelSize.smaller
+                                font.pixelSize: Appearance.font.basePixelSize.smaller
                                 font.weight: Font.Bold
                                 color: Appearance.colors.colOnPrimaryContainer
                             }
@@ -590,7 +590,7 @@ AbstractBackgroundWidget {
                             }
                             StyledText {
                                 text: Weather.data?.cr ?? "--"
-                                font.pixelSize: Appearance.font.pixelSize.smaller
+                                font.pixelSize: Appearance.font.basePixelSize.smaller
                                 font.weight: Font.Bold
                                 color: Appearance.colors.colOnPrimaryContainer
                             }
@@ -613,7 +613,7 @@ AbstractBackgroundWidget {
                             }
                             StyledText {
                                 text: Weather.data?.wind ?? "--"
-                                font.pixelSize: Appearance.font.pixelSize.smaller
+                                font.pixelSize: Appearance.font.basePixelSize.smaller
                                 font.weight: Font.Bold
                                 color: Appearance.colors.colOnPrimaryContainer
                             }
@@ -636,7 +636,7 @@ AbstractBackgroundWidget {
                             }
                             StyledText {
                                 text: Weather.data?.visib ?? "--"
-                                font.pixelSize: Appearance.font.pixelSize.smaller
+                                font.pixelSize: Appearance.font.basePixelSize.smaller
                                 font.weight: Font.Bold
                                 color: Appearance.colors.colOnPrimaryContainer
                             }
@@ -680,7 +680,7 @@ AbstractBackgroundWidget {
                             spacing: 4
 
                             MaterialSymbol {
-                                iconSize: Appearance.font.pixelSize.smaller
+                                iconSize: Appearance.font.basePixelSize.smaller
                                 text: "location_on"
                                 color: Appearance.colors.colPrimary
                                 opacity: 0.7
@@ -690,7 +690,7 @@ AbstractBackgroundWidget {
                                 Layout.fillWidth: true
                                 Layout.maximumWidth: Math.ceil(implicitWidth)
                                 text: Weather.data?.city ?? "--"
-                                font.pixelSize: Appearance.font.pixelSize.small
+                                font.pixelSize: Appearance.font.basePixelSize.small
                                 font.weight: Font.Medium
                                 color: Appearance.colors.colOnPrimaryContainer
                                 opacity: 0.7
@@ -708,7 +708,7 @@ AbstractBackgroundWidget {
                             Layout.fillWidth: true // caelestia4: else it never elides and pushes the icon out of the card
                             Layout.maximumWidth: Math.ceil(implicitWidth)
                             text: Weather.data?.description ?? ""
-                            font.pixelSize: Appearance.font.pixelSize.normal
+                            font.pixelSize: Appearance.font.basePixelSize.normal
                             font.weight: Font.DemiBold
                             color: Appearance.colors.colOnPrimaryContainer
                             elide: Text.ElideRight
@@ -716,7 +716,7 @@ AbstractBackgroundWidget {
                         
                         StyledText {
                             text: Translation.tr("Feels like %1").arg(Weather.data?.tempFeelsLike ?? "--")
-                            font.pixelSize: Appearance.font.pixelSize.smaller
+                            font.pixelSize: Appearance.font.basePixelSize.smaller
                             color: Appearance.colors.colOnPrimaryContainer
                             opacity: 0.55
                         }
@@ -769,13 +769,13 @@ AbstractBackgroundWidget {
                                 Layout.fillWidth: true
                                 StyledText {
                                     text: Translation.tr("Humidity")
-                                    font.pixelSize: Appearance.font.pixelSize.smaller
+                                    font.pixelSize: Appearance.font.basePixelSize.smaller
                                     color: Appearance.colors.colOnPrimaryContainer
                                     opacity: 0.6
                                 }
                                 StyledText {
                                     text: Weather.data?.humidity ?? "--"
-                                    font.pixelSize: Appearance.font.pixelSize.small
+                                    font.pixelSize: Appearance.font.basePixelSize.small
                                     font.weight: Font.Bold
                                     color: Appearance.colors.colOnPrimaryContainer
                                 }
@@ -805,13 +805,13 @@ AbstractBackgroundWidget {
                                 Layout.fillWidth: true
                                 StyledText {
                                     text: Translation.tr("Wind")
-                                    font.pixelSize: Appearance.font.pixelSize.smaller
+                                    font.pixelSize: Appearance.font.basePixelSize.smaller
                                     color: Appearance.colors.colOnPrimaryContainer
                                     opacity: 0.6
                                 }
                                 StyledText {
                                     text: Weather.data?.wind ?? "--"
-                                    font.pixelSize: Appearance.font.pixelSize.small
+                                    font.pixelSize: Appearance.font.basePixelSize.small
                                     font.weight: Font.Bold
                                     color: Appearance.colors.colOnPrimaryContainer
                                 }
@@ -841,13 +841,13 @@ AbstractBackgroundWidget {
                                 Layout.fillWidth: true
                                 StyledText {
                                     text: Translation.tr("Rain Chance")
-                                    font.pixelSize: Appearance.font.pixelSize.smaller
+                                    font.pixelSize: Appearance.font.basePixelSize.smaller
                                     color: Appearance.colors.colOnPrimaryContainer
                                     opacity: 0.6
                                 }
                                 StyledText {
                                     text: Weather.data?.cr ?? "--"
-                                    font.pixelSize: Appearance.font.pixelSize.small
+                                    font.pixelSize: Appearance.font.basePixelSize.small
                                     font.weight: Font.Bold
                                     color: Appearance.colors.colOnPrimaryContainer
                                 }
@@ -877,13 +877,13 @@ AbstractBackgroundWidget {
                                 Layout.fillWidth: true
                                 StyledText {
                                     text: Translation.tr("Visibility")
-                                    font.pixelSize: Appearance.font.pixelSize.smaller
+                                    font.pixelSize: Appearance.font.basePixelSize.smaller
                                     color: Appearance.colors.colOnPrimaryContainer
                                     opacity: 0.6
                                 }
                                 StyledText {
                                     text: Weather.data?.visib ?? "--"
-                                    font.pixelSize: Appearance.font.pixelSize.small
+                                    font.pixelSize: Appearance.font.basePixelSize.small
                                     font.weight: Font.Bold
                                     color: Appearance.colors.colOnPrimaryContainer
                                 }
@@ -913,13 +913,13 @@ AbstractBackgroundWidget {
                                 Layout.fillWidth: true
                                 StyledText {
                                     text: Translation.tr("Sunrise")
-                                    font.pixelSize: Appearance.font.pixelSize.smaller
+                                    font.pixelSize: Appearance.font.basePixelSize.smaller
                                     color: Appearance.colors.colOnPrimaryContainer
                                     opacity: 0.6
                                 }
                                 StyledText {
                                     text: Weather.data?.sunrise ?? "--"
-                                    font.pixelSize: Appearance.font.pixelSize.small
+                                    font.pixelSize: Appearance.font.basePixelSize.small
                                     font.weight: Font.Bold
                                     color: Appearance.colors.colOnPrimaryContainer
                                 }
@@ -949,13 +949,13 @@ AbstractBackgroundWidget {
                                 Layout.fillWidth: true
                                 StyledText {
                                     text: Translation.tr("Sunset")
-                                    font.pixelSize: Appearance.font.pixelSize.smaller
+                                    font.pixelSize: Appearance.font.basePixelSize.smaller
                                     color: Appearance.colors.colOnPrimaryContainer
                                     opacity: 0.6
                                 }
                                 StyledText {
                                     text: Weather.data?.sunset ?? "--"
-                                    font.pixelSize: Appearance.font.pixelSize.small
+                                    font.pixelSize: Appearance.font.basePixelSize.small
                                     font.weight: Font.Bold
                                     color: Appearance.colors.colOnPrimaryContainer
                                 }

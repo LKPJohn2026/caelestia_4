@@ -38,7 +38,7 @@ Scope {
 
             screen: modelData
             name: "bluetooth-files"
-            implicitWidth: Math.min(420, modelData.width - 2 * gap)
+            implicitWidth: Math.min(Math.round(420 * Math.max(1, contentItem.Config.appearance.font.scale)), modelData.width - 2 * gap)
             implicitHeight: Math.min(content.implicitHeight, modelData.height - 2 * gap)
             // Beside the bar, in a corner: progress can stay up for minutes.
             anchors.bottom: true

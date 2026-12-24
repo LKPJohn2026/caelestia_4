@@ -23,7 +23,9 @@ Item {
 
     readonly property int clampedWidth: end4BarActive ? 0 : Math.max(Config.border.minThickness, implicitWidth)
     readonly property int padding: Math.max(Tokens.padding.small, Config.border.thickness)
-    readonly property int contentWidth: Tokens.sizes.bar.innerWidth + padding * 2
+    // caelestia4: the bar grows with the text size (Nexus), as its icons and clock do; its parts and the desktop
+    // (background/Background.qml, the lock's LockBackdrop.qml) use the same width
+    readonly property int contentWidth: Math.round(Tokens.sizes.bar.innerWidth * Math.max(1, Config.appearance.font.scale)) + padding * 2
     // caelestia4: barHidden (Super+J) overrides the persistent bar for this screen
     readonly property bool persistentNow: Config.bar.persistent && !screenState.barHidden
     readonly property int exclusiveZone: end4BarActive ? 0 : !disabled && (persistentNow || screenState.bar) ? contentWidth : Config.border.thickness

@@ -152,7 +152,7 @@ PopupWindow {
                 buttonRadius: popupBackground.radius - popupBackground.padding
                 horizontalPadding: 12
                 implicitWidth: contentItem.implicitWidth + horizontalPadding * 2
-                implicitHeight: 36
+                implicitHeight: Appearance.scaled(36)
 
                 downAction: () => stackView.pop()
 
@@ -166,7 +166,7 @@ PopupWindow {
                     }
                     spacing: 8
                     MaterialSymbol {
-                        iconSize: 20
+                        iconSize: Appearance.scaled(20)
                         text: "chevron_left"
                     }
                     StyledText {
@@ -181,7 +181,7 @@ PopupWindow {
             buttonRadius: popupBackground.radius - popupBackground.padding
             horizontalPadding: 12
             implicitWidth: contentItem.implicitWidth + horizontalPadding * 2
-            implicitHeight: 36
+            implicitHeight: Appearance.scaled(36)
             Layout.topMargin: 0
             Layout.bottomMargin: 0
             Layout.fillWidth: true
@@ -200,7 +200,7 @@ PopupWindow {
                 spacing: 8
 
                 MaterialSymbol {
-                    iconSize: 18
+                    iconSize: Appearance.scaled(18)
                     text: "push_pin"
                 }
 

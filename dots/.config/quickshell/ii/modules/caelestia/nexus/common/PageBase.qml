@@ -19,7 +19,7 @@ ColumnLayout {
     required property string title
     required property NexusState nState
     property bool isSubPage
-    readonly property int cappedWidth: Math.min(Tokens.sizes.nexus.maxContentWidth, width)
+    readonly property int cappedWidth: Math.min(Math.round(Tokens.sizes.nexus.maxContentWidth * Math.max(1, Config.appearance.font.scale)), width) // caelestia4: with the text size (Look & feel)
     readonly property alias flickable: flickable
 
     default property Item contentChild

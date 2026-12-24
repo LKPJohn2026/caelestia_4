@@ -23,7 +23,7 @@ Item {
         return false;
     }
 
-    implicitWidth: Tokens.sizes.utilities.toastWidth - Tokens.padding.medium * 2
+    implicitWidth: Math.round(Tokens.sizes.utilities.toastWidth * Math.max(1, Config.appearance.font.scale)) - Tokens.padding.medium * 2
     implicitHeight: {
         let h = -spacing;
         for (let i = 0; i < repeater.count; i++) {

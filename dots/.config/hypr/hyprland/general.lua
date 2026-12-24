@@ -3,13 +3,55 @@
 -- gestures and the cursor in input.lua, curves and animations in animations.lua, tearing and
 -- VRR for games in gaming.lua. Change them in custom/general.lua, which loads after these.
 
--- Any screen without a rule of its own (monitors.lua, saved by Nexus > Display)
+-- Any screen without a rule of its own (monitors.lua, saved by Nexus > Display). caelestia4: "auto" lets Hyprland take
+-- the scale from the screen's pixels per inch; a fixed 1 left everything tiny on a dense laptop or 4K screen
 hl.monitor({
     output = "",
     mode = "preferred",
     position = "auto",
-    scale = 1
+    scale = "auto"
 })
+-- "auto" needs the size the screen reports. A projector or a headless output reports none, some TVs only their shape
+-- (160x90 mm): that looks extremely dense and would give scale 2. A virtual machine's screens (Virtual-N) make one up.
+-- They all get a rule with scale 1. The last rule that names a screen wins, and one for the same output adds to it: the
+-- hl.monitor below keeps the rules that come after this (custom/, monitors.lua, Nexus) to put them on top of ours again
+local SHAPES = { ["1600x900"] = true, ["1600x1000"] = true, ["160x90"] = true, ["160x100"] = true, ["16x9"] = true, ["16x10"] = true }
+local add_rule, yours, ours = hl.monitor, {}, {}
+local function put_rule(name, scale)
+    ours[name] = scale
+    add_rule({ output = name, mode = "preferred", position = "auto", scale = scale })
+    for _, spec in ipairs(yours) do
+        if spec.output == "" then -- for any screen, but Hyprland takes a rule with a name first: so for this name too
+            local copy = {}
+            for key, value in pairs(spec) do copy[key] = value end
+            copy.output = name
+            add_rule(copy)
+        end
+    end
+    for _, spec in ipairs(yours) do
+        if spec.output ~= "" then add_rule(spec) end
+    end
+end
+hl.monitor = function(spec)
+    if type(spec) == "table" and type(spec.output) == "string" then
+        yours[#yours + 1] = spec
+        if spec.output == "" then
+            for name, scale in pairs(ours) do put_rule(name, scale) end
+        end
+    end
+    return add_rule(spec) -- Hyprland's message about a mistake in a rule names this line, wherever the rule is
+end
+local function check_size(screen)
+    local w, h = screen.physical_width or 0, screen.physical_height or 0
+    if w <= 0 or h <= 0 or SHAPES[w .. "x" .. h] or screen.name:match("^Virtual%-") then
+        put_rule(screen.name, 1)
+    elseif ours[screen.name] then
+        put_rule(screen.name, "auto") -- another screen on that connector now
+    end
+end
+hl.on("monitor.added", check_size)
+-- After a reload no screen is added, and Hyprland applies the rules before config.reloaded: now, before yours load
+for _, screen in ipairs(hl.get_monitors()) do check_size(screen) end
 
 hl.config({
     general = {
@@ -98,7 +140,7 @@ hl.config({
     },
 
     xwayland = {
-        force_zero_scaling = true
+        force_zero_scaling = true -- X11 windows sharp, not stretched; x11scale.lua tells the programs the scale
     },
 
     -- caelestia4: Hyprland's default (1) puts an HDR-capable screen in HDR mode whenever a fullscreen window asks

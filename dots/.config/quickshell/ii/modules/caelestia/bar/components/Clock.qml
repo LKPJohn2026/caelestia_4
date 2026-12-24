@@ -21,7 +21,7 @@ StyledRect {
         return root.font.width(scale * 100).letterSpacing(scale).build();
     }
 
-    implicitWidth: Tokens.sizes.bar.innerWidth
+    implicitWidth: Math.round(Tokens.sizes.bar.innerWidth * Math.max(1, Config.appearance.font.scale)) // caelestia4: the bar grows with the text size (Nexus)
     implicitHeight: layout.implicitHeight + root.padding * 2
 
     color: Qt.alpha(Colours.tPalette.m3surfaceContainer, Config.bar.clock.background ? Colours.tPalette.m3surfaceContainer.a : 0)

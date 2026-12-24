@@ -507,7 +507,7 @@ Item {
                 visible: width > 0
                 opacity: travels ? 1 : root.contentOpacity
                 source: content.coverSource
-                pillSize: root.lead === "cover" ? root.leadRect.width : 24
+                pillSize: root.lead === "cover" ? root.leadRect.width : Appearance.scaled(24)
                 progress: travels ? root.progress : 1
                 radius: travels ? root.mix(root.leadRadius, content.coverRadius) : content.coverRadius
             }
@@ -521,10 +521,10 @@ Item {
                 readonly property rect at: travels ? root.travel(content.avatarSlot) : slot
                 x: at.x
                 y: at.y
-                width: 32
-                height: 32
+                width: Appearance.scaled(32)
+                height: Appearance.scaled(32)
                 transformOrigin: Item.TopLeft
-                scale: at.width / 32
+                scale: at.width / width
                 iconSize: Appearance.font.pixelSize.larger
                 opacity: travels ? 1 : root.contentOpacity
             }

@@ -56,6 +56,7 @@ ColumnLayout {
                 Layout.topMargin: 7
                 Layout.bottomMargin: 7
                 Layout.leftMargin: 10
+                font.family: CC.Tokens.font.body.small.family // caelestia4: a size of its own drops the panel's font
                 font.pixelSize: Appearance.font.pixelSize.small
                 font.weight: Font.DemiBold
                 color: Colours.palette.m3onSurface
@@ -125,7 +126,7 @@ ColumnLayout {
         spacing: codeBlockComponentSpacing
 
         Rectangle { // Line numbers
-            implicitWidth: 40
+            implicitWidth: Appearance.scaled(40) // caelestia4: the numbers follow the text size
             implicitHeight: lineNumberColumnLayout.implicitHeight
             Layout.fillHeight: true
             Layout.fillWidth: false

@@ -99,7 +99,7 @@ AbstractBackgroundWidget {
                 spacing: -4
                 StyledText {
                     text: timerCard.value
-                    font.pixelSize: Appearance.font.pixelSize.large
+                    font.pixelSize: Appearance.font.basePixelSize.large
                     font.weight: Font.Bold
                     font.features: { "tnum": 1 }
                     color: timerCard.textColor
@@ -112,7 +112,7 @@ AbstractBackgroundWidget {
                     minimumPixelSize: 10
                     elide: Text.ElideRight
                     text: timerCard.label
-                    font.pixelSize: Appearance.font.pixelSize.small
+                    font.pixelSize: Appearance.font.basePixelSize.small
                     color: timerCard.textColor
                     opacity: 0.6
                 }
@@ -193,7 +193,7 @@ AbstractBackgroundWidget {
                         StyledText {
                             anchors.centerIn: parent
                             text: Translation.tr("+%1m").arg(modelData)
-                            font.pixelSize: Appearance.font.pixelSize.smallest
+                            font.pixelSize: Appearance.font.basePixelSize.smallest
                             font.weight: Font.DemiBold
                             color: Appearance.colors.colOnPrimaryContainer
                         }

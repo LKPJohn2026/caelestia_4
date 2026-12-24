@@ -19,7 +19,7 @@ StyledFlickable {
     property color selectedTextColor: Appearance.colors.colOnSecondaryContainer
     property color selectionColor: Appearance.colors.colSecondaryContainer
 
-    property int charSize: 20
+    property int charSize: Appearance.scaled(20)
 
     contentWidth: dotsRow.implicitWidth
     contentX: (Math.max(contentWidth - width, 0))
@@ -107,7 +107,7 @@ StyledFlickable {
                         NumberAnimation {
                             target: materialShape
                             properties: "implicitSize"
-                            to: 18
+                            to: Appearance.scaled(18)
                             easing.type: Easing.BezierSpline
                             easing.bezierCurve: Appearance.animationCurves.expressiveFastSpatial
                         }

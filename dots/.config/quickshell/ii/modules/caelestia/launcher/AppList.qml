@@ -151,7 +151,8 @@ StyledListView {
 
     spacing: Tokens.spacing.small
     orientation: Qt.Vertical
-    implicitHeight: (Tokens.sizes.launcher.itemHeight + spacing) * Math.min(Config.launcher.maxShown, count) - spacing
+    // caelestia4: the rows grow with the text size (Nexus > Look & feel), which their two lines outgrow else
+    implicitHeight: (Math.round(Tokens.sizes.launcher.itemHeight * Math.max(1, Config.appearance.font.scale)) + spacing) * Math.min(Config.launcher.maxShown, count) - spacing
 
     preferredHighlightBegin: 0
     preferredHighlightEnd: height

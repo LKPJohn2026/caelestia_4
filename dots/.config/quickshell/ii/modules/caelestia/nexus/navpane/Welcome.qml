@@ -131,7 +131,7 @@ Item {
         id: card
 
         anchors.centerIn: parent
-        width: Math.min(560, root.width - Tokens.padding.large * 2)
+        width: Math.min(Math.round(560 * Math.max(1, Config.appearance.font.scale)), root.width - Tokens.padding.large * 2)
         height: Math.min(root.height - Tokens.padding.large * 2, content.implicitHeight + Tokens.padding.extraLarge + Tokens.padding.largeIncreased)
         radius: Tokens.rounding.extraLargeIncreased
         color: Colours.palette.m3surfaceContainerHigh

@@ -31,8 +31,8 @@ Item {
     property bool vertical: false
     property bool isMaterial: Config.options.end4pc.bar.cornerStyle === 3 || Config.options.end4pc.bar.cornerStyle === 4
 
-    implicitWidth: isMaterial && !root.vertical ? flow.implicitWidth : root.vertical ? End4PcAppearance.verticalBarWidth - 14 : flow.implicitWidth + 4
-    implicitHeight: isMaterial && root.vertical ? flow.implicitHeight: isMaterial ? 32 : root.vertical ? flow.implicitHeight + 4 : End4PcAppearance.barHeight
+    implicitWidth: isMaterial && !root.vertical ? flow.implicitWidth : root.vertical ? End4PcAppearance.verticalBarWidth - Appearance.scaled(14) : flow.implicitWidth + Appearance.scaled(4)
+    implicitHeight: isMaterial && root.vertical ? flow.implicitHeight: isMaterial ? Appearance.scaled(32) : root.vertical ? flow.implicitHeight + Appearance.scaled(4) : End4PcAppearance.barHeight
 
     // caelestia4: Caelestia's audio popout for the mic toggle under (x, y), for the group's hover hook
     // (CaelestiaPopoutHover). The other buttons open nothing on hover; a click still toggles the mute
@@ -76,7 +76,7 @@ Item {
         id: flow
         anchors.centerIn: parent
         flow: root.vertical ? Flow.TopToBottom : Flow.LeftToRight
-        spacing: root.isMaterial ? 2 : 4
+        spacing: root.isMaterial ? Appearance.scaled(2) : Appearance.scaled(4)
 
         Loader {
             active: Config.options.end4pc.bar.utilButtons.showScreenSnip
@@ -180,7 +180,7 @@ Item {
                 Revealer {
                     id: timerRevealer
                     anchors.left: btn.right
-                    anchors.leftMargin: 8
+                    anchors.leftMargin: Appearance.scaled(8)
                     anchors.verticalCenter: btn.verticalCenter
                     reveal: recordingItem.isRecording && !root.vertical && !End4PcState.dynamicIslandEnabled
 
@@ -192,7 +192,7 @@ Item {
                         font.features: { "tnum": 1 }
                         font.letterSpacing: -0.3
                         color: root.contentColor
-                        rightPadding: 8
+                        rightPadding: Appearance.scaled(8)
                         Component.onCompleted: width = implicitWidth
                     }
                 }

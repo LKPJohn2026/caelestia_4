@@ -46,13 +46,13 @@ Item {
         ClippedOutlineCircularProgress {
             lineWidth: Appearance.rounding.unsharpen
             value: root.percentage
-            implicitSize: 20
+            implicitSize: Appearance.scaled(20)
             colPrimary: root.warning ? Appearance.colors.colError : root.contentColor
             enableAnimation: false
             Item {
                 anchors.centerIn: parent
-                width: 20
-                height: 20
+                width: Appearance.scaled(20)
+                height: Appearance.scaled(20)
                 MaterialSymbol {
                     anchors.centerIn: parent
                     font.weight: Font.DemiBold
@@ -70,14 +70,14 @@ Item {
         ClippedFilledCircularProgress {
             lineWidth: Appearance.rounding.unsharpen
             value: root.percentage
-            implicitSize: 20
+            implicitSize: Appearance.scaled(20)
             colPrimary: root.warning ? Appearance.colors.colError : root.contentColor
             accountForLightBleeding: !root.warning
             enableAnimation: false
             Item {
                 anchors.centerIn: parent
-                width: 20
-                height: 20
+                width: Appearance.scaled(20)
+                height: Appearance.scaled(20)
                 MaterialSymbol {
                     anchors.centerIn: parent
                     font.weight: root.vertical ? Font.Medium : Font.DemiBold
@@ -107,8 +107,8 @@ Item {
 
             StyledProgressBar {
                 Layout.alignment: Qt.AlignHCenter
-                valueBarWidth: root.vertical ? 24 : 30
-                valueBarHeight: 4
+                valueBarWidth: root.vertical ? Appearance.scaled(24) : Appearance.scaled(30)
+                valueBarHeight: Appearance.scaled(4)
                 value: root.usage
                 highlightColor: root.usageColor
                 trackColor: ColorUtils.transparentize(root.contentColor, 0.8)
@@ -129,7 +129,7 @@ Item {
     RowLayout {
         id: resourceRowLayout
         visible: !root.vertical
-        spacing: 2
+        spacing: Appearance.scaled(2)
         x: root.shown ? 0 : -resourceRowLayout.width
         anchors.verticalCenter: parent.verticalCenter
 

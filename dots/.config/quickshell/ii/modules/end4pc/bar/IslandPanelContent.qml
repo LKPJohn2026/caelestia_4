@@ -77,12 +77,12 @@ Item {
     // notifListMaxHeight (about two cards: ~90 px each, ~125 with action buttons), so the panel's height stays the
     // same however many there are
     readonly property int maxNotifications: 20
-    readonly property real notifListMaxHeight: 240
-    readonly property real sessionStripHeight: 40
-    readonly property real activityHeight: 32
+    readonly property real notifListMaxHeight: Appearance.scaled(240)
+    readonly property real sessionStripHeight: Appearance.scaled(40)
+    readonly property real activityHeight: Appearance.scaled(32)
     readonly property bool recording: CA.Recorder.running
     // (All sections together: under 500 px. On a lower screen the list gives up what is missing, down to one card)
-    readonly property real notifListLimit: Math.max(90, root.notifListMaxHeight - Math.max(0, 500 - root.maxHeight)
+    readonly property real notifListLimit: Math.max(Appearance.scaled(90), root.notifListMaxHeight - Math.max(0, Appearance.scaled(500) - root.maxHeight)
         - (root.sessionShown ? root.sessionStripHeight + root.sectionSpacing : 0)
         - (root.recording && root.engagedTimerKind !== "" ? root.activityHeight + root.sectionSpacing : 0))
 
@@ -254,8 +254,8 @@ Item {
         property string symbol: ""
         property string label: ""
         property color iconColor
-        implicitWidth: 32
-        implicitHeight: 32
+        implicitWidth: Appearance.scaled(32)
+        implicitHeight: Appearance.scaled(32)
         buttonRadius: Appearance.rounding.full
         colBackgroundHover: ColorUtils.transparentize(headerButton.iconColor, 0.88)
         colRipple: ColorUtils.transparentize(headerButton.iconColor, 0.8)
@@ -311,14 +311,14 @@ Item {
 
                 UserAvatar {
                     id: avatar
-                    implicitWidth: 32
-                    implicitHeight: 32
+                    implicitWidth: Appearance.scaled(32)
+                    implicitHeight: Appearance.scaled(32)
                     iconSize: Appearance.font.pixelSize.larger
                     opacity: root.avatarElsewhere ? 0 : 1
                 }
                 Item {
                     Layout.fillWidth: true
-                    implicitHeight: 32
+                    implicitHeight: Appearance.scaled(32)
                     StyledText {
                         anchors.fill: parent
                         verticalAlignment: Text.AlignVCenter
@@ -388,7 +388,7 @@ Item {
                 }
                 Item {
                     Layout.fillWidth: true
-                    implicitHeight: 32
+                    implicitHeight: Appearance.scaled(32)
                     Loader {
                         anchors.fill: parent
                         active: root.engagedTimerKind !== ""
@@ -408,9 +408,9 @@ Item {
                 spacing: 8
                 DiButton {
                     Layout.fillHeight: true
-                    implicitWidth: 32
+                    implicitWidth: Appearance.scaled(32)
                     icon: "stop_circle"
-                    iconSize: 20
+                    iconSize: Appearance.scaled(20)
                     color: Appearance.colors.colError
                     label: Translation.tr("Stop")
                     onClicked: CA.Recorder.stop()
@@ -483,14 +483,14 @@ Item {
                                         Layout.fillWidth: true
                                         spacing: 6
                                         Image {
+                                            id: notifAppIcon
                                             readonly property string appIcon: notifCard.modelData?.appIcon ?? ""
                                             visible: appIcon !== ""
                                             source: appIcon !== ""
                                                 ? IconPath.iconPath(appIcon, "notification-symbolic") : ""
-                                            sourceSize.width: 32
-                                            sourceSize.height: 32
-                                            Layout.preferredWidth: 16
-                                            Layout.preferredHeight: 16
+                                            sourceSize: WidgetScale.sourceSize(notifAppIcon, Appearance.scaled(16), Appearance.scaled(16))
+                                            Layout.preferredWidth: Appearance.scaled(16)
+                                            Layout.preferredHeight: Appearance.scaled(16)
                                             fillMode: Image.PreserveAspectFit
                                             asynchronous: true
                                         }
@@ -509,8 +509,8 @@ Item {
                                             color: ColorUtils.transparentize(notifCard.textColor, 0.25)
                                         }
                                         RippleButton {
-                                            implicitWidth: 24
-                                            implicitHeight: 24
+                                            implicitWidth: Appearance.scaled(24)
+                                            implicitHeight: Appearance.scaled(24)
                                             buttonRadius: Appearance.rounding.full
                                             // On release, as Caelestia's close button: the card goes with it
                                             releaseAction: () => End4PcNotifications.close(notifCard.modelData)
@@ -551,7 +551,7 @@ Item {
                                             delegate: RippleButton {
                                                 id: actionButton
                                                 required property var modelData
-                                                implicitHeight: 28
+                                                implicitHeight: Appearance.scaled(28)
                                                 implicitWidth: actionLabel.implicitWidth + 20
                                                 buttonRadius: Appearance.rounding.full
                                                 colBackground: Appearance.colors.colSecondaryContainer
@@ -583,7 +583,7 @@ Item {
                     anchors.left: parent.left
                     anchors.right: parent.right
                     anchors.bottom: parent.bottom
-                    height: 28
+                    height: Appearance.scaled(28)
                     opacity: Math.max(0, Math.min(1, (notifFlick.contentHeight - notifFlick.height - notifFlick.contentY) / height))
                     visible: opacity > 0
                     gradient: Gradient {

@@ -2,6 +2,7 @@
 import QtQuick
 import QtQuick.Layouts
 import qs.modules.common
+import qs.modules.common.functions
 import qs.modules.common.widgets
 import qs.modules.end4pc.services
 import qs.modules.end4pc.widgets
@@ -53,46 +54,45 @@ Item {
 
     Image {
         id: notifIcon
-        width: 20
-        height: 20
+        width: Appearance.scaled(20)
+        height: Appearance.scaled(20)
         anchors {
             left: parent.left
-            leftMargin: diNotifsRoot.di.isMaterial ? 4 : 12
+            leftMargin: diNotifsRoot.di.isMaterial ? Appearance.scaled(4) : Appearance.scaled(12)
             verticalCenter: parent.verticalCenter
         }
         source: diNotifsRoot.appIcon !== "" ? IconPath.iconPath(diNotifsRoot.appIcon, "notification-symbolic") : ""
         visible: diNotifsRoot.appIcon !== ""
         fillMode: Image.PreserveAspectFit
-        sourceSize.width: 40
-        sourceSize.height: 40
+        sourceSize: WidgetScale.sourceSize(notifIcon, width, height)
         asynchronous: true
     }
 
     MaterialShapeWrappedMaterialSymbol {
         anchors {
             left: parent.left
-            leftMargin: diNotifsRoot.di.isMaterial ? 0 : 4
+            leftMargin: diNotifsRoot.di.isMaterial ? 0 : Appearance.scaled(4)
             verticalCenter: parent.verticalCenter
         }
         wrappedShape: MaterialShape.Shape.Cookie12Sided
         color: Appearance.colors.colPrimary
         colSymbol: Appearance.colors.colOnPrimary
         text: "notifications"
-        iconSize: diNotifsRoot.di.isMaterial ? 20 : 14
+        iconSize: diNotifsRoot.di.isMaterial ? Appearance.scaled(20) : Appearance.scaled(14)
         fill: 1
-        padding: 4
+        padding: Appearance.scaled(4)
         visible: diNotifsRoot.appIcon === ""
     }
 
     ColumnLayout {
         anchors {
             left: notifIcon.right
-            leftMargin: diNotifsRoot.di.isMaterial ? 14 : 2
+            leftMargin: diNotifsRoot.di.isMaterial ? Appearance.scaled(14) : Appearance.scaled(2)
             verticalCenter: parent.verticalCenter
             right: nowLabel.left
-            rightMargin: 8
+            rightMargin: Appearance.scaled(8)
         }
-        spacing: diNotifsRoot.di.isMaterial ? -2 : -4
+        spacing: diNotifsRoot.di.isMaterial ? -Appearance.scaled(2) : -Appearance.scaled(4)
 
         StyledText {
             Layout.fillWidth: true
@@ -131,13 +131,13 @@ Item {
         anchors {
             right: parent.right
             top: parent.top
-            rightMargin: 10
-            topMargin: 8
+            rightMargin: Appearance.scaled(10)
+            topMargin: Appearance.scaled(8)
         }
         // The notification's age as Caelestia shows it ("now", "5m", ...); the fork showed the clock here
         text: diNotifsRoot.drawnNotif?.timeStr ?? ""
         textFormat: Text.PlainText
-        font.pixelSize: Appearance.font.pixelSize.small - 2
+        font.pixelSize: Appearance.font.pixelSize.small - Appearance.scaled(2)
         color: diNotifsRoot.di.contentColor
         opacity: 0.8
     }

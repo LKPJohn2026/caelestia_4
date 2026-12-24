@@ -18,10 +18,11 @@ Item {
 
     readonly property bool shouldBeActive: screenState.sidebar && Config.sidebar.enabled
     property real offsetScale: shouldBeActive ? 0 : 1
+    readonly property int panelWidth: Math.round(Tokens.sizes.sidebar.width * Math.max(1, Config.appearance.font.scale)) // caelestia4: wider with a larger text (Nexus)
 
     visible: offsetScale < 1
     anchors.rightMargin: (-implicitWidth - 5) * offsetScale
-    implicitWidth: Tokens.sizes.sidebar.width
+    implicitWidth: panelWidth
     opacity: 1 - offsetScale
 
     Behavior on offsetScale {
@@ -41,7 +42,7 @@ Item {
         active: root.shouldBeActive || root.visible
 
         sourceComponent: Content {
-            implicitWidth: Tokens.sizes.sidebar.width - content.anchors.leftMargin - content.anchors.margins
+            implicitWidth: root.panelWidth - content.anchors.leftMargin - content.anchors.margins
             props: root.props
             screenState: root.screenState
         }

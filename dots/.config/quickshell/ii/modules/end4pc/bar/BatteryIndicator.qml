@@ -24,8 +24,8 @@ MouseArea {
     property bool caelestiaPopoutHold: false
 
     visible: Battery.available
-    implicitWidth: !Battery.available ? 0 : vertical ? End4PcAppearance.verticalBarWidth : glyph.implicitWidth + 8
-    implicitHeight: !Battery.available ? 0 : vertical ? glyph.implicitHeight + 8 : End4PcAppearance.barHeight
+    implicitWidth: !Battery.available ? 0 : vertical ? End4PcAppearance.verticalBarWidth : glyph.implicitWidth + Appearance.scaled(8)
+    implicitHeight: !Battery.available ? 0 : vertical ? glyph.implicitHeight + Appearance.scaled(8) : End4PcAppearance.barHeight
 
     hoverEnabled: !Config.options.end4pc.bar.tooltips.clickToShow
 

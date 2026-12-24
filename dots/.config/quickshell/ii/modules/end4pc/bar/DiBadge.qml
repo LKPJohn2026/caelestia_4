@@ -28,9 +28,9 @@ Item {
             : root.recording ? Appearance.colors.colLayer1Base : Appearance.colors.colPrimary
         colSymbol: root.symbolColor
         text: root.recording ? "" : root.di.iconForProviderId(root.providerId)
-        iconSize: 16
+        iconSize: Appearance.scaled(16)
         fill: 1
-        padding: 4
+        padding: Appearance.scaled(4)
     }
 
     Loader {
@@ -48,9 +48,9 @@ Item {
     Rectangle {
         anchors.centerIn: parent
         visible: root.recording
-        width: 10
-        height: 10
-        radius: 5
+        width: Appearance.scaled(10)
+        height: Appearance.scaled(10)
+        radius: Appearance.scaled(5)
         color: Appearance.colors.colError
     }
 

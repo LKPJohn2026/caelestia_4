@@ -2543,8 +2543,8 @@ msgstr "ティアリングを許可"
 msgid "Sharp X11 apps on scaled displays"
 msgstr "拡大表示の画面でX11アプリを鮮明に"
 
-msgid "X11 apps draw at scale 1 instead of being stretched (they may look smaller)"
-msgstr "X11アプリを引き伸ばさず、拡大率1で描画します（小さく見えることがあります）"
+msgid "X11 apps draw sharp instead of being stretched (the few that ignore the display scale look smaller)"
+msgstr "X11アプリを引き伸ばさずにくっきり表示します（表示倍率に対応しない一部のアプリは小さく表示されます）"
 
 msgid "Windows"
 msgstr "ウィンドウ"

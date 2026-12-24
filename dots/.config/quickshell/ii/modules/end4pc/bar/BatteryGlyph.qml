@@ -45,7 +45,7 @@ Item {
         id: barComponent
 
         Item {
-            implicitWidth: root.vertical ? batteryProgress.valueBarHeight + 8 : batteryProgress.valueBarWidth
+            implicitWidth: root.vertical ? batteryProgress.valueBarHeight + Appearance.scaled(8) : batteryProgress.valueBarWidth
             implicitHeight: root.vertical ? batteryProgress.valueBarWidth : batteryProgress.valueBarHeight
 
             ClippedProgressBar {
@@ -69,9 +69,9 @@ Item {
                             spacing: 0
                             MaterialSymbol {
                                 Layout.alignment: Qt.AlignVCenter
-                                Layout.topMargin: 2
-                                Layout.leftMargin: -2
-                                Layout.rightMargin: -2
+                                Layout.topMargin: Appearance.scaled(2)
+                                Layout.leftMargin: -Appearance.scaled(2)
+                                Layout.rightMargin: -Appearance.scaled(2)
                                 fill: 1
                                 text: "bolt"
                                 iconSize: Appearance.font.pixelSize.smaller
@@ -80,7 +80,7 @@ Item {
                             StyledText {
                                 textFormat: Text.PlainText
                                 Layout.alignment: Qt.AlignVCenter
-                                Layout.topMargin: 2
+                                Layout.topMargin: Appearance.scaled(2)
                                 font: batteryProgress.font
                                 text: root.numberText
                             }
@@ -93,19 +93,19 @@ Item {
                         anchors.centerIn: parent
                         sourceComponent: ColumnLayout {
                             rotation: 90
-                            spacing: -7
+                            spacing: -Appearance.scaled(7)
                             MaterialSymbol {
                                 Layout.alignment: Qt.AlignHCenter
                                 fill: 1
                                 text: "bolt"
-                                Layout.topMargin: 4
+                                Layout.topMargin: Appearance.scaled(4)
                                 iconSize: Appearance.font.pixelSize.smaller
                                 visible: root.showBolt
                             }
                             StyledText {
                                 textFormat: Text.PlainText
                                 Layout.alignment: Qt.AlignHCenter
-                                Layout.topMargin: root.showBolt ? 2 : 4
+                                Layout.topMargin: root.showBolt ? Appearance.scaled(2) : Appearance.scaled(4)
                                 font: batteryProgress.font
                                 text: root.numberText
                                 visible: root.percentage < 1 && root.showPercentage
@@ -121,13 +121,13 @@ Item {
         id: ringComponent
 
         Item {
-            implicitWidth: 30
-            implicitHeight: 30
+            implicitWidth: Appearance.scaled(30)
+            implicitHeight: Appearance.scaled(30)
 
             CircularProgress {
                 anchors.centerIn: parent
-                implicitSize: 28
-                lineWidth: 3
+                implicitSize: Appearance.scaled(28)
+                lineWidth: Appearance.scaled(3)
                 value: root.percentage
                 colPrimary: root.accentColor
                 colSecondary: Qt.alpha(root.accentColor, 0.25)
@@ -138,7 +138,7 @@ Item {
                 anchors.centerIn: parent
                 visible: root.showPercentage && !root.showBolt
                 text: root.numberText
-                font.pixelSize: root.percentValue > 99 ? 9 : 11
+                font.pixelSize: root.percentValue > 99 ? Appearance.scaled(9) : Appearance.scaled(11)
                 font.weight: Font.DemiBold
                 color: root.accentColor
             }
@@ -148,7 +148,7 @@ Item {
                 visible: root.showBolt || (!root.showPercentage && root.isCharging)
                 text: "bolt"
                 fill: 1
-                iconSize: 16
+                iconSize: Appearance.scaled(16)
                 color: root.accentColor
             }
         }
@@ -160,7 +160,7 @@ Item {
         GridLayout {
             columns: root.vertical ? 1 : 2
             rowSpacing: 0
-            columnSpacing: 2
+            columnSpacing: Appearance.scaled(2)
 
             MaterialSymbol {
                 Layout.alignment: Qt.AlignCenter
@@ -209,14 +209,14 @@ Item {
         id: iosComponent
 
         Item {
-            implicitWidth: root.vertical ? 34 : 34
-            implicitHeight: 18
+            implicitWidth: Appearance.scaled(34)
+            implicitHeight: Appearance.scaled(18)
 
             Rectangle {
                 id: iosBody
-                width: 30
-                height: 16
-                radius: 5
+                width: Appearance.scaled(30)
+                height: Appearance.scaled(16)
+                radius: Appearance.scaled(5)
                 anchors.verticalCenter: parent.verticalCenter
                 color: Qt.alpha(root.contentColor, 0.28)
 
@@ -232,7 +232,7 @@ Item {
                     anchors.centerIn: parent
                     visible: root.showPercentage && !root.showBolt
                     text: root.numberText
-                    font.pixelSize: root.percentValue > 99 ? 9 : 11
+                    font.pixelSize: root.percentValue > 99 ? Appearance.scaled(9) : Appearance.scaled(11)
                     font.weight: Font.Bold
                     color: Appearance.m3colors.m3surface
                 }
@@ -241,7 +241,7 @@ Item {
                     visible: root.showBolt
                     text: "bolt"
                     fill: 1
-                    iconSize: 13
+                    iconSize: Appearance.scaled(13)
                     color: Appearance.m3colors.m3surface
                 }
             }
@@ -249,8 +249,8 @@ Item {
                 anchors.left: iosBody.right
                 anchors.leftMargin: 1
                 anchors.verticalCenter: iosBody.verticalCenter
-                width: 2
-                height: 6
+                width: Appearance.scaled(2)
+                height: Appearance.scaled(6)
                 radius: 1
                 color: Qt.alpha(root.contentColor, 0.45)
             }
@@ -261,7 +261,7 @@ Item {
         id: macosComponent
 
         RowLayout {
-            spacing: 4
+            spacing: Appearance.scaled(4)
 
             StyledText {
                 textFormat: Text.PlainText
@@ -272,23 +272,23 @@ Item {
             }
 
             Item {
-                implicitWidth: 27
-                implicitHeight: 14
+                implicitWidth: Appearance.scaled(27)
+                implicitHeight: Appearance.scaled(14)
 
                 Rectangle {
                     id: macBody
-                    width: 24
-                    height: 12
-                    radius: 3.5
+                    width: Appearance.scaled(24)
+                    height: Appearance.scaled(12)
+                    radius: Appearance.scaled(3.5)
                     anchors.verticalCenter: parent.verticalCenter
                     color: "transparent"
                     border.width: 1
                     border.color: Qt.alpha(root.contentColor, 0.6)
 
                     Rectangle {
-                        anchors { left: parent.left; top: parent.top; bottom: parent.bottom; margins: 1.5 }
-                        width: Math.max(3, (parent.width - 3) * root.percentage)
-                        radius: 2
+                        anchors { left: parent.left; top: parent.top; bottom: parent.bottom; margins: Appearance.scaled(1.5) }
+                        width: Math.max(Appearance.scaled(3), (parent.width - Appearance.scaled(3)) * root.percentage)
+                        radius: Appearance.scaled(2)
                         color: root.isCharging ? Appearance.m3colors.m3success : root.accentColor
                     }
 
@@ -297,7 +297,7 @@ Item {
                         visible: root.showBolt
                         text: "bolt"
                         fill: 1
-                        iconSize: 11
+                        iconSize: Appearance.scaled(11)
                         color: Appearance.m3colors.m3surface
                     }
                 }
@@ -305,8 +305,8 @@ Item {
                     anchors.left: macBody.right
                     anchors.leftMargin: 1
                     anchors.verticalCenter: macBody.verticalCenter
-                    width: 2
-                    height: 5
+                    width: Appearance.scaled(2)
+                    height: Appearance.scaled(5)
                     radius: 1
                     color: Qt.alpha(root.contentColor, 0.6)
                 }
@@ -318,25 +318,25 @@ Item {
         id: windowsComponent
 
         RowLayout {
-            spacing: 4
+            spacing: Appearance.scaled(4)
 
             Item {
-                implicitWidth: 28
-                implicitHeight: 16
+                implicitWidth: Appearance.scaled(28)
+                implicitHeight: Appearance.scaled(16)
 
                 Rectangle {
                     id: winBody
-                    width: 25
-                    height: 14
-                    radius: 2
+                    width: Appearance.scaled(25)
+                    height: Appearance.scaled(14)
+                    radius: Appearance.scaled(2)
                     anchors.verticalCenter: parent.verticalCenter
                     color: "transparent"
                     border.width: 1.5
                     border.color: root.contentColor
 
                     Rectangle {
-                        anchors { left: parent.left; top: parent.top; bottom: parent.bottom; margins: 2 }
-                        width: Math.max(2, (parent.width - 4) * root.percentage)
+                        anchors { left: parent.left; top: parent.top; bottom: parent.bottom; margins: Appearance.scaled(2) }
+                        width: Math.max(Appearance.scaled(2), (parent.width - Appearance.scaled(4)) * root.percentage)
                         radius: 1
                         color: root.isCharging ? Appearance.m3colors.m3success : (root.isLow ? Appearance.m3colors.m3error : root.contentColor)
                     }
@@ -344,8 +344,8 @@ Item {
                 Rectangle {
                     anchors.left: winBody.right
                     anchors.verticalCenter: winBody.verticalCenter
-                    width: 2.5
-                    height: 6
+                    width: Appearance.scaled(2.5)
+                    height: Appearance.scaled(6)
                     radius: 1
                     color: root.contentColor
                 }

@@ -78,7 +78,7 @@ Item {
             text: DateTime.time
             color: Appearance.colors.colOnSecondaryContainer
             font {
-                pixelSize: Appearance.font.pixelSize.larger
+                pixelSize: Appearance.font.basePixelSize.larger
                 weight: 600
             }
         }
@@ -138,7 +138,7 @@ Item {
                 Txt {
                     text: Weather.data?.description ?? ""
                     font {
-                        pixelSize: Appearance.font.pixelSize.larger
+                        pixelSize: Appearance.font.basePixelSize.larger
                         weight: 500
                     }
                 }
@@ -146,7 +146,7 @@ Item {
                     Layout.preferredWidth: 320
                     text: root.weatherLine
                     wrapMode: Text.WordWrap
-                    font.pixelSize: Appearance.font.pixelSize.normal
+                    font.pixelSize: Appearance.font.basePixelSize.normal
                 }
             }
             RowLayout {
@@ -198,7 +198,7 @@ Item {
             Txt {
                 visible: root.batteryLine.length > 0
                 text: root.batteryLine
-                font.pixelSize: Appearance.font.pixelSize.small
+                font.pixelSize: Appearance.font.basePixelSize.small
             }
             RowLayout {
                 spacing: 10
@@ -217,7 +217,7 @@ Item {
                     // caelestia4: a marker such as 午後 stays in one piece
                     text: DateTime.time.toUpperCase().split("").join(" ").replace(/([\u3040-\u9fff\uac00-\ud7af]) (?=[\u3040-\u9fff\uac00-\ud7af])/g, "$1")
                     font {
-                        pixelSize: Appearance.font.pixelSize.larger
+                        pixelSize: Appearance.font.basePixelSize.larger
                         weight: 600
                         letterSpacing: 3
                     }
@@ -279,7 +279,7 @@ Item {
                 visible: root.weatherLine.length > 0
                 wrapMode: Text.WordWrap
                 text: root.weatherLine
-                font.pixelSize: Appearance.font.pixelSize.normal
+                font.pixelSize: Appearance.font.basePixelSize.normal
             }
         }
     }
@@ -304,7 +304,7 @@ Item {
                     text: Translation.locale.toString(root.now, "dd")
                     color: Appearance.colors.colOnPrimary
                     font {
-                        pixelSize: Appearance.font.pixelSize.normal
+                        pixelSize: Appearance.font.basePixelSize.normal
                         weight: 700
                     }
                 }
@@ -327,7 +327,7 @@ Item {
                     text: Translation.tr("Today's %1").arg(Translation.formatDate(root.now, "weekday"))
                     color: Appearance.colors.colOnPrimary
                     font {
-                        pixelSize: Appearance.font.pixelSize.larger
+                        pixelSize: Appearance.font.basePixelSize.larger
                         weight: 700
                     }
                 }

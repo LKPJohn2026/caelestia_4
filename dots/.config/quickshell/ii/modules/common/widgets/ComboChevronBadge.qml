@@ -31,7 +31,7 @@ Rectangle {
     MaterialSymbol {
         anchors.centerIn: parent
         text: "keyboard_arrow_down"
-        iconSize: Appearance.font.pixelSize.larger
+        iconSize: Appearance.textSizesFor(root).larger
         color: root.open ? root.colIconOpen : root.colIconClosed
         rotation: root.open ? 180 : 0
         Behavior on rotation {

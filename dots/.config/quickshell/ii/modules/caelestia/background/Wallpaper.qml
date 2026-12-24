@@ -43,7 +43,7 @@ Item {
                     StyledText {
                         text: Tr.tr("Wallpaper missing?")
                         color: Colours.palette.m3onSurfaceVariant
-                        font: Tokens.font.body.builders.large.size(28 * 2).weight(Font.Bold).build()
+                        font: Tokens.font.body.builders.large.size(Tokens.font.headline.medium.pointSize * 2).weight(Font.Bold).build()
                     }
 
                     StyledRect {

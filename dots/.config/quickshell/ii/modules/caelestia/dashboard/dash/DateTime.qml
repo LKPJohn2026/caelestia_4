@@ -26,14 +26,14 @@ Item {
             Layout.alignment: Qt.AlignHCenter
             text: Time.hourStr
             color: Colours.palette.m3secondary
-            font: Tokens.font.clock.size(28).weight(Font.DemiBold).build()
+            font: Tokens.font.clock.size(Tokens.font.headline.medium.pointSize).weight(Font.DemiBold).build()
         }
 
         StyledText {
             Layout.alignment: Qt.AlignHCenter
             text: "•••"
             color: Colours.palette.m3primary
-            font: Tokens.font.clock.size(28 * 0.9).build()
+            font: Tokens.font.clock.size(Tokens.font.headline.medium.pointSize * 0.9).build()
         }
 
         StyledText {
@@ -41,7 +41,7 @@ Item {
             Layout.alignment: Qt.AlignHCenter
             text: Time.minuteStr
             color: Colours.palette.m3secondary
-            font: Tokens.font.clock.size(28).weight(Font.DemiBold).build()
+            font: Tokens.font.clock.size(Tokens.font.headline.medium.pointSize).weight(Font.DemiBold).build()
         }
 
         Loader {
@@ -54,7 +54,7 @@ Item {
             sourceComponent: StyledText {
                 text: "•••"
                 color: Colours.palette.m3primary
-                font: Tokens.font.clock.size(28 * 0.9).build()
+                font: Tokens.font.clock.size(Tokens.font.headline.medium.pointSize * 0.9).build()
             }
         }
         Loader {
@@ -72,7 +72,7 @@ Item {
                 }
 
                 color: Colours.palette.m3secondary
-                font: Tokens.font.clock.size(28).weight(Font.DemiBold).build()
+                font: Tokens.font.clock.size(Tokens.font.headline.medium.pointSize).weight(Font.DemiBold).build()
             }
         }
 
@@ -86,7 +86,7 @@ Item {
             sourceComponent: StyledText {
                 text: Time.amPmStr
                 color: Colours.palette.m3primary
-                font: Tokens.font.clock.size(18).weight(Font.DemiBold).build()
+                font: Tokens.font.clock.size(Math.round(Tokens.font.headline.medium.pointSize * 0.65)).weight(Font.DemiBold).build()
             }
         }
     }

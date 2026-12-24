@@ -46,7 +46,7 @@ BarWidgetSwitcherArea {
     // The labels below are the "text" style's, drawn above a 24 px bar: a translation has room for three Latin letters
     // or two CJK characters (TMP is the CPU temperature, DSK the disk, SWP the swap)
     horizontalExtraPadding: 12
-    leftExtraPadding: Config.options.end4pc.bar.resources.style === "text" ? 4 : 0
+    leftExtraPadding: Config.options.end4pc.bar.resources.style === "text" ? Appearance.scaled(4) : 0
 
     hoverEnabled: !Config.options.end4pc.bar.tooltips.clickToShow
 
@@ -69,7 +69,7 @@ BarWidgetSwitcherArea {
                 label: Translation.tr("CPU")
                 shown: Config.options.end4pc.bar.resources.alwaysShowCpu
                 percentage: ResourceUsage.cpuUsage
-                Layout.leftMargin: shown ? 6 : 0
+                Layout.leftMargin: shown ? Appearance.scaled(6) : 0
                 warningThreshold: Config.options.end4pc.bar.resources.cpuWarningThreshold
             }
             Resource {
@@ -79,7 +79,7 @@ BarWidgetSwitcherArea {
                 label: Translation.tr("TMP")
                 shown: Config.options.end4pc.bar.resources.alwaysShowCpuTemp
                 percentage: ResourceUsage.cpuTemp / 100
-                Layout.leftMargin: shown ? 6 : 0
+                Layout.leftMargin: shown ? Appearance.scaled(6) : 0
             }
             Resource {
                 contentColor: root.contentColor
@@ -88,7 +88,7 @@ BarWidgetSwitcherArea {
                 label: Translation.tr("DSK")
                 shown: Config.options.end4pc.bar.resources.alwaysShowDisk
                 percentage: ResourceUsage.diskUsedPercentage
-                Layout.leftMargin: shown ? 6 : 0
+                Layout.leftMargin: shown ? Appearance.scaled(6) : 0
             }
             Resource {
                 contentColor: root.contentColor
@@ -97,7 +97,7 @@ BarWidgetSwitcherArea {
                 label: Translation.tr("SWP")
                 shown: Config.options.end4pc.bar.resources.alwaysShowSwap
                 percentage: ResourceUsage.swapUsedPercentage
-                Layout.leftMargin: shown ? 6 : 0
+                Layout.leftMargin: shown ? Appearance.scaled(6) : 0
                 warningThreshold: Config.options.end4pc.bar.resources.swapWarningThreshold
             }
         }
@@ -122,7 +122,7 @@ BarWidgetSwitcherArea {
                 label: Translation.tr("CPU")
                 shown: Config.options.end4pc.bar.resources.alwaysShowCpu
                 percentage: ResourceUsage.cpuUsage
-                Layout.leftMargin: shown ? 6 : 0
+                Layout.leftMargin: shown ? Appearance.scaled(6) : 0
                 warningThreshold: Config.options.end4pc.bar.resources.cpuWarningThreshold
             }
             Resource {
@@ -132,7 +132,7 @@ BarWidgetSwitcherArea {
                 label: Translation.tr("TMP")
                 shown: Config.options.end4pc.bar.resources.alwaysShowCpuTemp
                 percentage: ResourceUsage.cpuTemp / 100
-                Layout.leftMargin: shown ? 6 : 0
+                Layout.leftMargin: shown ? Appearance.scaled(6) : 0
             }
             Resource {
                 contentColor: root.contentColor
@@ -141,7 +141,7 @@ BarWidgetSwitcherArea {
                 label: Translation.tr("DSK")
                 shown: Config.options.end4pc.bar.resources.alwaysShowDisk
                 percentage: ResourceUsage.diskUsedPercentage
-                Layout.leftMargin: shown ? 6 : 0
+                Layout.leftMargin: shown ? Appearance.scaled(6) : 0
             }
             Resource {
                 contentColor: root.contentColor
@@ -150,7 +150,7 @@ BarWidgetSwitcherArea {
                 label: Translation.tr("SWP")
                 shown: Config.options.end4pc.bar.resources.alwaysShowSwap
                 percentage: ResourceUsage.swapUsedPercentage
-                Layout.leftMargin: shown ? 6 : 0
+                Layout.leftMargin: shown ? Appearance.scaled(6) : 0
                 warningThreshold: Config.options.end4pc.bar.resources.swapWarningThreshold
             }
         }
@@ -158,7 +158,7 @@ BarWidgetSwitcherArea {
 
     colDefault: Component {
         ColumnLayout {
-            spacing: 7
+            spacing: Appearance.scaled(7)
             Resource {
                 contentColor: root.contentColor
                 contentColorOverridden: root.contentColorOverridden
@@ -217,7 +217,7 @@ BarWidgetSwitcherArea {
 
     colMaterial: Component {
         ColumnLayout {
-            spacing: 7
+            spacing: Appearance.scaled(7)
             Resource {
                 contentColor: root.contentColor
                 contentColorOverridden: root.contentColorOverridden

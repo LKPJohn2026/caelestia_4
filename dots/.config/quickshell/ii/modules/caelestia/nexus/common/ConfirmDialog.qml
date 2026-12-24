@@ -119,7 +119,7 @@ Item {
         id: card
 
         anchors.centerIn: parent
-        width: Math.min(Tokens.sizes.nexus.maxDialogWidth, root.width - Tokens.padding.large * 2)
+        width: Math.min(Math.round(Tokens.sizes.nexus.maxDialogWidth * Math.max(1, Config.appearance.font.scale)), root.width - Tokens.padding.large * 2)
         implicitHeight: content.implicitHeight + Tokens.padding.extraLarge + Tokens.padding.largeIncreased
         radius: Tokens.rounding.extraLargeIncreased
         color: Colours.palette.m3surfaceContainerHigh

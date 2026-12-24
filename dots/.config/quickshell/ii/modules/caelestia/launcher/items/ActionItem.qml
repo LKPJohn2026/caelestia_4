@@ -9,7 +9,7 @@ Item {
     required property var modelData
     required property var list
 
-    implicitHeight: Tokens.sizes.launcher.itemHeight
+    implicitHeight: Math.round(Tokens.sizes.launcher.itemHeight * Math.max(1, Config.appearance.font.scale)) // caelestia4: as in AppList
 
     anchors.left: parent?.left
     anchors.right: parent?.right
@@ -47,6 +47,8 @@ Item {
 
                 text: root.modelData?.name ?? ""
                 font: Tokens.font.body.medium
+                elide: Text.ElideRight // caelestia4: a long name ran off the row
+                width: desc.width
             }
 
             StyledText {

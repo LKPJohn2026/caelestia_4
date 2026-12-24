@@ -115,7 +115,7 @@ StyledRect {
         anchors.bottom: parent.bottom
         anchors.margins: Tokens.padding.medium
 
-        implicitSize: Tokens.sizes.dashboard.perfUsageShapeSize
+        implicitSize: Math.round(Tokens.sizes.dashboard.perfUsageShapeSize * Math.max(1, Config.appearance.font.scale)) // caelestia4: the percentage in it follows the text size
         color: Colours.palette.m3secondaryContainer
         shape: {
             if (root.usage >= 0.8)

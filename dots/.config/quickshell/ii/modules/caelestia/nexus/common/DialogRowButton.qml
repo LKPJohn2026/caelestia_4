@@ -23,8 +23,8 @@ Item {
     property bool separateContent
     property int horizontalContentMargin
 
-    property real openWidth: Math.min(rootParent.width * 0.8, Tokens.sizes.nexus.maxDialogWidth)
-    property real openHeight: Math.min(rootParent.height * 0.8, Tokens.sizes.nexus.maxDialogHeight)
+    property real openWidth: Math.min(rootParent.width * 0.8, Math.round(Tokens.sizes.nexus.maxDialogWidth * Math.max(1, Config.appearance.font.scale))) // caelestia4: with the text size (Look & feel)
+    property real openHeight: Math.min(rootParent.height * 0.8, Math.round(Tokens.sizes.nexus.maxDialogHeight * Math.max(1, Config.appearance.font.scale)))
     property bool open
 
     // caelestia4: keyboard: Enter/Space on the row open the dialog, which then takes focus: Esc cancels, Enter accepts

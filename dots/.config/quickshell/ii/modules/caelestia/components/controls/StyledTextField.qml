@@ -186,6 +186,8 @@ TextFieldBase {
             text: root.effectiveSupportingText
             color: root.isError ? Colours.palette.m3error : Colours.palette.m3onSurfaceVariant
             font: Tokens.font.label.small
+            width: Math.min(implicitWidth, Math.max(0, root.width - root.horizontalPadding * 2)) // caelestia4: wraps in a narrow field or with a larger text
+            wrapMode: Text.WordWrap
         }
     }
 

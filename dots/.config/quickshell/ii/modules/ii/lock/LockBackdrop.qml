@@ -19,6 +19,14 @@ Item {
     property ShellScreen screen
     readonly property var screenConfig: GlobalConfig.forScreen(root.screen?.name ?? "")
     readonly property real borderThickness: root.screenConfig?.border?.thickness ?? 0
+    // the Caelestia bar without its padding, as wide as BarWrapper.qml draws it (it grows with the text size)
+    readonly property real barWidth: Math.round(Tokens.sizes.bar.innerWidth * Math.max(1, root.screenConfig?.appearance?.font?.scale ?? 1))
+
+    // on whole device pixels, as on the desktop (Background.qml): off them, the widgets are blurred on a scaled screen
+    function snapToDevice(pos: real): real {
+        const ratio = WidgetScale.windowRatio(root);
+        return Math.round(pos * ratio) / ratio;
+    }
 
     Rectangle {
         anchors.fill: parent
@@ -33,8 +41,7 @@ Item {
         asynchronous: true
         cache: false
         source: root.screen ? FileUtils.fileUrl(CA.Wallpapers.forScreen(root.screen)) : ""
-        sourceSize.width: root.width * (root.screen?.devicePixelRatio ?? 1)
-        sourceSize.height: root.height * (root.screen?.devicePixelRatio ?? 1)
+        sourceSize: WidgetScale.sourceSize(wallpaper, root.width, root.height)
     }
 
     // as on the desktop (Background.qml): the room beside the bar and the border, or, while a preset's end-4 bar is up
@@ -46,10 +53,10 @@ Item {
 
         enabled: false
         anchors.fill: parent
-        anchors.topMargin: frame + E4PC.End4PcState.reservedTop
-        anchors.bottomMargin: frame + E4PC.End4PcState.reservedBottom
-        anchors.rightMargin: frame + E4PC.End4PcState.reservedRight
-        anchors.leftMargin: E4PC.End4PcState.caelestiaHidden ? E4PC.End4PcState.reservedLeft : Tokens.sizes.bar.innerWidth + Math.max(Tokens.padding.small, root.borderThickness)
+        anchors.topMargin: root.snapToDevice(frame + E4PC.End4PcState.reservedTop)
+        anchors.bottomMargin: root.snapToDevice(frame + E4PC.End4PcState.reservedBottom)
+        anchors.rightMargin: root.snapToDevice(frame + E4PC.End4PcState.reservedRight)
+        anchors.leftMargin: root.snapToDevice(E4PC.End4PcState.caelestiaHidden ? E4PC.End4PcState.reservedLeft : root.barWidth + Math.max(Tokens.padding.small, root.borderThickness))
         wallpaperItem: wallpaper
     }
 }

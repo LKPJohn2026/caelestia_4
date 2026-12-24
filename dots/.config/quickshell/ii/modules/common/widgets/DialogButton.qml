@@ -11,7 +11,7 @@ RippleButton {
 
     property string buttonText
     padding: 14
-    implicitHeight: 36
+    implicitHeight: Appearance.scaledFor(root, 36)
     implicitWidth: buttonTextWidget.implicitWidth + padding * 2
     buttonRadius: Appearance?.rounding.full ?? 9999
 
@@ -29,7 +29,7 @@ RippleButton {
         anchors.rightMargin: root.padding
         text: buttonText
         horizontalAlignment: Text.AlignHCenter
-        font.pixelSize: Appearance?.font.pixelSize.small ?? 12
+        font.pixelSize: Appearance.textSizesFor(root).small
         color: root.enabled ? root.colEnabled : root.colDisabled
 
         Behavior on color {

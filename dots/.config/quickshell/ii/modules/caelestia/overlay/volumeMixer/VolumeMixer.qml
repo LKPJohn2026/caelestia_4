@@ -28,8 +28,8 @@ StyledOverlayWidget {
     // Playback streams on Output, recording streams on Input
     readonly property list<PwNode> appStreams: Audio.streams.filter(s => s.isSink === root.output)
 
-    minimumWidth: 320
-    minimumHeight: 380
+    minimumWidth: Math.round(320 * Math.max(1, Config.appearance.font.scale)) // with the text size set in Nexus
+    minimumHeight: Math.round(380 * Math.max(1, Config.appearance.font.scale))
 
     PwObjectTracker {
         objects: [...root.appStreams, ...(root.device ? [root.device] : [])]

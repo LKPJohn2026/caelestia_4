@@ -15,8 +15,8 @@ Item {
     // caelestia4: the fork read `vertical` from the caller's scope, which a separate file cannot see; UtilButtons sets it
     property bool vertical: false
 
-    implicitWidth: root.vertical ? 26 : (hovered ? 54 : 26)
-    implicitHeight: root.vertical ? (hovered ? 54 : 26) : 26
+    implicitWidth: root.vertical ? Appearance.scaled(26) : (hovered ? Appearance.scaled(54) : Appearance.scaled(26))
+    implicitHeight: root.vertical ? (hovered ? Appearance.scaled(54) : Appearance.scaled(26)) : Appearance.scaled(26)
 
     property bool hovered: mouseArea.containsMouse || forceHovered
 

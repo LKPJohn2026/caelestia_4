@@ -36,7 +36,7 @@ BarWidgetSwitcher {
 
             Column {
                 Layout.alignment: Qt.AlignHCenter
-                spacing: -4
+                spacing: -Appearance.scaled(4)
 
                 Repeater {
                     model: root.timeLines
@@ -62,7 +62,7 @@ BarWidgetSwitcher {
             StyledText {
                 textFormat: Text.PlainText
                 Layout.alignment: Qt.AlignHCenter
-                Layout.bottomMargin: 5
+                Layout.bottomMargin: Appearance.scaled(5)
                 font.pixelSize: Appearance.font.pixelSize.smallest
                 color: root.contentColor
                 text: DateTime.shortDate
@@ -73,13 +73,13 @@ BarWidgetSwitcher {
     colMaterial: Component {
         ColumnLayout {
             id: clockWidget
-            spacing: 2
+            spacing: Appearance.scaled(2)
             Layout.alignment: Qt.AlignHCenter
 
             Column {
                 Layout.alignment: Qt.AlignHCenter
-                Layout.topMargin: 2
-                spacing: -4
+                Layout.topMargin: Appearance.scaled(2)
+                spacing: -Appearance.scaled(4)
 
                 Repeater {
                     model: root.timeLines
@@ -92,7 +92,7 @@ BarWidgetSwitcher {
                         font.features: { "tnum": 1 }
                         // Two letters stay readable at 8 px; Japanese, Korean and Chinese characters need more
                         font.pixelSize: modelData === root.timeParts.marker
-                            ? Appearance.font.pixelSize.smallest - (root.timeParts.markerFirst ? 0 : 2)
+                            ? Appearance.font.pixelSize.smallest - (root.timeParts.markerFirst ? 0 : Appearance.scaled(2))
                             : Appearance.font.pixelSize.small
                         color: Appearance.colors.colPrimary
                         text: modelData.padStart(2, "0")
@@ -101,8 +101,8 @@ BarWidgetSwitcher {
             }
 
             Rectangle {
-                width: 25
-                height: 25
+                width: Appearance.scaled(25)
+                height: Appearance.scaled(25)
                 radius: Appearance.rounding.full
                 color: Appearance.colors.colPrimary
                 Layout.alignment: Qt.AlignHCenter
@@ -120,7 +120,7 @@ BarWidgetSwitcher {
 
     rowDefault: Component {
         RowLayout {
-            spacing: 4
+            spacing: Appearance.scaled(4)
             StyledText {
                 textFormat: Text.PlainText
                 visible: root.showDate
@@ -147,7 +147,7 @@ BarWidgetSwitcher {
 
     rowMaterial: Component {
         RowLayout {
-            spacing: 4
+            spacing: Appearance.scaled(4)
 
             StyledText {
                 textFormat: Text.PlainText
@@ -156,19 +156,19 @@ BarWidgetSwitcher {
                 color: Appearance.colors.colOnLayer0
                 text: DateTime.longDate
                 Layout.alignment: Qt.AlignVCenter
-                Layout.preferredHeight: 24
+                Layout.preferredHeight: Appearance.scaled(24)
                 verticalAlignment: Text.AlignVCenter
-                leftPadding: 5
+                leftPadding: Appearance.scaled(5)
             }
 
             // The time and, partly over its edge, the marker: the other way round where the language puts it first
             RowLayout {
-                spacing: 4
+                spacing: Appearance.scaled(4)
                 layoutDirection: root.timeParts.markerFirst ? Qt.RightToLeft : Qt.LeftToRight
 
                 Rectangle {
-                    implicitWidth: timeText.implicitWidth + 16
-                    implicitHeight: 24
+                    implicitWidth: timeText.implicitWidth + Appearance.scaled(16)
+                    implicitHeight: Appearance.scaled(24)
                     Layout.alignment: Qt.AlignVCenter
                     radius: Appearance.rounding.full
                     color: Appearance.colors.colPrimary
@@ -191,13 +191,13 @@ BarWidgetSwitcher {
                 Rectangle {
                     visible: root.hasAmPm
                     z: 1
-                    implicitWidth: ampmText.implicitWidth + 8
-                    implicitHeight: 24
+                    implicitWidth: ampmText.implicitWidth + Appearance.scaled(8)
+                    implicitHeight: Appearance.scaled(24)
                     radius: Appearance.rounding.full
                     color: Appearance.colors.colTertiaryContainer
                     Layout.alignment: Qt.AlignVCenter
-                    Layout.leftMargin: root.timeParts.markerFirst ? 0 : -10
-                    Layout.rightMargin: root.timeParts.markerFirst ? -10 : 0
+                    Layout.leftMargin: root.timeParts.markerFirst ? 0 : -Appearance.scaled(10)
+                    Layout.rightMargin: root.timeParts.markerFirst ? -Appearance.scaled(10) : 0
                     StyledText {
                         id: ampmText
                         textFormat: Text.PlainText

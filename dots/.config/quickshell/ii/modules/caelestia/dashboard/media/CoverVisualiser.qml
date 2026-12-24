@@ -13,6 +13,7 @@ import qs.modules.caelestia.adapters
 Item {
     id: root
 
+    property int coverSize: Tokens.sizes.dashboard.mediaCoverArtSize // caelestia4: the Media tab grows it with the text size
     readonly property real centerX: width / 2
     readonly property real centerY: height / 2
     readonly property real spacing: Tokens.spacing.medium
@@ -76,7 +77,7 @@ Item {
 
         anchors.centerIn: parent
         shape.shape: MaterialShape.Cookie9Sided
-        implicitWidth: Tokens.sizes.dashboard.mediaCoverArtSize
-        implicitHeight: Tokens.sizes.dashboard.mediaCoverArtSize
+        implicitWidth: root.coverSize
+        implicitHeight: root.coverSize
     }
 }

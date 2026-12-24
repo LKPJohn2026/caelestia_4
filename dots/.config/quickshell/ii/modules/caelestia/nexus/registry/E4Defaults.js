@@ -376,6 +376,8 @@ var defaults = {
     "caelestia.utilitiesSliders": true,
     "caelestia.utilitiesSystem": true,
     "calendar.locale": "en-GB",
+    "cheatsheet.fontSize.comment": 12,
+    "cheatsheet.fontSize.key": 12,
     "cheatsheet.splitButtons": false,
     "cheatsheet.superKey": "",
     "cheatsheet.useFnSymbol": false,

@@ -1,5 +1,6 @@
 import QtQuick
 import QtQuick.Layouts
+import Quickshell
 import Caelestia.Config
 import Caelestia.I18n
 import qs.modules.caelestia.components
@@ -11,7 +12,10 @@ Item {
 
     readonly property var today: Weather.forecast && Weather.forecast.length > 0 ? Weather.forecast[0] : null
 
-    implicitWidth: layout.implicitWidth > 800 ? layout.implicitWidth : 840
+    // caelestia4: Text size (Nexus) makes the texts larger; the fixed sizes grow with them, as far as the screen has room
+    readonly property real textScale: Math.max(1, Math.min(Config.appearance.font.scale, (((QsWindow.window as QsWindow)?.width ?? Infinity) * 0.85) / 840))
+
+    implicitWidth: Math.max(layout.implicitWidth > 800 ? layout.implicitWidth : 840, Math.round(840 * textScale))
     implicitHeight: layout.implicitHeight
     Component.onCompleted: Weather.reload()
 
@@ -31,7 +35,7 @@ Item {
 
                 StyledText {
                     text: Weather.city || Tr.tr("Loading...")
-                    font: Tokens.font.body.builders.large.size(28).weight(Font.DemiBold).build()
+                    font: Tokens.font.body.builders.large.size(Tokens.font.headline.medium.pointSize).weight(Font.DemiBold).build()
                     color: Colours.palette.m3onSurface
                 }
 
@@ -92,7 +96,7 @@ Item {
 
                     StyledText {
                         text: Weather.temp
-                        font: Tokens.font.body.builders.large.size(28 * 2).weight(Font.Medium).build()
+                        font: Tokens.font.body.builders.large.size(Tokens.font.headline.medium.pointSize * 2).weight(Font.Medium).build()
                         color: Colours.palette.m3primary
                     }
 
@@ -214,11 +218,13 @@ Item {
         property color colour
 
         Layout.fillWidth: true
-        Layout.preferredHeight: 60
+        Layout.preferredHeight: Math.max(60, detailRow.implicitHeight + Tokens.padding.small * 2) // caelestia4: two lines of a larger text or a taller script
         radius: Tokens.rounding.medium
         color: Colours.tPalette.m3surfaceContainer
 
         Row {
+            id: detailRow
+
             anchors.centerIn: parent
             spacing: Tokens.spacing.medium
 

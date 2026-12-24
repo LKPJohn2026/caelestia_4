@@ -24,7 +24,7 @@ Item {
     readonly property color occupiedColor: root.host.contentColorOverridden ? root.host.contentColor : Appearance.colors.colOnLayer1
     readonly property color emptyColor: root.host.contentColorOverridden ? Qt.alpha(root.host.contentColor, 0.35) : Appearance.colors.colOnLayer1Inactive
 
-    readonly property real gnomeExtra: root.style === "gnome" ? 16 : 0
+    readonly property real gnomeExtra: root.style === "gnome" ? Appearance.scaled(16) : 0
 
     implicitWidth: root.vertical ? root.host.barThickness : root.count * root.slot + root.gnomeExtra
     implicitHeight: root.vertical ? root.count * root.slot + root.gnomeExtra : root.host.barThickness
@@ -86,10 +86,10 @@ Item {
                 id: gnomeMark
 
                 Rectangle {
-                    readonly property real longSide: cell.active ? 26 : 10
-                    width: root.vertical ? 10 : longSide
-                    height: root.vertical ? longSide : 10
-                    radius: 5
+                    readonly property real longSide: cell.active ? Appearance.scaled(26) : Appearance.scaled(10)
+                    width: root.vertical ? Appearance.scaled(10) : longSide
+                    height: root.vertical ? longSide : Appearance.scaled(10)
+                    radius: Appearance.scaled(5)
                     color: cell.tone
                     opacity: cell.active || cell.isOccupied || cell.hovered ? 1 : 0.8
 
@@ -109,10 +109,10 @@ Item {
                 id: tickMark
 
                 Rectangle {
-                    readonly property real longSide: (cell.active ? 22 : cell.isOccupied ? 14 : 8) + (cell.hovered ? 4 : 0)
-                    width: root.vertical ? longSide : 5
-                    height: root.vertical ? 5 : longSide
-                    radius: 2.5
+                    readonly property real longSide: Appearance.scaled((cell.active ? 22 : cell.isOccupied ? 14 : 8) + (cell.hovered ? 4 : 0))
+                    width: root.vertical ? longSide : Appearance.scaled(5)
+                    height: root.vertical ? Appearance.scaled(5) : longSide
+                    radius: Appearance.scaled(2.5)
                     color: cell.tone
 
                     Behavior on width {
@@ -133,7 +133,7 @@ Item {
                 Rectangle {
                     id: dot
                     property real popScale: cell.hovered && !cell.active ? 1.4 : 1
-                    width: cell.isOccupied ? 9 : 7
+                    width: cell.isOccupied ? Appearance.scaled(9) : Appearance.scaled(7)
                     height: width
                     radius: width / 2
                     scale: dot.popScale
@@ -160,7 +160,7 @@ Item {
         sourceComponent: Item {
             id: blobLayer
 
-            readonly property real blobSize: 12
+            readonly property real blobSize: Appearance.scaled(12)
             property real pop: 1
 
             property var pair: AnimatedTabIndexPair {

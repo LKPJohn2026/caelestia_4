@@ -9,7 +9,7 @@ import Qt5Compat.GraphicalEffects
 Item {
     id: root
 
-    property int implicitSize: 18
+    property int implicitSize: Appearance.scaled(18)
     property int lineWidth: 2
     property real value: 0
     property color colPrimary: Appearance?.colors.colOnSecondaryContainer ?? "#685496"
@@ -28,7 +28,7 @@ Item {
             textFormat: Text.PlainText
             anchors.centerIn: parent
             text: Math.round(root.value * 100)
-            font.pixelSize: 12
+            font.pixelSize: Appearance.scaled(12)
             font.weight: Font.Medium
         }
     }

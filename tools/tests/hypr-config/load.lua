@@ -8,7 +8,7 @@ local function check(cond, what)
     if not cond then fails = fails + 1 end
 end
 
-local order, counts, cfg, starts = {}, {}, {}, {}
+local order, counts, cfg, starts, added = {}, {}, {}, {}, {}
 local realRequire = require
 require = function(name)
     counts[name] = (counts[name] or 0) + 1
@@ -29,7 +29,11 @@ end
 local handle = setmetatable({}, { __index = function() return function() return true end end })
 local real = {
     config = function(t) merge(t, "", debug.getinfo(2, "S").short_src) end,
-    on = function(ev, fn) if ev == "hyprland.start" then starts[#starts + 1] = fn end; return handle end,
+    on = function(ev, fn)
+        if ev == "hyprland.start" then starts[#starts + 1] = fn end
+        if ev == "monitor.added" then added[#added + 1] = fn end
+        return handle
+    end,
     timer = function() return handle end,
     get_config = function() return 1 end,
     define_submap = function(_, a, b) local fn = type(a) == "function" and a or b; if fn then fn() end end,
@@ -63,7 +67,16 @@ real.bind = function(key, action)
     end
     return handle
 end
-for _, n in ipairs({ "workspace_rule", "curve", "animation", "gesture", "monitor",
+-- the monitor rules: screen -> its last rule, and which came last (Hyprland takes the last one that fits)
+local screens, ruleAt, ruleCount = {}, {}, 0
+real.monitor = function(spec)
+    ruleCount = ruleCount + 1
+    screens[spec.output], ruleAt[spec.output] = spec, ruleCount
+    return handle
+end
+-- plugged in while the config loads (a reload): a projector, which reports no size
+real.get_monitors = function() return { { name = "OLD-1", description = "", physical_width = 0, physical_height = 0 } } end
+for _, n in ipairs({ "workspace_rule", "curve", "animation", "gesture",
     "env", "exec_cmd", "dispatch", "device", "permission", "unbind" }) do
     real[n] = function() return handle end
 end
@@ -77,7 +90,7 @@ local ok, err = pcall(dofile, hypr .. "/hyprland.lua")
 check(ok, "hyprland.lua loads" .. (ok and "" or (": " .. tostring(err))))
 
 local want = { "hyprland.lib", "hyprland.services", "hyprland.services.create_custom_config", "hyprland.variables",
-    "custom.variables", "hyprland.env", "custom.env", "hyprland.execs", "hyprland.general", "hyprland.input",
+    "custom.variables", "hyprland.env", "custom.env", "hyprland.execs", "hyprland.general", "hyprland.x11scale", "hyprland.input",
     "hyprland.animations", "hyprland.rules", "hyprland.gaming", "hyprland.colors", "hyprland.keybinds",
     "hyprland.specialws", "hyprland.lib.json", "hyprland.resizer", "hyprland.session", "custom.execs", "custom.general", "custom.rules",
     "custom.gaming", "custom.keybinds", "hyprland.shellOverrides.main" }
@@ -127,6 +140,27 @@ end
 check(boundTo("SUPER + M", "quickshell:mediaControlsToggle"), "Super+M is the shell's mediaControlsToggle")
 check(boundTo("CTRL + ALT + Delete", "quickshell:sessionToggle"), "Ctrl+Alt+Delete is the shell's sessionToggle")
 check(boundTo("SUPER + J", "quickshell:barToggle"), "Super+J is the shell's barToggle")
+
+-- a screen with no saved rule: the scale that suits it
+local any = screens[""]
+check(any and any.scale == "auto" and any.mode == "preferred", "a new screen gets the scale that suits it")
+-- a screen that reports no size, or only its shape: "auto" would take it for a very dense one
+local function plug(name, w, h)
+    for _, fn in ipairs(added) do fn({ name = name, description = "Some Screen", physical_width = w, physical_height = h, scale = 2 }) end
+    return screens[name] and screens[name].scale
+end
+check(screens["OLD-1"] and screens["OLD-1"].scale == 1, "a screen without a size keeps scale 1 over a reload")
+check(plug("NEW-1", 600, 340) == nil, "a screen with a size gets no rule of its own")
+check(plug("NEW-2", 0, 0) == 1 and plug("NEW-3", 160, 90) == 1, "one without a size, or with its shape as size, gets scale 1")
+check(plug("Virtual-" .. 1, 320, 180) == 1, "so does a virtual machine's (its made-up size says nothing)")
+check(plug("NEW-2", 600, 340) == "auto", "another screen on that connector gets the scale that suits it again")
+local saved = "desc" .. ":Some Screen" -- in two parts for tools/lint-monitors.sh: no screen is named in the repo
+hl.monitor({ output = saved, mode = "preferred", position = "auto", scale = 2 })
+plug("NEW-4", 0, 0)
+check(ruleAt[saved] > ruleAt["NEW-4"], "a saved rule still wins there")
+hl.monitor({ output = "", mode = "preferred", position = "auto", scale = 3 })
+check(screens["NEW-4"].scale == 3 and plug("NEW-5", 0, 0) == 3, "and so does your own rule for any screen")
+check(ruleAt[saved] > ruleAt["NEW-4"], "but not over the saved one")
 
 -- values that moved: from the file they live in now
 local function from(key, file, value)

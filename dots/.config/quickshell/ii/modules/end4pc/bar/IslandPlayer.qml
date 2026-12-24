@@ -165,19 +165,20 @@ Item {
             id: content
             anchors.fill: parent
 
-            readonly property real pad: 13
-            readonly property real gap: 15
-            readonly property real artSize: 114
+            // caelestia4: with the text size, as the card (Appearance.sizes.mediaControlsHeight)
+            readonly property real pad: Appearance.scaled(13)
+            readonly property real gap: Appearance.scaled(15)
+            readonly property real artSize: Appearance.scaled(114) // DiCover.fullSize
             readonly property real textX: pad + artSize + gap
             readonly property real textWidth: Math.max(0, width - textX - pad)
-            readonly property real bottomPad: 13
+            readonly property real bottomPad: pad
             readonly property real rowSpacing: 5
-            readonly property real rowHeight: Math.max(24, progressBarContainer.implicitHeight)
+            readonly property real rowHeight: Math.max(Appearance.scaled(24), progressBarContainer.implicitHeight)
             readonly property real rowY: content.height - content.bottomPad - content.rowHeight
 
             component TrackChangeButton: RippleButton {
-                implicitWidth: 24
-                implicitHeight: 24
+                implicitWidth: Appearance.scaled(24)
+                implicitHeight: Appearance.scaled(24)
                 property var iconName
                 colBackground: ColorUtils.transparentize(root.blendedColors.colSecondaryContainer, 1)
                 colBackgroundHover: root.blendedColors.colSecondaryContainerHover
@@ -219,8 +220,6 @@ Item {
                     fillMode: Image.PreserveAspectCrop
                     cache: false
                     antialiasing: true
-                    sourceSize.width: 150
-                    sourceSize.height: 150
                 }
             }
 
@@ -330,7 +329,7 @@ Item {
                 id: playPauseButton
                 x: content.width - content.pad - width
                 y: content.rowY - height - 5
-                property real size: 44
+                property real size: Appearance.scaled(44)
                 implicitWidth: size
                 implicitHeight: size
                 downAction: () => root.player?.togglePlaying()

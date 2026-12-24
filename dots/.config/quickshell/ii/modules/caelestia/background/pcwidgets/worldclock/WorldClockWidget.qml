@@ -70,7 +70,7 @@ AbstractBackgroundWidget {
                     spacing: 4
 
                     MaterialSymbol {
-                        iconSize: Appearance.font.pixelSize.hugeass
+                        iconSize: Appearance.font.basePixelSize.hugeass
                         text: "location_on"
                         color: Appearance.colors.colOnPrimaryContainer
                         opacity: 0.6
@@ -80,7 +80,7 @@ AbstractBackgroundWidget {
                         spacing: -2
                         StyledText {
                             Layout.fillWidth: true
-                            font.pixelSize: Appearance.font.pixelSize.normal
+                            font.pixelSize: Appearance.font.basePixelSize.normal
                             font.weight: Font.Medium
                             color: Appearance.colors.colOnPrimaryContainer
                             text: root.localCityName
@@ -94,7 +94,7 @@ AbstractBackgroundWidget {
                         implicitWidth: 28; implicitHeight: 28
                         MaterialSymbol {
                             anchors.centerIn: parent
-                            iconSize: Appearance.font.pixelSize.normal
+                            iconSize: Appearance.font.basePixelSize.normal
                             text: "settings"
                             color: Appearance.colors.colOnPrimaryContainer
                         }
@@ -127,7 +127,7 @@ AbstractBackgroundWidget {
                     }
                     StyledText {
                         Layout.alignment: Qt.AlignRight
-                        font.pixelSize: Appearance.font.pixelSize.small
+                        font.pixelSize: Appearance.font.basePixelSize.small
                         color: Appearance.colors.colOnPrimaryContainer
                         opacity: 0.7
                         text: root.localDate
@@ -162,14 +162,14 @@ AbstractBackgroundWidget {
                                     Layout.fillWidth: true
                                     StyledText {
                                         Layout.fillWidth: true
-                                        font.pixelSize: Appearance.font.pixelSize.smaller
+                                        font.pixelSize: Appearance.font.basePixelSize.smaller
                                         font.weight: Font.Medium
                                         color: cityCard.fg
                                         text: cityCard.modelData.name
                                         elide: Text.ElideRight
                                     }
                                     StyledText {
-                                        font.pixelSize: Appearance.font.pixelSize.smallest
+                                        font.pixelSize: Appearance.font.basePixelSize.smallest
                                         color: cityCard.fg; opacity: 0.6
                                         text: cityCard.modelData.offset
                                     }
@@ -177,7 +177,7 @@ AbstractBackgroundWidget {
                                 RowLayout {
                                     Layout.fillWidth: true; spacing: 4
                                     StyledText {
-                                        font.pixelSize: Appearance.font.pixelSize.normal
+                                        font.pixelSize: Appearance.font.basePixelSize.normal
                                         font.weight: Font.Bold
                                         font.features: { "tnum": 1 }
                                         color: cityCard.fg
@@ -185,7 +185,7 @@ AbstractBackgroundWidget {
                                     }
                                     Item { Layout.fillWidth: true }
                                     MaterialSymbol {
-                                        iconSize: Appearance.font.pixelSize.smaller
+                                        iconSize: Appearance.font.basePixelSize.smaller
                                         text: cityCard.modelData.isDay ? "wb_sunny" : "bedtime"
                                         color: cityCard.fg
                                     }
@@ -212,7 +212,7 @@ AbstractBackgroundWidget {
                             implicitWidth: 28; implicitHeight: 28
                             MaterialSymbol {
                                 anchors.centerIn: parent
-                                iconSize: Appearance.font.pixelSize.normal
+                                iconSize: Appearance.font.basePixelSize.normal
                                 text: "arrow_back"
                                 color: Appearance.colors.colOnPrimaryContainer
                             }

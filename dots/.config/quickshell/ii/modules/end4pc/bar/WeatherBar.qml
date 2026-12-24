@@ -22,7 +22,7 @@ MouseArea {
     property bool vertical: false
     property bool isMaterial: Config.options.end4pc.bar.cornerStyle === 3 || Config.options.end4pc.bar.cornerStyle === 4
 
-    implicitWidth: vertical ? 32 : isMaterial ? (contentLoader.item?.implicitWidth ?? 0) : ((contentLoader.item?.implicitWidth ?? 0) + 8)
+    implicitWidth: vertical ? Appearance.scaled(32) : isMaterial ? (contentLoader.item?.implicitWidth ?? 0) : ((contentLoader.item?.implicitWidth ?? 0) + Appearance.scaled(8))
     implicitHeight: vertical ? (contentLoader.item?.implicitHeight ?? 0) : End4PcAppearance.barHeight
 
     acceptedButtons: Qt.LeftButton | Qt.RightButton
@@ -48,7 +48,7 @@ MouseArea {
     Component {
         id: rowContent
         RowLayout {
-            spacing: 6
+            spacing: Appearance.scaled(6)
 
             MaterialSymbol {
                 visible: !root.isMaterial
@@ -75,13 +75,13 @@ MouseArea {
                 color: Appearance.colors.colOnLayer0
                 text: Weather.data?.temp ?? "--°"
                 Layout.alignment: Qt.AlignVCenter
-                leftPadding: 5
+                leftPadding: Appearance.scaled(5)
             }
 
             Rectangle {
                 visible: root.isMaterial
-                width: 25
-                height: 25
+                width: Appearance.scaled(25)
+                height: Appearance.scaled(25)
                 radius: Appearance.rounding.full
                 color: Appearance.colors.colPrimary
 
@@ -99,7 +99,7 @@ MouseArea {
     Component {
         id: colContent
         ColumnLayout {
-            spacing: root.isMaterial ? 2 : 0
+            spacing: root.isMaterial ? Appearance.scaled(2) : 0
 
             MaterialSymbol {
                 visible: !root.isMaterial
@@ -126,13 +126,13 @@ MouseArea {
                 color: Appearance.colors.colPrimary
                 text: String(Weather.data?.temp ?? "--°").replace(/[CF]$/, "")
                 Layout.alignment: Qt.AlignHCenter
-                Layout.topMargin: 3
+                Layout.topMargin: Appearance.scaled(3)
             }
 
             Rectangle {
                 visible: root.isMaterial
-                width: 25
-                height: 25
+                width: Appearance.scaled(25)
+                height: Appearance.scaled(25)
                 radius: Appearance.rounding.full
                 color: Appearance.colors.colPrimary
                 Layout.alignment: Qt.AlignHCenter

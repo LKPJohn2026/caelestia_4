@@ -49,7 +49,7 @@ DoubleSpinBox {
         leftPadding: Tokens.padding.medium
         rightPadding: Tokens.padding.medium
 
-        implicitWidth: 65
+        implicitWidth: Math.max(65, Math.ceil(contentWidth) + leftPadding + rightPadding) // caelestia4: five digits, or a larger text
         horizontalAlignment: TextField.AlignHCenter
 
         background: StyledRect {

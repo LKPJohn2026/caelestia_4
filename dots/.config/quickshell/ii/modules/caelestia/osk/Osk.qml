@@ -192,7 +192,8 @@ Scope {
         readonly property bool isEnter: label.toLowerCase() === "enter" || label.toLowerCase() === "return"
         readonly property bool isEmpty: shape === "empty"
         property bool toggled: isShift ? E4.Ydotool.shiftMode > 0 : false
-        readonly property real unit: 46
+        // The labels follow the text size set in Nexus; the keys grow with them as far as the screen has room
+        readonly property real unit: Math.max(46, Math.min(Math.round(46 * Math.max(1, Config.appearance.font.scale)), Math.floor(((QsWindow.window as QsWindow)?.width ?? 0) / 22)))
         readonly property var widthMultiplier: ({
                 normal: 1,
                 fn: 1,

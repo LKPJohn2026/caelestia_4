@@ -346,7 +346,7 @@ SettingRow {
                     GridLayout {
                         Layout.fillWidth: true
                         Layout.topMargin: Tokens.padding.small
-                        columns: editor.width > 140 * root.effectiveFields.length + 120 ? root.effectiveFields.length : 1
+                        columns: editor.width > (140 * root.effectiveFields.length + 120) * Math.max(1, Config.appearance.font.scale) ? root.effectiveFields.length : 1
                         columnSpacing: Tokens.spacing.small
                         rowSpacing: Tokens.spacing.small
 

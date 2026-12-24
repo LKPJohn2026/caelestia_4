@@ -757,6 +757,7 @@ Item {
                         Layout.fillWidth: true
                         textFormat: TextEdit.PlainText
                         wrapMode: TextEdit.Wrap
+                        font.family: CC.Tokens.font.body.small.family // caelestia4: a size of its own drops the panel's font
                         font.pixelSize: Appearance.font.pixelSize.small
                         color: Colours.palette.m3onSurface
                         background: Rectangle {
@@ -993,6 +994,7 @@ Item {
                         Layout.fillWidth: true
                         textFormat: TextEdit.PlainText
                         wrapMode: TextEdit.Wrap
+                        font.family: CC.Tokens.font.body.small.family // caelestia4: a size of its own drops the panel's font
                         font.pixelSize: Appearance.font.pixelSize.small
                         color: Colours.palette.m3onSurface
                         placeholderText: Translation.tr("Paste the reply here")

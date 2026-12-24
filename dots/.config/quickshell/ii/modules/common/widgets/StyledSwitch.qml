@@ -7,7 +7,7 @@ import QtQuick.Controls
  */
 Switch {
     id: root
-    property real scale: 0.75 // Default in m3 spec is huge af
+    property real scale: 0.75 * (Appearance.followsTextSize(root) ? Appearance.fontScale : 1) // Default in m3 spec is huge af
     implicitHeight: 32 * root.scale
     implicitWidth: 52 * root.scale
     property color activeColor: Appearance?.colors.colPrimary ?? "#685496"

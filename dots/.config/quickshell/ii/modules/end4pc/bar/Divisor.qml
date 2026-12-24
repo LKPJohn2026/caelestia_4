@@ -12,14 +12,14 @@ Item {
     // caelestia4: false unless the vertical bar makes this item with vertical: true (BarControl.verticalProps); read
     // from the config it would flip while a switch to a vertical preset is still tearing the horizontal bar down
     property bool vertical: false
-    property real btnSize: 40
-    property real btnSpacing: 2
+    property real btnSize: Appearance.scaled(40)
+    property real btnSpacing: Appearance.scaled(2)
     property bool isMaterial: Config.options.end4pc.bar.cornerStyle === 3 || Config.options.end4pc.bar.cornerStyle === 4
     property string style: Config.options.end4pc.bar.divider.style // "rect" - "dot" - "space"
-    property int dividerSpacing: Config.options.end4pc.bar.divider.spacing
+    property int dividerSpacing: Appearance.scaled(Config.options.end4pc.bar.divider.spacing)
 
-    width: vertical ? btnSize : (root.style === "space" ? root.dividerSpacing : root.style === "dot" ? dotText.implicitWidth + 10 : (1 + btnSpacing * 3))
-    height: vertical ? (root.style === "space" ? root.dividerSpacing : root.style === "dot" ? dotText.implicitHeight - 4 : (1 + btnSpacing * 3)) : btnSize
+    width: vertical ? btnSize : (root.style === "space" ? root.dividerSpacing : root.style === "dot" ? dotText.implicitWidth + Appearance.scaled(10) : (1 + btnSpacing * 3))
+    height: vertical ? (root.style === "space" ? root.dividerSpacing : root.style === "dot" ? dotText.implicitHeight - Appearance.scaled(4) : (1 + btnSpacing * 3)) : btnSize
 
     Rectangle {
         visible: root.style === "rect"

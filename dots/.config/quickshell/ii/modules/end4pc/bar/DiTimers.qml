@@ -13,8 +13,8 @@ RowLayout {
     // Left margins that keep the fork's glyphs where they were, now in the middle of wider buttons
     anchors {
         fill: parent
-        leftMargin: diTimersRoot.di.isMaterial ? 2 : 3
-        rightMargin: 10
+        leftMargin: diTimersRoot.di.isMaterial ? Appearance.scaled(2) : Appearance.scaled(3)
+        rightMargin: Appearance.scaled(10)
     }
     spacing: 0
 
@@ -29,9 +29,9 @@ RowLayout {
 
     DiButton {
         Layout.fillHeight: true
-        implicitWidth: 28
+        implicitWidth: Appearance.scaled(28)
         icon: diTimersRoot.di.timerRunning() ? "pause" : "play_arrow"
-        iconSize: diTimersRoot.di.isMaterial ? 24 : 16
+        iconSize: diTimersRoot.di.isMaterial ? Appearance.scaled(24) : Appearance.scaled(16)
         color: diTimersRoot.di.contentColor
         label: diTimersRoot.di.timerRunning() ? Tr.tr("Pause") : Tr.tr("Start")
         onClicked: diTimersRoot.di.toggleActiveTimer()
@@ -39,9 +39,9 @@ RowLayout {
 
     DiButton {
         Layout.fillHeight: true
-        implicitWidth: 28
+        implicitWidth: Appearance.scaled(28)
         icon: "stop_circle"
-        iconSize: diTimersRoot.di.isMaterial ? 24 : 16
+        iconSize: diTimersRoot.di.isMaterial ? Appearance.scaled(24) : Appearance.scaled(16)
         color: diTimersRoot.di.contentColor
         label: Translation.tr("Stop")
         onClicked: diTimersRoot.di.resetActiveTimer()

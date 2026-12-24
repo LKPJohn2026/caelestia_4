@@ -49,7 +49,7 @@ ColumnLayout {
     }
 
     spacing: Tokens.spacing.small
-    width: Tokens.sizes.bar.networkWidth
+    width: Math.round(Tokens.sizes.bar.networkWidth * Math.max(1, Config.appearance.font.scale)) // caelestia4: wider with a larger text (Nexus)
 
     // Wireless section
     StyledText {

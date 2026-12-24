@@ -103,6 +103,8 @@ Tips:
   - Used in Quickshell config.
 - `wl-clipboard`
   - Surely needed.
+- `xorg-xrdb`
+  - Tells X11 programs the screen's scale (`hypr/hyprland/x11scale.lua`).
 
 ## illogical-impulse-kde
 caelestia4: no Plasma since 2026-10-27; bluedevil, plasma-nm, polkit-kde-agent, dolphin and systemsettings are

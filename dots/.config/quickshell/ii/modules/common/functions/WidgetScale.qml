@@ -1,4 +1,5 @@
 pragma Singleton
+import QtQuick
 import Quickshell
 
 /**
@@ -24,5 +25,27 @@ Singleton {
             if (p.renderScale !== undefined)
                 return p.renderScale;
         return 0;
+    }
+
+    // Device pixels per logical pixel of the window `item` is in (1 until it is in one). From the window itself:
+    // QsWindow.window is null on a lock surface, and a ShellScreen's ratio is Wayland's whole number (2 on a 1.5x screen)
+    function windowRatio(item): real {
+        return item?.Window.window?.devicePixelRatio ?? 1;
+    }
+
+    // An Image's sourceSize for being drawn `width` x `height`: as many pixels as it covers on the screen, no more.
+    // Qt multiplies sourceSize by the window's ratio itself, but only for image:// providers, SVG and PDF; any other
+    // picture (a PNG, JPG or GIF file, a web address) is decoded at exactly sourceSize and then stretched. A height of 0
+    // leaves it to the picture. An Image with no size of its own takes it from sourceSize: give it one, or it grows
+    function sourceSize(image, width: real, height: real): size {
+        const ratio = windowRatio(image);
+        const k = (renderScale(image) || ratio) / (scaledByQt(image.source) ? ratio : 1);
+        // (less a hair, so 42.0000001 is not 43)
+        return Qt.size(Math.ceil(width * k - 0.01), Math.ceil(height * k - 0.01));
+    }
+    // The rule of QQuickPixmap::isScalableImageFormat (Qt 6.12)
+    function scaledByQt(source): bool {
+        const url = String(source);
+        return /^(image:|data:image\/svg)/.test(url) || (!url.startsWith("data:") && /\.(svgz?|pdf)$/.test(url.replace(/[?#].*$/, "")));
     }
 }

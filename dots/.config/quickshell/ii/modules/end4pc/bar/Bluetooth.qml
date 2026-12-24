@@ -44,7 +44,7 @@ MouseArea {
     cursorShape: Qt.PointingHandCursor
     implicitWidth: vertical
         ? End4PcAppearance.verticalBarWidth
-        : Math.max(contentLoader.item?.implicitWidth ?? 0, Appearance.font.pixelSize.larger) + 8
+        : Math.max(contentLoader.item?.implicitWidth ?? 0, Appearance.font.pixelSize.larger) + Appearance.scaled(8)
     implicitHeight: vertical
         ? Math.max(contentLoader.item?.implicitHeight ?? 0, Appearance.font.pixelSize.larger)
         : End4PcAppearance.barHeight
@@ -68,7 +68,7 @@ MouseArea {
         id: rowContent
 
         RowLayout {
-            spacing: 4
+            spacing: Appearance.scaled(4)
 
             MaterialSymbol {
                 Layout.alignment: Qt.AlignVCenter
@@ -99,7 +99,7 @@ MouseArea {
         id: columnContent
 
         ColumnLayout {
-            spacing: -2
+            spacing: -Appearance.scaled(2)
 
             MaterialSymbol {
                 Layout.alignment: Qt.AlignHCenter
@@ -113,8 +113,8 @@ MouseArea {
             StyledText {
                 textFormat: Text.PlainText
                 Layout.alignment: Qt.AlignHCenter
-                Layout.leftMargin: 2
-                Layout.bottomMargin: 4
+                Layout.leftMargin: Appearance.scaled(2)
+                Layout.bottomMargin: Appearance.scaled(4)
                 visible: true
                 font.pixelSize: Appearance.font.pixelSize.smallest
                 font.features: { "tnum": 1 }

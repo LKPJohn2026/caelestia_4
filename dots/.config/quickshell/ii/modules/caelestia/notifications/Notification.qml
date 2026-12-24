@@ -14,6 +14,7 @@ import qs.modules.caelestia.utils
 import qs.modules.common.widgets as EW // caelestia4: end-4's tooltip, for where a link goes
 import "../../common/functions/untrusted.js" as Untrusted
 import qs.services as E4 // caelestia4: AssistantHandoff, CrashWatch and Translation, for "Ask the agent"
+import qs.modules.common.functions as E4F // caelestia4: WidgetScale, a picture's sourceSize on a scaled screen
 import qs.modules.common as E4C // caelestia4: end-4 Config (Caelestia.Config also has a Config)
 import "../../../services/ai/safety.js" as Safety // caelestia4: visibleText, for the hand-off
 import "askAgent.js" as AskAgent // caelestia4: when "Ask the agent" shows and what it pre-fills
@@ -27,7 +28,8 @@ StyledRect {
     readonly property bool hasImage: (modelData?.image ?? "").length > 0
     readonly property bool hasAppIcon: (modelData?.appIcon ?? "").length > 0
     readonly property int bodyTextFormat: /[<*_`#\[\]]/.test(modelData?.body ?? "") ? Text.MarkdownText : Text.PlainText
-    readonly property int nonAnimHeight: summary.implicitHeight + (root.expanded ? Tokens.spacing.extraSmall * 2 + appName.height + body.height + actions.height + actions.anchors.topMargin : bodyPreview.height) + inner.anchors.margins * 2
+    // caelestia4: never lower than the picture, which small text is
+    readonly property int nonAnimHeight: Math.max(TokenConfig.sizes.notifs.image, summary.implicitHeight + (root.expanded ? Tokens.spacing.extraSmall * 2 + appName.height + body.height + actions.height + actions.anchors.topMargin : bodyPreview.height)) + inner.anchors.margins * 2
     property bool expanded: Config.notifs.openExpanded
     // caelestia4: "Ask the agent about this" (ai.handoff.notifications): hidden while policies.ai is 0 (no AI), for the
     // block list's apps and for CrashWatch's own notifications (they have their own action, with the crash bundle).
@@ -152,13 +154,13 @@ StyledRect {
                     implicitHeight: TokenConfig.sizes.notifs.image
 
                     Image {
+                        id: picture
+
                         anchors.fill: parent
                         source: Qt.resolvedUrl(root.modelData?.image ?? "")
                         fillMode: Image.PreserveAspectCrop
-                        sourceSize: {
-                            const size = TokenConfig.sizes.notifs.image; // caelestia4: Qt applies the devicePixelRatio itself
-                            return Qt.size(size, size);
-                        }
+                        // caelestia4: sharp on a scaled screen
+                        sourceSize: E4F.WidgetScale.sourceSize(picture, TokenConfig.sizes.notifs.image, TokenConfig.sizes.notifs.image)
                         cache: false
                         asynchronous: true
                     }

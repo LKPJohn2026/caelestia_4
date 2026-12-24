@@ -91,7 +91,7 @@ Item {
     readonly property real currentRadius: background.topLeftRadius
     readonly property real currentBorderWidth: background.border.width
 
-    property real padding: root.style?.padding ?? ((root.isMaterial && !root.paintMaterialPill) ? 0 : 5)
+    property real padding: root.style?.padding !== undefined ? Appearance.scaled(root.style.padding) : ((root.isMaterial && !root.paintMaterialPill) ? 0 : Appearance.scaled(5))
 
     readonly property bool isSegmented: root.conf.borderless === "segmented"
     readonly property bool isPanel: root.conf.cornerStyle === 5
@@ -119,7 +119,7 @@ Item {
         return midRadius;
     }
 
-    implicitWidth: vertical && root.isMaterial ? End4PcAppearance.baseVerticalBarWidth - 6 : (gridLayout.implicitWidth + padding * 2)
+    implicitWidth: vertical && root.isMaterial ? End4PcAppearance.baseVerticalBarWidth - Appearance.scaled(6) : (gridLayout.implicitWidth + padding * 2)
     implicitHeight: vertical ? (gridLayout.implicitHeight + padding * 2) : End4PcAppearance.baseBarHeight
 
     default property alias items: gridLayout.children
@@ -128,10 +128,10 @@ Item {
         id: background
         anchors {
             fill: parent
-            topMargin: root.vertical ? 0 : 4
-            bottomMargin: root.vertical ? 0 : 4
-            leftMargin: root.vertical ? 4 : 0
-            rightMargin: root.vertical ? 4 : 0
+            topMargin: root.vertical ? 0 : Appearance.scaled(4)
+            bottomMargin: root.vertical ? 0 : Appearance.scaled(4)
+            leftMargin: root.vertical ? Appearance.scaled(4) : 0
+            rightMargin: root.vertical ? Appearance.scaled(4) : 0
         }
         color: root.morphEdge !== ""
             ? End4PcAppearance.colUiPopupBackground

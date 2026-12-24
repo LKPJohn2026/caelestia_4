@@ -212,7 +212,7 @@ MouseArea {
                 anchors.centerIn: parent
                 horizontalAlignment: Text.AlignHCenter
                 verticalAlignment: Text.AlignVCenter
-                iconSize: 24
+                iconSize: Appearance.scaled(24)
                 text: {
                     if (root.context.targetAction === LockContext.ActionEnum.Unlock) {
                         return root.ctrlHeld ? "coffee" : "arrow_right_alt";

@@ -2543,8 +2543,8 @@ msgstr "允许画面撕裂"
 msgid "Sharp X11 apps on scaled displays"
 msgstr "缩放显示器上的 X11 应用保持清晰"
 
-msgid "X11 apps draw at scale 1 instead of being stretched (they may look smaller)"
-msgstr "X11 应用按 1 倍缩放绘制，不再被拉伸（可能显得更小）"
+msgid "X11 apps draw sharp instead of being stretched (the few that ignore the display scale look smaller)"
+msgstr "X11 应用以清晰画面显示，而不是被拉伸（少数忽略显示缩放的应用会显得较小）"
 
 msgid "Windows"
 msgstr "窗口"

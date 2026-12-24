@@ -86,7 +86,7 @@ Singleton {
                 root.osLogo = Qt.resolvedUrl("../assets/logo.svg"); // caelestia4: path relative to modules/caelestia
                 root.isDefaultLogo = true;
             } else if (GlobalConfig.general.logo) {
-                root.osLogo = Quickshell.iconPath(GlobalConfig.general.logo, true) || "file://" + Paths.absolutePath(GlobalConfig.general.logo);
+                root.osLogo = Quickshell.iconPath(GlobalConfig.general.logo, true) || Quickshell.iconPath(Paths.absolutePath(GlobalConfig.general.logo)); // caelestia4: not file://, which Qt draws soft on a scaled screen
                 root.isDefaultLogo = false;
             } else if (logo) {
                 root.osLogo = logo;

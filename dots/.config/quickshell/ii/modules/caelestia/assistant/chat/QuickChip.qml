@@ -17,7 +17,7 @@ StyledRect {
     property bool dropDown: false
     property bool open: false // its picker is shown: the arrow turns, the chip is selected
     property bool selected: false
-    property real maximumLabelWidth: 170
+    property real maximumLabelWidth: Math.round(170 * Math.max(1, Config.appearance.font.scale))
     readonly property bool highlighted: root.open || root.selected
 
     signal clicked

@@ -23,7 +23,7 @@ Item {
 
     Layout.alignment: Qt.AlignHCenter | Qt.AlignVCenter
     implicitWidth: contentItem.implicitWidth
-    implicitHeight: 40
+    implicitHeight: Appearance.scaledFor(root, 40)
 
     property Component delegate: ToolbarTabButton {
         required property int index

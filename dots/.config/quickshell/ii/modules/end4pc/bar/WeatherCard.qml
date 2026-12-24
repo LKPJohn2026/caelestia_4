@@ -34,7 +34,7 @@ Rectangle {
         MaterialShapeWrappedMaterialSymbol {
             id: symbolShape
             shape: root.shape
-            implicitSize: 36
+            implicitSize: Appearance.scaled(36)
             iconSize: Appearance.font.pixelSize.large
             fill: 1
             color: root.shapeColor

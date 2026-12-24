@@ -52,7 +52,7 @@ Item {
         return Safety.visibleText(text ?? "").replace(/\n/g, "⏎");
     }
 
-    implicitWidth: 360
+    implicitWidth: Math.round(360 * Math.max(1, Config.appearance.font.scale))
     implicitHeight: content.implicitHeight
 
     RowLayout {

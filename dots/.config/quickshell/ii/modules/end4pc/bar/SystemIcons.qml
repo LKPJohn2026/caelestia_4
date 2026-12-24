@@ -29,8 +29,8 @@ Item {
 
     readonly property color iconColor: root.contentColorOverridden ? root.contentColor : (root.isDi ? Appearance.colors.colOnLayer1 : (root.isMaterial ? Appearance.colors.colOnPrimary : Appearance.colors.colOnLayer1))
 
-    implicitWidth: root.vertical ? 32 : flow.implicitWidth + (root.isMaterial ? 12 : 4)
-    implicitHeight: root.vertical ? flow.implicitHeight + 4 : 32
+    implicitWidth: root.vertical ? Appearance.scaled(32) : flow.implicitWidth + (root.isMaterial ? Appearance.scaled(12) : Appearance.scaled(4))
+    implicitHeight: root.vertical ? flow.implicitHeight + Appearance.scaled(4) : Appearance.scaled(32)
 
     function toggleSidebar(): void {
         BarControl.toggleDrawer(root.QsWindow.window?.screen ?? null, "sidebar");
@@ -81,7 +81,7 @@ Item {
         id: flow
         anchors.centerIn: parent
         flow: root.vertical ? Flow.TopToBottom : Flow.LeftToRight
-        spacing: isMaterial ? 2 : root.vertical ? 6 : 10
+        spacing: isMaterial ? Appearance.scaled(2) : root.vertical ? Appearance.scaled(6) : Appearance.scaled(10)
 
         Revealer {
             id: volumeReveal
@@ -96,7 +96,7 @@ Item {
                     id: volumeRowLayout
                     visible: !root.vertical
                     anchors.centerIn: parent
-                    spacing: 3
+                    spacing: Appearance.scaled(3)
 
                     MaterialSymbol {
                         Layout.alignment: Qt.AlignVCenter

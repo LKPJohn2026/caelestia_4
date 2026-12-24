@@ -34,11 +34,12 @@ Item {
     readonly property real nonAnimHeight: ((content.item as Content)?.nonAnimHeight ?? 0) + totalPadding
     property real offsetScale: shouldBeActive ? 0 : 1
     property real sidebarLerp
+    readonly property int panelWidth: Math.round(Tokens.sizes.utilities.width * Math.max(1, Config.appearance.font.scale)) // caelestia4: wider with a larger text (Nexus)
 
     visible: offsetScale < 1
     anchors.bottomMargin: (-implicitHeight - 5) * offsetScale
     implicitHeight: content.implicitHeight + totalPadding
-    implicitWidth: sidebar.width * (1 - sidebar.offsetScale) * horizontalStretch * sidebarLerp + Tokens.sizes.utilities.width * (1 - sidebarLerp)
+    implicitWidth: sidebar.width * (1 - sidebar.offsetScale) * horizontalStretch * sidebarLerp + panelWidth * (1 - sidebarLerp)
     opacity: 1 - offsetScale
 
     states: State {

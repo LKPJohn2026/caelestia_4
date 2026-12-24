@@ -10,13 +10,16 @@ import qs.modules.common.functions
 ComboBox {
     id: root
 
+    // caelestia4: the popup lies in the window's overlay, so its texts ask for this box's size, not their own
+    readonly property QtObject textSizes: Appearance.textSizesFor(root)
+
     property string buttonIcon: ""
     property real buttonRadius: height / 2
     property color colBackground: Appearance.colors.colSecondaryContainer
     property color colBackgroundHover: Appearance.colors.colSecondaryContainerHover
     property color colBackgroundActive: Appearance.colors.colSecondaryContainerActive
 
-    implicitHeight: 40
+    implicitHeight: Appearance.scaledFor(root, 40)
     Layout.fillWidth: true
 
     background: Rectangle {
@@ -38,7 +41,7 @@ ComboBox {
         x: root.width - width - 16
         y: root.height / 2 - height / 2
         text: "keyboard_arrow_down"
-        iconSize: Appearance.font.pixelSize.larger
+        iconSize: root.textSizes.larger
         color: Appearance.colors.colOnSecondaryContainer
 
         rotation: root.popup.visible ? 180 : 0
@@ -69,7 +72,7 @@ ComboBox {
                         }
                         return root.buttonIcon;
                     }
-                    iconSize: Appearance.font.pixelSize.larger
+                    iconSize: root.textSizes.larger
                     color: Appearance.colors.colOnSecondaryContainer
                 }
             }
@@ -88,7 +91,7 @@ ComboBox {
     delegate: ItemDelegate {
         id: itemDelegate
         width: ListView.view ? ListView.view.width : root.width
-        implicitHeight: 40
+        implicitHeight: Appearance.scaledFor(root, 40)
 
         required property var model
         required property int index
@@ -128,19 +131,19 @@ ComboBox {
 
             Loader {
                 Layout.alignment: Qt.AlignVCenter
-                Layout.preferredHeight: Appearance.font.pixelSize.larger
+                Layout.preferredHeight: root.textSizes.larger
                 active: typeof itemDelegate.model === 'object' && itemDelegate.model?.icon?.length > 0
                 visible: active
 
                 sourceComponent: Item {
                     implicitWidth: icon.implicitWidth
-                    implicitHeight: Appearance.font.pixelSize.larger
+                    implicitHeight: root.textSizes.larger
 
                     MaterialSymbol {
                         id: icon
                         anchors.centerIn: parent
                         text: itemDelegate.model?.icon ?? ""
-                        iconSize: Appearance.font.pixelSize.larger
+                        iconSize: root.textSizes.larger
                         color: itemDelegate.colText
                     }
                 }
@@ -148,7 +151,8 @@ ComboBox {
 
             StyledText {
                 Layout.fillWidth: true
-                Layout.preferredHeight: Appearance.font.pixelSize.larger
+                Layout.preferredHeight: root.textSizes.larger
+                font.pixelSize: root.textSizes.small
                 color: itemDelegate.colText
                 text: itemDelegate.model[root.textRole]
                 elide: Text.ElideRight
@@ -168,7 +172,7 @@ ComboBox {
         }
         scale: drawnScale
         transformOrigin: Popup.TopLeft
-        readonly property real popupHeight: Math.min(listView.contentHeight + topPadding + bottomPadding, 300)
+        readonly property real popupHeight: Math.min(listView.contentHeight + topPadding + bottomPadding, Appearance.scaledFor(root, 300))
         y: opensUp ? -popupHeight - 4 : root.height + 4
         width: root.width
         height: popupHeight

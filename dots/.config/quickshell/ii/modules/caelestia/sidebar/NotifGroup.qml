@@ -9,6 +9,7 @@ import qs.modules.caelestia.components
 import qs.modules.caelestia.components.effects
 import qs.modules.caelestia.adapters
 import qs.modules.caelestia.utils
+import qs.modules.common.functions as E4F // caelestia4: WidgetScale, a picture's sourceSize on a scaled screen
 
 StyledRect {
     id: root
@@ -83,12 +84,12 @@ StyledRect {
                 id: imageComp
 
                 Image {
+                    id: picture
+
                     source: Qt.resolvedUrl(root.image)
                     fillMode: Image.PreserveAspectCrop
-                    sourceSize: {
-                        const size = TokenConfig.sizes.notifs.image; // caelestia4: Qt applies the devicePixelRatio itself
-                        return Qt.size(size, size);
-                    }
+                    // caelestia4: sharp on a scaled screen
+                    sourceSize: E4F.WidgetScale.sourceSize(picture, TokenConfig.sizes.notifs.image, TokenConfig.sizes.notifs.image)
                     cache: false
                     asynchronous: true
                     width: TokenConfig.sizes.notifs.image

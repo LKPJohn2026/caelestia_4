@@ -216,6 +216,13 @@ Scope {
 
                         // Periodic table (end-4 data)
                         Item {
+                            id: tablePage
+
+                            // The largest tile with which the whole table fits the page (the empty row takes no room: a Column skips it)
+                            readonly property int rows: PTable.elements.length + PTable.series.length
+                            readonly property int columns: Math.max(...PTable.elements.map(r => r.length), ...PTable.series.map(r => r.length))
+                            readonly property int tileRoom: Math.floor(Math.min((width - Tokens.spacing.small * (columns - 1)) / columns, (height - Tokens.spacing.small * (rows - 1)) / rows))
+
                             Column {
                                 anchors.centerIn: parent
                                 spacing: Tokens.spacing.small
@@ -234,7 +241,9 @@ Scope {
                                         Repeater {
                                             model: tableRow.modelData
 
-                                            ElementTile {}
+                                            ElementTile {
+                                                size: Math.max(24, Math.min(naturalSize, tablePage.tileRoom))
+                                            }
                                         }
                                     }
                                 }

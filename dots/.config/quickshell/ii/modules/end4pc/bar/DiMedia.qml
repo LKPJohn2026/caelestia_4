@@ -57,11 +57,11 @@ Item {
 
         Rectangle {
             id: artMask
-            width: diMediaRoot.di.isMaterial ? diMediaRoot.di.pillHeight : diMediaRoot.di.pillHeight - 8
+            width: diMediaRoot.di.isMaterial ? diMediaRoot.di.pillHeight : diMediaRoot.di.pillHeight - Appearance.scaled(8)
             height: width
             anchors {
                 left: parent.left
-                leftMargin: diMediaRoot.di.isMaterial ? 0 : 4
+                leftMargin: diMediaRoot.di.isMaterial ? 0 : Appearance.scaled(4)
                 verticalCenter: parent.verticalCenter
             }
             radius: diMediaRoot.di.isMaterial ? Appearance.rounding.full : Appearance.rounding.small
@@ -84,15 +84,14 @@ Item {
                 fillMode: Image.PreserveAspectCrop
                 source: diMediaRoot.artUrl
                 asynchronous: true
-                sourceSize.width: artMask.width * 2
-                sourceSize.height: artMask.height * 2
+                sourceSize: WidgetScale.sourceSize(artImage, artMask.width, artMask.height)
                 visible: diMediaRoot.artUrl !== "" && status === Image.Ready
             }
 
             MaterialSymbol {
                 anchors.centerIn: parent
                 text: "music_note"
-                iconSize: 14
+                iconSize: Appearance.scaled(14)
                 color: Appearance.colors.colOnLayer1
                 visible: !artImage.visible
             }
@@ -119,14 +118,14 @@ Item {
             id: trackInfoColumn
             anchors {
                 left: artMask.right
-                leftMargin: 8
+                leftMargin: Appearance.scaled(8)
                 verticalCenter: parent.verticalCenter
                 right: mediaControlsRow.visible ? mediaControlsRow.left
                     : (visualizerCanvas.visible ? visualizerCanvas.left
                     : (islandVisualizer.visible ? islandVisualizer.left : parent.right))
-                rightMargin: 8
+                rightMargin: Appearance.scaled(8)
             }
-            spacing: diMediaRoot.di.isMaterial ? -2 : -4
+            spacing: diMediaRoot.di.isMaterial ? -Appearance.scaled(2) : -Appearance.scaled(4)
             opacity: diMediaRoot.di.mediaTrackInfoVisible ? 1 : 0
 
             Behavior on opacity {
@@ -163,14 +162,14 @@ Item {
 
             // The expanded pill's width (the island reads mediaTextContentWidth)
             readonly property real computedContentWidth: artMask.width
-                + (diMediaRoot.di.isMaterial ? 14 : 8)
+                + (diMediaRoot.di.isMaterial ? Appearance.scaled(14) : Appearance.scaled(8))
                 + trackInfoColumn.widestLineWidth
-                + 12
+                + Appearance.scaled(12)
                 + (mediaControlsRow.visible ? mediaControlsRow.implicitWidth
                     : (visualizerCanvas.visible ? visualizerCanvas.width
                     : (islandVisualizer.visible ? islandVisualizer.width : 0)))
-                + (diMediaRoot.di.isMaterial ? 0 : 4)
-                + 10
+                + (diMediaRoot.di.isMaterial ? 0 : Appearance.scaled(4))
+                + Appearance.scaled(10)
 
             onComputedContentWidthChanged: diMediaRoot.di.mediaTextContentWidth = trackInfoColumn.computedContentWidth
             Component.onCompleted: diMediaRoot.di.mediaTextContentWidth = trackInfoColumn.computedContentWidth
@@ -182,11 +181,11 @@ Item {
             id: visualizerCanvas
             anchors {
                 right: mediaControlsRow.visible ? mediaControlsRow.left : parent.right
-                rightMargin: mediaControlsRow.visible ? 6 : 10
+                rightMargin: mediaControlsRow.visible ? Appearance.scaled(6) : Appearance.scaled(10)
                 verticalCenter: parent.verticalCenter
             }
             // Beside the controls only what the collapsed pill (mediaCollapsedWidth) has left between cover and buttons
-            width: mediaControlsRow.visible ? 28 : diMediaRoot.di.isMaterial ? 60 : 50
+            width: mediaControlsRow.visible ? Appearance.scaled(28) : diMediaRoot.di.isMaterial ? Appearance.scaled(60) : Appearance.scaled(50)
             height: diMediaRoot.di.isMaterial ? diMediaRoot.di.pillHeight * 1.5 : diMediaRoot.di.pillHeight * 0.85
             // Not in the bar's own pill while the shape stands in for it (the shape's copy of this view hides its lead)
             live: (diMediaRoot.player?.isPlaying ?? false) && diMediaRoot.di.live
@@ -202,14 +201,14 @@ Item {
             id: islandVisualizer
             anchors {
                 right: parent.right
-                rightMargin: 10
+                rightMargin: Appearance.scaled(10)
                 verticalCenter: parent.verticalCenter
             }
             height: diMediaRoot.di.isMaterial ? diMediaRoot.di.pillHeight * 1.5 : diMediaRoot.di.pillHeight * 0.85
             isMaterial: false
             barCount: 5
-            dotSize: 3
-            dotSpacing: 3
+            dotSize: Appearance.scaled(3)
+            dotSpacing: Appearance.scaled(3)
             maxBarHeight: height
             contentColor: diMediaRoot.di.contentColor
             contentColorOverridden: true
@@ -220,7 +219,7 @@ Item {
             id: mediaControlsRow
             anchors {
                 right: parent.right
-                rightMargin: diMediaRoot.di.isMaterial ? 2 : 4
+                rightMargin: diMediaRoot.di.isMaterial ? Appearance.scaled(2) : Appearance.scaled(4)
                 top: parent.top
                 bottom: parent.bottom
             }
@@ -232,7 +231,7 @@ Item {
                 Layout.fillHeight: true
                 visible: diMediaRoot.player?.canGoPrevious ?? false
                 icon: "skip_previous"
-                iconSize: diMediaRoot.di.isMaterial ? 20 : 16
+                iconSize: diMediaRoot.di.isMaterial ? Appearance.scaled(20) : Appearance.scaled(16)
                 color: diMediaRoot.di.contentColor
                 label: Tr.tr("Previous track")
                 onClicked: diMediaRoot.player?.previous()
@@ -241,7 +240,7 @@ Item {
             DiButton {
                 Layout.fillHeight: true
                 icon: (diMediaRoot.player?.isPlaying ?? false) ? "pause" : "play_arrow"
-                iconSize: diMediaRoot.di.isMaterial ? 20 : 18
+                iconSize: diMediaRoot.di.isMaterial ? Appearance.scaled(20) : Appearance.scaled(18)
                 color: diMediaRoot.di.contentColor
                 label: (diMediaRoot.player?.isPlaying ?? false) ? Tr.tr("Pause") : Translation.tr("Play")
                 onClicked: diMediaRoot.player?.togglePlaying()
@@ -251,7 +250,7 @@ Item {
                 Layout.fillHeight: true
                 visible: diMediaRoot.player?.canGoNext ?? false
                 icon: "skip_next"
-                iconSize: diMediaRoot.di.isMaterial ? 20 : 16
+                iconSize: diMediaRoot.di.isMaterial ? Appearance.scaled(20) : Appearance.scaled(16)
                 color: diMediaRoot.di.contentColor
                 label: Tr.tr("Next track")
                 onClicked: diMediaRoot.player?.next()

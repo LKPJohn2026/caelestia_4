@@ -78,6 +78,7 @@ Rectangle {
                 StyledText {
                     id: providerName
                     anchors.centerIn: parent
+                    font.family: CC.Tokens.font.body.small.family // caelestia4: a size of its own drops the panel's font
                     font.pixelSize: Appearance.font.pixelSize.large
                     color: Colours.palette.m3onSecondaryContainer
                     text: Booru.providers[root.responseData.provider].name
@@ -93,6 +94,7 @@ Rectangle {
                 StyledText {
                     id: pageNumber
                     anchors.centerIn: parent
+                    font.family: CC.Tokens.font.body.small.family // caelestia4: a size of its own drops the panel's font
                     font.pixelSize: Appearance.font.pixelSize.smaller
                     color: Colours.palette.m3onSurface
                     // text: `Page ${root.responseData.page}`
@@ -148,6 +150,7 @@ Rectangle {
             id: messageText
             Layout.fillWidth: true
             visible: root.responseData.message.length > 0
+            font.family: CC.Tokens.font.body.small.family // caelestia4: a size of its own drops the panel's font
             font.pixelSize: Appearance.font.pixelSize.small
             color: Colours.palette.m3onSurface
             text: Untrusted.markdownSafe(root.responseData.message) // caelestia4: no remote images or HTML

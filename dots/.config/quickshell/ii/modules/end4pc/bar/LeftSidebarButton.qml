@@ -34,8 +34,8 @@ PcRippleButton {
 
     visible: aiChatEnabled || translatorEnabled || animeEnabled
 
-    implicitWidth: 32
-    implicitHeight: 32
+    implicitWidth: Appearance.scaled(32)
+    implicitHeight: Appearance.scaled(32)
 
     buttonRadius: Appearance.rounding.full
     colBackground: isMaterial ? Appearance.colors.colPrimaryContainer : "transparent"
@@ -76,8 +76,8 @@ PcRippleButton {
     CustomIcon {
         id: distroIcon
         anchors.centerIn: parent
-        width: root.isMaterial ? (root.vertical ? 24 : 22) : 19.5
-        height: root.isMaterial ? (root.vertical ? 24 : 22) : 19.5
+        width: root.isMaterial ? (root.vertical ? Appearance.scaled(24) : Appearance.scaled(22)) : Appearance.scaled(19.5)
+        height: root.isMaterial ? (root.vertical ? Appearance.scaled(24) : Appearance.scaled(22)) : Appearance.scaled(19.5)
         source: End4PcAppearance.customDistroIcon || SystemInfo.distroIcon
         colorize: End4PcAppearance.customColorizeIcon
         color: root.iconColor
@@ -88,11 +88,11 @@ PcRippleButton {
             anchors {
                 bottom: parent.bottom
                 right: parent.right
-                bottomMargin: -2
-                rightMargin: -2
+                bottomMargin: -Appearance.scaled(2)
+                rightMargin: -Appearance.scaled(2)
             }
-            implicitWidth: 8
-            implicitHeight: 8
+            implicitWidth: Appearance.scaled(8)
+            implicitHeight: Appearance.scaled(8)
             radius: Appearance.rounding.full
             color: Appearance.colors.colTertiary
             Behavior on opacity {

@@ -40,7 +40,7 @@ Item {
         return IconPath.iconPath(AppSearch.guessIcon(root.activeAppClass), IconPath.iconPath("user-desktop", "image-missing"));
     }
 
-    implicitWidth: vertical ? End4PcAppearance.verticalBarWidth : Math.min(colLayout.implicitWidth + 12, 280)
+    implicitWidth: vertical ? End4PcAppearance.verticalBarWidth : Math.min(colLayout.implicitWidth + Appearance.scaled(12), Appearance.scaled(280))
     implicitHeight: vertical ? iconItem.implicitHeight : End4PcAppearance.barHeight
 
     // Vertical
@@ -48,13 +48,13 @@ Item {
         id: iconItem
         visible: root.vertical
         anchors.centerIn: parent
-        implicitWidth: 22
-        implicitHeight: 22
+        implicitWidth: Appearance.scaled(22)
+        implicitHeight: Appearance.scaled(22)
 
         IconImage {
             anchors.centerIn: parent
             source: root.mainAppIconSource
-            implicitSize: 18
+            implicitSize: Appearance.scaled(18)
             visible: root.mainAppIconSource !== ""
         }
     }
@@ -66,8 +66,8 @@ Item {
         anchors.verticalCenter: parent.verticalCenter
         anchors.left: parent.left
         anchors.right: parent.right
-        anchors.leftMargin: 6
-        spacing: -4
+        anchors.leftMargin: Appearance.scaled(6)
+        spacing: -Appearance.scaled(4)
 
         StyledText {
             textFormat: Text.PlainText

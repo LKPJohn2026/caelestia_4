@@ -33,7 +33,7 @@ StyledPopup {
                 shape: MaterialShape.Shape.ClamShell
                 text: "battery_android_full"
                 iconSize: Appearance.font.pixelSize.large
-                implicitSize: 36
+                implicitSize: Appearance.scaled(36)
                 color: Appearance.colors.colPrimaryContainer
                 colSymbol: Appearance.colors.colPrimary
             }
@@ -96,7 +96,7 @@ StyledPopup {
                     ? Translation.tr("%1 cycles").arg(End4PcBattery.chargeCycles)
                     : Translation.tr("N/A")
                 sublabelColor: Appearance.colors.colOnSurfaceVariant
-                cardWidth: 160
+                cardWidth: Appearance.scaled(160)
             }
 
             ResourceCard {
@@ -113,7 +113,7 @@ StyledPopup {
                         ? Translation.tr("Plugged in")
                         : Translation.tr("On battery")
                 sublabelColor: Appearance.colors.colOnSurfaceVariant
-                cardWidth: 160
+                cardWidth: Appearance.scaled(160)
             }
         }
     }

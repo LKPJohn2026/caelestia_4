@@ -34,8 +34,7 @@ Rectangle {
         anchors.fill: parent
         anchors.margins: root.border.width
         source: `${FileUtils.fileUrl(root.picturePath)}?${root.revision}`
-        sourceSize.width: width * 2
-        sourceSize.height: height * 2
+        sourceSize: WidgetScale.sourceSize(avatarImage, width * 1.1, height * 1.1) // 1.1: the bar's avatar grows that much under the pointer
         fillMode: Image.PreserveAspectCrop
         cache: false
         visible: status === Image.Ready

@@ -94,7 +94,7 @@ Item {
             readonly property real size: Math.min(root.width, root.height) * (Math.min(root.width, root.height) < 60 ? 0.6 : 0.32)
 
             anchors.centerIn: parent
-            implicitSize: Math.min(size, 96)
+            implicitSize: Math.round(Math.min(size, 96) / 2) * 2 // even: a fraction is stretched, an odd one is at 1.5x
             source: root.iconPath
             mipmap: true
         }

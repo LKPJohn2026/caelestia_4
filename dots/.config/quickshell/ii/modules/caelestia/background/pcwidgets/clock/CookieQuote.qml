@@ -40,7 +40,7 @@ Item {
             MaterialSymbol {
                 id: quoteIcon
                 anchors.top: parent.top
-                iconSize: Appearance.font.pixelSize.huge
+                iconSize: Appearance.font.basePixelSize.huge
                 text: "format_quote"
                 color: Appearance.colors.colOnSecondaryContainer
             }
@@ -52,7 +52,7 @@ Item {
                 color: Appearance.colors.colOnSecondaryContainer
                 font {
                     family: Config.options.background.widgets.clock.quote.followClock ? Config.options.background.widgets.clock.digital.font.family : Appearance.font.family.reading 
-                    pixelSize: Appearance.font.pixelSize.large
+                    pixelSize: Appearance.font.basePixelSize.large
                     weight: Font.Normal
                 }
             }

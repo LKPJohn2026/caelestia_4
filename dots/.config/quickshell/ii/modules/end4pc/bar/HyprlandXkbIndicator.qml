@@ -16,13 +16,13 @@ Loader {
     property color color: Appearance.colors.colOnSurfaceVariant
 
     sourceComponent: Item {
-        implicitWidth: root.vertical ? 0 : rowLayout.implicitWidth + 8
-        implicitHeight: root.vertical ? rowLayout.implicitHeight + 6 : 0
+        implicitWidth: root.vertical ? 0 : rowLayout.implicitWidth + Appearance.scaled(8)
+        implicitHeight: root.vertical ? rowLayout.implicitHeight + Appearance.scaled(6) : 0
 
         RowLayout {
             id: rowLayout
             anchors.centerIn: parent
-            spacing: 5
+            spacing: Appearance.scaled(5)
 
             StyledText {
                 id: layoutCodeText

@@ -1,6 +1,7 @@
 import QtQuick
 import Quickshell
 import qs.modules.common.functions
+import Caelestia.Config as CC // caelestia4: the text size set in Nexus
 pragma Singleton
 pragma ComponentBehavior: Bound
 
@@ -14,6 +15,30 @@ Singleton {
     property QtObject font
     property QtObject sizes
     property string syntaxHighlightingTheme
+
+    // caelestia4: Nexus > Look & feel > Text size (c:appearance.font.scale, 0.7 to 1.5). Caelestia multiplies its own
+    // sizes by it, and font.pixelSize below does the same, so the end-4 bar, island, popouts, lock and Assistant follow
+    readonly property real fontScale: {
+        const scale = CC.GlobalConfig.appearance.font.scale;
+        return scale > 0 ? scale : 1;
+    }
+    // A length that has to keep its proportion to the text beside it: an icon, a row, a box around a label. Whole
+    // pixels, and exactly `length` at 100 %
+    function scaled(length: real): real {
+        return root.fontScale === 1 ? length : Math.round(length * root.fontScale);
+    }
+    // Desktop widgets don't follow the text size: a preset places them on a canvas and scales each one as a whole
+    // (WidgetScale), so their text would outgrow its card. They take font.basePixelSize, and a control that is used both
+    // there and elsewhere asks with these two, which know from its parents where it is
+    function followsTextSize(item: var): bool {
+        return root.fontScale !== 1 && !(WidgetScale.renderScale(item) > 0);
+    }
+    function textSizesFor(item: var): QtObject {
+        return root.followsTextSize(item) ? root.font.pixelSize : root.font.basePixelSize;
+    }
+    function scaledFor(item: var, length: real): real {
+        return root.followsTextSize(item) ? root.scaled(length) : length;
+    }
 
     // Transparency. The quadratic functions were derived from analysis of hand-picked transparency values.
     ColorQuantizer {
@@ -263,16 +288,29 @@ Singleton {
                 "wght": 550, // Weight (Lowered to compensate for increased grade)
             })
         }
+        // caelestia4: the sizes at 100 %, for what does not follow the text size (see followsTextSize)
+        readonly property QtObject basePixelSize: QtObject {
+            readonly property int smallest: 10
+            readonly property int smaller: 12
+            readonly property int smallie: 13
+            readonly property int small: 15
+            readonly property int normal: 16
+            readonly property int large: 17
+            readonly property int larger: 19
+            readonly property int huge: 22
+            readonly property int hugeass: 23
+            readonly property int title: huge
+        }
         property QtObject pixelSize: QtObject {
-            property int smallest: 10
-            property int smaller: 12
-            property int smallie: 13
-            property int small: 15
-            property int normal: 16
-            property int large: 17
-            property int larger: 19
-            property int huge: 22
-            property int hugeass: 23
+            property int smallest: root.scaled(10)
+            property int smaller: root.scaled(12)
+            property int smallie: root.scaled(13)
+            property int small: root.scaled(15)
+            property int normal: root.scaled(16)
+            property int large: root.scaled(17)
+            property int larger: root.scaled(19)
+            property int huge: root.scaled(22)
+            property int hugeass: root.scaled(23)
             property int title: huge
         }
     }
@@ -426,8 +464,9 @@ Singleton {
         property real fabShadowRadius: 5
         property real fabHoveredShadowRadius: 7
         property real hyprlandGapsOut: 5
-        property real mediaControlsWidth: 440
-        property real mediaControlsHeight: 160
+        // caelestia4: the island's player and panel (the card without elevationMargin on both sides) grow with their text
+        property real mediaControlsWidth: root.scaled(440 - elevationMargin * 2) + elevationMargin * 2
+        property real mediaControlsHeight: root.scaled(160 - elevationMargin * 2) + elevationMargin * 2
         property real notificationPopupWidth: 410
         property real osdWidth: 180
         property real searchWidthCollapsed: 210

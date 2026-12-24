@@ -19,8 +19,8 @@ Item {
     onTextChanged: updateText()
 
     property bool searching: false
-    property real searchPixelSize: Appearance.font.pixelSize.small
-    property real renderPixelSize: Appearance.font.pixelSize.small
+    property real searchPixelSize: Appearance.textSizesFor(root).small
+    property real renderPixelSize: Appearance.textSizesFor(root).small
     font.pixelSize: searching ? searchPixelSize : (renderPixelSize * scaleFactor)
 
     function updateText() {

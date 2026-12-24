@@ -110,9 +110,14 @@ Singleton {
     readonly property bool magnifying: position === "bottom" && root.dock.magnify
     readonly property real magnification: Math.max(1, Math.min(2.2, root.dock.magnification ?? 1.2))
     readonly property real headroom: magnifying ? Math.ceil((magnification - 1) * (iconSize + 14)) + 6 : 0
-    readonly property real thickness: (root.dock.height ?? 70) + (iconSize - defaultIconSize) + Appearance.sizes.elevationMargin + Appearance.sizes.hyprlandGapsOut
+    // caelestia4: the dock keeps the preset's icon size whatever the text size is (Appearance.fontScale). Only its media
+    // card has text: a larger one makes the card longer (mediaLength), and the dock thicker where its two lines need it
+    readonly property real band: (root.dock.height ?? 70) + (iconSize - defaultIconSize)
+    readonly property real mediaBand: !vertical && root.dock.showMedia && Appearance.fontScale > 1
+        ? Appearance.scaled(37) + mediaInnerMargin + mediaOuterMargin + Appearance.sizes.hyprlandGapsOut - Appearance.sizes.elevationMargin : 0
+    readonly property real thickness: Math.max(band, mediaBand) + Appearance.sizes.elevationMargin + Appearance.sizes.hyprlandGapsOut
     readonly property real activeSpacing: -4
-    readonly property real mediaLength: 240
+    readonly property real mediaLength: Appearance.scaled(240)
     readonly property real dotWidth: 10
     readonly property real dotHeight: 4
     readonly property real dotSpacing: 3

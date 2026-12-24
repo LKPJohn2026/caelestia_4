@@ -104,7 +104,10 @@ Scope {
                 E4.PolkitService.submit(input.text);
             }
 
-            implicitWidth: 480
+            // Sizes around texts and icons, which follow the text size set in Nexus
+            readonly property real textScale: Math.max(1, Config.appearance.font.scale)
+
+            implicitWidth: Math.round(480 * textScale)
             implicitHeight: layout.implicitHeight + Tokens.padding.extraLarge * 2
             radius: Tokens.rounding.extraLarge
             color: Colours.tPalette.m3surface
@@ -170,8 +173,8 @@ Scope {
                 Item {
                     Layout.alignment: Qt.AlignHCenter
                     Layout.bottomMargin: Tokens.spacing.small
-                    implicitWidth: 72
-                    implicitHeight: 72
+                    implicitWidth: Math.round(72 * dialog.textScale)
+                    implicitHeight: implicitWidth
 
                     StyledRect {
                         anchors.fill: parent
@@ -192,14 +195,14 @@ Scope {
                         anchors.right: parent.right
                         anchors.bottom: parent.bottom
                         anchors.margins: -4
-                        implicitWidth: 30
-                        implicitHeight: 30
+                        implicitWidth: Math.round(30 * dialog.textScale)
+                        implicitHeight: implicitWidth
                         radius: Tokens.rounding.full
                         color: Colours.palette.m3surfaceContainerHighest
 
                         IconImage {
                             anchors.centerIn: parent
-                            implicitSize: 20
+                            implicitSize: Math.round(10 * dialog.textScale) * 2 // even, so it stays sharp and centred
                             source: visible ? Quickshell.iconPath(root.flow.iconName, "dialog-password") : ""
                         }
                     }
@@ -248,7 +251,7 @@ Scope {
 
                     Layout.fillWidth: true
                     Layout.topMargin: Tokens.spacing.medium
-                    implicitHeight: 56
+                    implicitHeight: Math.round(56 * dialog.textScale)
                     radius: Tokens.rounding.full
                     color: Colours.palette.m3surfaceContainerHigh
                     border.width: input.activeFocus || dialog.failed ? 2 : 0

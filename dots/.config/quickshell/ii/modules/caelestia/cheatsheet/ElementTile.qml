@@ -10,9 +10,15 @@ StyledRect {
 
     required property var modelData // { number, symbol, name, weight, type }
     readonly property bool empty: modelData.type === "empty"
+    // The tile grows with its texts (the text size set in Nexus). The table makes it smaller, texts too, where the page
+    // has no room for that
+    readonly property int naturalSize: Math.round(66 * Math.max(1, Config.appearance.font.scale))
+    property int size: naturalSize
+    readonly property real fit: size / naturalSize
+    readonly property font labelFont: Tokens.font.label.builders.small.size(Math.round(Tokens.font.label.small.pointSize * root.fit)).build()
 
-    implicitWidth: 66
-    implicitHeight: 66
+    implicitWidth: size
+    implicitHeight: size
     radius: Tokens.rounding.small
     color: empty ? "transparent" : Colours.tPalette.m3surfaceContainer
 
@@ -22,7 +28,7 @@ StyledRect {
         anchors.top: parent.top
         anchors.margins: 4
         text: root.modelData.number ?? ""
-        font: Tokens.font.label.small
+        font: root.labelFont
         color: Colours.palette.m3onSurfaceVariant
     }
 
@@ -32,7 +38,7 @@ StyledRect {
         anchors.top: parent.top
         anchors.margins: 4
         text: root.modelData.weight ?? ""
-        font: Tokens.font.label.small
+        font: root.labelFont
         color: Colours.palette.m3outline
     }
 
@@ -40,7 +46,7 @@ StyledRect {
         visible: !root.empty
         anchors.centerIn: parent
         text: root.modelData.symbol ?? ""
-        font: Tokens.font.title.medium
+        font: Tokens.font.title.builders.medium.size(Math.round(Tokens.font.title.medium.pointSize * root.fit)).build()
         color: Colours.palette.m3primary
     }
 
@@ -56,7 +62,7 @@ StyledRect {
         fontSizeMode: Text.HorizontalFit
         minimumPointSize: 6
         text: root.modelData.name ? Tr.trCtx(root.modelData.name, "chemical element") : ""
-        font: Tokens.font.label.small
+        font: root.labelFont
         color: Colours.palette.m3onSurfaceVariant
     }
 }

@@ -127,8 +127,8 @@ LazyLoader {
         readonly property point boxPos: groupBox ? groupBox.mapToItem(null, 0, 0) : Qt.point(0, 0)
         readonly property real boxX: originX + boxPos.x
         readonly property real boxY: originY + boxPos.y
-        readonly property real boxW: groupBox ? groupBox.width : 0
-        readonly property real boxH: groupBox ? groupBox.height : 0
+        readonly property real boxW: groupBox ? groupBox.mapToItem(null, groupBox.width, 0).x - boxPos.x : 0 // as drawn (BarContent.fit)
+        readonly property real boxH: groupBox ? groupBox.mapToItem(null, 0, groupBox.height).y - boxPos.y : 0
         readonly property real cardWidth: popupBackground.implicitWidth
         readonly property real cardHeight: popupBackground.implicitHeight
         readonly property real snapRange: 10 + root.filletRadius * 2

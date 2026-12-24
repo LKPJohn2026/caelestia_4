@@ -171,7 +171,7 @@ StyledRect {
 
         signal timeSet(value: string)
 
-        Layout.preferredWidth: 90
+        Layout.preferredWidth: Math.round(90 * Math.max(1, Config.appearance.font.scale))
         verticalPadding: Tokens.padding.small
         horizontalAlignment: TextInput.AlignHCenter
         validator: RegularExpressionValidator {

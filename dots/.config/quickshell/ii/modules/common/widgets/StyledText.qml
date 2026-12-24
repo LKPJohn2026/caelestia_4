@@ -15,7 +15,7 @@ Text {
     font {
         hintingPreference: Font.PreferNoHinting // caelestia4: hinting snaps glyphs to pixels; at fractional scaling (1.5x) it opened gaps like "f older"
         family: defaultFont
-        pixelSize: Appearance?.font.pixelSize.small ?? 15
+        pixelSize: Appearance?.textSizesFor(root).small ?? 15
         variableAxes: shouldUseNumberFont ? ({}) : Appearance.font.variableAxes.main
     }
     color: Appearance?.m3colors.m3onBackground ?? "black"

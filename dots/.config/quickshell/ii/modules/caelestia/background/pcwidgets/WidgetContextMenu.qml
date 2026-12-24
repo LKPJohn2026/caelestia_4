@@ -84,7 +84,7 @@ Menu {
     }
 
     background: Rectangle {
-        implicitWidth: 210
+        implicitWidth: Appearance.scaled(210)
         radius: Appearance.rounding.normal
         color: Appearance.m3colors.m3surfaceContainer
         border.width: 1
@@ -102,7 +102,7 @@ Menu {
         property string iconName: ""
         property color colContent: Appearance.m3colors.m3onSurface
 
-        implicitHeight: 40
+        implicitHeight: Appearance.scaled(40)
         leftPadding: 12
         rightPadding: 12
 
@@ -123,7 +123,7 @@ Menu {
 
             MaterialSymbol {
                 text: entry.iconName
-                iconSize: 20
+                iconSize: Appearance.scaled(20)
                 color: entry.colContent
             }
             StyledText {

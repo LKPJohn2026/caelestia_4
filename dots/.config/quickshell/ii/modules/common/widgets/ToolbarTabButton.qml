@@ -12,7 +12,7 @@ RippleButton {
     required property bool current
     horizontalPadding: 10
 
-    implicitHeight: 40
+    implicitHeight: Appearance.scaledFor(root, 40)
     implicitWidth: implicitContentWidth + horizontalPadding * 2
     buttonRadius: height / 2
 
@@ -28,7 +28,7 @@ RippleButton {
         MaterialSymbol {
             id: icon
             anchors.verticalCenter: parent.verticalCenter
-            iconSize: 22
+            iconSize: Appearance.scaledFor(root, 22)
             text: root.materialSymbol
         }
         StyledText {

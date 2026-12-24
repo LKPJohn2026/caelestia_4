@@ -20,8 +20,8 @@ PcRippleButton {
     property bool isMaterial: Config.options.end4pc.bar.cornerStyle === 3 || Config.options.end4pc.bar.cornerStyle === 4
     readonly property var barScreen: root.QsWindow?.window?.screen ?? null
 
-    implicitWidth: 22
-    implicitHeight: 22
+    implicitWidth: Appearance.scaled(22)
+    implicitHeight: Appearance.scaled(22)
 
     buttonRadius: Appearance.rounding.full
     colBackground: isMaterial ? Appearance.colors.colPrimaryContainer : "transparent"
@@ -36,7 +36,7 @@ PcRippleButton {
 
     MaterialSymbol {
         anchors.centerIn: parent
-        iconSize: 18
+        iconSize: Appearance.scaled(18)
         text: "search"
         color: root.contentColor
     }

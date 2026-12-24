@@ -16,11 +16,13 @@ StyledPopup {
 
     ColumnLayout {
         id: mainLayout
-        implicitWidth: 340
+        implicitWidth: Appearance.scaled(340)
         spacing: 4
 
         Rectangle {
             Layout.fillWidth: true
+            // the cards below set the width; this keeps the temperature and the icon beside it inside at any text size
+            implicitWidth: Math.max(Appearance.scaled(268), temperatureText.implicitWidth + Appearance.scaled(92) + 28)
             implicitHeight: heroLayout.implicitHeight + 32
             radius: Appearance.rounding.large
             bottomLeftRadius: Appearance.rounding.small
@@ -66,10 +68,11 @@ StyledPopup {
                         }
 
                         StyledText {
+                            id: temperatureText
                             textFormat: Text.PlainText
                             text: Weather.data?.temp ?? "--°"
                             font.family: Appearance.font.family.expressive
-                            font.pixelSize: 64
+                            font.pixelSize: Appearance.scaled(64)
                             font.weight: Font.Medium
                             color: Appearance.colors.colOnPrimaryContainer
                         }
@@ -99,8 +102,8 @@ StyledPopup {
                         shape: MaterialShape.Shape.Sunny
                         text: Icons.getWeatherIcon(Weather.data?.wCode) ?? "cloud"
                         fill: 1
-                        iconSize: 44
-                        implicitSize: 92
+                        iconSize: Appearance.scaled(44)
+                        implicitSize: Appearance.scaled(92)
                         color: Appearance.colors.colPrimary
                         colSymbol: Appearance.colors.colOnPrimary
                     }

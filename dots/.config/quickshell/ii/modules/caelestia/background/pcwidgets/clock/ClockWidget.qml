@@ -182,7 +182,7 @@ AbstractBackgroundWidget {
         MaterialSymbol {
             id: statusIconWidget
             anchors.verticalCenter: statusTextRow.verticalCenter
-            iconSize: Appearance.font.pixelSize.huge
+            iconSize: Appearance.font.basePixelSize.huge
             color: statusTextRow.textColor
             style: Text.Raised
             styleColor: Appearance.colors.colShadow
@@ -193,7 +193,7 @@ AbstractBackgroundWidget {
             horizontalAlignment: root.textHorizontalAlignment
             anchors.verticalCenter: statusTextRow.verticalCenter
             font {
-                pixelSize: Appearance.font.pixelSize.large
+                pixelSize: Appearance.font.basePixelSize.large
                 weight: Font.Normal
             }
             style: Text.Raised

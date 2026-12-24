@@ -37,17 +37,17 @@ ButtonMouseArea {
     property bool vertical: false
     property bool superPressAndHeld: false // Relevant modifications at bottom of file
 
-    property real workspaceButtonWidth: (root.barConfig.cornerStyle === 3 || root.barConfig.cornerStyle === 4) ? 30 : 26
-    property real activeWorkspaceMargin: 2
+    property real workspaceButtonWidth: (root.barConfig.cornerStyle === 3 || root.barConfig.cornerStyle === 4) ? Appearance.scaled(30) : Appearance.scaled(26)
+    property real activeWorkspaceMargin: Appearance.scaled(2)
     property real activeWorkspaceSize: workspaceButtonWidth - activeWorkspaceMargin * 2
     property real workspaceIconSize: workspaceButtonWidth * 0.69
     property real workspaceIconSizeShrinked: workspaceButtonWidth * 0.55
     property real workspaceIconOpacityShrinked: 1
-    property real workspaceIconMarginShrinked: -4
+    property real workspaceIconMarginShrinked: -Appearance.scaled(4)
     property int workspaceIndexInGroup: (wsModel.activeNumber - 1) % wsModel.shownCount
     readonly property string style: root.wsConfig.style ?? "default"
     readonly property bool altStyle: root.style !== "default"
-    readonly property real slotLength: root.style === "gnome" ? 16 : root.style === "dots" ? 24 : root.style === "ticks" ? 16 : root.workspaceButtonWidth
+    readonly property real slotLength: root.style === "gnome" ? Appearance.scaled(16) : root.style === "dots" ? Appearance.scaled(24) : root.style === "ticks" ? Appearance.scaled(16) : root.workspaceButtonWidth
     property real specialTextSize: workspaceButtonWidth * 0.5
 
     Layout.alignment: vertical ? Qt.AlignHCenter : Qt.AlignVCenter
@@ -462,7 +462,7 @@ ButtonMouseArea {
             StyledText {
                 anchors.centerIn: parent
                 font {
-                    pixelSize: Appearance.font.pixelSize.small - ((text.length - 1) * (text !== "10") * 2)
+                    pixelSize: Appearance.font.pixelSize.small - ((text.length - 1) * (text !== "10") * Appearance.scaled(2))
                     family: root.wsConfig.useNerdFont ? Appearance.font.family.iconNerd : defaultFont
                 }
                 color: wsNum.contentColor

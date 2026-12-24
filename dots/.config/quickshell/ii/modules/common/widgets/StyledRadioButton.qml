@@ -28,8 +28,8 @@ RadioButton {
             id: radio
             Layout.fillWidth: false
             Layout.alignment: Qt.AlignVCenter
-            width: 20
-            height: 20
+            width: Appearance.scaledFor(root, 20)
+            height: Appearance.scaledFor(root, 20)
             radius: Appearance?.rounding.full
             border.color: checked ? root.activeColor : root.inactiveColor
             border.width: 2
@@ -38,8 +38,8 @@ RadioButton {
             // Checked indicator
             Rectangle {
                 anchors.centerIn: parent
-                width: checked ? 10 : 4
-                height: checked ? 10 : 4
+                width: Appearance.scaledFor(root, checked ? 10 : 4)
+                height: Appearance.scaledFor(root, checked ? 10 : 4)
                 radius: Appearance?.rounding.full
                 color: Appearance?.colors.colPrimary
                 opacity: checked ? 1 : 0
@@ -59,8 +59,8 @@ RadioButton {
             // Hover
             Rectangle {
                 anchors.centerIn: parent
-                width: root.hovered ? 40 : 20
-                height: root.hovered ? 40 : 20
+                width: Appearance.scaledFor(root, root.hovered ? 40 : 20)
+                height: Appearance.scaledFor(root, root.hovered ? 40 : 20)
                 radius: Appearance?.rounding.full
                 color: Appearance?.m3colors.m3onSurface
                 opacity: root.hovered ? 0.1 : 0

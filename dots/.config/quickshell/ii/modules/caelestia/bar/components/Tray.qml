@@ -44,7 +44,7 @@ StyledRect {
     clip: true
     visible: height > 0
 
-    implicitWidth: Tokens.sizes.bar.innerWidth
+    implicitWidth: Math.round(Tokens.sizes.bar.innerWidth * Math.max(1, Config.appearance.font.scale)) // caelestia4: the bar grows with the text size (Nexus)
     implicitHeight: nonAnimHeight
 
     color: Qt.alpha(Colours.tPalette.m3surfaceContainer, (Config.bar.tray.background && items.count > 0) ? Colours.tPalette.m3surfaceContainer.a : 0)

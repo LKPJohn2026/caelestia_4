@@ -18,6 +18,9 @@ Item {
     // a preset's end-4 bar replaces the Caelestia bar and frame. border.thickness itself stays the owner's setting.
     readonly property real frameThickness: Config.border.thickness * (E4PC.End4PcState.caelestiaHidden ? 0 : 1)
 
+    // caelestia4: a slider's round handle is as wide as the slider and holds an icon or "100", which follow the text size
+    readonly property int sliderWidth: Math.round(Tokens.sizes.osd.sliderWidth * Math.max(1, Config.appearance.font.scale))
+
     required property Brightness.Monitor monitor
     required property ScreenState screenState
 
@@ -46,7 +49,7 @@ Item {
                     Audio.decrementVolume();
             }
 
-            implicitWidth: Tokens.sizes.osd.sliderWidth
+            implicitWidth: root.sliderWidth
             implicitHeight: Tokens.sizes.osd.sliderHeight
 
             FilledSlider {
@@ -71,7 +74,7 @@ Item {
                         Audio.decrementSourceVolume();
                 }
 
-                implicitWidth: Tokens.sizes.osd.sliderWidth
+                implicitWidth: root.sliderWidth
                 implicitHeight: Tokens.sizes.osd.sliderHeight
 
                 FilledSlider {
@@ -100,7 +103,7 @@ Item {
                         monitor.setBrightness(monitor.brightness - GlobalConfig.services.brightnessIncrement);
                 }
 
-                implicitWidth: Tokens.sizes.osd.sliderWidth
+                implicitWidth: root.sliderWidth
                 implicitHeight: Tokens.sizes.osd.sliderHeight
 
                 FilledSlider {
@@ -126,7 +129,7 @@ Item {
                         E4.Hyprsunset.setGamma(E4.Hyprsunset.gamma - 5);
                 }
 
-                implicitWidth: Tokens.sizes.osd.sliderWidth
+                implicitWidth: root.sliderWidth
                 implicitHeight: Tokens.sizes.osd.sliderHeight
 
                 FilledSlider {

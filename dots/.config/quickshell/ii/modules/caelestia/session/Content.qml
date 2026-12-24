@@ -73,11 +73,15 @@ Column {
                 }
 
                 StyledText {
-                    anchors.horizontalCenter: parent.horizontalCenter
-                    // The card keeps the buttons' width, so a long word gets a smaller font and wraps
-                    width: Tokens.sizes.session.button - Tokens.padding.small
+                    // caelestia4: inside the card: a longer word a little smaller, then on two lines
+                    width: Tokens.sizes.session.button - Tokens.padding.extraSmall * 2
                     horizontalAlignment: Text.AlignHCenter
-                    wrapMode: Text.Wrap
+                    wrapMode: Text.Wrap // Japanese and Chinese have no spaces to break at
+                    maximumLineCount: 2
+                    elide: Text.ElideRight
+                    fontSizeMode: Text.HorizontalFit
+                    minimumPointSize: 8
+                    anchors.horizontalCenter: parent.horizontalCenter
                     text: modelData.text
                     color: Colours.palette.m3onErrorContainer
                     font: Tokens.font.label.builders.small.size(8).build()
@@ -141,9 +145,11 @@ Column {
         active: Config.paths.sessionGif.trim() !== "" // no GIF configured: no empty slot (upstream 588562ea)
 
         sourceComponent: AnimatedImage {
+            id: gif
+
             width: Tokens.sizes.session.button
             height: Tokens.sizes.session.button
-            sourceSize.width: width // caelestia4: Qt applies the devicePixelRatio itself
+            sourceSize: E4F.WidgetScale.sourceSize(gif, width, 0) // caelestia4: sharp on a scaled screen
 
             playing: visible
             asynchronous: true

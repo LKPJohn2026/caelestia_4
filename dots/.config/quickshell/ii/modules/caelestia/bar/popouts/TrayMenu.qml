@@ -16,6 +16,7 @@ StackView {
     required property PopoutState popouts
     required property QsMenuHandle trayItem
     property string itemId // caelestia4: for the pin row
+    readonly property int menuWidth: Math.round(Tokens.sizes.bar.trayMenuWidth * Math.max(1, Config.appearance.font.scale)) // caelestia4: wider with a larger text (Nexus)
 
     implicitWidth: (currentItem as SubMenu)?.hasChildren ? currentItem.implicitWidth : -Tokens.padding.large * 2
     implicitHeight: (currentItem as SubMenu)?.hasChildren ? currentItem.implicitHeight : -Tokens.padding.large * 2
@@ -87,7 +88,7 @@ StackView {
                 Item {
                     readonly property bool pinned: E4.TrayService.pinnedItems.some(i => i.id === root.itemId)
 
-                    implicitWidth: Tokens.sizes.bar.trayMenuWidth
+                    implicitWidth: root.menuWidth
                     implicitHeight: pinLabel.implicitHeight
 
                     StateLayer {
@@ -123,7 +124,7 @@ StackView {
                 }
 
                 StyledRect {
-                    implicitWidth: Tokens.sizes.bar.trayMenuWidth
+                    implicitWidth: root.menuWidth
                     implicitHeight: 1
                     color: Colours.palette.m3outlineVariant
                 }
@@ -138,7 +139,7 @@ StackView {
 
                 required property QsMenuEntry modelData
 
-                implicitWidth: Tokens.sizes.bar.trayMenuWidth
+                implicitWidth: root.menuWidth
                 implicitHeight: modelData.isSeparator ? 1 : children.implicitHeight
 
                 radius: Tokens.rounding.full
@@ -211,7 +212,7 @@ StackView {
                             font: label.font
 
                             elide: Text.ElideRight
-                            elideWidth: root.Tokens.sizes.bar.trayMenuWidth - (icon.active ? icon.implicitWidth + label.anchors.leftMargin : 0) - (expand.active ? expand.implicitWidth + root.Tokens.spacing.medium : 0)
+                            elideWidth: root.menuWidth - (icon.active ? icon.implicitWidth + label.anchors.leftMargin : 0) - (expand.active ? expand.implicitWidth + root.Tokens.spacing.medium : 0)
                         }
 
                         Loader {

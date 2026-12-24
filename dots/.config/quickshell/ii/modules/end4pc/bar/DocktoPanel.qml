@@ -28,9 +28,9 @@ import Quickshell.Widgets
 Item {
     id: root
 
-    property real iconSize:      23
-    property real btnSize:       28
-    property real btnSpacing:    2
+    property real iconSize:      Appearance.scaled(23)
+    property real btnSize:       Appearance.scaled(28)
+    property real btnSpacing:    Appearance.scaled(2)
     // caelestia4: false unless the vertical bar makes this item with vertical: true (BarControl.verticalProps); read
     // from the config it would flip while a switch to a vertical preset is still tearing the horizontal bar down
     property bool vertical: false
@@ -198,7 +198,7 @@ Item {
     }
 
     implicitWidth:  vertical
-        ? (isMaterial ? End4PcAppearance.verticalBarWidth : End4PcAppearance.verticalBarWidth - 10)
+        ? (isMaterial ? End4PcAppearance.verticalBarWidth : End4PcAppearance.verticalBarWidth - Appearance.scaled(10))
         : pill.implicitWidth
     implicitHeight: vertical
         ? pill.implicitHeight
@@ -244,17 +244,17 @@ Item {
         radius: Appearance.rounding.full
 
         implicitWidth: root.isMaterial && !root.vertical
-            ? flow.implicitWidth + 10
+            ? flow.implicitWidth + Appearance.scaled(10)
             : root.vertical
-                ? (root.isMaterial ? 32 : End4PcAppearance.verticalBarWidth - 10)
-                : flow.implicitWidth + 4
+                ? (root.isMaterial ? Appearance.scaled(32) : End4PcAppearance.verticalBarWidth - Appearance.scaled(10))
+                : flow.implicitWidth + Appearance.scaled(4)
 
         implicitHeight: root.isMaterial && root.vertical
-            ? flow.implicitHeight + 10
+            ? flow.implicitHeight + Appearance.scaled(10)
             : root.isMaterial
-                ? 32
+                ? Appearance.scaled(32)
                 : root.vertical
-                    ? flow.implicitHeight + 4
+                    ? flow.implicitHeight + Appearance.scaled(4)
                     : End4PcAppearance.barHeight
 
         Behavior on implicitWidth {
@@ -408,7 +408,7 @@ Item {
 
                             Flow {
                                 flow: root.vertical ? Flow.TopToBottom : Flow.LeftToRight
-                                spacing: 2
+                                spacing: Appearance.scaled(2)
                                 anchors {
                                     left:   root.vertical ? pinnedIcon.right    : undefined
                                     top:    root.vertical ? undefined            : pinnedIcon.bottom
@@ -423,11 +423,11 @@ Item {
                                         required property int index
                                         radius: Appearance.rounding.full
                                         implicitWidth:  root.vertical
-                                            ? 2
-                                            : (slotItem.appEntry?.toplevels?.length ?? 0) <= 3 ? 4 : 2
+                                            ? Appearance.scaled(2)
+                                            : (slotItem.appEntry?.toplevels?.length ?? 0) <= 3 ? Appearance.scaled(4) : Appearance.scaled(2)
                                         implicitHeight: root.vertical
-                                            ? ((slotItem.appEntry?.toplevels?.length ?? 0) <= 3 ? 4 : 2)
-                                            : 2
+                                            ? ((slotItem.appEntry?.toplevels?.length ?? 0) <= 3 ? Appearance.scaled(4) : Appearance.scaled(2))
+                                            : Appearance.scaled(2)
                                         color: slotItem.appActive
                                             ? Appearance.colors.colPrimary
                                             : ColorUtils.transparentize(Appearance.colors.colOnLayer0, 0.4)
@@ -512,7 +512,7 @@ Item {
 
                             Flow {
                                 flow: root.vertical ? Flow.TopToBottom : Flow.LeftToRight
-                                spacing: 2
+                                spacing: Appearance.scaled(2)
                                 anchors {
                                     left:   root.vertical ? activeIcon.right    : undefined
                                     top:    root.vertical ? undefined            : activeIcon.bottom
@@ -527,11 +527,11 @@ Item {
                                         required property int index
                                         radius: Appearance.rounding.full
                                         implicitWidth:  root.vertical
-                                            ? 2
-                                            : activeSlot.modelData.toplevels.length <= 3 ? 4 : 2
+                                            ? Appearance.scaled(2)
+                                            : activeSlot.modelData.toplevels.length <= 3 ? Appearance.scaled(4) : Appearance.scaled(2)
                                         implicitHeight: root.vertical
-                                            ? (activeSlot.modelData.toplevels.length <= 3 ? 4 : 2)
-                                            : 2
+                                            ? (activeSlot.modelData.toplevels.length <= 3 ? Appearance.scaled(4) : Appearance.scaled(2))
+                                            : Appearance.scaled(2)
                                         color: activeSlot.appIsActive
                                             ? Appearance.colors.colPrimary
                                             : ColorUtils.transparentize(Appearance.colors.colOnLayer0, 0.4)

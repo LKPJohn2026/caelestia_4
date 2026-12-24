@@ -23,7 +23,10 @@ Item {
 
     anchors.top: parent.top
     anchors.bottom: parent.bottom
-    implicitWidth: Tokens.sizes.dashboard.mediaWidth
+    // caelestia4: wider with a larger text (Dash), so the buttons keep their shape. Only by half: the column's height
+    // grows less than the text does, and the cover (as tall as it is wide) would take the cat's room
+    property real textScale: 1
+    implicitWidth: Math.round(Tokens.sizes.dashboard.mediaWidth * (1 + textScale) / 2)
 
     Behavior on playerProgress {
         Anim {

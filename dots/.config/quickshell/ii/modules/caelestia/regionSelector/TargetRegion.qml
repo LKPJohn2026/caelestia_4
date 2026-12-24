@@ -60,7 +60,7 @@ Rectangle {
 
             IconImage {
                 visible: root.showIcon
-                implicitSize: 18
+                implicitSize: Math.round(9 * Math.max(1, Config.appearance.font.scale)) * 2
                 source: root.showIcon ? Quickshell.iconPath(E4.AppSearch.guessIcon(root.text), "image-missing") : ""
             }
 

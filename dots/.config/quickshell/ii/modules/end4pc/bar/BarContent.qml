@@ -42,8 +42,8 @@ Item {
     readonly property bool isSplitHug: root.conf.cornerStyle === 6
     readonly property bool hasTabs: root.isMaterialHug || root.isSplitHug
     readonly property bool useTabWrapper: root.isMaterial || root.isSplitHug
-    readonly property real splitGroupSpacing: root.conf.borderless === "transparent" ? -7 : root.conf.borderless === "segmented" ? -1 : 2
-    readonly property real rowSpacing: root.conf.borderless === "transparent" ? -7
+    readonly property real splitGroupSpacing: root.conf.borderless === "transparent" ? -Appearance.scaled(7) : root.conf.borderless === "segmented" ? -1 : 2
+    readonly property real rowSpacing: root.conf.borderless === "transparent" ? -Appearance.scaled(7)
         : (root.conf.borderless === "segmented" && root.isPanel) ? 3
         : root.conf.borderless === "segmented" ? -1
         : root.isPanel ? 4 : 2
@@ -57,7 +57,7 @@ Item {
     readonly property real centerPillWidth: centerPill.width
     readonly property bool isPanel: root.conf.cornerStyle === 5
     readonly property real sideMargin: root.hasTabs ? 0
-        : (root.useTabWrapper ? End4PcAppearance.gapsOut : (root.conf.cornerStyle === 1 || root.conf.cornerStyle === 5 ? 4 : 8))
+        : (root.useTabWrapper ? End4PcAppearance.gapsOut : (root.conf.cornerStyle === 1 || root.conf.cornerStyle === 5 ? Appearance.scaled(4) : Appearance.scaled(8)))
     // The island's side widgets come with the island (End4PcState.dynamicIslandEnabled: on every horizontal end-4 bar,
     // added to the middle when the preset lacks it), and only while its id is in BarControl's map (turning the island
     // off again is that one entry)
@@ -146,6 +146,16 @@ Item {
         }
     }
 
+    // caelestia4: a larger text size makes the bar's items longer, and a full bar on a narrow screen would then have its
+    // side sections run into the middle one. The three are drawn smaller together when that happens, by as much as it
+    // takes and never below their size at 100 %
+    readonly property real islandSideWidth: Math.max(diLeftWidget.width, diRightWidget.width)
+    readonly property real fit: root.fitFor(Math.max(leftSection.width, rightSection.width)
+        + absoluteCenter.width / 2 + (root.islandSideWidth > 0 ? root.islandSideWidth + Appearance.scaled(8) : 0), contentContainer.width / 2 - root.sideMargin) // (the margin keeps its size)
+    function fitFor(length: real, room: real): real {
+        return Appearance.fontScale > 1 && length > room && room > 0 ? Math.max(1 / Appearance.fontScale, room / length) : 1;
+    }
+
     property var screen: root.QsWindow?.window?.screen ?? null
 
     // ---- the island's open card over this bar (End4PcState.islandCovers, bar/IslandMorph.qml)
@@ -166,7 +176,7 @@ Item {
         if (!cover || !item || item.width <= 0)
             return false;
         const at = item.mapToItem(null, 0, 0);
-        return at.x < cover.x1 && at.x + item.width > cover.x0;
+        return at.x < cover.x1 && item.mapToItem(null, item.width, 0).x > cover.x0; // as drawn (fit)
     }
     // Every item on the island's surface has gone under the card: the surface goes with them. Left behind empty, its two
     // ends stood out beside the card's top as dark ears, and the card read as a T of two shapes. It stays while anything
@@ -287,9 +297,9 @@ Item {
         visible: root.centerOnly && root.conf.showBackground && root.conf.cornerStyle !== 2
         anchors.verticalCenter: parent.verticalCenter
         anchors.horizontalCenter: parent.horizontalCenter
-        width: root.diEnabled
-            ? (root.conf.cornerStyle === 1 ? middleRow.implicitWidth + 8 : middleRow.implicitWidth - 4)
-            : middleRow.implicitWidth + 10
+        width: root.fit * (root.diEnabled
+            ? (root.conf.cornerStyle === 1 ? middleRow.implicitWidth + Appearance.scaled(8) : middleRow.implicitWidth - Appearance.scaled(4))
+            : middleRow.implicitWidth + Appearance.scaled(10))
         height: root.diEnabled ? parent.height : parent.height - (root.conf.cornerStyle === 1 ? End4PcAppearance.hyprlandGapsOut * 2 : 0)
         color: root.useTabWrapper ? "transparent" : root.frameFill
         radius: root.conf.cornerStyle === 1 || root.useTabWrapper ? Appearance.rounding.windowRounding : 0
@@ -320,6 +330,9 @@ Item {
 
         // Left
         Item {
+            id: leftSection
+            scale: root.fit
+            transformOrigin: !root.hasTabs ? Item.Left : root.conf.bottom ? Item.BottomLeft : Item.TopLeft
             anchors.left: parent.left
             anchors.leftMargin: root.sideMargin
             anchors.top: parent.top
@@ -340,7 +353,7 @@ Item {
                 anchors.top: (root.hasTabs && !root.conf.bottom) ? parent.top : undefined
                 anchors.bottom: (root.hasTabs && root.conf.bottom) ? parent.bottom : undefined
                 anchors.centerIn: root.hasTabs ? undefined : parent
-                width: leftMaterialRow.implicitWidth + (root.hasTabs ? 16 : 10)
+                width: leftMaterialRow.implicitWidth + (root.hasTabs ? Appearance.scaled(16) : Appearance.scaled(10))
                 height: root.hasTabs ? parent.height : leftMaterialRow.implicitHeight
                 radius: root.hasTabs ? 0 : Appearance.rounding.full
                 color: root.materialPillBgColor
@@ -353,7 +366,7 @@ Item {
                 RowLayout {
                     id: leftMaterialRow
                     anchors.centerIn: parent
-                    spacing: root.isSplitHug ? root.splitGroupSpacing : 3
+                    spacing: root.isSplitHug ? root.splitGroupSpacing : Appearance.scaled(3)
 
                     Repeater {
                         model: root.useTabWrapper ? root.entries(root.effectiveLeftLayout, true) : []
@@ -390,6 +403,8 @@ Item {
         // Center
         Item {
             id: absoluteCenter
+            scale: root.fit
+            transformOrigin: !root.hasTabs ? Item.Center : root.conf.bottom ? Item.Bottom : Item.Top
             anchors.centerIn: parent
             width: root.useTabWrapper ? (centerMaterialPill.width + (root.hasTabs && root.effectiveMiddleLayout.length > 0 ? (centerLeftOutwardCorner.implicitSize + centerRightOutwardCorner.implicitSize) : 0)) : middleRow.implicitWidth
             height: parent.height
@@ -407,7 +422,7 @@ Item {
                     IslandFade {}
                 }
                 anchors.right: absoluteCenter.left
-                anchors.rightMargin: 8
+                anchors.rightMargin: Appearance.scaled(8)
                 anchors.verticalCenter: absoluteCenter.verticalCenter
                 active: root.diEnabled && !End4PcState.islandAdded && root.conf.dynamicIsland.leftWidget !== "none" && root.hasItem(root.conf.dynamicIsland.leftWidget)
                 source: active ? root.getWidgetUrl(root.conf.dynamicIsland.leftWidget) : ""
@@ -428,7 +443,7 @@ Item {
                     IslandFade {}
                 }
                 anchors.left: absoluteCenter.right
-                anchors.leftMargin: 8
+                anchors.leftMargin: Appearance.scaled(8)
                 anchors.verticalCenter: absoluteCenter.verticalCenter
                 active: root.diEnabled && !End4PcState.islandAdded && root.conf.dynamicIsland.rightWidget !== "none" && root.hasItem(root.conf.dynamicIsland.rightWidget)
                 source: active ? root.getWidgetUrl(root.conf.dynamicIsland.rightWidget) : ""
@@ -462,7 +477,7 @@ Item {
                 }
                 visible: root.useTabWrapper && root.effectiveMiddleLayout.length > 0
                 anchors.centerIn: parent
-                width: centerMaterialRow.implicitWidth + (root.hasTabs ? 16 : 10)
+                width: centerMaterialRow.implicitWidth + (root.hasTabs ? Appearance.scaled(16) : Appearance.scaled(10))
                 height: root.hasTabs ? parent.height : centerMaterialRow.implicitHeight
                 radius: root.hasTabs ? 0 : Appearance.rounding.full
                 color: root.materialPillBgColor
@@ -475,7 +490,7 @@ Item {
                 RowLayout {
                     id: centerMaterialRow
                     anchors.centerIn: parent
-                    spacing: root.isSplitHug ? root.splitGroupSpacing : 3
+                    spacing: root.isSplitHug ? root.splitGroupSpacing : Appearance.scaled(3)
 
                     Repeater {
                         model: root.useTabWrapper ? root.entries(root.effectiveMiddleLayout, true) : []
@@ -512,6 +527,9 @@ Item {
 
         // Right
         Item {
+            id: rightSection
+            scale: root.fit
+            transformOrigin: !root.hasTabs ? Item.Right : root.conf.bottom ? Item.BottomRight : Item.TopRight
             anchors.right: parent.right
             anchors.rightMargin: root.sideMargin
             anchors.top: parent.top
@@ -543,7 +561,7 @@ Item {
                 anchors.top: (root.hasTabs && !root.conf.bottom) ? parent.top : undefined
                 anchors.bottom: (root.hasTabs && root.conf.bottom) ? parent.bottom : undefined
                 anchors.centerIn: root.hasTabs ? undefined : parent
-                width: rightMaterialRow.implicitWidth + (root.hasTabs ? 16 : 10)
+                width: rightMaterialRow.implicitWidth + (root.hasTabs ? Appearance.scaled(16) : Appearance.scaled(10))
                 height: root.hasTabs ? parent.height : rightMaterialRow.implicitHeight
                 radius: root.hasTabs ? 0 : Appearance.rounding.full
                 color: root.materialPillBgColor
@@ -556,7 +574,7 @@ Item {
                 RowLayout {
                     id: rightMaterialRow
                     anchors.centerIn: parent
-                    spacing: root.isSplitHug ? root.splitGroupSpacing : 3
+                    spacing: root.isSplitHug ? root.splitGroupSpacing : Appearance.scaled(3)
 
                     Repeater {
                         model: root.useTabWrapper ? root.entries(root.effectiveRightLayout, true) : []

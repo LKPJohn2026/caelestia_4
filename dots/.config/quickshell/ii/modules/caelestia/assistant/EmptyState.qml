@@ -13,6 +13,7 @@ Item {
     property string icon
     property string title
     property string description
+    readonly property real textScale: Math.max(1, Config.appearance.font.scale) // the text size set in Nexus: the circle holds an icon that follows it
 
     anchors.fill: parent
     opacity: shown ? 1 : 0
@@ -26,13 +27,13 @@ Item {
 
     ColumnLayout {
         anchors.centerIn: parent
-        width: Math.min(parent.width - Tokens.padding.extraLarge * 2, 360)
+        width: Math.min(parent.width - Tokens.padding.extraLarge * 2, Math.round(360 * root.textScale))
         spacing: Tokens.spacing.medium
 
         StyledRect {
             Layout.alignment: Qt.AlignHCenter
-            implicitWidth: 88
-            implicitHeight: 88
+            implicitWidth: Math.round(88 * root.textScale)
+            implicitHeight: implicitWidth
             radius: Tokens.rounding.full
             color: Colours.palette.m3secondaryContainer
 

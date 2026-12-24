@@ -1,5 +1,4 @@
 import QtQuick
-import Quickshell
 import qs.services
 import qs.modules.common
 import qs.modules.common.widgets
@@ -26,9 +25,5 @@ Image {
         }
     }
 
-    sourceSize: {
-        // caelestia4: in a desktop widget, its Scale too (WidgetScale)
-        const k = WidgetScale.renderScale(root) || ((QsWindow.window as QsWindow)?.devicePixelRatio ?? 1);
-        return Qt.size(width * k, height * k);
-    }
+    sourceSize: WidgetScale.sourceSize(root, width, height) // caelestia4: in a desktop widget, with its Scale too
 }

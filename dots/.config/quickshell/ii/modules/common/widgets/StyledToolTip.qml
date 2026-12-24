@@ -17,7 +17,7 @@ ToolTip {
     font {
         family: Appearance.font.family.main
         variableAxes: Appearance.font.variableAxes.main
-        pixelSize: Appearance?.font.pixelSize.smaller ?? 14
+        pixelSize: Appearance.textSizesFor(root).smaller
         hintingPreference: Font.PreferNoHinting // Prevent shaky text
     }
 

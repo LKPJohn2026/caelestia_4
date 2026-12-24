@@ -2783,8 +2783,8 @@ msgstr "Game được đánh dấu \"immediate\" bỏ qua vsync để có độ 
 msgid "Sharp X11 apps on scaled displays"
 msgstr "Ứng dụng X11 sắc nét khi màn hình có tỷ lệ"
 
-msgid "X11 apps draw at scale 1 instead of being stretched (they may look smaller)"
-msgstr "Ứng dụng X11 vẽ ở tỷ lệ 1 thay vì bị kéo giãn (có thể trông nhỏ hơn)"
+msgid "X11 apps draw sharp instead of being stretched (the few that ignore the display scale look smaller)"
+msgstr "Ứng dụng X11 hiển thị sắc nét thay vì bị kéo giãn (số ít ứng dụng bỏ qua tỷ lệ màn hình sẽ trông nhỏ hơn)"
 
 msgid "Windows"
 msgstr "Cửa sổ"

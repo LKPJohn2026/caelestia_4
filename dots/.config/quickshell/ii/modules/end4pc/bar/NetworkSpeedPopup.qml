@@ -72,7 +72,7 @@ StyledPopup {
         required property color accentColor
 
         Layout.fillWidth: true
-        implicitWidth: 145
+        implicitWidth: Math.max(Appearance.scaled(145), cardContent.implicitWidth + 20) // the session total can be longer
         implicitHeight: cardContent.implicitHeight + 20
         radius: Appearance.rounding.small
         color: Appearance.colors.colSurfaceContainerLow
@@ -126,7 +126,7 @@ StyledPopup {
     }
 
     ColumnLayout {
-        implicitWidth: 300
+        implicitWidth: Appearance.scaled(300)
         spacing: 6
         // caelestia4: the interface, address, gateway and MAC are looked up (one `ip route get`, no packet sent) each
         // time the popup opens, never on a timer. The fork also showed a public IP from a third-party server; that
@@ -143,7 +143,7 @@ StyledPopup {
                 shape: MaterialShape.Shape.Circle
                 text: Network.materialSymbol
                 iconSize: Appearance.font.pixelSize.large
-                implicitSize: 36
+                implicitSize: Appearance.scaled(36)
                 color: Appearance.colors.colPrimaryContainer
                 colSymbol: Appearance.colors.colPrimary
             }

@@ -244,8 +244,8 @@ Item {
                                 id: wsButton
                                 required property int index
                                 readonly property int workspaceId: contextPopup.workspaceGroup * contextPopup.workspacesShown + index + 1
-                                implicitWidth: 28
-                                implicitHeight: 28
+                                implicitWidth: Appearance.scaled(28)
+                                implicitHeight: Appearance.scaled(28)
                                 buttonRadius: Appearance.rounding.small
                                 contentItem: StyledText {
                                     anchors.centerIn: parent
@@ -307,8 +307,8 @@ Item {
         property string label
         readonly property color contentColor: enabled ? Appearance.m3colors.m3onSurface : Appearance.m3colors.m3outline
         Layout.fillWidth: true
-        implicitHeight: 36
-        implicitWidth: Math.max(itemRow.implicitWidth + itemRow.anchors.leftMargin + itemRow.anchors.rightMargin, 180)
+        implicitHeight: Appearance.scaled(36)
+        implicitWidth: Math.max(itemRow.implicitWidth + itemRow.anchors.leftMargin + itemRow.anchors.rightMargin, Appearance.scaled(180))
         buttonRadius: Appearance.rounding.small
 
         contentItem: RowLayout {

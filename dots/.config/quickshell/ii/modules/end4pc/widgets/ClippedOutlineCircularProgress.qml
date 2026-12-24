@@ -6,7 +6,7 @@ import QtQuick.Shapes
 
 Item {
     id: root
-    property int implicitSize: 18
+    property int implicitSize: Appearance.scaled(18)
     property int lineWidth: 2
     property real value: 0
     property color colPrimary: Appearance?.colors.colOnSecondaryContainer ?? "#8EB840"

@@ -140,8 +140,8 @@ OverlayBackground {
         root.copyListEntries = entries;
     }
 
-    implicitWidth: 300
-    implicitHeight: 200
+    implicitWidth: Math.round(300 * Math.max(1, Config.appearance.font.scale)) // caelestia4: with the text size set in Nexus
+    implicitHeight: Math.round(200 * Math.max(1, Config.appearance.font.scale))
 
     ColumnLayout {
         id: contentItem

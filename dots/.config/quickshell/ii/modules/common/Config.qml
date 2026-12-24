@@ -772,8 +772,8 @@ Singleton {
                 property bool useMouseSymbol: false
                 property bool useFnSymbol: false
                 property JsonObject fontSize: JsonObject {
-                    property int key: Appearance.font.pixelSize.smaller
-                    property int comment: Appearance.font.pixelSize.smaller
+                    property int key: 12 // caelestia4: a plain number: a default that follows the text size would be saved as the owner's choice
+                    property int comment: 12
                 }
             }
 

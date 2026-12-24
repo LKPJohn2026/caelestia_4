@@ -10,7 +10,7 @@ MouseArea {
     id: root
     property bool vertical: false
     property bool isMaterial: Config.options.end4pc.bar.cornerStyle === 3 || Config.options.end4pc.bar.cornerStyle === 4
-    property real horizontalExtraPadding: 12
+    property real horizontalExtraPadding: Appearance.scaled(12)
     property real leftExtraPadding: 0
 
     property Component colDefault

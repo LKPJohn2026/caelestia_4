@@ -20,8 +20,9 @@ StyledOverlayWidget {
     title: Translation.tr("Resources")
     Component.onCompleted: ResourceUsage.consumers++ // caelestia4: ResourceUsage (end4-pC's) polls only while used
     Component.onDestruction: ResourceUsage.consumers--
-    minimumWidth: Math.max(300, tabRow.implicitWidth + Tokens.padding.medium * 2) // caelestia4: room for the three buttons in every language
-    minimumHeight: 200
+    // caelestia4: with the text size set in Nexus, and room for the three buttons in every language
+    minimumWidth: Math.max(Math.round(300 * Math.max(1, Config.appearance.font.scale)), tabRow.implicitWidth + Tokens.padding.medium * 2)
+    minimumHeight: Math.round(200 * Math.max(1, Config.appearance.font.scale))
     property list<var> resources: [
         {
             "icon": "planner_review",

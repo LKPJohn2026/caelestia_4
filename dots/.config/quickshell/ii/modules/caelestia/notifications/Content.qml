@@ -34,7 +34,7 @@ Item {
     anchors.bottom: parent.bottom
     anchors.right: parent.right
 
-    implicitWidth: Tokens.sizes.notifs.width
+    implicitWidth: Math.round(Tokens.sizes.notifs.width * Math.max(1, Config.appearance.font.scale)) // caelestia4: wider with a larger text (Nexus)
     implicitHeight: {
         const count = list.count;
         if (count === 0)
