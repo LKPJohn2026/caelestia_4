@@ -19,6 +19,8 @@ Item {
     property bool paintMaterialPill: false
     property bool paintBackground: true
     property color bgColor: Appearance.colors.colPrimaryContainer
+    // caelestia4: a fill of the item's own in every style, for an item that is no layout id (PasswordlessSudoSign)
+    property color ownColor: "transparent"
     property string widgetName: ""
     // Set by a "morph" tooltip (StyledPopup finds the group by this property and grows out of `box`)
     property string morphEdge: ""
@@ -137,6 +139,8 @@ Item {
             ? End4PcAppearance.colUiPopupBackground
             : !root.paintBackground
             ? "transparent"
+            : root.ownColor.a > 0
+            ? root.ownColor
             : root.resolveColorName(root.style?.color) !== undefined
                 ? root.resolveColorName(root.style?.color)
             : (root.isMaterial && !root.paintMaterialPill)

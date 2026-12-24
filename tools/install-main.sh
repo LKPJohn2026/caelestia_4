@@ -252,6 +252,12 @@ rsync -a --delete "$DOTS/matugen/" "$CFG/matugen/"
 # caelestia4: the AUR update service runs root's copy of its script, made by enable: one from another version of this repo
 [[ $("$REPO/tools/aur-update-service.sh" status 2>/dev/null) == outdated ]] &&
     warn "the AUR update service was installed from an older version: sudo tools/aur-update-service.sh enable"
+# caelestia4: the same for passwordless sudo's helper (tools/passwordless-sudo-setup.sh)
+[[ $("$REPO/tools/passwordless-sudo-setup.sh" status 2>/dev/null) == outdated ]] &&
+    warn "passwordless sudo was set up from an older version: sudo tools/passwordless-sudo-setup.sh enable"
+# caelestia4: and for the shutdown service (tools/update-at-shutdown-service.sh)
+[[ $("$REPO/tools/update-at-shutdown-service.sh" status 2>/dev/null) == outdated ]] &&
+    warn "the shutdown service was installed from an older version: sudo tools/update-at-shutdown-service.sh enable"
 python3 - "$CFG/matugen/config.toml" <<'PY'
 import re, sys, pathlib
 p = pathlib.Path(sys.argv[1]); s = p.read_text()

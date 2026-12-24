@@ -599,6 +599,17 @@ const U = loadJs("modules/common/functions/untrusted.js", ["isWebUrl", "markdown
                                 ["cat ~/.config/hypr/../gh/hosts.yml", "cat **"], ["cat ~/.cargo/registry/../credentials.toml", "cat **"]])
         assert.strictEqual(decide(line, { allow: [rule] }, false), "ask", line);
     assert.strictEqual(decide("sudo ls", { allow: ["**"] }, false), "ask");
+    // While Passwordless sudo is on (Nexus > Updates) no password stops these, so the approval box is all there is: none
+    // may ever run unasked, however it is written and whatever the rules allow
+    for (const line of ["sudo -n true", "sudo -n -k pacman -Q", "/usr/bin/sudo ls", "command sudo ls", "env A=1 sudo ls", "ls; sudo ls",
+                        "ls | sudo tee x", "nohup sudo -n ls", "timeout 5 sudo ls", "bash -c 'sudo ls'", "s\\udo ls", "'sudo' ls", "pkexec ls",
+                        "pkexec /usr/local/lib/caelestia4/passwordless-sudo on 900", "/usr/local/lib/caelestia4/passwordless-sudo on restart",
+                        "sudo -n /usr/local/lib/caelestia4/passwordless-sudo off", "sudo tools/passwordless-sudo-setup.sh enable",
+                        "run0 ls", "doas ls", "su -c ls"])
+        for (const allow of [["**"], [line], ["sudo **", "pkexec **", "ls", "ls **"]])
+            assert.strictEqual(decide(line, { allow: allow }, false), "ask", line);
+    for (const line of ["sudo -n true", "/usr/bin/sudo ls", "env A=1 sudo ls", "pkexec /usr/local/lib/caelestia4/passwordless-sudo on 900"])
+        assert.deepStrictEqual([C.commandTier(line).tier, C.commandTier(line).reasons.includes("runs as root")], ["danger", true], line);
     assert.strictEqual(decide("rm -rf /", { allow: ["**"] }, false), "ask");
     assert.strictEqual(decide("ls", { allow: ["**"] }, false), "allow");
     // content from outside in the chat blocks allow (anything but an exact false counts as tainted)
@@ -2356,7 +2367,9 @@ const U = loadJs("modules/common/functions/untrusted.js", ["isWebUrl", "markdown
         const ASK = ["Bash(ydotool *)", "Bash(wtype *)", "Bash(dotool *)", "Bash(dotoolc *)", "Bash(wlrctl *)",
                      "Bash(xdotool *)", "Bash(hyprctl dispatch *)", "Bash(hyprctl --batch *)",
                      "Bash(hyprctl eval *)", "Bash(hyprctl repl *)", "Bash(hyprctl keyword *)",
-                     "Bash(hyprctl plugin *)", "Bash(hyprctl -*)", "Bash(qs *)", "Bash(quickshell *)"];
+                     "Bash(hyprctl plugin *)", "Bash(hyprctl -*)", "Bash(qs *)", "Bash(quickshell *)",
+                     // as root: no "always" or allow rule may skip the box while Passwordless sudo is on
+                     "Bash(sudo *)", "Bash(sudoedit *)", "Bash(pkexec *)", "Bash(run0 *)", "Bash(doas *)", "Bash(su *)"];
         const keysOf = o => JSON.stringify(o, (k, v) => Array.isArray(v) ? undefined : v);
         const off = Acp.sessionMetaOptions({ claudeMeta: true, computerUse: false,
                                              handsServers: ["handsy", "caelestia4", "a b"] });

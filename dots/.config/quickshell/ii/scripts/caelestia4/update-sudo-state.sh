@@ -7,6 +7,9 @@
 #               update-sudo-rule.sh)
 #   wide own    any pacman command runs with no password, through the older rule of update-sudo-rule.sh (enable narrows it)
 #   wide other  the same through another sudoers file, which update-sudo-rule.sh can't change
+#   wide temporary  the same, for a while: passwordless sudo is on (tools/passwordless-sudo-setup.sh). The second line
+#               is then the file that decides the repo upgrade: update-sudo-rule.sh's when its rule is there too (sudo
+#               reads it later), so what stays afterwards. It can end at any moment: a script asks again before each step
 #   off         the repo upgrade asks for the password; "off unlisted" when sudo wouldn't even list it without one
 #   unknown     sudo listed the command, but not in a form this can read (another sudo, such as sudo-rs)
 #
@@ -19,6 +22,9 @@
 
 # zz: sudo takes the last rule that matches, and the files in this folder are read in name order
 c4_rule_file="${C4_SUDOERS_DIR:-/etc/sudoers.d}/zz-caelestia4-update"
+
+# Where the rules of passwordless sudo for a while are (tools/passwordless-sudo/passwordless-sudo.sh)
+c4_grant_rules=/run/caelestia4-sudo/rules
 
 # The keyrings system-update.sh updates first, in this order, when installed and in a sync db. The rule allows each
 # non-empty set of them in this order, so a keyring installed or removed later still runs with no password
@@ -59,8 +65,8 @@ c4_nopasswd() {
   grep -Eq '^[[:space:]]*Options:(.*[ ,])?!authenticate(,|$)' <<<"$out"
 }
 
-# c4_state and c4_source: the first line above, in two words (c4_source is own, other or unlisted, or empty); c4_entry
-# is the file of the rule that decided it
+# c4_state and c4_source: the first line above, in two words (c4_source is own, other, temporary or unlisted, or empty);
+# c4_entry is the second line
 c4_sudo_state() {
   local rc
   c4_state="off"
@@ -82,6 +88,13 @@ c4_sudo_state() {
     c4_state="wide"
     c4_source="other"
     [[ $c4_entry != "$c4_rule_file" ]] || c4_source="own"
+    if [[ $c4_entry == "$c4_grant_rules"/* ]]; then
+      c4_source="temporary"
+      c4_entry=$entry
+    fi
+  elif [[ $entry == "$c4_grant_rules"/* && -z ${1:-} ]]; then
+    # (Passwordless sudo ended between the two questions: both again, once)
+    c4_sudo_state again
   else
     c4_entry=$entry
     c4_state="split"

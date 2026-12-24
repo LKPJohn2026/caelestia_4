@@ -127,6 +127,11 @@ check "AUR packages, all current: marker nothing" marker nothing
 go split STUB_FOREIGN=some-aur-app STUB_AUR_SERVICE=1 STUB_AUR_PENDING=1 -- poweroff -- poweroff
 check "an AUR update alone: updated" has "SYSTEM-UPDATE: --passwordless"
 
+# 1c. passwordless sudo is on for a while (no rule): as the pacman-wide rule, AUR updates included
+go temporary STUB_FOREIGN=some-aur-app STUB_AUR_PENDING=1 -- poweroff -- poweroff
+check "passwordless sudo on, an AUR update alone: updated" has "SYSTEM-UPDATE: --passwordless"
+check "passwordless sudo on: powered off" has "POWER: systemctl poweroff --no-ask-password"
+
 # 2. the shell's check was fresh: not asked again
 go split -- reboot --nothing-pending -- reboot
 check "--nothing-pending: no check" hasnt "CHECKUPDATES"

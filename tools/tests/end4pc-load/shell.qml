@@ -321,6 +321,8 @@ ShellRoot {
         make(bSystemIcons, "SystemIcons");
         make(bTray, "SysTray");
         make(bUpdates, "UpdatesCount");
+        make(bSudoSign, "PasswordlessSudoSign");
+        make(bSudoSignV, "PasswordlessSudoSign vertical");
         make(bUtilButtons, "UtilButtons");
         make(bUtilButton, "UtilButton");
         make(bCircleUtil, "CircleUtilButton");
@@ -1210,6 +1212,30 @@ ShellRoot {
         bar.layouts.middleLayout = middle;
         bar.layouts.rightLayout = right;
     }
+    // While sudo asks for no password the bar shows it, whatever the preset's layouts hold: `beside` is the item it stands
+    // next to (before it along the bar, or after it when `after`), clear of it and inside the bar. Off: no trace of it
+    function sudoSign(content, beside: string, after: bool, vertical: bool, what: string): void {
+        const now = Math.floor(Date.now() / 1000);
+        const sign = root.itemsWith(content, "sourceComponent", []).find(i => i.objectName === "e4pcPasswordlessSudo");
+        check(sign && !sign.active && (vertical ? sign.height : sign.width) === 0, what + ": no sign of passwordless sudo while it is off");
+        if (!sign)
+            return;
+        CA.PasswordlessSudo.take({ id: "e4pc", since: now, until: now + 840 });
+        root.settleLayouts(content);
+        const texts = root.itemsWith(sign, "text", []).filter(t => t.visible).map(t => t.text);
+        // (the island's right widget, where there is one, is what the middle of the bar ends with)
+        const island = after ? root.itemsWith(content, "sourceComponent", []).find(i => i.objectName === "e4pcDiRightWidget" && i.active && i.width > 0) : null;
+        const other = island ?? root.itemsWith(content, "widgetName", []).find(g => g.visible && g.widgetName === beside);
+        const at = sign.mapToItem(content, 0, 0), by = other.mapToItem(content, 0, 0);
+        const [a, aLen, b, bLen, end] = vertical ? [at.y, sign.height, by.y, other.height, content.height] : [at.x, sign.width, by.x, other.width, content.width];
+        const gap = after ? a - (b + bLen) : b - (a + aLen);
+        check(sign.active && aLen > 20 && texts.join("|") === "lock_open|14 min", what + ": the sign and the time left (" + texts.join("|") + ", " + aLen + " px)");
+        check(gap >= 0 && gap < 40 && a >= 0 && a + aLen <= end, what + ": beside " + beside + ", clear of it and in the bar (" + gap.toFixed(1) + " px)");
+        CA.PasswordlessSudo.take({ id: "e4pc2", since: now, until: 0 });
+        check(root.itemsWith(sign, "text", []).filter(t => t.visible).map(t => t.text).join("|") === "lock_open", what + ": no time until restart");
+        CA.PasswordlessSudo.take(null);
+        check(!sign.active && (vertical ? sign.height : sign.width) === 0, what + ": and it is gone with it");
+    }
     // true: done
     function bareSurface(): bool {
         const S = E.End4PcState;
@@ -1240,6 +1266,7 @@ ShellRoot {
                 return false;
             check(content.centerOnly && s?.radius > 0 && s.width > 100 && s.opacity === 1 && !content.islandSurfaceBare,
                 "BarContent: a floating centre pill under the island (" + s?.width + " px)");
+            root.sudoSign(content, "systemIcons", true, false, "BarContent, centre only");
             root.bareCover(12, 12);
             check(content.islandSurfaceBare, "BarContent: every item under the card, the surface is bare");
             break;
@@ -1287,6 +1314,7 @@ ShellRoot {
         case 6:
             root.settleLayouts(content);
             check(!content.centerOnly && s.width > 1800 && content.backgroundOpacity === 1, "BarContent: a bar across the screen (" + s.width + " px)");
+            root.sudoSign(content, "clockWidget", false, false, "BarContent");
             root.bareCover(600, 600);
             check(!content.islandSurfaceBare, "BarContent: its side items stay, so its background does");
             root.bareCover(12, 12);
@@ -1427,6 +1455,8 @@ ShellRoot {
         check(loaders.length >= 22 && flat.length === 0,
             "VerticalBarContent makes each item with vertical: true (" + loaders.length + " items"
             + (flat.length ? "; not vertical: " + flat.join(", ") : "") + ")");
+        root.settleLayouts(content);
+        root.sudoSign(content.children[0], "resources", false, true, "VerticalBarContent");
         // the bar's edge: its width on the left, nothing at the top; the drawers read it through reservedLeft
         const width = E.End4PcAppearance.baseVerticalBarWidth;
         check(B.BarControl.barEdge === "left" && B.BarControl.reservedFor("left") === width
@@ -1600,6 +1630,8 @@ ShellRoot {
     Component { id: bSystemIcons; B.SystemIcons {} }
     Component { id: bTray; B.SysTray {} }
     Component { id: bUpdates; B.UpdatesCount {} }
+    Component { id: bSudoSign; B.PasswordlessSudoSign {} }
+    Component { id: bSudoSignV; B.PasswordlessSudoSign { vertical: true } }
     Component { id: bUtilButtons; B.UtilButtons {} }
     Component { id: bUtilButton; B.UtilButton { iconText: "mic" } }
     Component { id: bCircleUtil; B.CircleUtilButton { Item {} } }

@@ -14,7 +14,8 @@
 # package). Status says when that rule is still there: run enable again to replace it with this one. It also says when
 # another sudoers file lets pacman run with any arguments, which this tool can't change, and "can't tell" when sudo
 # doesn't say (it lists rules only with a password, or lists them in another form); with sudo it also says whether the
-# rule file is there, which only root can see.
+# rule file is there, which only root can see. While passwordless sudo is on for a while (another tool,
+# tools/passwordless-sudo-setup.sh), nothing asks: status then says what this rule does once that is over.
 #
 #   sudo tools/update-sudo-rule.sh enable
 #   sudo tools/update-sudo-rule.sh disable
@@ -124,7 +125,13 @@ case "${1:-}" in
         echo "On: $account upgrades repo packages with no password; rebuilds ask, and AUR updates unless tools/aur-update-service.sh is on. To undo: sudo $0 disable"
         ;;
       wide)
-        echo "The rule is in place, but another sudoers rule (${c4_entry:-read after it}) still lets $account run any pacman command with no password." >&2
+        if [[ $c4_source == temporary && $c4_entry == "$rule_file" ]]; then
+          echo "On: $account upgrades repo packages with no password. Passwordless sudo is on too: until it ends, nothing else asks either. To undo: sudo $0 disable"
+        elif [[ $c4_source == temporary ]]; then
+          echo "The rule is in place, but what it does can't be checked while passwordless sudo is on: run $0 status once it is over." >&2
+        else
+          echo "The rule is in place, but another sudoers rule (${c4_entry:-read after it}) still lets $account run any pacman command with no password." >&2
+        fi
         ;;
       *)
         if [[ $c4_state == unknown || $c4_source == unlisted ]]; then
@@ -141,7 +148,9 @@ case "${1:-}" in
     rm -f "${rule_file:?}"
     account=${SUDO_USER:-}
     [[ -z $account ]] || account_state "$account"
-    if [[ -n $account && ($c4_state == split || $c4_state == wide) ]]; then
+    if [[ -n $account && $c4_source == temporary && $c4_entry == "$c4_grant_rules"/* ]]; then
+      echo "Off: this rule is gone. Passwordless sudo is still on: updating packages asks for the password again once it is over."
+    elif [[ -n $account && ($c4_state == split || $c4_state == wide) ]]; then
       echo "This rule is gone, but another sudoers rule (${c4_entry:-unknown file}) still lets $account upgrade packages with no password." >&2
     else
       echo "Off: updating packages asks for the password again."
@@ -162,6 +171,12 @@ case "${1:-}" in
       wide)
         if [[ $c4_source == own ]]; then
           echo "on (pacman-wide, older rule: run enable again to narrow it)"
+        elif [[ $c4_source == temporary ]]; then
+          case $c4_entry in
+            "$rule_file") echo "on (split; passwordless sudo is on too, for a while)" ;;
+            "$c4_grant_rules"/*) echo "off (passwordless sudo is on: nothing asks until it is over)" ;;
+            *) echo "on (from ${c4_entry:-another sudoers rule}; passwordless sudo is on too, for a while)" ;;
+          esac
         else
           echo "on (pacman-wide, from ${c4_entry:-another sudoers rule}: enable can't narrow that one)"
         fi

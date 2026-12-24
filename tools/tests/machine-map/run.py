@@ -230,6 +230,7 @@ def main():
                      "caelestia4-shell.service: active (running, file enabled)",
                      "caelestia4-extra.timer: inactive (dead)", "caelestia4-asleep.service: not loaded (file disabled)",
                      "`tools/update-sudo-rule.sh status` in the clone", "keyring-switch.sh set/prepare/finish",
+                     "passwordless-sudo-setup.sh enable/disable", "Do not turn on passwordless sudo",
                      "alphaTarget, betaTarget",
                      "`~/.config/quickshell/ii/scripts/caelestia4/settings.py` (exists)",
                      "changed from their default: 3", "`~/.config/hypr/hyprland.lua` (exists)",
@@ -280,6 +281,9 @@ def main():
                   and not any("keyring-switch.sh:" in x or "keyring-switch.sh or" in x for x in data["do_not"])
                   and any("keyring-switch.sh set/prepare/finish" in x for x in data["do_not"]),
                   "json: the do-not list forbids keyring-switch.sh set/prepare/finish, not the status the row names")
+            check(any("passwordless-sudo-setup.sh enable/disable" in x for x in data["do_not"])
+                  and any("Do not turn on passwordless sudo" in x and "/passwordless-sudo)" in x for x in data["do_not"]),
+                  "json: the do-not list forbids passwordless sudo's setup tool, turning it on and its helper")
             states = {p["path"]: p["state"] for r in subs for p in r["paths"]}
             check(states.get("~/.config/caelestia/shell.json") == "exists"
                   and states.get("~/.config/illogical-impulse/config.json") == "missing"

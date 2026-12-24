@@ -442,10 +442,12 @@ def subsystems():
          [os.path.join(ii, "scripts/caelestia4/system-update.sh"), os.path.join(s, "caelestia4/update.log")],
          "started by the user from Nexus > Updates, in a terminal",
          "Do not run it for the user, and do not run the sudo tools in the clone (tools/update-sudo-rule.sh "
-         "enable/disable, tools/aur-update-service.sh): tell the user the command.",
+         "enable/disable, tools/aur-update-service.sh, tools/passwordless-sudo-setup.sh enable/disable): tell the "
+         "user the command.",
          # No path for the sudoers rule: its folder is root's, so "missing" would be a guess
          "read update.log; whether updates need no password: `tools/update-sudo-rule.sh status` in the clone (no "
-         "sudo)"),
+         "sudo). While passwordless sudo is on (`qs -c ii ipc call passwordlessSudo isActive`) sudo asks no "
+         "password: that is for the user, not a reason to run sudo."),
         ("greetd (login screen)",
          ["/etc/greetd/config.toml", "/etc/greetd/hyprland.lua", "/etc/greetd/regreet.toml"],
          "system unit greetd.service; the files are written by tools/greetd-setup.sh in the clone (asks for sudo)",
@@ -523,9 +525,12 @@ def settings():
 
 DO_NOT = [
     "Do not run the clone's install.sh or tools/install-main.sh, a tool that asks for sudo (update-sudo-rule.sh "
-    "enable/disable, aur-update-service.sh, greetd-setup.sh, fonts-install.sh) or tools/keyring-switch.sh "
-    "set/prepare/finish: give the user the command. "
-    "`status` of update-sudo-rule.sh and of keyring-switch.sh only reads.",
+    "enable/disable, aur-update-service.sh, passwordless-sudo-setup.sh enable/disable, greetd-setup.sh, "
+    "fonts-install.sh) or tools/keyring-switch.sh set/prepare/finish: give the user the command. "
+    "`status` of update-sudo-rule.sh, of passwordless-sudo-setup.sh and of keyring-switch.sh only reads.",
+    "Do not turn on passwordless sudo and do not start its helper (/usr/local/lib/caelestia4/passwordless-sudo): "
+    "only the user does, in the shell. While it is on, still run nothing as root unless the user asked for that "
+    "command.",
     "Do not edit ~/.config/quickshell/ii, ~/.config/hypr/hyprland.lua, ~/.config/hypr/hyprland/ or the hyprlock and "
     "hypridle files: the next install or update replaces them. Your lines go in ~/.config/hypr/custom/.",
     "Do not edit generated files (colours, shellOverrides/main.lua, custom/nexus-keybinds.lua, monitors.lua, "
