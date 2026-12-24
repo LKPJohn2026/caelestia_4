@@ -36,6 +36,7 @@ import tempfile
 import threading
 import time
 import uuid
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 # Never against the real system, also when it is started by hand (tools/ci/sandbox.sh)
@@ -578,8 +579,8 @@ def main():
     global PANIC
     os.umask(0o077)
     t0 = time.monotonic()
-    with tempfile.TemporaryDirectory(prefix="agent-panic-") as tmp:
-        env = Env(Path(tmp))
+    with tempfile.TemporaryDirectory(prefix="agent-panic-") as tmp, ThreadPoolExecutor(1) as beside:
+        env = Env(Path(tmp) / "main")
         PANIC = env.root / "agent-panic.py"
         for script in (PANIC.name, "team-workers.py"):
             shutil.copyfile(SCRIPTS / script, env.root / script)
@@ -588,13 +589,15 @@ def main():
             group_writable_parent(env)
             failed_rotation(env)
             match_table()
+            # Two seconds of waiting for a notifier that hangs, in a home of its own while the others run
+            stuck = beside.submit(stuck_notifier, Env(Path(tmp) / "stuck"))
             real_shape(env)
-            stuck_notifier(env)
             guards(env)
             nothing_running(env)
             hands(env)
             no_config(env)
             review_results(env)
+            stuck.result()
         finally:
             # Only what this test started, by pid and start time
             kill_all(list(started))

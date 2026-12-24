@@ -60,9 +60,9 @@ env -i PATH="$PATH" LANG=C.UTF-8 HOME="$tmp/home" XDG_RUNTIME_DIR="$tmp/run" XDG
     QT_QPA_PLATFORM=offscreen QML_IMPORT_PATH="${QML_IMPORT_PATH:-$HOME/.local/lib/qt6/qml}" \
     QS_DISABLE_CRASH_HANDLER=1 dbus-run-session -- bash -ec '
         export DBUS_SYSTEM_BUS_ADDRESS="$DBUS_SESSION_BUS_ADDRESS"
-        timeout 18 qs -p "$1" --no-color > "$2" 2>&1 &
+        timeout 60 qs -p "$1" --no-color > "$2" 2>&1 &
         pid=$!
-        for ((i=0;i<100;i++)); do
+        for ((i=0;i<400;i++)); do
             grep -q READY "$2" && break
             sleep .05
         done
@@ -74,10 +74,10 @@ env -i PATH="$PATH" LANG=C.UTF-8 HOME="$tmp/home" XDG_RUNTIME_DIR="$tmp/run" XDG
         send 0 convert "{}" 10000
         send 0 temporary "{\"transient\": <true>}" 10000
         send 0 buried "{\"transient\": <1>}" 400
-        send 0 normal "{}" 5000
-        send 0 transient "{\"transient\": <true>}" 5000
+        send 0 normal "{}" 10000
+        send 0 transient "{\"transient\": <true>}" 10000
         send 0 battery "{\"transient\": <1>}" 300
-        for ((i=0;i<100;i++)); do
+        for ((i=0;i<400;i++)); do
             grep -q REPLACE "$2" && break
             sleep .05
         done
@@ -87,12 +87,13 @@ env -i PATH="$PATH" LANG=C.UTF-8 HOME="$tmp/home" XDG_RUNTIME_DIR="$tmp/run" XDG
         send 3 saved "{}" 10000
         # Do not disturb: an urgent one pops up, unless notifications.urgentInDnd is off; never over fullscreen apps
         for mode in DND URGENT URGENTOFF FULLSCREEN; do
-            for ((i=0;i<100;i++)); do
+            for ((i=0;i<400;i++)); do
                 grep -q "$mode" "$2" && break
                 sleep .05
             done
             if [[ $mode != URGENT* ]]; then send 0 "${mode,,}" "{\"transient\": <1>}" 300; fi
-            if [[ $mode != DND ]]; then send 0 "${mode,,}-urgent" "{\"urgency\": <byte 2>}" 400; fi
+            # (it stays up until shell.qml has looked and closes it, however long the next send takes)
+            if [[ $mode != DND ]]; then send 0 "${mode,,}-urgent" "{\"urgency\": <byte 2>}" 10000; fi
             send 0 "${mode,,}-end" "{}" 300
         done
         wait "$pid"

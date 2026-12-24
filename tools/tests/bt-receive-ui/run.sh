@@ -192,15 +192,14 @@ grep -q 'PanelLoader { component: CBluetooth.ReceivePrompt {} }' "$ii/panelFamil
   { echo "FAIL: CaelestiaFamily.qml does not load ReceivePrompt"; exit 1; }
 
 read -ra flags <<<"$(pkg-config --cflags --libs Qt6Core Qt6DBus)"
-g++ -std=c++20 -fPIC -Wall -Wextra obexd.cpp "${flags[@]}" -o "$tmp/bin/stub-obexd" & compiler=$!
 
 run() { # name, QML import path, a program to run beside it on its bus
   local status=0
   env -i PATH="$tmp/bin:$PATH" LANG=C.UTF-8 HOME="$tmp/$1/home" XDG_RUNTIME_DIR="$tmp/$1/run" \
     QT_QPA_PLATFORM=offscreen QML_IMPORT_PATH="$2" QS_DISABLE_CRASH_HANDLER=1 dbus-run-session --config-file=../bt-receive/bus.conf -- sh -ec '
       export DBUS_SYSTEM_BUS_ADDRESS="${DBUS_SESSION_BUS_ADDRESS:?}"
-      timeout 40 "$2" & beside=$!
-      timeout 40 qs -p "$1" --no-color
+      timeout 120 "$2" & beside=$!
+      timeout 120 qs -p "$1" --no-color
       wait "$beside"
     ' sh "$tmp/$1/shell" "${3:-true}" >"$tmp/$1/log" 2>&1 || status=$?
   if (( status != 0 )) || ! grep -q 'RECEIVE PASS' "$tmp/$1/log" ||
@@ -212,9 +211,11 @@ run() { # name, QML import path, a program to run beside it on its bus
 }
 fail=0
 run service "$tmp/mock:$qml_dir" & service=$!
+{ g++ -std=c++20 -fPIC -Wall -Wextra obexd.cpp "${flags[@]}" -o "$tmp/bin/stub-obexd" &&
+  run native "$qml_dir" stub-obexd; } & native=$!
 run ui "$qml_dir" || fail=1
 wait "$service" || fail=1
-wait "$compiler" && run native "$qml_dir" stub-obexd || fail=1
+wait "$native" || fail=1
 
 # What notify-send and the file manager got, exactly: no markup, no link, no "%2" filled in twice, the folder only
 expect() {

@@ -48,7 +48,7 @@ run_service() {
         QT_QPA_PLATFORM=offscreen QML_IMPORT_PATH="$1:${QML_IMPORT_PATH:-$HOME/.local/lib/qt6/qml}" \
         QS_DISABLE_CRASH_HANDLER=1 dbus-run-session -- sh -ec '
             export DBUS_SYSTEM_BUS_ADDRESS="${DBUS_SESSION_BUS_ADDRESS:?}"
-            exec timeout 12 qs -p "$1" --no-color
+            exec timeout 60 qs -p "$1" --no-color
         ' sh "$tmp/shell" >"$tmp/log" 2>&1 || status=$?
     if [[ ${status:-0} != 0 ]] || ! grep -q 'SERVICE PASS' "$tmp/log" || grep -Eq 'WARN.*BluetoothAgentService|ERROR.*qml:|SERVICE FAIL' "$tmp/log"; then
         grep -E 'SERVICE FAIL|BluetoothAgentService|ERROR.*qml:' "$tmp/log" | tail -12 || true

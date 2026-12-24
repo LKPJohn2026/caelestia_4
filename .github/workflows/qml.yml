@@ -10,6 +10,12 @@
 # save them. The weekly run restores nothing and builds everything, so an Arch update (Qt, gcc, sway) that breaks the
 # build turns main red instead of someone's first pull request; with the week in the keys its fresh build is saved as
 # the new entry (a save to a key that exists only warns and keeps the old one).
+# The plugin's key changes with every translation (its catalogs are inside it), and its C++ takes minutes: when it must be
+# built, ccache gives back the objects whose inputs are the same to the byte and only the rest is compiled ("What the
+# plugin's objects are made from", below). Its folder follows the same rules. A run on main seldom has to build the plugin,
+# so it is mostly the weekly run that fills the folder, for the pull requests of that week: it starts with an empty one and
+# takes nothing from it either (CCACHE_RECACHE), so it still compiles every object. After an Arch update to the compiler,
+# Qt or any header the folder no longer fits, and until the next weekly run such a pull request compiles everything.
 name: QML
 
 on:
@@ -91,6 +97,7 @@ jobs:
           echo "qsdeps=$qsdeps-$week" >>"$GITHUB_OUTPUT"
           echo "pinneddeps=$pinneddeps-$week" >>"$GITHUB_OUTPUT"
           echo "plugindeps=$plugindeps-$week" >>"$GITHUB_OUTPUT"
+          echo "week=$week" >>"$GITHUB_OUTPUT"
           echo "Qt: ${qt%_}; plugin source: $plugin; native module source: $native; links: qs $qsdeps, pinned $pinneddeps, plugin $plugindeps; week $week"
 
       # libcava and M3Shapes: not in Arch's repos, built from pinned upstream sources (tools/ci/build-pinned-deps.sh)
@@ -152,9 +159,68 @@ jobs:
           # the source id is the plugin's tree and the translations: the top-level CMakeLists.txt, the build script (flags,
           # VERSION) and the libcava it links (the pinned build) are hashed in beside it
           key: plugin-${{ steps.keys.outputs.plugin }}-${{ hashFiles('tools/build-caelestia-plugin.sh', 'third_party/caelestia-shell/CMakeLists.txt', 'tools/ci/build-pinned-deps.sh') }}-${{ steps.keys.outputs.qt }}-${{ steps.keys.outputs.plugindeps }}
+      # ccache compares, by content, a compile's arguments, its source, every file it included and the precompiled header.
+      # What that can't see goes into this list, which is part of every object's hash (CCACHE_EXTRAFILES): the
+      # versions of the tools behind the c++ command (cc1plus, the assembler), and the names of all the headers there
+      # are, the system's and the plugin's, because a new one can be found before one that is still there, unchanged
+      - name: What the plugin's objects are made from
+        id: objects
+        if: steps.plugin.outputs.cache-hit != 'true'
+        run: |
+          list=/home/builder/ccache-plugin.inputs
+          {
+            pacman -Q gcc binutils glibc cmake ccache qt6-base qt6-declarative
+            find /usr/local/include /usr/include /usr/lib/gcc /usr/lib/qt6/mkspecs /usr/lib/*/include | LC_ALL=C sort
+            # every file but those that are never included, so a header with an unusual ending counts too
+            git ls-tree -r --name-only HEAD third_party/caelestia-shell/plugin | grep -vE '\.(cpp|qml)$'
+          } >"$list"
+          echo "inputs=$(sha256sum "$list" | cut -c1-16)" | tee -a "$GITHUB_OUTPUT"
+          echo "tree=$(git rev-parse HEAD:third_party/caelestia-shell/plugin)" | tee -a "$GITHUB_OUTPUT"
+      - name: Restore the plugin's ccache
+        id: ccache
+        if: env.FRESH != 'true' && steps.plugin.outputs.cache-hit != 'true'
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: /home/builder/ccache-plugin
+          # Without the translations: a change to them alone finds its folder whole, and doesn't save it again (some
+          # 350 MB, nearly all of it precompiled headers). With the week, so that there is a new entry before GitHub removes
+          # the old one, which it does after 7 days without use
+          key: ccache-plugin-${{ steps.objects.outputs.inputs }}-${{ steps.objects.outputs.tree }}-${{ hashFiles('tools/build-caelestia-plugin.sh', 'third_party/caelestia-shell/CMakeLists.txt', 'tools/ci/build-pinned-deps.sh') }}-${{ steps.keys.outputs.week }}
+          # Another commit's folder can't give a wrong plugin: it only offers objects, and ccache takes one when all of
+          # the above is the same and compiles it otherwise. (The caches of finished builds have no restore-keys: nothing
+          # checks those again)
+          restore-keys: ccache-plugin-${{ steps.objects.outputs.inputs }}-
       - name: Build Caelestia plugin (as builder)
         if: steps.plugin.outputs.cache-hit != 'true'
-        run: runuser -u builder -- env HOME=/home/builder tools/build-caelestia-plugin.sh
+        env:
+          CCACHE_DIR: /home/builder/ccache-plugin
+          CCACHE_EXTRAFILES: /home/builder/ccache-plugin.inputs
+          CCACHE_MAXSIZE: 1G
+          # The included files are those gcc itself lists (-MD, system headers too), each compared whole. ccache's other
+          # way, the preprocessor's output, doesn't show a changed #define in a precompiled header
+          CCACHE_DEPEND: "1"
+          # ccache handles precompiled headers only with these two set, and it must keep them: gcc never writes the same
+          # one twice, and a different one means compiling everything that uses it. pch_defines accepts the weakness of
+          # that other way, which isn't used here; time_macros is for __DATE__ and __TIME__, which the plugin doesn't use
+          CCACHE_SLOPPINESS: pch_defines,time_macros
+          # No hashes remembered by inode and time: in a restored folder they would be another machine's
+          CCACHE_NOINODECACHE: "1"
+        run: |
+          build=(runuser -u builder -- env HOME=/home/builder)
+          # The weekly run: every object compiled and stored, none taken from the folder (which is empty then anyway)
+          if [ "$FRESH" = true ]; then export CCACHE_RECACHE=1; fi
+          mkdir -p "$CCACHE_DIR"
+          chown -R builder: "$CCACHE_DIR" "$CCACHE_EXTRAFILES"
+          "${build[@]}" ccache --zero-stats
+          # CMake reads the launcher from the environment, so the script is the one users run
+          "${build[@]}" CMAKE_CXX_COMPILER_LAUNCHER=ccache tools/build-caelestia-plugin.sh
+          "${build[@]}" ccache --show-stats --verbose
+      - name: Save the plugin's ccache
+        if: steps.plugin.outputs.cache-hit != 'true' && steps.ccache.outputs.cache-hit != 'true' && github.event_name != 'pull_request'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: /home/builder/ccache-plugin
+          key: ccache-plugin-${{ steps.objects.outputs.inputs }}-${{ steps.objects.outputs.tree }}-${{ hashFiles('tools/build-caelestia-plugin.sh', 'third_party/caelestia-shell/CMakeLists.txt', 'tools/ci/build-pinned-deps.sh') }}-${{ steps.keys.outputs.week }}
       - name: Save Caelestia plugin
         if: steps.plugin.outputs.cache-hit != 'true' && github.event_name != 'pull_request'
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0

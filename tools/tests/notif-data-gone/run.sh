@@ -45,7 +45,7 @@ if ! grep -q 'GONE DONE fails=0' <<<"$out"; then
   grep -E 'ERROR|caused by|is not a type|rror:' <<<"$out" | grep -v 'Failed to start IPC server' |
     sed "s#$T#T#g" | tail -15
 fi
-if grep -E 'WARN.*Notification\.qml' <<<"$out" | sed "s#$T#T#g" | head -20 | grep .; then
+if grep -E 'WARN.*Notification\.qml' <<<"$out" | sed "s#$T#T#g" | sed -n 1,20p | grep .; then
   echo "FAIL: Notification.qml warns once its notification is gone"; fail=1
 else echo "ok: no warning from Notification.qml"; fi
 

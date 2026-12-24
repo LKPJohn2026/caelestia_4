@@ -95,9 +95,10 @@ else echo "ok: coredumpctl only listed"; fi
 if grep -E 'WARN.*CrashWatch(Host)?\.qml' <<<"$out" | sed "s#$T#T#g"; then
   echo "FAIL: CrashWatch.qml has warnings"; fail=1
 fi
-sleep 1
+# (up to 10 s: they are ending; one that was left would run for minutes)
+for _ in {1..100}; do pgrep -f "$T/" >/dev/null || break; sleep 0.1; done
 if pgrep -f "$T/" >/dev/null; then
-  echo "FAIL: a stub process is left: $(pgrep -a -f "$T/" | sed "s#$T#T#g" | head -3)"; fail=1
+  echo "FAIL: a stub process is left: $(pgrep -a -f "$T/" | sed "s#$T#T#g" | sed -n 1,3p)"; fail=1
 else echo "ok: no stub process left"; fi
 
 if [[ $fail -eq 0 ]]; then echo "crash-watch tests: OK"; echo "SMOKE OK"

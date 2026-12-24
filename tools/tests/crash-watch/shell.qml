@@ -27,7 +27,11 @@ ShellRoot {
         console.log((ok ? "PASS " : "FAIL ") + what);
         if (!ok) root.fails += 1;
     }
-    function sh(argv) { shellCmd.out = ""; shellCmd.ended = false; shellCmd.exec(argv); }
+    // One after another: exec() alone would end the command still running, half way through what it writes
+    function sh(argv) {
+        shellCmd.next.push(argv);
+        if (shellCmd.ended) shellCmd.go();
+    }
     function write(name, text) {
         sh(["sh", "-c", 'printf "%s" "$2" > "$1.tmp" && mv -f -- "$1.tmp" "$1"', "sh", root.cw + "/" + name, text]);
     }
@@ -46,6 +50,15 @@ ShellRoot {
         try { root.st = JSON.parse(shellCmd.out); } catch (e) { root.st = null; }
         return true;
     }
+    // Looks again until cond holds of root.st: what another process does (a stub's end, a stored file) comes when it
+    // comes on a busy machine. After ms without it the step goes on, and its checks say what is missing
+    function until(cond, ms = 15000) {
+        if (!stated()) return false;
+        if (root.st !== null && (cond() || waited(ms))) return true;
+        look();
+        return false;
+    }
+    function stored() { return root.st.seen !== null && root.st.seen.since === root.host.since; }
     function starts() { return root.st.notify.filter(r => r.ev === "start"); }
     function ends() { return root.st.notify.filter(r => r.ev === "end"); }
     function same(a, b) { return JSON.stringify(a) === JSON.stringify(b); }
@@ -101,7 +114,7 @@ ShellRoot {
         } },
         { name: "on active", wait: () => root.host.active, run: () => {} },
         { name: "on wait", wait: () => waited(600), run: () => look() },
-        { name: "on state", wait: () => stated(), run: () => {
+        { name: "on state", wait: () => until(() => stored() && root.st.seenMode === "600"), run: () => {
             const s = root.st.seen;
             check(s !== null && s.version === 1 && s.since >= root.mark.t0 - 0.01 && s.since <= Date.now() / 1000,
                 "turned on: the stored time is now: " + JSON.stringify(s));
@@ -121,7 +134,7 @@ ShellRoot {
         { name: "boot start", wait: () => shellCmd.ended, run: () => makeHost() },
         { name: "boot notified", wait: () => root.host.open.length === 1 && root.host.liveIds.length === 1,
             run: () => look() },
-        { name: "boot state", wait: () => stated(), run: () => {
+        { name: "boot state", wait: () => until(() => stored()), run: () => {
             const cd = root.st.tools.filter(l => l.startsWith("coredumpctl "));
             check(cd.length === 1 && cd[0].includes('"--since=@' + root.mark.old + '"'),
                 "start: the report ran from the stored time: " + cd);
@@ -265,7 +278,8 @@ ShellRoot {
             root.mark.first = s[0].id;
         } },
         { name: "many end", wait: () => waited(500), run: () => look() },
-        { name: "many ended", wait: () => stated(), run: () => {
+        { name: "many ended", wait: () => until(() => !root.st.alive.includes(root.mark.first)
+                && ends().some(e => e.id === root.mark.first)), run: () => {
             check(ends().some(e => e.id === root.mark.first && e.how === "term")
                 && !root.st.alive.includes(root.mark.first)
                 && root.st.alive.length === 5, "the oldest one's process ended, the other five run");
@@ -277,11 +291,11 @@ ShellRoot {
             root.host.noticeLifeMs = 24 * 3600 * 1000;
         } },
         { name: "life procs", wait: () => waited(500), run: () => look() },
-        { name: "life state", wait: () => stated(), run: () => {
+        { name: "life state", wait: () => until(() => root.st.alive.length === 0), run: () => {
             check(root.st.alive.length === 0, "every notification's process ended: " + JSON.stringify(root.st.alive));
             // ---- turned off while a report runs: its answer is ignored
             writeMany({ "report.out": bundle(1800000003, [unitEvent("c.service failed")], true),
-                "report.delay": "1.5" });
+                "report.delay": "3" });
         } },
         { name: "off mid", wait: () => shellCmd.ended, run: () => {
             root.mark.since = root.host.since;
@@ -296,9 +310,10 @@ ShellRoot {
             check(!root.host.busy && !root.host.active, "turned off: the report is stopped");
         } },
         { name: "off mid gone", wait: () => waited(300), run: () => look() },
-        { name: "off mid ps", wait: () => stated(),
+        // (well before its 3 s are over and it ends by itself)
+        { name: "off mid ps", wait: () => until(() => !root.st.reportAlive, 1500),
             run: () => check(!root.st.reportAlive, "turned off: the report's process is ended") },
-        { name: "off mid wait", wait: () => waited(2200), run: () => look() },
+        { name: "off mid wait", wait: () => waited(3400), run: () => look() },
         { name: "off mid state", wait: () => stated(), run: () => {
             check(starts().length === root.mark.count && root.host.open.length === 0,
                 "turned off mid-report: no notification");
@@ -312,14 +327,14 @@ ShellRoot {
             root.opts.crashes = true;
         } },
         { name: "on again wait", wait: () => root.host.active && waited(500), run: () => look() },
-        { name: "on again state", wait: () => stated(), run: () => {
+        { name: "on again state", wait: () => until(() => stored()), run: () => {
             check(root.host.since >= root.mark.t0 - 0.01 && root.host.since <= Date.now() / 1000,
                 "turned on again: from now");
             check(root.st.seen !== null && root.st.seen.since === root.host.since, "turned on again: stored");
             check(root.host.runs === root.mark.runs, "turned on again: no report at once");
             // ---- off and on again while a report that ignores TERM runs: its late answer is ignored
             writeMany({ "report.out": bundle(1800000005, [unitEvent("d.service failed")], true),
-                "report.delay": "1.2", "report.noterm": "1" });
+                "report.delay": "2", "report.noterm": "1" });
         } },
         { name: "stale off", wait: () => shellCmd.ended, run: () => {
             root.mark.count = starts().length;
@@ -329,7 +344,7 @@ ShellRoot {
         { name: "stale off busy", wait: () => root.host.busy && waited(300), run: () => {
             root.opts.crashes = false;
         } },
-        { name: "stale off wait", wait: () => waited(2500), run: () => look() },
+        { name: "stale off wait", wait: () => waited(3300), run: () => look() },
         { name: "stale off state", wait: () => stated(), run: () => {
             check(starts().length === root.mark.count && root.host.open.length === 0,
                 "an answer that comes while off: no notification");
@@ -345,7 +360,7 @@ ShellRoot {
             root.opts.crashes = true;
             root.mark.since = root.host.since;
         } },
-        { name: "stale wait", wait: () => waited(2500), run: () => look() },
+        { name: "stale wait", wait: () => waited(3300), run: () => look() },
         { name: "stale state", wait: () => stated(), run: () => {
             check(starts().length === root.mark.count && root.host.open.length === 0,
                 "an answer from before off and on again: no notification");
@@ -389,7 +404,7 @@ ShellRoot {
         } },
         // ---- a stored file that is not ours to read: from now, and no report at the start (after the last
         // host's own save of the time has landed)
-        { name: "boot junk", wait: () => waited(500), run: () => {
+        { name: "boot junk", wait: () => waited(500) && until(() => root.st.seen?.since === 1800000004), run: () => {
             sh(["sh", "-c", 'printf \'{"version": 2, "since": 5}\' > "$1"', "sh", root.seenPath]);
         } },
         { name: "boot junk host", wait: () => shellCmd.ended, run: () => {
@@ -402,7 +417,7 @@ ShellRoot {
                 "an unreadable stored time: from now");
             look();
         } },
-        { name: "boot junk state", wait: () => stated(), run: () => {
+        { name: "boot junk state", wait: () => until(() => stored()), run: () => {
             check(root.st.seen !== null && root.st.seen.version === 1 && root.st.seen.since === root.host.since,
                 "an unreadable stored time: replaced with now");
         } },
@@ -485,8 +500,17 @@ ShellRoot {
         id: shellCmd
         property string out: ""
         property bool ended: true
+        property var next: []
+        function go() {
+            shellCmd.out = "";
+            shellCmd.ended = false;
+            shellCmd.exec(shellCmd.next.shift());
+        }
         stdout: SplitParser { onRead: l => shellCmd.out += l + "\n" }
-        onExited: shellCmd.ended = true
+        onExited: {
+            if (shellCmd.next.length > 0) shellCmd.go();
+            else shellCmd.ended = true;
+        }
     }
 
     Timer {

@@ -85,7 +85,7 @@ int main(int argc, char** argv) {
 
     // obexd accepts by itself at 60 s.
     CHECK(ReceiverTiming{}.answer == 45000 && ReceiverTiming{}.retry == 30000);
-    const ReceiverTiming quick{.answer = 1500, .retry = 300, .progress = 200};
+    const ReceiverTiming quick{.answer = 4000, .retry = 300, .progress = 200};
 
     auto first = QDBusConnection::connectToBus(QDBusConnection::SessionBus, "obexd-1");
     auto second = QDBusConnection::connectToBus(QDBusConnection::SessionBus, "obexd-2");

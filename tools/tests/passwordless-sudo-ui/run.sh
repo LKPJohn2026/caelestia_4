@@ -28,12 +28,20 @@ plugin="${QML_IMPORT_PATH:-$HOME/.local/lib/qt6/qml}"
 [[ -e $plugin/Caelestia/qmldir ]] || { echo "passwordless-sudo-ui: no Caelestia plugin in $plugin"; exit 2; }
 T=$(mktemp -d /var/tmp/c4-sudo-ui.XXXXXX) || exit 2
 pids=()
-# Each shell is asked to quit: killing dbus-run-session would leave its shell running
-cleanup() {
+# quit <case...>: each shell is asked to quit: killing dbus-run-session would leave its shell running
+quit() {
   local c
-  for c in a early updates ui; do [[ ! -e $T/$c.log ]] || ipc "$c" test quit >/dev/null; done
+  for c in "$@"; do [[ ! -e $T/$c.log ]] || ipc "$c" test quit >/dev/null; done
   for _ in {1..100}; do [[ -n $(jobs -rp) ]] || break; sleep .1; done
   [[ ${#pids[@]} -eq 0 ]] || kill "${pids[@]}" 2>/dev/null
+  wait 2>/dev/null
+}
+# The parts (below) ask their own shells to quit. Stopped half way, there is no time for that: a part and what it started
+# (each has $T in its command line) are ended at once, and no second signal keeps the folder from being removed
+cleanup() {
+  trap '' HUP INT TERM
+  local part; for part in $(jobs -rp); do kill -KILL "$part"; done
+  pkill -KILL -f "$T/" 2>/dev/null
   wait 2>/dev/null; rm -rf -- "$T"
 }
 trap cleanup EXIT
@@ -59,8 +67,7 @@ fi
 # shellcheck disable=SC2034  # (used in check's strings)
 H=/usr/local/lib/caelestia4/passwordless-sudo
 
-fails=0
-check() { if eval "$2"; then echo "ok: $1"; else echo "FAIL: $1"; fails=$((fails + 1)); fi; }
+check() { if eval "$2"; then echo "ok: $1"; else echo "FAIL: $1"; fi; } # (the FAIL lines are counted at the end)
 
 # PATH is this folder alone: a command the shell starts that isn't here can't run at all
 mkdir -p "$T/bin"
@@ -103,11 +110,11 @@ up() {
   pids+=($!)
 }
 ipc() { local c=$1; shift; with "$c" "$qs" -p "$shell" ipc call "$@" 2>&1; }
-# seen <case> <pattern>: in the log since the last mark, within 6 s
+# seen <case> <pattern>: in the log since the last mark, within 20 s (it is there in a moment, but on a busy machine)
 declare -A mark
 since() { tail -n "+$((${mark[$1]:-0} + 1))" "$T/$1.log" 2>/dev/null; }
 now_on() { mark[$1]=$(wc -l <"$T/$1.log"); }
-seen() { for _ in {1..120}; do grep -q -- "$2" <<<"$(since "$1")" && return 0; sleep .05; done; return 1; }
+seen() { for _ in {1..400}; do grep -q -- "$2" <<<"$(since "$1")" && return 0; sleep .05; done; return 1; }
 unseen() { ! grep -q -- "$2" <<<"$(since "$1")"; }
 toasts() { since "$1" | grep -c "TOAST"; }
 # state <case> <seconds from now, or 0> [id]: written as the helper does
@@ -116,11 +123,14 @@ state() {
   echo "{\"id\":\"${3:-g$n}\",\"since\":$((n - 1)),\"until\":$u}" >"$T/$1/state/.new"; mv "$T/$1/state/.new" "$T/$1/state/state-4242"
 }
 
+# Three parts that share nothing but the copy of the shell and the stubs, side by side: most of each is waiting. A part
+# starts the shells of its own cases and asks them to quit
+part_state() {
 # ---- the state file
 folders a; folders early; state early 600; touch "$T/early/lib/stamp"
 up a; up early
 if ! seen a UP || ! seen early UP; then
-  echo "FAIL: the shell doesn't start"; sed "s#$T#T#g" "$T/a.log" | tail -15; exit 1
+  echo "FAIL: the shell doesn't start"; sed "s#$T#T#g" "$T/a.log" | tail -15; return
 fi
 check "one that is on already is seen, and told" 'seen early "TOAST Passwordless sudo is on | Until " && seen early "STATE active=true left=10 min"'
 check "it is set up: the stamp" 'seen early "INSTALLED true"'
@@ -184,12 +194,14 @@ check "off that fails when it had ended already: nothing said" 'seen a "BUSY fal
 rm -f "$T/a/rc"; state a 0; seen a "STATE active=true"; now_on a; ipc a passwordlessSudo disable
 check "off: the helper through sudo -n" 'seen a "TOAST Passwordless sudo is off" && [[ $(paste -sd" " "$T/a/sudo") == "3 -n $H off" ]]'
 check "over IPC: whether it is on, and off, never on" '[[ $(ipc a passwordlessSudo isActive) == false ]] && [[ $(with a "$qs" -p "$shell" ipc show | sed -n "/target passwordlessSudo/,/^target/p" | grep -c function) -eq 2 ]]'
+}
 
+part_updates() {
 # ---- what Nexus > Updates is told of the rules, once it has asked
 folders updates; touch "$T/updates/lib/stamp"
 UPDATES=1; up updates; UPDATES=
 check "no grant: sudo asks for the password" 'seen updates "INSTALLED true" && seen updates CHECKED && unseen updates "TEMPORARY true"'
-now_on updates; echo "$(($(date +%s) + 4))" >"$T/updates/state/rule"; state updates 4
+now_on updates; echo "$(($(date +%s) + 8))" >"$T/updates/state/rule"; state updates 8
 check "a grant: sudo is asked again" 'seen updates "TEMPORARY true"'
 check "a power-off uses it, and the page says so" '[[ $(ipc updates test powerOff) == "On for the shell"*"while passwordless sudo is on: repo and AUR updates install"* ]]'
 check "its time is up, the rule not taken away yet: seen too" 'seen updates "STATE active=false" && seen updates "TEMPORARY false"'
@@ -199,7 +211,9 @@ now_on updates; state updates 0; sleep 1; echo 0 >"$T/updates/state/rule"
 check "the rule a moment after the state: seen" 'seen updates "TEMPORARY true"'
 sleep 2.5; now_on updates; : >"$T/updates/asked"; rm -f "$T/updates/state/rule" "$T/updates/state/state-4242"
 check "turned off: seen at once, and sudo asked no more than that" 'seen updates "TEMPORARY false" && sleep 2.5 && [[ $(wc -l <"$T/updates/asked") -eq 1 ]]'
+}
 
+part_ui() {
 # ---- what is on screen
 folders ui
 UI=1; up ui; UI=
@@ -216,7 +230,7 @@ check "the bar's icon, with the time left" '[[ $(ipc ui test bar) == "true lock_
 check "the popout" '[[ $(ipc ui test popout) == "true true true" ]]'
 ipc ui test press right
 check "a right-click: the panel, for another time" '[[ $(ipc ui test toggle) == "true true "* ]]'
-ipc ui test press left
+now_on ui; ipc ui test press left
 check "a click while it is on: off" 'seen ui "STATE active=false" && [[ $(paste -sd" " "$T/ui/sudo") == "3 -n $H off" && $(ipc ui test lit) == "false "* ]]'
 check "the bar's icon and the popout go" '[[ $(ipc ui test bar) == "false "* && $(ipc ui test popoutOpen) == false ]]'
 now_on ui; state ui 0
@@ -224,9 +238,25 @@ check "until restart: the icon alone" 'seen ui "STATE active=true" && [[ $(ipc u
 now_on ui; ipc ui test popoutOff
 check "the popout's button: off" 'seen ui "STATE active=false"'
 check "the panel's choices" '[[ $(ipc ui test panel "15 min") == 900 && $(ipc ui test panel "Until restart") == restart ]]'
+}
+
+start_part() { # start_part <part> <case...>
+  local part=$1; shift
+  (trap 'quit "$@"' EXIT; "part_$part"; echo "$part" >>"$T/finished") >"$T/part-$part" 2>&1 &
+}
+start_part state a early
+start_part updates updates
+start_part ui ui
+wait
+cat "$T/part-state" "$T/part-updates" "$T/part-ui"
+fails=$(cat "$T/part-state" "$T/part-updates" "$T/part-ui" | grep -c '^FAIL: ')
+[[ $(wc -l <"$T/finished") -eq 3 ]] || { echo "FAIL: a part did not finish (these did: $(paste -sd' ' "$T/finished"))"; fails=$((fails + 1)); }
 
 files='PasswordlessSudo[A-Za-z]*\.qml|SystemUpdates\.qml|UpdatesPage\.qml|StatusIcons\.qml|cards/Toggles\.qml'
-if grep -hE "(WARN|ERROR).*($files)" "$T"/*.log | sed "s#$T#T#g" | sort -u | grep .; then
+# (but not of the state file taken away between Quickshell's look whether it is there and its opening it, which it calls an
+# unknown failure: that is the grant's end, and what it does is checked above)
+gone='Read of .*/state/state-4242 failed: Unknown failure when opening file'
+if grep -hE "(WARN|ERROR).*($files)" "$T"/*.log | grep -v "$gone" | sed "s#$T#T#g" | sort -u | grep .; then
   echo "FAIL: a file under test warns"; fails=$((fails + 1))
 else echo "ok: no warning from the files under test"; fi
 

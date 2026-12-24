@@ -476,7 +476,7 @@ ShellRoot {
         repeat: true
         onTriggered: {
             const result = root.steps[step]();
-            if (typeof result === "string" || (result === false && Date.now() - since > 6000)) {
+            if (typeof result === "string" || (result === false && Date.now() - since > 15000)) {
                 root.finish(`RECEIVE FAIL step ${step}: ${result || "timed out"} (${BluetoothReceiver.answers})`);
             } else if (result) {
                 since = Date.now();

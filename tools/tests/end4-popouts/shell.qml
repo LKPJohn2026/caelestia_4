@@ -371,10 +371,10 @@ ShellRoot {
     property var watch: null
     property double mark: 0
 
-    // ---- the run: one step per tick. A step that returns false is asked again (up to ~5 s), for what takes time
+    // ---- the run: one step per tick. A step that returns false is asked again (up to 15 s), for what takes time
     property var steps: []
     property int at: 0
-    property int waited: 0
+    property double stepSince: Date.now()
     Timer {
         interval: 25
         running: true
@@ -397,13 +397,11 @@ ShellRoot {
             } catch (e) {
                 root.check(false, step[0] + " threw: " + e);
             }
-            if (done === false && root.waited < 200) {
-                root.waited += 1;
+            if (done === false && Date.now() - root.stepSince < 15000)
                 return;
-            }
             if (done === false)
                 root.check(false, step[0] + ": never got there");
-            root.waited = 0;
+            root.stepSince = Date.now();
             root.at += 1;
         }
     }
@@ -1152,7 +1150,8 @@ ShellRoot {
             return true;
         });
         step("the Caelestia bar's hover at once", () => {
-            check(root.seen.last < 1, `preset off: the popout was still closing when the Caelestia bar came (${root.seen.last})`);
+            // (closed is 1 to the bit; just before it the animation goes a little past it)
+            check(root.seen.last !== undefined && root.seen.last !== 1, `preset off: the popout was still closing when the Caelestia bar came (${root.seen.last})`);
             check(!p.barDriven && !clip.barGeom && !clip.visible, "preset off: nothing of the end-4 geometry is left in that moment");
             p.currentCenter = 300;
             p.currentName = "kblayout";

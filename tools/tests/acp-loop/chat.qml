@@ -41,7 +41,11 @@ ShellRoot {
     function texts() { return all().map(m => m.role + ": " + m.content).join("\n---\n"); }
     function lines(part) { return all().filter(m => m.role === "interface" && m.content.includes(part)).length; }
     function idle() { return AcpClient.ready && !AcpClient.busy; }
-    function sh(argv) { shellCmd.out = ""; shellCmd.ended = false; shellCmd.exec(argv); }
+    // One after another: exec() alone would end the command still running, half way through what it writes
+    function sh(argv) {
+        shellCmd.next.push(argv);
+        if (shellCmd.ended) shellCmd.go();
+    }
     // How many prompts the stub got that hold this text (its log has every line it read)
     function countPrompts(part) {
         sh(["bash", "-c", 'grep -F -- "\\"method\\":\\"session/prompt\\"" "$1" | grep -cF -- "$2" || true', "bash",
@@ -580,8 +584,17 @@ ShellRoot {
         id: shellCmd
         property string out: ""
         property bool ended: true
+        property var next: []
+        function go() {
+            shellCmd.out = "";
+            shellCmd.ended = false;
+            shellCmd.exec(shellCmd.next.shift());
+        }
         stdout: SplitParser { onRead: l => shellCmd.out += l + "\n" }
-        onExited: shellCmd.ended = true
+        onExited: {
+            if (shellCmd.next.length > 0) shellCmd.go();
+            else shellCmd.ended = true;
+        }
     }
 
     Timer {

@@ -26,6 +26,11 @@ ShellRoot {
         return null;
     }
 
+    function clickable(name) {
+        const item = control(name);
+        return !!item && item.width > 0 && item.height > 0;
+    }
+
     function click(name) {
         const item = control(name);
         if (!item || !item.width || !item.height) {
@@ -49,6 +54,10 @@ ShellRoot {
         running: true
         repeat: true
         property int step: 0
+        // A step that finds its state not there yet is asked again, up to 15 s: a busy machine lays a window out later
+        // than the next tick
+        property double since: Date.now()
+        onStepChanged: since = Date.now()
         onTriggered: {
             const s = root.service;
             const devices = BluetoothSendDevices;
@@ -66,7 +75,7 @@ ShellRoot {
                 if (!s.opened || !root.window?.visible) return;
                 if (JSON.stringify(s.files) !== JSON.stringify(root.paths) || sender.calls || s.selected
                     || s.choose(root.nextSelection) !== "busy" || !root.summary(2)
-                    || !root.control("sendDevice")?.text.includes("Not paired")) break;
+                    || !root.control("sendDevice")?.text.includes("Not paired") || !root.clickable("sendDevice")) break;
                 root.click("sendDevice");
                 devices.powered = false;
                 root.click("sendConfirm");
@@ -86,6 +95,7 @@ ShellRoot {
                 ++step;
                 return;
             case 4:
+                if (!root.clickable("sendDevice")) break;
                 root.click("sendDevice");
                 devices.address = "other";
                 root.click("sendConfirm");
@@ -98,6 +108,7 @@ ShellRoot {
                 ++step;
                 return;
             case 6:
+                if (!root.clickable("sendDevice")) break;
                 root.click("sendDevice");
                 devices.paired = true;
                 root.click("sendConfirm");
@@ -110,6 +121,7 @@ ShellRoot {
                 ++step;
                 return;
             case 8:
+                if (!root.clickable("sendDevice")) break;
                 root.click("sendDevice");
                 devices.prefix = "New ";
                 s.refresh();
@@ -122,7 +134,7 @@ ShellRoot {
                 if (!s.running || sender.calls !== 1 || JSON.stringify(sender.sent) !== JSON.stringify(root.paths)) break;
                 const rows = root.control("sendRows");
                 const waiting = rows?.itemAtIndex(1);
-                if (!waiting || root.control("transferProgress", waiting)?.indeterminate !== false) break;
+                if (!waiting || root.control("transferProgress", waiting)?.indeterminate !== false || !root.clickable("transferCancel")) break;
                 root.click("transferCancel");
                 ++step;
                 return;
@@ -166,11 +178,13 @@ ShellRoot {
                 ++step;
                 return;
             case 16:
+                if (!root.clickable("sendConfirm")) break;
                 root.click("sendConfirm");
                 ++step;
                 return;
             case 17:
-                if (sender.calls !== 2 || sender.sent.length !== 30 || sender.sent.includes("/photo-30")) break;
+                if (sender.calls !== 2 || sender.sent.length !== 30 || sender.sent.includes("/photo-30")
+                    || !root.clickable("transferCancel")) break;
                 root.click("transferCancel");
                 root.click("sendClose");
                 ++step;
@@ -189,10 +203,12 @@ ShellRoot {
                 ++step;
                 return;
             case 20:
+                if (!root.clickable("sendConfirm")) break;
                 root.click("sendConfirm");
                 ++step;
                 return;
             case 21:
+                if (!root.clickable("transferCancel")) break;
                 root.click("transferCancel");
                 GlobalStates.screenLocked = true;
                 root.beforeLock = root.window;
@@ -208,6 +224,7 @@ ShellRoot {
                 ++step;
                 return;
             case 23:
+                if (!root.clickable("sendConfirm")) break;
                 root.click("sendConfirm");
                 ++step;
                 return;
@@ -254,6 +271,7 @@ ShellRoot {
                 ++step;
                 return;
             case 29:
+                if (!root.clickable("sendDevice")) break;
                 root.click("sendDevice");
                 if (!root.control("sendConfirm")?.disabled || s.sendable.length || s.invalidCount !== 1) break;
                 s.confirm();
@@ -262,6 +280,7 @@ ShellRoot {
                 Qt.quit();
                 return;
             }
+            if (Date.now() - since < 15000) return;
             console.error("SEND FAIL", step);
             Qt.quit();
         }

@@ -128,7 +128,7 @@ ShellRoot {
                 "need-auth on a saved profile opens the password popout for it");
             root.check(root.mark.asks === 1, "the password is asked for once (asked " + root.mark.asks + ")");
         } },
-        { name: "saved stopped", wait: () => root.spinners().length === 0 || root.waited(3000), run: () => {
+        { name: "saved stopped", wait: () => root.spinners().length === 0 || root.waited(15000), run: () => {
             root.check(root.spinners().length === 0, "the spinner stops after need-auth");
         } },
 
@@ -144,7 +144,7 @@ ShellRoot {
             root.check(popState.currentName === "network" && !root.mark.asks,
                 "need-auth on a saved EAP profile asks for no password");
         } },
-        { name: "eap stopped", wait: () => root.spinners().length === 0 || root.waited(3000), run: () => {
+        { name: "eap stopped", wait: () => root.spinners().length === 0 || root.waited(15000), run: () => {
             root.check(root.spinners().length === 0, "the spinner stops after need-auth on an EAP profile");
         } },
 
@@ -156,7 +156,7 @@ ShellRoot {
             root.check(popout.connectingToSsid === "", "a failed connect ends the connecting state");
             root.check(popState.currentName === "network", "a plain failure asks for no password");
         } },
-        { name: "plain stopped", wait: () => root.spinners().length === 0 || root.waited(3000), run: () => {
+        { name: "plain stopped", wait: () => root.spinners().length === 0 || root.waited(15000), run: () => {
             root.check(root.spinners().length === 0, "the spinner stops after a failure");
         } },
 
@@ -198,11 +198,11 @@ ShellRoot {
             root.answer(root.failure(false));
             root.check(popout.connectingToSsid === "", "the flag ends on the failure");
         } },
-        { name: "nm connecting spins", wait: () => root.spinners().length === 1 || root.waited(3000), run: () => {
+        { name: "nm connecting spins", wait: () => root.spinners().length === 1 || root.waited(15000), run: () => {
             root.check(root.spinners().length === 1, "it spins on while NM says it is connecting");
             Nmcli.wirelessInterfaces = [{ device: "wl0", state: "disconnected", connection: "" }];
         } },
-        { name: "nm gave up", wait: () => root.spinners().length === 0 || root.waited(3000), run: () => {
+        { name: "nm gave up", wait: () => root.spinners().length === 0 || root.waited(15000), run: () => {
             root.check(root.spinners().length === 0, "it stops when NM stops connecting");
         } },
 
@@ -212,7 +212,7 @@ ShellRoot {
             popout.connectTimeout = 300;
             popout.connectTo(root.saved);
         } },
-        { name: "timed out", wait: () => popout.connectingToSsid === "" || root.waited(3000), run: () => {
+        { name: "timed out", wait: () => popout.connectingToSsid === "" || root.waited(15000), run: () => {
             root.check(popout.connectingToSsid === "", "with no answer the timeout ends the connecting state");
             popout.connectTimeout = 30000;
         } },

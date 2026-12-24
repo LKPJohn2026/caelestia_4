@@ -106,7 +106,7 @@ go() {
 }
 # answer FILE: the terminal's key, once the worker is counting down
 answer() {
-  (for _ in $(seq 200); do [[ $(cat "$ctl/phase" 2>/dev/null) == countdown ]] && { : >"$ctl/$1"; exit 0; }; /usr/bin/sleep 0.02; done) &
+  (for _ in $(seq 1000); do [[ $(cat "$ctl/phase" 2>/dev/null) == countdown ]] && { : >"$ctl/$1"; exit 0; }; /usr/bin/sleep 0.02; done) &
 }
 has() { grep -q -- "$1" "$STUB_LOG"; }
 hasnt() { ! grep -q -- "$1" "$STUB_LOG"; }
@@ -228,14 +228,15 @@ check "pacman still installing: powered off only after it" bash -c "[[ \$(grep -
 go split STUB_CHECK_FAIL=1 -- poweroff -- poweroff
 check "check failed: no update, powered off" bash -c "! grep -q SYSTEM-UPDATE '$STUB_LOG' && grep -q 'POWER: systemctl poweroff' '$STUB_LOG'"
 check "check failed: no marker" nomarker
-flock "$XDG_RUNTIME_DIR/caelestia4-update.lock" /usr/bin/sleep 5 &
-/usr/bin/sleep 0.3
+# (held until it is let go of below, however long this takes on a busy machine)
+{ flock 9; exec /usr/bin/sleep 60; } 9>"$XDG_RUNTIME_DIR/caelestia4-update.lock" & holder=$!
+for _ in $(seq 200); do flock -n "$XDG_RUNTIME_DIR/caelestia4-update.lock" true || break; /usr/bin/sleep 0.05; done
 echo "that update's line" >"$XDG_STATE_HOME/caelestia4/update.log"
 go split STUB_PENDING="nano 8.0-1 -> 8.1-1" C4_POWER_OFF_LOCK_WAIT=1 -- poweroff -- poweroff
 check "another update still running: not updated, powered off" bash -c "! grep -q SYSTEM-UPDATE '$STUB_LOG' && grep -q 'POWER: systemctl poweroff' '$STUB_LOG'"
 check "another update still running: no marker" nomarker
 check "another update still running: its log isn't emptied" grep -q "that update's line" "$XDG_STATE_HOME/caelestia4/update.log"
-wait
+kill "$holder"; wait "$holder" 2>/dev/null || true
 
 # 15. the terminal (view): Enter during the countdown skips the update, Esc cancels the shutdown; it ends with the worker
 viewrun() { # KEY: the worker in the background (a 3 s countdown), the view reading KEY
@@ -245,7 +246,7 @@ viewrun() { # KEY: the worker in the background (a 3 s countdown), the view read
   env STUB_SUDO_MODE=split STUB_PENDING="nano 8.0-1 -> 8.1-1" C4_POWER_OFF_COUNTDOWN=3 bash "$script" run poweroff -- poweroff </dev/null >/dev/null 2>&1 &
   local w=$!
   # (The key once the countdown runs; the view's own wait for the worker covers the start)
-  { for _ in $(seq 200); do [[ $(cat "$ctl/phase" 2>/dev/null) == countdown ]] && break; /usr/bin/sleep 0.02; done; printf '%s' "$1"; } |
+  { for _ in $(seq 1000); do [[ $(cat "$ctl/phase" 2>/dev/null) == countdown ]] && break; /usr/bin/sleep 0.02; done; printf '%s' "$1"; } |
     timeout 60 bash "$script" view >"$tmp/view.out" 2>&1
   vrc=$?
   wait "$w"

@@ -30,7 +30,11 @@ ShellRoot {
     function last() { const m = all(); return m[m.length - 1]; }
     function texts() { return all().map(m => m.role + ": " + m.content).join("\n---\n"); }
     function permMsg() { return all().find(m => AcpClient.pendingPermission(m) !== null); }
-    function sh(argv) { shellCmd.out = ""; shellCmd.ended = false; shellCmd.exec(argv); }
+    // One after another: exec() alone would end the command still running, half way through what it writes
+    function sh(argv) {
+        shellCmd.next.push(argv);
+        if (shellCmd.ended) shellCmd.go();
+    }
     function countLog(patterns) {
         sh(["bash", "-c", 'for p in "${@:2}"; do grep -cF -- "$p" "$1"; done', "bash", root.log].concat(patterns));
     }
@@ -221,8 +225,17 @@ ShellRoot {
         id: shellCmd
         property string out: ""
         property bool ended: true
+        property var next: []
+        function go() {
+            shellCmd.out = "";
+            shellCmd.ended = false;
+            shellCmd.exec(shellCmd.next.shift());
+        }
         stdout: SplitParser { onRead: l => shellCmd.out += l + "\n" }
-        onExited: shellCmd.ended = true
+        onExited: {
+            if (shellCmd.next.length > 0) shellCmd.go();
+            else shellCmd.ended = true;
+        }
     }
 
     Timer {

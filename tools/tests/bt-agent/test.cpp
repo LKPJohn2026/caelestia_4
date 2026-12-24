@@ -19,7 +19,7 @@ using caelestia4::native::BluetoothAgent;
 } } while (false)
 
 template<typename Predicate>
-void waitFor(Predicate ready, int line, int ms = 3000) {
+void waitFor(Predicate ready, int line, int ms = 15000) {
     QElapsedTimer timer;
     timer.start();
     while (!ready()) {
@@ -93,7 +93,11 @@ QDBusMessage finish(QDBusPendingCall call, const QString& error = {}) {
     return call.reply();
 }
 
+// Two runs side by side (run.sh), each on a bus of its own: "slow-pair" is the start with BlueZ's reply held back for
+// 27 s, and "rest" is everything, with that reply given at once.
 int main(int argc, char** argv) {
+    CHECK(argc == 2 && (!qstrcmp(argv[1], "slow-pair") || !qstrcmp(argv[1], "rest")));
+    const bool slowPair = !qstrcmp(argv[1], "slow-pair");
     CHECK(!qEnvironmentVariableIsEmpty("DBUS_SYSTEM_BUS_ADDRESS"));
     CHECK(qgetenv("DBUS_SYSTEM_BUS_ADDRESS") == qgetenv("DBUS_SESSION_BUS_ADDRESS"));
     QCoreApplication app(argc, argv);
@@ -120,13 +124,17 @@ int main(int argc, char** argv) {
     CHECK(agent->pairDevice(path));
     WAIT(manager.pairs.size() == 1);
     CHECK(manager.registrations == 0 && !agent->registered());
-    QElapsedTimer slow;
-    slow.start();
-    waitFor([&] { return !results.isEmpty() || slow.elapsed() >= 27000; }, __LINE__, 30000);
+    if (slowPair) {
+        QElapsedTimer slow;
+        slow.start();
+        waitFor([&] { return !results.isEmpty() || slow.elapsed() >= 27000; }, __LINE__, 30000);
+    }
     CHECK(results.isEmpty() && manager.cancels == 0);
     CHECK(bus.send(manager.pairs.first().createReply()));
     WAIT(results.size() == 1);
     CHECK(results.first() && !agent->enabled() && manager.registrations == 0);
+    if (slowPair)
+        return 0;
 
     manager.busy = true; // Previous engine has not yet unregistered.
     agent->setEnabled(true);

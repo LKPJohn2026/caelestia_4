@@ -1,7 +1,8 @@
 // caelestia4: services/Dictation.qml run for real, offscreen, against the stub voxtype (tools/tests/voxtype-stub) on
 // PATH. A plan of steps, each waiting for the service's state, then acting. What the service ran is read back from the
-// stub's argv.log ($VOXSTUB_DIR); the stub's settings are files there, changed between steps. Prints PASS/FAIL/NOTE
-// lines and "LOOP DONE fails=N". Run by run.sh. Transcripts are compared, never printed.
+// stub's argv.log ($VOXSTUB_DIR); the stub's settings are files there, changed between steps. The plan is in two halves
+// (DICTATION_PART), which run.sh runs side by side, each with a stub of its own. Prints PASS/FAIL/NOTE lines and
+// "LOOP DONE fails=N". Run by run.sh. Transcripts are compared, never printed.
 import QtQuick
 import Quickshell
 import Quickshell.Io
@@ -39,7 +40,11 @@ ShellRoot {
         console.log((ok ? "PASS " : "FAIL ") + what);
         if (!ok) root.fails += 1;
     }
-    function sh(argv) { shellCmd.out = ""; shellCmd.ended = false; shellCmd.exec(argv); }
+    // One after another: exec() alone would end the command still running, half way through what it writes
+    function sh(argv) {
+        shellCmd.next.push(argv);
+        if (shellCmd.ended) shellCmd.go();
+    }
     // Stub settings: set(name, value) writes $VOXSTUB_DIR/<name>; a null value removes it
     function set(pairs) {
         const script = 'd=$1; shift; while [ $# -gt 0 ]; do if [ "$2" = "-" ]; then rm -f "$d/$1"; '
@@ -85,6 +90,20 @@ ShellRoot {
         sh(["sh", "-c", 'mkdir -p "$1" && printf "file:%s\\n" "$2" > "$1/output_mode_override" && printf false > "$1/auto_submit_override" && printf false > "$1/smart_auto_submit_override"',
             "sh", root.voxRun, file]);
     }
+    // Whether that file is in the recordings' folder; looks again each time until it is
+    function landed(name) {
+        if (!shellCmd.ended) return false;
+        if (shellCmd.out.split("\n").includes(name)) return true;
+        sh(["ls", "-A", root.dictDir]);
+        return false;
+    }
+    // Whether the last state the stub noted is cls; looks again each time until it is
+    function stubSays(cls) {
+        if (!shellCmd.ended) return false;
+        if (shellCmd.out.trim().endsWith(`"class": "${cls}"}`)) return true;
+        sh(["sh", "-c", 'tail -n 1 "$1/status" | sed "s/, .tooltip.*/}/"', "sh", root.vox]);
+        return false;
+    }
     function overrideCheck() {
         sh(["sh", "-c", 'test -e "$1/output_mode_override" && echo written || echo none', "sh", root.vox]);
     }
@@ -129,7 +148,9 @@ ShellRoot {
         ];
     }
 
-    property var plan: [
+    readonly property var plan: Quickshell.env("DICTATION_PART") === "second" ? root.second : root.first
+    // Off, the probe, the daemon's state, a recording and its results
+    readonly property var first: [
         // ---- off
         { name: "off", run: () => {
             check(!Dictation.enabled && !Dictation.available && Dictation.why === "off", "off: not available, why off");
@@ -199,7 +220,9 @@ ShellRoot {
                 "the start waited for the probe, then recorded (one process at a time, none lost)");
             Dictation.cancel();
         } },
-        { name: "available", wait: () => Dictation.available && Dictation.daemonState === "idle",
+        // (the stub's own state too: the service may not have been told of the recording yet, still say idle, and the
+        // cancel's "idle" would then come after the "streaming")
+        { name: "available", wait: () => Dictation.available && Dictation.daemonState === "idle" && stubSays("idle"),
             run: () => status("streaming") },
         // ---- the daemon's state, also for a recording we did not start
         { name: "streaming", wait: () => Dictation.daemonState === "streaming", run: () => {
@@ -390,7 +413,10 @@ ShellRoot {
                 + "the two auto-submit ones: [" + shellCmd.out.trim().replace(/\n/g, " ") + "]");
         } },
      ])
-     .concat([
+    // Timeouts, a daemon that stops, cancels, the longest recording, the follow, the command, a reload
+    readonly property var second: [
+        { name: "second", run: () => { root.opts.enabled = true; } },
+        { name: "second ready", wait: () => Dictation.available && Dictation.daemonState === "idle", run: () => {} },
         // ---- a hung daemon: nothing written, still transcribing. The timeout cancels
         { name: "hang", wait: () => Dictation.phase === "idle", run: () => {
             set({ "VOXSTUB_RESULT": "hang" });
@@ -480,7 +506,7 @@ ShellRoot {
         { name: "cancel override gone", wait: () => shellCmd.ended, run: () => {
             check(shellCmd.out.trim() === "", "cancel(): Voxtype's override naming our file removed, with the two auto-submit ones: ["
                 + shellCmd.out.trim() + "]");
-            set({ "VOXSTUB_TEXT": "LATE-ONE", "VOXSTUB_DELAY_MS": "1500" });
+            set({ "VOXSTUB_TEXT": "LATE-ONE", "VOXSTUB_HOLD": "1" });
         } },
         // ---- cancel while starting, before `record start` went out: no `record cancel` (it would drop a recording
         // the user started with Voxtype's own key)
@@ -535,22 +561,28 @@ ShellRoot {
             root.mark.late = Dictation.path;
             Dictation.stop();
         } },
-        { name: "late cancel", wait: () => Dictation.phase === "transcribing", run: () => {
+        // (the stub's own state too: the service says so as it sends the stop, and a stub that starts late would read
+        // the settings meant for the second recording)
+        { name: "late cancel", wait: () => Dictation.phase === "transcribing" && stubSays("transcribing"), run: () => {
             Dictation.cancel();
-            set({ "VOXSTUB_TEXT": "SECOND", "VOXSTUB_DELAY_MS": "150" });
+            set({ "VOXSTUB_TEXT": "SECOND", "VOXSTUB_HOLD": null });
         } },
         { name: "late next", wait: () => shellCmd.ended, run: () => Dictation.start() },
         { name: "late next rec", wait: () => Dictation.phase === "recording", run: () => {
             check(Dictation.path !== root.mark.late, "the next recording has a new file name");
+            set({ "release": "1" });
         } },
-        // The late write lands (1.5 s after the first stop) while the second recording is open
-        { name: "late landed", wait: () => Date.now() - root.since > 2000, run: () => sh(["ls", "-A", root.dictDir]) },
-        { name: "late stop 2", wait: () => shellCmd.ended, run: () => {
+        // The late write lands (let go of above) while the second recording is open. The service then has
+        // 700 ms to take it by mistake (it looks every 250). No longer: the stub calls itself idle with that write, and
+        // an idle daemon for 2 s ends the second recording as one without speech
+        { name: "late landed", wait: () => landed(root.mark.late.split("/").pop() + ".done"), run: () => {} },
+        { name: "late stop 2", wait: () => Date.now() - root.since > 700, run: () => {
             const base = root.mark.late.split("/").pop();
             check(shellCmd.out.split("\n").includes(base + ".done"),
                 "the cancelled recording's late T.done is on disk");
             check(root.transcripts.length === root.mark.t && Dictation.phase === "recording",
                 "the late write is not taken");
+            set({ "release": null });
             Dictation.stop();
         } },
         { name: "late result", wait: () => root.transcripts.length > root.mark.t, run: () => {
@@ -720,14 +752,23 @@ ShellRoot {
             check(c.length === 1 && same(c[0], ["record", "cancel"]), "destroyed while recording: record cancel sent: "
                 + JSON.stringify(c));
         } },
-    ])
+    ]
 
     Process {
         id: shellCmd
         property string out: ""
         property bool ended: true
+        property var next: []
+        function go() {
+            shellCmd.out = "";
+            shellCmd.ended = false;
+            shellCmd.exec(shellCmd.next.shift());
+        }
         stdout: SplitParser { onRead: l => shellCmd.out += l + "\n" }
-        onExited: shellCmd.ended = true
+        onExited: {
+            if (shellCmd.next.length > 0) shellCmd.go();
+            else shellCmd.ended = true;
+        }
     }
 
     Timer {

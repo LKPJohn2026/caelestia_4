@@ -162,9 +162,10 @@ card check-capslock.sh CAPS=no -- "" >/dev/null; [[ ! -e "$since" ]] && ok "a ne
 [[ -n "$(card check-capslock.sh CAPS=yes -- "")" && -z "$(card check-capslock.sh CAPS=no -- "")" ]] && ok "Caps Lock as before" || bad "the Caps Lock line"
 
 # 1f. A line holds half as many Japanese characters as Latin ones
+# (sed -n 1p, not head -1: head is gone after the first line, and the script's next one would end it by SIGPIPE)
 long=$(printf 'あ%.0s' {1..40})
-got=$(card caelestia/media.sh TITLE="$long" | head -1); [[ "$got" == "<b>${long:0:16}…</b>" ]] && ok "media: cut to its width" || bad "media: $got"
-got=$(card caelestia/media.sh TITLE="A & B" | head -1); [[ "$got" == "<b>A &amp; B</b>" ]] && ok "media: a short title whole" || bad "media: $got"
+got=$(card caelestia/media.sh TITLE="$long" | sed -n 1p); [[ "$got" == "<b>${long:0:16}…</b>" ]] && ok "media: cut to its width" || bad "media: $got"
+got=$(card caelestia/media.sh TITLE="A & B" | sed -n 1p); [[ "$got" == "<b>A &amp; B</b>" ]] && ok "media: a short title whole" || bad "media: $got"
 printf '[{"appName":"App","summary":"%s","time":0}]' "$long" >"$tmp/home/.local/state/caelestia/notifs.json"
 got=$(card caelestia/notifications.sh | sed -n 2p); [[ "$got" == *"</span> ${long:0:17}…  <span"* ]] && ok "notifications: cut to its width" || bad "notifications: $got"
 

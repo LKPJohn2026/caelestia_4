@@ -89,15 +89,17 @@ ln -s dotfiles/aws "$home/.aws"
 python3 -I "$here/sockets.py" "$T/sockets.log" "$home/.codex/ipc.sock" "$home/Documents/app.sock" &
 sockets=$!
 
-python3 -I "$here/server.py" "$T/port" "$T/requests.jsonl" &
+# The commands' sleeps are found by how long they sleep: these digits after it make them this run's alone
+sleep_tag=$((RANDOM % 90000 + 10000))
+python3 -I "$here/server.py" "$T/port" "$T/requests.jsonl" "$sleep_tag" &
 server=$!
-for _ in $(seq 1 50); do [[ -s $T/port ]] && break; sleep 0.1; done
+for _ in $(seq 1 200); do [[ -s $T/port ]] && break; sleep 0.1; done
 [[ -s $T/port ]] || { echo "ai-loop: the stand-in server did not start"; exit 2; }
 
 out=$(env -i PATH="$T/bin:$PATH" LANG=C.UTF-8 HOME="$home" XDG_CONFIG_HOME="$home/.config" XDG_STATE_HOME="$home/.local/state" \
   XDG_CACHE_HOME="$home/.cache" XDG_DATA_HOME="$home/.local/share" XDG_RUNTIME_DIR="$T/run" \
   STUB_PORT="$(cat "$T/port")" STUB_LOG="$T/requests.jsonl" QT_QPA_PLATFORM=offscreen QS_DISABLE_CRASH_HANDLER=1 \
-  AI_LOOP_DECOY=decoy-not-a-secret dbus-run-session -- timeout 120 qs -p "$shell" --no-color 2>&1)
+  AI_LOOP_SLEEP_TAG="$sleep_tag" AI_LOOP_DECOY=decoy-not-a-secret dbus-run-session -- timeout 120 qs -p "$shell" --no-color 2>&1)
 status=$?
 [[ -n ${AI_LOOP_DEBUG:-} ]] && printf "%s\n" "$out" | sed "s#$T#T#g"
 grep -E "PASS |FAIL |NOTE " <<<"$out" | sed -e 's/^.*qml: //' -e "s#$T#T#g" -e 's/^PASS /ok: /'
@@ -109,7 +111,7 @@ if ! grep -q 'LOOP DONE' <<<"$out"; then
   grep -E 'ERROR|WARN|caused by|is not a type|rror:' <<<"$out" | grep -v 'Failed to start IPC server' | sed "s#$T#T#g" | tail -15
 fi
 # Stop and the time limit ended everything the commands had started, also children in a session of their own (S18)
-if pgrep -x -a sleep | grep -E ' (3[12]\.[79]|33\.[1234])$'; then echo "FAIL: a stopped command left a process behind"; fail=1; pkill -x -f 'sleep (3[12]\.[79]|33\.[1234])'; else echo "ok: no process left behind by a stopped command"; fi
+if pgrep -x -a sleep | grep -E " (3[12]\.[79]|33\.[1234])$sleep_tag\$"; then echo "FAIL: a stopped command left a process behind"; fail=1; pkill -x -f "sleep (3[12]\.[79]|33\.[1234])$sleep_tag"; else echo "ok: no process left behind by a stopped command"; fi
 notes="$home/.local/state/quickshell/user/ai/memory/notes.md"
 if [[ $(stat -c %a "$notes" 2>/dev/null) == 600 ]]; then echo "ok: the notes file is the user's alone (0600)"; else echo "FAIL: the notes file's mode is $(stat -c %a "$notes" 2>/dev/null)"; fail=1; fi
 if grep -q 'client-gone S4 slow' "$T/requests.jsonl.events" 2>/dev/null; then echo "ok: Stop closed the connection to the server"; else echo "FAIL: the stopped request's connection stayed open"; fail=1; fi

@@ -16,6 +16,15 @@ cp -R "$T/e4" "$T/unseen"
 sed -i 's/^    watchChanges: true$/    watchChanges: false/' "$T/unseen/modules/common/SettingsFile.qml"
 grep -q '^    watchChanges: false$' "$T/unseen/modules/common/SettingsFile.qml" ||
   { echo "settings-file: SettingsFile.qml no longer has the 'watchChanges: true' line this test changes"; exit 1; }
+# For the two cases with a slow writer: a copy that looks again after 1000 ms in place of 100, four times as always. The
+# writer is done just before the last of the four, so each of them counts, and on a busy machine it wouldn't be in 100 ms.
+# The copy also says each time that it couldn't read the file
+cp -R "$T/e4" "$T/patient"
+sed -i '/readonly property Timer retryTimer: Timer {/,/}/s/^        interval: 100$/        interval: 1000/
+  s/^        root.damaged = true;$/&\n        console.log("UNREADABLE");/' "$T/patient/modules/common/SettingsFile.qml"
+[[ $(grep -c '^        interval: 1000$' "$T/patient/modules/common/SettingsFile.qml") -eq 1 &&
+  $(grep -c '^        console.log("UNREADABLE");$' "$T/patient/modules/common/SettingsFile.qml") -eq 1 ]] ||
+  { echo "settings-file: SettingsFile.qml no longer has the two lines this test changes (the retryTimer's 'interval: 100', 'root.damaged = true;')"; exit 1; }
 
 E4='{"name": "mine", "size": 5, "sub": {"on": true}}'
 SHELL_JSON='{"bar": {"persistent": false}, "notifs": {"defaultExpireTimeout": 4321, "expire": false}}'
@@ -31,16 +40,19 @@ home() { # home <case>: its folders; sets f (the file), good (the last good copy
   if [[ $1 == plugin-* ]]; then f=$h/.config/caelestia/shell.json; else f=$h/.config/config.json; fi
   good=$h/state/caelestia4/settings-copies/${f//\//%}
 }
-start() { # start <case> [VAR=value ...]: its shell, in the background
+start() { # start <case> [VAR=value ...]: its shell, in the background. (All of them start at once: each has seconds to spare)
   local name=$1 root=e4; shift
   [[ $name == plugin-* ]] && root=plugin
   [[ $name == unseen ]] && root=unseen
+  [[ $name == slow* ]] && root=patient
   local h=$T/cases/$name
   env -i PATH="$PATH" LANG=C.UTF-8 HOME="$h" XDG_CONFIG_HOME="$h/.config" XDG_STATE_HOME="$h/state" XDG_RUNTIME_DIR="$h/run" \
-    QT_QPA_PLATFORM=offscreen QML_IMPORT_PATH="$qml" QS_DISABLE_CRASH_HANDLER=1 FILE="$h/.config/config.json" "$@" \
-    timeout 20 qs -p "$T/$root" --no-color > "$h/log" 2>&1 &
+    QT_QPA_PLATFORM=offscreen QML_IMPORT_PATH="$qml" QS_DISABLE_CRASH_HANDLER=1 FILE="$h/.config/config.json" RUN_FOR=4000 "$@" \
+    timeout 60 qs -p "$T/$root" --no-color > "$h/log" 2>&1 &
 }
-ready() { for _ in {1..100}; do grep -q READY "$T/cases/$1/log" 2>/dev/null && return; sleep .05; done; }
+# unread <case>: until its shell has read the file four times in vain
+unread() { for _ in {1..400}; do [[ $(grep -c UNREADABLE "$T/cases/$1/log" 2>/dev/null) -ge 4 ]] && return; sleep .05; done; }
+ready() { for _ in {1..400}; do grep -q READY "$T/cases/$1/log" 2>/dev/null && return; sleep .05; done; }
 
 home good; echo "$E4" > "$f"; start good CHANGE_AFTER=200
 home unseen; echo "$E4" > "$f"; start unseen CHANGE_AFTER=200
@@ -53,21 +65,22 @@ home cut-badcopy; echo "${E4:0:30}" > "$f"; echo '[1' > "$good"; start cut-badco
 home latin1; echo "$E4" > "$good"; printf '%s' "$LATIN1" > "$f"; start latin1 CHANGE_AFTER=400
 home tab; echo "$E4" > "$good"; printf '%s' "$TAB" > "$f"; start tab CHANGE_AFTER=400
 home private; printf '%s' "${E4:0:30}" > "$f"; chmod 600 "$f"; start private CHANGE_AFTER=400
-home edited; echo "$E4" > "$f"; start edited RUN_FOR=2600
-home edited-change; echo "$E4" > "$f"; start edited-change CHANGE_AFTER=1500 RUN_FOR=2600
-home slow; echo "${E4:0:30}" > "$f"; start slow
-home slow-later; echo "$E4" > "$f"; start slow-later
+home edited; echo "$E4" > "$f"; start edited RUN_FOR=6000
+home edited-change; echo "$E4" > "$f"; start edited-change CHANGE_AFTER=3500 RUN_FOR=6000
+home slow; echo "${E4:0:30}" > "$f"; start slow RUN_FOR=9000
+home slow-later; echo "$E4" > "$f"; start slow-later RUN_FOR=9000
 home plugin-good; echo "$SHELL_JSON" > "$f"; start plugin-good CHANGE_AFTER=200
 home plugin-cut; echo "$SHELL_JSON" > "$good"; echo "${SHELL_JSON:0:40}" > "$f"; start plugin-cut CHANGE_AFTER=200
 home plugin-empty; echo "$SHELL_JSON" > "$good"; : > "$f"; start plugin-empty CHANGE_AFTER=200
 home plugin-cut-nocopy; echo "${SHELL_JSON:0:40}" > "$f"; start plugin-cut-nocopy CHANGE_AFTER=200
 home plugin-late; echo "$SHELL_JSON" > "$good"; start plugin-late
-home plugin-edited; echo "$SHELL_JSON" > "$f"; start plugin-edited CHANGE_AFTER=1200 RUN_FOR=2600
+home plugin-edited; echo "$SHELL_JSON" > "$f"; start plugin-edited CHANGE_AFTER=3500 RUN_FOR=6000
 
-(sleep .25; home slow; echo "$E4" > "$f") & # another program finishes writing it
+# Another program finishes writing it, when the shell is about to look for the last time
+(unread slow; home slow; echo "$E4" > "$f") &
 (ready edited; home edited; echo '{"name": "typo" "size": 6}' > "$f") &
 (ready edited-change; home edited-change; echo '{"name": "typo" "size": 6}' > "$f") &
-(ready slow-later; home slow-later; echo '{"name": "new"' > "$f"; sleep .15; echo '{"name": "new", "size": 6}' > "$f") &
+(ready slow-later; home slow-later; echo '{"name": "new"' > "$f"; unread slow-later; echo '{"name": "new", "size": 6}' > "$f") &
 (ready plugin-late; home plugin-late; echo "$LATE" > "$f") &
 (ready plugin-edited; home plugin-edited; echo '{"bar": {"persistent": true} "notifs"' > "$f") &
 wait

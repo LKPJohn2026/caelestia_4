@@ -112,7 +112,7 @@ got=$(python3 -I -c 'import json,sys; print(json.dumps(json.load(open(sys.argv[1
 if [[ $got == "$want" ]]; then echo "ok: the dock's pin change is kept for the preset in use (preset-import --set-pins)"
 else echo "FAIL: the pin store after the run: $got (wanted $want)"; fail=1; fi
 # Any warning naming an end4pc file (a bad binding, a missing member, a type error) fails the test
-if grep -E '(WARN|ERROR).*modules/end4pc/' <<<"$out" | sed "s#$T#T#g" | head -30 | grep .; then
+if grep -E '(WARN|ERROR).*modules/end4pc/' <<<"$out" | sed "s#$T#T#g" | sed -n 1,30p | grep .; then
   echo "FAIL: a file under modules/end4pc warns"; fail=1
 else echo "ok: no warning from a file under modules/end4pc"; fi
 

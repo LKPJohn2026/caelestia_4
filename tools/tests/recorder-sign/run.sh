@@ -23,8 +23,8 @@ run() { # run <case> <command...>: with that case's runtime folder
   local r=$T/$1; shift; mkdir -p "$r"; chmod 700 "$r"
   env -i PATH="$T/bin:$PATH" USER=me LANG=C.UTF-8 HOME="$T/home" XDG_RUNTIME_DIR="$r" QT_QPA_PLATFORM=offscreen QS_DISABLE_CRASH_HANDLER=1 "$@"
 }
-up() { run "$1" timeout 20 "$real_qs" -p "$T/shell" --no-color > "$T/$1.log" 2>&1 & }
-wait_for() { for _ in {1..80}; do grep -q -- "$2" "$T/$1.log" 2>/dev/null && return 0; sleep .05; done; return 1; }
+up() { run "$1" timeout 60 "$real_qs" -p "$T/shell" --no-color > "$T/$1.log" 2>&1 & }
+wait_for() { for _ in {1..200}; do grep -q -- "$2" "$T/$1.log" 2>/dev/null && return 0; sleep .05; done; return 1; }
 looked() { wc -l < "$T/$1/looked"; }
 
 mkdir -p "$T/late" "$T/early"; touch "$T/early/recording"
@@ -53,6 +53,7 @@ stub xdg-user-dir 'echo "$HOME/Videos"'
 run script "$II/scripts/videos/record.sh" --fullscreen
 run failed WILL_FAIL=1 "$II/scripts/videos/record.sh" --fullscreen
 run slow SLOW=2.5 "$II/scripts/videos/record.sh" --fullscreen
+for _ in {1..200}; do [[ -e $T/slow/told ]] && grep -q "Recording the screen" "$T/slow/said" && break; sleep .05; done
 sleep .3
 check "record.sh tells the shell" '[[ $(<"$T/script/told") == "-c ii ipc call recorder check" ]]'
 check "also of one that takes its time to start" '[[ -e $T/slow/told ]] && grep -q "Recording the screen" "$T/slow/said"'

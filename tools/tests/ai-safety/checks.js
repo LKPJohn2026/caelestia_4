@@ -522,12 +522,13 @@ const U = loadJs("modules/common/functions/untrusted.js", ["isWebUrl", "markdown
     assert.strictEqual(C.commandTier(" \n # nothing\n").tier, "write");
     assert.deepStrictEqual(C.commandTier("ls; rm -rf /; pacman -S x").parts.map(p => p.tier), ["read", "danger", "system"]);
     assert.strictEqual(C.commandTier("ls " + "a ".repeat(20000) + "; sudo x").tier, "danger"); // long lines are read to the end
-    // and quickly, whatever they hold
-    const started = Date.now();
+    // and quickly, whatever they hold (in processor time: other tests run beside this one)
+    const started = process.cpuUsage();
     for (const word of ["sudo ", "x ", "nohup ", "a=1 ", "'q' ", "$HOME ", "> f ", "| x ", "; x ", "\\\n", "~/.s* ", "-la ", "--zzz ", "*/*/* ", "; ", "-e -e ", "/proc/1/task/ ", "../.c ", "'a {b} ;c' "])
         for (const head of ["mytool ", "ls ", "xargs ", "find . -exec ", "grep -r ", "hyprctl --batch ", "systemctl ", "find /etc "])
             assert.ok(["read", "write", "system", "danger"].includes(C.commandTier(head + word.repeat(20000)).tier));
-    assert.ok(Date.now() - started < 20000, `slow: ${Date.now() - started} ms`);
+    const used = process.cpuUsage(started), usedMs = (used.user + used.system) / 1000;
+    assert.ok(usedMs < 20000, `slow: ${usedMs} ms`);
     ok(`command tiers (${table.length} commands)`);
 
     const parts = c => C.splitCommand(c);
@@ -1039,7 +1040,7 @@ const U = loadJs("modules/common/functions/untrusted.js", ["isWebUrl", "markdown
     // /tmp is empty inside. The probe and the command line as Ai.qml uses them
     const probe = spawnSync("bwrap", ["--unshare-all", "--ro-bind", "/", "/", "--dev", "/dev", "--proc", "/proc", "true"]);
     let base = null;
-    try { base = fs.mkdtempSync("/var/tmp/ai-safety-"); } catch (e) { base = null; }
+    if (probe.status === 0) try { base = fs.mkdtempSync("/var/tmp/ai-safety-"); } catch (e) { base = null; }
     if (probe.status !== 0 || !base) console.log("skip: bubblewrap can't make a sandbox here, the sandbox was not run");
     else try {
         const home = `${base}/home`, runtime = `${base}/runtime`;
@@ -1085,6 +1086,15 @@ const U = loadJs("modules/common/functions/untrusted.js", ["isWebUrl", "markdown
         fs.rmSync(base, { recursive: true, force: true });
     }
 
+    // argv, stopped as Stop does (a TERM to `timeout`) 1.2 s after its first line, so once it and what it started run,
+    // however long that takes to come. ms: from the TERM to its end and the end of its output
+    const stopAfterFirstLine = argv => {
+        const done = spawnSync("/bin/bash", ["-c", 'exec 3< <(exec "$@"); p=$!; IFS= read -r line <&3; sleep 1.2; t=$EPOCHREALTIME; kill -TERM "$p"; ' +
+            'printf "%s\\n" "$line"; cat <&3; wait "$p"; e=$EPOCHREALTIME; echo "$(((${e/[.,]/} - ${t/[.,]/}) / 1000))" >&2', "stop", ...argv],
+            { timeout: 60000, killSignal: "SIGTERM", encoding: "utf8" });
+        return { stdout: done.stdout, ms: Number(done.stderr.trim().split("\n").pop() || NaN) };
+    };
+
     // What a command prints reaches the shell through a byte cap: a line with no end is cut, the command ended, its
     // exit code kept, the cut said on the wrapper's own stderr (the command's stderr is in its stdout)
     {
@@ -1103,9 +1113,7 @@ const U = loadJs("modules/common/functions/untrusted.js", ["isWebUrl", "markdown
         const plain = capped("echo out; echo err >&2; exit 3");
         assert.ok(plain.status === 3 && plain.stdout.toString() === "out\nerr\n" && plain.stderr.length === 0, String(plain.stdout));
         // what came before a Stop is not lost in a buffer: the TERM that Stop sends to `timeout` ends the cap too
-        const stopped = spawnSync(C.cappedArgv(["bash", "-c", "echo early; sleep 30.3"])[0], C.cappedArgv(["bash", "-c", "echo early; sleep 30.3"]).slice(1),
-                                  { timeout: 1500, killSignal: "SIGTERM" });
-        assert.strictEqual(String(stopped.stdout), "early\n");
+        assert.strictEqual(stopAfterFirstLine(C.cappedArgv(["bash", "-c", "echo early; sleep 30.3"])).stdout, "early\n");
         const exact = capped("head -c 1048576 /dev/zero");
         assert.ok(exact.status === 0 && exact.stdout.length === 1048576 && exact.stderr.length === 0);
         // the command gets SIGPIPE back (the reaper is Python, which ignores it): `yes | head` ends
@@ -1124,10 +1132,10 @@ const U = loadJs("modules/common/functions/untrusted.js", ["isWebUrl", "markdown
         const cmd = `(setsid sleep 9${tag}.1 >/dev/null 2>&1 &); setsid sleep 9${tag}.2 & (trap '' TERM; exec sleep 9${tag}.3) & ` +
                     `nohup sleep 9${tag}.4 >/dev/null 2>&1 & echo started; sleep 9${tag}.5`;
         const argv = C.cappedArgv(["bash", "-c", cmd]);
-        const t0 = Date.now(), stopped = spawnSync(argv[0], argv.slice(1), { timeout: 1500, killSignal: "SIGTERM", encoding: "utf8" });
+        const stopped = stopAfterFirstLine(argv);
         const after = left();
         for (const l of after) try { process.kill(Number(l.split(" ")[0]), "SIGKILL"); } catch (e) { /* gone */ }
-        assert.ok(stopped.stdout === "started\n" && Date.now() - t0 < 5000, stopped.stdout + " " + (Date.now() - t0));
+        assert.ok(stopped.stdout === "started\n" && stopped.ms < 3500, stopped.stdout + " " + stopped.ms);
         assert.deepStrictEqual(after, [], "left behind: " + after.join(", "));
     }
     ok("Stop ends what the command started, setsid and double fork too");
@@ -1149,7 +1157,9 @@ const U = loadJs("modules/common/functions/untrusted.js", ["isWebUrl", "markdown
             assert.ok(took < 2000, "the wrapper waited for the background children: " + took + " ms");
             assert.ok(done.status === 4 && done.stdout === "started\n" && done.stderr === "", JSON.stringify([done.status, done.stdout, done.stderr]));
             // a background child that writes after the command exited is not ended by SIGPIPE: a reader is left for it
+            // (the last child starts 0.3 s after the command: waited for, as a busy machine starts it later)
             spawnSync("sleep", ["0.6"]);
+            for (const until = Date.now() + 10000; alive(5).length === 0 && Date.now() < until;) spawnSync("sleep", ["0.1"]);
             for (const n of [1, 2, 3, 4, 5]) assert.strictEqual(alive(n).length, 1, `background child ${n} was ended`);
         } finally {
             killAll();
@@ -1158,9 +1168,9 @@ const U = loadJs("modules/common/functions/untrusted.js", ["isWebUrl", "markdown
             // ... while a command that is itself still running at the time limit (a TERM to `timeout`) is ended, with
             // what it started in the background
             const argv = C.cappedArgv(["bash", "-c", `sleep 8${tag}.6 & echo started; sleep 30.5`]);
-            const t0 = Date.now(), hung = spawnSync(argv[0], argv.slice(1), { timeout: 1000, killSignal: "SIGTERM", encoding: "utf8" });
+            const hung = stopAfterFirstLine(argv);
             const left = alive(6);
-            assert.ok(hung.stdout === "started\n" && Date.now() - t0 < 5000, hung.stdout + " " + (Date.now() - t0));
+            assert.ok(hung.stdout === "started\n" && hung.ms < 3500, hung.stdout + " " + hung.ms);
             assert.deepStrictEqual(left, [], "left behind: " + left.join(", "));
         } finally {
             killAll();

@@ -53,4 +53,6 @@ jobs:
       - name: tools/ci-lint.sh
         env:
           CI: "true"
-        run: tools/ci-lint.sh
+        # exec: GitHub signals only the step's own process when the job is cancelled or out of time, and a bash waiting for
+        # the script would keep it to itself. This way the log says which tests were still running
+        run: exec tools/ci-lint.sh

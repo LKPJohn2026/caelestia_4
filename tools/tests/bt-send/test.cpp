@@ -23,7 +23,7 @@ using caelestia4::native::BluetoothSender;
 } } while (false)
 
 template<typename Predicate>
-void waitFor(Predicate ready, int line, int ms = 3000) {
+void waitFor(Predicate ready, int line, int ms = 15000) {
     QElapsedTimer timer;
     timer.start();
     while (!ready()) {
@@ -331,7 +331,7 @@ int main(int argc, char** argv) {
         sender.cancel(row(sender)["id"].toString());
         CHECK(row(sender)["cancelling"] == true && row(sender)["connecting"] == false);
         const auto oldOwner = server.owner;
-        waitFor([&] { return server.gets == gets + 2 || row(sender, 1)["status"] == "error"; }, __LINE__, 9000);
+        waitFor([&] { return server.gets == gets + 2 || row(sender, 1)["status"] == "error"; }, __LINE__, 20000);
         CHECK(server.gets == gets + 2 && row(sender)["status"] == "cancelled");
         server.update(bus, "complete", 8);
         WAIT(row(sender, 1)["status"] == "complete");
@@ -350,9 +350,11 @@ int main(int argc, char** argv) {
         CHECK(batch);
         auto* deadline = batch->findChild<QTimer*>();
         CHECK(deadline && deadline->isActive() && deadline->interval() == 120000);
-        deadline->setInterval(500);
+        // Longer than one of the six pauses, shorter than all of them: only a deadline that each update puts off lets
+        // them pass (and long enough that a busy machine doesn't reach it in between)
+        deadline->setInterval(2000);
         for (int i = 1; i <= 6; ++i) {
-            QThread::msleep(125);
+            QThread::msleep(400);
             server.update(bus, "active", i);
             WAIT(row(sender)["transferred"].toInt() == i);
         }
@@ -446,10 +448,10 @@ int main(int argc, char** argv) {
             WAIT(retryTimer());
             if (action == "recover") {
                 // Keep the channel occupied through one real retry interval.
-                waitFor([&] { return server.creates == creates + 3; }, __LINE__, 4500);
+                waitFor([&] { return server.creates == creates + 3; }, __LINE__, 15000);
                 WAIT(retryTimer());
                 server.failConnect = false;
-                waitFor([&] { return server.gets == gets + 2; }, __LINE__, 4500);
+                waitFor([&] { return server.gets == gets + 2; }, __LINE__, 15000);
                 CHECK(server.creates == creates + 4 && server.sent.mid(sent) == QStringList({first, second}));
                 server.update(bus, "complete", 8);
                 WAIT(row(sender, 1)["status"] == "complete");

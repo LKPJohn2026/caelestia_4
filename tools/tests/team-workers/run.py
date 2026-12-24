@@ -2,6 +2,9 @@
 
 Only the private copy has a simulated cgroup mapping and fault injection. No
 test switches, arbitrary worker commands or alternate /proc root in production.
+
+run.py stopping|recovery runs that half in a private copy of its own; run.sh runs
+the two side by side, because both mostly wait for real deadlines.
 """
 import ctypes
 import fcntl
@@ -181,7 +184,14 @@ def panic(code=0):
     return result
 
 
-def exercise():
+def idle_agent():
+    single = subprocess.Popen([PYTHON, "-I", "-c", "import time; time.sleep(120)", CANARY],
+                              stdin=subprocess.PIPE, stdout=subprocess.PIPE, env=env)
+    processes.append(single)
+    return single
+
+
+def stopping():
     for target in ("all", "a1"):
         result = json.loads(finish(start("stop", OWNER, target, "interrupted")))
         assert result["ok"] and result["count"] == 0
@@ -191,9 +201,7 @@ def exercise():
     assert not record.parent.exists()
     (root/"hung").touch()
     (root/"notify-hang").touch()
-    single = subprocess.Popen([PYTHON, "-I", "-c", "import time; time.sleep(120)", CANARY],
-                              stdin=subprocess.PIPE, stdout=subprocess.PIPE, env=env)
-    processes.append(single)
+    single = idle_agent()
     p = ready(launch())
     check_private(record.read_bytes())
     wait(lambda: len(members()) == 4)
@@ -239,7 +247,13 @@ def exercise():
     assert {r["end"] for r in result["rows"]} == {"stopped","interrupted"}
     assert not state()["runs"] and not any(map(alive, members()))
     print("PASS 7,9,12 offline pidfds, survivor block, verified retry, stop one and crash")
+    single.kill()
+    single.wait()
 
+
+def recovery():
+    single = idle_agent()
+    assert json.loads(finish(start("startup", OWNER)))["ok"]
     for idx, name in enumerate(("intent","submit","guard")):
         for f in root.glob("spawn-*"):
             f.unlink()
@@ -471,10 +485,21 @@ def install():
     (base/"team-workers.py").write_text(source)
 
 
+def stopped(*_):
+    """Ends through the finally below, and nothing cuts that short."""
+    signal.signal(signal.SIGINT, signal.SIG_IGN)
+    signal.signal(signal.SIGTERM, signal.SIG_IGN)
+    sys.exit(143)
+
+
 if __name__ == "__main__":
+    # Said here, since run.sh starts one half in the background, where a shell has INT ignored
+    signal.signal(signal.SIGINT, stopped)
+    signal.signal(signal.SIGTERM, stopped)
     # Reap detached grandchildren ourselves, including when an assertion fails.
     assert ctypes.CDLL(None).prctl(36, 1, 0, 0, 0) == 0
     processes = []
+    exercise = {"stopping": stopping, "recovery": recovery}[sys.argv[1]]
     with tempfile.TemporaryDirectory() as tmp:
         base = Path(tmp)
         root = base/"run"
@@ -509,4 +534,4 @@ if __name__ == "__main__":
                     except (ProcessLookupError, ChildProcessError):
                         pass
             assert not children.read_text().strip()
-    print("team-workers tests: OK")
+    print("team-workers", sys.argv[1]+": OK")

@@ -99,8 +99,12 @@ ShellRoot {
                 ++step;
             } else if (step === 6 && Notifs.list.some(n => n.summary === "fullscreen-end")) {
                 root.check(!Notifs.popups.length, "a popup over a fullscreen app");
+                step = 60;
+            } else if (step === 60) {
+                // One tick later: the history is cut to its limit after the event that made it too long, and on a busy
+                // machine this timer can come between the two
                 root.drop("fullscreen-urgent");
-                ++step;
+                step = 7;
                 interval = 1300;
             } else if (step === 7) {
                 root.check(!Notifs.list.some(n => n.summary === "oldest"), "unseen transient escaped history limit");
