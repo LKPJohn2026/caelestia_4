@@ -14,12 +14,18 @@ hl = {
     get_active_special_workspace = function() return state.special and ws_obj(state.special) or nil end,
     get_config = function() return true end,
     config = function() end,
-    exec_cmd = function(cmd, opts) state.execs[#state.execs + 1] = { cmd = cmd, opts = opts } end,
+    exec_cmd = function(cmd, opts)
+        if not cmd:find("^logger ") then state.execs[#state.execs + 1] = { cmd = cmd, opts = opts } end
+    end,
     on = function(ev, fn)
         state.handlers[ev] = fn
         return { remove = function() state.handlers[ev] = nil end }
     end,
-    timer = function(fn) state.last_timer = fn; return {} end,
+    -- the short ones launch the next app: at once; the long one is the end of the restore
+    timer = function(fn, o)
+        if o.timeout <= 1 then fn() else state.last_timer = fn end
+        return {}
+    end,
     dispatch = function(d) assert(d and d.fn, "dispatch without a dispatcher"); d.fn() end,
     dsp = {
         window = { move = function(a)

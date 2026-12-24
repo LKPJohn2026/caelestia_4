@@ -7,12 +7,17 @@
 --    wrappers apply) or its original command line, and every new window of that app is moved to its saved workspace.
 --    Apps that restore their own windows (browsers, Electron apps) are launched once; apps listed in MULTI_INSTANCE
 --    (terminals, file managers) are launched once per saved window.
--- State: $XDG_STATE_HOME/caelestia4/hypr-session.lua (~/.local/state)
+--  - A config reload starts a fresh Lua state, and the shell causes some at login (the first workspace's preset rewrites
+--    colors.lua). How far the restore has got is therefore kept in a file, and picked up from it: without that, a
+--    reload before the restore meant no restore at all, and the next save replaced the session it should have opened.
+-- State: $XDG_STATE_HOME/caelestia4/hypr-session.lua (~/.local/state); what a login restored stays beside it as
+-- hypr-session-login.lua until the next one, and the progress is $XDG_RUNTIME_DIR/caelestia4-session-restore.lua
 -- Opt out: touch ~/.config/caelestia4/no-session-restore
 
 local STATE_HOME = os.getenv("XDG_STATE_HOME")
 local STATE_DIR = ((STATE_HOME and STATE_HOME ~= "") and STATE_HOME or (HOME .. "/.local/state")) .. "/caelestia4"
 local STATE_FILE = STATE_DIR .. "/hypr-session.lua"
+local LOGIN_FILE = STATE_DIR .. "/hypr-session-login.lua"
 local POWER_OFF_PHASE = (os.getenv("XDG_RUNTIME_DIR") or "") .. "/caelestia4-power-off/phase"
 local OPT_OUT = HOME .. "/.config/caelestia4/no-session-restore"
 
@@ -26,6 +31,7 @@ local IGNORE = {
     "^org%.quickshell",
     "^xdg%-desktop%-portal",
     "polkit",
+    "^gcr%-prompter$", -- the keyring's password prompt
     "^org%.fcitx",
     "^org%.kde%.kdeconnect%.daemon$",
     "^c4test$",
@@ -63,6 +69,10 @@ end
 
 local function shell_quote(s)
     return "'" .. s:gsub("'", "'\\''") .. "'"
+end
+
+local function note(msg) -- journalctl -t caelestia4-session
+    hl.exec_cmd("logger -t caelestia4-session " .. shell_quote(msg)) -- (not os.execute: see launch_next)
 end
 
 local function read_first_line(cmd)
@@ -127,6 +137,71 @@ local function launch_command(class, pid)
     return launch_cache[class] or nil
 end
 
+-- ---------------------------------------------------------------- progress of the restore, across config reloads
+
+local RUNTIME_DIR = os.getenv("XDG_RUNTIME_DIR") or ""
+local PROGRESS_FILE = RUNTIME_DIR .. "/caelestia4-session-restore.lua"
+
+local function signature()
+    return os.getenv("HYPRLAND_INSTANCE_SIGNATURE") or ""
+end
+
+-- phase: "login" (this login's restore has not begun), "restoring" (until restore_ends) or "done"; nil when unknown: the
+-- first load of this Hyprland before hyprland.start, or a session older than the file
+local phase = nil
+local pending = {}     -- saved windows not placed yet: { class, title, workspace }
+local launches = {}    -- apps not launched yet: { cmd, workspace }
+local restore_ends = 0 -- when the restore under way ends, by clock()
+
+-- Seconds since the boot: the time of day can jump at login, when the network sets it
+local function clock()
+    local f = io.open("/proc/uptime", "r")
+    local up = f and f:read("*n")
+    if f then
+        f:close()
+    end
+    return math.floor(up or os.time())
+end
+
+local function set_progress(new)
+    phase = new
+    if RUNTIME_DIR == "" then
+        return
+    end
+    local function rows(list)
+        local out = {}
+        for _, e in ipairs(list) do
+            local fields = {}
+            for _, k in ipairs({ "class", "title", "workspace", "cmd" }) do
+                if e[k] then
+                    fields[#fields + 1] = string.format("%s = %q", k, e[k])
+                end
+            end
+            out[#out + 1] = "    { " .. table.concat(fields, ", ") .. " },\n"
+        end
+        return table.concat(out)
+    end
+    local f = io.open(PROGRESS_FILE .. ".tmp", "w")
+    if f then
+        f:write(string.format("return { signature = %q, phase = %q, ends = %d,\n  pending = {\n%s  },\n  launches = {\n%s  } }\n",
+            signature(), new, restore_ends, rows(pending), rows(launches)))
+        f:close()
+        os.rename(PROGRESS_FILE .. ".tmp", PROGRESS_FILE)
+    end
+end
+
+-- The progress, and whether it is another Hyprland's (one before this in the same login: crashed, or logged out of)
+local function read_progress()
+    if RUNTIME_DIR == "" then
+        return nil
+    end
+    local ok, p = pcall(dofile, PROGRESS_FILE)
+    if not ok or type(p) ~= "table" or type(p.pending) ~= "table" or type(p.launches) ~= "table" then
+        return nil
+    end
+    return p, p.signature ~= signature()
+end
+
 -- ---------------------------------------------------------------- save
 
 local restoring = false
@@ -184,10 +259,15 @@ local function power_off_update()
 end
 
 local function save_tick()
-    if restoring or power_off_update() then
+    -- Until this login's restore has begun, the file is what it will reopen
+    if phase == "login" or restoring or power_off_update() then
         return
     end
     local list = layout()
+    -- Nothing is open before hyprland.start either, which comes with the first frame drawn
+    if phase == nil and #list == 0 then
+        return
+    end
     local key = layout_key(list)
     local stable = key == last_tick
     last_tick = key
@@ -211,8 +291,7 @@ end
 
 -- ---------------------------------------------------------------- restore
 
-local pending = {} -- saved windows not placed yet
-local special_config = nil -- specialws.lua's app workspaces, read once per restore
+local special_config = nil -- specialws.lua's app workspaces, read when this file loads
 
 -- specialws.lua's owns(), nil (no say) if it can't be loaded
 local function load_special_config()
@@ -246,6 +325,7 @@ local function place(w)
         return
     end
     local e = table.remove(pending, idx)
+    set_progress("restoring")
     local ws = w.workspace and w.workspace.name
     if e.workspace then
         if ws and ws ~= e.workspace then
@@ -266,25 +346,66 @@ local function place(w)
     end
 end
 
-local function restore()
-    if restoring then
+-- One app per call: Hyprland stops a timer's function after 50 ms, and what it had left to do is lost. That is also why
+-- nothing here waits for another program
+local function launch_next()
+    local e = table.remove(launches, 1)
+    if not e then
         return
     end
-    local ok, saved = pcall(dofile, STATE_FILE)
-    if not ok or type(saved) ~= "table" or #saved == 0 then
-        return
+    set_progress("restoring") -- first: a reload must not launch it again
+    if #launches > 0 then
+        hl.timer(launch_next, { timeout = 1, type = "oneshot" })
     end
-    restoring = true
+    -- caelestia4: own unit under uwsm
+    if e.workspace then
+        hl.exec_cmd(app(e.cmd), { workspace = e.workspace .. " silent" })
+    else
+        hl.exec_cmd(app(e.cmd)) -- (no nil argument: Hyprland's Lua API counts it)
+    end
+end
 
+local window_sub = nil
+
+-- The windows that open from now on are placed. Apart from run_restore, as a reload during a restore needs it at once: a
+-- window can open before any timer runs
+local function watch_windows()
+    restoring = true
+    window_sub = hl.on("window.open", place)
+end
+
+-- The rest of a restore: launch what is left, and end it when its time is over
+local function run_restore()
     -- Launched apps ask for focus (xdg-activation); with misc.focus_on_activate that would pull the view to
     -- every restored workspace. Keep the user where they are until the restore window ends.
     local focus_on_activate = hl.get_config("misc.focus_on_activate")
     hl.config({ misc = { focus_on_activate = false } })
+    hl.timer(function()
+        window_sub:remove()
+        pending, launches = {}, {}
+        restoring = false
+        set_progress("done")
+        hl.config({ misc = { focus_on_activate = focus_on_activate } })
+    end, { timeout = math.min(RESTORE_WINDOW, math.max(1, restore_ends - clock()) * 1000), type = "oneshot" })
+    launch_next()
+end
+
+local function restore(file)
+    if restoring then
+        return
+    end
+    local ok, saved = pcall(dofile, file or STATE_FILE)
+    if not ok or type(saved) ~= "table" or #saved == 0 then
+        note("session restore: nothing saved" .. (ok and "" or " (" .. tostring(saved) .. ")"))
+        set_progress("done")
+        return
+    end
 
     -- An app workspace (music, communication, sysmon, todo) only takes its own apps back. Another window saved there
     -- got there because that workspace was shown when it opened; it is restored to a regular workspace instead
     -- (workspace nil: launched without a workspace, so it opens on the current one)
-    special_config = load_special_config()
+    special_config = special_config or load_special_config()
+    pending, launches = {}, {}
     for _, e in ipairs(saved) do
         local ws = e.workspace
         if owns_special(ws, { class = e.class, title = e.title, initial_title = e.title }) == false then
@@ -293,6 +414,8 @@ local function restore()
         e.target = ws
         pending[#pending + 1] = { class = e.class, workspace = ws, title = e.title }
     end
+    restore_ends = clock() + math.floor(RESTORE_WINDOW / 1000)
+    set_progress("restoring")
 
     -- Windows already open (autostarted apps) just get moved
     local running = {}
@@ -301,48 +424,80 @@ local function restore()
         place(w)
     end
 
-    local sub = hl.on("window.open", place)
-
     local launched = {}
     for _, e in ipairs(saved) do
-        if e.cmd ~= "" and not running[e.class] then
-            if MULTI_INSTANCE[e.class] or not launched[e.cmd] then
-                launched[e.cmd] = true
-                -- caelestia4: own unit under uwsm
-                if e.target then
-                    hl.exec_cmd(app(e.cmd), { workspace = e.target .. " silent" })
-                else
-                    hl.exec_cmd(app(e.cmd)) -- (no nil argument: Hyprland's Lua API counts it)
-                end
-            end
+        if e.cmd ~= "" and not running[e.class] and (MULTI_INSTANCE[e.class] or not launched[e.cmd]) then
+            launched[e.cmd] = true
+            launches[#launches + 1] = { cmd = e.cmd, workspace = e.target }
         end
     end
+    set_progress("restoring")
+    watch_windows()
+    run_restore()
+end
 
-    hl.timer(function()
-        sub:remove()
-        pending = {}
-        special_config = nil
-        restoring = false
-        hl.config({ misc = { focus_on_activate = focus_on_activate } })
-    end, { timeout = RESTORE_WINDOW, type = "oneshot" })
+-- This login's restore, once: it can be asked for twice (after a crash, see the end of this file), or have been run by
+-- hand meanwhile. What it reopens is kept: the next save replaces it, also when an app didn't come back
+local function restore_login()
+    if phase ~= "login" then
+        return
+    end
+    local from = io.open(STATE_FILE, "r")
+    local saved = from and from:read("*a") or ""
+    if from then
+        from:close()
+    end
+    local to = saved:find("class", 1, true) and io.open(LOGIN_FILE, "w")
+    if to then
+        to:write(saved)
+        to:close()
+    end
+    note("restoring the saved session")
+    restore()
 end
 
 -- ---------------------------------------------------------------- wiring
 
--- Manual use: hyprctl dispatch 'function() C4_SESSION.save() end'   (or .restore())
+-- Manual use: hyprctl dispatch 'function() C4_SESSION.save() end'   (or .restore(), .restore_login(): what the last
+-- login reopened)
 C4_SESSION = {
     save = function()
         last_tick = layout_key(layout()) -- treat the current layout as stable
         last_saved = nil
         save_tick()
     end,
-    restore = restore,
+    restore = function() restore() end,
+    restore_login = function() restore(LOGIN_FILE) end,
 }
 
 if not is_file_exists(OPT_OUT) then
-    hl.on("hyprland.start", function()
-        hl.timer(restore, { timeout = RESTORE_DELAY, type = "oneshot" })
-    end)
+    special_config = load_special_config()
+
+    local function begin_login()
+        if phase and phase ~= "login" then
+            return -- begun already: hyprland.start can come after the restore, when the first frame is late
+        end
+        set_progress("login")
+        hl.timer(restore_login, { timeout = RESTORE_DELAY, type = "oneshot" })
+    end
+    hl.on("hyprland.start", begin_login)
+    -- After a reload hyprland.start doesn't come again: go on from where the restore was. Nor does it after a crash, when
+    -- Hyprland starts in its safe mode and loads this config on "Load config": nothing is restored yet then
+    local progress, others = read_progress()
+    if progress and (others or progress.phase == "login") then
+        begin_login()
+    elseif progress then
+        phase = progress.phase
+        if phase == "restoring" then
+            pending, launches, restore_ends = progress.pending, progress.launches, progress.ends
+            watch_windows()
+            -- Once the whole config is loaded: files after this one set misc.focus_on_activate
+            hl.timer(function()
+                note("config reloaded during the session restore: " .. #pending .. " windows still to place")
+                run_restore()
+            end, { timeout = 1, type = "oneshot" })
+        end
+    end
     -- `hyprctl reload` starts a fresh Lua state, so this never runs twice
     hl.timer(save_tick, { timeout = SAVE_INTERVAL, type = "repeat" })
 end
