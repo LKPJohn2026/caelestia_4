@@ -14,7 +14,7 @@
     std::fprintf(stderr, "bt-send-devices failed at line %d\n", __LINE__); std::exit(1); \
 } } while (false)
 #define WAIT(test) do { QElapsedTimer deadline; deadline.start(); while (!(test)) { \
-    CHECK(deadline.elapsed() < 3000); QCoreApplication::processEvents(); QThread::msleep(2); \
+    CHECK(deadline.elapsed() < 15000); QCoreApplication::processEvents(); QThread::msleep(2); \
 } } while (false)
 
 // Accelerate long browsing deadlines in this test executable only. The

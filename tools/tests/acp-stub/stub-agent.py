@@ -20,7 +20,8 @@ What it does is chosen by the prompt's text (first word, then the rest):
                     mcpServers (shell-mcp.py) with _meta["claudecode/toolUseId"]; reports its answer as text
   shell-set-auto ID VAL   the same with no permission request (the agent's auto path); also in mode auto
   slow              400 chunks 20 ms apart; after session/cancel one more chunk, then stopReason cancelled
-  slow-lies         the same, but the prompt is answered end_turn although it was cancelled
+  endless           slow, but only session/cancel ends it
+  slow-lies         as slow, but the prompt is answered end_turn although it was cancelled
   open-tool         a reply, then a tool call left in_progress, then end_turn
   long-reply        one chunk of 200001 characters (over the client's cap for a message), then end_turn
   late-chunk        the reply "abc", end_turn, and 300 ms after the result one more chunk "extra" with no messageId
@@ -500,10 +501,10 @@ def turn_shell_set(s, rid, args, auto=False):
     return "end_turn"
 
 
-def turn_slow(s, rid, hang=False):
+def turn_slow(s, rid, hang=False, endless=False):
     sid = s["id"]
     mid = "msg_stub_" + uuid.uuid4().hex[:12]
-    count = 400 if not hang else 10 ** 9
+    count = 400 if not hang and not endless else 10 ** 9
     for i in range(count):
         if s["cancel"].is_set() and not hang:
             text_chunk(sid, f" after-cancel{i}", mid)
@@ -733,6 +734,17 @@ def turn_burst(s, rid, count):
 def run_prompt(s, rid, text):
     word, _, rest = text.strip().partition(" ")
     stop = None
+    running = True
+
+    def over():
+        """This turn no longer keeps the next one out. Called before the answer, since the client may send its next
+        prompt at once, and only the first call counts: by a second one the next turn may have started, and it would
+        be the one marked as over."""
+        nonlocal running
+        if running:
+            running = False
+            s["busy"] = False
+
     try:
         if word == "pong":
             stop = turn_pong(s, rid)
@@ -754,6 +766,8 @@ def run_prompt(s, rid, text):
             stop = turn_shell_set(s, rid, rest, auto=True)
         elif word == "slow":
             stop = turn_slow(s, rid)
+        elif word == "endless":  # slow, but only a cancel ends it
+            stop = turn_slow(s, rid, endless=True)
         elif word == "open-tool":
             text_chunk(s["id"], "an answer before a tool that never ends", "msg_stub_" + uuid.uuid4().hex[:12])
             update(s["id"], {"sessionUpdate": "tool_call", "toolCallId": tool_id(s), "name": "Read", "rawInput": {},
@@ -783,13 +797,16 @@ def run_prompt(s, rid, text):
         elif word == "huge":
             stop = turn_huge(s, rid)
         elif word == "huge-response":
+            over()
             send_raw(json.dumps({"jsonrpc": "2.0", "id": rid, "result": {"stopReason": "end_turn",
                                  "_meta": {"pad": "p" * HUGE}}}, separators=(",", ":")) + "\n")
             return
         elif word == "login":
+            over()
             error(rid, -32000, "Authentication required")
             return
         elif word == "fail":
+            over()
             error(rid, -32603, "Internal error", {"details": "the stub failed on purpose " + "d" * 400})
             return
         elif word == "refusal":
@@ -823,7 +840,7 @@ def run_prompt(s, rid, text):
         if s["cancel"].is_set() and stop == "end_turn" and not s.pop("lie", False):
             stop = "cancelled"
         # Stored before the answer, so a client that ends the stub right after it can load the session
-        s["busy"] = False
+        over()
         save(s)
         usage = s.pop("result_usage", None) or {"inputTokens": 2, "outputTokens": 4, "totalTokens": 6}
         result(rid, {"stopReason": stop, "usage": usage})
@@ -831,7 +848,7 @@ def run_prompt(s, rid, text):
             time.sleep(0.3)
             update(s["id"], {"sessionUpdate": "agent_message_chunk", "content": {"type": "text", "text": "extra"}})
     finally:
-        s["busy"] = False
+        over()
         save(s)
 
 

@@ -30,6 +30,15 @@ ShellRoot {
     }
     function shown(item, name) { return all(item, name).filter(i => i.visible); }
     function texts(item, name) { return all(item, name).map(i => i.text); }
+    // For a step's wait, when its first check is of something that comes a moment later: it goes on once that is so, or
+    // after some 10 s, and then the check fails by its name
+    function settled(so) { return so || ticker.waited >= 200; }
+    function focusBack() { return !root.mark.focusWorks || root.mark.back.inputField.activeFocus; }
+    function tabsLaidOut() {
+        const entry = root.shown(drawer.item, "teamEntry")[0], tabs = root.shown(drawer.item, "assistantTabs")[0];
+        return entry.width >= entry.implicitWidth && entry.x >= 0 && entry.x + entry.width <= entry.parent.width
+            && tabs.width === tabs.parent.width && (entry.y + entry.height <= tabs.y || tabs.y + tabs.height <= entry.y);
+    }
 
     // A chat with no way to send: all the controller needs of one
     QtObject {
@@ -269,9 +278,9 @@ ShellRoot {
             root.mark.back = back;
             Probe.recording = false;
         } },
-        { wait: () => true, run: () => {
-            // (the keyboard moves a moment after the page does)
-            root.check(!root.mark.focusWorks || root.mark.back.inputField.activeFocus, "back in the chat the input has the keyboard again");
+        // (the keyboard moves a moment after the page does)
+        { wait: () => settled(focusBack()), run: () => {
+            root.check(focusBack(), "back in the chat the input has the keyboard again");
             // 4. A reply pasted for the copied brief
             TeamController.showReviews();
             const box = root.all(drawer.item, "reviewImportBox")[0], button = root.all(drawer.item, "reviewImportButton")[0];
@@ -729,11 +738,8 @@ ShellRoot {
             Config.options.sidebar.translator.enable = true;
             drawer.active = true;
         } },
-        { wait: () => root.shown(drawer.item, "assistantTabs").some(t => t.width > 0 && t.height > 0) && root.shown(drawer.item, "teamEntry").some(e => e.width > 0), run: () => {
-            const entry = root.shown(drawer.item, "teamEntry")[0], tabs = root.shown(drawer.item, "assistantTabs")[0];
-            root.check(entry.width >= entry.implicitWidth && entry.x >= 0 && entry.x + entry.width <= entry.parent.width
-                && tabs.width === tabs.parent.width && (entry.y + entry.height <= tabs.y || tabs.y + tabs.height <= entry.y),
-                "with several tabs the entry has its full width and the tabs keep the whole row");
+        { wait: () => root.shown(drawer.item, "assistantTabs").some(t => t.width > 0 && t.height > 0) && root.shown(drawer.item, "teamEntry").some(e => e.width > 0) && settled(tabsLaidOut()), run: () => {
+            root.check(tabsLaidOut(), "with several tabs the entry has its full width and the tabs keep the whole row");
             drawer.active = false;
             Config.options.policies.ai = 0;
             drawer.active = true;
@@ -748,6 +754,7 @@ ShellRoot {
     ]
 
     Timer {
+        id: ticker
         interval: 50; running: true; repeat: true
         property int waited: 0
         onTriggered: {

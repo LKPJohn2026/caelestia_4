@@ -32,15 +32,20 @@ first: it says what the fork covers and when to ask before writing code.
     sandbox with a private headless `sway`, without running it (`tools/compile-check.sh`). It needs this fork's
     Quickshell, the plugin (`tools/build-caelestia-plugin.sh`), `sway`, `dbus-run-session`, `rsync` and `python3`. Without `sway` it skips the compile step and exits 2, so it never uses
     your running session.
+  - Both run their tests side by side (`tools/ci/run-tests.py`), each in full, every time, and end with the number run
+    and the slowest ones. `C4_TEST_JOBS=1` runs them one after another, for a failure that is hard to read. A new
+    folder in `tools/tests/` needs a run file, or a `MANUAL` or `HELPER` file saying why it has none; without either
+    `tools/ci-lint.sh` fails.
   - restart the shell and check its log:
     `systemctl --user restart caelestia4-shell.service`, then
     `journalctl --user -u caelestia4-shell.service -b`. No new warnings.
 - **CI** runs both on every pull request, forks included, with read-only access and no secrets:
-  - `.github/workflows/lint.yml` runs `tools/ci-lint.sh` on Ubuntu in under a minute.
+  - `.github/workflows/lint.yml` runs `tools/ci-lint.sh` on Ubuntu in about a minute.
   - `.github/workflows/qml.yml` runs `tools/ci-qml.sh` in an Arch container. It first builds this fork's Quickshell
     from `packaging/caelestia4-quickshell`, the Caelestia plugin, and libcava and M3Shapes from pinned upstream
     sources (`tools/ci/`). These builds are cached, but pull requests only read the cache, so a pull request that
-    changes the Quickshell package, the plugin or a `.po` file builds them again, which takes about 10 minutes.
+    changes the Quickshell package, the plugin or a `.po` file builds them again. That takes a few minutes, for the
+    plugin less when `ccache` still has the objects the change leaves alone.
   - A red run means the change isn't ready. If you think a failure isn't caused by your change, say so in the pull
     request.
 - **Visible changes need a screenshot or a short recording.**

@@ -30,7 +30,11 @@ ShellRoot {
     function last() { const m = all(); return m[m.length - 1]; }
     function texts() { return all().map(m => m.role + ": " + m.content).join("\n---\n"); }
     function permMsg() { return all().find(m => AcpClient.pendingPermission(m) !== null); }
-    function sh(argv) { shellCmd.out = ""; shellCmd.ended = false; shellCmd.exec(argv); }
+    // One after another: exec() alone would end the command still running, half way through what it writes
+    function sh(argv) {
+        shellCmd.next.push(argv);
+        if (shellCmd.ended) shellCmd.go();
+    }
     function countLog(patterns) {
         sh(["bash", "-c", 'for p in "${@:2}"; do grep -cF -- "$p" "$1"; done', "bash", root.log].concat(patterns));
     }
@@ -43,6 +47,22 @@ ShellRoot {
         const agents = Config.options.ai.acp.agents.slice();
         agents[0] = Object.assign({}, agents[0], { "command": Config.stubCommand(env) });
         Config.options.ai.acp.agents = agents;
+    }
+    // Processor time this process has used, in ms (steps of 10): utime and stime of /proc/self/stat. For the speed limits:
+    // other tests run beside this one, so the clock would measure them too
+    function cpuMs(): real {
+        const f = statFile.createObject(root);
+        const text = f.text() ?? "";
+        f.destroy();
+        const fields = text.slice(text.lastIndexOf(")") + 2).split(" ");
+        return (Number(fields[11]) + Number(fields[12])) * 10;
+    }
+    Component {
+        id: statFile
+        FileView {
+            path: "/proc/self/stat"
+            blockLoading: true
+        }
     }
     function answer(m, optionId) {
         const v = AcpClient.pendingPermission(m);
@@ -165,18 +185,20 @@ ShellRoot {
         } },
         // ---- a burst of tool calls past the session's cap
         { name: "burst", wait: () => AcpClient.ready && !AcpClient.busy, run: () => {
-            root.t0 = Date.now();
+            root.t0 = root.cpuMs();
             AcpClient.sendUserMessage("burst-tools 6000");
         } },
         { name: "burst done", wait: () => !AcpClient.busy, run: () => {
-            const took = Date.now() - root.t0;
-            check(took < 4000, "6000 tool calls handled in " + took + " ms");
+            const took = root.cpuMs() - root.t0;
+            // (0.5 s on a PC, up to 2.3 s on GitHub's machines; 1 ms more for each line is 6 s and more)
+            check(took > 0 && took < 4000, "6000 tool calls handled in " + took + " ms");
             check(texts().includes("holds as much as the sidebar keeps"), "the cap's line");
             check(all().length <= 5010, "the messages held: " + all().length);
             check(AcpClient.sendUserMessage("after-full") === false && last().content.includes("/new"), "a full chat takes no more messages: " + last().content);
-            root.t0 = Date.now();
+            root.t0 = root.cpuMs();
             for (const m of all()) AcpClient.pendingPermission(m);
-            check(Date.now() - root.t0 < 300, "every message's box asked once in " + (Date.now() - root.t0) + " ms");
+            const asked = root.cpuMs() - root.t0;
+            check(asked < 300, "every message's box asked once in " + asked + " ms");
             AcpClient.newSession();
         } },
         { name: "burst new", wait: () => AcpClient.ready && !AcpClient.busy && all().length === 0, run: () => AcpClient.sendUserMessage("pong") },
@@ -221,8 +243,17 @@ ShellRoot {
         id: shellCmd
         property string out: ""
         property bool ended: true
+        property var next: []
+        function go() {
+            shellCmd.out = "";
+            shellCmd.ended = false;
+            shellCmd.exec(shellCmd.next.shift());
+        }
         stdout: SplitParser { onRead: l => shellCmd.out += l + "\n" }
-        onExited: shellCmd.ended = true
+        onExited: {
+            if (shellCmd.next.length > 0) shellCmd.go();
+            else shellCmd.ended = true;
+        }
     }
 
     Timer {

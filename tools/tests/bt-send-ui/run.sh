@@ -93,14 +93,14 @@ env -i PATH="$tmp/bin:$PATH" HOME="$tmp/home" XDG_CONFIG_HOME="$tmp/config" XDG_
     QT_QPA_PLATFORM=offscreen QML_IMPORT_PATH="$tmp/imports:${QML_IMPORT_PATH:-$HOME/.local/lib/qt6/qml}" \
     QS_DISABLE_CRASH_HANDLER=1 dbus-run-session -- bash -ec '
         export DBUS_SYSTEM_BUS_ADDRESS="$DBUS_SESSION_BUS_ADDRESS"
-        timeout 18 qs -c ii --no-color >"$1" 2>&1 &
+        timeout 60 qs -c ii --no-color >"$1" 2>&1 &
         pid=$!
-        for ((i=0;i<140;i++)); do
+        for ((i=0;i<400;i++)); do
             grep -q "SEND READY" "$1" && break
             sleep .05
         done
         grep -q "SEND READY" "$1"
-        if ! result=$(timeout 4 qs -c ii ipc call bluetoothSend choose "$2") || [[ $result != ok ]]; then
+        if ! result=$(timeout 20 qs -c ii ipc call bluetoothSend choose "$2") || [[ $result != ok ]]; then
             printf "Unexpected bluetoothSend IPC reply: %s\n" "$result" >&2
             exit 1
         fi

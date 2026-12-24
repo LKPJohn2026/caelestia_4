@@ -40,7 +40,7 @@ JSON
 
 : >"$log"
 python3 -I "$here/fake_hypr.py" "$T/run" wsa "$log" & fake=$!
-for _ in $(seq 50); do [[ -e $T/run/hypr/wsa/.ready ]] && break; sleep 0.1; done
+for _ in $(seq 200); do [[ -e $T/run/hypr/wsa/.ready ]] && break; sleep 0.1; done
 [[ -e $T/run/hypr/wsa/.ready ]] || { echo "ws-address: the fake Hyprland did not start"; exit 2; }
 
 fail=0
@@ -56,7 +56,7 @@ if ! grep -q 'WSADDR DONE fails=0' <<<"$out"; then
   grep -q 'WSADDR DONE' <<<"$out" || echo "FAIL: the run did not finish (qs exit $status)"
   grep -E 'ERROR|caused by|is not a type|rror:' <<<"$out" | sed "s#$T#T#g" | tail -15
 fi
-if grep -E 'WARN.*(workspaces/|adapters/Hypr\.qml)' <<<"$out" | sed "s#$T#T#g" | head -20 | grep .; then
+if grep -E 'WARN.*(workspaces/|adapters/Hypr\.qml)' <<<"$out" | sed "s#$T#T#g" | sed -n 1,20p | grep .; then
   echo "FAIL: the bar's workspaces or the Hypr adapter warn"; fail=1
 else echo "ok: no warning from the bar's workspaces or the Hypr adapter"; fi
 

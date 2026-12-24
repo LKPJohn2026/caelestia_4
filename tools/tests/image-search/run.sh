@@ -57,7 +57,7 @@ check "a picture that isn't temporary stays" '[[ -e $T/picture ]]'
 echo '{"search": {"imageSearch": {"imageSearchEngineBaseUrl": "https://search.example/?u="}}}' > "$config"
 picture; search other -- "$T/picture"
 # The script doesn't wait for the browser there, so its stub may still be starting
-for _ in {1..100}; do [[ -s $out/opened ]] && break; sleep .05; done
+for _ in {1..400}; do [[ -s $out/opened ]] && break; sleep .05; done
 check "another address gets the picture's link" '[[ $(<"$out/opened") == "-- browser.desktop https://search.example/?u=https://files.example/a.jpg" ]]'
 picture; search other-stays BROWSER_STAYS=1 -- "$T/picture"
 check "and nothing waits for that browser to close" '[[ -z $(ls -A "$T/run") ]]'
@@ -80,7 +80,7 @@ stopped() { # stopped <case> <file to wait for> [VAR=value ...]: TERM once that 
   env -i PATH="$T/bin:$PATH" LANG=C.UTF-8 HOME="$T/home" XDG_RUNTIME_DIR="$T/run" OUT="$out" CAELESTIA4_SEARCH_PAGE_LIFE=5 \
     "$@" "$script" --remove "$T/picture" >/dev/null 2>&1 &
   pid=$!
-  for _ in {1..60}; do [[ -e $until ]] && break; sleep .05; done
+  for _ in {1..400}; do [[ -e $until ]] && break; sleep .05; done
   kill -TERM "$pid"; wait "$pid" 2>/dev/null
 }
 stopped stopped modes A=1

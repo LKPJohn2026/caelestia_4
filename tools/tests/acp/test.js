@@ -1726,9 +1726,11 @@ const click = { sessionUpdate: "tool_call", toolCallId: "toolu_H1", name: "mcp__
             status: "completed" })), ["b2"]);
     }
     // A long command is read in linear time (the web-taint test once took seconds on one)
-    const t0 = Date.now();
+    // (in processor time: other tests run beside this one)
+    const t0 = process.cpuUsage();
     upd(handsSession(), bash("long", "x".repeat(A.TOOL_FIELD_CAP) + " a.".repeat(1000)));
-    assert.ok(Date.now() - t0 < 1500, "a command of TOOL_FIELD_CAP characters takes " + (Date.now() - t0) + " ms");
+    const used = process.cpuUsage(t0), ms = (used.user + used.system) / 1000;
+    assert.ok(ms < 1500, "a command of TOOL_FIELD_CAP characters takes " + ms + " ms");
     // A cut input alone (no object in the update) still reads as an input-command, by the word scan
     assert.strictEqual(A.handsKind({ kind: "execute", rawInput: "{\"command\":\"ydotool type a # xxx" }, {}),
         "input-command");

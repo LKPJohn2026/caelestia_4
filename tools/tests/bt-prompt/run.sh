@@ -17,7 +17,7 @@ env -i PATH="$PATH" LANG=C.UTF-8 HOME="$tmp/home" XDG_RUNTIME_DIR="$tmp/run" \
     QT_QPA_PLATFORM=offscreen QML_IMPORT_PATH="${QML_IMPORT_PATH:-$HOME/.local/lib/qt6/qml}" \
     QS_DISABLE_CRASH_HANDLER=1 dbus-run-session -- sh -ec '
         export DBUS_SYSTEM_BUS_ADDRESS="${DBUS_SESSION_BUS_ADDRESS:?}"
-        exec timeout 30 qs -p "$1" --no-color
+        exec timeout 90 qs -p "$1" --no-color
     ' sh "$tmp/shell" >"$tmp/log" 2>&1 || status=$?
 # Never forward raw request payloads or user input to the test log.
 if (( status != 0 )) || ! grep -q 'CARD PASS' "$tmp/log" || grep -Eq 'WARN.*PairingRequestCard.qml|CARD FAIL|ERROR.*qml:' "$tmp/log"; then

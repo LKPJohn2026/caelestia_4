@@ -27,6 +27,6 @@ cat > "$tmp/bus.conf" <<'CONF'
 CONF
 env -i PATH="$PATH" HOME="$tmp" XDG_RUNTIME_DIR="$tmp" dbus-run-session --config-file="$tmp/bus.conf" -- sh -ec '
     export DBUS_SYSTEM_BUS_ADDRESS="${DBUS_SESSION_BUS_ADDRESS:?}"
-    exec dbus-run-session --config-file="$HOME/bus.conf" -- timeout 25 "$1"
+    exec dbus-run-session --config-file="$HOME/bus.conf" -- timeout 90 "$1"
 ' sh "$tmp/test"
 echo "SMOKE OK"

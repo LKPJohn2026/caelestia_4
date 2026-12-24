@@ -46,7 +46,8 @@ ShellRoot {
                 ++step;
                 return;
             case 4:
-                if (BluetoothAgent.locked && Date.now() - GlobalStates.hyprlockAt < 5000)
+                // Below the service's launch grace of 10 s: after that it would unlock without having seen hyprlock at all
+                if (BluetoothAgent.locked && Date.now() - GlobalStates.hyprlockAt < 9000)
                     return;
                 if (BluetoothAgent.locked || service.hyprlockUp)
                     break;

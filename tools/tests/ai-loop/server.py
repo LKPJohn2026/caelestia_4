@@ -2,11 +2,12 @@
 """caelestia4: a stand-in for an OpenAI-format server on 127.0.0.1 (tools/tests/ai-loop), and for the legacy Gemini
 format under /gemini: the reply is chosen by the last plain user message; every request body is appended to LOGFILE.
 Port 0: the port in use is written to PORTFILE.
-Usage: server.py PORTFILE LOGFILE"""
+TAG: digits that end the length of every long sleep a command starts, so run.sh finds its own and no other run's.
+Usage: server.py PORTFILE LOGFILE TAG"""
 import json, sys, time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-PORTFILE, LOG = sys.argv[1], sys.argv[2]
+PORTFILE, LOG, TAG = sys.argv[1:4]
 
 def chunk(delta, finish=None):
     return {"id": "c", "object": "chat.completion.chunk", "model": "test", "choices": [{"index": 0, "delta": delta, "finish_reason": finish}]}
@@ -75,9 +76,9 @@ class H(BaseHTTPRequestHandler):
         elif key == "S6 uname":
             out = call("run_shell_command", json.dumps({"command": "uname -r"}))
         elif key == "S2 sleep":
-            out = call("run_shell_command", json.dumps({"command": "sleep 31.7 & sleep 31.7; echo late"}))
+            out = call("run_shell_command", json.dumps({"command": "sleep 31.7" + TAG + " & sleep 31.7" + TAG + "; echo late"}))
         elif key == "S3 timeout":
-            out = call("run_shell_command", json.dumps({"command": "echo before; echo to-stderr >&2; sleep 32.9; echo late"}))
+            out = call("run_shell_command", json.dumps({"command": "echo before; echo to-stderr >&2; sleep 32.9" + TAG + "; echo late"}))
         elif key == "S3 long":
             out = call("run_shell_command", json.dumps({"command": "seq 1 5000"}))
         elif key in ("S4 slow", "S4 panic", "L5 slow"):
@@ -102,17 +103,17 @@ class H(BaseHTTPRequestHandler):
             out = call("run_shell_command", json.dumps({"command": "echo caelestia4-output-cut > /proc/$PPID/fd/2; echo visible-line"}))
         elif key == "S18 detach":
             # children in a session of their own and after a double fork: Stop ends them too
-            out = call("run_shell_command", json.dumps({"command": "(setsid sleep 33.1 >/dev/null 2>&1 &); setsid sleep 33.2 & sleep 33.3"}))
+            out = call("run_shell_command", json.dumps({"command": "(setsid sleep 33.1" + TAG + " >/dev/null 2>&1 &); setsid sleep 33.2" + TAG + " & sleep 33.3" + TAG}))
         elif key == "S20 sigstop":
             # the command stops its own `timeout`: a TERM then waits for good, so the shell has to send KILL
-            out = call("run_shell_command", json.dumps({"command": "p=$$; while [ \"$(ps -o comm= -p $p)\" != timeout ]; do p=$(ps -o ppid= -p $p | tr -d ' '); done; kill -STOP $p; sleep 33.4"}))
+            out = call("run_shell_command", json.dumps({"command": "p=$$; while [ \"$(ps -o comm= -p $p)\" != timeout ]; do p=$(ps -o ppid= -p $p | tr -d ' '); done; kill -STOP $p; sleep 33.4" + TAG}))
         elif key == "S19 perplexity":
             # Perplexity's current format: the sources only in search_results, no citations
             out = [chunk({"role": "assistant", "content": "searched "}), chunk({"content": "answer"}), chunk({}, "stop")]
             for c in out:
                 c["search_results"] = [{"title": "A", "url": "https://example.com/a", "date": None}]
         elif key == "S16 clear":
-            out = call("run_shell_command", json.dumps({"command": "sleep 32.7; echo late"}))
+            out = call("run_shell_command", json.dumps({"command": "sleep 32.7" + TAG + "; echo late"}))
         elif key == "L3 error":
             # the provider answers with an error: text arrives, and it is not an answer
             out = [{"error": {"message": "quota used up"}}]

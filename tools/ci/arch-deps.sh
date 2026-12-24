@@ -5,8 +5,9 @@
 #     turned off only if this kernel or container can't give it Landlock
 #   - Quickshell's depends and makedepends, read from packaging/caelestia4-quickshell/PKGBUILD (not copied here)
 #   - the Caelestia plugin's (tools/build-caelestia-plugin.sh and its CMake: libqalculate, aubio, lm_sensors, cmake,
-#     ninja, pkgconf), the pinned libcava and M3Shapes builds' (tools/ci/build-pinned-deps.sh: meson, fftw, iniparser)
-#     and the tests' (tools/ci-qml.sh: sway as a headless compositor, dbus, rsync, python for acp-loop, jq)
+#     ninja, pkgconf; ccache, which only the workflow uses), the pinned libcava and M3Shapes builds'
+#     (tools/ci/build-pinned-deps.sh: meson, fftw, iniparser) and the tests' (tools/ci-qml.sh: sway as a headless
+#     compositor, dbus, rsync, python for acp-loop, jq)
 #   - the user "builder" (makepkg refuses root; sway and the shell run as a normal user), owning the checkout
 # Usage: tools/ci/arch-deps.sh
 set -euo pipefail
@@ -38,6 +39,7 @@ mapfile -t qs_deps < <(
   source packaging/caelestia4-quickshell/PKGBUILD && printf '%s\n' "${depends[@]}" "${makedepends[@]}")
 [[ ${#qs_deps[@]} -gt 0 ]] || { echo "arch-deps: no depends read from the PKGBUILD" >&2; exit 1; }
 extra=(cmake ninja pkgconf libqalculate aubio lm_sensors # the plugin
+       ccache                                            # its unchanged objects (.github/workflows/qml.yml)
        fish gettext                                      # its translations (scripts/trs.fish runs msgfmt)
        meson fftw iniparser                              # libcava (tools/ci/build-pinned-deps.sh)
        sway dbus rsync git libcap python jq)             # the tests (libcap: setcap, below; python: acp-loop's stub agent)

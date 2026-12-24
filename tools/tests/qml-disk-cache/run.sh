@@ -40,6 +40,11 @@ qs_env() {
     QT_QPA_PLATFORM=offscreen QS_DISABLE_CRASH_HANDLER=1 QT_LOGGING_RULES='qt.qml.diskcache.debug=true' \
     ${QML_IMPORT_PATH:+QML_IMPORT_PATH="$QML_IMPORT_PATH"} "$@"
 }
+# how many files and folders the running shell watches, as the kernel lists them
+watches() {
+  local pid
+  for pid in $(pgrep -f -- "-p $shell"); do cat "/proc/$pid/fdinfo/"* 2>/dev/null; done | grep -c '^inotify wd'
+}
 # one run that quits once the config has loaded; its output in $T/<name>.log
 run_once() {
   qs_env DC_QUIT=1 timeout 30 "$QS" -p "$shell" --no-color >"$T/$1.log" 2>&1
@@ -127,7 +132,9 @@ qs_env timeout 60 "$QS" -p "$shell" --no-color >"$T/live.log" 2>&1 &
 qspid=$!
 for _ in $(seq 100); do grep -q 'Configuration Loaded' "$T/live.log" && break; sleep 0.2; done
 if grep -q 'DC VALUE 2' "$T/live.log"; then
-  sleep 1 # the file watchers are set up just after "Configuration Loaded"
+  # The files are watched only just after "Configuration Loaded" (one watch, of something else, is there before it)
+  for _ in $(seq 200); do [[ $(watches) -gt 1 ]] && break; sleep 0.1; done
+  sleep 1
   # written in place: Quickshell (the pinned one too, with or without the pragma) misses some replaces by rename
   # (sed -i) of a watched file, about half of them here, which is not what this checks
   sed 's/readonly property int value: 2$/readonly property int value: 3/' "$shell/lib/Store.qml" >"$T/Store.qml"

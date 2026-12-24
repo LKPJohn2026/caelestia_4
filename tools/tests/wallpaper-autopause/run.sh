@@ -95,8 +95,14 @@ python3 -I -c 'import socket,sys; socket.socket(socket.AF_UNIX).bind(sys.argv[1]
 wait "$pid"
 [[ "$(sent)" == "caelestia4-mpvpaper-C-3.sock true;" ]] && ok "a socket that turns up late still gets the pause" || bad "late socket sent: $(sent)"
 wp auto C-3 off; rm -f -- "$run/caelestia4-mpvpaper-C-3.sock"
-: >"$log"; start=$SECONDS; wp auto D-4 on
-[[ -z "$(sent)" && $((SECONDS - start)) -le 6 ]] && ok "no socket: a bounded wait, nothing sent" || bad "no socket: sent $(sent) after $((SECONDS - start)) s"
+# Bounded by the sleeping it asks for: on the clock, a busy machine makes the same wait longer
+real_sleep=$(readlink "$bin/sleep"); rm -f -- "$bin/sleep"
+printf '#!/bin/bash\necho "$1" >>"%s"\nexec "%s" "$1"\n' "$tmp/slept" "$real_sleep" >"$bin/sleep"; chmod +x "$bin/sleep"
+: >"$log"; : >"$tmp/slept"; start=$SECONDS; wp auto D-4 on
+slept=$(awk '{ s += $1 } END { print s + 0 }' "$tmp/slept")
+if [[ -z "$(sent)" && $((SECONDS - start)) -le 20 ]] && awk -v s="$slept" 'BEGIN { exit !(s > 0 && s <= 6) }'; then
+  ok "no socket: a bounded wait, nothing sent"
+else bad "no socket: sent $(sent) after $slept s of waiting, $((SECONDS - start)) s in all"; fi
 rm -f -- "$run/caelestia4-mpvpaper-D-4.autopaused"
 
 # 7.

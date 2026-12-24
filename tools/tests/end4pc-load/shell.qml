@@ -1668,6 +1668,12 @@ ShellRoot {
     Timer {
         property int step: 0
         property int waited: 0
+        // Still to be waited for: up to ~15 s for what comes after a gap (~200 ms), instead of trusting one tick: a busy
+        // machine misses it. The step then checks it either way
+        function pending(there: bool): bool {
+            waited = there || waited >= 50 ? 0 : waited + 1;
+            return waited > 0;
+        }
         interval: 300
         running: true
         repeat: true
@@ -1724,11 +1730,17 @@ ShellRoot {
             } else if (step === 8) {
                 root.vertical();
             } else if (step === 9) {
+                if (pending(E.End4PcState.verticalBarActive))
+                    return;
                 root.verticalLater();
             } else if (step === 11) {
                 // 900 ms after the turn: the gap (200) and the dock's own wait (300) are over
+                if (pending(root.dockAcross?.ready === true))
+                    return;
                 root.dockAfterVertical();
             } else if (step === 12) {
+                if (pending(E.End4PcState.horizontalBarActive))
+                    return;
                 root.horizontalAgain();
                 root.dockAcross = null;
                 for (const obj of root.made)
@@ -1737,6 +1749,8 @@ ShellRoot {
             } else if (step === 13) {
                 root.presetOff();
             } else if (step === 15) {
+                if (pending(!E.End4PcState.caelestiaHidden))
+                    return;
                 check(!E.End4PcState.caelestiaHidden, "presets off: after the gap the Caelestia side is back");
                 root.divisorsOnly();
             } else if (step === 16) {

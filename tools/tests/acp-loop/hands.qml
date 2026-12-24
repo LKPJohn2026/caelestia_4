@@ -60,7 +60,11 @@ ShellRoot {
         return AcpClient.answerPermission(m, id, v.key, v.at);
     }
     function idle() { return AcpClient.ready && !AcpClient.busy; }
-    function sh(argv) { shellCmd.out = ""; shellCmd.ended = false; shellCmd.exec(argv); }
+    // One after another: exec() alone would end the command still running, half way through what it writes
+    function sh(argv) {
+        shellCmd.next.push(argv);
+        if (shellCmd.ended) shellCmd.go();
+    }
     // The stub log (what the client sent, and the notes of the stub, the stub notify-send, systemctl and hands-stop)
     function catLog() { return ["cat", root.log]; }
     function parsed(out) {
@@ -522,8 +526,17 @@ ShellRoot {
         id: shellCmd
         property string out: ""
         property bool ended: true
+        property var next: []
+        function go() {
+            shellCmd.out = "";
+            shellCmd.ended = false;
+            shellCmd.exec(shellCmd.next.shift());
+        }
         stdout: SplitParser { onRead: l => shellCmd.out += l + "\n" }
-        onExited: shellCmd.ended = true
+        onExited: {
+            if (shellCmd.next.length > 0) shellCmd.go();
+            else shellCmd.ended = true;
+        }
     }
 
     Timer {

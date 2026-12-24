@@ -108,10 +108,16 @@ sed -i "2i . '$stubenv'" "$bin"/*
 chmod +x "$bin"/*
 
 # The AUR's RPC: a static answer (the query string is ignored by the server)
-port=$(python3 -c 'import socket; s=socket.socket(); s.bind(("127.0.0.1",0)); print(s.getsockname()[1])')
-(cd "$tmp/www" && exec python3 -m http.server "$port" --bind 127.0.0.1 >/dev/null 2>&1) &
+# (port 0: the server takes a free one itself and says which, so no other test can get it in between)
+(cd "$tmp/www" && exec python3 -u -m http.server 0 --bind 127.0.0.1 >"$tmp/server.log" 2>&1) &
 srv=$!
-for _ in $(seq 50); do curl -s "http://127.0.0.1:$port/" >/dev/null 2>&1 && break; sleep 0.1; done
+port=""
+for _ in $(seq 200); do
+  port=$(sed -n 's/^Serving HTTP on .* port \([0-9]*\) .*/\1/p' "$tmp/server.log")
+  [[ -z $port ]] || break
+  sleep 0.1
+done
+[[ -n $port ]] || { echo "FAIL: the stand-in AUR server did not start"; cat "$tmp/server.log"; exit 1; }
 
 rpc() { printf '{"type":"multiinfo","results":[%s]}' "$1" >"$tmp/www/rpc/v5/info"; }
 pkg() { printf '{"Name":"%s","PackageBase":"%s","Version":"%s"}' "$1" "$2" "$3"; }
@@ -177,7 +183,7 @@ run STUB_FOREIGN=$'app 1.0-1\nlibx 1.0-1' STUB_IGNORE="" STUB_REPO="" STUB_OLD="
   STUB_SRCINFO_app='pkgbase = app\n\tdepends = libx>=2\npkgname = app' STUB_SPLIT_app="app" \
   STUB_SRCINFO_libx='pkgbase = libx\npkgname = libx' STUB_SPLIT_libx="libx"
 [[ $rc -eq 0 ]] && ok "dependency order: both updated, exit 0" || bad "dependency order: exit $rc ($out)"
-a=$(grep -n 'pacman -U .*/app-1' "$log" | cut -d: -f1 | head -1); l=$(grep -n 'pacman -U .*/libx-1' "$log" | cut -d: -f1 | head -1)
+a=$(grep -n 'pacman -U .*/app-1' "$log" | cut -d: -f1 | sed -n 1p); l=$(grep -n 'pacman -U .*/libx-1' "$log" | cut -d: -f1 | sed -n 1p)
 [[ -n $a && -n $l && $l -lt $a ]] && ok "libx installed before app" || bad "order: libx at ${l:-none}, app at ${a:-none}"
 
 # ---- 2c. a dependency newer than the installed repo package: not upgraded behind the system's back, left

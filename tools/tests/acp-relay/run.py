@@ -552,7 +552,7 @@ def stub_protocol(env):
           "fetch: a WebFetch call that runs with no request", calls)
 
     mark = r.mark()
-    rid = prompt(r, sid, "slow")
+    rid = prompt(r, sid, "endless")  # (still running when the second one comes, however late that is)
     r.wait(lambda m: len(updates([m], "agent_message_chunk")) == 1)
     busy = prompt(r, sid, "pong")
     second = r.reply_to(busy)
@@ -563,7 +563,7 @@ def stub_protocol(env):
     took = time.monotonic() - t0
     n = len(updates(r.since(mark), "agent_message_chunk"))
     check(res and res["result"]["stopReason"] == "cancelled" and took < 2 and n < 400,
-          "slow + session/cancel: stopReason cancelled at once", f"{took:.2f} s, {n} chunks")
+          "endless + session/cancel: stopReason cancelled at once", f"{took:.2f} s, {n} chunks")
 
     mark = r.mark()
     rid = prompt(r, sid, "unknown")

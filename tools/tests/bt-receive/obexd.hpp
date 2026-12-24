@@ -22,7 +22,7 @@
 } } while (false)
 
 template<typename Predicate>
-void waitFor(Predicate ready, int line, int ms = 5000) {
+void waitFor(Predicate ready, int line, int ms = 15000) {
     QElapsedTimer timer;
     timer.start();
     while (!ready()) {

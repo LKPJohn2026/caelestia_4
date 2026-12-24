@@ -94,7 +94,7 @@ under='modules/caelestia/bar/popouts/(ClipWrapper|Wrapper|PopoutNames)\.qml|modu
 # (but not upstream's keyboard-focus binding for the password step: it names a layer-shell property, and the stand-in for
 # the drawers window is a plain window)
 if grep -E "(WARN|ERROR).*($under)" <<<"$out" | grep -v "Property 'WlrLayershell.keyboardFocus' does not exist on FloatingWindow" |
-  sed "s#$T#T#g" | head -30 | grep .; then
+  sed "s#$T#T#g" | sed -n 1,30p | grep .; then
   echo "FAIL: a file under test warns"; fail=1
 else echo "ok: no warning from the files under test"; fi
 

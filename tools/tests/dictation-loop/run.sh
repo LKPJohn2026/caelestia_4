@@ -13,6 +13,8 @@
 # follow lags); a start before the probe has answered; the process queue when a job queues another (shell.qml). DictationHost.qml is Dictation.qml made a plain type
 # (only its pragma Singleton line and root type changed), so the test can destroy one as a shell reload does. Never
 # the real Voxtype, never anything typed or pasted.
+# The plan mostly waits, so its two halves (shell.qml) run side by side, each with a stub, home and runtime folder of
+# its own.
 #
 # Isolation: a temporary shell root holding a copy of Dictation.qml with stub Config and Directories singletons
 # (stubs/), the offscreen Qt platform (no compositor, no window), env -i, a made-up HOME and runtime directory, a
@@ -30,9 +32,13 @@ for tool in qs python3 dbus-run-session timeout; do
 done
 T=$(mktemp -d /var/tmp/c4-dictation-loop.XXXXXX) || exit 2
 trap 'pkill -KILL -f "$T/" 2>/dev/null; rm -rf -- "$T"' EXIT
-shell="$T/shell" home="$T/home"
-mkdir -p "$shell/services" "$T/bin" "$T/vox" "$T/run" "$home"/{.config,.local/state,.cache,.local/share}
-chmod 700 "$T/run"
+shell="$T/shell"
+mkdir -p "$shell/services" "$T/bin"
+for half in first second; do
+  mkdir -p "$T/$half"/{vox,run} "$T/$half/home"/{.config,.local/state,.cache,.local/share}
+  chmod 700 "$T/$half/run"
+  : > "$T/$half/vox/argv.log"
+done
 cp -R "$here/stubs/." "$shell/"
 cp "$here/shell.qml" "$shell/shell.qml"
 cp "$II/services/Dictation.qml" "$shell/services/"
@@ -48,22 +54,32 @@ chmod +x "$T/bin/voxtype"
 if [[ $(env -i PATH="$T/bin:$PATH" sh -c 'command -v voxtype') != "$T/bin/voxtype" ]]; then
   echo "dictation-loop: the stub voxtype is not first on PATH"; exit 2
 fi
-: > "$T/vox/argv.log"
 
-out=$(env -i PATH="$T/bin:$PATH" LANG=C.UTF-8 HOME="$home" XDG_CONFIG_HOME="$home/.config" \
-  XDG_STATE_HOME="$home/.local/state" XDG_CACHE_HOME="$home/.cache" XDG_DATA_HOME="$home/.local/share" \
-  XDG_RUNTIME_DIR="$T/run" VOXSTUB_DIR="$T/vox" VOXSTUB_CMD="$T/bin/voxtype" \
-  QT_QPA_PLATFORM=offscreen QS_DISABLE_CRASH_HANDLER=1 \
-  dbus-run-session -- timeout 300 qs -p "$shell" --no-color 2>&1); status=$?
-[[ -n ${DICTATION_LOOP_DEBUG:-} ]] && printf "%s\n" "$out" | sed "s#$T#T#g"
-fail=0
-grep -E "PASS |FAIL |NOTE " <<<"$out" | sed -e 's/^.*qml: //' -e "s#$T#T#g" -e 's/^PASS /ok: /'
-grep -q 'LOOP DONE fails=0' <<<"$out" || fail=1
-if ! grep -q 'LOOP DONE' <<<"$out"; then
-  echo "FAIL: the run did not finish (qs exit $status)"
-  grep -E 'ERROR|WARN|caused by|is not a type|rror:' <<<"$out" | grep -v 'Failed to start IPC server' |
-    sed "s#$T#T#g" | tail -15
-fi
+run_half() { # run_half first|second: that half of the plan; its output goes to $T/<half>/out, qs's exit status is ours
+  local p="$T/$1"
+  env -i PATH="$T/bin:$PATH" LANG=C.UTF-8 HOME="$p/home" XDG_CONFIG_HOME="$p/home/.config" \
+    XDG_STATE_HOME="$p/home/.local/state" XDG_CACHE_HOME="$p/home/.cache" XDG_DATA_HOME="$p/home/.local/share" \
+    XDG_RUNTIME_DIR="$p/run" VOXSTUB_DIR="$p/vox" VOXSTUB_CMD="$T/bin/voxtype" DICTATION_PART="$1" \
+    QT_QPA_PLATFORM=offscreen QS_DISABLE_CRASH_HANDLER=1 \
+    dbus-run-session -- timeout 300 qs -p "$shell" --no-color > "$p/out" 2>&1
+}
+declare -A pid
+run_half first & pid[first]=$!
+run_half second & pid[second]=$!
+fail=0 out=""
+for half in first second; do
+  wait "${pid[$half]}"; status=$?
+  got=$(<"$T/$half/out")
+  out+="$got"$'\n'
+  [[ -n ${DICTATION_LOOP_DEBUG:-} ]] && printf "%s\n" "$got" | sed "s#$T#T#g"
+  grep -E "PASS |FAIL |NOTE " <<<"$got" | sed -e 's/^.*qml: //' -e "s#$T#T#g" -e 's/^PASS /ok: /'
+  grep -q 'LOOP DONE fails=0' <<<"$got" || fail=1
+  if ! grep -q 'LOOP DONE' <<<"$got"; then
+    echo "FAIL: the $half half did not finish (qs exit $status)"
+    grep -E 'ERROR|WARN|caused by|is not a type|rror:' <<<"$got" | grep -v 'Failed to start IPC server' |
+      sed "s#$T#T#g" | tail -15
+  fi
+done
 # Voxtype's own message and the transcripts are never logged
 if grep -qF -e 'VOXSTUB-ERROR-MESSAGE' -e 'said something private' -e 'DIRTY-DETAIL' -e 'TRANSCRIPT-MARKER' \
   -e 'LATE-ONE' -e 'HUGE-TRANSCRIPT' <<<"$out"; then
@@ -76,7 +92,7 @@ if [[ -n $msg ]] && grep -qF "Voxtype reported a failure (message: ${#msg} chars
   echo "ok: Voxtype's messages are logged by their length only"
 else echo "FAIL: no log line with the length of Voxtype's message"; fail=1; fi
 # No argument of an output mode that types or pastes, and no setup or config call, ever
-if grep -E '"--(type|paste|clipboard|output)|"setup"|"config"' "$T/vox/argv.log"; then
+if grep -E '"--(type|paste|clipboard|output)|"setup"|"config"' "$T/first/vox/argv.log" "$T/second/vox/argv.log"; then
   echo "FAIL: the stub was called with an output mode, setup or config"; fail=1
 else echo "ok: no output mode, setup or config in any call"; fi
 # A refused command never reaches a process start (only the missing one of the not-installed step does)
@@ -85,9 +101,10 @@ if grep -F 'Process failed to start' <<<"$out" | grep -vF 'QList("voxtype-not-in
 else echo "ok: no refused command started"; fi
 # A binding of the service that fails shows as a warning of its file
 if grep -E 'WARN.*Dictation\.qml' <<<"$out" | sed "s#$T#T#g"; then echo "FAIL: Dictation.qml has warnings"; fail=1; fi
-sleep 1
+# (up to 10 s: they are ending; one that was left would run on)
+for _ in {1..100}; do pgrep -f "$T/bin/" >/dev/null || break; sleep 0.1; done
 if pgrep -f "$T/bin/" >/dev/null; then
-  echo "FAIL: a stub process is left: $(pgrep -a -f "$T/bin/" | sed "s#$T#T#g" | head -3)"; fail=1
+  echo "FAIL: a stub process is left: $(pgrep -a -f "$T/bin/" | sed "s#$T#T#g" | sed -n 1,3p)"; fail=1
 else echo "ok: no stub process left"; fi
 
 if [[ $fail -eq 0 ]]; then echo "dictation-loop tests: OK"; echo "SMOKE OK"

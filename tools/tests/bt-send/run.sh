@@ -26,6 +26,6 @@ cat > "$tmp/bus.conf" <<'CONF'
     </policy>
 </busconfig>
 CONF
-env -i LANG=C.UTF-8 QT_FORCE_STDERR_LOGGING=1 PATH="$PATH" HOME="$tmp" XDG_RUNTIME_DIR="$tmp" dbus-run-session --config-file="$tmp/bus.conf" -- \
-    sh -ec 'export DBUS_SYSTEM_BUS_ADDRESS="${DBUS_SESSION_BUS_ADDRESS:?}"; exec timeout 30 "$1"' sh "$tmp/test"
+env -i LANG=C.UTF-8 QT_FORCE_STDERR_LOGGING=1 PATH="$PATH" HOME="$tmp" XDG_RUNTIME_DIR="$tmp" TMPDIR="$tmp" dbus-run-session --config-file="$tmp/bus.conf" -- \
+    sh -ec 'export DBUS_SYSTEM_BUS_ADDRESS="${DBUS_SESSION_BUS_ADDRESS:?}"; exec timeout 120 "$1"' sh "$tmp/test"
 echo "SMOKE OK"

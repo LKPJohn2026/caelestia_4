@@ -13,6 +13,7 @@ ShellRoot {
     id: root
 
     readonly property int port: parseInt(Quickshell.env("STUB_PORT"))
+    readonly property string sleepTag: Quickshell.env("AI_LOOP_SLEEP_TAG") // ends the length of every long sleep (server.py)
     property int fails: 0
     property int at: 0
     property real since: Date.now()
@@ -370,7 +371,7 @@ ShellRoot {
                 && requestsSoFar().length === root.saved.requests, "panic: command stopped without follow-up");
         } },
 
-        { name: "panic descendants", run: () => sh("pgrep -x -a sleep | grep -cE ' 33\\.[123]$'") },
+        { name: "panic descendants", run: () => sh(`pgrep -x -a sleep | grep -cE ' 33\\.[123]${root.sleepTag}$'`) },
         { name: "panic detached", wait: () => shellCmd.ended, run: () => {
             check(shellCmd.out === "0\n", "panic: no detached children remain");
         } },
@@ -513,7 +514,7 @@ ShellRoot {
         { name: "S18 stop", wait: () => Date.now() - root.saved.t > 700, run: () => { check(Ai.isBusy(), "S18: the command runs"); Ai.stopTurn(); root.saved.t = Date.now(); } },
         { name: "S18 stopped", wait: () => !Ai.busy, timeout: 4000, run: () => {
             check(Date.now() - root.saved.t < 3000 && outputs()[0].functionResponse.includes("[[ Stopped by the user ]]"), "S18: stopped within " + (Date.now() - root.saved.t) + " ms");
-            sh("pgrep -x -a sleep | grep -cE ' 33\\.[123]$'");
+            sh(`pgrep -x -a sleep | grep -cE ' 33\\.[123]${root.sleepTag}$'`);
         } },
         { name: "S18 left", wait: () => shellCmd.ended, run: () => check(shellCmd.out === "0\n", "S18: nothing left running: " + JSON.stringify(shellCmd.out)) },
 
@@ -523,7 +524,7 @@ ShellRoot {
         { name: "S20 stop", wait: () => Date.now() - root.saved.t > 1500, run: () => { check(Ai.isBusy(), "S20: the command runs"); Ai.stopTurn(); root.saved.t = Date.now(); } },
         { name: "S20 stopped", wait: () => !Ai.busy, timeout: 10000, run: () => {
             check(Date.now() - root.saved.t < 8000, "S20: no longer busy after " + (Date.now() - root.saved.t) + " ms");
-            sh("sleep 0.5; pgrep -x -a sleep | grep -c ' 33\\.4$'");
+            sh(`sleep 0.5; pgrep -x -a sleep | grep -c ' 33\\.4${root.sleepTag}$'`);
         } },
         { name: "S20 left", wait: () => shellCmd.ended, run: () => check(shellCmd.out === "0\n", "S20: nothing left running: " + JSON.stringify(shellCmd.out)) },
 

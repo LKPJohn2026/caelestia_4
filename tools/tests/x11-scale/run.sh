@@ -53,7 +53,10 @@ scale 192 48 Some-Cursor
 scale 192 48 $'x\nXft.dpi: 1' || true
 [[ $(db) == *"Xft.dpi: 192 "* && $(db) != *"Xft.dpi: 1 "* ]] && ok "a theme name can't add a line of its own" || bad "theme: $(db)"
 touch "$T/slow"
-scale 96 24 Some-Cursor & sleep 0.1; scale 144 36 Some-Cursor; wait
+scale 96 24 Some-Cursor &
+# (once the first one's wish is there: the second is the last one asked for)
+for _ in {1..200}; do grep -qx 96 "$T/run/caelestia4-x11-scale" && break; sleep 0.05; done
+scale 144 36 Some-Cursor; wait
 [[ $(db) == *"Xft.dpi: 144 "* ]] && ok "two at once: the last one wins" || bad "two at once: $(db)"
 rm "$T/slow"
 
