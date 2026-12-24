@@ -30,6 +30,7 @@ StyledRect {
 
     property bool editMode: false
     property bool eyeProtectionOpen: false
+    property bool passwordlessSudoOpen: false
     property bool warpAvailable: false
 
     readonly property int maxPerRow: 6
@@ -54,11 +55,13 @@ StyledRect {
             ids.push(item.id);
         }
         // caelestia4: no "idleInhibitor" here: keep awake is the Keep Awake card (one control, same Idle service)
-        const extras = ["wallpaperPlaying", "audio", "nightLight", "easyEffects", "darkMode", "powerProfile", "antiFlashbang", "musicRecognition", "onScreenKeyboard", "screenSnip", "colorPicker", "backgroundMute", "cloudflareWarp"];
+        const extras = ["wallpaperPlaying", "audio", "nightLight", "easyEffects", "darkMode", "powerProfile", "antiFlashbang", "musicRecognition", "onScreenKeyboard", "screenSnip", "colorPicker", "backgroundMute", "cloudflareWarp", "passwordlessSudo"];
         for (const id of extras) {
             if (id === "easyEffects" && !E4.EasyEffects.available)
                 continue;
             if (id === "cloudflareWarp" && !root.warpAvailable)
+                continue;
+            if (id === "passwordlessSudo" && !PasswordlessSudo.installed) // set up once, in Nexus > Updates
                 continue;
             if (id === "wallpaperPlaying" && !Wallpapers.isVideo) // only a video wallpaper has anything to pause
                 continue;
@@ -137,6 +140,17 @@ StyledRect {
     Component.onCompleted: {
         E4.EasyEffects.fetchAvailability(); // caelestia4: end-4 only fetches this from its own toggle
         E4.Hyprsunset.fetchState();
+        PasswordlessSudo.look(); // caelestia4: in case it was set up in a terminal meanwhile
+    }
+
+    // caelestia4: one panel below the toggles at a time
+    onEyeProtectionOpenChanged: {
+        if (eyeProtectionOpen)
+            passwordlessSudoOpen = false;
+    }
+    onPasswordlessSudoOpenChanged: {
+        if (passwordlessSudoOpen)
+            eyeProtectionOpen = false;
     }
 
     Process {
@@ -195,6 +209,22 @@ StyledRect {
 
             sourceComponent: EyeProtection {
                 onCloseRequested: root.eyeProtectionOpen = false
+            }
+        }
+
+        Loader {
+            Layout.fillWidth: true
+            active: root.passwordlessSudoOpen && PasswordlessSudo.installed
+            visible: active
+
+            sourceComponent: PasswordlessSudoPanel {
+                onCloseRequested: root.passwordlessSudoOpen = false
+                // The drawer first: the password dialog opens over the screen
+                onChosen: choice => {
+                    root.passwordlessSudoOpen = false;
+                    root.screenState.utilities = false;
+                    PasswordlessSudo.turnOn(choice);
+                }
             }
         }
     }
@@ -402,6 +432,27 @@ StyledRect {
                     roleValue: "cloudflareWarp"
                     delegate: ModelToggle {
                         toggleModel: E4QT.CloudflareWarpToggle {}
+                    }
+                }
+                // caelestia4: sudo with no password for a while (adapters/PasswordlessSudo). Not a plain toggle: a click
+                // while it is off opens the panel, so only the real state lights it
+                DelegateChoice {
+                    roleValue: "passwordlessSudo"
+                    delegate: Toggle {
+                        icon: PasswordlessSudo.active ? "lock_open" : "lock"
+                        tip: PasswordlessSudo.active ? Tr.tr("Passwordless sudo is on · %1 · click to turn it off, right-click to change the time").arg(PasswordlessSudo.untilText) : Tr.tr("Passwordless sudo is off · click to choose for how long")
+                        checked: PasswordlessSudo.active
+                        isToggle: false
+                        activeColour: Colours.palette.m3error
+                        activeOnColour: Colours.palette.m3onError
+                        disabled: PasswordlessSudo.busy && !root.editMode
+                        onActivated: {
+                            if (PasswordlessSudo.active)
+                                PasswordlessSudo.turnOff();
+                            else
+                                root.passwordlessSudoOpen = !root.passwordlessSudoOpen;
+                        }
+                        onSecondary: root.passwordlessSudoOpen = !root.passwordlessSudoOpen
                     }
                 }
             }

@@ -14478,3 +14478,100 @@ msgstr "lỗi: %1"
 
 msgid "warning: %1"
 msgstr "cảnh báo: %1"
+
+msgid "Passwordless sudo"
+msgstr "sudo không cần mật khẩu"
+
+msgid "Passwordless sudo is on"
+msgstr "sudo không cần mật khẩu đang bật"
+
+msgid "Passwordless sudo is off"
+msgstr "sudo không cần mật khẩu đã tắt"
+
+msgid "Until restart"
+msgstr "Đến khi khởi động lại"
+
+msgid "Until %1"
+msgstr "Đến %1"
+
+msgid "sudo asks for your password again"
+msgstr "sudo lại hỏi mật khẩu của bạn"
+
+msgid "Couldn't turn on passwordless sudo"
+msgstr "Không bật được sudo không cần mật khẩu"
+
+msgid "Couldn't turn off passwordless sudo"
+msgstr "Không tắt được sudo không cần mật khẩu"
+
+msgid "This account isn't allowed to run everything with sudo, so it can't turn this on"
+msgstr "Tài khoản này không được phép chạy mọi thứ bằng sudo nên không thể bật mục này"
+
+msgid "Another sudo rule on this computer still asks for the password"
+msgstr "Một quy tắc sudo khác trên máy này vẫn hỏi mật khẩu"
+
+msgid "The password wasn't accepted, or the password dialog couldn't open"
+msgstr "Mật khẩu không được chấp nhận, hoặc không mở được hộp thoại mật khẩu"
+
+msgid "Run this in a terminal: %1"
+msgstr "Hãy chạy lệnh này trong terminal: %1"
+
+msgid "Any program running as you, AI agents included, can change anything on this computer now. What it changes stays after this ends"
+msgstr "Lúc này, mọi chương trình chạy dưới tài khoản của bạn, kể cả agent AI, đều có thể thay đổi mọi thứ trên máy này. Những gì chúng thay đổi vẫn còn sau khi hết thời gian"
+
+msgid "Lets sudo run with no password for a while. Any program running as you, AI agents included, can then change anything on this computer, and what it changes stays"
+msgstr "Cho sudo chạy không cần mật khẩu trong một khoảng thời gian. Khi đó, mọi chương trình chạy dưới tài khoản của bạn, kể cả agent AI, đều có thể thay đổi mọi thứ trên máy này, và những gì chúng thay đổi sẽ còn lại"
+
+msgid "Turn off now"
+msgstr "Tắt ngay"
+
+msgid "Passwordless sudo is on · %1 · click to turn it off, right-click to change the time"
+msgstr "sudo không cần mật khẩu đang bật · %1 · bấm để tắt, chuột phải để đổi thời gian"
+
+msgid "Passwordless sudo is off · click to choose for how long"
+msgstr "sudo không cần mật khẩu đang tắt · bấm để chọn bật trong bao lâu"
+
+msgid "Not set up"
+msgstr "Chưa thiết lập"
+
+msgid "Turn on: %1"
+msgstr "Bật: %1"
+
+msgid "Change to: %1"
+msgstr "Đổi thành: %1"
+
+msgid "Set up passwordless sudo"
+msgstr "Thiết lập sudo không cần mật khẩu"
+
+msgid "Update passwordless sudo"
+msgstr "Cập nhật sudo không cần mật khẩu"
+
+msgid "Remove passwordless sudo"
+msgstr "Gỡ sudo không cần mật khẩu"
+
+msgid "Installed from an older version of caelestia_4. In a terminal; asks for the password"
+msgstr "Cài từ phiên bản caelestia_4 cũ hơn. Trong cửa sổ dòng lệnh; sẽ hỏi mật khẩu"
+
+msgid "Set up passwordless sudo?"
+msgstr "Thiết lập sudo không cần mật khẩu?"
+
+msgid "This adds a Passwordless sudo button to the quick toggles, and buttons here, that let sudo run with no password for 15 minutes, 1 hour, 4 hours or until restart. Setting it up doesn't turn it on: turning it on asks for your password each time, and it ends by itself. Turning it off early asks nothing.\n\nWhile it is on, any program running as you, AI agents included, can change anything on this computer, and what it changes stays. Password windows of other apps still appear.\n\nA terminal asks for your password once. To undo it, remove it here."
+msgstr "Việc này thêm nút sudo không cần mật khẩu vào các nút bật nhanh, và các nút ở đây, để cho sudo chạy không cần mật khẩu trong 15 phút, 1 giờ, 4 giờ hoặc đến khi khởi động lại. Thiết lập xong thì nó chưa bật: mỗi lần bật đều hỏi mật khẩu của bạn, và nó tự kết thúc. Tắt sớm thì không hỏi gì.\n\nTrong lúc bật, mọi chương trình chạy dưới tài khoản của bạn, kể cả agent AI, đều có thể thay đổi mọi thứ trên máy này, và những gì chúng thay đổi sẽ còn lại. Cửa sổ hỏi mật khẩu của các ứng dụng khác vẫn hiện.\n\nCửa sổ dòng lệnh sẽ hỏi mật khẩu của bạn một lần. Để hoàn tác, hãy gỡ nó ở đây."
+
+msgctxt "button"
+msgid "Set up"
+msgstr "Thiết lập"
+
+msgid "Off: updates ask for the password again once passwordless sudo ends"
+msgstr "Tắt: cập nhật sẽ lại hỏi mật khẩu khi sudo không cần mật khẩu kết thúc"
+
+msgid "On for the shell's Shutdown and Restart buttons while passwordless sudo is on: repo and AUR updates install with no password. Once it ends, repo upgrades need the password again"
+msgstr "Bật cho nút Tắt máy và Khởi động lại của shell trong lúc sudo không cần mật khẩu đang bật: cập nhật từ kho và AUR được cài không cần mật khẩu. Khi nó kết thúc, nâng cấp gói từ kho lại cần mật khẩu"
+
+msgid "sudo runs with no password for 15 minutes, 1 hour, 4 hours or until restart. Any program running as you can then change anything on this computer"
+msgstr "sudo chạy không cần mật khẩu trong 15 phút, 1 giờ, 4 giờ hoặc đến khi khởi động lại. Khi đó, mọi chương trình chạy dưới tài khoản của bạn đều có thể thay đổi mọi thứ trên máy này"
+
+msgid "admin"
+msgstr "quản trị"
+
+msgid "administrator"
+msgstr "quản trị viên"

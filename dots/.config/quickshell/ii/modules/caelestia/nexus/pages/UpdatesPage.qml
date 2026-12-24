@@ -9,6 +9,7 @@ import qs.modules.caelestia.components
 import qs.modules.caelestia.components.controls
 import qs.modules.caelestia.adapters
 import qs.modules.caelestia.nexus.common
+import qs.modules.caelestia.nexus.pages.network // caelestia4: ActionMark
 import qs.modules.common as E4C // caelestia4: keep (end-4's updates.updateBeforePowerOff)
 import qs.services as E4 // caelestia4: keep (Translation: dates and times in the shell's language)
 
@@ -101,6 +102,9 @@ PageBase {
     // that covers a power-off from anywhere else (tools/update-at-shutdown-service.sh)
     readonly property bool powerOffUpdate: E4C.Config.options.updates.updateBeforePowerOff ?? false
 
+    // caelestia4: Passwordless sudo is set up, but from another version of this clone
+    readonly property bool sudoOutdated: PasswordlessSudo.installed && PasswordlessSudo.outdated
+
     // caelestia4: "Thu, 24 Dec 15:04", in the order of the shell's language and with the clock setting
     function shortWhen(d: date): string {
         return Tr.trCtx("%1 %2", "a date, then a time").arg(E4.Translation.formatDate(d, "weekdayMonthDayShort")).arg(E4.Translation.formatTime(d));
@@ -129,7 +133,10 @@ PageBase {
         if (!root.powerOffUpdate)
             return Tr.tr("Off: Shutdown and Restart don't install anything");
         let text;
-        if (!SystemUpdates.passwordlessUpdates && !SystemUpdates.shutdownService)
+        // (The update before a power-off uses that too, whatever the rules say)
+        if (!SystemUpdates.passwordlessUpdates && PasswordlessSudo.active)
+            text = Tr.tr("On for the shell's Shutdown and Restart buttons while passwordless sudo is on: repo and AUR updates install with no password. Once it ends, repo upgrades need the password again");
+        else if (!SystemUpdates.passwordlessUpdates && !SystemUpdates.shutdownService)
             text = Tr.tr("On, but repo upgrades need a password here, so nothing is installed: turn on Repo upgrades without a password, or install the shutdown service");
         else if (!SystemUpdates.passwordlessUpdates)
             text = Tr.tr("On: installed while shutting down by the shutdown service (repo upgrades need a password in the session)");
@@ -151,6 +158,7 @@ PageBase {
         SystemUpdates.checkPasswordless();
         SystemUpdates.checkAurService();
         SystemUpdates.checkShutdownService();
+        PasswordlessSudo.checkSetup();
     }
     // (the clone's folder, where tools/aur-update-service.sh is, comes with the first check)
     onC4Changed: {
@@ -158,6 +166,8 @@ PageBase {
             SystemUpdates.checkAurService();
         if (c4.path && !SystemUpdates.shutdownServiceChecked)
             SystemUpdates.checkShutdownService();
+        if (c4.path && !PasswordlessSudo.setupChecked)
+            PasswordlessSudo.checkSetup();
     }
 
     // caelestia4: RowGroup sets the rows' first/last, the Repeaters' rows too
@@ -196,7 +206,7 @@ PageBase {
         RowButton {
             icon: "download"
             text: Tr.tr("Update everything")
-            subtext: SystemUpdates.terminalOpen ? Tr.tr("Running in a terminal…") : SystemUpdates.passwordlessWide ? Tr.tr("No questions; AUR build scripts aren't reviewed") : SystemUpdates.passwordlessUpdates && SystemUpdates.aurService ? Tr.tr("No password; only shell rebuilds ask for it. AUR build scripts aren't reviewed") : SystemUpdates.passwordlessUpdates ? Tr.tr("Repo packages with no password; AUR updates and rebuilds ask for it. AUR build scripts aren't reviewed") : Tr.tr("The password once, then no questions; AUR build scripts aren't reviewed")
+            subtext: SystemUpdates.terminalOpen ? Tr.tr("Running in a terminal…") : SystemUpdates.passwordlessWide || PasswordlessSudo.active ? Tr.tr("No questions; AUR build scripts aren't reviewed") : SystemUpdates.passwordlessUpdates && SystemUpdates.aurService ? Tr.tr("No password; only shell rebuilds ask for it. AUR build scripts aren't reviewed") : SystemUpdates.passwordlessUpdates ? Tr.tr("Repo packages with no password; AUR updates and rebuilds ask for it. AUR build scripts aren't reviewed") : Tr.tr("The password once, then no questions; AUR build scripts aren't reviewed")
             disabled: root.checking || root.total === 0 || SystemUpdates.terminalOpen
             onClicked: SystemUpdates.updatePackages()
         }
@@ -222,7 +232,7 @@ PageBase {
 
             setting: "x:updates.passwordless"
             // caelestia4: the rule's script is in the caelestia_4 folder; say why the switch is off-limits
-            subtext: root.c4Loaded && !root.c4.path ? Tr.tr("Needs the caelestia_4 source folder, which wasn't found") : SystemUpdates.terminalOpen ? Tr.tr("Running in a terminal…") : SystemUpdates.passwordlessWideOther ? Tr.tr("On through another sudoers rule (%1) that lets any program under this account run pacman as root, or more. This switch can't change it").arg(SystemUpdates.passwordlessEntry || Tr.tr("file unknown")) : SystemUpdates.passwordlessWide ? Tr.tr("On, with an older rule that lets any program under this account run pacman as root. Turn this off and on again to narrow it") : SystemUpdates.passwordlessUnknown ? Tr.tr("Can't tell: this sudo doesn't say whether updates need the password, so they ask for it at the start") : SystemUpdates.passwordlessUpdates && SystemUpdates.aurService ? Tr.tr("On: repo upgrades ask nothing; shell rebuilds ask for the password") : SystemUpdates.passwordlessUpdates ? Tr.tr("On: repo upgrades ask nothing; AUR updates and shell rebuilds ask for the password") : Tr.tr("Off: updates ask for the password once, at the start")
+            subtext: root.c4Loaded && !root.c4.path ? Tr.tr("Needs the caelestia_4 source folder, which wasn't found") : SystemUpdates.terminalOpen ? Tr.tr("Running in a terminal…") : SystemUpdates.passwordlessWideOther ? Tr.tr("On through another sudoers rule (%1) that lets any program under this account run pacman as root, or more. This switch can't change it").arg(SystemUpdates.passwordlessEntry || Tr.tr("file unknown")) : SystemUpdates.passwordlessWide ? Tr.tr("On, with an older rule that lets any program under this account run pacman as root. Turn this off and on again to narrow it") : SystemUpdates.passwordlessUnknown ? Tr.tr("Can't tell: this sudo doesn't say whether updates need the password, so they ask for it at the start") : SystemUpdates.passwordlessUpdates && SystemUpdates.aurService ? Tr.tr("On: repo upgrades ask nothing; shell rebuilds ask for the password") : SystemUpdates.passwordlessUpdates ? Tr.tr("On: repo upgrades ask nothing; AUR updates and shell rebuilds ask for the password") : SystemUpdates.passwordlessTemporary ? Tr.tr("Off: updates ask for the password again once passwordless sudo ends") : Tr.tr("Off: updates ask for the password once, at the start")
             // (A rule from another sudoers file stays whatever this does: off would flip back on)
             disabled: !root.c4.path || SystemUpdates.terminalOpen || SystemUpdates.passwordlessWideOther
             link.s.customValue: SystemUpdates.passwordlessUpdates || passwordlessRow.asking
@@ -408,6 +418,83 @@ PageBase {
             onAccepted: {
                 if (root.c4.path && !SystemUpdates.terminalOpen)
                     SystemUpdates.setShutdownService(true);
+            }
+        }
+
+        // caelestia4: Passwordless sudo for a while (PasswordlessSudo; the button is in the utilities panel's quick toggles):
+        // not a setting, as it ends by itself, so no switch and no undo step. Every time it is turned on, the shell's own
+        // dialog asks for the password; turning it off asks nothing. The one-time setup is tools/passwordless-sudo-setup.sh
+        SectionHeader {
+            text: Tr.tr("Passwordless sudo")
+        }
+
+        InfoRow {
+            icon: PasswordlessSudo.active ? "lock_open" : "lock"
+            iconColour: PasswordlessSudo.active ? Colours.palette.m3error : Colours.palette.m3onSurfaceVariant
+            label: PasswordlessSudo.active ? PasswordlessSudo.untilText : PasswordlessSudo.installed ? Tr.tr("Off") : Tr.tr("Not set up")
+            value: PasswordlessSudo.active ? Tr.tr("On") : ""
+            subtext: PasswordlessSudo.active ? Tr.tr("Any program running as you, AI agents included, can change anything on this computer now. What it changes stays after this ends") : Tr.tr("Lets sudo run with no password for a while. Any program running as you, AI agents included, can then change anything on this computer, and what it changes stays")
+
+            ActionMark {
+                sid: "x:updates.passwordlessSudo"
+            }
+        }
+
+        RowButton {
+            visible: PasswordlessSudo.active
+            icon: "lock"
+            text: Tr.tr("Turn off now")
+            disabled: PasswordlessSudo.busy
+            onClicked: PasswordlessSudo.turnOff()
+        }
+
+        // While it is on these set another end, with the password again
+        Repeater {
+            model: PasswordlessSudo.installed ? PasswordlessSudo.choices : []
+
+            RowButton {
+                required property string modelData
+
+                icon: modelData === "restart" ? "restart_alt" : "timer"
+                text: (PasswordlessSudo.active ? Tr.tr("Change to: %1") : Tr.tr("Turn on: %1")).arg(PasswordlessSudo.choiceLabel(modelData))
+                disabled: PasswordlessSudo.busy
+                onClicked: PasswordlessSudo.turnOn(modelData)
+            }
+        }
+
+        RowButton {
+            visible: !PasswordlessSudo.installed || root.sudoOutdated
+            icon: root.sudoOutdated ? "upgrade" : "download"
+            text: root.sudoOutdated ? Tr.tr("Update passwordless sudo") : Tr.tr("Set up passwordless sudo")
+            subtext: root.c4Loaded && !root.c4.path ? Tr.tr("Needs the caelestia_4 source folder, which wasn't found") : SystemUpdates.terminalOpen ? Tr.tr("Running in a terminal…") : root.sudoOutdated ? Tr.tr("Installed from an older version of caelestia_4. In a terminal; asks for the password") : Tr.tr("In a terminal; asks for the password")
+            disabled: !root.c4.path || SystemUpdates.terminalOpen
+            onClicked: {
+                if (root.sudoOutdated)
+                    PasswordlessSudo.setUp(true);
+                else
+                    passwordlessSudoConfirm.open();
+            }
+        }
+
+        RowButton {
+            visible: PasswordlessSudo.installed
+            icon: "delete"
+            text: Tr.tr("Remove passwordless sudo")
+            subtext: root.c4Loaded && !root.c4.path ? Tr.tr("Needs the caelestia_4 source folder, which wasn't found") : SystemUpdates.terminalOpen ? Tr.tr("Running in a terminal…") : Tr.tr("In a terminal; asks for the password")
+            disabled: !root.c4.path || SystemUpdates.terminalOpen
+            onClicked: PasswordlessSudo.setUp(false)
+        }
+
+        ConfirmDialog {
+            id: passwordlessSudoConfirm
+
+            title: Tr.tr("Set up passwordless sudo?")
+            // caelestia4: no file names or commands here; docs/install.md has them
+            text: Tr.tr("This adds a Passwordless sudo button to the quick toggles, and buttons here, that let sudo run with no password for 15 minutes, 1 hour, 4 hours or until restart. Setting it up doesn't turn it on: turning it on asks for your password each time, and it ends by itself. Turning it off early asks nothing.\n\nWhile it is on, any program running as you, AI agents included, can change anything on this computer, and what it changes stays. Password windows of other apps still appear.\n\nA terminal asks for your password once. To undo it, remove it here.")
+            confirmText: Tr.trCtx("Set up", "button")
+            onAccepted: {
+                if (root.c4.path && !SystemUpdates.terminalOpen)
+                    PasswordlessSudo.setUp(true);
             }
         }
 

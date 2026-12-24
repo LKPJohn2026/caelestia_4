@@ -429,6 +429,10 @@ with tempfile.TemporaryDirectory() as tmp:
     check("sudoers.d" not in map_out and "sudoers.d" not in every_text + doc_text,
           "neither the map nor the text names a sudoers file")
     safety_md = re.sub(r"\s+", " ", texts.get(SKILL / "references/safety.md", ""))
+    check("passwordless-sudo-setup.sh enable/disable" in map_out and "Do not turn on passwordless sudo" in map_out
+          and "`tools/passwordless-sudo-setup.sh enable` or `disable`" in safety_md and "Never turn it on" in safety_md
+          and "`/usr/local/lib/caelestia4/passwordless-sudo`" in safety_md,
+          "the map and safety.md forbid passwordless sudo: its setup tool, turning it on, its helper")
     for tool in ("update-sudo-rule.sh", "keyring-switch.sh"):
         check(f"`tools/{tool} status`" in map_out and f"`tools/{tool} status` only reads" in safety_md,
               f"the map and safety.md both allow tools/{tool} status")

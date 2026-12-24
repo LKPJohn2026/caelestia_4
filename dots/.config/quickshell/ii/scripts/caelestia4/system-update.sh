@@ -6,7 +6,8 @@
 # Shaped after Omarchy's update (one run at a time, free space, no sleeping, pacman in a PID 1 scope). With the rule of
 # tools/update-sudo-rule.sh the keyrings and the repo upgrade need no password, and sudo asks only right before the AUR
 # step (none with tools/aur-update-service.sh on) or a rebuild, when that step has something to do; with that tool's older rule (pacman with any arguments) nothing
-# asks; without a rule sudo asks at the start. What can't be answered safely still stops the update: --noconfirm says
+# asks; without a rule sudo asks at the start. While passwordless sudo is on (tools/passwordless-sudo-setup.sh) nothing
+# asks either; when it ends half way, the steps left ask as they would without it. What can't be answered safely still stops the update: --noconfirm says
 # no to removing a conflicting package, and that is for a person to look at.
 #
 # --passwordless (update-before-power-off.sh, before a Shutdown or Restart): nothing is asked, ever, and nothing reads
@@ -91,11 +92,15 @@ fi
 # earlier): split (the keyrings and the repo upgrade), wide (any pacman command), off, or unknown (sudo doesn't say,
 # which is taken as off)
 c4_sudo_state
+# Wide because passwordless sudo is on for a while: it may be over by now, so it is asked again before each step that
+# counts on it. Once it is over, c4_state is what the rules alone give
+still_wide() { [[ $c4_source != temporary ]] || c4_sudo_state; }
 password_given=""
 password_refused=""
 # The password, once, kept fresh for long builds. Says why first; fails if sudo refused it, and from then on without
 # asking again: the steps after it are skipped as they would be
 ask_password() {
+  still_wide
   [[ $c4_state == wide || -n $password_given ]] && return 0
   [[ -z $password_refused ]] || return 1
   # (Before a power-off: never asked, the step is left for Update everything)
@@ -123,6 +128,18 @@ fi
 if [[ $c4_state != split && $c4_state != wide ]]; then
   ask_password "$(tr_ "No password rule (tools/update-sudo-rule.sh): sudo asks now.")" || finish_failed "$(tr_ "sudo was refused.")"
 fi
+
+# Before the repo steps: when passwordless sudo ended meanwhile and no rule covers them, what the start does without one
+check_grant() {
+  [[ $c4_source == temporary ]] || return 0
+  still_wide
+  [[ $c4_state != split && $c4_state != wide ]] || return 0
+  if [[ -n $passwordless ]]; then
+    warn "$(tr_ "No password rule: nothing is installed before shutting down.")"
+    exit 3
+  fi
+  ask_password "$(tr_ "No password rule (tools/update-sudo-rule.sh): sudo asks now.")" || finish_failed "$(tr_ "sudo was refused.")"
+}
 
 # A pacman in this session's scope dies when upgrading systemd re-executes the user manager, half way through its
 # transaction. A PID 1 scope survives that (c4_pacman_cmd: the command, in the form the sudo rule names)
@@ -168,6 +185,7 @@ for k in "${c4_keyrings[@]}"; do
 done
 if ((${#keyrings[@]})); then
   heading "$(tr_ "Signing keys")"
+  check_grant
   # (The rule covers them unless this script's list of keyrings changed after it was made)
   c4_pacman_cmd -Sy --needed --noconfirm "${keyrings[@]}"
   if [[ $c4_state == split ]] && ! c4_nopasswd "${c4_cmd[@]}" \
@@ -179,6 +197,7 @@ if ((${#keyrings[@]})); then
 fi
 
 heading "$(tr_ "Repo packages")"
+check_grant
 root_pacman -Syu --noconfirm || finish_failed "$(tr_ "pacman stopped: read why above. Nothing from the AUR was touched.")"
 
 # ---- AUR packages. With tools/aur-update-service.sh on, caelestia4-aur-update.service builds and installs them (started
@@ -236,7 +255,9 @@ run_aur_service() {
   return 1
 }
 aur_with_helper() {
-  # Before a power-off the helper runs only when its sudo pacman needs no password (the older pacman-wide rule)
+  still_wide
+  # Before a power-off the helper runs only when its sudo pacman needs no password (the older pacman-wide rule, or
+  # passwordless sudo on now: should that end while a package builds, sudo -n fails and the package is left)
   if [[ -n $passwordless && $c4_state != wide ]]; then
     if [[ -n $(pacman -Qqm 2>/dev/null) ]]; then
       aur_skipped=1
@@ -265,8 +286,9 @@ aur_with_helper() {
       # Whether the helper has an update to install, ours left out as above (a failed check counts as none: sudo then
       # asks by itself if it has to)
       aur_pending() { { run_helper -Qua 2>/dev/null || true; } | awk '$1 !~ /^(caelestia4-|illogical-impulse-)/ { n++ } END { exit !n }'; }
-      # With the split rule the helper's pacman asks for the password: asked here, only when there is an update to install
-      if [[ $c4_state == split && -z $password_given ]] && aur_pending \
+      # With the split rule (or none, passwordless sudo having ended since the start) the helper's pacman asks for the
+      # password: asked here, only when there is an update to install
+      if [[ $c4_state != wide && -z $password_given ]] && aur_pending \
         && ! ask_password "$(tr_ "AUR updates install with the password: sudo asks now.")"; then
         aur_skipped=1
         warn "$(tr_ "No password: AUR packages are left for next time.")"
@@ -314,12 +336,18 @@ except ValueError:
 sys.exit(0 if any(c["name"] == sys.argv[1] and c.get("needsRebuild") for c in data["components"]) else 1)' "$1"
 }
 build_local() {
-  local dir="$repo/packaging/$1" pkgs=() p
+  local dir="$repo/packaging/$1" pkgs=() p why
+  # (Passwordless sudo may end during any of the builds: asked for with a reason, not by a bare prompt of makepkg or
+  # pacman, and before the next build is started. Once refused, the packages left aren't built for nothing)
+  why=$(tr_ "The rebuild installs packages built here: sudo asks now.")
+  ask_password "$why" || return 1
   (cd "$dir" && makepkg -Cfs --noconfirm {lock_fd}>&-) || return 1
   while read -r p; do
     [[ -f $p && $p != *-debug-* ]] && pkgs+=("$p")
   done < <(cd "$dir" && makepkg --packagelist)
-  ((${#pkgs[@]})) && root_pacman -U --noconfirm "${pkgs[@]}"
+  ((${#pkgs[@]})) || return 1
+  ask_password "$why" || return 1
+  root_pacman -U --noconfirm "${pkgs[@]}"
 }
 repo=$(COMPONENTS="$components" python3 -c 'import json, os; print(json.loads(os.environ["COMPONENTS"]).get("repo", ""))' 2>/dev/null)
 qt_after=$(qt_minor)

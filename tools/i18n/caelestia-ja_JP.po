@@ -13241,3 +13241,100 @@ msgstr "エラー: %1"
 
 msgid "warning: %1"
 msgstr "警告: %1"
+
+msgid "Passwordless sudo"
+msgstr "パスワードなしのsudo"
+
+msgid "Passwordless sudo is on"
+msgstr "パスワードなしのsudoがオンです"
+
+msgid "Passwordless sudo is off"
+msgstr "パスワードなしのsudoはオフです"
+
+msgid "Until restart"
+msgstr "再起動まで"
+
+msgid "Until %1"
+msgstr "%1まで"
+
+msgid "sudo asks for your password again"
+msgstr "sudoは再びパスワードの入力を求めます"
+
+msgid "Couldn't turn on passwordless sudo"
+msgstr "パスワードなしのsudoをオンにできませんでした"
+
+msgid "Couldn't turn off passwordless sudo"
+msgstr "パスワードなしのsudoをオフにできませんでした"
+
+msgid "This account isn't allowed to run everything with sudo, so it can't turn this on"
+msgstr "このアカウントにはsudoですべてを実行する権限がないため、オンにできません"
+
+msgid "Another sudo rule on this computer still asks for the password"
+msgstr "このPCの別のsudoルールが、引き続きパスワードの入力を求めます"
+
+msgid "The password wasn't accepted, or the password dialog couldn't open"
+msgstr "パスワードが受け付けられなかったか、パスワードのダイアログを開けませんでした"
+
+msgid "Run this in a terminal: %1"
+msgstr "ターミナルで次を実行してください: %1"
+
+msgid "Any program running as you, AI agents included, can change anything on this computer now. What it changes stays after this ends"
+msgstr "現在、AIエージェントを含め、あなたのアカウントで動作するどのプログラムも、このPCのあらゆるものを変更できます。変更された内容は、終了後も残ります"
+
+msgid "Lets sudo run with no password for a while. Any program running as you, AI agents included, can then change anything on this computer, and what it changes stays"
+msgstr "しばらくの間、sudoをパスワードなしで実行できるようにします。その間は、AIエージェントを含め、あなたのアカウントで動作するどのプログラムも、このPCのあらゆるものを変更でき、変更された内容は残ります"
+
+msgid "Turn off now"
+msgstr "今すぐオフにする"
+
+msgid "Passwordless sudo is on · %1 · click to turn it off, right-click to change the time"
+msgstr "パスワードなしのsudoがオン · %1 · クリックでオフ、右クリックで時間を変更"
+
+msgid "Passwordless sudo is off · click to choose for how long"
+msgstr "パスワードなしのsudoがオフ · クリックで時間を選択"
+
+msgid "Not set up"
+msgstr "未設定"
+
+msgid "Turn on: %1"
+msgstr "オンにする: %1"
+
+msgid "Change to: %1"
+msgstr "変更: %1"
+
+msgid "Set up passwordless sudo"
+msgstr "パスワードなしのsudoを設定"
+
+msgid "Update passwordless sudo"
+msgstr "パスワードなしのsudoを更新"
+
+msgid "Remove passwordless sudo"
+msgstr "パスワードなしのsudoを削除"
+
+msgid "Installed from an older version of caelestia_4. In a terminal; asks for the password"
+msgstr "古いバージョンのcaelestia_4からインストールされています。ターミナルで実行。パスワードの入力を求めます"
+
+msgid "Set up passwordless sudo?"
+msgstr "パスワードなしのsudoを設定しますか？"
+
+msgid "This adds a Passwordless sudo button to the quick toggles, and buttons here, that let sudo run with no password for 15 minutes, 1 hour, 4 hours or until restart. Setting it up doesn't turn it on: turning it on asks for your password each time, and it ends by itself. Turning it off early asks nothing.\n\nWhile it is on, any program running as you, AI agents included, can change anything on this computer, and what it changes stays. Password windows of other apps still appear.\n\nA terminal asks for your password once. To undo it, remove it here."
+msgstr "sudoを15分、1時間、4時間、または再起動までパスワードなしで実行できるようにする「パスワードなしのsudo」ボタンをクイック設定に、同じ操作のボタンをここに追加します。設定しただけではオンになりません。オンにするたびにパスワードの入力を求め、時間が来ると自動的に終了します。途中でオフにするときは何も求めません。\n\nオンの間は、AIエージェントを含め、あなたのアカウントで動作するどのプログラムも、このPCのあらゆるものを変更でき、変更された内容は残ります。ほかのアプリのパスワード画面は引き続き表示されます。\n\nターミナルでパスワードの入力を1回求めます。元に戻すには、ここで削除してください。"
+
+msgctxt "button"
+msgid "Set up"
+msgstr "設定"
+
+msgid "Off: updates ask for the password again once passwordless sudo ends"
+msgstr "オフ: パスワードなしのsudoが終了すると、更新は再びパスワードの入力を求めます"
+
+msgid "On for the shell's Shutdown and Restart buttons while passwordless sudo is on: repo and AUR updates install with no password. Once it ends, repo upgrades need the password again"
+msgstr "パスワードなしのsudoがオンの間、シェルのシャットダウンボタンと再起動ボタンではオンです: リポジトリとAURの更新がパスワードなしでインストールされます。終了すると、リポジトリの更新には再びパスワードが必要になります"
+
+msgid "sudo runs with no password for 15 minutes, 1 hour, 4 hours or until restart. Any program running as you can then change anything on this computer"
+msgstr "sudoを15分、1時間、4時間、または再起動までパスワードなしで実行できます。その間は、あなたのアカウントで動作するどのプログラムも、このPCのあらゆるものを変更できます"
+
+msgid "admin"
+msgstr "管理者"
+
+msgid "administrator"
+msgstr "システム管理者"

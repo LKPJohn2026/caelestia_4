@@ -280,12 +280,47 @@ they are built from a folder your account can write.
 
 Some things still stop the update for you to look at, like a package conflict that would need removing something.
 
+**Passwordless sudo for a while:** for a stretch of work that needs `sudo` often, the shell can turn its password off for
+15 minutes, 1 hour, 4 hours or until restart, and it comes back by itself. Set it up once, with Nexus > Updates >
+*Set up passwordless sudo* or:
+
+```bash
+sudo tools/passwordless-sudo-setup.sh enable
+```
+
+That alone changes nothing about your password. It makes the *Passwordless sudo* button appear in the utilities panel's
+quick toggles, and the same choices in Nexus > Updates. Pick a time, and the shell's own password window asks for your
+password, every time. While it is on, a red icon with the time left is in the bar. A click on it, on the button or on
+*Turn off now* in Nexus ends it at once, with no password; so does `qs -c ii ipc call passwordlessSudo disable`. Nothing can turn it on over IPC.
+
+> [!WARNING]
+> While it is on, anything running as you gets full control of this computer: every program, script, browser extension
+> helper and AI agent under your account can run `sudo` with no question. What one of them changed as root stays after
+> it ends: a new account, a service, a replaced file. That includes the time itself: a program can make it last longer,
+> with no question. Use the shortest time that will do, and don't turn it on while
+> something you don't trust is running.
+
+How it works:
+- The helper (`/usr/local/lib/caelestia4/passwordless-sudo`, root's) writes one sudo rule for your account,
+  `NOPASSWD: ALL`, in `/run/caelestia4-sudo/rules`. `/run` is in memory, so a restart always ends it.
+- With a time, the end is in the rule itself (`NOTAFTER`): sudo stops accepting it then, also when the shell, or the
+  timer that removes the file, isn't running. A soft-reboot, which keeps `/run`, ends it too.
+- Only an account that may already run everything through sudo can use it: it takes the question away, it gives no
+  new rights. Another account of the PC with those rights can use it for itself, with its own password.
+- It is for `sudo` only. Password windows of other apps (polkit) still appear, and so do the shell's own.
+- Turned on, turned off and ended are in the journal: `journalctl -t caelestia4-passwordless-sudo`.
+
+`tools/passwordless-sudo-setup.sh status` says `on` (set up, whether or not a time is running), `outdated` when it was
+installed from another version of this clone (run `enable` again, or press *Update passwordless sudo* in
+Nexus > Updates), or `off`. While a time is running, *Update everything* asks for no password either; the switches for
+updates without a password keep showing what stays afterwards.
+
 **Updating before shutting down:** with Nexus > Updates > *Update before shutting down* on (off by default; the
 `updates.updateBeforePowerOff` key of `~/.config/illogical-impulse/config.json`), every Shutdown and Restart of the shell
 installs updates first: Caelestia's session menu, the island's session strip, the launcher's *Shutdown* and *Reboot*,
 the lock screen's buttons and *Restart to firmware settings*. Only what needs no password on this computer runs, so it
 never asks and never waits: the repo upgrade with the rule above, AUR updates with the AUR update service (or the
-older pacman-wide rule). Rebuilds of this repo's packages always wait for *Update everything*, and a new Qt minor
+older pacman-wide rule), and both of them while passwordless sudo is on. Rebuilds of this repo's packages always wait for *Update everything*, and a new Qt minor
 version holds back the whole repo upgrade for the same reason (the shell must be rebuilt against it, with your
 password). A terminal shows a 10-second countdown first (Enter: skip the update and shut down now; Esc, or closing the
 window: don't shut down), then pacman as it goes, then the computer powers off or restarts, also when the update
@@ -449,7 +484,7 @@ named here):
 Outside your home, `./install.sh` installs packages (and, after asking, `yay-bin` and the packages that replace
 conflicting ones such as PulseAudio), enables and starts NetworkManager and Bluetooth, puts fonts in
 `/usr/local/share/fonts/caelestia4` and, if you agree, sets up greetd; the sudo rule for updates (the repo upgrade and its keyrings,
-nothing else) is only made by `tools/update-sudo-rule.sh`, the AUR update service by `tools/aur-update-service.sh`, and the shutdown service by `tools/update-at-shutdown-service.sh`. The full list is under [System-wide (sudo)](#system-wide-sudo).
+nothing else) is only made by `tools/update-sudo-rule.sh`, passwordless sudo for a while by `tools/passwordless-sudo-setup.sh`, the AUR update service by `tools/aur-update-service.sh`, and the shutdown service by `tools/update-at-shutdown-service.sh`. The full list is under [System-wide (sudo)](#system-wide-sudo).
 
 ### Settings kept in both files
 
@@ -638,6 +673,14 @@ creates when missing, or sets a few keys in, aren't copied there.
   or *Remove the shutdown service* in Nexus > Updates (shown with the switch off), which removes all of them. Without
   the clone: `sudo systemctl disable --now caelestia4-update-at-shutdown`, remove the files above, then
   `sudo systemctl daemon-reload`.
+- `sudo tools/passwordless-sudo-setup.sh enable` (or *Set up passwordless sudo* in Nexus > Updates):
+  `/usr/local/lib/caelestia4/passwordless-sudo` and `passwordless-sudo.stamp` there,
+  `/etc/sudoers.d/zz-caelestia4-passwordless` (it only includes `/run/caelestia4-sudo/rules`, empty until you turn it on),
+  `/etc/tmpfiles.d/caelestia4-passwordless-sudo.conf` (and `/run/caelestia4-sudo`) and the polkit action
+  `/etc/polkit-1/actions/org.caelestia4.passwordless-sudo.policy` (details under [Updating](#updating)). Undo:
+  `sudo tools/passwordless-sudo-setup.sh disable`, or *Remove passwordless sudo* in Nexus > Updates, which ends it if it
+  is on and removes all of them. Without the clone: remove `/etc/sudoers.d/zz-caelestia4-passwordless` first, then the
+  other files above and `/run/caelestia4-sudo`. What programs changed with sudo while it was on is not undone by this.
 - `~/.config/quickshell/ii/scripts/caelestia4/agent-setup.py enable` ([agents.md](agents.md)), for coding agents: the
   links `~/.agents/skills/caelestia4` and, when `~/.claude` exists, `~/.claude/skills/caelestia4` to the skill in
   `~/.config/quickshell/ii/agents/skills/caelestia4`, and a block between `<!-- caelestia4:begin … -->` and

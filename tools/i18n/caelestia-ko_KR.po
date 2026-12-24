@@ -13241,3 +13241,100 @@ msgstr "오류: %1"
 
 msgid "warning: %1"
 msgstr "경고: %1"
+
+msgid "Passwordless sudo"
+msgstr "암호 없는 sudo"
+
+msgid "Passwordless sudo is on"
+msgstr "암호 없는 sudo가 켜져 있습니다"
+
+msgid "Passwordless sudo is off"
+msgstr "암호 없는 sudo가 꺼져 있습니다"
+
+msgid "Until restart"
+msgstr "다시 시작할 때까지"
+
+msgid "Until %1"
+msgstr "%1까지"
+
+msgid "sudo asks for your password again"
+msgstr "이제 sudo가 다시 암호를 묻습니다"
+
+msgid "Couldn't turn on passwordless sudo"
+msgstr "암호 없는 sudo를 켤 수 없습니다"
+
+msgid "Couldn't turn off passwordless sudo"
+msgstr "암호 없는 sudo를 끌 수 없습니다"
+
+msgid "This account isn't allowed to run everything with sudo, so it can't turn this on"
+msgstr "이 계정은 sudo로 모든 명령을 실행할 권한이 없어 켤 수 없습니다"
+
+msgid "Another sudo rule on this computer still asks for the password"
+msgstr "이 컴퓨터의 다른 sudo 규칙이 여전히 암호를 묻습니다"
+
+msgid "The password wasn't accepted, or the password dialog couldn't open"
+msgstr "암호가 승인되지 않았거나 암호 대화 상자를 열 수 없습니다"
+
+msgid "Run this in a terminal: %1"
+msgstr "터미널에서 다음을 실행하세요: %1"
+
+msgid "Any program running as you, AI agents included, can change anything on this computer now. What it changes stays after this ends"
+msgstr "지금은 AI 에이전트를 포함해 내 계정으로 실행되는 모든 프로그램이 이 컴퓨터의 무엇이든 바꿀 수 있습니다. 바뀐 내용은 이 기능이 끝난 뒤에도 남습니다"
+
+msgid "Lets sudo run with no password for a while. Any program running as you, AI agents included, can then change anything on this computer, and what it changes stays"
+msgstr "일정 시간 동안 암호 없이 sudo를 실행할 수 있게 합니다. 그동안 AI 에이전트를 포함해 내 계정으로 실행되는 모든 프로그램이 이 컴퓨터의 무엇이든 바꿀 수 있고, 바뀐 내용은 그대로 남습니다"
+
+msgid "Turn off now"
+msgstr "지금 끄기"
+
+msgid "Passwordless sudo is on · %1 · click to turn it off, right-click to change the time"
+msgstr "암호 없는 sudo 켜짐 · %1 · 클릭으로 끄기, 오른쪽 클릭으로 시간 변경"
+
+msgid "Passwordless sudo is off · click to choose for how long"
+msgstr "암호 없는 sudo 꺼짐 · 클릭으로 시간 선택"
+
+msgid "Not set up"
+msgstr "설정되지 않음"
+
+msgid "Turn on: %1"
+msgstr "켜기: %1"
+
+msgid "Change to: %1"
+msgstr "변경: %1"
+
+msgid "Set up passwordless sudo"
+msgstr "암호 없는 sudo 설정"
+
+msgid "Update passwordless sudo"
+msgstr "암호 없는 sudo 업데이트"
+
+msgid "Remove passwordless sudo"
+msgstr "암호 없는 sudo 제거"
+
+msgid "Installed from an older version of caelestia_4. In a terminal; asks for the password"
+msgstr "이전 버전의 caelestia_4에서 설치되었습니다. 터미널에서 실행되며 암호를 묻습니다"
+
+msgid "Set up passwordless sudo?"
+msgstr "암호 없는 sudo를 설정할까요?"
+
+msgid "This adds a Passwordless sudo button to the quick toggles, and buttons here, that let sudo run with no password for 15 minutes, 1 hour, 4 hours or until restart. Setting it up doesn't turn it on: turning it on asks for your password each time, and it ends by itself. Turning it off early asks nothing.\n\nWhile it is on, any program running as you, AI agents included, can change anything on this computer, and what it changes stays. Password windows of other apps still appear.\n\nA terminal asks for your password once. To undo it, remove it here."
+msgstr "15분, 1시간, 4시간 또는 다시 시작할 때까지 암호 없이 sudo를 실행할 수 있게 하는 “암호 없는 sudo” 버튼을 빠른 설정에, 같은 기능의 버튼을 여기에 추가합니다. 설정한다고 켜지지는 않습니다. 켤 때마다 암호를 묻고, 시간이 지나면 저절로 끝납니다. 일찍 끌 때는 아무것도 묻지 않습니다.\n\n켜져 있는 동안에는 AI 에이전트를 포함해 내 계정으로 실행되는 모든 프로그램이 이 컴퓨터의 무엇이든 바꿀 수 있고, 바뀐 내용은 그대로 남습니다. 다른 앱의 암호 창은 계속 나타납니다.\n\n터미널에서 암호를 한 번 묻습니다. 되돌리려면 여기서 제거하세요."
+
+msgctxt "button"
+msgid "Set up"
+msgstr "설정"
+
+msgid "Off: updates ask for the password again once passwordless sudo ends"
+msgstr "끔: 암호 없는 sudo가 끝나면 업데이트할 때 다시 암호를 묻습니다"
+
+msgid "On for the shell's Shutdown and Restart buttons while passwordless sudo is on: repo and AUR updates install with no password. Once it ends, repo upgrades need the password again"
+msgstr "암호 없는 sudo가 켜져 있는 동안 셸의 시스템 종료와 다시 시작 버튼에는 켜져 있습니다. 저장소와 AUR 업데이트가 암호 없이 설치됩니다. 끝나면 저장소 업그레이드에 다시 암호가 필요합니다"
+
+msgid "sudo runs with no password for 15 minutes, 1 hour, 4 hours or until restart. Any program running as you can then change anything on this computer"
+msgstr "15분, 1시간, 4시간 또는 다시 시작할 때까지 암호 없이 sudo를 실행합니다. 그동안 내 계정으로 실행되는 모든 프로그램이 이 컴퓨터의 무엇이든 바꿀 수 있습니다"
+
+msgid "admin"
+msgstr "관리자"
+
+msgid "administrator"
+msgstr "시스템 관리자"

@@ -63,7 +63,9 @@ and Bluetooth turned on, fonts in `/usr/local/share/fonts/caelestia4`, and with 
 config, and the key store of your browsers and Electron apps (flags files, `argv.json`, desktop entries), which other
 desktops on the account see too, as they see the GTK theme set in dconf. A sudo rule that lets repo upgrades run with no
 password, and a service that installs AUR updates with no password (a build account of its own, a systemd unit, a
-polkit rule and a log in `/var/log/caelestia4`), are there only if you turn them on.
+polkit rule and a log in `/var/log/caelestia4`), are there only if you turn them on. So is passwordless `sudo` for a while:
+set up once, then turned on with your password each time, and while it is on anything running as you controls the
+computer.
 
 ## Documentation
 

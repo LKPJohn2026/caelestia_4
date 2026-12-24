@@ -4,7 +4,7 @@
 # id, chown and visudo on PATH: nothing runs as root, /etc is never read or written. Checked: the rule names exactly
 # the 8 commands (2 forms x the repo upgrade and each set of keyrings) with no wildcard, and passes visudo -c when visudo
 # is installed; bad account and keyring names are refused; the state sudo -ll gives reads as split, wide own, wide
-# other, off, off unlisted or unknown; the kind of rule file (split, wide, other, present).
+# other, wide temporary (passwordless sudo is on for a while: what is under it is told), off, off unlisted or unknown; the kind of rule file (split, wide, other, present).
 # Usage: tools/tests/update-sudo/run.sh
 set -euo pipefail
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
@@ -133,6 +133,16 @@ expect_state() { # MODE FIRST-LINE SECOND-LINE
 expect_state split "split" "$rule"
 expect_state wide-own "wide own" "$rule"
 expect_state wide-other "wide other" "/etc/sudoers.d/10-pacman"
+grant=/run/caelestia4-sudo/rules/uid-1000
+expect_state temporary "wide temporary" "$grant"
+expect_state temporary-split "wide temporary" "$rule"
+# passwordless sudo ends between the two questions: what the rules alone give
+export STUB_GRANT_ENDS_LISTED="-Syu --noconfirm"
+expect_state temporary "off" "/etc/sudoers"
+rm -f "${tmp:?}/state/grant-over"
+expect_state temporary-split "split" "$rule"
+rm -f "${tmp:?}/state/grant-over"
+unset STUB_GRANT_ENDS_LISTED
 expect_state password "off" "/etc/sudoers"
 expect_state off "off" ""
 expect_state unlisted "off unlisted" ""
@@ -148,6 +158,9 @@ expect_status() { # MODE UID WANT-PREFIX
 expect_status split 1000 "on (split)"
 expect_status wide-own 1000 "on (pacman-wide, older rule"
 expect_status wide-other 1000 "on (pacman-wide, from /etc/sudoers.d/10-pacman"
+expect_status temporary 1000 "off (passwordless sudo is on"
+expect_status temporary 0 "off (passwordless sudo is on"
+expect_status temporary-split 1000 "on (split; passwordless sudo is on too"
 expect_status off 1000 "off"
 # (Here the account can see the rule file, as only root can on a real system)
 expect_status unlisted 1000 "can't tell (sudo lists bob's rules only with a password"
@@ -187,6 +200,12 @@ c4_rule_kind
 STUB_SUDO_MODE=split SUDO_USER=bob STUB_UID=0 bash "$tool" enable >/dev/null 2>&1 || true
 out=$(STUB_SUDO_MODE=off SUDO_USER=bob STUB_UID=0 bash "$tool" disable 2>&1) || bad "disable failed: $out"
 [[ ! -e $rule && $out == "Off:"* ]] && ok "disable removes the rule" || bad "disable: '$out'"
+
+# ---- 6. enable and disable while passwordless sudo is on: neither takes it for another rule that is in the way
+out=$(STUB_SUDO_MODE=temporary-split SUDO_USER=bob STUB_UID=0 bash "$tool" enable 2>&1) || bad "enable during a grant failed: $out"
+[[ -f $rule && $out == *"On: bob"*"Passwordless sudo is on too"* ]] && ok "enable while passwordless sudo is on" || bad "enable during a grant: '$out'"
+out=$(STUB_SUDO_MODE=temporary SUDO_USER=bob STUB_UID=0 bash "$tool" disable 2>&1) || bad "disable during a grant failed: $out"
+[[ ! -e $rule && $out == "Off: this rule is gone. Passwordless sudo is still on"* ]] && ok "disable while passwordless sudo is on" || bad "disable during a grant: '$out'"
 
 if ((fails)); then
   echo "update-sudo tests: $fails FAILED"

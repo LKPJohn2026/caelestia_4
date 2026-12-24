@@ -9,8 +9,16 @@ page. Do not look for a way around it.
   `tools/fonts-install.sh` and `./setup` in the clone. They replace large parts of `~/.config`, install packages
   and change the login screen. The user runs them.
 - **The sudo tools.** `tools/update-sudo-rule.sh enable` or `disable`, `tools/aur-update-service.sh enable` or
-  `disable`, and anything else with `sudo`. They change sudoers, system units and system accounts.
-  `tools/update-sudo-rule.sh status` only reads and needs no sudo: it says whether updates need no password.
+  `disable`, `tools/passwordless-sudo-setup.sh enable` or `disable`, and anything else with `sudo`. They change
+  sudoers, system units and system accounts. `tools/update-sudo-rule.sh status` only reads and needs no sudo: it says
+  whether updates need no password. `tools/passwordless-sudo-setup.sh status` only reads too.
+- **Passwordless sudo.** Never turn it on, never ask the user to turn it on for you, and never start its helper
+  (`/usr/local/lib/caelestia4/passwordless-sudo`), with `pkexec` or in any other way. Only the user turns it on, in the
+  shell's quick toggles or in Nexus > Updates, for a while or until restart. While it is on, `sudo` runs with no
+  password for every program of this account, you included. That is no permission: run nothing as root unless the user
+  asked for that very command. What a command changes as root stays after it ends.
+  `qs -c ii ipc call passwordlessSudo isActive` only reads; the user can end it at any time by a click on the red icon
+  in the bar.
 - **The updater.** `~/.config/quickshell/ii/scripts/caelestia4/system-update.sh`. It upgrades the whole system and
   may restart the shell. The user starts it from Nexus > Updates.
 - **`./diagnose` in the clone.** It asks questions and can upload its output to a public paste site.

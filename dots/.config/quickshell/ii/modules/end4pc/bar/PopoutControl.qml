@@ -36,13 +36,15 @@ Singleton {
 
     // ---- which item opens which popout. The values are names of Caelestia's popouts (CP.PopoutNames: a test pins
     // every name here and in the items' own answers to that list). An item whose parts differ answers for itself with
-    // caelestiaPopoutAt(x, y) -> { name, anchor } or null, in its own coordinates (partItems).
+    // caelestiaPopoutAt(x, y) -> { name, anchor } or null, in its own coordinates (partItems). passwordlessSudo is not a
+    // layout id: the bars place that item themselves (PasswordlessSudoSign.qml).
     readonly property var itemPopouts: ({
             "activeWindow": "activewindow",
             "batteryIndicator": "battery",
             "bluetooth": "bluetooth",
             "hyprlandXkbIndicator": "kblayout",
             "networkSpeed": "network",
+            "passwordlessSudo": "passwordlesssudo",
             "updatesCount": "updates"
         })
     readonly property list<string> partItems: ["systemIcons", "sysTray", "utilButtons"]
