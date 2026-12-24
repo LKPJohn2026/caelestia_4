@@ -14,7 +14,8 @@
 # AcpClient.qml only) and a stub that sends notifications on its own: the idle stop and its line, none during a turn
 # or an open question, a sign-in error that stops the agent, and a prompt too long for the relay's line cap.
 # A fourth run (options.qml) checks Phase 3's usage meter, the session's _meta (ask and deny rules, bypass off) on
-# new, load and resume, the restart when the computer-use options change, and taint from outside (addTaint).
+# new, load and resume, the restart when the computer-use options change, taint from outside (addTaint), and a stop and
+# a new start while the first start still makes its folders (one agent, that answers).
 # A fifth run (terminal.qml) checks the terminal hand-off (handOffToTerminal) and /load of a handed-off session, with
 # a stub uwsm-app first on PATH (it only notes its argv) and the CLI's registry as files in the made-up HOME.
 # A sixth run (hands.qml) checks computer use and the panic: panic.json, the hands box, the refusals (locked screen,

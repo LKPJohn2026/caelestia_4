@@ -377,6 +377,7 @@ Singleton {
         const dirs = [root.acpState, root.approvalsDir];
         if (found.agent.cwd === "") dirs.push(root.defaultWorkDir);
         setupDirs.agentCommand = argv;
+        setupDirs.again = setupDirs.running;
         setupDirs.command = ["/bin/sh", "-c", 'umask 077 && mkdir -p -- "$@" && chmod 700 -- "$@"', "sh"].concat(dirs);
         setupDirs.running = true;
         return true;
@@ -2108,7 +2109,15 @@ Singleton {
     Process {
         id: setupDirs
         property var agentCommand: []
+        // Stopped and started again before the folders were made: Quickshell runs this once more after the run that is
+        // on its way. Only that one counts. Going on after both would replace the connection of the agent that is
+        // already starting, which would then stay on "starting"
+        property bool again: false
         onExited: (exitCode, exitStatus) => {
+            if (setupDirs.again) {
+                setupDirs.again = false;
+                return;
+            }
             root.checkRecipient();
             if (root.status !== "starting") return; // stopped meanwhile
             if (exitCode !== 0) {

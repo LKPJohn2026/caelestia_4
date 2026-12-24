@@ -35,7 +35,11 @@ ShellRoot {
     function last() { const m = all(); return m[m.length - 1]; }
     function texts() { return all().map(m => m.role + ": " + m.content).join("\n---\n"); }
     function lines(part) { return all().filter(m => m.role === "interface" && m.content.includes(part)).length; }
-    function sh(argv) { shellCmd.out = ""; shellCmd.ended = false; shellCmd.exec(argv); }
+    // One after another: exec() alone would end the command still running, half way through what it writes
+    function sh(argv) {
+        shellCmd.next.push(argv);
+        if (shellCmd.ended) shellCmd.go();
+    }
     // The stub log's messages of a method, parsed (one per line)
     function readLog(method) {
         sh(["bash", "-c", 'grep -F -- "\\"method\\":\\"$2\\"" "$1" || true', "bash", root.log, method]);
@@ -342,6 +346,20 @@ ShellRoot {
             check(root.idle() && AcpClient.agentName === "Stub", "switch after spawn failure starts Stub");
             AcpClient.stopAgent();
         } },
+        // ---- stopped and started again while the folders of the first start are still being made: one agent, that answers
+        { name: "starts before", wait: () => !AcpClient.procAlive, run: () => root.readLog("initialize") },
+        { name: "start, stop, start", wait: () => shellCmd.ended, run: () => {
+            root.mark = { "starts": root.logged().length };
+            AcpClient.ensureStarted();
+            AcpClient.stopAgent();
+            check(AcpClient.ensureStarted(), "started again at once after a stop");
+        } },
+        { name: "start, stop, start: ready", wait: () => root.idle(), run: () => root.readLog("initialize") },
+        { name: "starts after", wait: () => shellCmd.ended, run: () => {
+            check(root.mark.starts > 0 && root.logged().length === root.mark.starts + 1,
+                "one agent was started for it: " + root.mark.starts + ", then " + root.logged().length);
+            AcpClient.stopAgent();
+        } },
         { name: "end", wait: () => !AcpClient.procAlive, run: () => {} },
     ]
 
@@ -349,8 +367,17 @@ ShellRoot {
         id: shellCmd
         property string out: ""
         property bool ended: true
+        property var next: []
+        function go() {
+            shellCmd.out = "";
+            shellCmd.ended = false;
+            shellCmd.exec(shellCmd.next.shift());
+        }
         stdout: SplitParser { onRead: l => shellCmd.out += l + "\n" }
-        onExited: shellCmd.ended = true
+        onExited: {
+            if (shellCmd.next.length > 0) shellCmd.go();
+            else shellCmd.ended = true;
+        }
     }
 
     Timer {
