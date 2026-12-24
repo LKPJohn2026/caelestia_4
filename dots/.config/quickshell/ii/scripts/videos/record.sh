@@ -111,10 +111,16 @@ file="$RECORDING_DIR/recording_$(date '+%Y-%m-%d_%H.%M.%S').mp4"
 rm -f -- "$PAUSED_FILE"
 # In the background: for a scope unit uwsm-app becomes the recorder itself and would only return when it ends
 uwsm-app -- "$RECORDER" "${args[@]}" -o "$file" </dev/null >/dev/null 2>&1 &
+starter=$!
 disown
 
-sleep 1
+# Up to 10 s until the recorder is there (a busy machine), unless what starts it has ended; then a moment, as it may
+# end at once
+for _ in $(seq 1 100); do running || ! kill -0 "$starter" 2>/dev/null && break; sleep 0.1; done
+sleep 0.8
 if running; then
+    # The bar's recording sign: the shell doesn't look for recordings by itself while idle (adapters/Recorder.qml)
+    qs -c ii ipc call recorder check </dev/null >/dev/null 2>&1 &
     notify-send -a Recorder "$(tr_ "Recording the screen")" "$(basename "$file")"
 else
     notify-send -a Recorder -u critical "$(tr_ "Couldn't record the screen")" "$(tr_ "%1 exited at once. See: journalctl --user -n 20" "$RECORDER ${args[*]}")"

@@ -73,6 +73,14 @@ QtObject {
                     value: 0
                 }
             },
+            "e4:notifications.urgentInDnd": {
+                route: "services/notifications",
+                section: Tr.mark("Pop-ups"),
+                title: Tr.mark("Urgent ones in Do not disturb"),
+                desc: Tr.mark("Notifications an app marks as urgent still pop up. The others wait in the sidebar"),
+                keywords: [Tr.mark("notifications"), Tr.mark("urgent"), Tr.mark("critical"), Tr.mark("do not disturb"), Tr.mark("dnd"), Tr.mark("popup")],
+                type: "bool"
+            },
             "c:notifs.groupPreviewNum": {
                 route: "services/notifications",
                 section: Tr.mark("Pop-ups"),
@@ -624,7 +632,7 @@ QtObject {
                 route: "services/capture",
                 section: Tr.mark("Advanced"),
                 title: Tr.mark("Image search address"),
-                desc: Tr.mark("The Search action opens this address with the picture's link added at the end"),
+                desc: Tr.mark("Google Lens gets the picture straight from your browser. Any other address needs a link to it, so the picture is first put on uguu.se, where anyone with the link can see it for a few hours"),
                 keywords: [Tr.mark("image search"), Tr.mark("reverse"), Tr.mark("google lens"), Tr.mark("url"), Tr.mark("engine"), Tr.mark("search")],
                 type: "string",
                 validate: "^https?://\\S+$",

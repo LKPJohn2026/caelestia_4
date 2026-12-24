@@ -2,6 +2,7 @@ import QtQuick
 import Quickshell
 import Caelestia.Config
 import qs.modules.caelestia.adapters
+import qs.modules.common as E4C
 import qs.modules.end4pc.services
 
 ShellRoot {
@@ -13,6 +14,12 @@ ShellRoot {
             console.error("FAIL", label);
             ++failures;
         }
+    }
+
+    // Out of the history, whose length the rest of the test counts on
+    function drop(prefix: string): void {
+        for (const n of Notifs.list.filter(n => n.summary.startsWith(prefix)))
+            n.close();
     }
 
     Timer {
@@ -70,12 +77,29 @@ ShellRoot {
                 console.log("DND");
                 ++step;
             } else if (step === 5 && Notifs.list.some(n => n.summary === "dnd-end")) {
+                root.check(!Notifs.popups.length, "ordinary popup in Do not disturb");
+                console.log("URGENT");
+                step = 50;
+            } else if (step === 50 && Notifs.list.some(n => n.summary === "urgent-end")) {
+                root.check(Notifs.popups.map(n => n.summary).join() === "urgent-urgent", "urgent popup in Do not disturb");
+                root.drop("urgent-");
+                E4C.Config.options.notifications.urgentInDnd = false;
+                console.log("URGENTOFF");
+                step = 51;
+            } else if (step === 51 && Notifs.list.some(n => n.summary === "urgentoff-end")) {
+                root.check(!Notifs.popups.length, "urgent popup in Do not disturb, switched off");
+                root.drop("urgentoff-");
+                E4C.Config.options.notifications.urgentInDnd = true;
+                step = 52;
+            } else if (step === 52) {
+                step = 5;
                 Notifs.dnd = false;
                 Hypr.monitors = {values: [{activeWorkspace: {toplevels: {values: [{lastIpcObject: {fullscreen: 2}}]}}}]};
                 console.log("FULLSCREEN");
                 ++step;
             } else if (step === 6 && Notifs.list.some(n => n.summary === "fullscreen-end")) {
-                root.check(!Notifs.popups.length, "suppressed battery produced a popup");
+                root.check(!Notifs.popups.length, "a popup over a fullscreen app");
+                root.drop("fullscreen-urgent");
                 ++step;
                 interval = 1300;
             } else if (step === 7) {

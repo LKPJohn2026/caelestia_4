@@ -4,12 +4,13 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 import qs.modules.common.functions
+import qs.services // caelestia4: Translation
 
 Singleton {
     id: root
     property string filePath: Directories.shellConfigPath
     property alias options: configOptionsJsonAdapter
-    property bool ready: false
+    property alias ready: configFileView.ready
     property int readWriteDelay: 50 // milliseconds
     property bool blockWrites: false
 
@@ -43,36 +44,34 @@ Singleton {
         obj[keys[keys.length - 1]] = convertedValue;
     }
 
+    // caelestia4: SettingsFile.qml never lets the defaults replace a file it couldn't read, and says so here. Told a few
+    // seconds later: at login the shell's own notification server and the translations come up after this file
+    property var damageReport: null
+
     Timer {
-        id: fileReloadTimer
-        interval: root.readWriteDelay
-        repeat: false
+        id: damageReportTimer
+        interval: 3000
         onTriggered: {
-            configFileView.reload()
+            const r = root.damageReport;
+            const kept = r.keptAs ? "\n" + Translation.tr("The damaged file is kept as %1").arg(r.keptAs) : "";
+            const title = r.start ? Translation.tr("Settings file was damaged") : Translation.tr("Settings file can't be read");
+            const body = !r.start ? Translation.tr("There is a mistake in it, so the settings in use stay. Correct it in %1, or change any setting: that writes the file again and keeps yours beside it.").arg(root.filePath)
+                : r.restored ? Translation.tr("The last good settings are back.") + kept
+                : Translation.tr("There was no good copy to go back to, so the settings start from the defaults.") + kept;
+            // Tried for a while: nothing takes notifications until the shell's own server is up
+            Quickshell.execDetached(["bash", "-c", 'for _ in {1..10}; do notify-send -a Shell -u critical "$1" "$2" && exit; sleep 2; done', "sh", title, body]);
         }
     }
 
-    Timer {
-        id: fileWriteTimer
-        interval: root.readWriteDelay
-        repeat: false
-        onTriggered: {
-            configFileView.writeAdapter()
-        }
-    }
-
-    FileView {
+    SettingsFile {
         id: configFileView
         path: root.filePath
-        watchChanges: true
+        delay: root.readWriteDelay
         blockWrites: root.blockWrites
-        onFileChanged: fileReloadTimer.restart()
-        onAdapterUpdated: fileWriteTimer.restart()
-        onLoaded: root.ready = true
-        onLoadFailed: error => {
-            if (error == FileViewError.FileNotFound) {
-                writeAdapter();
-            }
+        onFoundDamaged: (start, restored, keptAs) => {
+            console.warn(`[Config] ${root.filePath} could not be read${restored ? ", the last good copy is back" : ""}${keptAs ? `; kept as ${keptAs}` : ""}`);
+            root.damageReport = { start, restored, keptAs };
+            damageReportTimer.restart();
         }
 
         JsonAdapter {
@@ -855,6 +854,7 @@ Singleton {
 
             property JsonObject notifications: JsonObject {
                 property int timeout: 7000
+                property bool urgentInDnd: true // caelestia4: urgent ones still pop up in Do not disturb
                 // caelestia4: upstream 9e1568f renamed notifications.monitor -> forceMonitor in the settings page and
                 // NotificationPopup but not here, so both read an undefined object
                 property JsonObject forceMonitor: JsonObject {

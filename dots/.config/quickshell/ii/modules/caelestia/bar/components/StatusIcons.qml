@@ -42,7 +42,9 @@ StyledRect {
 
     // caelestia4: end-4 privacy indicators (computed here: end-4's Privacy service assigns lists to bools)
     readonly property bool micInUse: Pipewire.linkGroups.values.some(g => g.source?.type === PwNodeType.AudioSource && g.target?.type === PwNodeType.AudioInStream)
-    readonly property bool screenCaptured: Pipewire.linkGroups.values.some(g => g.source?.type === PwNodeType.VideoSource)
+    readonly property bool appCapturesScreen: Pipewire.linkGroups.values.some(g => g.source?.type === PwNodeType.VideoSource)
+    // Our own recordings (record.sh) don't go through PipeWire, so they are asked for apart (adapters/Recorder.qml)
+    readonly property bool screenCaptured: appCapturesScreen || Recorder.running
     readonly property bool updatesPending: SystemUpdates.pending // repo + AUR packages, or new caelestia_4 commits
     // caelestia4: the agent (busy, computer-use tools) and dictation, in the same group (agentStatus.js). AcpClient and
     // Dictation are read only once in use (the agent backend chosen or computer use on; dictation on), so the bar
@@ -137,8 +139,9 @@ StyledRect {
                                 }
 
                                 MaterialIcon {
+                                    objectName: "barScreenCaptured"
                                     visible: root.screenCaptured
-                                    text: "screen_record"
+                                    text: Recorder.paused && !root.appCapturesScreen ? "pause_circle" : "screen_record"
                                     color: Colours.palette.m3error
                                     fontStyle: Tokens.font.icon.medium
                                     fill: 1

@@ -17,6 +17,8 @@ qml_module(caelestia4-native
         hypripc.cpp
         coloursampler.hpp
         coloursampler.cpp
+        settingsguard.hpp
+        settingsguard.cpp
     LIBRARIES
         Qt::Network
         Qt::DBus

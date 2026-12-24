@@ -11,7 +11,7 @@ Singleton {
     property string fileName: "states.json"
     property string filePath: `${root.fileDir}/${root.fileName}`
 
-    property bool ready: false
+    property alias ready: persistentStatesFileView.ready
     property string previousHyprlandInstanceSignature: ""
     property bool isNewHyprlandInstance: previousHyprlandInstanceSignature !== states.hyprlandInstanceSignature
 
@@ -20,38 +20,12 @@ Singleton {
         root.states.hyprlandInstanceSignature = Quickshell.env("HYPRLAND_INSTANCE_SIGNATURE") || ""
     }
 
-    Timer {
-        id: fileReloadTimer
-        interval: 100
-        repeat: false
-        onTriggered: {
-            persistentStatesFileView.reload()
-        }
-    }
-
-    Timer {
-        id: fileWriteTimer
-        interval: 100
-        repeat: false
-        onTriggered: {
-            persistentStatesFileView.writeAdapter()
-        }
-    }
-
-    FileView {
+    // caelestia4: a damaged states.json gets its last good copy back (SettingsFile.qml), without a word: it only holds
+    // where things were left
+    SettingsFile {
         id: persistentStatesFileView
         path: root.filePath
-
-        watchChanges: true
-        onFileChanged: fileReloadTimer.restart()
-        onAdapterUpdated: fileWriteTimer.restart()
-        onLoaded: root.ready = true
-        onLoadFailed: error => {
-            console.log("Failed to load persistent states file:", error);
-            if (error == FileViewError.FileNotFound) {
-                fileWriteTimer.restart();
-            }
-        }
+        delay: 100
 
         adapter: JsonAdapter {
             id: persistentStatesJsonAdapter

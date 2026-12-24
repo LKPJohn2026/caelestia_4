@@ -14,6 +14,7 @@ import Caelestia.I18n
 import qs.modules.caelestia.components.misc
 import qs.modules.caelestia.adapters
 import qs.modules.caelestia.utils
+import qs.modules.common as E4C // caelestia4: keep (notifications.urgentInDnd)
 
 Singleton {
     id: root
@@ -45,8 +46,12 @@ Singleton {
         return false;
     }
 
-    function shouldShowPopup(): bool {
-        if (props.dnd || ShellState.anySidebarOpen())
+    // caelestia4: an urgent notification pops up in Do not disturb too, unless Nexus says not (notifications.urgentInDnd).
+    // An open sidebar shows it already, and "Show over fullscreen apps" off holds back every pop-up, urgent or not
+    readonly property bool urgentInDnd: E4C.Config.options.notifications.urgentInDnd
+
+    function shouldShowPopup(urgent: bool): bool {
+        if ((props.dnd && !(urgent && urgentInDnd)) || ShellState.anySidebarOpen())
             return false;
         if (GlobalConfig.notifs.fullscreen === NotifsFullscreen.Off && hasFullscreen())
             return false;
@@ -58,7 +63,7 @@ Singleton {
             return;
 
         if (dnd)
-            Toaster.toast(Tr.tr("Do not disturb enabled"), Tr.tr("Popup notifications are now disabled"), "do_not_disturb_on");
+            Toaster.toast(Tr.tr("Do not disturb enabled"), urgentInDnd ? Tr.tr("Only urgent notifications pop up now") : Tr.tr("Popup notifications are now disabled"), "do_not_disturb_on");
         else
             Toaster.toast(Tr.tr("Do not disturb disabled"), Tr.tr("Popup notifications are now enabled"), "do_not_disturb_off");
     }
@@ -119,7 +124,7 @@ Singleton {
         persistenceSupported: true
 
         onNotification: notif => {
-            const popup = root.shouldShowPopup();
+            const popup = root.shouldShowPopup(notif.urgency === NotificationUrgency.Critical);
             notif.tracked = true;
 
             const comp = notifComp.createObject(root, {

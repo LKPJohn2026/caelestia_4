@@ -6,6 +6,7 @@ import Quickshell.Services.Pipewire
 import Caelestia.Config
 import Caelestia.I18n
 import qs.modules.caelestia.components
+import qs.modules.caelestia.components.controls
 import qs.modules.caelestia.adapters
 import qs as E4Root // caelestia4: keep (GlobalStates.agentStarted)
 import qs.modules.common as E4C // caelestia4: keep (ai options)
@@ -59,6 +60,40 @@ ColumnLayout {
 
         StyledText {
             text: Tr.tr("Microphone in use: %1").arg(root.micApps.join(", "))
+        }
+    }
+
+    // caelestia4: our own recording (record.sh), which PipeWire doesn't list, with its pause and stop
+    RowLayout {
+        objectName: "privacyRecording"
+        visible: Recorder.running
+        spacing: Tokens.spacing.small
+
+        MaterialIcon {
+            text: Recorder.paused ? "pause_circle" : "screen_record"
+            color: Colours.palette.m3error
+        }
+
+        StyledText {
+            Layout.fillWidth: true
+            text: Tr.tr("Recording for %1").arg(Recorder.clock(Recorder.elapsed)) // the same when paused: the buttons stay put
+        }
+
+        IconButton {
+            objectName: "privacyRecordingPause"
+            isRound: true
+            type: IconButton.Tonal
+            icon: Recorder.paused ? "play_arrow" : "pause"
+            onClicked: Recorder.togglePause()
+        }
+
+        IconButton {
+            objectName: "privacyRecordingStop"
+            isRound: true
+            icon: "stop"
+            inactiveColour: Colours.palette.m3error
+            inactiveOnColour: Colours.palette.m3onError
+            onClicked: Recorder.stop()
         }
     }
 
@@ -120,7 +155,7 @@ ColumnLayout {
     }
 
     StyledText {
-        visible: root.micApps.length === 0 && root.screenApps.length === 0 && !root.agentInd.shown
+        visible: root.micApps.length === 0 && root.screenApps.length === 0 && !Recorder.running && !root.agentInd.shown
         text: Tr.tr("No app is using the microphone or capturing the screen")
         color: Colours.palette.m3onSurfaceVariant
     }

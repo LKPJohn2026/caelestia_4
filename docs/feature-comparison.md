@@ -86,7 +86,7 @@ Status legend:
 | Speaker mute toggle | ✅ E→C | end-4 parity, added 2026-10-12 |
 | Right-click Wi-Fi / Bluetooth / sound / mic → detailed page | ✅ C | opens the Nexus network / Bluetooth / audio page |
 | Keep awake (idle inhibit) card | ✅ C | one control; end-4's idle toggle merged into it |
-| Screen recorder card + recordings list (play, open folder, delete) | ✅ C | |
+| Screen recorder card + recordings list (play, open folder, delete) | ✅ C | + a red sign on the bar while a recording runs, however it was started, with pause and stop in its popout |
 | Eye protection: night light, schedule, warmth, gamma, anti-flashbang | ✅ E→C | |
 | Sliders: brightness, volume, mic | ✅ E→C | |
 | System card: uptime, reload, settings, session | ✅ E→C | reload now restarts the unit |
@@ -95,7 +95,7 @@ Status legend:
 | Feature | Status | Notes |
 |---|---|---|
 | Notification popups, actions, inline images | ✅ C | |
-| Notification history grouped by app, clear all, DND | ✅ C | |
+| Notification history grouped by app, clear all, DND | ✅ C | urgent notifications still pop up in Do not disturb; a switch in Nexus → Services → Notifications |
 | Inline notification replies | ❌ Missing | neither project has it |
 
 ### OSD, session, window info, misc
@@ -190,7 +190,7 @@ Status legend:
 | Overlay widgets (Super+G): crosshair, FPS limiter, floating image, notes, recorder, resources, volume mixer | ✅ E→C | |
 | Workspace overview | ✅ E→C | + Windows-style Alt+Tab; Super+Tab is a window switcher (end-4 PR #3693) |
 | Polkit dialog | ✅ E→C | |
-| Region selector: screenshot, Google Lens, OCR, record, circle-to-search, annotate | ✅ E→C | |
+| Region selector: screenshot, Google Lens, OCR, record, circle-to-search, annotate | ✅ E→C | + the picture goes straight from the browser to Google Lens, not over a public file host |
 | Screen translator | ✅ E→C | |
 | Session screen | 🔁 Equivalent | Caelestia session + end-4 extras |
 | Left sidebar: AI chat (Gemini Interactions API, OpenAI-compatible, Mistral, Ollama/LM Studio), tools, attachments, LaTeX, think blocks | ✅ E→C | Assistant drawer, detachable |

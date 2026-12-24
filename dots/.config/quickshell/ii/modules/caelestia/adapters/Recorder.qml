@@ -13,9 +13,9 @@ pragma Singleton
 // in $XDG_RUNTIME_DIR, watched here with a FileView.
 // Polling (pgrep) only runs while someone can see or needs the state: the recorder card is open (refCount, from
 // its Ref), a recording is running (to count elapsed and notice the stop), or a start was asked for in the last
-// minute (slurp may take a while). Nothing shows the state while idle with the card closed, so there is no idle
-// poll: a recording started elsewhere (keybind, overlay, region selector) is found the moment the card opens, and
-// its elapsed time is then taken from the process age (ps etimes), so it matches what an always-on poll showed.
+// minute (slurp may take a while). There is no idle poll: the bar shows a recording however it was started (keybind,
+// overlay, region selector), so record.sh says when one starts (`qs ipc call recorder check`), and one that already
+// runs when the shell starts is looked for once. Its elapsed time is then taken from the process age (ps etimes).
 
 import QtQuick
 import Quickshell
@@ -69,6 +69,17 @@ Singleton {
         root.paused = !root.paused; // optimistic; the marker file watch confirms it
     }
 
+    function check(): void {
+        checkProc.running = true;
+    }
+
+    // "1:05", "1:02:05"
+    function clock(seconds: real): string {
+        const two = n => n.toString().padStart(2, "0");
+        const hours = Math.floor(seconds / 3600), mins = Math.floor(seconds % 3600 / 60), secs = Math.floor(seconds % 60);
+        return hours > 0 ? `${hours}:${two(mins)}:${two(secs)}` : `${mins}:${two(secs)}`;
+    }
+
     function updatePaused(): void {
         paused = running && pausedMarker;
     }
@@ -85,6 +96,19 @@ Singleton {
         updatePaused();
     }
     onPausedMarkerChanged: updatePaused()
+    Component.onCompleted: check()
+
+    IpcHandler {
+        target: "recorder"
+
+        function check(): void {
+            root.check();
+        }
+
+        function isRecording(): bool {
+            return root.running;
+        }
+    }
 
     Timer {
         id: pollTimer
