@@ -1,6 +1,6 @@
 # caelestia_4
 
-**[Caelestia](https://github.com/caelestia-dots/shell)'s design running on [end-4's illogical-impulse](https://github.com/end-4/dots-hyprland)** — one Quickshell config for Hyprland that combines the look of one with the services and depth of the other.
+**[Caelestia](https://github.com/caelestia-dots/shell)'s design running on [end-4's illogical-impulse](https://github.com/end-4/dots-hyprland) with opinionated functionality** — one Quickshell config for Hyprland that combines the look of one with the services and depth of the other.
 
 > [!IMPORTANT]
 > This is an **unofficial, personal fork**. It is not affiliated with or endorsed by end-4 or the Caelestia project.
