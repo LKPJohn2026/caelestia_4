@@ -17,6 +17,11 @@ import tempfile
 import tomllib
 from pathlib import Path
 
+# Never against the real system, also when it is started by hand (tools/ci/sandbox.sh)
+if not os.environ.get("C4_SANDBOX"):
+    _sandbox = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "ci", "sandbox.sh")
+    os.execv(_sandbox, [_sandbox, sys.executable, "-I", os.path.abspath(__file__), *sys.argv[1:]])
+
 REPO = Path(__file__).resolve().parents[3]
 GEN = REPO / "tools/greetd-gen.py"
 failures = []

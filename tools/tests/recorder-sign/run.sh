@@ -3,6 +3,8 @@
 # tells it over IPC), finds one that already runs when the shell starts, follows pause and stop, and looks for nothing
 # while idle. The real record.sh tells it. pgrep, ps and the recorder are stubs.
 set -uo pipefail
+# Never against the real system, also when it is started by hand (tools/ci/sandbox.sh)
+[[ -n ${C4_SANDBOX:-} ]] || exec "$(dirname "${BASH_SOURCE[0]}")/../../ci/sandbox.sh" "$0" "$@"
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 II=$here/../../../dots/.config/quickshell/ii
 T=$(mktemp -d "${TMPDIR:-/tmp}/c4-recorder.XXXXXX")

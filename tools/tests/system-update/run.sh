@@ -11,6 +11,8 @@
 # left ask as they would without it, with a reason, or are left when nobody can answer.
 # Usage: tools/tests/system-update/run.sh
 set -euo pipefail
+# Never against the real system, also when it is started by hand (tools/ci/sandbox.sh)
+[[ -n ${C4_SANDBOX:-} ]] || exec "$(dirname "${BASH_SOURCE[0]}")/../../ci/sandbox.sh" "$0" "$@"
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 repo=$(cd "$here/../../.." && pwd)
 tmp=$(mktemp -d)

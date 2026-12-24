@@ -7,6 +7,8 @@
 # the IPC target run for real in tools/tests/agent-binds-loop (QML).
 # Usage: tools/tests/agent-binds/run.sh (from the repo root)
 set -euo pipefail
+# Never against the real system, also when it is started by hand (tools/ci/sandbox.sh)
+[[ -n ${C4_SANDBOX:-} ]] || exec "$(dirname "${BASH_SOURCE[0]}")/../../ci/sandbox.sh" "$0" "$@"
 cd "$(dirname "${BASH_SOURCE[0]}")/../../.."
 
 lua=$(command -v lua || command -v lua5.4 || true)

@@ -7,6 +7,8 @@
 #     Set NATIVE_HYPR_SKIP_REAL=1 to skip this part.
 # NATIVE_PREFIX=<prefix> reuses an installed module; otherwise it builds into a temp prefix (never ~/.local).
 set -euo pipefail
+# Never against the real system, also when it is started by hand (tools/ci/sandbox.sh)
+[[ -n ${C4_SANDBOX:-} ]] || exec "$(dirname "${BASH_SOURCE[0]}")/../../ci/sandbox.sh" "$0" "$@"
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "$HERE/../../.." && pwd)"

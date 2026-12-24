@@ -5,6 +5,8 @@
 # /sys, vendor, lib and platform dirs (its test hooks) with env -i and CAELESTIA4_SHELL_START_DRYRUN=1: nothing is started.
 # Usage: tools/tests/egl-vendor/run.sh
 set -euo pipefail
+# Never against the real system, also when it is started by hand (tools/ci/sandbox.sh)
+[[ -n ${C4_SANDBOX:-} ]] || exec "$(dirname "${BASH_SOURCE[0]}")/../../ci/sandbox.sh" "$0" "$@"
 repo=$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)
 script="$repo/dots/.config/quickshell/ii/scripts/caelestia4/shell-start.sh"
 fails=0

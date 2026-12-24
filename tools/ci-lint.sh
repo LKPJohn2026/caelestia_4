@@ -26,6 +26,8 @@
 # Locally a missing tool is skipped with a note; in CI (CI=true) it fails.
 set -uo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.." || exit 2
+# Nothing below may reach this computer, whatever a test does and however this ends: from here on in a sandbox
+[[ -n ${C4_SANDBOX:-} ]] || exec tools/ci/sandbox.sh tools/ci-lint.sh "$@"
 
 fail=0
 missing() {
@@ -114,6 +116,12 @@ if hp=$(git config --type=path --get core.hooksPath 2>/dev/null); then
     echo "      git runs the hooks the checked-out commit holds: run tools/git-hooks/install.sh"
   else echo "core.hooksPath is outside the working trees"; fi
 else echo "core.hooksPath unset (.git/hooks)"; fi
+
+# A test that names a tool that acts on the system enters the sandbox by itself, for when it is started by hand
+echo "== tests stay in the sandbox"
+while IFS= read -r f; do
+  grep -q 'ci/sandbox\.sh\|"sandbox\.sh"' -- "$f" || { echo "FAIL: $f names a tool that acts on the system, but has no sandbox line (tools/ci/sandbox.sh)"; fail=1; }
+done < <(git grep -lwE 'systemctl|loginctl|shutdown|poweroff|reboot|pacman|pkexec|sudo|hyprlock|hyprctl|pkill|killall|systemd-run|runuser|userdel|busctl|qs ipc|ydotool|wtype|notify-send|gdbus' -- 'tools/tests/*/run.sh' 'tools/tests/*/run.py')
 
 # Every offline test: tools/tests/<name>/run.sh or run.py, run from the repo root, exit 0 when it passes. Skipped
 # here, each with a file in its folder giving the reason: QML or QMLRUN (it needs this fork's Quickshell build;

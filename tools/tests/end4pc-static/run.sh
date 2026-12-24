@@ -67,6 +67,8 @@
 #      file knowing of any of this
 # Usage: tools/tests/end4pc-static/run.sh        Exit: 0 passed, 1 failed
 set -uo pipefail
+# Never against the real system, also when it is started by hand (tools/ci/sandbox.sh)
+[[ -n ${C4_SANDBOX:-} ]] || exec "$(dirname "${BASH_SOURCE[0]}")/../../ci/sandbox.sh" "$0" "$@"
 cd "$(dirname "${BASH_SOURCE[0]}")/../../.." || exit 2
 D=dots/.config/quickshell/ii/modules/end4pc
 fail=0

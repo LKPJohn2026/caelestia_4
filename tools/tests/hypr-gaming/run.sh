@@ -5,6 +5,8 @@
 # off or while the screen is locked. Offline: lua and python3, never hyprctl. Without lua it's skipped with a note
 # (CI=true: a failure). Usage: tools/tests/hypr-gaming/run.sh (from the repo root)
 set -euo pipefail
+# Never against the real system, also when it is started by hand (tools/ci/sandbox.sh)
+[[ -n ${C4_SANDBOX:-} ]] || exec "$(dirname "${BASH_SOURCE[0]}")/../../ci/sandbox.sh" "$0" "$@"
 cd "$(dirname "${BASH_SOURCE[0]}")/../../.."
 here=tools/tests/hypr-gaming
 f=dots/.config/hypr/hyprland/gaming.lua

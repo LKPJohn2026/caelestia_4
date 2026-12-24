@@ -22,6 +22,9 @@ first: it says what the fork covers and when to ask before writing code.
 - **Anything outside `$HOME`** (sudo, `/etc`, PAM, system services) must be opt-in, print what it will do before
   doing it, and have a way back.
 - **Test it on your machine**, and say in the pull request what you tested and what you couldn't. For shell changes:
+  - Both scripts below run in a sandbox (`tools/ci/sandbox.sh`): no test can reach your session, your files or the
+    network, or power the computer off. A new test that names a tool that could needs the sandbox's line too:
+    `ci-lint.sh` says so.
   - `tools/ci-lint.sh`: what CI's Lint job runs (Lua, JSON and Python syntax, shellcheck, `tools/lint-caelestia.sh`,
     Nexus coverage, translations, no monitor data, and the offline tests in `tools/tests/`)
   - `tools/ci-qml.sh`: what CI's QML job runs. It loads the Caelestia plugin offscreen (`tools/tests/plugin-smoke`),

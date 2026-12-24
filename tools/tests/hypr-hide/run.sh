@@ -4,6 +4,8 @@
 # special ones. Offline: lua only, never hyprctl. Without lua it's skipped with a note (CI=true: a failure).
 # Usage: tools/tests/hypr-hide/run.sh (from the repo root)
 set -euo pipefail
+# Never against the real system, also when it is started by hand (tools/ci/sandbox.sh)
+[[ -n ${C4_SANDBOX:-} ]] || exec "$(dirname "${BASH_SOURCE[0]}")/../../ci/sandbox.sh" "$0" "$@"
 cd "$(dirname "${BASH_SOURCE[0]}")/../../.."
 lua=$(command -v lua5.4 || command -v lua || true)
 if [[ -z $lua ]]; then

@@ -7,6 +7,8 @@
 # Run by tools/ci-qml.sh (QMLRUN) and CI's QML job. Prints "SMOKE OK" when all passed.
 # Usage: tools/tests/keyring-store/run.sh        Exit: 0 passed, 1 failed, 2 could not run
 set -uo pipefail
+# Never against the real system, also when it is started by hand (tools/ci/sandbox.sh)
+[[ -n ${C4_SANDBOX:-} ]] || exec "$(dirname "${BASH_SOURCE[0]}")/../../ci/sandbox.sh" "$0" "$@"
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 II=$(cd "$here/../../../dots/.config/quickshell/ii" && pwd) || exit 2
 for tool in qs jq python3 timeout; do

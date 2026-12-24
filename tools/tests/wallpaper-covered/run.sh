@@ -3,6 +3,8 @@
 # modules/caelestia/adapters/coverage.js (node) and how Hypr.qml uses it (static). Offline, never hyprctl.
 # Without node it's skipped with a note (CI=true: a failure). Usage: tools/tests/wallpaper-covered/run.sh
 set -euo pipefail
+# Never against the real system, also when it is started by hand (tools/ci/sandbox.sh)
+[[ -n ${C4_SANDBOX:-} ]] || exec "$(dirname "${BASH_SOURCE[0]}")/../../ci/sandbox.sh" "$0" "$@"
 cd "$(dirname "${BASH_SOURCE[0]}")/../../.."
 if ! command -v node >/dev/null; then
   if [[ "${CI:-}" == true ]]; then echo "FAIL: node is not installed"; exit 1; fi

@@ -22,6 +22,8 @@
 # Usage: tools/ci-qml.sh [Family ...]
 set -uo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.." || exit 2
+# Nothing below may reach this computer, whatever a test does and however this ends: from here on in a sandbox
+[[ -n ${C4_SANDBOX:-} ]] || exec tools/ci/sandbox.sh tools/ci-qml.sh "$@"
 
 [[ $(id -u) -ne 0 ]] || { echo "ci-qml: run it as a normal user, not root (sway and the shell refuse or misbehave)"; exit 2; }
 need=0

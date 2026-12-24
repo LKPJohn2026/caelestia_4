@@ -7,6 +7,8 @@
 # other, wide temporary (passwordless sudo is on for a while: what is under it is told), off, off unlisted or unknown; the kind of rule file (split, wide, other, present).
 # Usage: tools/tests/update-sudo/run.sh
 set -euo pipefail
+# Never against the real system, also when it is started by hand (tools/ci/sandbox.sh)
+[[ -n ${C4_SANDBOX:-} ]] || exec "$(dirname "${BASH_SOURCE[0]}")/../../ci/sandbox.sh" "$0" "$@"
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 repo=$(cd "$here/../../.." && pwd)
 tmp=$(mktemp -d)

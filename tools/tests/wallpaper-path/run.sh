@@ -9,6 +9,8 @@
 # A fake HOME and a PATH of stubs and a few real tools only (no Hyprland, matugen, caelestia-cli or mpvpaper reached).
 # Usage: tools/tests/wallpaper-path/run.sh
 set -euo pipefail
+# Never against the real system, also when it is started by hand (tools/ci/sandbox.sh)
+[[ -n ${C4_SANDBOX:-} ]] || exec "$(dirname "${BASH_SOURCE[0]}")/../../ci/sandbox.sh" "$0" "$@"
 repo=$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)
 ii="$repo/dots/.config/quickshell/ii"
 tmp=$(mktemp -d)

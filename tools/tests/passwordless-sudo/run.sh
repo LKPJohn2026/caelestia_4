@@ -16,6 +16,8 @@
 #     grant that is on, status, disable leaves nothing.
 # Usage: tools/tests/passwordless-sudo/run.sh
 set -euo pipefail
+# Never against the real system, also when it is started by hand (tools/ci/sandbox.sh)
+[[ -n ${C4_SANDBOX:-} ]] || exec "$(dirname "${BASH_SOURCE[0]}")/../../ci/sandbox.sh" "$0" "$@"
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 repo=$(cd "$here/../../.." && pwd)
 [[ $(id -u) -ne 0 ]] || { echo "Not as root: the setup tool would work on the real system." >&2; exit 1; }

@@ -15,6 +15,8 @@
 #         experiment that must not touch the working tree)
 # Also writes DIR/qs-errors.txt: the shell's warnings and errors from Nexus files (empty = none).
 set -uo pipefail
+# Never against the real system, also when it is started by hand (tools/ci/sandbox.sh)
+[[ -n ${C4_SANDBOX:-} ]] || exec "$(dirname "${BASH_SOURCE[0]}")/../../ci/sandbox.sh" "$0" "$@"
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 cd "$here/../../.." || exit 2
 out='' mode='' win='' keep=0 specs=() shelljson='' configjson='' tree=dots/.config/quickshell/ii

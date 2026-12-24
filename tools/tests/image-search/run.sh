@@ -3,6 +3,8 @@
 # this user can read, never over a public file host, and nothing of it stays. Offline: browser, curl and magick are stubs.
 # Usage: tools/tests/image-search/run.sh
 set -uo pipefail
+# Never against the real system, also when it is started by hand (tools/ci/sandbox.sh)
+[[ -n ${C4_SANDBOX:-} ]] || exec "$(dirname "${BASH_SOURCE[0]}")/../../ci/sandbox.sh" "$0" "$@"
 cd "$(dirname "${BASH_SOURCE[0]}")/../../.." || exit 1
 script=$PWD/dots/.config/quickshell/ii/scripts/images/image-search.sh
 T=$(mktemp -d "${TMPDIR:-/tmp}/c4-image-search.XXXXXX")

@@ -44,6 +44,8 @@
 #      Content.qml's tray list and PopoutNames must be one rule
 # Usage: tools/tests/end4pc-switch/run.sh        Exit: 0 passed, 1 failed
 set -uo pipefail
+# Never against the real system, also when it is started by hand (tools/ci/sandbox.sh)
+[[ -n ${C4_SANDBOX:-} ]] || exec "$(dirname "${BASH_SOURCE[0]}")/../../ci/sandbox.sh" "$0" "$@"
 cd "$(dirname "${BASH_SOURCE[0]}")/../../.." || exit 1
 command -v python3 >/dev/null || { echo "skip: python3 is not installed"; exit 0; }
 python3 -I - <<'PY'

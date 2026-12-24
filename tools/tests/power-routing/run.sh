@@ -5,6 +5,8 @@
 # Session.qml, which the lock screen uses). Offline, nothing runs. Without node the node half is skipped with a note
 # (CI=true: a failure). Usage: tools/tests/power-routing/run.sh
 set -euo pipefail
+# Never against the real system, also when it is started by hand (tools/ci/sandbox.sh)
+[[ -n ${C4_SANDBOX:-} ]] || exec "$(dirname "${BASH_SOURCE[0]}")/../../ci/sandbox.sh" "$0" "$@"
 cd "$(dirname "${BASH_SOURCE[0]}")/../../.."
 if ! command -v node >/dev/null; then
   if [[ "${CI:-}" == true ]]; then echo "FAIL: node is not installed"; exit 1; fi

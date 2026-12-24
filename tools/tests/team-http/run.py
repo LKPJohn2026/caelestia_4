@@ -7,6 +7,13 @@ import ssl
 import threading
 from pathlib import Path
 import runpy
+import os
+import sys
+
+# Never against the real system, also when it is started by hand (tools/ci/sandbox.sh)
+if not os.environ.get("C4_SANDBOX"):
+    _sandbox = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "ci", "sandbox.sh")
+    os.execv(_sandbox, [_sandbox, sys.executable, "-I", os.path.abspath(__file__), *sys.argv[1:]])
 
 HERE = Path(__file__).resolve().parent
 SOURCE = HERE.parents[2] / "dots/.config/quickshell/ii/scripts/caelestia4"

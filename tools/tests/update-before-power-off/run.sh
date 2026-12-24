@@ -11,10 +11,14 @@
 # may write; the terminal (view) turns Enter into a skip and Esc into a cancel, and ends with the worker.
 # Usage: tools/tests/update-before-power-off/run.sh
 set -euo pipefail
+# Never against the real system, also when it is started by hand (tools/ci/sandbox.sh)
+[[ -n ${C4_SANDBOX:-} ]] || exec "$(dirname "${BASH_SOURCE[0]}")/../../ci/sandbox.sh" "$0" "$@"
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 repo=$(cd "$here/../../.." && pwd)
 tmp=$(mktemp -d)
-trap 'rm -rf "$tmp"' EXIT
+# The script under test first, then its stand-ins: it powers off however it ends, and with them gone it would find the
+# real systemctl
+trap '/usr/bin/pkill -KILL -f "$tmp/" 2>/dev/null || true; rm -rf "$tmp"' EXIT
 
 fails=0
 ok() { echo "ok: $1"; }

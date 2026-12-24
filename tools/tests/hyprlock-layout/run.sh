@@ -4,6 +4,8 @@
 # at scale 1. A stand-in hyprctl and magick, a fake HOME; never runs hyprlock or asks the real Hyprland.
 # Usage: tools/tests/hyprlock-layout/run.sh
 set -euo pipefail
+# Never against the real system, also when it is started by hand (tools/ci/sandbox.sh)
+[[ -n ${C4_SANDBOX:-} ]] || exec "$(dirname "${BASH_SOURCE[0]}")/../../ci/sandbox.sh" "$0" "$@"
 repo=$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)
 script="$repo/dots/.config/quickshell/ii/scripts/caelestia4/hyprlock-layout.sh"
 T=$(mktemp -d "${TMPDIR:-/tmp}/c4-hyprlock-layout.XXXXXX")

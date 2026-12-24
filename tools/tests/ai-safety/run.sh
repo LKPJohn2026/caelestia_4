@@ -10,6 +10,8 @@
 #   3. scripts/ai/gemini-translate.sh against stubs: the same, and no request without a key
 # Usage: tools/tests/ai-safety/run.sh (from the repo root)
 set -euo pipefail
+# Never against the real system, also when it is started by hand (tools/ci/sandbox.sh)
+[[ -n ${C4_SANDBOX:-} ]] || exec "$(dirname "${BASH_SOURCE[0]}")/../../ci/sandbox.sh" "$0" "$@"
 cd "$(dirname "${BASH_SOURCE[0]}")/../../.."
 
 if ! command -v node >/dev/null; then

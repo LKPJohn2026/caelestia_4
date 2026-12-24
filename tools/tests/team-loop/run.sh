@@ -2,6 +2,8 @@
 # caelestia4: two fresh shells share an empty HOME. Keep Qt caches and
 # Quickshell's own logs elsewhere so even a hidden room file fails the test.
 set -euo pipefail
+# Never against the real system, also when it is started by hand (tools/ci/sandbox.sh)
+[[ -n ${C4_SANDBOX:-} ]] || exec "$(dirname "${BASH_SOURCE[0]}")/../../ci/sandbox.sh" "$0" "$@"
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 cd "$here/../../.."
 for tool in qs dbus-run-session timeout; do
