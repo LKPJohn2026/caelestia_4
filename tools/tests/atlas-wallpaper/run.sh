@@ -91,6 +91,11 @@ printf three >"$gone/sea.png"; ln -s nowhere "$walls/sea (3).png"
 run -- "$set_wall" "$gone/sea.png"
 is "a dangling link is in the way: the next number" "$(cat "$log")" "$(asked "$walls/sea (4).png")"
 is "nothing half copied stays" "$(find "$walls" -name '.copy-*')" ""
+# xdg-user-dir answers the home folder itself for a folder nobody set
+cp "$bin/xdg-user-dir" "$tmp/xdg"; printf '#!/bin/sh\necho "$HOME"\n' >"$bin/xdg-user-dir"
+run -- "$set_wall" "$gone/sea.png"
+is "no Pictures folder set: ~/Pictures/Wallpapers" "$(cat "$log")" "$(asked "$home/Pictures/Wallpapers/sea.png")"
+cp "$tmp/xdg" "$bin/xdg-user-dir"
 # shellcheck disable=SC2088 # as shell.json has it
 printf '{"paths": {"wallpaperDir": "~/My walls"}}' >"$home/.config/caelestia/shell.json"
 run -- "$set_wall" "$gone/sea.png"

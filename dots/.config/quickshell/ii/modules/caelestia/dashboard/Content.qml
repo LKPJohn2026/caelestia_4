@@ -181,6 +181,20 @@ Item {
                         implicitHeight: paneLoader.implicitHeight
                         focus: index === view.currentIndex // caelestia4: Todo / Timer keys (N, Space, R, L, PgUp/PgDn)
 
+                        // caelestia4: a pane that only passes by, on the way to a tab further on, is loaded a moment
+                        // later and not in this binding: loading it changes its width, which this reads (a binding loop)
+                        readonly property bool inView: {
+                            const vx = Math.floor(view.visibleArea.xPosition * view.contentWidth);
+                            const vex = Math.floor(vx + view.visibleArea.widthRatio * view.contentWidth);
+                            return (vx >= x && vx <= x + implicitWidth) || (vex >= x && vex <= x + implicitWidth);
+                        }
+                        property bool passing: false
+                        function setPassing(): void {
+                            passing = inView;
+                        }
+
+                        onInViewChanged: Qt.callLater(setPassing)
+
                         Loader {
                             id: paneLoader
 
@@ -194,11 +208,7 @@ Item {
                                 // which fed back into this binding (binding loop) and collapsed the pane.
                                 if (pane.modelData.keepLoaded)
                                     return true;
-                                if (pane.index === view.currentIndex)
-                                    return true;
-                                const vx = Math.floor(view.visibleArea.xPosition * view.contentWidth);
-                                const vex = Math.floor(vx + view.visibleArea.widthRatio * view.contentWidth);
-                                return (vx >= pane.x && vx <= pane.x + pane.implicitWidth) || (vex >= pane.x && vex <= pane.x + pane.implicitWidth);
+                                return pane.index === view.currentIndex || pane.passing;
                             })
                         }
                     }

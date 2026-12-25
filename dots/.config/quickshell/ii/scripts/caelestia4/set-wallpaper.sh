@@ -29,7 +29,11 @@ esac || fail "$(tr_ "Not a picture or video that can be a wallpaper: %1" "$name"
 # The wallpaper folder of Nexus and the launcher (paths.wallpaperDir)
 walls=$(jq -r '.paths.wallpaperDir | strings' "${XDG_CONFIG_HOME:-$HOME/.config}/caelestia/shell.json" 2>/dev/null)
 [[ ! "$walls" =~ ^~(/|$) ]] || walls=$HOME${walls:1}
-[[ "$walls" == /* ]] || walls="$(xdg-user-dir PICTURES 2>/dev/null || echo "$HOME/Pictures")/Wallpapers"
+if [[ "$walls" != /* ]]; then
+    walls=$(xdg-user-dir PICTURES 2>/dev/null) || walls=""
+    [[ -n "$walls" && "$walls" != "$HOME" ]] || walls="$HOME/Pictures" # (it answers $HOME for a folder nobody set)
+    walls+=/Wallpapers
+fi
 walls=$(realpath -m -- "$walls")
 
 # A file that goes away at the next start or when a drive is taken out is copied into that folder first; any other is

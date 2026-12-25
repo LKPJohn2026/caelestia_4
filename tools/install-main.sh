@@ -419,6 +419,11 @@ KEYRING_SWITCH_DESKTOP=Hyprland python3 "$REPO/tools/keyring-switch.py" set gnom
   || warn "tools/keyring-switch.py couldn't set the apps' key store: tools/keyring-switch.sh status"
 
 # ---- dirs caelestia-cli would normally create ----
+# The folder the wallpaper pickers start in when no other is set. Without it the selector showed the home folder's own
+# folders under that name, and a picture put there later only came up after a restart of the shell
+pictures=$(xdg-user-dir PICTURES 2>/dev/null) || pictures=""
+[[ -n "$pictures" && "$pictures" != "$HOME" ]] || pictures="$HOME/Pictures" # (it answers $HOME for a folder nobody set)
+mkdir -p "$pictures/Wallpapers" || warn "couldn't make $pictures/Wallpapers"
 mkdir -p "$STATE/caelestia" "${XDG_CACHE_HOME:-$HOME/.cache}/caelestia/imagecache/notifs"
 
 [[ -d "$BK" ]] && say "backups: $BK" || say "nothing needed backing up"
