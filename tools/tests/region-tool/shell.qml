@@ -87,8 +87,7 @@ ShellRoot {
         }],
         ["cut out", () => probe.out !== "", () => {
             root.check("the same part", probe.out.trim() === root.cut);
-            root.check("drawing in place is off by default", !root.annotation.inPlace && !root.annotation.useSatty);
-            root.annotation.inPlace = true;
+            root.check("drawing in place is the default", root.annotation.inPlace && !root.annotation.useSatty);
             selector.screenshot();
         }],
         ["to draw on it", () => !!root.window("regionSelector"), () => {
@@ -105,6 +104,22 @@ ShellRoot {
             root.check("one drawing at a time", !GlobalStates.regionSelectorOpen && ToolWindows.list.filter(w => w.kind === "shot").length === 1);
             root.all(root.window("shot").contentItem, i => i.objectName === "shot-content")[0].leave();
             root.check("closed", ToolWindows.list.length === 0);
+            selector.screenshot();
+        }],
+        ["with the chip", () => !!root.window("regionSelector"), () => {
+            root.click(root.chip("draw"));
+            root.check("Draw is picked", root.chip("draw").checked && !root.chip("screenshot_region").checked);
+            root.select(Qt.LeftButton);
+        }],
+        ["the left button draws too", () => !!root.window("shot") && !GlobalStates.regionSelectorOpen, () => {
+            root.all(root.window("shot").contentItem, i => i.objectName === "shot-content")[0].leave();
+            Pins.drawRequested(Pins.pins[0], Quickshell.screens[0]);
+        }],
+        ["on a pin", () => !!root.window("shot"), () => {
+            const stage = root.all(root.window("shot").contentItem, i => i.objectName === "shot-stage")[0];
+            root.check("where the pin is, in its size", stage.x === 40 && stage.y === 38 / 1.25 && Math.abs(stage.scale - 0.8) < 1e-9 && stage.source.toString().endsWith(Pins.pins[0].file));
+            root.all(root.window("shot").contentItem, i => i.objectName === "shot-content")[0].leave();
+            root.annotation.useSatty = false;
             root.annotation.inPlace = false;
             selector.screenshot();
         }],

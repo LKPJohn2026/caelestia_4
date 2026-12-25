@@ -13,14 +13,18 @@ Item {
     property var op: null
     property url source // the picture, for the colours of "hide"
     property point offset // where the part of it that is drawn on begins
-    property bool draft // still being drawn
+    property bool draft // still being drawn or moved
+    property int number // of a step
+    property string family // of a text
 
     readonly property var parts: ({
             arrow: arrow,
             mark: mark,
             pen: pen,
             box: box,
-            hide: hide
+            hide: hide,
+            step: step,
+            text: words
         })
 
     anchors.fill: parent
@@ -117,6 +121,53 @@ Item {
                 color: "transparent"
                 border.color: root.op.color
                 border.width: root.op.width
+            }
+        }
+    }
+
+    Component {
+        id: step
+
+        Item {
+            Rectangle {
+                readonly property real around: Shot.stepRadius(root.op)
+                readonly property color front: Shot.readableOn(root.op.color)
+
+                x: root.op.at.x - around
+                y: root.op.at.y - around
+                width: around * 2
+                height: around * 2
+                radius: around
+                color: root.op.color
+                border.width: root.op.unit
+                border.color: front
+
+                Text {
+                    anchors.centerIn: parent
+                    text: root.number
+                    color: parent.front
+                    font.family: root.family
+                    font.bold: true
+                    font.pixelSize: Math.max(1, Math.round(parent.around * (root.number > 9 ? 0.95 : 1.2)))
+                }
+            }
+        }
+    }
+
+    Component {
+        id: words
+
+        Item {
+            Text {
+                x: root.op.at.x
+                y: root.op.at.y
+                width: root.op.wrap
+                text: root.op.text
+                textFormat: Text.PlainText
+                wrapMode: Text.Wrap
+                color: root.op.color
+                font.family: root.family
+                font.pixelSize: Shot.textPixels(root.op)
             }
         }
     }

@@ -21,6 +21,12 @@ ShellRoot {
 
     PinLayer {}
 
+    property var asked: null
+    Connections {
+        target: Pins
+        function onDrawRequested(pin: var, screen: var): void { root.asked = {pin: pin, screen: screen.name}; }
+    }
+
     Process {
         id: probe
         property string out
@@ -128,7 +134,7 @@ ShellRoot {
         ["the buttons come with the pointer", () => !!root.window("two") && root.drawn("one", Pins.pins[0]).barShown, () => {
             const item = root.drawn("one", Pins.pins[0]);
             const handle = root.chip(item, "pinDrag");
-            root.check("all five", ["pinDrag", "pinCopy", "pinFade", "pinThrough", "pinClose"].every(n => !!root.chip(item, n)));
+            root.check("all six", ["pinDrag", "pinCopy", "pinDraw", "pinFade", "pinThrough", "pinClose"].every(n => !!root.chip(item, n)));
             root.check("an app gets the file", handle.Drag.mimeData["text/uri-list"] === `file://${Pins.dir}/${Pins.pins[0].file}\r\n`
                 && handle.Drag.dragType === Drag.Automatic && handle.Drag.supportedActions === Qt.CopyAction);
             root.check("they take clicks too", root.masks(root.window("one")) === 2);
@@ -209,6 +215,8 @@ ShellRoot {
             root.check("a step paler", root.kept.first.fade === 0.75);
             events.mouseWheel(fade, 5, 5, Qt.NoButton, Qt.NoModifier, 0, -120, 0);
             root.check("the wheel over it: 5 %, without zooming", root.kept.first.fade === 0.7 && root.kept.first.zoom === 1);
+            root.click(root.chip(item, "pinDraw"), Qt.LeftButton);
+            root.check("Draw on it asks for the editor, on the pin's screen", root.asked?.pin === root.kept.first && root.asked.screen === "two");
             root.click(root.chip(item, "pinCopy"), Qt.LeftButton);
             probe.look("sh", "-c", "while [ ! -e \"$HOME/copied\" ]; do sleep .02; done; cmp \"$HOME/copied\" \"$1\" && echo same", "sh", Pins.pathOf(root.kept.first));
         }],

@@ -230,8 +230,8 @@ msgstr "接続中…"
 msgid "Connection failed. Please check your password and try again."
 msgstr "接続に失敗しました。パスワードを確認して、もう一度お試しください。"
 
-msgid "Copy (left click) or annotate (right click)"
-msgstr "コピー（左クリック）または注釈（右クリック）"
+msgid "Copy (left click) or draw on it (right click)"
+msgstr "コピー（左クリック）または描き込み（右クリック）"
 
 msgid "Could not connect to %1"
 msgstr "%1に接続できませんでした"
@@ -864,6 +864,9 @@ msgstr "QRコード"
 msgid "Read a QR code"
 msgstr "QRコードを読み取る"
 
+msgid "Draw on it"
+msgstr "描き込む"
+
 msgid "Pin on the screen"
 msgstr "画面にピン留め"
 
@@ -921,6 +924,18 @@ msgstr "蛍光ペン"
 msgctxt "drawing tool"
 msgid "Hide"
 msgstr "隠す"
+
+msgctxt "drawing tool"
+msgid "Move"
+msgstr "移動"
+
+msgctxt "drawing tool"
+msgid "Numbered step"
+msgstr "番号付きの手順"
+
+msgctxt "drawing tool"
+msgid "Text"
+msgstr "テキスト"
 
 msgid "Covers the area for good: what is under it can't be recovered from the picture"
 msgstr "範囲を完全に覆います。下にあるものを画像から復元することはできません"
@@ -5739,8 +5754,8 @@ msgstr "特大カードの上部に表示する画像。空欄: 壁紙"
 msgid "The quick brown fox jumps over the lazy dog. 0123456789"
 msgstr "あのイーハトーヴォのすきとおった風 Aa 0123456789"
 
-msgid "The region selector's Edit action opens Satty instead of Swappy"
-msgstr "範囲選択の編集操作でSwappyの代わりにSattyを開きます"
+msgid "A right-click selection opens in Satty instead of the shell's own tools"
+msgstr "右クリックで選択した範囲を、シェルのツールではなくSattyで開きます"
 
 msgid "Draw on the screenshot in place"
 msgstr "スクリーンショットにその場で描き込む"

@@ -29,6 +29,14 @@ Scope {
         GlobalStates.regionSelectorOpen = true;
     }
 
+    // caelestia4: on the selection, or on a pin. The selection's windows go when the editor is there
+    function draw(request: var): void {
+        if (editor.open(request))
+            return;
+        Toaster.toast(Tr.tr("Another drawing is still open"), Tr.tr("Finish or close it first"), "draw");
+        root.dismiss();
+    }
+
     function screenshot(): void {
         open(RegionSelection.SnipAction.Copy, RegionSelection.SelectionMode.RectCorners);
     }
@@ -69,12 +77,7 @@ Scope {
                 onDismiss: root.dismiss()
                 onActionPicked: a => root.action = a
                 onSelectionModePicked: m => root.selectionMode = m
-                onDrawRequested: request => {
-                    if (!editor.open(request)) {
-                        Toaster.toast(Tr.tr("Another drawing is still open"), Tr.tr("Finish or close it first"), "draw");
-                        root.dismiss();
-                    }
-                }
+                onDrawRequested: request => root.draw(request)
             }
         }
     }
@@ -84,6 +87,29 @@ Scope {
 
         onShown: root.dismiss()
         onFailed: root.dismiss()
+    }
+
+    Connections {
+        target: Pins
+
+        function onDrawRequested(pin: var, screen: var): void {
+            root.draw({
+                screen: screen,
+                pinId: pin.pinId,
+                picture: Pins.pathOf(pin),
+                crop: {
+                    x: 0,
+                    y: 0,
+                    w: pin.pxW,
+                    h: pin.pxH
+                },
+                place: {
+                    x: pin.x - screen.x,
+                    y: pin.y - screen.y
+                },
+                scale: pin.pxW / (pin.w * pin.zoom)
+            });
+        }
     }
 
     IpcHandler {

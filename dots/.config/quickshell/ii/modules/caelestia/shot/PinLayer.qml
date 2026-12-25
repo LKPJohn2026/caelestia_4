@@ -94,6 +94,7 @@ Scope {
                         pin: modelData
                         area: loader.area
                         screenName: loader.modelData.name
+                        onDrawRequested: Pins.drawRequested(pin, loader.modelData)
                         ratio: win.devicePixelRatio
                         underButtons: win.over !== one && (win.over?.onButtons ?? false)
                         onBarShownChanged: {

@@ -239,8 +239,8 @@ msgstr "Đang kết nối..."
 msgid "Connection failed. Please check your password and try again."
 msgstr "Kết nối thất bại. Hãy kiểm tra mật khẩu rồi thử lại."
 
-msgid "Copy (left click) or annotate (right click)"
-msgstr "Sao chép (chuột trái) hoặc chú thích (chuột phải)"
+msgid "Copy (left click) or draw on it (right click)"
+msgstr "Sao chép (chuột trái) hoặc vẽ lên (chuột phải)"
 
 msgid "Could not connect to %1"
 msgstr "Không kết nối được %1"
@@ -876,6 +876,9 @@ msgstr "Mã QR"
 msgid "Read a QR code"
 msgstr "Đọc mã QR"
 
+msgid "Draw on it"
+msgstr "Vẽ lên ảnh"
+
 msgid "Pin on the screen"
 msgstr "Ghim lên màn hình"
 
@@ -933,6 +936,18 @@ msgstr "Bút dạ quang"
 msgctxt "drawing tool"
 msgid "Hide"
 msgstr "Che"
+
+msgctxt "drawing tool"
+msgid "Move"
+msgstr "Di chuyển"
+
+msgctxt "drawing tool"
+msgid "Numbered step"
+msgstr "Bước đánh số"
+
+msgctxt "drawing tool"
+msgid "Text"
+msgstr "Chữ"
 
 msgid "Covers the area for good: what is under it can't be recovered from the picture"
 msgstr "Che hẳn vùng này: không thể khôi phục nội dung bên dưới từ ảnh"
@@ -6749,8 +6764,8 @@ msgstr "Ảnh ngang phía trên của thẻ cực lớn. Trống: hình nền"
 msgid "The quick brown fox jumps over the lazy dog. 0123456789"
 msgstr "Con cáo nâu nhanh nhẹn nhảy qua chú chó lười. 0123456789"
 
-msgid "The region selector's Edit action opens Satty instead of Swappy"
-msgstr "Hành động Sửa của bộ chọn vùng mở Satty thay vì Swappy"
+msgid "A right-click selection opens in Satty instead of the shell's own tools"
+msgstr "Vùng chọn bằng chuột phải mở trong Satty thay vì công cụ của shell"
 
 msgid "Draw on the screenshot in place"
 msgstr "Vẽ ngay trên ảnh chụp"

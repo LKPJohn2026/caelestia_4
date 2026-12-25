@@ -27,6 +27,12 @@ StyledRect {
 
     readonly property var tools: [
         {
+            id: "move",
+            icon: "arrow_selector_tool",
+            key: "V",
+            name: Tr.trCtx("Move", "drawing tool")
+        },
+        {
             id: "arrow",
             icon: "north_east",
             key: "A",
@@ -56,6 +62,18 @@ StyledRect {
             key: "X",
             name: Tr.trCtx("Hide", "drawing tool"),
             says: Tr.tr("Covers the area for good: what is under it can't be recovered from the picture")
+        },
+        {
+            id: "step",
+            icon: "counter_1",
+            key: "N",
+            name: Tr.trCtx("Numbered step", "drawing tool")
+        },
+        {
+            id: "text",
+            icon: "title",
+            key: "T",
+            name: Tr.trCtx("Text", "drawing tool")
         }
     ]
     // Side by side when there is room, else one under the other
@@ -69,7 +87,7 @@ StyledRect {
     }
 
     signal toolPicked(string tool)
-    signal inkPicked(color ink)
+    signal inkPicked(string ink)
     signal thicknessPicked(int index)
     signal undo
     signal redo
@@ -187,7 +205,7 @@ StyledRect {
                 Layout.alignment: Qt.AlignHCenter
                 spacing: 0
                 // Hide has neither: it can't be made see-through
-                enabled: root.tool !== "hide"
+                enabled: root.tool !== "hide" && root.tool !== "move"
                 opacity: enabled ? 1 : 0.38
 
                 Repeater {

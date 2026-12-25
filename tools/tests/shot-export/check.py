@@ -86,10 +86,16 @@ def compare(d):
     check(mark != under and mark != RED and all(abs(m - (u * .6 + r * .4)) <= 2 for m, u, r in zip(mark, under, RED)), "the highlighter lets the picture through")
     check(at(5, 5) == RED, "a pen line")
 
+    _, _, more = read(out / "words.ppm")
+    area = lambda x0, y0, x1, y1: [more[y * cw + x] for y in range(y0, y1) for x in range(x0, x1)]
+    old = lambda x0, y0, x1, y1: [crop[y * cw + x] for y in range(y0, y1) for x in range(x0, x1)]
+    check(more[20 * cw + 8] == RED and area(12, 10, 29, 30).count((255, 255, 255)) > 5, "a numbered step: a circle with something white in it")
+    check(area(45, 40, 95, 65).count(RED) > 20 and area(0, 45, 40, 80) == old(0, 45, 40, 80), "a text: only where it is")
+
     # What the editor gave to the clipboard, to a file and to a pin
-    for name in ("copied", "saved", "pinned"):
+    for name in ("copied", "saved", "pinned", "redrawn"):
         w, h, got = read(out / f"{name}.ppm")
-        check((w, h) == (cw, ch) and got != crop and at(5, 5) != got[5 * w + 5], f"{name}: with the drawing, not the picture alone")
+        check((w, h) == (cw, ch) and got != crop and got.count(RED) > 20, f"{name}: with the drawing, not the picture alone")
 
 
 d = pathlib.Path(sys.argv[2])

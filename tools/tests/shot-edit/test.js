@@ -22,27 +22,28 @@ const freeze = o => {
 const picture = { w: 200, h: 100 };
 
 // Every type, frozen: a change in place would throw
-const each = ["arrow", "mark", "pen", "box", "hide"].map((type, i) =>
-    freeze(S.make(type, [at(10, 10), at(30, 20), at(60, 50)], false, picture, { id: i + 1, color: "#e53935", width: 4, seed: 7 })));
+const each = ["arrow", "mark", "pen", "box", "hide", "step"].map((type, i) =>
+    freeze(S.make(type, [at(10, 10), at(30, 20), at(60, 50)], false, picture, { id: i + 1, color: "#e53935", width: 4, unit: 1, seed: 7 })));
+each.push(freeze({ id: 7, type: "text", at: at(20, 30), text: "a", wrap: 100, size: { w: 50, h: 20 }, color: "#e53935", width: 4, unit: 1 }));
 let state = S.empty();
 for (const op of each)
     state = freeze(S.commit(state, op));
-assert.strictEqual(ids(state), "12345");
-for (let i = 4; i >= 0; i--) {
+assert.strictEqual(ids(state), "1234567");
+for (let i = 6; i >= 0; i--) {
     state = freeze(S.undo(state));
-    assert.strictEqual(ids(state), "12345".slice(0, i));
+    assert.strictEqual(ids(state), "1234567".slice(0, i));
 }
 assert.strictEqual(S.undo(state), state);
-for (let i = 1; i <= 5; i++)
+for (let i = 1; i <= 7; i++)
     state = freeze(S.redo(state));
-assert.strictEqual(ids(state), "12345");
+assert.strictEqual(ids(state), "1234567");
 assert.strictEqual(S.redo(state), state);
 assert.deepStrictEqual(state.ops, each);
 ok("undo and redo over every type, nothing changed in place");
 state = S.commit(S.undo(S.undo(state)), { ...each[0], id: 9 });
-assert.strictEqual(ids(state), "1239");
+assert.strictEqual(ids(state), "123459");
 assert.strictEqual(S.redo(state), state);
-assert.strictEqual(ids(S.undo(state)), "123");
+assert.strictEqual(ids(S.undo(state)), "12345");
 ok("a new drawing clears redo");
 for (let i = 0; i < 300; i++)
     state = S.commit(state, { ...each[0], id: 100 + i });
@@ -58,6 +59,64 @@ for (const type of ["arrow", "mark", "pen", "box", "hide"]) {
 assert.ok(S.make("pen", [at(10, 10), at(30, 10), at(10, 10)], false, picture, {}), "a pen line that ends where it began");
 assert.strictEqual(S.make("hide", [at(210, 110), at(260, 160)], false, picture, {}), null);
 ok("a slip of the hand is no drawing");
+assert.deepStrictEqual(S.make("step", [at(10, 12)], false, picture, {}).at, at(10, 12));
+ok("but a click is a numbered step");
+
+// Steps: 1 2 3 with other drawings between them
+const steps = [each[0], { ...each[5], id: 11 }, each[1], { ...each[5], id: 12 }, { ...each[5], id: 13 }];
+state = steps.reduce(S.commit, S.empty());
+const numbers = ops => ops.filter(o => o.type === "step").map(o => S.stepNumber(ops, o.id)).join("");
+assert.strictEqual(numbers(state.ops), "123");
+assert.strictEqual(S.stepNumber(state.ops, 0), 4, "the one being drawn");
+state = S.remove(state, 11);
+assert.strictEqual(numbers(state.ops), "12");
+assert.strictEqual(S.stepNumber(state.ops, 13), 2);
+state = S.undo(state);
+assert.strictEqual(numbers(state.ops), "123");
+ok("steps have no gap after one is removed, and undo brings it back");
+state = S.replace(state, { ...each[5], id: 12, at: at(1, 1) });
+assert.deepStrictEqual(state.ops.map(o => o.id), [1, 11, 2, 12, 13]);
+assert.deepStrictEqual(S.find(state.ops, 12).at, at(1, 1));
+assert.deepStrictEqual(S.find(S.undo(state).ops, 12).at, at(60, 50));
+ok("a changed drawing keeps its place among the others");
+
+// Moving, each type: what is around it moves with it
+for (const op of each) {
+    const before = S.bounds(op);
+    const to = S.moved(op, 5.4, -3.6, picture);
+    const after = S.bounds(to);
+    near(after.x, before.x + 5); near(after.y, before.y - 4); near(after.w, before.w); near(after.h, before.h);
+    assert.strictEqual(to.id, op.id);
+}
+const covering = each[4];
+for (const [dx, dy] of [[500, 500], [-500, -500], [0.5, 0.49], [140, 0]]) {
+    const r = S.moved(covering, dx, dy, picture).rect;
+    assert.ok([r.x, r.y].every(Number.isInteger) && r.x >= 0 && r.y >= 0 && r.x + r.w <= picture.w && r.y + r.h <= picture.h);
+    assert.deepStrictEqual([r.w, r.h], [covering.rect.w, covering.rect.h]);
+}
+ok("moved by whole pixels; hide stays in the picture, as large as it was");
+
+const which = (ops, x, y) => S.hit(ops, at(x, y))?.type ?? null;
+const make = (type, ...points) => S.make(type, points, false, picture, { color: "#000000", width: 4, unit: 1, id: 1 });
+assert.strictEqual(which([make("arrow", at(10, 10), at(90, 10))], 50, 14), "arrow");
+assert.strictEqual(which([make("arrow", at(10, 10), at(90, 10))], 50, 40), null);
+assert.strictEqual(which([make("arrow", at(10, 10), at(90, 10))], 110, 10), null);
+assert.strictEqual(which([make("mark", at(10, 10), at(90, 10))], 50, 19), "mark");
+assert.strictEqual(which([make("pen", at(10, 10), at(50, 50), at(90, 10))], 70, 30), "pen");
+assert.strictEqual(which([make("pen", at(10, 10), at(50, 50), at(90, 10))], 50, 10), null);
+assert.strictEqual(which([make("box", at(10, 10), at(90, 90))], 12, 50), "box");
+assert.strictEqual(which([make("box", at(10, 10), at(90, 90))], 50, 50), null);
+assert.strictEqual(which([make("hide", at(10, 10), at(90, 90))], 50, 50), "hide");
+assert.strictEqual(which([make("step", at(50, 50))], 60, 55), "step");
+assert.strictEqual(which([each[6]], 69, 49), "text");
+assert.strictEqual(which([each[6]], 90, 49), null);
+const pile = [make("hide", at(10, 10), at(90, 90)), make("arrow", at(20, 50), at(80, 50)), make("step", at(50, 50))];
+assert.deepStrictEqual([which(pile, 50, 50), which(pile, 25, 50), which(pile, 20, 20)], ["step", "arrow", "hide"]);
+assert.strictEqual(which([], 1, 1), null);
+ok("a click finds the drawing on top, beside a thin line too, and reaches through a box");
+
+assert.deepStrictEqual(["#e53935", "#fdd835", "#43a047", "#1e88e5", "#ffffff", "#000000"].map(S.readableOn), ["#ffffff", "#000000", "#ffffff", "#ffffff", "#000000", "#ffffff"]);
+ok("a number can be read on every colour");
 
 assert.deepStrictEqual(S.constrain("box", at(10, 10), at(40, 30)), at(40, 40));
 assert.deepStrictEqual(S.constrain("hide", at(50, 50), at(45, 20)), at(20, 20));

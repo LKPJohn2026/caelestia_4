@@ -56,6 +56,9 @@ Singleton {
                 h: s.height
             }))
 
+    // The pin's "Draw on it", on this screen: the region selector has the editor (ShotEditor)
+    signal drawRequested(pin: var, screen: var)
+
     function find(id: int): var {
         return root.pins.find(p => p.pinId === id) ?? null;
     }
@@ -149,6 +152,24 @@ Singleton {
     function fromDrawing(source: string, place: var, done: var): void {
         const file = root.newFile();
         root.make(file, ["png", source, `${root.dir}/${file}`], () => place, done);
+    }
+
+    // The same for a pin that is there: it gets the new picture, in the place it has
+    function redraw(id: int, source: string, done: var): void {
+        const file = root.newFile();
+        root.run(["png", source, `${root.dir}/${file}`], code => {
+            const pin = code === 0 ? root.find(id) : null;
+            if (pin) {
+                if (!pin.dragged)
+                    root.unused.push(pin.file);
+                pin.dragged = false;
+                pin.file = file;
+                root.write(); // at once: the next start removes a picture that isn't in the list
+            } else {
+                Quickshell.execDetached(["rm", "-f", "--", `${root.dir}/${file}`]); // the pin was closed meanwhile
+            }
+            done(pin !== null);
+        });
     }
 
     function fromClipboard(): void {

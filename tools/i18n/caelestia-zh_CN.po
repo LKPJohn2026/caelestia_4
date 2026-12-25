@@ -230,8 +230,8 @@ msgstr "正在连接..."
 msgid "Connection failed. Please check your password and try again."
 msgstr "连接失败。请检查密码后重试。"
 
-msgid "Copy (left click) or annotate (right click)"
-msgstr "复制（左键）或标注（右键）"
+msgid "Copy (left click) or draw on it (right click)"
+msgstr "复制（左键）或在上面绘制（右键）"
 
 msgid "Could not connect to %1"
 msgstr "无法连接到 %1"
@@ -864,6 +864,9 @@ msgstr "二维码"
 msgid "Read a QR code"
 msgstr "读取二维码"
 
+msgid "Draw on it"
+msgstr "在上面绘制"
+
 msgid "Pin on the screen"
 msgstr "钉在屏幕上"
 
@@ -921,6 +924,18 @@ msgstr "荧光笔"
 msgctxt "drawing tool"
 msgid "Hide"
 msgstr "遮盖"
+
+msgctxt "drawing tool"
+msgid "Move"
+msgstr "移动"
+
+msgctxt "drawing tool"
+msgid "Numbered step"
+msgstr "编号步骤"
+
+msgctxt "drawing tool"
+msgid "Text"
+msgstr "文字"
 
 msgid "Covers the area for good: what is under it can't be recovered from the picture"
 msgstr "永久盖住该区域：无法从图片中还原被遮盖的内容"
@@ -5739,8 +5754,8 @@ msgstr "特大卡片顶部的横幅图片。留空则使用壁纸"
 msgid "The quick brown fox jumps over the lazy dog. 0123456789"
 msgstr "敏捷的棕色狐狸跳过了懒狗。The quick brown fox 0123456789"
 
-msgid "The region selector's Edit action opens Satty instead of Swappy"
-msgstr "区域选择工具的“编辑”操作改用 Satty 打开，而不是 Swappy"
+msgid "A right-click selection opens in Satty instead of the shell's own tools"
+msgstr "用右键选择的区域在 Satty 中打开，而不是使用 Shell 自带的工具"
 
 msgid "Draw on the screenshot in place"
 msgstr "直接在截图上绘制"
