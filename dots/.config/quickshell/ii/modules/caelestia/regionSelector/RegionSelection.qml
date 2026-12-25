@@ -54,6 +54,7 @@ PanelWindow {
     signal dismiss
     signal actionPicked(var action)
     signal selectionModePicked(var mode)
+    signal drawRequested(var request) // caelestia4: ShotEditor.open; this window stays until that one is there
 
     visible: false
     color: "transparent"
@@ -291,6 +292,28 @@ PanelWindow {
             return;
         }
 
+        const annotation = E4C.Config.options.regionSelector.annotation;
+        if (root.action === RegionSelection.SnipAction.Edit && annotation.inPlace && !annotation.useSatty) {
+            mouseArea.enabled = false;
+            const pixels = root.pixelRegion();
+            root.drawRequested({
+                screen: root.screen,
+                picture: root.screenshotPath,
+                crop: {
+                    x: pixels.x,
+                    y: pixels.y,
+                    w: pixels.width,
+                    h: pixels.height
+                },
+                place: {
+                    x: pixels.x / root.monitorScale,
+                    y: pixels.y / root.monitorScale
+                },
+                scale: root.monitorScale
+            });
+            return;
+        }
+
         const screenshotDir = E4C.Config.options.screenSnip.savePath !== "" ? E4C.Config.options.screenSnip.savePath : "";
         // A screenshot is cropped from this screen's image, in its pixels; a recording takes the region as slurp gives it,
         // in layout coordinates across all screens
@@ -307,11 +330,16 @@ PanelWindow {
         }
     }
 
+    // The region in whole pixels of this screen's picture
+    function pixelRegion(): rect {
+        const px = v => Math.round(v * root.monitorScale);
+        return Qt.rect(px(root.regionX), px(root.regionY), Math.max(1, px(root.regionWidth)), Math.max(1, px(root.regionHeight)));
+    }
+
     // The region stays on the screen, exactly where it was: its place is worked out again from the whole pixels cut out
     function pinRegion(): void {
         const scale = root.monitorScale;
-        const px = v => Math.round(v * scale);
-        const pixels = Qt.rect(px(root.regionX), px(root.regionY), Math.max(1, px(root.regionWidth)), Math.max(1, px(root.regionHeight)));
+        const pixels = root.pixelRegion();
         Pins.fromScreenshot(root.screenshotPath, pixels, Qt.rect(root.screen.x + pixels.x / scale, root.screen.y + pixels.y / scale, pixels.width / scale, pixels.height / scale));
     }
 

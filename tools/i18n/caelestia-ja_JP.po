@@ -902,6 +902,71 @@ msgstr "先に1枚閉じてください"
 msgid "There is no picture on the clipboard"
 msgstr "クリップボードに画像がありません"
 
+msgctxt "drawing tool"
+msgid "Arrow"
+msgstr "矢印"
+
+msgctxt "drawing tool"
+msgid "Box"
+msgstr "四角形"
+
+msgctxt "drawing tool"
+msgid "Pen"
+msgstr "ペン"
+
+msgctxt "drawing tool"
+msgid "Highlighter"
+msgstr "蛍光ペン"
+
+msgctxt "drawing tool"
+msgid "Hide"
+msgstr "隠す"
+
+msgid "Covers the area for good: what is under it can't be recovered from the picture"
+msgstr "範囲を完全に覆います。下にあるものを画像から復元することはできません"
+
+msgid "Colour"
+msgstr "色"
+
+msgid "Line width"
+msgstr "線の太さ"
+
+msgctxt "drawing"
+msgid "Undo"
+msgstr "元に戻す"
+
+msgctxt "drawing"
+msgid "Redo"
+msgstr "やり直す"
+
+msgctxt "drawing tool or button, and its key"
+msgid "%1 (%2)"
+msgstr "%1（%2）"
+
+msgid "Press Esc again to throw the drawing away"
+msgstr "もう一度Escを押すと描画を破棄します"
+
+msgid "Screenshot copied"
+msgstr "スクリーンショットをコピーしました"
+
+msgid "Couldn't copy the screenshot"
+msgstr "スクリーンショットをコピーできませんでした"
+
+msgid "Couldn't save the screenshot"
+msgstr "スクリーンショットを保存できませんでした"
+
+msgid "Couldn't pin the picture"
+msgstr "画像をピン留めできませんでした"
+
+msgid "The picture couldn't be drawn"
+msgstr "画像を描画できませんでした"
+
+msgid "Another drawing is still open"
+msgstr "別の描画がまだ開いています"
+
+msgid "Finish or close it first"
+msgstr "先に完了するか閉じてください"
+
 msgid "Record"
 msgstr "録画"
 
@@ -5676,6 +5741,21 @@ msgstr "あのイーハトーヴォのすきとおった風 Aa 0123456789"
 
 msgid "The region selector's Edit action opens Satty instead of Swappy"
 msgstr "範囲選択の編集操作でSwappyの代わりにSattyを開きます"
+
+msgid "Draw on the screenshot in place"
+msgstr "スクリーンショットにその場で描き込む"
+
+msgid "Right-click a selection to draw on it right there. Off: it opens in Swappy"
+msgstr "右クリックで選択した範囲に、その場で描き込めます。オフの場合はSwappyで開きます"
+
+msgid "arrow"
+msgstr "矢印"
+
+msgid "pixelate"
+msgstr "モザイク"
+
+msgid "redact"
+msgstr "黒塗り"
 
 msgid "The ring sits anywhere; the others run along the bottom of the screen"
 msgstr "リングは好きな場所に置けます。他は画面の下端に沿って表示されます"

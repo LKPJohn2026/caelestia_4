@@ -1,0 +1,1 @@
+Drawing on a screenshot: what is exported is compared byte by byte (check.py, python3), then the editor itself with QtTest events, offscreen with the software renderer.

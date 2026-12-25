@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# caelestia4: tests for scripts/images/screenshot.sh (the region selector's screenshot, Ctrl+Print): what is copied, what is
-# saved and where, the notification and its buttons, and failures. Every command that would touch a desktop is a stub that
-# writes down its arguments; the notification's stub answers at once with the button the case wants.
+# caelestia4: tests for scripts/images/screenshot.sh (the region selector's screenshot, Ctrl+Print, one that was drawn on):
+# what is copied, what is saved and where, the notification and its buttons, and failures. Every command that would touch a
+# desktop is a stub that writes down its arguments; the notification's stub answers at once with the button the case wants.
 # Usage: tools/tests/screenshot/run.sh        Exit: 0 passed, 1 failed
 set -uo pipefail
 # Never against the real system, also when it is started by hand (tools/ci/sandbox.sh)
@@ -21,7 +21,7 @@ stub magick 'printf "%s\n" "$@" >>"$OUT/magick"; [[ -z ${BROKEN:-} ]] || exit 1;
 stub grim 'printf "%s\n" "$@" >>"$OUT/grim"; [[ -z ${BROKEN:-} ]] || exit 1; printf screen >"${!#}"'
 stub hyprctl '[[ "$*" == "activeworkspace -j" ]] && echo "{\"monitor\": \"TEST-7\"}"'
 stub xdg-user-dir 'echo "${PICTURES:-$HOME}"'
-stub wl-copy 'echo "$*" >>"$OUT/copied-as"; cat >"$OUT/copied"'
+stub wl-copy '[[ -z ${NO_CLIPBOARD:-} ]] || exit 1; echo "$*" >>"$OUT/copied-as"; cat >"$OUT/copied"'
 stub uwsm-app 'printf "%s\n" "$@" >"$OUT/opened.part"; mv "$OUT/opened.part" "$OUT/opened"'
 stub xdg-open 'printf "direct\n%s\n" "$@" >"$OUT/opened.part"; mv "$OUT/opened.part" "$OUT/opened"'
 # The text as the real one sends it: it undoes backslashes there (printf %b does nearly the same)
@@ -101,6 +101,23 @@ settings '{"screenSnip": {"savePath": "~/Quiet", "notify": false}}'
 shoot quiet -- --screen
 check "the notification switched off: saved, and nothing said" 'only "$T/home/Quiet" && [[ $status -eq 0 && ! -e $out/notified ]]'
 rm "$config"
+
+# Drawn on (modules/caelestia/shot)
+picture; shoot drawn -- --drawn copy "$T/run/image-TEST-7"
+check "drawn on, copy: the whole picture to the clipboard, no file, nothing said" '[[ $status -eq 0 && $(<"$out/copied-as") == "--type image/png" && ! -e $out/notified && -z $(ls -A "$T/run") ]] && cmp -s "$out/copied" "$T/keep" && [[ $(tr "\n" " " <"$out/magick") == "$T/run/image-TEST-7 -strip PNG:$T/run/"* ]]'
+picture; shoot drawn2 PICTURES="$T/home/Drawn" -- --drawn save "$T/run/image-TEST-7"; arrived "$out/times"
+check "save: a file where Ctrl+Print puts one, not the clipboard" '[[ $status -eq 0 && ! -e $out/copied && -z $(ls -A "$T/run") ]] && only "$T/home/Drawn/Screenshots" && cmp -s "$saved" "$T/keep" && ends "$out/notified" -- "Screenshot saved" "$saved"'
+settings '{"screenSnip": {"savePath": "~/Set $(touch pwned)"}}'
+picture; shoot drawn3 -- --drawn copy "$T/run/image-TEST-7"; arrived "$out/times"
+check "copy, with \"Save screenshots to\" set: both, as a region" 'only "$T/home/Set \$(touch pwned)" && cmp -s "$out/copied" "$saved" && [[ $status -eq 0 && -z $(find "$T" -name pwned) ]]'
+: >"$T/home/no-folder"; settings '{"screenSnip": {"savePath": "~/no-folder/x"}}'
+picture; shoot drawn4 -- --drawn save "$T/run/image-TEST-7"
+check "it can't be saved: said, a failure, and the clipboard is left alone" '[[ $status -ne 0 && -s $out/notified && ! -e $out/copied && -z $(ls -A "$T/run") ]]'
+rm "$config"
+picture; shoot drawn5 NO_CLIPBOARD=1 -- --drawn copy "$T/run/image-TEST-7"
+check "it can't be copied: said, a failure" '[[ $status -ne 0 && -z $(ls -A "$T/run") ]] && ends "$out/notified" "Couldn'"'"'t copy the screenshot"'
+picture; shoot drawn6 -- --drawn burn "$T/run/image-TEST-7"
+check "anything else is refused" '[[ $status -eq 2 && ! -e $out/magick ]]'
 
 # Failures
 # shellcheck disable=SC2034

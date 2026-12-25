@@ -70,8 +70,8 @@ Singleton {
         return `screenshot-${Qt.formatDateTime(new Date(), "yyyy-MM-dd_HH.mm.ss")}-${root.lastId}.png`;
     }
 
-    // Runs shot.sh; done(exit code, what it printed). Not before the clean-up at the start is over: it knows the files of
-    // that moment, and would remove a newer one
+    // Runs shot.sh, or another script by its path; done(exit code, what it printed). Not before the clean-up at the start is
+    // over: it knows the files of that moment, and would remove a newer one
     function run(args: var, done: var): void {
         if (root.waiting)
             root.waiting.push([args, done]);
@@ -81,7 +81,7 @@ Singleton {
 
     function start(args: var, done: var): void {
         job.createObject(root, {
-            command: [root.script, ...args],
+            command: args[0].startsWith("/") ? args : [root.script, ...args],
             done: done
         }).running = true;
     }
@@ -114,16 +114,18 @@ Singleton {
         root.save();
     }
 
-    // Makes a picture with shot.sh and puts it on the screen. placeOf(width, height in pixels) says where
-    function make(file: string, args: var, placeOf: var): void {
+    // Makes a picture with shot.sh and puts it on the screen. placeOf(width, height in pixels) says where; done(whether it
+    // is there)
+    function make(file: string, args: var, placeOf: var, done: var): void {
         root.underway++;
         root.run(args, (code, said) => {
             root.underway--;
-            const size = /^(\d+)x(\d+)$/.exec(said.trim());
-            if (code === 0 && size)
+            const size = code === 0 ? /^(\d+)x(\d+)$/.exec(said.trim()) : null;
+            if (size)
                 root.put(file, Number(size[1]), Number(size[2]), placeOf(Number(size[1]), Number(size[2])));
             else if (code === 3)
                 Toaster.toast(Tr.tr("There is no picture on the clipboard"), "", "content_paste_off");
+            done?.(size !== null);
         });
     }
 
@@ -141,6 +143,12 @@ Singleton {
                     w: place.width,
                     h: place.height
                 }));
+    }
+
+    // A screenshot that was drawn on (ShotEditor). source is removed; done(whether it is on the screen)
+    function fromDrawing(source: string, place: var, done: var): void {
+        const file = root.newFile();
+        root.make(file, ["png", source, `${root.dir}/${file}`], () => place, done);
     }
 
     function fromClipboard(): void {

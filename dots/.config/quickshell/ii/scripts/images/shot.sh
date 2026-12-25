@@ -1,16 +1,18 @@
 #!/usr/bin/env bash
-# caelestia4: the files behind pinned pictures (modules/caelestia/shot).
+# caelestia4: the files behind pinned pictures and drawing on a screenshot (modules/caelestia/shot).
 #   shot.sh crop SRC WxH+X+Y OUT   this part of SRC, a temporary picture of the screen that is removed whatever happens
+#   shot.sh png SRC OUT            all of SRC, a temporary picture that is removed whatever happens
+#   shot.sh take SRC OUT           moves SRC, the picture of the screen, away from where the next screenshot goes
 #   shot.sh clip OUT               the picture on the clipboard; exit 3 when there is none
 #   shot.sh copy FILE              FILE to the clipboard
 #   shot.sh clean DIR [NAME...]    removes what is in DIR, the folder of the pinned pictures, except for these names
-# crop and clip print the picture's size, WxH, and leave no OUT behind when they fail. OUT is a PNG with nothing in it but
-# the picture: it can be dragged into any app. clean prints which of the names are there.
+# crop, png and clip print the picture's size, WxH, and leave no OUT behind when they fail. OUT is a PNG with nothing in it
+# but the picture: it can be dragged into any app. clean prints which of the names are there.
 
 source "$(dirname "$(readlink -f "$0")")/../caelestia4/tr.sh"
 umask 077
 
-usage() { sed -n '3,6s/^# *//p' "$0" >&2; exit 2; }
+usage() { sed -n '3,8s/^# *//p' "$0" >&2; exit 2; }
 mode=${1:-}
 shift || usage
 
@@ -50,6 +52,18 @@ case "$mode" in
         picture=$1 part=$3.part
         mkdir -p -- "$(dirname -- "$3")" && run magick "$1" -crop "$2" +repage -strip "PNG:$part" && finish "$3" ||
             fail "$(tr_ "Couldn't pin the picture")" "$(tr_ "The picture couldn't be read")"
+        ;;
+    png)
+        [[ $# -eq 2 && "$2" == *.png ]] || usage
+        picture=$1 part=$2.part
+        mkdir -p -- "$(dirname -- "$2")" && run magick "$1" -strip "PNG:$part" && finish "$2" ||
+            fail "$(tr_ "Couldn't pin the picture")" "$(tr_ "The picture couldn't be read")"
+        ;;
+    take)
+        [[ $# -eq 2 ]] || usage
+        picture=$1
+        mkdir -p -- "$(dirname -- "$2")" && mv -f -- "$1" "$2" 2>/dev/null ||
+            fail "$(tr_ "Couldn't take the screenshot")" "$(tr_ "The picture couldn't be read")"
         ;;
     clip)
         [[ $# -eq 1 && "$1" == *.png ]] || usage

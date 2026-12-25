@@ -4,9 +4,12 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 import Quickshell.Hyprland
+import Caelestia
+import Caelestia.I18n
 import qs // caelestia4: keep
 import qs.modules.common as E4C // caelestia4: keep
 import qs.modules.caelestia.adapters // caelestia4: Screens.real
+import qs.modules.caelestia.shot // caelestia4: drawing on a screenshot in place
 
 // caelestia4: end-4's region tools (modules/ii/regionSelector/RegionSelector.qml) with the Caelestia-styled
 // RegionSelection. Same IPC target ("region") and global shortcuts (regionScreenshot/Search/Ocr/Qr/Record/RecordWithSound).
@@ -66,8 +69,21 @@ Scope {
                 onDismiss: root.dismiss()
                 onActionPicked: a => root.action = a
                 onSelectionModePicked: m => root.selectionMode = m
+                onDrawRequested: request => {
+                    if (!editor.open(request)) {
+                        Toaster.toast(Tr.tr("Another drawing is still open"), Tr.tr("Finish or close it first"), "draw");
+                        root.dismiss();
+                    }
+                }
             }
         }
+    }
+
+    ShotEditor {
+        id: editor
+
+        onShown: root.dismiss()
+        onFailed: root.dismiss()
     }
 
     IpcHandler {

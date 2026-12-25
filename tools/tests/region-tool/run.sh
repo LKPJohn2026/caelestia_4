@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# caelestia4: the region selector (modules/caelestia/regionSelector) with what it hands a selection to: the clipboard and
-# a pinned picture. The real RegionSelector, RegionSelection and Pins on a made-up screen, in offscreen windows instead of
-# layer surfaces, with QtTest events. grim, magick, the clipboard, pgrep and notify-send are stubs. shell.qml goes on when
-# what it waits for is there, never after a time.
+# caelestia4: the region selector (modules/caelestia/regionSelector) with what it hands a selection to: the clipboard, a
+# pinned picture, drawing in place, Swappy. The real RegionSelector, RegionSelection, Pins and ShotEditor on a made-up
+# screen, in offscreen windows instead of layer surfaces, with QtTest events. grim, magick, the clipboard, swappy, pgrep and
+# notify-send are stubs. shell.qml goes on when what it waits for is there, never after a time.
 # Run by tools/ci-qml.sh (QMLRUN). Prints "SMOKE OK" when all passed.
 # Usage: tools/tests/region-tool/run.sh        Exit: 0 passed, 1 failed
 set -euo pipefail
@@ -22,21 +22,23 @@ cp shell.qml "$tmp/shell/"
 sed -i -e '/WlrLayershell\./d' -e '/exclusionMode/d' -e '/^ *anchors {$/,/^ *}/d' \
   -e 's/property HyprlandMonitor hyprlandMonitor: .*/property var hyprlandMonitor: ({name: "one", scale: 1.25, x: 0, y: 0, activeWorkspace: null})/' \
   -e 's/ScreencopyView {/Item {/' -e '/^ *live: false$/d' -e '/captureSource: /d' \
-  "$tmp/shell/modules/caelestia/regionSelector/RegionSelection.qml"
-sed -i "s/PanelWindow {/ToolWindow {/" "$tmp/shell/modules/caelestia/regionSelector/RegionSelection.qml"
-cat >"$tmp/shell/modules/caelestia/regionSelector/ToolWindow.qml" <<'QML'
+  "$tmp"/shell/modules/caelestia/{regionSelector/RegionSelection,shot/ShotEditor}.qml
+for kind in regionSelector/RegionSelection shot/ShotEditor; do
+  sed -i "s/PanelWindow {/${kind#*/}Window {/" "$tmp/shell/modules/caelestia/$kind.qml"
+  cat >"$tmp/shell/modules/caelestia/${kind}Window.qml" <<QML
 import QtQuick
 import Quickshell
 import qs.services
 FloatingWindow {
     id: win
-    readonly property string kind: "regionSelector"
+    readonly property string kind: "${kind%/*}"
     implicitWidth: 800
     implicitHeight: 600
     Component.onCompleted: ToolWindows.list = [...ToolWindows.list, win]
     Component.onDestruction: ToolWindows.list = ToolWindows.list.filter(w => w !== win)
 }
 QML
+done
 cat >"$tmp/shell/services/ToolWindows.qml" <<'QML'
 pragma Singleton
 import Quickshell
@@ -63,6 +65,7 @@ stub grim 'cp "$TEST_DIR/screen" "${!#}"'
 stub magick 'if [[ $1 == identify ]]; then echo 125x100; exit; fi
 echo "$2 $3" >>"$HOME/cut"; to=${!#}; if [[ $to == PNG:- ]]; then cat "$1"; else cp -- "$1" "${to#PNG:}"; fi'
 stub wl-copy 'cat >"$HOME/copied.part"; mv "$HOME/copied.part" "$HOME/copied"'
+stub swappy 'cat >/dev/null; echo "$*" >"$HOME/swappy"'
 stub pgrep 'exit 1'
 stub notify-send 'printf "%s|" "$@" >>"$HOME/notified"'
 
