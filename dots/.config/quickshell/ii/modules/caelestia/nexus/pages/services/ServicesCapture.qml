@@ -43,6 +43,10 @@ PageBase {
         }
 
         ToggleRow {
+            setting: "e4:regionSelector.annotation.inPlace"
+        }
+
+        ToggleRow {
             setting: "e4:regionSelector.annotation.useSatty"
         }
 

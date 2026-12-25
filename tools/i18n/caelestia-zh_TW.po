@@ -902,6 +902,71 @@ msgstr "請先關閉一張"
 msgid "There is no picture on the clipboard"
 msgstr "剪貼簿中沒有圖片"
 
+msgctxt "drawing tool"
+msgid "Arrow"
+msgstr "箭頭"
+
+msgctxt "drawing tool"
+msgid "Box"
+msgstr "方框"
+
+msgctxt "drawing tool"
+msgid "Pen"
+msgstr "畫筆"
+
+msgctxt "drawing tool"
+msgid "Highlighter"
+msgstr "螢光筆"
+
+msgctxt "drawing tool"
+msgid "Hide"
+msgstr "遮蓋"
+
+msgid "Covers the area for good: what is under it can't be recovered from the picture"
+msgstr "永久蓋住該區域：無法從圖片中還原被遮蓋的內容"
+
+msgid "Colour"
+msgstr "顏色"
+
+msgid "Line width"
+msgstr "線條粗細"
+
+msgctxt "drawing"
+msgid "Undo"
+msgstr "復原"
+
+msgctxt "drawing"
+msgid "Redo"
+msgstr "重做"
+
+msgctxt "drawing tool or button, and its key"
+msgid "%1 (%2)"
+msgstr "%1（%2）"
+
+msgid "Press Esc again to throw the drawing away"
+msgstr "再按一次 Esc 即可捨棄繪製內容"
+
+msgid "Screenshot copied"
+msgstr "已複製螢幕截圖"
+
+msgid "Couldn't copy the screenshot"
+msgstr "無法複製螢幕截圖"
+
+msgid "Couldn't save the screenshot"
+msgstr "無法儲存螢幕截圖"
+
+msgid "Couldn't pin the picture"
+msgstr "無法釘住圖片"
+
+msgid "The picture couldn't be drawn"
+msgstr "無法繪製圖片"
+
+msgid "Another drawing is still open"
+msgstr "還有另一個繪製尚未關閉"
+
+msgid "Finish or close it first"
+msgstr "請先完成或關閉它"
+
 msgid "Record"
 msgstr "錄影"
 
@@ -5676,6 +5741,21 @@ msgstr "The quick brown fox. 天地玄黃，宇宙洪荒。0123456789"
 
 msgid "The region selector's Edit action opens Satty instead of Swappy"
 msgstr "區域選取工具的「編輯」動作會開啟 Satty，而不是 Swappy"
+
+msgid "Draw on the screenshot in place"
+msgstr "直接在螢幕截圖上繪製"
+
+msgid "Right-click a selection to draw on it right there. Off: it opens in Swappy"
+msgstr "用右鍵選取區域即可就地繪製。關閉時會在 Swappy 中開啟"
+
+msgid "arrow"
+msgstr "箭頭"
+
+msgid "pixelate"
+msgstr "馬賽克"
+
+msgid "redact"
+msgstr "塗黑"
 
 msgid "The ring sits anywhere; the others run along the bottom of the screen"
 msgstr "圓環可放在任何位置；其他樣式沿螢幕底部顯示"

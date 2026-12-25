@@ -902,6 +902,71 @@ msgstr "请先关闭一张"
 msgid "There is no picture on the clipboard"
 msgstr "剪贴板中没有图片"
 
+msgctxt "drawing tool"
+msgid "Arrow"
+msgstr "箭头"
+
+msgctxt "drawing tool"
+msgid "Box"
+msgstr "方框"
+
+msgctxt "drawing tool"
+msgid "Pen"
+msgstr "画笔"
+
+msgctxt "drawing tool"
+msgid "Highlighter"
+msgstr "荧光笔"
+
+msgctxt "drawing tool"
+msgid "Hide"
+msgstr "遮盖"
+
+msgid "Covers the area for good: what is under it can't be recovered from the picture"
+msgstr "永久盖住该区域：无法从图片中还原被遮盖的内容"
+
+msgid "Colour"
+msgstr "颜色"
+
+msgid "Line width"
+msgstr "线条粗细"
+
+msgctxt "drawing"
+msgid "Undo"
+msgstr "撤销"
+
+msgctxt "drawing"
+msgid "Redo"
+msgstr "重做"
+
+msgctxt "drawing tool or button, and its key"
+msgid "%1 (%2)"
+msgstr "%1（%2）"
+
+msgid "Press Esc again to throw the drawing away"
+msgstr "再按一次 Esc 即可放弃绘制内容"
+
+msgid "Screenshot copied"
+msgstr "已复制截图"
+
+msgid "Couldn't copy the screenshot"
+msgstr "无法复制截图"
+
+msgid "Couldn't save the screenshot"
+msgstr "无法保存截图"
+
+msgid "Couldn't pin the picture"
+msgstr "无法钉住图片"
+
+msgid "The picture couldn't be drawn"
+msgstr "无法绘制图片"
+
+msgid "Another drawing is still open"
+msgstr "还有另一个绘制未关闭"
+
+msgid "Finish or close it first"
+msgstr "请先完成或关闭它"
+
 msgid "Record"
 msgstr "录制"
 
@@ -5676,6 +5741,21 @@ msgstr "敏捷的棕色狐狸跳过了懒狗。The quick brown fox 0123456789"
 
 msgid "The region selector's Edit action opens Satty instead of Swappy"
 msgstr "区域选择工具的“编辑”操作改用 Satty 打开，而不是 Swappy"
+
+msgid "Draw on the screenshot in place"
+msgstr "直接在截图上绘制"
+
+msgid "Right-click a selection to draw on it right there. Off: it opens in Swappy"
+msgstr "用右键选择区域即可就地绘制。关闭时会在 Swappy 中打开"
+
+msgid "arrow"
+msgstr "箭头"
+
+msgid "pixelate"
+msgstr "马赛克"
+
+msgid "redact"
+msgstr "涂黑"
 
 msgid "The ring sits anywhere; the others run along the bottom of the screen"
 msgstr "圆环可放在任意位置，其他样式沿屏幕底部显示"

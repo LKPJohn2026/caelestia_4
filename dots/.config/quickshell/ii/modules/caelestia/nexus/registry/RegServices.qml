@@ -539,6 +539,14 @@ QtObject {
                 type: "bool"
             },
 
+            "e4:regionSelector.annotation.inPlace": {
+                route: "services/capture",
+                section: Tr.mark("Saving"),
+                title: Tr.mark("Draw on the screenshot in place"),
+                desc: Tr.mark("Right-click a selection to draw on it right there. Off: it opens in Swappy"),
+                keywords: [Tr.mark("screenshot"), Tr.mark("draw"), Tr.mark("arrow"), Tr.mark("blur"), Tr.mark("hide"), Tr.mark("pixelate"), Tr.mark("redact"), Tr.mark("markup")],
+                type: "bool"
+            },
             "e4:regionSelector.annotation.useSatty": {
                 route: "services/capture",
                 section: Tr.mark("Saving"),

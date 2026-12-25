@@ -3,6 +3,7 @@ import QtTest
 import Quickshell
 import Quickshell.Io
 import qs
+import qs.modules.common
 import qs.modules.caelestia.regionSelector
 import qs.modules.caelestia.shot
 import qs.services
@@ -60,6 +61,7 @@ ShellRoot {
     }
 
     readonly property string cut: "-crop 125x100+50+38"
+    readonly property var annotation: Config.options.regionSelector.annotation
 
     readonly property var steps: [
         ["ready", () => Pins.restored && !Pins.waiting, () => selector.screenshot()],
@@ -85,6 +87,34 @@ ShellRoot {
         }],
         ["cut out", () => probe.out !== "", () => {
             root.check("the same part", probe.out.trim() === root.cut);
+            root.check("drawing in place is off by default", !root.annotation.inPlace && !root.annotation.useSatty);
+            root.annotation.inPlace = true;
+            selector.screenshot();
+        }],
+        ["to draw on it", () => !!root.window("regionSelector"), () => {
+            root.select(Qt.RightButton);
+            root.check("right button: it waits for the editor", GlobalStates.regionSelectorOpen && !root.window("shot"));
+        }],
+        ["the editor is there, and only then the selector goes", () => !!root.window("shot") && !GlobalStates.regionSelectorOpen, () => {
+            const stage = root.all(root.window("shot").contentItem, i => i.objectName === "shot-stage")[0];
+            root.check("on the selection", stage.crop.x === 50 && stage.crop.y === 38 && stage.crop.w === 125 && stage.crop.h === 100 && stage.x === 40 && stage.y === 38 / 1.25);
+            selector.screenshot();
+        }],
+        ["another screenshot meanwhile", () => !!root.window("regionSelector"), () => {
+            root.select(Qt.RightButton);
+            root.check("one drawing at a time", !GlobalStates.regionSelectorOpen && ToolWindows.list.filter(w => w.kind === "shot").length === 1);
+            root.all(root.window("shot").contentItem, i => i.objectName === "shot-content")[0].leave();
+            root.check("closed", ToolWindows.list.length === 0);
+            root.annotation.inPlace = false;
+            selector.screenshot();
+        }],
+        ["switched off", () => !!root.window("regionSelector"), () => {
+            root.select(Qt.RightButton);
+            root.check("right button: gone at once", !GlobalStates.regionSelectorOpen);
+            probe.look("while [ ! -e \"$HOME/swappy\" ]; do sleep .02; done; cat \"$HOME/swappy\"");
+        }],
+        ["Swappy has it", () => probe.out !== "", () => {
+            root.check("from its input", probe.out.trim() === "-f -" && !root.window("shot"));
             console.log("REGION DONE " + root.fails);
             Qt.quit();
         }]

@@ -902,6 +902,71 @@ msgstr "먼저 하나를 닫으세요"
 msgid "There is no picture on the clipboard"
 msgstr "클립보드에 이미지가 없습니다"
 
+msgctxt "drawing tool"
+msgid "Arrow"
+msgstr "화살표"
+
+msgctxt "drawing tool"
+msgid "Box"
+msgstr "사각형"
+
+msgctxt "drawing tool"
+msgid "Pen"
+msgstr "펜"
+
+msgctxt "drawing tool"
+msgid "Highlighter"
+msgstr "형광펜"
+
+msgctxt "drawing tool"
+msgid "Hide"
+msgstr "가리기"
+
+msgid "Covers the area for good: what is under it can't be recovered from the picture"
+msgstr "영역을 완전히 덮습니다. 아래 내용은 이미지에서 복구할 수 없습니다"
+
+msgid "Colour"
+msgstr "색상"
+
+msgid "Line width"
+msgstr "선 굵기"
+
+msgctxt "drawing"
+msgid "Undo"
+msgstr "실행 취소"
+
+msgctxt "drawing"
+msgid "Redo"
+msgstr "다시 실행"
+
+msgctxt "drawing tool or button, and its key"
+msgid "%1 (%2)"
+msgstr "%1(%2)"
+
+msgid "Press Esc again to throw the drawing away"
+msgstr "Esc를 한 번 더 누르면 그린 내용을 버립니다"
+
+msgid "Screenshot copied"
+msgstr "스크린샷을 복사했습니다"
+
+msgid "Couldn't copy the screenshot"
+msgstr "스크린샷을 복사하지 못했습니다"
+
+msgid "Couldn't save the screenshot"
+msgstr "스크린샷을 저장하지 못했습니다"
+
+msgid "Couldn't pin the picture"
+msgstr "이미지를 고정하지 못했습니다"
+
+msgid "The picture couldn't be drawn"
+msgstr "이미지를 그리지 못했습니다"
+
+msgid "Another drawing is still open"
+msgstr "다른 그리기가 아직 열려 있습니다"
+
+msgid "Finish or close it first"
+msgstr "먼저 마치거나 닫으세요"
+
 msgid "Record"
 msgstr "녹화"
 
@@ -5676,6 +5741,21 @@ msgstr "다람쥐 헌 쳇바퀴에 타고파. 0123456789"
 
 msgid "The region selector's Edit action opens Satty instead of Swappy"
 msgstr "영역 선택 도구의 편집 동작이 Swappy 대신 Satty를 엽니다"
+
+msgid "Draw on the screenshot in place"
+msgstr "스크린샷에 바로 그리기"
+
+msgid "Right-click a selection to draw on it right there. Off: it opens in Swappy"
+msgstr "오른쪽 버튼으로 선택한 영역에 바로 그립니다. 끄면 Swappy에서 엽니다"
+
+msgid "arrow"
+msgstr "화살표"
+
+msgid "pixelate"
+msgstr "모자이크"
+
+msgid "redact"
+msgstr "정보 가리기"
 
 msgid "The ring sits anywhere; the others run along the bottom of the screen"
 msgstr "링은 어디에나 놓을 수 있고, 나머지는 화면 아래쪽을 따라 표시됩니다"

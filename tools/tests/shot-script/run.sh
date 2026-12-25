@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# caelestia4: tests for scripts/images/shot.sh, the files behind pinned pictures: what is cut out and copied, that nothing
+# caelestia4: tests for scripts/images/shot.sh, the files behind pinned pictures and drawing on a screenshot: what is cut out and copied, that nothing
 # half done or temporary stays, and that it empties no folder but its own. magick, wl-copy, wl-paste and notify-send are
 # stubs that write down their arguments.
 # Usage: tools/tests/shot-script/run.sh        Exit: 0 passed, 1 failed
@@ -70,6 +70,20 @@ wait "$job"
 # shellcheck disable=SC2034 # read by check's eval
 status=$?
 check "stopped by a signal: nothing stays, magick neither" '[[ $status -ne 0 && ! -e $src && -z $(ls -A "$shots") ]] && ! kill -0 "$(<"$out/began")" 2>/dev/null'
+
+# What was drawn on
+drawn="$T/run/out '1' \$(touch pwned).ppm"
+picture "$drawn"; shot png -- png "$drawn" "$shots/a.png"
+check "png: the whole picture, nothing about it in the file" 'lines "$out/magick" "$drawn" -strip "PNG:$shots/a.png.part" identify -format %wx%h "PNG:$shots/a.png.part[0]"'
+check "its size is said, and the first file is gone" '[[ $status -eq 0 && $(<"$out/said") == 30x40 && ! -e $drawn && -z $(find "$T" -name pwned) ]] && cmp -s "$shots/a.png" "$T/keep"'
+rm -- "${shots:?}/a.png"
+picture "$drawn"; shot png2 BROKEN=1 -- png "$drawn" "$shots/a.png"
+check "it can't be read: nothing stays, and it is said" '[[ $status -eq 1 && ! -e $drawn && -z $(ls -A "$shots") && -s $out/notified ]]'
+picture "$src"; shot take -- take "$src" "$shots/edit-1.png"
+check "take: moved, as it is" '[[ $status -eq 0 && ! -e $src && ! -e $out/magick ]] && cmp -s "$shots/edit-1.png" "$T/keep"'
+rm -- "${shots:?}/edit-1.png"
+shot take2 -- take "$src" "$shots/edit-1.png"
+check "one that is gone: said" '[[ $status -eq 1 && -s $out/notified && -z $(ls -A "$shots") ]]'
 
 picture "$T/clipboard"; shot clip TYPES="image/png" -- clip "$shots/c.png"
 check "clip: the clipboard's picture, and its size" '[[ $status -eq 0 && $(<"$out/said") == 30x40 && $(<"$out/pasted-as") == "--type image/png" ]] && cmp -s "$shots/c.png" "$T/keep"'

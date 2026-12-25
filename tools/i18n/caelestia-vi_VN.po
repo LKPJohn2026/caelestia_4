@@ -914,6 +914,71 @@ msgstr "Hãy đóng bớt một ảnh trước"
 msgid "There is no picture on the clipboard"
 msgstr "Không có ảnh trong bộ nhớ tạm"
 
+msgctxt "drawing tool"
+msgid "Arrow"
+msgstr "Mũi tên"
+
+msgctxt "drawing tool"
+msgid "Box"
+msgstr "Khung"
+
+msgctxt "drawing tool"
+msgid "Pen"
+msgstr "Bút"
+
+msgctxt "drawing tool"
+msgid "Highlighter"
+msgstr "Bút dạ quang"
+
+msgctxt "drawing tool"
+msgid "Hide"
+msgstr "Che"
+
+msgid "Covers the area for good: what is under it can't be recovered from the picture"
+msgstr "Che hẳn vùng này: không thể khôi phục nội dung bên dưới từ ảnh"
+
+msgid "Colour"
+msgstr "Màu"
+
+msgid "Line width"
+msgstr "Độ dày nét"
+
+msgctxt "drawing"
+msgid "Undo"
+msgstr "Hoàn tác"
+
+msgctxt "drawing"
+msgid "Redo"
+msgstr "Làm lại"
+
+msgctxt "drawing tool or button, and its key"
+msgid "%1 (%2)"
+msgstr "%1 (%2)"
+
+msgid "Press Esc again to throw the drawing away"
+msgstr "Nhấn Esc lần nữa để bỏ hình vẽ"
+
+msgid "Screenshot copied"
+msgstr "Đã sao chép ảnh chụp"
+
+msgid "Couldn't copy the screenshot"
+msgstr "Không sao chép được ảnh chụp"
+
+msgid "Couldn't save the screenshot"
+msgstr "Không lưu được ảnh chụp"
+
+msgid "Couldn't pin the picture"
+msgstr "Không ghim được ảnh"
+
+msgid "The picture couldn't be drawn"
+msgstr "Không vẽ được ảnh"
+
+msgid "Another drawing is still open"
+msgstr "Vẫn còn một hình vẽ khác đang mở"
+
+msgid "Finish or close it first"
+msgstr "Hãy hoàn tất hoặc đóng nó trước"
+
 msgid "Record"
 msgstr "Ghi hình"
 
@@ -6686,6 +6751,21 @@ msgstr "Con cáo nâu nhanh nhẹn nhảy qua chú chó lười. 0123456789"
 
 msgid "The region selector's Edit action opens Satty instead of Swappy"
 msgstr "Hành động Sửa của bộ chọn vùng mở Satty thay vì Swappy"
+
+msgid "Draw on the screenshot in place"
+msgstr "Vẽ ngay trên ảnh chụp"
+
+msgid "Right-click a selection to draw on it right there. Off: it opens in Swappy"
+msgstr "Chọn vùng bằng chuột phải để vẽ lên ngay tại chỗ. Khi tắt: ảnh mở trong Swappy"
+
+msgid "arrow"
+msgstr "mũi tên"
+
+msgid "pixelate"
+msgstr "làm vỡ điểm ảnh"
+
+msgid "redact"
+msgstr "che thông tin"
 
 msgid "The ring sits anywhere; the others run along the bottom of the screen"
 msgstr "Kiểu vòng đặt ở đâu cũng được; các kiểu khác chạy dọc đáy màn hình"
