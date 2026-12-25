@@ -116,6 +116,10 @@ HOME = os.getenv("HOME")
 load(hypr .. "/hyprland/keybinds.lua", "hyprland.keybinds", "default")
 load(hypr .. "/custom/keybinds.lua", "custom.keybinds", "custom")
 
+-- The rules for a shortcut of the user's on a default's keys, as Hyprland's config has them (not in an older setup)
+local found, userbinds = pcall(require, "hyprland.userbinds")
+if not found then userbinds = nil end
+
 local out = {}
 for _, b in ipairs(binds) do
     local o = {}
@@ -126,6 +130,8 @@ for _, b in ipairs(binds) do
     out[#out + 1] = {
         keys = b.keys, action = describe(b.dsp), opts = o, submap = b.submap, source = b.source,
         file = b.file, line = b.line,
+        same = userbinds and userbinds.same(b.keys), helper = userbinds and userbinds.helper(b.opts),
+        beside = userbinds and userbinds.beside(b.opts),
     }
 end
 io.write(enc({ binds = out, errors = errors }))

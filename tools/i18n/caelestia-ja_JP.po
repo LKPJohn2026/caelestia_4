@@ -10566,6 +10566,9 @@ msgstr "進むボタン"
 msgid "From your own shortcuts file."
 msgstr "自分のショートカットファイルで定義されています。"
 
+msgid "It takes the place of the default “%1”."
+msgstr "既定のショートカット「%1」の代わりに使われます。"
+
 msgid "Helper keys"
 msgstr "補助キー"
 

@@ -83,7 +83,8 @@ List every shortcut as JSON, with the Nexus changes applied and conflicts marked
 ```
 
 To change the keys of an existing shortcut, tell the user to use Nexus > Hyprland > Keyboard shortcuts. Add new
-shortcuts in `custom/keybinds.lua`. Check `list` first so the keys are free.
+shortcuts in `custom/keybinds.lua`. Check `list` first so the keys are free: a bind there takes the place of every default
+on the same keys. `keep_default = true` in its options lets both run.
 
 Some shortcuts to know: Super+I opens Nexus, Ctrl+Super+R restarts the shell, Super+L locks.
 

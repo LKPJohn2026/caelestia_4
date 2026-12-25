@@ -104,7 +104,7 @@ QtObject {
             if (root.modNames[p.toUpperCase()] !== undefined && i < parts.length - 1)
                 mods.push(p.toUpperCase());
             else
-                key = p;
+                key = key ? key + " + " + p : p; // caelestia4: keys pressed together
         });
         return {
             mods: mods,
@@ -113,6 +113,8 @@ QtObject {
     }
 
     function keyLabel(key: string): string {
+        if (key.indexOf(" + ") > 0)
+            return key.split(" + ").map(k => root.keyLabel(k)).join(" + ");
         const low = key.toLowerCase();
         if (root.keyNames[low] !== undefined)
             return root.keyNames[low];
@@ -364,6 +366,6 @@ QtObject {
     function norm(keys: string): string {
         const k = root.split(keys);
         const order = ["SUPER", "CTRL", "ALT", "SHIFT", "CAPS", "MOD2", "MOD3", "MOD5"];
-        return [...order.filter(m => k.mods.indexOf(m) >= 0), k.key.toLowerCase()].join("+");
+        return [...order.filter(m => k.mods.indexOf(m) >= 0), k.key.toLowerCase().replace(/ \+ /g, "+")].join("+");
     }
 }

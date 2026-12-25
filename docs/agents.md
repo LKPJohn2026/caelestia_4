@@ -630,7 +630,8 @@ They are in the defaults (`~/.config/hypr/hyprland/keybinds.lua`), so the cheats
 shortcuts list them. Change their keys there: Nexus writes `custom/nexus-keybinds.lua`. The shell never writes your
 `custom/keybinds.lua`. The panic key is two binds on one key, one that tells the shell and one that runs
 `agent-panic.py` by itself (so it works when the shell hangs); Nexus moves both together, and turning it off there
-turns off both.
+turns off both. A bind of your own on Super+Shift+Esc in `custom/keybinds.lua` takes the place of both
+([install.md](install.md#your-own-shortcuts)).
 
 The shell also answers `qs -c ii ipc call assistant agent` (the same as Super+Ctrl+A), `assistant panic` (the
 panic key, with the script) and `assistant reviews` (opens the review request list; it answers no request and starts

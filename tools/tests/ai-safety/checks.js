@@ -2528,6 +2528,7 @@ const U = loadJs("modules/common/functions/untrusted.js", ["isWebUrl", "markdown
         assert.deepStrictEqual(calls.filter(c => /SUPER \+ SHIFT \+ Escape|agent-panic/.test(c)), want.slice(3));
         // which files name the user's file, and that none of their lines writes it
         const readers = { "dots/.config/hypr/hyprland.lua": "loads it (require), after the defaults",
+                          "dots/.config/hypr/hyprland/userbinds.lua": "a comment (hyprland.lua loads the file through it)",
                           "dots/.config/hypr/custom/keybinds.lua":
                               "the file itself, the example the installer copies once",
                           [`${II}/scripts/caelestia4/nexus-keybinds-dump.lua`]: "reads it to list the binds",

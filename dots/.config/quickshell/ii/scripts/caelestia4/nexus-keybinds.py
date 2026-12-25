@@ -7,6 +7,10 @@ which hyprland.lua loads before keybinds.lua. That file wraps hl.bind, so a chan
 functions included) and only its keys change; a turned-off one is skipped; added ones are bound at its end. The file
 also defines the empty "nexus-capture" submap that Nexus enters while it waits for the new keys (Escape leaves it).
 
+A shortcut in custom/keybinds.lua takes the place of the default on the same keys (hyprland/userbinds.lua), so that
+default isn't listed; the user's own has "replaces" with its words, and an id of its own ("custom:" before the usual one),
+since the usual one is the default's. The rules are that file's, which the dump asks for the comparable form of the keys.
+
 A shortcut is every bind on one key combination (in one submap): changing it moves them all. A digit's key-code twin
 (Super + code:10 beside Super + 1, so it works on any layout) is the same keys: it is folded into the digit's shortcut
 (twinId) and goes off whenever that one is changed or off.
@@ -43,22 +47,22 @@ MODMASK = {"SHIFT": 1, "CAPS": 2, "CTRL": 4, "ALT": 8, "MOD2": 16, "MOD3": 32, "
 
 
 def split_keys(keys):
-    """("SUPER + shift + Q") -> (["SUPER", "SHIFT"] in MOD_ORDER, "Q")"""
+    """("SUPER + shift + Q") -> (["SUPER", "SHIFT"] in MOD_ORDER, "Q"). Keys pressed together stay together ("A + B")"""
     parts = [p.strip() for p in re.split(r"\s*\+\s*", keys.strip()) if p.strip()]
-    mods, key = set(), ""
+    mods, key = set(), []
     for i, p in enumerate(parts):
         up = p.upper()
         if up in MOD_ALIASES and i < len(parts) - 1:
             mods.add(MOD_ALIASES[up])
         else:
-            key = p
-    return [m for m in MOD_ORDER if m in mods], key
+            key.append(p)
+    return [m for m in MOD_ORDER if m in mods], " + ".join(key)
 
 
 def norm(keys):
     """The comparable form of a key combination: "SUPER+SHIFT+q" (the Lua hook computes the same)"""
     mods, key = split_keys(keys)
-    return "+".join(mods + [key.lower()])
+    return "+".join(mods + [key.lower().replace(" + ", "+")])
 
 
 def canonical(keys):
@@ -116,18 +120,22 @@ local function norm(keys)
         local p = raw:match("^%s*(.-)%s*$")
         if p ~= "" then parts[#parts + 1] = p end
     end
-    local mods, key = {}, ""
+    local mods, key = {}, {}
     for i, p in ipairs(parts) do
         local m = MODS[p:upper()]
-        if m and i < #parts then mods[m] = true else key = p end
+        if m and i < #parts then mods[m] = true else key[#key + 1] = p end
     end
     local out = {}
     for _, m in ipairs(ORDER) do
         if mods[m] then out[#out + 1] = m end
     end
-    out[#out + 1] = key:lower()
+    out[#out + 1] = table.concat(key, "+"):lower()
     return table.concat(out, "+")
 end
+
+-- hyprland/userbinds.lua (not in an older setup): its prefix tells a shortcut of the user's on a default's keys apart
+local own = package.loaded["hyprland.userbinds"]
+if own then own.nexus = true end
 
 local bind = hl.bind
 local define = hl.define_submap
@@ -149,7 +157,7 @@ hl.define_submap = function(name, a, b)
 end
 
 hl.bind = function(keys, dsp, opts)
-    local id = submap .. "|" .. norm(keys)
+    local id = (own and own.prefix or "") .. submap .. "|" .. norm(keys)
     if disabled[id] then return off end
     return bind(remap[id] or keys, dsp, opts)
 end
@@ -227,6 +235,32 @@ def split_desc(desc):
     return (category.strip(), title.strip()) if colon else ("", desc)
 
 
+def at_keys(b):
+    """Where a bind of the dump is: (submap, the comparable form of its keys), or None without hyprland/userbinds.lua"""
+    return (b.get("submap", ""), b["same"]) if b.get("same") else None
+
+
+def replaced_defaults(raw, st):
+    """What hyprland/userbinds.lua does when the user's file loads. Gives a bind of the user's on a default's keys an id
+    of its own, takes the defaults it replaces out of RAW and returns them: {(submap, keys): [default binds]}"""
+    default_at = {at_keys(b) for b in raw if b.get("source") == "default" and at_keys(b)}
+    taken = set()
+    for b in raw:
+        if b.get("source") == "custom" and at_keys(b) in default_at:
+            b["id"] = "custom:" + sid(b.get("submap", ""), b["keys"])
+            if not b.get("beside"):
+                taken.add(at_keys(b))
+    gone = {}
+    for b in list(raw):
+        bid = sid(b.get("submap", ""), b["keys"])
+        # (one that Nexus moved or turned off isn't on these keys)
+        if (b.get("source") == "default" and at_keys(b) in taken and not b.get("helper")
+                and bid not in st["remap"] and bid not in st["disabled"]):
+            gone.setdefault(at_keys(b), []).append(b)
+            raw.remove(b)
+    return gone
+
+
 CATEGORY_HEADER = re.compile(r"^\s*--##!\s*(.*\S)?")
 CATEGORY_END = re.compile(r"^\s*--#!\s*$")
 # Number-row and keypad key codes (keybinds.lua binds both beside the digits): code -> digit
@@ -268,10 +302,11 @@ def build(p):
     st = read_state(p)
     raw, errors = dump(p)
     disabled = set(st["disabled"])
+    gone = replaced_defaults(raw, st)
     cats_cache, text_cache = {}, {}
     groups, order = {}, []
     for b in raw:
-        bid = sid(b.get("submap", ""), b["keys"])
+        bid = b.get("id") or sid(b.get("submap", ""), b["keys"])
         g = groups.get(bid)
         if not g:
             g = groups[bid] = {"id": bid, "submap": b.get("submap", ""), "keys": canonical(b["keys"]),
@@ -310,6 +345,12 @@ def build(p):
             "status": "disabled" if bid in disabled else ("changed" if bid in st["remap"] else "default"),
             "currentKeys": canonical(st["remap"].get(bid, g["keys"])),
         })
+        old = gone.get(at_keys(first)) if g["source"] == "custom" else None
+        if old:
+            g["internal"] = False  # it stands in for a shortcut, so it is listed as one, with ignore_mods too
+            says = next((b["opts"]["description"] for b in old if isinstance(b["opts"], dict) and b["opts"].get("description")), "")
+            g["replaces"] = {"keys": canonical(old[0]["keys"]), "submap": g["submap"], "action": old[0].get("action", {}),
+                             "category": split_desc(says)[0], "descCategory": split_desc(says)[0], "title": split_desc(says)[1]}
         out.append(g)
     link_untitled(out)
     twins = fold_twins(out)
@@ -323,6 +364,7 @@ def build(p):
     # (default and changed keys both count: Hyprland may not have reloaded since the last change)
     known = {(s["submap"], norm(k)) for s in out for k in (s["keys"], s["currentKeys"])}
     known |= {(t["submap"], norm(t["keys"])) for t in twins}
+    known |= {(b.get("submap", ""), norm(b["keys"])) for binds in gone.values() for b in binds}
     for b in live_binds():
         mods = [m for m in MOD_ORDER if b.get("modmask", 0) & MODMASK[m]]
         key = b.get("key") or (f"code:{b['keycode']}" if b.get("keycode") else "")
@@ -345,7 +387,8 @@ def build(p):
     # turned off here but made outside the two files: still listed, so it can be turned back on
     listed = {s["id"] for s in out} | {t["id"] for t in twins}
     for bid in st["disabled"]:
-        if bid not in listed and "|" in bid:
+        # (not one of the user's own whose line is gone from their file)
+        if bid not in listed and "|" in bid and not bid.startswith("custom:"):
             submap, combo = bid.split("|", 1)
             parts = combo.split("+")
             keys = canonical(" + ".join(parts[:-1] + [parts[-1]]))

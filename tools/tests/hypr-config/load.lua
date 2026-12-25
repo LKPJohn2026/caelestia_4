@@ -91,7 +91,7 @@ check(ok, "hyprland.lua loads" .. (ok and "" or (": " .. tostring(err))))
 
 local want = { "hyprland.lib", "hyprland.services", "hyprland.services.create_custom_config", "hyprland.variables",
     "custom.variables", "hyprland.env", "custom.env", "hyprland.execs", "hyprland.general", "hyprland.x11scale", "hyprland.input",
-    "hyprland.animations", "hyprland.rules", "hyprland.gaming", "hyprland.colors", "hyprland.keybinds",
+    "hyprland.animations", "hyprland.rules", "hyprland.gaming", "hyprland.colors", "hyprland.userbinds", "hyprland.keybinds",
     "hyprland.specialws", "hyprland.lib.json", "hyprland.resizer", "hyprland.session", "custom.execs", "custom.general", "custom.rules",
     "custom.gaming", "custom.keybinds", "hyprland.shellOverrides.main" }
 check(table.concat(order, " ") == table.concat(want, " "), "load order: " .. table.concat(order, " "))

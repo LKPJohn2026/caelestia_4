@@ -436,7 +436,8 @@ flags files it edits to `~/.local/state/caelestia4/backup-*`; nothing else it ch
 
 **Created when missing, then yours:**
 
-- `~/.config/hypr/custom/` (put your own Hyprland settings and keybinds here), `monitors.lua`, `workspaces.lua`,
+- `~/.config/hypr/custom/` (put your own Hyprland settings and keybinds here; see [Your own
+  shortcuts](#your-own-shortcuts)), `monitors.lua`, `workspaces.lua`,
   `hyprland/shellOverrides/main.lua` and `hypridle-timeouts.conf` (both written by Nexus), `hyprland/colors.lua`,
   `hyprlock/colors.conf`, `hyprlock/lockwall.conf` (written by the colour scheme and the lock screen settings).
 - `~/.config/{fuzzel,kitty,foot,wlogout}/` (a folder that is missing or empty), `~/.config/xdg-terminals.list`,
@@ -510,6 +511,28 @@ Only the global `shell.json` is copied, not a screen's file. `tools/nexus-covera
 Caelestia key it follows, and that no Nexus row, registry `mirrors` entry or direct write (`Config.options.<path> =`,
 `setNestedValue("<path>", …)`) sets the end-4 key alone. A write with a key built at run time (the AI chat's
 `set_shell_config` tool) isn't checked; the next sync puts it back.
+
+### Your own shortcuts
+
+They go in `~/.config/hypr/custom/keybinds.lua`, a file no update touches. One on the keys of a default takes the
+default's place (`hyprland/userbinds.lua`); the order, the case and the names of the keys don't matter:
+
+```lua
+hl.bind("SUPER + SHIFT + S", hl.dsp.exec_cmd("my-screenshot"), { description = "Mine: Screenshot" })
+```
+
+- To run beside the default, as both did before 25 December 2026, add `keep_default = true` to the options.
+- Everything the defaults do on those keys goes, in that submap: a default is often two binds, the shell's and one for
+  when the shell doesn't run. That goes for the panic key (Super+Shift+Esc) too.
+- Two binds of your own on the same keys both run. A bind for certain devices only (`device`), one that only listens
+  beside others (`transparent`), and one Hyprland finds a mistake in, leave the default where it is. `ignore_mods` alone
+  doesn't.
+- Super by itself is a default too (the launcher): a bind of yours on `SUPER_L` takes it away, unless it says
+  `transparent` or `keep_default`.
+- A default you moved in Nexus > Hyprland > Keyboard shortcuts stays on its new keys. When those are yours as well, both
+  run and Nexus says so.
+- Nexus lists yours in place of the default and says which one it was. Changing yours there doesn't bring the default
+  back; removing the line from your file does.
 
 ## Undo: everything it changes
 

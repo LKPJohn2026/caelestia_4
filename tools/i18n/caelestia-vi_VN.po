@@ -11772,6 +11772,9 @@ msgstr "Nút tiến"
 msgid "From your own shortcuts file."
 msgstr "Từ tệp phím tắt riêng của bạn."
 
+msgid "It takes the place of the default “%1”."
+msgstr "Phím tắt này thay cho phím tắt mặc định “%1”."
+
 msgid "Helper keys"
 msgstr "Phím hỗ trợ"
 

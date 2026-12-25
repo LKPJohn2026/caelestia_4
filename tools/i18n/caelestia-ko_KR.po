@@ -10566,6 +10566,9 @@ msgstr "앞으로 버튼"
 msgid "From your own shortcuts file."
 msgstr "내 단축키 파일에서 가져왔습니다."
 
+msgid "It takes the place of the default “%1”."
+msgstr "기본 단축키 “%1”을(를) 대신합니다."
+
 msgid "Helper keys"
 msgstr "보조 키"
 

@@ -22,6 +22,8 @@ local TEMPLATES = {
 ]],
    ["keybinds.lua"] = [[
 -- caelestia4: your shortcuts (hl.bind). They load after the defaults and after the ones changed in Nexus.
+-- One of yours on the keys of a default takes that default's place. To have both, say keep_default:
+--   hl.bind("SUPER + Q", hl.dsp.exec_cmd("..."), { keep_default = true, description = "Mine: ..." })
 ]],
    ["rules.lua"] = [[
 -- caelestia4: your window, layer and workspace rules (hl.window_rule, hl.layer_rule, hl.workspace_rule).

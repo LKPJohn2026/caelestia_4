@@ -133,6 +133,8 @@ NexusDialog {
                 parts.push(Tr.tr("Default: %1").arg(root.names.label(s.keys)));
             if (s.source === "custom")
                 parts.push(Tr.tr("From your own shortcuts file."));
+            if (s.replaces)
+                parts.push(Tr.tr("It takes the place of the default “%1”.").arg(root.names.actionWords(s.replaces)));
             if (s.status === "added")
                 parts.push(Tr.tr("Added in Nexus."));
             if (s.mouse)

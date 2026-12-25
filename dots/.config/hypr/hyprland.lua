@@ -7,7 +7,7 @@
 --   4. hyprland/shellOverrides/main.lua, last: the settings you change in Nexus. They win over custom/ too, so a
 --      key set both in Nexus and in custom/general.lua takes Nexus's value; reset it in Nexus to let yours apply.
 -- Shortcuts are the exception: Nexus's (custom/nexus-keybinds.lua) load before the default keybinds, so yours in
--- custom/ come after both.
+-- custom/keybinds.lua come after both. One of yours on a default's keys takes the default's place (hyprland/userbinds.lua).
 
 -- Internal stuff --
 require("hyprland.lib")
@@ -35,9 +35,12 @@ require("hyprland.animations") -- caelestia4: curves and animations (split from 
 require("hyprland.rules")
 local gaming = require("hyprland.gaming") -- caelestia4: the "game" tag and what games get (tearing, VRR, background frames)
 require("hyprland.colors")
+local userbinds = require("hyprland.userbinds") -- caelestia4: your shortcuts take the place of the defaults on their keys
+userbinds.watch()
 if is_file_exists(HOME .. "/.config/hypr/custom/nexus-keybinds.lua") then require("custom.nexus-keybinds") end -- caelestia4: shortcuts changed in Nexus (before the keybinds: it changes them as they are made)
-require("hyprland.keybinds")
-require("hyprland.resizer") -- caelestia4: Caelestia's window resizer (PiP, Bitwarden, size tags)
+userbinds.wrap()
+userbinds.file("default", "hyprland.keybinds")
+userbinds.file("extra", "hyprland.resizer") -- caelestia4: Caelestia's window resizer (PiP, Bitwarden, size tags)
 require("hyprland.session") -- caelestia4: reopen apps on their workspaces at login
 
 -- Custom configurations --
@@ -55,7 +58,7 @@ if is_file_exists(HOME .. "/.config/hypr/custom/gaming.lua") then -- caelestia4:
 end
 gaming.addEffects() -- caelestia4: after every rule that adds the "game" tag, custom/gaming.lua's too (see gaming.lua)
 if is_file_exists(HOME .. "/.config/hypr/custom/keybinds.lua") then
-    require("custom.keybinds")
+    userbinds.file("user", "custom.keybinds")
 end
 
 -- Workspace rules and screens (monitors.lua is saved by Nexus > Display) --
