@@ -195,7 +195,19 @@ ShellRoot {
         interval: 50
         repeat: true
         running: true
+        // A made-up key or click lets other events in, this timer's too: never a step inside a step
+        property bool inStep: false
         onTriggered: {
+            if (inStep)
+                return;
+            inStep = true;
+            try {
+                turn();
+            } finally {
+                inStep = false;
+            }
+        }
+        function turn(): void {
             if (root.at >= root.plan.length) {
                 stop();
                 console.log("WSADDR DONE fails=" + root.fails);

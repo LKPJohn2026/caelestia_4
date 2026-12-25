@@ -379,7 +379,19 @@ ShellRoot {
         interval: 25
         running: true
         repeat: true
+        // A made-up key or click lets other events in, this timer's too: never a step inside a step
+        property bool inStep: false
         onTriggered: {
+            if (inStep)
+                return;
+            inStep = true;
+            try {
+                turn();
+            } finally {
+                inStep = false;
+            }
+        }
+        function turn(): void {
             root.still = clip.x === root.lastX && clip.y === root.lastY;
             root.lastX = clip.x;
             root.lastY = clip.y;

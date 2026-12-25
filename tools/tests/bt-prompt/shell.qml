@@ -107,7 +107,19 @@ ShellRoot {
         running: true
         repeat: true
         interval: 650
+        // A made-up key or click lets other events in, this timer's too: never a step inside a step
+        property bool inStep: false
         onTriggered: {
+            if (inStep)
+                return;
+            inStep = true;
+            try {
+                turn();
+            } finally {
+                inStep = false;
+            }
+        }
+        function turn(): void {
             const yes = root.control("pairingAccept");
             const no = root.control("pairingReject");
             const input = root.control("pairingInput");

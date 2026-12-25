@@ -72,7 +72,19 @@ ShellRoot {
         running: true
         repeat: true
         interval: 650
+        // A made-up key or click lets other events in, this timer's too: never a step inside a step
+        property bool inStep: false
         onTriggered: {
+            if (inStep)
+                return;
+            inStep = true;
+            try {
+                turn();
+            } finally {
+                inStep = false;
+            }
+        }
+        function turn(): void {
             if (step === 0) {
                 root.check(!root.win, "a window with nothing to show");
                 stub.name = root.hostile;
