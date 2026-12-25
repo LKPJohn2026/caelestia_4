@@ -1047,8 +1047,8 @@ msgstr "다른 검색어로 찾아보세요"
 msgid "Try switching to a window"
 msgstr "다른 창으로 전환해 보세요"
 
-msgid "Type \"%1\" for commands, ; clipboard, : emoji, = math, $ run, ? web"
-msgstr "\"%1\" 명령, ; 클립보드, : 이모지, = 계산, $ 실행, ? 웹"
+msgid "Search, or type \"%1\" for commands, ; clipboard, : emoji, = math, $ run, ? web"
+msgstr "검색, 또는 \"%1\" 명령, ; 클립보드, : 이모지, = 계산, $ 실행, ? 웹"
 
 msgid "Type a command to run"
 msgstr "실행할 명령 입력"
@@ -5653,8 +5653,50 @@ msgstr "동작 접두사로 나열되는 항목: 이름, 아이콘, 각 항목�
 msgid "What the action prefix lists: name, icon and the command each runs (split on spaces, no shell)"
 msgstr "동작 접두사로 나열되는 항목: 이름, 아이콘, 각 항목이 실행하는 명령(공백으로 나누며 셸을 거치지 않음)"
 
-msgid "When no app matches, offer to run the text, calculate it or search the web for it"
-msgstr "일치하는 앱이 없으면 입력한 텍스트를 실행하거나 계산하거나 웹에서 검색하도록 제안합니다"
+msgid "When nothing else matches, offer to run the text or search the web for it"
+msgstr "다른 결과가 없으면 입력한 텍스트를 실행하거나 웹에서 검색하도록 제안합니다"
+
+msgid "Search everything at once"
+msgstr "한 번에 모두 검색"
+
+msgid "Open windows"
+msgstr "열린 창"
+
+msgid "Find a window by its title or app and go to it"
+msgstr "제목이나 앱 이름으로 창을 찾아 이동합니다"
+
+msgid "Results of each kind"
+msgstr "종류별 결과 수"
+
+msgid "How many windows and how many settings show at most"
+msgstr "창과 설정을 각각 최대 몇 개까지 표시할지 정합니다"
+
+msgctxt "launcher result"
+msgid "Copy"
+msgstr "복사"
+
+msgctxt "launcher result"
+msgid "Open"
+msgstr "열기"
+
+msgctxt "launcher result"
+msgid "Go to"
+msgstr "이동"
+
+msgctxt "launcher result"
+msgid "Maths"
+msgstr "계산"
+
+msgctxt "launcher result"
+msgid "Setting"
+msgstr "설정"
+
+msgctxt "launcher result"
+msgid "Window"
+msgstr "창"
+
+msgid "Open windows, settings and sums show under the matching apps, without a prefix"
+msgstr "접두사 없이 열린 창, 설정, 계산 결과를 일치하는 앱 아래에 표시합니다"
 
 msgid "Where local .lrc lyrics files are looked for"
 msgstr "로컬 .lrc 가사 파일을 찾을 위치"

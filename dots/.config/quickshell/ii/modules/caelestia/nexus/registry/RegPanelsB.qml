@@ -185,9 +185,57 @@ QtObject {
                 route: "panels/launcher",
                 section: Tr.mark("Search"),
                 title: Tr.mark("Offer command, maths and web search"),
-                desc: Tr.mark("When no app matches, offer to run the text, calculate it or search the web for it"),
+                desc: Tr.mark("When nothing else matches, offer to run the text or search the web for it"),
                 keywords: [Tr.mark("launcher"), Tr.mark("search"), Tr.mark("fallback"), Tr.mark("command"), Tr.mark("math"), Tr.mark("web")],
                 type: "bool"
+            },
+            "e4:search.unified.enable": {
+                route: "panels/launcher",
+                section: Tr.mark("Search"),
+                title: Tr.mark("Search everything at once"),
+                desc: Tr.mark("Open windows, settings and sums show under the matching apps, without a prefix"),
+                keywords: [Tr.mark("launcher"), Tr.mark("search"), Tr.mark("apps"), Tr.mark("windows"), Tr.mark("settings"), Tr.mark("math")],
+                type: "bool"
+            },
+            "e4:search.unified.windows": {
+                route: "panels/launcher",
+                section: Tr.mark("Search"),
+                title: Tr.mark("Open windows"),
+                desc: Tr.mark("Find a window by its title or app and go to it"),
+                keywords: [Tr.mark("launcher"), Tr.mark("search"), Tr.mark("windows"), Tr.mark("switch")],
+                type: "bool",
+                requires: {
+                    id: "e4:search.unified.enable",
+                    value: true
+                }
+            },
+            "e4:search.unified.settings": {
+                route: "panels/launcher",
+                section: Tr.mark("Search"),
+                title: Tr.mark("Settings"),
+                desc: Tr.mark("Find a setting and open it"),
+                keywords: [Tr.mark("launcher"), Tr.mark("search"), Tr.mark("settings")],
+                type: "bool",
+                requires: {
+                    id: "e4:search.unified.enable",
+                    value: true
+                }
+            },
+            "e4:search.unified.perKind": {
+                route: "panels/launcher",
+                section: Tr.mark("Search tuning"),
+                title: Tr.mark("Results of each kind"),
+                desc: Tr.mark("How many windows and how many settings show at most"),
+                keywords: [Tr.mark("launcher"), Tr.mark("search"), Tr.mark("results"), Tr.mark("limit")],
+                type: "int",
+                min: 1,
+                max: 8,
+                step: 1,
+                advanced: true,
+                requires: {
+                    id: "e4:search.unified.enable",
+                    value: true
+                }
             },
             "e4:search.sloppy": {
                 route: "panels/launcher",

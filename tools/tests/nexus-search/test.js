@@ -154,11 +154,12 @@ function indexFor(lang) {
     const props = ["subPages", "pageLabels", "_cjkLetters", "_cjk", "_wordRe", "_tokenRe", "_cjkSpaceRe", "items"];
     return {
         // The ids found, best first
-        find: query => {
+        find: (query, minScore) => {
             // `parsed` and `results` are read once per object, so each query has its own
             const root = load("navpane/SearchIndex.qml", [...props, "parsed", "results"], scope);
             root.query = query;
             root.limit = 50;
+            root.minScore = minScore ?? 0;
             return Array.from(root.results.list, it => it.id);
         }
     };
@@ -224,6 +225,19 @@ for (const lang of langs) {
         const found = index.find(query);
         check(found.length === 0, `${lang}: "${query}" finds nothing${found.length ? ` (found: ${found.slice(0, 4).join(", ")})` : ""}`);
     }
+}
+
+// ---- minScore, for the launcher's mixed list: only a title that has every word, best first as ever
+{
+    const index = indexFor("en_US");
+    for (const query of ["transparency", "notification", "show sec", "volume step", "notifications notification sound"]) {
+        const all = index.find(query), strict = index.find(query, 560);
+        check(strict.length > 0 && strict.length <= all.length && strict.join() === all.slice(0, strict.length).join(),
+              `minScore 560: "${query}" finds the best of what it finds without: ${strict.join(", ")}`);
+    }
+    // a typo, a keyword, a word of the description, the section's name alone
+    for (const query of ["nterface", "ringtone", "arrives", "clock"])
+        check(index.find(query).length > 0 && index.find(query, 560).length === 0, `minScore 560: "${query}" finds nothing (${index.find(query).slice(0, 2).join(", ")} without it)`);
 }
 
 // ---- values

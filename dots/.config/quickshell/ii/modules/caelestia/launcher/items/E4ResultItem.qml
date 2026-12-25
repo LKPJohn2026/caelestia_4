@@ -1,6 +1,6 @@
 // caelestia4: a Caelestia-styled launcher row for ONE end-4 search result (LauncherSearchResult).
 // Used by AppList's "e4" state: clipboard (;), emoji (:), math (=), shell command ($), web search (?),
-// end-4 actions (/), and the fallback when no app matches. Layout mirrors AppItem/ActionItem.
+// end-4 actions (/), and the fallback when no app matches; and by MixedItem for the rows that are no app. Layout mirrors AppItem/ActionItem.
 import QtQuick
 import Quickshell
 import Quickshell.Widgets
@@ -23,7 +23,8 @@ Item {
     // caelestia4: the result's own actions (clipboard: pin to favourites / copy / delete, end-4 PR #3716) as buttons on
     // the right, shown on the selected or hovered row
     readonly property var actions: (modelData?.actions ?? []).filter(a => a?.iconType === E4M.LauncherSearchResult.IconType.Material)
-    readonly property bool showActions: actions.length > 0 && (hover.hovered || (ListView.isCurrentItem ?? false))
+    property bool current: ListView.isCurrentItem ?? false // MixedItem sets it: there the list's row is that one
+    readonly property bool showActions: actions.length > 0 && (hover.hovered || current)
 
     function activate(): void {
         const result = root.modelData;

@@ -1062,8 +1062,8 @@ msgstr "Thử tìm từ khóa khác"
 msgid "Try switching to a window"
 msgstr "Thử chuyển sang một cửa sổ"
 
-msgid "Type \"%1\" for commands, ; clipboard, : emoji, = math, $ run, ? web"
-msgstr "\"%1\" lệnh · ; bộ nhớ tạm · : emoji · = tính · $ chạy · ? web"
+msgid "Search, or type \"%1\" for commands, ; clipboard, : emoji, = math, $ run, ? web"
+msgstr "Tìm kiếm · \"%1\" lệnh · ; bộ nhớ tạm · : emoji · = tính · $ chạy · ? web"
 
 msgid "Type a command to run"
 msgstr "Gõ lệnh để chạy"
@@ -6672,8 +6672,50 @@ msgstr "Những gì tiền tố hành động liệt kê: tên, biểu tượng 
 msgid "What the action prefix lists: name, icon and the command each runs (split on spaces, no shell)"
 msgstr "Những gì tiền tố hành động liệt kê: tên, biểu tượng và lệnh mỗi mục chạy (tách theo dấu cách, không qua shell)"
 
-msgid "When no app matches, offer to run the text, calculate it or search the web for it"
-msgstr "Khi không có ứng dụng nào khớp, đề nghị chạy chữ đó, tính nó hoặc tìm nó trên web"
+msgid "When nothing else matches, offer to run the text or search the web for it"
+msgstr "Khi không có gì khác khớp, đề nghị chạy chữ đó hoặc tìm nó trên web"
+
+msgid "Search everything at once"
+msgstr "Tìm mọi thứ cùng lúc"
+
+msgid "Open windows"
+msgstr "Cửa sổ đang mở"
+
+msgid "Find a window by its title or app and go to it"
+msgstr "Tìm cửa sổ theo tiêu đề hoặc ứng dụng rồi chuyển đến đó"
+
+msgid "Results of each kind"
+msgstr "Số kết quả mỗi loại"
+
+msgid "How many windows and how many settings show at most"
+msgstr "Số cửa sổ và số cài đặt hiện nhiều nhất"
+
+msgctxt "launcher result"
+msgid "Copy"
+msgstr "Sao chép"
+
+msgctxt "launcher result"
+msgid "Open"
+msgstr "Mở"
+
+msgctxt "launcher result"
+msgid "Go to"
+msgstr "Chuyển đến"
+
+msgctxt "launcher result"
+msgid "Maths"
+msgstr "Phép tính"
+
+msgctxt "launcher result"
+msgid "Setting"
+msgstr "Cài đặt"
+
+msgctxt "launcher result"
+msgid "Window"
+msgstr "Cửa sổ"
+
+msgid "Open windows, settings and sums show under the matching apps, without a prefix"
+msgstr "Cửa sổ đang mở, cài đặt và phép tính hiện bên dưới các ứng dụng khớp, không cần tiền tố"
 
 msgid "Where local .lrc lyrics files are looked for"
 msgstr "Nơi tìm tệp lời bài hát .lrc trên máy"

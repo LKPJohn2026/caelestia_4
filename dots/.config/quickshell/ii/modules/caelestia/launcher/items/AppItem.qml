@@ -13,6 +13,13 @@ Item {
     required property DesktopEntry modelData
     required property ScreenState screenState
 
+    // caelestia4: a click and Enter (Content.qml)
+    function activate(): void {
+        if (root.modelData)
+            Apps.launch(root.modelData);
+        root.screenState.launcher = false;
+    }
+
     implicitHeight: Math.round(Tokens.sizes.launcher.itemHeight * Math.max(1, Config.appearance.font.scale)) // caelestia4: as in AppList
 
     anchors.left: parent?.left
@@ -20,10 +27,7 @@ Item {
 
     StateLayer {
         radius: Tokens.rounding.large
-        onClicked: {
-            Apps.launch(root.modelData);
-            root.screenState.launcher = false;
-        }
+        onClicked: root.activate()
     }
 
     Item {

@@ -8,7 +8,6 @@ import Caelestia.I18n
 import qs.modules.caelestia.components
 import qs.modules.caelestia.components.controls
 import qs.modules.caelestia.adapters
-import qs.modules.caelestia.launcher.services
 
 Item {
     id: root
@@ -64,23 +63,23 @@ Item {
         topPadding: Math.round((Tokens.padding.medium + Tokens.padding.large) / 2)
         bottomPadding: Math.round((Tokens.padding.medium + Tokens.padding.large) / 2)
 
-        placeholderText: Tr.tr("Type \"%1\" for commands, ; clipboard, : emoji, = math, $ run, ? web").arg(GlobalConfig.launcher.actionPrefix) // caelestia4
+        placeholderText: Tr.tr("Search, or type \"%1\" for commands, ; clipboard, : emoji, = math, $ run, ? web").arg(GlobalConfig.launcher.actionPrefix) // caelestia4
 
         onAccepted: {
             const currentItem = list.currentList?.currentItem;
             if (currentItem) {
                 if (list.showWallpapers) {
                     list.currentList.activateCurrent(); // caelestia4: upstream #2135 (folders) / #2210
-                } else if (list.currentList?.state === "e4") {
-                    currentItem.activate(); // caelestia4: end-4 search result
+                } else if (list.currentList.state !== list.currentList.displayState) {
+                    // caelestia4: nothing while the rows of the text before are still fading out: that is a command after
+                    // "$", or the first app right after ";" was typed
+                } else if (list.currentList.state === "e4" || list.currentList.state === "apps") {
+                    currentItem.activate(); // caelestia4: end-4 search result, or a row of the mixed list
                 } else if (text.startsWith(GlobalConfig.launcher.actionPrefix)) {
                     if (text.startsWith(`${GlobalConfig.launcher.actionPrefix}calc `))
                         currentItem.onClicked();
                     else
                         currentItem.modelData.onClicked(list.currentList);
-                } else {
-                    Apps.launch(currentItem.modelData);
-                    root.screenState.launcher = false;
                 }
             }
         }

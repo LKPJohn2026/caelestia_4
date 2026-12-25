@@ -1047,8 +1047,8 @@ msgstr "別の語句で検索してみてください"
 msgid "Try switching to a window"
 msgstr "ウィンドウに切り替えてみてください"
 
-msgid "Type \"%1\" for commands, ; clipboard, : emoji, = math, $ run, ? web"
-msgstr "「%1」でコマンド、; でクリップボード、: で絵文字、= で計算、$ で実行、? でウェブ検索"
+msgid "Search, or type \"%1\" for commands, ; clipboard, : emoji, = math, $ run, ? web"
+msgstr "検索、または「%1」でコマンド、; でクリップボード、: で絵文字、= で計算、$ で実行、? でウェブ検索"
 
 msgid "Type a command to run"
 msgstr "実行するコマンドを入力"
@@ -5653,8 +5653,50 @@ msgstr "アクションのプレフィックスで一覧表示されるもの: �
 msgid "What the action prefix lists: name, icon and the command each runs (split on spaces, no shell)"
 msgstr "アクションのプレフィックスで一覧表示されるもの: 名前、アイコン、それぞれが実行するコマンド（空白で分割、シェルなし）"
 
-msgid "When no app matches, offer to run the text, calculate it or search the web for it"
-msgstr "一致するアプリがないとき、テキストをコマンドとして実行、計算、ウェブ検索する候補を表示します"
+msgid "When nothing else matches, offer to run the text or search the web for it"
+msgstr "ほかに一致するものがないとき、テキストをコマンドとして実行、ウェブ検索する候補を表示します"
+
+msgid "Search everything at once"
+msgstr "まとめて検索"
+
+msgid "Open windows"
+msgstr "開いているウィンドウ"
+
+msgid "Find a window by its title or app and go to it"
+msgstr "タイトルやアプリ名でウィンドウを探して切り替えます"
+
+msgid "Results of each kind"
+msgstr "種類ごとの結果数"
+
+msgid "How many windows and how many settings show at most"
+msgstr "ウィンドウと設定をそれぞれ最大何件表示するか"
+
+msgctxt "launcher result"
+msgid "Copy"
+msgstr "コピー"
+
+msgctxt "launcher result"
+msgid "Open"
+msgstr "開く"
+
+msgctxt "launcher result"
+msgid "Go to"
+msgstr "移動"
+
+msgctxt "launcher result"
+msgid "Maths"
+msgstr "計算"
+
+msgctxt "launcher result"
+msgid "Setting"
+msgstr "設定"
+
+msgctxt "launcher result"
+msgid "Window"
+msgstr "ウィンドウ"
+
+msgid "Open windows, settings and sums show under the matching apps, without a prefix"
+msgstr "プレフィックスなしで、開いているウィンドウ、設定、計算を一致したアプリの下に表示します"
 
 msgid "Where local .lrc lyrics files are looked for"
 msgstr "ローカルの.lrc歌詞ファイルを探す場所"

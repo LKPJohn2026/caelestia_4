@@ -1047,8 +1047,8 @@ msgstr "试试搜索其他内容"
 msgid "Try switching to a window"
 msgstr "试试切换到某个窗口"
 
-msgid "Type \"%1\" for commands, ; clipboard, : emoji, = math, $ run, ? web"
-msgstr "输入“%1”使用命令，; 剪贴板，: 表情，= 计算，$ 运行，? 网页搜索"
+msgid "Search, or type \"%1\" for commands, ; clipboard, : emoji, = math, $ run, ? web"
+msgstr "搜索，或输入“%1”使用命令，; 剪贴板，: 表情，= 计算，$ 运行，? 网页搜索"
 
 msgid "Type a command to run"
 msgstr "输入要运行的命令"
@@ -5653,8 +5653,50 @@ msgstr "操作前缀列出的内容：名称、图标以及各自运行的命令
 msgid "What the action prefix lists: name, icon and the command each runs (split on spaces, no shell)"
 msgstr "操作前缀列出的内容：名称、图标以及各自运行的命令（按空格拆分，不经过 shell）"
 
-msgid "When no app matches, offer to run the text, calculate it or search the web for it"
-msgstr "没有匹配的应用时，提供将文本作为命令运行、计算或在网页上搜索的选项"
+msgid "When nothing else matches, offer to run the text or search the web for it"
+msgstr "没有其他匹配项时，提供将文本作为命令运行或在网页上搜索的选项"
+
+msgid "Search everything at once"
+msgstr "一次搜索所有内容"
+
+msgid "Open windows"
+msgstr "打开的窗口"
+
+msgid "Find a window by its title or app and go to it"
+msgstr "按标题或应用查找窗口并切换过去"
+
+msgid "Results of each kind"
+msgstr "每类结果数量"
+
+msgid "How many windows and how many settings show at most"
+msgstr "窗口和设置各自最多显示的数量"
+
+msgctxt "launcher result"
+msgid "Copy"
+msgstr "复制"
+
+msgctxt "launcher result"
+msgid "Open"
+msgstr "打开"
+
+msgctxt "launcher result"
+msgid "Go to"
+msgstr "前往"
+
+msgctxt "launcher result"
+msgid "Maths"
+msgstr "计算"
+
+msgctxt "launcher result"
+msgid "Setting"
+msgstr "设置"
+
+msgctxt "launcher result"
+msgid "Window"
+msgstr "窗口"
+
+msgid "Open windows, settings and sums show under the matching apps, without a prefix"
+msgstr "无需前缀，打开的窗口、设置和算式会显示在匹配的应用下方"
 
 msgid "Where local .lrc lyrics files are looked for"
 msgstr "查找本地 .lrc 歌词文件的位置"

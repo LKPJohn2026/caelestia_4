@@ -19,6 +19,8 @@ QtObject {
     property string query
     // How many results to show; `results.total` says how many matched
     property int limit: 50
+    // Results with a lower score() are left out; over 499 the fuzzy part, the slowest, isn't tried at all
+    property int minScore: 0
     // Live values (the changed dots, the values, is:changed) need a Setting per option: made the first time this is
     // true, then kept
     property bool active
@@ -615,6 +617,10 @@ QtObject {
     // somewhere (300-700: title words > path words > description and keywords) > fuzzy title (400-499, only when a word
     // matched nowhere). Typed accents count (see accents below)
     function score(it: var, q: string, tokens: var, rawQ: string, rawTokens: var): real {
+        // Without the fuzzy part every word has to be somewhere in the item's texts: most items are done with here, which
+        // is what lets the launcher ask at every key (Japanese, Chinese and Korean words can match across spaces)
+        if (root.minScore > 499 && tokens.some(t => !it.fTitle.includes(t) && !it.fTitleEn.includes(t) && !it.fOther.includes(t) && !root._cjk.test(t)))
+            return 0;
         // Typed accents: 30 more when the title has them, 120 less when it has other ones
         const accents = (s, raw) => s <= 0 || !rawQ ? s : root.accentsAgree(raw, rawQ) ? s + 30 : s - 120;
         let best = Math.max(accents(root.phraseScore(it.fTitle, q), it.rTitle), accents(root.phraseScore(it.fTitleEn, q), it.rTitleEn));
@@ -647,6 +653,8 @@ QtObject {
         }
         if (sum > 0)
             return 300 + Math.round(400 * sum / tokens.length) - Math.min(30, Math.round(it.fTitle.length / 6));
+        if (root.minScore > 499)
+            return 0;
         // Fuzzy, on the title (each word must match): typos
         let fuzzy = 1;
         for (const tok of tokens) {
@@ -682,7 +690,7 @@ QtObject {
             if (p.changed && !root.modified(it))
                 continue;
             const s = p.text ? root.score(it, p.text, p.tokens, p.rawText, p.rawTokens) : 1;
-            if (s > 0)
+            if (s > 0 && s >= root.minScore)
                 found.push({
                     item: it,
                     score: s
