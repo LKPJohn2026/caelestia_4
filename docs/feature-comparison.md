@@ -62,6 +62,7 @@ Status legend:
 | Feature | Status | Notes |
 |---|---|---|
 | Dash tab: user/pfp, date-time, calendar, small weather, resources, media | ✅ C | Super+Alt+←/→ change tabs while open (upstream PR #2218) |
+| Calendar: own events with a reminder (click a day, type "14:00 dentist"), Vietnam's public holidays, Vietnamese lunar dates, week numbers | ✅ added | Nexus > Language & region > Calendar; no account and no network, no repeating events; `services/CalendarEvents.qml` |
 | Media tab: player controls, cover art, visualiser, lyrics | ✅ C | lyrics: local .lrc → LRCLIB (exact match, then search) → NetEase → Kugou → QQ Music (all synced), then untimed lyrics (LRCLIB plain, lyrics.ovh) as the last resort; Kugou / QQ Music added here |
 | Performance tab: CPU, GPU, memory, storage, network | ✅ C | |
 | Weather tab: 7-day forecast, sunrise/sunset, humidity, wind | ✅ C | and the next 12 hours with the chance of rain (from the same request; the hours are the location's own), when the screen is tall enough for the row |

@@ -14127,3 +14127,84 @@ msgstr "修复失败：%1"
 
 msgid "What was off starts at the next login"
 msgstr "之前关闭的服务会在下次登录时启动"
+
+msgid "1 day before"
+msgstr "提前 1 天"
+
+msgid "1 hour before"
+msgstr "提前 1 小时"
+
+msgid "5 minutes before"
+msgstr "提前 5 分钟"
+
+msgid "10 minutes before"
+msgstr "提前 10 分钟"
+
+msgid "15 minutes before"
+msgstr "提前 15 分钟"
+
+msgid "30 minutes before"
+msgstr "提前 30 分钟"
+
+msgid "At the start"
+msgstr "开始时"
+
+msgid "Holidays"
+msgstr "节假日"
+
+msgid "How long before an event with a time. An event without one reminds you at 8:00 that day"
+msgstr "有时间的日程提前多久提醒。没有时间的日程在当天 8:00 提醒"
+
+msgid "Lunar dates"
+msgstr "农历日期"
+
+msgid "Marks public holidays in the dashboard's calendar. Worked out on this computer; extra days off announced each year are not included"
+msgstr "在仪表盘的日历中标出法定节假日。由这台电脑计算；不包括每年另行公布的额外假日"
+
+msgid "Remind me"
+msgstr "提醒我"
+
+msgid "Show the Vietnamese lunar day under each day of the dashboard's calendar"
+msgstr "在仪表盘日历的每一天下方显示越南农历日期"
+
+msgid "Show the number of each week beside the dashboard's calendar"
+msgstr "在仪表盘日历旁显示每周的周数"
+
+msgid "Vietnam"
+msgstr "越南"
+
+msgid "Week numbers"
+msgstr "周数"
+
+msgid "day off"
+msgstr "休息日"
+
+msgid "event"
+msgstr "日程"
+
+msgid "holiday"
+msgstr "节日"
+
+msgid "iso"
+msgstr "iso"
+
+msgid "lunar"
+msgstr "农历"
+
+msgid "moon"
+msgstr "月亮"
+
+msgid "public holiday"
+msgstr "法定节假日"
+
+msgid "reminder"
+msgstr "提醒"
+
+msgid "tet"
+msgstr "春节"
+
+msgid "vietnam"
+msgstr "越南"
+
+msgid "week"
+msgstr "周"

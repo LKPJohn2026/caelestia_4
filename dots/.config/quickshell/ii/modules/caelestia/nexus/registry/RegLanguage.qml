@@ -47,6 +47,87 @@ QtObject {
                     }
                 ]
             },
+            // caelestia4: read by services/CalendarEvents.qml. "auto" follows the system's region and the shell's language
+            "e4:calendar.holidays": {
+                route: "language",
+                section: Tr.mark("Calendar"),
+                title: Tr.mark("Holidays"),
+                desc: Tr.mark("Marks public holidays in the dashboard's calendar. Worked out on this computer; extra days off announced each year are not included"),
+                keywords: [Tr.mark("calendar"), Tr.mark("holiday"), Tr.mark("public holiday"), Tr.mark("day off"), Tr.mark("tet"), Tr.mark("vietnam")],
+                type: "enum",
+                options: [
+                    {
+                        value: "auto",
+                        label: Tr.mark("Automatic")
+                    },
+                    {
+                        value: "none",
+                        label: Tr.mark("None")
+                    },
+                    {
+                        value: "VN",
+                        label: Tr.mark("Vietnam")
+                    }
+                ]
+            },
+            "e4:calendar.lunarDates": {
+                route: "language",
+                section: Tr.mark("Calendar"),
+                title: Tr.mark("Lunar dates"),
+                desc: Tr.mark("Show the Vietnamese lunar day under each day of the dashboard's calendar"),
+                keywords: [Tr.mark("calendar"), Tr.mark("lunar"), Tr.mark("moon"), Tr.mark("vietnam"), Tr.mark("date")],
+                type: "bool"
+            },
+            "e4:calendar.weekNumbers": {
+                route: "language",
+                section: Tr.mark("Calendar"),
+                title: Tr.mark("Week numbers"),
+                desc: Tr.mark("Show the number of each week beside the dashboard's calendar"),
+                keywords: [Tr.mark("calendar"), Tr.mark("week"), Tr.mark("number"), Tr.mark("iso")],
+                type: "bool"
+            },
+            "e4:calendar.remindMinutes": {
+                route: "language",
+                section: Tr.mark("Calendar"),
+                title: Tr.mark("Remind me"),
+                desc: Tr.mark("How long before an event with a time. An event without one reminds you at 8:00 that day"),
+                keywords: [Tr.mark("calendar"), Tr.mark("reminder"), Tr.mark("event"), Tr.mark("notification"), Tr.mark("alarm")],
+                type: "enum",
+                options: [
+                    {
+                        value: -1,
+                        label: Tr.mark("Off")
+                    },
+                    {
+                        value: 0,
+                        label: Tr.mark("At the start")
+                    },
+                    {
+                        value: 5,
+                        label: Tr.mark("5 minutes before")
+                    },
+                    {
+                        value: 10,
+                        label: Tr.mark("10 minutes before")
+                    },
+                    {
+                        value: 15,
+                        label: Tr.mark("15 minutes before")
+                    },
+                    {
+                        value: 30,
+                        label: Tr.mark("30 minutes before")
+                    },
+                    {
+                        value: 60,
+                        label: Tr.mark("1 hour before")
+                    },
+                    {
+                        value: 1440,
+                        label: Tr.mark("1 day before")
+                    }
+                ]
+            },
             "c:services.weatherLocation": {
                 route: "language",
                 section: Tr.mark("Weather"),

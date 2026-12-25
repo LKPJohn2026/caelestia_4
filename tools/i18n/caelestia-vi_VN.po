@@ -15361,3 +15361,84 @@ msgstr "Sửa không thành công: %1"
 
 msgid "What was off starts at the next login"
 msgstr "Dịch vụ đang tắt sẽ chạy từ lần đăng nhập sau"
+
+msgid "1 day before"
+msgstr "Trước 1 ngày"
+
+msgid "1 hour before"
+msgstr "Trước 1 giờ"
+
+msgid "5 minutes before"
+msgstr "Trước 5 phút"
+
+msgid "10 minutes before"
+msgstr "Trước 10 phút"
+
+msgid "15 minutes before"
+msgstr "Trước 15 phút"
+
+msgid "30 minutes before"
+msgstr "Trước 30 phút"
+
+msgid "At the start"
+msgstr "Khi bắt đầu"
+
+msgid "Holidays"
+msgstr "Ngày lễ"
+
+msgid "How long before an event with a time. An event without one reminds you at 8:00 that day"
+msgstr "Nhắc trước bao lâu với sự kiện có giờ. Sự kiện không có giờ được nhắc lúc 8:00 cùng ngày"
+
+msgid "Lunar dates"
+msgstr "Ngày âm lịch"
+
+msgid "Marks public holidays in the dashboard's calendar. Worked out on this computer; extra days off announced each year are not included"
+msgstr "Đánh dấu ngày lễ trong lịch của bảng điều khiển. Được tính ngay trên máy này; không gồm các ngày nghỉ thêm được công bố hằng năm"
+
+msgid "Remind me"
+msgstr "Nhắc tôi"
+
+msgid "Show the Vietnamese lunar day under each day of the dashboard's calendar"
+msgstr "Hiện ngày âm lịch Việt Nam dưới mỗi ngày trong lịch của bảng điều khiển"
+
+msgid "Show the number of each week beside the dashboard's calendar"
+msgstr "Hiện số thứ tự của mỗi tuần bên cạnh lịch của bảng điều khiển"
+
+msgid "Vietnam"
+msgstr "Việt Nam"
+
+msgid "Week numbers"
+msgstr "Số tuần"
+
+msgid "day off"
+msgstr "ngày nghỉ"
+
+msgid "event"
+msgstr "sự kiện"
+
+msgid "holiday"
+msgstr "ngày lễ"
+
+msgid "iso"
+msgstr "iso"
+
+msgid "lunar"
+msgstr "âm lịch"
+
+msgid "moon"
+msgstr "mặt trăng"
+
+msgid "public holiday"
+msgstr "ngày nghỉ lễ"
+
+msgid "reminder"
+msgstr "nhắc nhở"
+
+msgid "tet"
+msgstr "tết"
+
+msgid "vietnam"
+msgstr "việt nam"
+
+msgid "week"
+msgstr "tuần"

@@ -14127,3 +14127,84 @@ msgstr "修復に失敗しました: %1"
 
 msgid "What was off starts at the next login"
 msgstr "オフだったものは次のログインで起動します"
+
+msgid "1 day before"
+msgstr "1日前"
+
+msgid "1 hour before"
+msgstr "1時間前"
+
+msgid "5 minutes before"
+msgstr "5分前"
+
+msgid "10 minutes before"
+msgstr "10分前"
+
+msgid "15 minutes before"
+msgstr "15分前"
+
+msgid "30 minutes before"
+msgstr "30分前"
+
+msgid "At the start"
+msgstr "開始時"
+
+msgid "Holidays"
+msgstr "祝日"
+
+msgid "How long before an event with a time. An event without one reminds you at 8:00 that day"
+msgstr "時刻のある予定の何分前に知らせるか。時刻のない予定は当日の8:00に知らせます"
+
+msgid "Lunar dates"
+msgstr "旧暦の日付"
+
+msgid "Marks public holidays in the dashboard's calendar. Worked out on this computer; extra days off announced each year are not included"
+msgstr "ダッシュボードのカレンダーに祝日を表示します。このPCで計算されます。毎年発表される追加の休日は含まれません"
+
+msgid "Remind me"
+msgstr "通知のタイミング"
+
+msgid "Show the Vietnamese lunar day under each day of the dashboard's calendar"
+msgstr "ダッシュボードのカレンダーの各日の下に、ベトナムの旧暦の日付を表示します"
+
+msgid "Show the number of each week beside the dashboard's calendar"
+msgstr "ダッシュボードのカレンダーの横に週番号を表示します"
+
+msgid "Vietnam"
+msgstr "ベトナム"
+
+msgid "Week numbers"
+msgstr "週番号"
+
+msgid "day off"
+msgstr "休日"
+
+msgid "event"
+msgstr "予定"
+
+msgid "holiday"
+msgstr "祝日"
+
+msgid "iso"
+msgstr "iso"
+
+msgid "lunar"
+msgstr "旧暦"
+
+msgid "moon"
+msgstr "月"
+
+msgid "public holiday"
+msgstr "祝祭日"
+
+msgid "reminder"
+msgstr "リマインダー"
+
+msgid "tet"
+msgstr "テト"
+
+msgid "vietnam"
+msgstr "ベトナム"
+
+msgid "week"
+msgstr "週"

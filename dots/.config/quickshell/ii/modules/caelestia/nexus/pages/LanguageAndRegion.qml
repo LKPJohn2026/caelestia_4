@@ -69,7 +69,7 @@ PageBase {
 
     title: Tr.tr("Language & region")
 
-    // caelestia4: sections most-used first: language, time & date, units, weather. No Advanced section: its two rows
+    // caelestia4: sections most-used first: language, time & date, calendar, units, weather. No Advanced section: its two rows
     // (GPS, date format) sit with their groups. The rows take their titles, descriptions, values and the unit menus
     // from registry/RegLanguage.qml
     RowGroup {
@@ -174,6 +174,27 @@ PageBase {
                 if (v.trim() && v !== String(shortDateRow.link.value ?? ""))
                     shortDateRow.link.set(v);
             }
+        }
+
+        // caelestia4: what the calendars show and remind of (services/CalendarEvents.qml)
+        SectionHeader {
+            text: Tr.tr("Calendar")
+        }
+
+        SelectRow {
+            setting: "e4:calendar.holidays"
+        }
+
+        ToggleRow {
+            setting: "e4:calendar.lunarDates"
+        }
+
+        ToggleRow {
+            setting: "e4:calendar.weekNumbers"
+        }
+
+        SelectRow {
+            setting: "e4:calendar.remindMinutes"
         }
 
         // Units

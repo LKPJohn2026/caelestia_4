@@ -701,6 +701,8 @@ creates when missing, or sets a few keys in, aren't copied there.
 - **State and logs**: `~/.config/caelestia4/` (`repo`: the clone's path; `push-denylist` if you made one),
   `~/.local/state/caelestia4/` (install and update logs, backups; in `shell-guard`, at most two good versions of the
   shell and two that failed, about 45 MB each, which take next to nothing extra on btrfs), `~/.local/state/caelestia`, `~/.cache/caelestia`,
+  `~/.local/state/quickshell/user/` (to-dos, notes, chats, and the calendar's events in `calendar-events.json`; one that
+  can't be read is kept beside it as `calendar-events.json.broken-<time>`),
   `~/.local/share/icons/illogical-impulse.svg`; the clone itself in `~/.local/share/caelestia_4` (or `$C4_DIR`) after
   the one-line install. With `XDG_STATE_HOME` elsewhere, `~/.local/state/quickshell` and `~/.local/state/caelestia`
   become links to it. Undo: delete them (the icon only if you had none before: it isn't replaced).

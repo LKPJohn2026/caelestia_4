@@ -1,0 +1,3 @@
+Needs this fork's Quickshell (qs) and python3; runs offscreen with a made-up home, a clock the test sets and stub
+notify-send and mv on PATH, no desktop and no notification server. tools/ci-qml.sh runs it (run.sh, passing on its
+SMOKE OK line): tools/tests/calendar-events/run.sh

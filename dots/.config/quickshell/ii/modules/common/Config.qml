@@ -785,6 +785,11 @@ Singleton {
 
             property JsonObject calendar: JsonObject {
                 property string locale: "en-GB"
+                // caelestia4: services/CalendarEvents.qml and the calendars that show it
+                property string holidays: "auto" // auto | none | a country of services/calendar/holidays.js (VN)
+                property bool lunarDates: false // the Vietnamese lunar day under each day of the dashboard's calendar
+                property bool weekNumbers: false // in the dashboard's calendar
+                property int remindMinutes: 10 // before an event with a time; -1 = no reminders at all
             }
 
             property JsonObject cheatsheet: JsonObject {

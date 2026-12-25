@@ -14127,3 +14127,84 @@ msgstr "복구 실패: %1"
 
 msgid "What was off starts at the next login"
 msgstr "꺼져 있던 것은 다음 로그인 때 시작됩니다"
+
+msgid "1 day before"
+msgstr "1일 전"
+
+msgid "1 hour before"
+msgstr "1시간 전"
+
+msgid "5 minutes before"
+msgstr "5분 전"
+
+msgid "10 minutes before"
+msgstr "10분 전"
+
+msgid "15 minutes before"
+msgstr "15분 전"
+
+msgid "30 minutes before"
+msgstr "30분 전"
+
+msgid "At the start"
+msgstr "시작할 때"
+
+msgid "Holidays"
+msgstr "공휴일"
+
+msgid "How long before an event with a time. An event without one reminds you at 8:00 that day"
+msgstr "시간이 있는 일정을 얼마나 전에 알릴지 정합니다. 시간이 없는 일정은 당일 8:00에 알립니다"
+
+msgid "Lunar dates"
+msgstr "음력 날짜"
+
+msgid "Marks public holidays in the dashboard's calendar. Worked out on this computer; extra days off announced each year are not included"
+msgstr "대시보드 캘린더에 공휴일을 표시합니다. 이 컴퓨터에서 계산하며, 해마다 발표되는 추가 휴일은 포함되지 않습니다"
+
+msgid "Remind me"
+msgstr "알림 시점"
+
+msgid "Show the Vietnamese lunar day under each day of the dashboard's calendar"
+msgstr "대시보드 캘린더의 각 날짜 아래에 베트남 음력 날짜를 표시합니다"
+
+msgid "Show the number of each week beside the dashboard's calendar"
+msgstr "대시보드 캘린더 옆에 주 번호를 표시합니다"
+
+msgid "Vietnam"
+msgstr "베트남"
+
+msgid "Week numbers"
+msgstr "주 번호"
+
+msgid "day off"
+msgstr "휴일"
+
+msgid "event"
+msgstr "일정"
+
+msgid "holiday"
+msgstr "공휴일"
+
+msgid "iso"
+msgstr "iso"
+
+msgid "lunar"
+msgstr "음력"
+
+msgid "moon"
+msgstr "달"
+
+msgid "public holiday"
+msgstr "법정 공휴일"
+
+msgid "reminder"
+msgstr "미리 알림"
+
+msgid "tet"
+msgstr "뗏"
+
+msgid "vietnam"
+msgstr "베트남"
+
+msgid "week"
+msgstr "주"
