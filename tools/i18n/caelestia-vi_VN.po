@@ -4540,6 +4540,10 @@ msgctxt "keybind: Shell"
 msgid "Restart widgets"
 msgstr "Khởi động lại tiện ích"
 
+msgctxt "keybind: Shell"
+msgid "Restart sound"
+msgstr "Khởi động lại âm thanh"
+
 msgctxt "keybind: Utilities"
 msgid "Clipboard history >> clipboard"
 msgstr "Lịch sử bộ nhớ tạm >> bộ nhớ tạm"
@@ -11338,6 +11342,57 @@ msgstr "Tiện ích màn nền và màn hình khóa tìm vị trí bằng GPS (G
 
 msgid "The installed sound theme the system sounds come from"
 msgstr "Chủ đề âm thanh đã cài, nơi lấy âm thanh hệ thống"
+
+msgid "Troubleshooting"
+msgstr "Khắc phục sự cố"
+
+msgid "Restart sound"
+msgstr "Khởi động lại âm thanh"
+
+msgid "Restarting sound…"
+msgstr "Đang khởi động lại âm thanh…"
+
+msgid "For when there is no sound, or a device is stuck. Calls and recordings lose their sound, and some apps need to be restarted"
+msgstr "Dùng khi không có tiếng hoặc một thiết bị bị treo. Cuộc gọi và bản ghi đang chạy sẽ mất tiếng, và một số ứng dụng cần được khởi động lại"
+
+msgid "Sound restarted"
+msgstr "Đã khởi động lại âm thanh"
+
+msgid "An app that stays silent needs to be restarted"
+msgstr "Ứng dụng nào vẫn không có tiếng thì cần được khởi động lại"
+
+msgid "Sound restarted, but no output device is there yet"
+msgstr "Đã khởi động lại âm thanh, nhưng chưa có thiết bị đầu ra"
+
+msgid "Check the cable, or unplug the device and plug it in again"
+msgstr "Kiểm tra dây cáp, hoặc rút thiết bị ra rồi cắm lại"
+
+msgid "Couldn't restart sound"
+msgstr "Không khởi động lại được âm thanh"
+
+msgid "The sound system didn't start again. Its log: journalctl --user -u pipewire -u wireplumber"
+msgstr "Hệ thống âm thanh không chạy lại được. Nhật ký: journalctl --user -u pipewire -u wireplumber"
+
+msgid "This computer doesn't use PipeWire"
+msgstr "Máy này không dùng PipeWire"
+
+msgid "Restart PipeWire when there is no sound"
+msgstr "Khởi động lại PipeWire khi không có tiếng"
+
+msgid "fix"
+msgstr "sửa lỗi"
+
+msgid "no sound"
+msgstr "không có tiếng"
+
+msgid "stuck"
+msgstr "bị treo"
+
+msgid "crackling"
+msgstr "rè tiếng"
+
+msgid "pipewire"
+msgstr "pipewire"
 
 msgid "The number pad types numbers right away"
 msgstr "Bàn phím số gõ ra số ngay từ đầu"

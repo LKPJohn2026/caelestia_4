@@ -17,8 +17,9 @@ Searcher {
         return search.slice(GlobalConfig.launcher.actionPrefix.length);
     }
 
-    // caelestia4: plus "Search settings", which types ">settings " (see NexusSettings)
-    list: [...variants.instances, searchSettings]
+    // caelestia4: plus "Search settings", which types ">settings " (see NexusSettings), and "Restart sound". Here, not in
+    // the plugin's default list, so that they are there for whoever has a list of their own too
+    list: [...variants.instances, searchSettings, restartSound]
     key: "searchText" // caelestia4
     useFuzzy: GlobalConfig.launcher.useFuzzy.actions
 
@@ -39,6 +40,15 @@ Searcher {
                 description: Tr.mark("Find a setting and open it"),
                 icon: "manage_search",
                 command: ["autocomplete", "settings"]
+            })
+    }
+
+    readonly property Action restartSound: Action {
+        modelData: ({
+                name: Tr.mark("Restart sound"),
+                description: Tr.mark("Restart PipeWire when there is no sound"),
+                icon: "restart_alt",
+                command: ["caelestia", "shell", "restartSound"]
             })
     }
 
@@ -71,6 +81,8 @@ Searcher {
                     Wallpapers.setRandom(); // random wallpaper from the list -> end-4 switchwall + colours
                 else if (command[1] === "shell" && command[2] === "nexus")
                     WindowFactory.create(); // Nexus control centre
+                else if (command[1] === "shell" && command[2] === "restartSound")
+                    SoundRestart.restart();
                 else
                     console.warn("[caelestia4] launcher action needs caelestia-cli, not available:", command.join(" "));
             } else {

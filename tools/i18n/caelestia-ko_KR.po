@@ -3923,6 +3923,10 @@ msgctxt "keybind: Shell"
 msgid "Restart widgets"
 msgstr "위젯 다시 시작"
 
+msgctxt "keybind: Shell"
+msgid "Restart sound"
+msgstr "오디오 다시 시작"
+
 msgctxt "keybind: Utilities"
 msgid "Clipboard history >> clipboard"
 msgstr "클립보드 기록 >> 클립보드"
@@ -10166,6 +10170,57 @@ msgstr "온도 단위"
 
 msgid "The installed sound theme the system sounds come from"
 msgstr "시스템 소리를 가져오는 설치된 소리 테마"
+
+msgid "Troubleshooting"
+msgstr "문제 해결"
+
+msgid "Restart sound"
+msgstr "오디오 다시 시작"
+
+msgid "Restarting sound…"
+msgstr "오디오 다시 시작 중…"
+
+msgid "For when there is no sound, or a device is stuck. Calls and recordings lose their sound, and some apps need to be restarted"
+msgstr "소리가 나지 않거나 장치가 응답하지 않을 때 사용합니다. 통화와 녹음의 소리가 끊기며, 일부 앱은 다시 시작해야 합니다"
+
+msgid "Sound restarted"
+msgstr "오디오를 다시 시작했습니다"
+
+msgid "An app that stays silent needs to be restarted"
+msgstr "계속 소리가 나지 않는 앱은 다시 시작해야 합니다"
+
+msgid "Sound restarted, but no output device is there yet"
+msgstr "오디오를 다시 시작했지만 아직 출력 장치가 없습니다"
+
+msgid "Check the cable, or unplug the device and plug it in again"
+msgstr "케이블을 확인하거나 장치를 뽑았다가 다시 연결하세요"
+
+msgid "Couldn't restart sound"
+msgstr "오디오를 다시 시작할 수 없습니다"
+
+msgid "The sound system didn't start again. Its log: journalctl --user -u pipewire -u wireplumber"
+msgstr "오디오 시스템이 다시 시작되지 않았습니다. 로그: journalctl --user -u pipewire -u wireplumber"
+
+msgid "This computer doesn't use PipeWire"
+msgstr "이 컴퓨터는 PipeWire를 사용하지 않습니다"
+
+msgid "Restart PipeWire when there is no sound"
+msgstr "소리가 나지 않을 때 PipeWire를 다시 시작합니다"
+
+msgid "fix"
+msgstr "해결"
+
+msgid "no sound"
+msgstr "소리 안 남"
+
+msgid "stuck"
+msgstr "멈춤"
+
+msgid "crackling"
+msgstr "잡음"
+
+msgid "pipewire"
+msgstr "pipewire"
 
 msgid "The number pad types numbers right away"
 msgstr "숫자 키패드로 바로 숫자를 입력할 수 있습니다"

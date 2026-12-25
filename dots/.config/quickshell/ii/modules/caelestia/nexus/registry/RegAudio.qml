@@ -114,6 +114,15 @@ QtObject {
                 desc: Tr.mark("The installed sound theme the system sounds come from"),
                 keywords: [Tr.mark("sound"), Tr.mark("theme"), Tr.mark("freedesktop"), Tr.mark("system sounds"), Tr.mark("alert"), Tr.mark("beep")],
                 type: "string"
+            },
+
+            // Audio > Troubleshooting: a button, for the search only
+            "x:audio.restartSound": {
+                route: "audio",
+                section: Tr.mark("Troubleshooting"),
+                title: Tr.mark("Restart sound"),
+                desc: Tr.mark("For when there is no sound, or a device is stuck. Calls and recordings lose their sound, and some apps need to be restarted"),
+                keywords: [Tr.mark("audio"), Tr.mark("fix"), Tr.mark("no sound"), Tr.mark("stuck"), Tr.mark("crackling"), Tr.mark("pipewire"), Tr.mark("restart")]
             }
         })
 }

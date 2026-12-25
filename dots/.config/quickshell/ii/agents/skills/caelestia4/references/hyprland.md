@@ -91,7 +91,8 @@ To change the keys of an existing shortcut, tell the user to use Nexus > Hyprlan
 shortcuts in `custom/keybinds.lua`. Check `list` first so the keys are free: a bind there takes the place of every default
 on the same keys. `keep_default = true` in its options lets both run.
 
-Some shortcuts to know: Super+I opens Nexus, Ctrl+Super+R restarts the shell, Super+L locks.
+Some shortcuts to know: Super+I opens Nexus, Ctrl+Super+R restarts the shell, Ctrl+Super+Shift+R restarts
+sound (PipeWire), Super+L locks.
 
 ## Layouts
 

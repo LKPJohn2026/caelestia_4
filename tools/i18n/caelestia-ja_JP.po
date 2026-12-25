@@ -3923,6 +3923,10 @@ msgctxt "keybind: Shell"
 msgid "Restart widgets"
 msgstr "ウィジェットを再起動"
 
+msgctxt "keybind: Shell"
+msgid "Restart sound"
+msgstr "サウンドを再起動"
+
 msgctxt "keybind: Utilities"
 msgid "Clipboard history >> clipboard"
 msgstr "クリップボード履歴 >> クリップボード"
@@ -10166,6 +10170,57 @@ msgstr "温度の単位"
 
 msgid "The installed sound theme the system sounds come from"
 msgstr "システムサウンドに使う、インストール済みのサウンドテーマ"
+
+msgid "Troubleshooting"
+msgstr "トラブルシューティング"
+
+msgid "Restart sound"
+msgstr "サウンドを再起動"
+
+msgid "Restarting sound…"
+msgstr "サウンドを再起動しています…"
+
+msgid "For when there is no sound, or a device is stuck. Calls and recordings lose their sound, and some apps need to be restarted"
+msgstr "音が出ないときや、デバイスが反応しないときに使います。通話や録音の音は途切れ、一部のアプリは再起動が必要です"
+
+msgid "Sound restarted"
+msgstr "サウンドを再起動しました"
+
+msgid "An app that stays silent needs to be restarted"
+msgstr "音が出ないままのアプリは再起動してください"
+
+msgid "Sound restarted, but no output device is there yet"
+msgstr "サウンドを再起動しましたが、出力デバイスがまだありません"
+
+msgid "Check the cable, or unplug the device and plug it in again"
+msgstr "ケーブルを確認するか、デバイスを抜いて挿し直してください"
+
+msgid "Couldn't restart sound"
+msgstr "サウンドを再起動できませんでした"
+
+msgid "The sound system didn't start again. Its log: journalctl --user -u pipewire -u wireplumber"
+msgstr "サウンドシステムが起動しませんでした。ログ: journalctl --user -u pipewire -u wireplumber"
+
+msgid "This computer doesn't use PipeWire"
+msgstr "このPCはPipeWireを使用していません"
+
+msgid "Restart PipeWire when there is no sound"
+msgstr "音が出ないときにPipeWireを再起動します"
+
+msgid "fix"
+msgstr "修復"
+
+msgid "no sound"
+msgstr "音が出ない"
+
+msgid "stuck"
+msgstr "反応しない"
+
+msgid "crackling"
+msgstr "音割れ"
+
+msgid "pipewire"
+msgstr "pipewire"
 
 msgid "The number pad types numbers right away"
 msgstr "テンキーですぐに数字を入力できます"

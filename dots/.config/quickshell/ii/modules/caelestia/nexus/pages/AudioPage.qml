@@ -9,6 +9,7 @@ import qs.modules.caelestia.adapters
 import qs.modules.caelestia.components.controls
 import qs.modules.caelestia.utils
 import qs.modules.caelestia.nexus.common
+import qs.modules.caelestia.nexus.pages.network // caelestia4: keep (ActionMark)
 import qs.modules.caelestia.nexus.pages.services // caelestia4: keep (ScaledOption)
 
 PageBase {
@@ -206,6 +207,25 @@ PageBase {
             menuItems: root.themeItems
             fallbackText: String(themeRow.link.value ?? "")
             menuOnTop: true
+        }
+
+        // caelestia4: the sound system itself (adapters/SoundRestart.qml), also in the audio popout and the launcher
+        SectionHeader {
+            text: Tr.tr("Troubleshooting")
+        }
+
+        RowButton {
+            first: true
+            last: true
+            icon: "restart_alt"
+            text: SoundRestart.busy ? Tr.tr("Restarting sound…") : Tr.tr("Restart sound")
+            subtext: Tr.tr("For when there is no sound, or a device is stuck. Calls and recordings lose their sound, and some apps need to be restarted")
+            disabled: SoundRestart.busy
+            onClicked: SoundRestart.restart()
+
+            ActionMark {
+                sid: "x:audio.restartSound"
+            }
         }
     }
 }

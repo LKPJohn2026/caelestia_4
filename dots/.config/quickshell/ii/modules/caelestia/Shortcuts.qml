@@ -21,6 +21,15 @@ Scope {
         onPressed: WindowFactory.create()
     }
 
+    // caelestia4: Ctrl+Super+Shift+R (keybinds.lua, which restarts the sound itself when the shell is down)
+    // qmllint disable unresolved-type
+    CustomShortcut {
+        // qmllint enable unresolved-type
+        name: "restartSound"
+        description: "Restart sound"
+        onPressed: SoundRestart.restart()
+    }
+
     // qmllint disable unresolved-type
     CustomShortcut {
         // qmllint enable unresolved-type

@@ -128,8 +128,11 @@ Singleton {
         root.streams = newStreams;
     }
 
-    onSinkChanged: {
-        if (!sink?.ready)
+    // caelestia4: while the sound system restarts (SoundRestart.qml) the devices go and come back: no message then. When
+    // that is over they are compared once, so one is shown only if it really is another device. The first device is only
+    // remembered, and "Dummy Output", which is there before it at login, isn't one
+    function noticeSink(): void {
+        if (!sink?.ready || SoundRestart.busy || (!previousSinkName && !SoundRestart.isDevice(sink)))
             return;
 
         const newSinkName = sink.description || sink.name || Tr.trCtx("Unknown device", "unknown audio device");
@@ -140,8 +143,8 @@ Singleton {
         previousSinkName = newSinkName;
     }
 
-    onSourceChanged: {
-        if (!source?.ready)
+    function noticeSource(): void {
+        if (!source?.ready || SoundRestart.busy || (!previousSourceName && !SoundRestart.isDevice(source)))
             return;
 
         const newSourceName = source.description || source.name || Tr.trCtx("Unknown device", "unknown audio device");
@@ -152,12 +155,44 @@ Singleton {
         previousSourceName = newSourceName;
     }
 
+    onSinkChanged: noticeSink()
+    onSourceChanged: noticeSource()
+
+    // caelestia4: a device is often the default before it is ready
+    Connections {
+        function onReadyChanged(): void {
+            root.noticeSink();
+        }
+
+        target: root.sink
+    }
+
+    Connections {
+        function onReadyChanged(): void {
+            root.noticeSource();
+        }
+
+        target: root.source
+    }
+
+    // caelestia4: without any device there is a message of its own, and the one from before may still come back
+    Connections {
+        function onBusyChanged(): void {
+            if (SoundRestart.isDevice(root.sink))
+                root.noticeSink();
+            if (SoundRestart.isDevice(root.source))
+                root.noticeSource();
+        }
+
+        target: SoundRestart
+    }
+
     // Populate immediately: Pipewire.nodes may already be filled by the time this
     // lazily-loaded singleton is created, so onValuesChanged would never fire.
     Component.onCompleted: {
         refreshNodes();
-        previousSinkName = sink?.description || sink?.name || Tr.trCtx("Unknown device", "unknown audio device");
-        previousSourceName = source?.description || source?.name || Tr.trCtx("Unknown device", "unknown audio device");
+        noticeSink();
+        noticeSource();
     }
 
     Connections {

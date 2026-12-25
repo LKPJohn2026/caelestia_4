@@ -210,9 +210,21 @@ Item {
             }
         }
 
+        // caelestia4: for when there is no sound (adapters/SoundRestart.qml)
         IconTextButton {
             Layout.fillWidth: true
             Layout.topMargin: Tokens.spacing.medium
+            type: IconTextButton.Tonal
+            verticalPadding: Tokens.padding.extraSmall
+            text: SoundRestart.busy ? Tr.tr("Restarting sound…") : Tr.tr("Restart sound")
+            icon: "restart_alt"
+            disabled: SoundRestart.busy
+
+            onClicked: SoundRestart.restart()
+        }
+
+        IconTextButton {
+            Layout.fillWidth: true
             inactiveColour: Colours.palette.m3primaryContainer
             inactiveOnColour: Colours.palette.m3onPrimaryContainer
             verticalPadding: Tokens.padding.extraSmall

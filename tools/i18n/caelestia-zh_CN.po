@@ -3923,6 +3923,10 @@ msgctxt "keybind: Shell"
 msgid "Restart widgets"
 msgstr "重启小组件"
 
+msgctxt "keybind: Shell"
+msgid "Restart sound"
+msgstr "重启音频"
+
 msgctxt "keybind: Utilities"
 msgid "Clipboard history >> clipboard"
 msgstr "剪贴板历史 >> 剪贴板"
@@ -10166,6 +10170,57 @@ msgstr "温度单位"
 
 msgid "The installed sound theme the system sounds come from"
 msgstr "系统声音所用的已安装声音主题"
+
+msgid "Troubleshooting"
+msgstr "故障排除"
+
+msgid "Restart sound"
+msgstr "重启音频"
+
+msgid "Restarting sound…"
+msgstr "正在重启音频…"
+
+msgid "For when there is no sound, or a device is stuck. Calls and recordings lose their sound, and some apps need to be restarted"
+msgstr "用于没有声音或设备卡住时。通话和录制会失去声音，部分应用需要重新启动"
+
+msgid "Sound restarted"
+msgstr "音频已重启"
+
+msgid "An app that stays silent needs to be restarted"
+msgstr "仍然没有声音的应用需要重新启动"
+
+msgid "Sound restarted, but no output device is there yet"
+msgstr "音频已重启，但还没有输出设备"
+
+msgid "Check the cable, or unplug the device and plug it in again"
+msgstr "请检查线缆，或拔下设备后重新插入"
+
+msgid "Couldn't restart sound"
+msgstr "无法重启音频"
+
+msgid "The sound system didn't start again. Its log: journalctl --user -u pipewire -u wireplumber"
+msgstr "音频系统没有重新启动。日志：journalctl --user -u pipewire -u wireplumber"
+
+msgid "This computer doesn't use PipeWire"
+msgstr "这台电脑没有使用 PipeWire"
+
+msgid "Restart PipeWire when there is no sound"
+msgstr "没有声音时重启 PipeWire"
+
+msgid "fix"
+msgstr "修复"
+
+msgid "no sound"
+msgstr "没有声音"
+
+msgid "stuck"
+msgstr "卡住"
+
+msgid "crackling"
+msgstr "爆音"
+
+msgid "pipewire"
+msgstr "pipewire"
 
 msgid "The number pad types numbers right away"
 msgstr "小键盘可直接输入数字"

@@ -6,6 +6,7 @@ import Quickshell.Io
 import Quickshell.Services.Pipewire
 import qs.services as E4 // caelestia4: keep
 import qs.modules.common as E4C // caelestia4: keep
+import qs.modules.caelestia.adapters
 import "adapters/games.js" as Games
 
 // caelestia4: mute games while they are in the background.
@@ -21,6 +22,10 @@ import "adapters/games.js" as Games
 // application.process.id and a client id pw-dump hasn't mapped yet. A client that is missing from the dump (it
 // connected just after it) is retried with a backoff (1 s doubling to 30 s), not every second. New streams, streams
 // becoming ready or getting new properties, and mute changes are followed through each stream's own signals.
+// When the sound system is restarted (adapters/SoundRestart.qml) every stream comes back under a new id, and WirePlumber
+// remembers whether it was muted. So the games are unmuted first, nothing is done meanwhile, and they are muted again
+// when it is over. WirePlumber saves a change only a moment later, so a game can still come back muted: `claims` knows
+// for a while that this was not the user.
 // Toggle: quick toggle "Mute games in background" / caelestia.backgroundMute.enable.
 Scope {
     id: root
@@ -41,6 +46,8 @@ Scope {
 
     property var mutedByUs: ({}) // PwNode id -> true
     property var clientPids: ({}) // PipeWire client id -> process id, from pw-dump
+    readonly property bool paused: SoundRestart.busy
+    property var claims: ({}) // "process id/stream name" -> true: muted here before the restart
     property int retryDelay: 1000 // next pw-dump retry for a client missing from the dump (doubles, max 30 s)
 
     function streamPid(stream: PwNode): int {
@@ -48,20 +55,32 @@ Scope {
         return parseInt(props["application.process.id"] ?? clientPids[props["client.id"]] ?? "-1");
     }
 
+    function claimKey(stream: PwNode): string {
+        return `${streamPid(stream)}/${stream.name}`;
+    }
+
     function apply(): void {
-        const muted = Object.assign({}, mutedByUs);
+        if (paused)
+            return;
+        // Only the streams that are there: PipeWire gives the id of one that is gone to another
+        const muted = {};
         for (const stream of streams) {
-            if (!stream.ready || !stream.audio)
+            if (!stream.ready || !stream.audio) {
+                if (mutedByUs[stream.id])
+                    muted[stream.id] = true;
                 continue;
+            }
             const pid = streamPid(stream);
             const isGame = gamePids.includes(pid);
             const background = cfg.enable && isGame && pid !== focusedPid;
+            const ours = mutedByUs[stream.id] || (stream.audio.muted && claims[claimKey(stream)]);
             if (background && !stream.audio.muted) {
                 stream.audio.muted = true;
                 muted[stream.id] = true;
-            } else if (!background && muted[stream.id]) {
+            } else if (!background && ours) {
                 stream.audio.muted = false;
-                delete muted[stream.id];
+            } else if (ours) {
+                muted[stream.id] = true;
             }
         }
         mutedByUs = muted;
@@ -97,6 +116,12 @@ Scope {
         Qt.callLater(root.apply);
     }
 
+    onPausedChanged: {
+        if (!paused) {
+            claimsTimer.restart();
+            update();
+        }
+    }
     onFocusedPidChanged: apply()
     onGamePidsChanged: update()
     onStreamsChanged: update()
@@ -108,6 +133,29 @@ Scope {
         function onEnableChanged(): void {
             root.update();
         }
+    }
+
+    Connections {
+        target: SoundRestart
+
+        function onAboutToRestart(): void {
+            const claimed = {};
+            for (const stream of root.streams)
+                if (root.mutedByUs[stream.id])
+                    claimed[root.claimKey(stream)] = true;
+            claimsTimer.stop();
+            root.claims = claimed;
+            root.restoreAll();
+            root.clientPids = {}; // the clients get new ids too
+        }
+    }
+
+    // Long enough for the games to connect again and for WirePlumber to give their streams the old state
+    Timer {
+        id: claimsTimer
+
+        interval: 10000
+        onTriggered: root.claims = {}
     }
 
     // Per-stream signals, replacing the old 1 s re-check while a game ran: readiness and properties arrive after the

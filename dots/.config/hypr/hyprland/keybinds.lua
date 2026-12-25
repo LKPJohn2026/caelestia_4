@@ -99,6 +99,10 @@ hl.bind("CTRL + SUPER + T", hl.dsp.exec_cmd(qsIsAlive .. " || " .. qsScripts .. 
 -- caelestia4: the shell is a unit (caelestia4-shell.service), restart it through systemd
 hl.bind("CTRL + SUPER + R", hl.dsp.exec_cmd("systemctl --user restart caelestia4-shell.service"),
     { description = "Shell: Restart widgets" })
+-- caelestia4: for when there is no sound: PipeWire and WirePlumber again (Nexus > Audio > Restart sound). By the script
+-- alone when the shell is down
+hl.bind("CTRL + SUPER + SHIFT + R", hl.dsp.global("caelestia:restartSound"), { description = "Shell: Restart sound" })
+hl.bind("CTRL + SUPER + SHIFT + R", hl.dsp.exec_cmd(qsIsAlive .. " || " .. qsScripts .. "/caelestia4/restart-audio.sh"))
 
 --##! Utilities
 --# Screenshot, Record, OCR, Color picker, Clipboard history
