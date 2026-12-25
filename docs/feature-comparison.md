@@ -210,6 +210,7 @@ Status legend:
 | Settings app | 🔁 Equivalent | Caelestia's Nexus is the one settings app (Super+I); it has every row end-4's had, and end-4's was removed 2026-10-27 |
 | Welcome / first-run app | ❌ Missing | removed 2026-10-27 with end-4's settings app; docs/install.md covers the first login |
 | Clipboard history (cliphist) | ✅ | launcher `;` and Super+V |
+| Copied text stays after its app closes | ✅ new | `wl-clip-persist`, a unit of the session ([uwsm.md](uwsm.md#the-clipboard-after-an-app-closes)) |
 | Emoji picker | ✅ | launcher `:` and Super+. |
 | Music recognition (SongRec) | ✅ E→C | toggle |
 | Colour picker, screenshot, record keybinds | ✅ | |

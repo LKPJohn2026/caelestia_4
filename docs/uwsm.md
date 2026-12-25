@@ -18,6 +18,7 @@ Then log out and pick **Hyprland (uwsm-managed)**.
 | Environment | `hypr/hyprland/env.lua`, `hypr/custom/env.lua` (`hl.env`) | `~/.config/uwsm/env-hyprland` (repo: `dots/.config/uwsm/`) + `env-hyprland.d/caelestia4-local.sh` (repo: `dots-extra/uwsm/`), exported to systemd/D-Bus |
 | Shell | child of Hyprland | `caelestia4-shell.service` (Restart=on-failure, journald, session-graphical.slice); Ctrl+Super+R restarts the unit |
 | Clipboard history, GeoClue agent | exec in `execs.lua` | `caelestia4-cliphist@{text,image}`, `caelestia4-geoclue-agent` |
+| Copied text after its app closes | gone | stays: `caelestia4-clip-persist` (if `wl-clip-persist` is installed), see below |
 | EasyEffects | exec in `execs.lua` (if installed) | `caelestia4-easyeffects` (if installed), background-graphical.slice |
 | Memory pressure | systemd-oomd watches the whole user slice (swap) | also `app-graphical.slice` (drop-in, 60 % pressure for 30 s): kills the one app scope causing it; the shell is in session-graphical.slice and is spared |
 | Settings app, task manager, mixer, Bluetooth/network apps, recordings, `$` run commands | children of the shell | own unit each via `AppLauncher.exec` (survive a shell restart) |
@@ -43,6 +44,19 @@ their own unit, terminal commands with `uwsm-app -T` (`$` commands, the calculat
 `@term …` fallbacks). The terminal is the first entry of `~/.config/xdg-terminals.list` (xdg-terminal-exec spec;
 Settings > Apps > Terminal; installed with `kitty.desktop` if missing). Quickshell's `DesktopEntry.execute()` ignores
 `Terminal=true`, which is why launches don't use it.
+
+## The clipboard after an app closes
+On Wayland an app hands over what it copied itself, so it used to be gone once the app closed (it was still in the
+clipboard history). `caelestia4-clip-persist` runs [wl-clip-persist](https://github.com/Linus789/wl-clip-persist), which
+takes over each copy of text or a picture. It leaves alone what only the app can serve in full, so that is still gone
+with the app: a copy a password manager marks secret (KeePassXC and others also clear those themselves), office documents,
+files cut or copied in a file manager, drawings from Inkscape, and anything over
+32 MiB. The formats are listed in the unit. The primary selection (select, then middle click) is not touched, and the
+history keeps one entry, not two.
+
+A password manager that doesn't mark its copies can't be told apart from any other app: what it copies stays, as it does in
+the clipboard history. To do without the unit, `systemctl --user edit caelestia4-clip-persist`, write `[Unit]` and
+`ConditionPathExists=/off`, and log in again; an update keeps that.
 
 ## System tray
 `caelestia4-sni-watcher` (scripts/caelestia4/sni-watcher.py) is started before the shell (`Wants=`/`After=` in

@@ -71,7 +71,7 @@ All of it comes from PKGBUILDs in this repo, which you can read first. `./instal
 |---|---|---|
 | **Session** | Hyprland ≥ 0.55 (the config is Lua), uwsm, hypridle, hyprlock, hyprpicker, hyprsunset, xdg-desktop-portal-hyprland | repos |
 | **end-4's dependencies** | metapackages in `sdata/dist-arch/illogical-impulse-*`: audio (PipeWire, cava…), backlight, basic tools, fonts and themes, hyprland, kde (`gnome-keyring`, NetworkManager), portals, Python, screen capture (grim, slurp, gpu-screen-recorder…), toolkit, widgets, MicroTeX, the Bibata cursor | repos + AUR |
-| **This fork's** | `sdata/dist-arch/illogical-impulse-caelestia4`: the plugin's build tools, `bluez`, `btop`, `ddcutil`, `socat`, `uwsm`… | repos + AUR |
+| **This fork's** | `sdata/dist-arch/illogical-impulse-caelestia4`: the plugin's build tools, `bluez`, `btop`, `ddcutil`, `socat`, `uwsm`, `wl-clip-persist` (MIT)… | repos + AUR |
 | **Built here** | `packaging/caelestia4-*`: Quickshell pinned to a known-good commit, the Qt theme (qtengine), the Open / Save dialogs (Wormhole), the file manager (Atlas), caelestia-cli (colour schemes, app themes); and the Caelestia QML plugin, into `~/.local/lib/qt6/qml` | built with `makepkg` |
 | **From the AUR** | `breeze-plus`, `darkly-bin`, `libcava`, `otf-space-grotesk`, `python-materialyoucolor`, `qt6-m3shapes-git`, `ttf-readex-pro`, `ttf-rubik-vf`, `ttf-twemoji` (and `wlogout` on plain Arch; CachyOS has it) | yay / paru |
 | **Login screen** (only without one) | `greetd`, `greetd-regreet` | repos |
@@ -606,7 +606,7 @@ creates when missing, or sets a few keys in, aren't copied there.
     once there);
   - user units in `~/.config/systemd/user/`: `caelestia4-shell`, `caelestia4-sni-watcher`,
     `caelestia4-cliphist@text`, `caelestia4-cliphist@image`, `caelestia4-geoclue-agent`, and when the app is installed
-    `caelestia4-fcitx5`, `caelestia4-easyeffects`, `caelestia4-kdeconnectd`, `caelestia4-kdeconnect-indicator`; enabled
+    `caelestia4-clip-persist` (`wl-clip-persist`), `caelestia4-fcitx5`, `caelestia4-easyeffects`, `caelestia4-kdeconnectd`, `caelestia4-kdeconnect-indicator`; enabled
     for `graphical-session.target` but started only in this session (`ConditionEnvironment=CAELESTIA4_UWSM=1`); and
     the drop-in `app-graphical.slice.d/caelestia4-oomd.conf`;
   - `~/.local/share/wayland-sessions/hyprland.desktop`, the entry `uwsm start hyprland.desktop` reads;
@@ -614,7 +614,7 @@ creates when missing, or sets a few keys in, aren't copied there.
   - copies of the fcitx5, KDE Connect and GeoClue autostart entries in `~/.config/autostart/` with
     `NotShowIn=Hyprland`, when that unit is enabled and you had no copy.
 
-  Undo: `systemctl --user disable caelestia4-shell caelestia4-sni-watcher caelestia4-cliphist@text caelestia4-cliphist@image caelestia4-geoclue-agent caelestia4-fcitx5 caelestia4-easyeffects caelestia4-kdeconnectd caelestia4-kdeconnect-indicator`,
+  Undo: `systemctl --user disable caelestia4-shell caelestia4-sni-watcher caelestia4-cliphist@text caelestia4-cliphist@image caelestia4-geoclue-agent caelestia4-clip-persist caelestia4-fcitx5 caelestia4-easyeffects caelestia4-kdeconnectd caelestia4-kdeconnect-indicator`,
   delete `env-hyprland`, the units and the drop-in, then `systemctl --user daemon-reload`. `caelestia4-local.sh`,
   `hyprland.desktop`, `xdg-terminals.list` and the autostart copies are only written when missing: delete them only if
   you had none before.

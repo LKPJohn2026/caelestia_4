@@ -1,0 +1,28 @@
+# caelestia4: what was copied stays on the clipboard after its app closes. On Wayland the app itself hands over what it
+# copied, so it was gone with the app; wl-clip-persist reads each copy and offers it in the app's place.
+# Enabled by tools/uwsm-setup.sh only when wl-clip-persist is installed.
+#
+# It takes a copy only when every format it is offered in matches the expression below; all others stay their app's:
+#  - taken: text and images, the old X11 names for text, and the private formats that come with text from kitty
+#    (application/glfw+clipboard-*), Chromium and Electron (chromium/x-*) and GTK (GTK_TEXT_BUFFER_CONTENTS)
+#  - left alone: a copy a password manager marks secret (x-kde-passwordManagerHint), which that app also takes back
+#    itself; office documents and files cut or copied in a file manager, which come with formats of their own; pictures
+#    with their editor's own format (Inkscape), which it writes on demand
+# More than 32 MiB in all formats together isn't taken either. The primary selection (middle click) is never touched.
+# Clipboard history sees such a copy twice, the app's and this one; cliphist keeps one entry for the same content.
+[Unit]
+Description=Copied text stays after its app closes
+PartOf=graphical-session.target
+ConditionEnvironment=CAELESTIA4_UWSM=1
+ConditionFileIsExecutable=/usr/bin/wl-clip-persist
+After=graphical-session.target
+
+[Service]
+Type=exec
+# ($$ is one $ for systemd; [+] instead of a backslash, which it would read itself)
+ExecStart=/usr/bin/wl-clip-persist --clipboard regular --disable-timestamps --selection-size-limit 33554432 --all-mime-type-regex '(?i)^(text/.+|image/(?!x-inkscape).+|(utf8_|compound_)?(text|string)|targets|multiple|timestamp|save_targets|gtk_text_buffer_contents|application/glfw[+]clipboard-.+|chromium/x-.+)$$'
+Restart=on-failure
+Slice=background-graphical.slice
+
+[Install]
+WantedBy=graphical-session.target

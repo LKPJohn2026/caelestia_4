@@ -2,7 +2,7 @@
 groups=(illogical-impulse)
 pkgname=illogical-impulse-caelestia4
 pkgver=1.0
-pkgrel=5
+pkgrel=6
 pkgdesc='Caelestia shell dependencies of caelestia_4'
 arch=(any)
 license=(None)
@@ -28,6 +28,7 @@ depends=(
   ddcutil # external monitors' brightness
   python-gobject # the tray watcher and the system file dialog
   socat # pausing a video wallpaper
+  wl-clip-persist # copied text stays after its app closes (caelestia4-clip-persist.service)
 )
 # /dev/uinput for whoever is logged in at this PC, which ydotool (the on-screen keyboard, pasting from the clipboard
 # history) needs. ydotool's own rule is for the input group, whose members can also read every key anyone types
