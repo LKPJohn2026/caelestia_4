@@ -24,9 +24,14 @@ Item {
     property var sameWallpaper: (a, b) => Wallpapers.sameWallpaper(a, b)
     property string shownSource
     property bool quietSwap
+    // what is seen is the source and nothing else: not on its way to another picture, nor waiting for one to load. (The
+    // same picture swapped in quietly holds the old frame at progress 0 for a moment, which looks the same)
+    property bool changing: true
+    readonly property bool settled: !changing && (quietSwap || transition.progress >= 1)
 
     onSourceChanged: {
         quietSwap = sameWallpaper(shownSource, source);
+        changing = changing || !quietSwap || transition.progress < 1;
         shownSource = source;
         transition.stop();
 
@@ -64,6 +69,7 @@ Item {
             transition.jumpToEnd();
         else
             transition.start();
+        changing = false; // (after start(): the progress says the rest)
     }
 
     ShaderEffectSource {

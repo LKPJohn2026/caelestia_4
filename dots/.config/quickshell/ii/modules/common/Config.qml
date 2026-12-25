@@ -655,6 +655,12 @@ Singleton {
                 }
                 property bool widgetsLocked: false // right-click a widget to lock or unlock them all
                 property bool readableText: true // text on the bare wallpaper as light or dark as the picture under it needs (services/WallpaperTone.qml)
+                // caelestia4: the person or object of the wallpaper stands in front of the desktop clock (services/SubjectCut.qml).
+                // It needs a model that is only downloaded when the user says yes in Nexus. skip: wallpapers left out
+                property JsonObject depth: JsonObject {
+                    property bool enable: false
+                    property list<string> skip: []
+                }
                 property bool showGrid: true // a grid while a widget is dragged (they snap to it)
                 property bool showSnapLines: true // where a dropped widget's edges are, for a moment
                 property bool saveToPreset: true // widgets moved with the mouse are saved into the preset applied last (services/PresetLayout.qml)

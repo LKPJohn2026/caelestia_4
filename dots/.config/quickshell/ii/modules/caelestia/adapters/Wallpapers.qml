@@ -316,6 +316,11 @@ Searcher {
         return fitEnabled && fitted[path] ? fitted[path] : path;
     }
 
+    // The wallpaper a shown path is of: the original of a copy, of any mode
+    function originalOf(path: string): string {
+        return copyOf[path] ?? Object.keys(fitted).find(p => fitted[p] === path) ?? path;
+    }
+
     // Two paths for the same picture (the original and its copy, or two copies of it): the renderer swaps them in
     // place instead of playing the wallpaper transition again
     function sameWallpaper(a: string, b: string): bool {
@@ -327,6 +332,9 @@ Searcher {
     // (not a video's first frame: mpvpaper covers it)
     readonly property list<string> shownWalls: [...new Set(Screens.screens.map(s => actualForScreen(s)))].filter(p => p && p !== fallback && !(isVideo && p === end4Thumbnail))
     readonly property string fitKey: Screens.screens.map(s => `${s.width}x${s.height}@${s.devicePixelRatio}`).join(" ") + "|" + E4C.Config.options.background.wallpaperFit.model + "|" + fitMode + "|" + shownWalls.join("|")
+
+    // copies are being made, or about to be (services/SubjectCut.qml waits for them)
+    readonly property bool fitting: fitDelay.running || fitProc.running
 
     onFitKeyChanged: fitDelay.restart()
     onFitEnabledChanged: fitDelay.restart()

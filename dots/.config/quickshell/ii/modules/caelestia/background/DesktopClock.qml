@@ -7,7 +7,7 @@ import Caelestia.Config
 import Caelestia.I18n
 import qs.modules.caelestia.components
 import qs.modules.caelestia.adapters
-import qs.modules.caelestia.background.pcwidgets // caelestia4: TextHalo
+import qs.modules.caelestia.background.pcwidgets // caelestia4: TextHalo, ClockBehindSubject
 import qs.modules.common as E4C // caelestia4: keep (desktopWeather setting)
 import qs.services as E4 // caelestia4: the language's time order, WallpaperTone
 
@@ -49,7 +49,7 @@ Item {
 
     // All that can change what is under the clock, since mapToItem is nothing a binding can follow. The parallax slides
     // the picture under it: looked up again when that has come to rest, not at each step, or the ink could flicker
-    readonly property var toneInputs: usesTone ? [absX, absY, layout.x, layout.y, layout.width, layout.height, picture.width, picture.height, picture.sliding, shownPath, E4.WallpaperTone.revision] : null
+    readonly property var toneInputs: usesTone ? [absX, absY, layout.x, layout.y, layout.width, layout.height, picture.width, picture.height, picture.sliding, shownPath, E4.WallpaperTone.revision, depth.cover] : null
 
     function inkOf(colour: color, ink: var): color {
         return ink && !ink.keep ? Qt.hsla(Math.max(0, colour.hslHue), colour.hslSaturation, ink.lightness, colour.a) : colour;
@@ -69,7 +69,7 @@ Item {
         if (!known)
             return;
         const at = layout.mapToItem(picture, 0, 0);
-        tonePatch = E4.WallpaperTone.patch(shownPath, picture.width, picture.height, at.x, at.y, layout.width, layout.height);
+        tonePatch = E4.WallpaperTone.patch(shownPath, picture.width, picture.height, at.x, at.y, layout.width, layout.height, depth.cover);
     }
 
     onToneInputsChanged: Qt.callLater(updateTone)
@@ -85,178 +85,191 @@ Item {
     implicitWidth: layout.implicitWidth + (Tokens.padding.large * 4 * root.clockScale)
     implicitHeight: layout.implicitHeight + (Tokens.padding.extraLargeIncreased * root.clockScale)
 
-    Item {
-        id: clockContainer
+    // caelestia4: behind the wallpaper's subject (background.depth), with its card and shadow
+    ClockBehindSubject {
+        id: depth
 
         anchors.fill: parent
+        picture: root.picture
+        times: [hours, minutes]
 
-        // caelestia4: without a card the halo (textArea) takes the shadow's place; a card keeps its own
-        layer.enabled: Config.background.desktopClock.shadow.enabled && (root.bgEnabled || !root.halo)
-        layer.effect: MultiEffect {
-            shadowEnabled: true
-            shadowColor: Colours.palette.m3shadow
-            shadowOpacity: Config.background.desktopClock.shadow.opacity
-            shadowBlur: Config.background.desktopClock.shadow.blur
-        }
-
-        Loader {
-            asynchronous: true
-            anchors.fill: parent
-            active: root.blurEnabled
-
-            sourceComponent: MultiEffect {
-                source: ShaderEffectSource {
-                    sourceItem: root.wallpaper
-                    sourceRect: Qt.rect(root.absX, root.absY, root.width, root.height)
-                }
-                maskSource: backgroundPlate
-                maskEnabled: true
-                blurEnabled: true
-                blur: 1
-                blurMax: 64
-                autoPaddingEnabled: false
-            }
-        }
-
-        StyledRect {
-            id: backgroundPlate
-
-            visible: root.bgEnabled
-            anchors.fill: parent
-            radius: Tokens.rounding.extraLarge * root.clockScale
-            opacity: Config.background.desktopClock.background.opacity
-            color: Colours.palette.m3surface
-
-            layer.enabled: root.blurEnabled
-        }
-
-        // caelestia4: the text alone, so that the halo goes around the letters and not around the card. As large as the
-        // clock, since the halo is cut at its edges
         Item {
-            id: textArea
+            id: clockContainer
 
             anchors.fill: parent
 
-            layer.enabled: root.halo
-            layer.effect: TextHalo {
-                halo: root.haloColor
+            // caelestia4: without a card the halo (textArea) takes the shadow's place; a card keeps its own
+            layer.enabled: Config.background.desktopClock.shadow.enabled && (root.bgEnabled || !root.halo)
+            layer.effect: MultiEffect {
+                shadowEnabled: true
+                shadowColor: Colours.palette.m3shadow
+                shadowOpacity: Config.background.desktopClock.shadow.opacity
+                shadowBlur: Config.background.desktopClock.shadow.blur
             }
-        }
 
-        RowLayout {
-            id: layout
+            Loader {
+                asynchronous: true
+                anchors.fill: parent
+                active: root.blurEnabled
 
-            parent: textArea
-            anchors.centerIn: parent
-            spacing: Tokens.spacing.large * root.clockScale
+                sourceComponent: MultiEffect {
+                    source: ShaderEffectSource {
+                        sourceItem: root.wallpaper
+                        sourceRect: Qt.rect(root.absX, root.absY, root.width, root.height)
+                    }
+                    maskSource: backgroundPlate
+                    maskEnabled: true
+                    blurEnabled: true
+                    blur: 1
+                    blurMax: 64
+                    autoPaddingEnabled: false
+                }
+            }
+
+            StyledRect {
+                id: backgroundPlate
+
+                visible: root.bgEnabled
+                anchors.fill: parent
+                radius: Tokens.rounding.extraLarge * root.clockScale
+                opacity: Config.background.desktopClock.background.opacity
+                color: Colours.palette.m3surface
+
+                layer.enabled: root.blurEnabled
+            }
+
+            // caelestia4: the text alone, so that the halo goes around the letters and not around the card. As large as the
+            // clock, since the halo is cut at its edges
+            Item {
+                id: textArea
+
+                anchors.fill: parent
+
+                layer.enabled: root.halo
+                layer.effect: TextHalo {
+                    halo: root.haloColor
+                }
+            }
 
             RowLayout {
-                spacing: Tokens.spacing.small
+                id: layout
 
-                AmPm {
-                    active: Units.twelveHourClock && root.markerFirst
+                parent: textArea
+                anchors.centerIn: parent
+                spacing: Tokens.spacing.large * root.clockScale
+
+                RowLayout {
+                    spacing: Tokens.spacing.small
+
+                    AmPm {
+                        active: Units.twelveHourClock && root.markerFirst
+                    }
+
+                    StyledText {
+                        id: hours
+
+                        text: Time.hourStr
+                        font: Tokens.font.clock.size(Tokens.font.headline.medium.pointSize * 3 * root.clockScale).weight(Font.Bold).build()
+                        color: root.safePrimary
+                    }
+
+                    StyledText {
+                        text: ":"
+                        font: Tokens.font.clock.size(Tokens.font.headline.medium.pointSize * 3 * root.clockScale).build()
+                        color: root.safeTertiary
+                        opacity: 0.8
+                        Layout.topMargin: -Tokens.padding.large * 1.5 * root.clockScale
+                    }
+
+                    StyledText {
+                        id: minutes
+
+                        text: Time.minuteStr
+                        font: Tokens.font.clock.size(Tokens.font.headline.medium.pointSize * 3 * root.clockScale).weight(Font.Bold).build()
+                        color: root.safeSecondary
+                    }
+
+                    AmPm {
+                        active: Units.twelveHourClock && !root.markerFirst
+                    }
                 }
 
-                StyledText {
-                    text: Time.hourStr
-                    font: Tokens.font.clock.size(Tokens.font.headline.medium.pointSize * 3 * root.clockScale).weight(Font.Bold).build()
+                StyledRect {
+                    Layout.fillHeight: true
+                    Layout.preferredWidth: 4 * root.clockScale
+                    Layout.topMargin: Tokens.spacing.large * root.clockScale
+                    Layout.bottomMargin: Tokens.spacing.large * root.clockScale
+                    radius: Tokens.rounding.full
                     color: root.safePrimary
-                }
-
-                StyledText {
-                    text: ":"
-                    font: Tokens.font.clock.size(Tokens.font.headline.medium.pointSize * 3 * root.clockScale).build()
-                    color: root.safeTertiary
                     opacity: 0.8
-                    Layout.topMargin: -Tokens.padding.large * 1.5 * root.clockScale
-                }
-
-                StyledText {
-                    text: Time.minuteStr
-                    font: Tokens.font.clock.size(Tokens.font.headline.medium.pointSize * 3 * root.clockScale).weight(Font.Bold).build()
-                    color: root.safeSecondary
-                }
-
-                AmPm {
-                    active: Units.twelveHourClock && !root.markerFirst
-                }
-            }
-
-            StyledRect {
-                Layout.fillHeight: true
-                Layout.preferredWidth: 4 * root.clockScale
-                Layout.topMargin: Tokens.spacing.large * root.clockScale
-                Layout.bottomMargin: Tokens.spacing.large * root.clockScale
-                radius: Tokens.rounding.full
-                color: root.safePrimary
-                opacity: 0.8
-            }
-
-            ColumnLayout {
-                spacing: 0
-
-                StyledText {
-                    text: Time.format("MMMM").toUpperCase()
-                    font: Tokens.font.clock.size(Tokens.font.title.medium.pointSize * root.clockScale).letterSpacing(4 * root.nameSpacing).weight(Font.Bold).build()
-                    color: root.safeSecondary
-                }
-
-                StyledText {
-                    text: Time.format("dd")
-                    font: Tokens.font.clock.size(Tokens.font.headline.medium.pointSize * root.clockScale).letterSpacing(2).weight(Font.Medium).build()
-                    color: root.safePrimary
-                }
-
-                StyledText {
-                    text: Time.format("dddd")
-                    font: Tokens.font.clock.size(Tokens.font.body.large.pointSize * root.clockScale).letterSpacing(2 * root.nameSpacing).build()
-                    color: root.safeSecondary
-                }
-            }
-
-            // caelestia4: weather (Caelestia's Weather service; location / units in Settings > Apps > Weather)
-            StyledRect {
-                visible: root.showWeather
-                Layout.fillHeight: true
-                Layout.preferredWidth: 4 * root.clockScale
-                Layout.topMargin: Tokens.spacing.large * root.clockScale
-                Layout.bottomMargin: Tokens.spacing.large * root.clockScale
-                radius: Tokens.rounding.full
-                color: root.safePrimary
-                opacity: 0.8
-            }
-
-            RowLayout {
-                visible: root.showWeather
-                spacing: Tokens.spacing.medium * root.clockScale
-
-                MaterialIcon {
-                    text: Weather.icon
-                    color: root.safeTertiary
-                    fontStyle: Tokens.font.icon.builders.extraLarge.scale(1.6 * root.clockScale).build()
                 }
 
                 ColumnLayout {
                     spacing: 0
 
                     StyledText {
-                        text: Weather.temp
-                        font: Tokens.font.clock.size(Tokens.font.headline.medium.pointSize * root.clockScale).weight(Font.Bold).build()
+                        text: Time.format("MMMM").toUpperCase()
+                        font: Tokens.font.clock.size(Tokens.font.title.medium.pointSize * root.clockScale).letterSpacing(4 * root.nameSpacing).weight(Font.Bold).build()
+                        color: root.safeSecondary
+                    }
+
+                    StyledText {
+                        text: Time.format("dd")
+                        font: Tokens.font.clock.size(Tokens.font.headline.medium.pointSize * root.clockScale).letterSpacing(2).weight(Font.Medium).build()
                         color: root.safePrimary
                     }
 
                     StyledText {
-                        text: Weather.description
-                        font: Tokens.font.clock.size(Tokens.font.body.large.pointSize * root.clockScale).letterSpacing(root.nameSpacing).build()
+                        text: Time.format("dddd")
+                        font: Tokens.font.clock.size(Tokens.font.body.large.pointSize * root.clockScale).letterSpacing(2 * root.nameSpacing).build()
                         color: root.safeSecondary
                     }
+                }
 
-                    StyledText {
-                        visible: !!Weather.city
-                        text: Weather.city
-                        font: Tokens.font.clock.size(Tokens.font.body.medium.pointSize * root.clockScale).build()
-                        color: root.safeSecondary
-                        opacity: 0.8
+                // caelestia4: weather (Caelestia's Weather service; location / units in Settings > Apps > Weather)
+                StyledRect {
+                    visible: root.showWeather
+                    Layout.fillHeight: true
+                    Layout.preferredWidth: 4 * root.clockScale
+                    Layout.topMargin: Tokens.spacing.large * root.clockScale
+                    Layout.bottomMargin: Tokens.spacing.large * root.clockScale
+                    radius: Tokens.rounding.full
+                    color: root.safePrimary
+                    opacity: 0.8
+                }
+
+                RowLayout {
+                    visible: root.showWeather
+                    spacing: Tokens.spacing.medium * root.clockScale
+
+                    MaterialIcon {
+                        text: Weather.icon
+                        color: root.safeTertiary
+                        fontStyle: Tokens.font.icon.builders.extraLarge.scale(1.6 * root.clockScale).build()
+                    }
+
+                    ColumnLayout {
+                        spacing: 0
+
+                        StyledText {
+                            text: Weather.temp
+                            font: Tokens.font.clock.size(Tokens.font.headline.medium.pointSize * root.clockScale).weight(Font.Bold).build()
+                            color: root.safePrimary
+                        }
+
+                        StyledText {
+                            text: Weather.description
+                            font: Tokens.font.clock.size(Tokens.font.body.large.pointSize * root.clockScale).letterSpacing(root.nameSpacing).build()
+                            color: root.safeSecondary
+                        }
+
+                        StyledText {
+                            visible: !!Weather.city
+                            text: Weather.city
+                            font: Tokens.font.clock.size(Tokens.font.body.medium.pointSize * root.clockScale).build()
+                            color: root.safeSecondary
+                            opacity: 0.8
+                        }
                     }
                 }
             }

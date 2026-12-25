@@ -65,7 +65,7 @@ COST = {
             "bt-send": (28, 0.3), "compile-check": (30, 0.2), "crash-watch": (27, 0.1), "review-send": (19, 0.6),
             "end4pc-load": (17, 0.3), "review-list": (15, 0.3), "shell-language": (15, 0.1), "bt-receive": (14, 0.5),
             "team-http-loop": (18, 0.4), "bt-prompt": (10, 0.2), "font-fallback": (9, 0.7), "recorder-sign": (8, 0.1),
-            "bt-service": (8, 0.1)},
+            "bt-service": (8, 0.1), "clock-depth": (20, 1)},
 }
 PR_SET_PDEATHSIG, PR_SET_CHILD_SUBREAPER = 1, 36
 prctl = ctypes.CDLL(None, use_errno=True).prctl
