@@ -1,0 +1,123 @@
+import QtQuick
+import QtTest
+import Quickshell
+import Quickshell.Io
+import qs
+import qs.modules.caelestia.regionSelector
+import qs.modules.caelestia.shot
+import qs.services
+
+// Steps: [what, when, act]. act runs once when() is true; run.sh ends a step that never comes
+ShellRoot {
+    id: root
+
+    property int fails: 0
+    property int step: 0
+
+    TestEvent { id: events }
+
+    RegionSelector { id: selector }
+
+    Process {
+        id: probe
+        property string out
+        stdout: StdioCollector { onStreamFinished: probe.out = text }
+        function look(script: string, ...args): void { out = ""; command = ["sh", "-c", script, "sh", ...args]; running = true; }
+    }
+
+    function check(what: string, ok: bool): void {
+        console.log((ok ? "PASS " : "FAIL ") + what);
+        if (!ok)
+            root.fails++;
+    }
+
+    function window(kind: string): var {
+        return ToolWindows.list.find(w => w.kind === kind && w.backingWindowVisible) ?? null;
+    }
+
+    function all(item: Item, test: var): var {
+        const found = test(item) ? [item] : [];
+        for (const child of item.children)
+            found.push(...root.all(child, test));
+        return found;
+    }
+
+    function chip(icon: string): var {
+        return root.all(root.window("regionSelector").contentItem, i => i.icon === icon && i.clicked !== undefined)[0];
+    }
+
+    function click(item: Item): void {
+        events.mouseClick(item, item.width / 2, item.height / 2, Qt.LeftButton, Qt.NoModifier, 0);
+    }
+
+    // From (40, 30) to (140, 110): 125 x 100 pixels at (50, 38)
+    function select(button: int): void {
+        const over = root.window("regionSelector").contentItem;
+        events.mousePress(over, 40, 30, button, Qt.NoModifier, 0);
+        events.mouseMove(over, 90, 60, 0, button, Qt.NoModifier);
+        events.mouseMove(over, 140, 110, 0, button, Qt.NoModifier);
+        events.mouseRelease(over, 140, 110, button, Qt.NoModifier, 0);
+    }
+
+    readonly property string cut: "-crop 125x100+50+38"
+
+    readonly property var steps: [
+        ["ready", () => Pins.restored && !Pins.waiting, () => selector.screenshot()],
+        ["the frozen screen", () => !!root.window("regionSelector"), () => {
+            root.select(Qt.LeftButton);
+            root.check("left button: gone", !GlobalStates.regionSelectorOpen);
+            probe.look("while [ ! -e \"$HOME/copied\" ]; do sleep .02; done; cat \"$HOME/cut\"; rm \"$HOME/cut\"");
+        }],
+        ["copied", () => probe.out !== "", () => {
+            root.check("the selection, in the picture's pixels", probe.out.trim() === root.cut);
+            selector.screenshot();
+        }],
+        ["again", () => !!root.window("regionSelector"), () => {
+            events.keyClick(Qt.Key_P, Qt.NoModifier, 0);
+            root.check("P picks Pin", root.chip("push_pin").checked && !root.chip("screenshot_region").checked);
+            root.select(Qt.LeftButton);
+            root.check("gone", !GlobalStates.regionSelectorOpen);
+        }],
+        ["pinned", () => Pins.pins.length === 1, () => {
+            const pin = Pins.pins[0];
+            root.check("exactly where it was, on whole pixels", pin.x === 40 && pin.y === 38 / 1.25 && pin.w === 100 && pin.h === 80 && pin.pxW === 125);
+            probe.look("cat \"$HOME/cut\"; rm \"$HOME/cut\"");
+        }],
+        ["cut out", () => probe.out !== "", () => {
+            root.check("the same part", probe.out.trim() === root.cut);
+            console.log("REGION DONE " + root.fails);
+            Qt.quit();
+        }]
+    ]
+
+    Timer {
+        running: true
+        repeat: true
+        interval: 10
+        // A made-up key or click lets other events in, this timer's too: never a step inside a step
+        property bool inStep: false
+        onTriggered: {
+            if (inStep)
+                return;
+            inStep = true;
+            try {
+                turn();
+            } finally {
+                inStep = false;
+            }
+        }
+        function turn(): void {
+            const [what, when, act] = root.steps[root.step] ?? ["", () => false, null];
+            if (!when())
+                return;
+            console.log("PASS " + what);
+            root.step++;
+            try {
+                act();
+            } catch (e) {
+                console.log("FAIL " + e + "\n" + e.stack);
+                Qt.exit(1);
+            }
+        }
+    }
+}

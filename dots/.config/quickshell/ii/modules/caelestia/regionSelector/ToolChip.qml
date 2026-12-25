@@ -14,6 +14,7 @@ StyledRect {
     property bool checked
     property bool danger
     property bool compact
+    readonly property alias hovered: state.containsMouse // caelestia4: for a line that names it
     readonly property bool showsText: text !== "" && (checked || !compact)
     // With its text, whether that is shown or not: a toolbar finds out from it whether it has to be compact
     readonly property real fullWidth: iconItem.implicitWidth + (text ? row.spacing + label.implicitWidth + Tokens.padding.large * 2 : Tokens.padding.medium * 2)
@@ -32,6 +33,8 @@ StyledRect {
     }
 
     StateLayer {
+        id: state
+
         radius: root.radius
         color: root.checked ? Colours.palette.m3onPrimary : Colours.palette.m3onSurface
         onClicked: root.clicked()

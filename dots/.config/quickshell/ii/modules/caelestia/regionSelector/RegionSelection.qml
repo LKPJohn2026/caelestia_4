@@ -17,13 +17,14 @@ import qs.modules.ii.regionSelector as E4R // caelestia4: keep
 import qs.modules.caelestia.components
 import qs.modules.caelestia.components.effects
 import qs.modules.caelestia.adapters
+import qs.modules.caelestia.shot
 
 // caelestia4: end-4's region selector (modules/ii/regionSelector/RegionSelection.qml) in Caelestia style. Same
 // logic: frozen screen, click a window / layer / detected image to take it, drag a rectangle or draw a circle,
 // left button = action, right button = annotate (screenshot), recording is stopped by re-triggering.
 // Caelestia parts: palette colours, rounded selection with corner handles and a size chip, cursor chip, region
-// labels, and a floating toolbar where the shape (rect / circle) and the action (screenshot / Lens / text / QR code / record)
-// can be switched while selecting.
+// labels, and a floating toolbar where the shape (rect / circle) and the action (screenshot / Lens / text / QR code / pin /
+// record) can be switched while selecting.
 PanelWindow {
     id: root
 
@@ -34,7 +35,8 @@ PanelWindow {
         CharRecognition,
         Record,
         RecordWithSound,
-        ScanQr
+        ScanQr,
+        Pin
     }
     enum SelectionMode {
         RectCorners,
@@ -283,6 +285,12 @@ PanelWindow {
         if (root.action === RegionSelection.SnipAction.Copy || root.action === RegionSelection.SnipAction.Edit)
             root.action = root.mouseButton === Qt.RightButton ? RegionSelection.SnipAction.Edit : RegionSelection.SnipAction.Copy;
 
+        if (root.action === RegionSelection.SnipAction.Pin) {
+            root.pinRegion();
+            root.dismiss();
+            return;
+        }
+
         const screenshotDir = E4C.Config.options.screenSnip.savePath !== "" ? E4C.Config.options.screenSnip.savePath : "";
         // A screenshot is cropped from this screen's image, in its pixels; a recording takes the region as slurp gives it,
         // in layout coordinates across all screens
@@ -297,6 +305,14 @@ PanelWindow {
         } else {
             root.dismiss();
         }
+    }
+
+    // The region stays on the screen, exactly where it was: its place is worked out again from the whole pixels cut out
+    function pinRegion(): void {
+        const scale = root.monitorScale;
+        const px = v => Math.round(v * scale);
+        const pixels = Qt.rect(px(root.regionX), px(root.regionY), Math.max(1, px(root.regionWidth)), Math.max(1, px(root.regionHeight)));
+        Pins.fromScreenshot(root.screenshotPath, pixels, Qt.rect(root.screen.x + pixels.x / scale, root.screen.y + pixels.y / scale, pixels.width / scale, pixels.height / scale));
     }
 
     // Only clickable while selecting
@@ -314,6 +330,8 @@ PanelWindow {
         Keys.onPressed: event => {
             if (event.key === Qt.Key_Escape)
                 root.dismiss();
+            else if (event.key === Qt.Key_P && root.phase === RegionSelection.Phase.Select)
+                root.actionPicked(RegionSelection.SnipAction.Pin);
         }
     }
 
@@ -574,6 +592,14 @@ PanelWindow {
                     compact: toolbar.compact
                     checked: root.action === RegionSelection.SnipAction.ScanQr
                     onClicked: root.actionPicked(RegionSelection.SnipAction.ScanQr)
+                }
+
+                ToolChip {
+                    icon: "push_pin"
+                    text: Tr.tr("Pin on the screen")
+                    compact: toolbar.compact
+                    checked: root.action === RegionSelection.SnipAction.Pin
+                    onClicked: root.actionPicked(RegionSelection.SnipAction.Pin)
                 }
 
                 ToolChip {

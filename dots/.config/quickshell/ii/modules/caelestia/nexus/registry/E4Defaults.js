@@ -580,6 +580,7 @@ var defaults = {
     "regionSelector.annotation.useSatty": false,
     "regionSelector.circle.padding": 10,
     "regionSelector.circle.strokeWidth": 6,
+    "regionSelector.pins.overFullscreen": false,
     "regionSelector.rect.showAimLines": true,
     "regionSelector.targetRegions.content": true,
     "regionSelector.targetRegions.contentRegionOpacity": 0.8,

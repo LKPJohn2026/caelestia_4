@@ -67,6 +67,8 @@ hl.layer_rule({ match = { namespace = "quickshell:overlay" }, no_anim = true, ig
 hl.layer_rule({ match = { namespace = "quickshell:popup" }, xray = false, ignore_alpha = 1}) -- No weird colour for bar tooltips (xray off should do; ignore_alpha is needed too)
 hl.layer_rule({ match = { namespace = "quickshell:reloadPopup" }, animation = "slide"})
 hl.layer_rule({ match = { namespace = "quickshell:regionSelector" }, no_anim = true})
+-- Pinned pictures (modules/caelestia/shot): one appears exactly where it was selected, so nothing may move or fade
+hl.layer_rule({ match = { namespace = "caelestia-pins" }, no_anim = true})
 -- A preset's end-4 bar (modules/end4pc/bar, or modules/end4pc/verticalBar for a vertical preset) slides in from its
 -- edge ("slide" with no direction takes the layer's nearest edge: top or bottom, left or right)
 hl.layer_rule({ match = { namespace = "quickshell:bar" }, animation = "slide"})

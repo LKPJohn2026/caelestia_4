@@ -1257,5 +1257,7 @@
   "The selected text is not read": "선택한 텍스트는 읽지 않습니다",
   "Its app marks it as a password": "해당 앱에서 암호로 표시했습니다",
   "The selected text is too long to send": "선택한 텍스트가 너무 길어 보낼 수 없습니다",
-  "The selected text could not be read": "선택한 텍스트를 읽지 못했습니다"
+  "The selected text could not be read": "선택한 텍스트를 읽지 못했습니다",
+  "Couldn't pin the picture": "이미지를 고정하지 못했습니다",
+  "Couldn't copy the screenshot": "스크린샷을 복사하지 못했습니다"
 }

@@ -547,6 +547,14 @@ QtObject {
                 keywords: [Tr.mark("screenshot"), Tr.mark("edit"), Tr.mark("annotate"), Tr.mark("draw"), Tr.mark("satty"), Tr.mark("swappy"), Tr.mark("markup")],
                 type: "bool"
             },
+            "e4:regionSelector.pins.overFullscreen": {
+                route: "services/capture",
+                section: Tr.mark("Pinned pictures"),
+                title: Tr.mark("Pins stay over fullscreen windows"),
+                desc: Tr.mark("Pinned screenshots are also shown on top of a fullscreen window or game"),
+                keywords: [Tr.mark("pin"), Tr.mark("float"), Tr.mark("on top"), Tr.mark("screenshot"), Tr.mark("fullscreen")],
+                type: "bool"
+            },
             "e4:regionSelector.targetRegions.layers": {
                 route: "services/capture",
                 section: Tr.mark("Region selector"),

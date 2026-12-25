@@ -2065,5 +2065,7 @@
   "The selected text is not read": "Không đọc văn bản đã chọn",
   "Its app marks it as a password": "Ứng dụng của nó đánh dấu đây là mật khẩu",
   "The selected text is too long to send": "Văn bản đã chọn quá dài để gửi",
-  "The selected text could not be read": "Không đọc được văn bản đã chọn"
+  "The selected text could not be read": "Không đọc được văn bản đã chọn",
+  "Couldn't pin the picture": "Không ghim được ảnh",
+  "Couldn't copy the screenshot": "Không sao chép được ảnh chụp"
 }

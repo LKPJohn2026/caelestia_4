@@ -92,7 +92,8 @@ shortcuts in `custom/keybinds.lua`. Check `list` first so the keys are free: a b
 on the same keys. `keep_default = true` in its options lets both run.
 
 Some shortcuts to know: Super+I opens Nexus, Ctrl+Super+R restarts the shell, Ctrl+Super+Shift+R restarts
-sound (PipeWire), Super+L locks.
+sound (PipeWire), Super+L locks, Super+Alt+P hides or shows the screenshots pinned on the screen (Super+Shift+S, then
+"Pin on the screen", pins one).
 
 ## Layouts
 
