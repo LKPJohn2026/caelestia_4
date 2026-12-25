@@ -105,6 +105,58 @@ PageBase {
             setting: "e4:background.videoPauseWhenCovered"
         }
 
+        // caelestia4: services/WallpaperShuffle.qml
+        SectionHeader {
+            text: Tr.tr("Change by itself")
+        }
+
+        ToggleRow {
+            setting: "e4:background.wallpaperShuffle.enable"
+        }
+
+        DurationRow {
+            setting: "e4:background.wallpaperShuffle.minutes"
+        }
+
+        SelectRow {
+            setting: "e4:background.wallpaperShuffle.from"
+        }
+
+        ToggleRow {
+            setting: "e4:background.wallpaperShuffle.sameShape"
+        }
+
+        ToggleRow {
+            setting: "e4:background.wallpaperShuffle.withPreset"
+        }
+
+        // When, or what it waits for: with a preset's wallpaper on, or one for each workspace, it may never change
+        InfoRow {
+            visible: E4.WallpaperShuffle.enabled
+            icon: E4.WallpaperShuffle.holdReason ? "hourglass_top" : "schedule"
+            label: {
+                switch (E4.WallpaperShuffle.holdReason) {
+                case "":
+                    // TRANSLATORS: %1 = a time of day
+                    return Tr.tr("Next change at %1").arg(E4.Translation.formatTime(new Date(E4.WallpaperShuffle.nextAt)));
+                case "presetOwns":
+                    return Tr.tr("Waiting: a preset's wallpaper is on");
+                case "ownVideo":
+                    return Tr.tr("Waiting: the video you picked stays");
+                case "ownWorkspaces":
+                    return Tr.tr("Waiting: this workspace has its own wallpaper");
+                case "fullscreen":
+                    return Tr.tr("Waiting: a fullscreen window is open");
+                case "gameMode":
+                    return Tr.tr("Waiting: game mode is on");
+                case "nothing":
+                    return Tr.tr("Nothing to pick from");
+                default: // locked, away, a wallpaper just being picked: over by the time this is read
+                    return Tr.tr("Waiting until you're back");
+                }
+            }
+        }
+
         SectionHeader {
             text: Tr.tr("From the internet")
         }

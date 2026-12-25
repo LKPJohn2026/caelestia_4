@@ -671,6 +671,70 @@ msgstr "Bỏ khỏi mục yêu thích"
 msgid "No favourites yet: press the heart on a wallpaper"
 msgstr "Chưa có mục yêu thích nào: nhấn vào trái tim trên một hình nền"
 
+msgid "Change by itself"
+msgstr "Tự đổi"
+
+msgid "Change the wallpaper by itself"
+msgstr "Tự đổi hình nền"
+
+msgid "A new wallpaper every so often. It waits while the screen is locked, a fullscreen window is open, game mode is on or nobody is at the computer. Colours follow, unless you chose your own"
+msgstr "Thỉnh thoảng lại có hình nền mới. Sẽ chờ khi màn hình đang khóa, có cửa sổ toàn màn hình, chế độ game đang bật hoặc không có ai ở máy. Màu sắc đổi theo, trừ khi bạn đã tự chọn màu"
+
+msgid "Change every"
+msgstr "Đổi sau mỗi"
+
+msgid "How long each wallpaper stays. One you pick yourself starts the time again"
+msgstr "Mỗi hình nền được giữ trong bao lâu. Hình nền do bạn tự chọn sẽ tính lại thời gian từ đầu"
+
+msgid "Pick from"
+msgstr "Chọn từ"
+
+msgid "The wallpaper folder has its pictures and those in its folders, without videos and the presets' own files"
+msgstr "Thư mục hình nền gồm các ảnh trong đó và trong các thư mục con, không gồm video và tệp riêng của các preset"
+
+msgid "Only my screen's shape"
+msgstr "Chỉ hình dạng của màn hình"
+
+msgid "Leaves out pictures that would be cut off a lot"
+msgstr "Bỏ qua những ảnh sẽ bị cắt mất nhiều"
+
+msgid "Also while a preset is on"
+msgstr "Cả khi đang dùng preset"
+
+msgid "Off: a preset keeps its own wallpaper. On: the wallpaper changes and the preset's widgets stay"
+msgstr "Tắt: preset giữ hình nền của nó. Bật: hình nền thay đổi còn các tiện ích của preset vẫn giữ nguyên"
+
+# TRANSLATORS: %1 = a time of day
+msgid "Next change at %1"
+msgstr "Lần đổi tiếp theo lúc %1"
+
+msgid "Waiting: a preset's wallpaper is on"
+msgstr "Đang chờ: đang dùng hình nền của preset"
+
+msgid "Waiting: the video you picked stays"
+msgstr "Đang chờ: video bạn chọn được giữ lại"
+
+msgid "Waiting: this workspace has its own wallpaper"
+msgstr "Đang chờ: không gian làm việc này có hình nền riêng"
+
+msgid "Waiting: a fullscreen window is open"
+msgstr "Đang chờ: có cửa sổ toàn màn hình đang mở"
+
+msgid "Waiting: game mode is on"
+msgstr "Đang chờ: chế độ game đang bật"
+
+msgid "Waiting until you're back"
+msgstr "Đang chờ bạn quay lại"
+
+msgid "Nothing to pick from"
+msgstr "Không có gì để chọn"
+
+msgid "slideshow"
+msgstr "trình chiếu"
+
+msgid "favourites"
+msgstr "yêu thích"
+
 msgid "No weather"
 msgstr "Không có thời tiết"
 

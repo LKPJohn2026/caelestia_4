@@ -52,6 +52,7 @@ ShellRoot {
         Cliphist.refresh()
         Wallpapers.load()
         WorkspacePresets.load()
+        WallpaperShuffle.load() // caelestia4: the wallpaper that changes by itself (background.wallpaperShuffle)
         CrashWatch.load() // caelestia4: the crash hand-off's watch (ai.handoff.crashes)
     }
 

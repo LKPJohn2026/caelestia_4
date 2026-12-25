@@ -474,6 +474,76 @@ QtObject {
                     value: true
                 }
             },
+            // caelestia4: services/WallpaperShuffle.qml
+            "e4:background.wallpaperShuffle.enable": {
+                route: "appearance/sources",
+                section: Tr.mark("Change by itself"),
+                title: Tr.mark("Change the wallpaper by itself"),
+                desc: Tr.mark("A new wallpaper every so often. It waits while the screen is locked, a fullscreen window is open, game mode is on or nobody is at the computer. Colours follow, unless you chose your own"),
+                keywords: [Tr.mark("wallpaper"), Tr.mark("slideshow"), Tr.mark("timer"), Tr.mark("rotate"), Tr.mark("random"), Tr.mark("interval")],
+                type: "bool"
+            },
+            "e4:background.wallpaperShuffle.minutes": {
+                route: "appearance/sources",
+                section: Tr.mark("Change by itself"),
+                title: Tr.mark("Change every"),
+                desc: Tr.mark("How long each wallpaper stays. One you pick yourself starts the time again"),
+                keywords: [Tr.mark("wallpaper"), Tr.mark("slideshow"), Tr.mark("timer"), Tr.mark("interval")],
+                type: "duration",
+                unit: "min",
+                min: 5,
+                max: 1440,
+                requires: {
+                    id: "e4:background.wallpaperShuffle.enable",
+                    value: true
+                }
+            },
+            "e4:background.wallpaperShuffle.from": {
+                route: "appearance/sources",
+                section: Tr.mark("Change by itself"),
+                title: Tr.mark("Pick from"),
+                desc: Tr.mark("The wallpaper folder has its pictures and those in its folders, without videos and the presets' own files"),
+                keywords: [Tr.mark("wallpaper"), Tr.mark("slideshow"), Tr.mark("favourites"), Tr.mark("folder")],
+                type: "enum",
+                options: [
+                    {
+                        value: "folder",
+                        label: Tr.mark("Wallpaper folder")
+                    },
+                    {
+                        value: "favourites",
+                        label: Tr.mark("Favourites")
+                    }
+                ],
+                requires: {
+                    id: "e4:background.wallpaperShuffle.enable",
+                    value: true
+                }
+            },
+            "e4:background.wallpaperShuffle.sameShape": {
+                route: "appearance/sources",
+                section: Tr.mark("Change by itself"),
+                title: Tr.mark("Only my screen's shape"),
+                desc: Tr.mark("Leaves out pictures that would be cut off a lot"),
+                keywords: [Tr.mark("wallpaper"), Tr.mark("slideshow"), Tr.mark("aspect ratio"), Tr.mark("crop")],
+                type: "bool",
+                requires: {
+                    id: "e4:background.wallpaperShuffle.enable",
+                    value: true
+                }
+            },
+            "e4:background.wallpaperShuffle.withPreset": {
+                route: "appearance/sources",
+                section: Tr.mark("Change by itself"),
+                title: Tr.mark("Also while a preset is on"),
+                desc: Tr.mark("Off: a preset keeps its own wallpaper. On: the wallpaper changes and the preset's widgets stay"),
+                keywords: [Tr.mark("wallpaper"), Tr.mark("slideshow"), Tr.mark("preset")],
+                type: "bool",
+                requires: {
+                    id: "e4:background.wallpaperShuffle.enable",
+                    value: true
+                }
+            },
             "e4:background.wallpaperFit.enable": {
                 route: "appearance/sources",
                 section: Tr.mark("Fit to the screen"),

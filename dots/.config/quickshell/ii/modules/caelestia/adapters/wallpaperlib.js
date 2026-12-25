@@ -123,3 +123,60 @@ function toggled(list, path) {
     }
     return had || !path ? rest : [path].concat(rest);
 }
+
+// ---- The wallpaper that changes by itself (services/WallpaperShuffle.qml, which says when each of these counts)
+
+function isVideo(path) {
+    return /\.(mp4|webm|mkv|avi|mov)$/i.test(path);
+}
+
+// Milliseconds until the next change: the rest of `minutes` since the last one, at least a second (overdue: after a
+// restart), and never more than the whole time (the clock was set back)
+function nextDelay(lastChange, minutes, now) {
+    const whole = Math.max(5, Math.min(1440, Number(minutes) || 30)) * 60000;
+    return Math.max(1000, Math.min(whole, lastChange + whole - now));
+}
+
+// What a due change waits for, in the order it is told: the first of these that is true in `state`, "" for nothing
+const holds = ["locked", "gameMode", "fullscreen", "picking", "presetApplying", "presetOwns", "ownVideo", "ownWorkspaces", "away", "nothing"];
+
+function holdReason(state) {
+    return holds.find(h => state[h]) ?? "";
+}
+
+// Whether one of the library's stills would do on a screen of that ratio, as far as the index knows it: not a damaged
+// one, and not one that stands while the screen lies, or the other way round
+function standsLike(path, entry, ratio) {
+    if (!entry || !(entry.w > 0))
+        return !entry || !entry.e || /\.svg$/i.test(path);
+    const shape = shapeOf(entry.w, entry.h);
+    return !(ratio > 0) || (ratio >= 1 ? shape !== "portrait" : shape === "portrait" || shape === "square");
+}
+
+// Where the next one comes from. o: {favourites: only those (all of them, videos too), else the stills of the
+// library; library, favouriteList: paths; walls: the wallpaper folder; sameShape; index; ratio: the screen's}
+function shufflePool(o) {
+    const files = o.favourites ? o.favouriteList : libraryPart(o.walls, o.walls, o.library).filter(p => !isVideo(p));
+    return files.filter(p => {
+        if (/[\x00-\x1f\x7f]/.test(p)) // switchwall.sh refuses such a name
+            return false;
+        const entry = o.index[p];
+        if (o.sameShape && entry && entry.w > 0 && !likeScreen(entry.w, entry.h, o.ratio))
+            return false;
+        return o.favourites || standsLike(p, entry, o.ratio);
+    });
+}
+
+// Up to ten of the pool in a random order, to take the first that is still there: not the one that is on, and not the
+// ones shown last (half of the pool, 50 at most). recent: the latest last. random: a function like Math.random
+function nextOnes(pool, current, recent, random) {
+    const keep = Math.min(Math.floor(pool.length / 2), 50);
+    const shown = {};
+    for (const p of keep ? recent.slice(-keep) : [])
+        shown[p] = true;
+    const left = pool.filter(p => !shown[p] && !samePicture(p, current));
+    const picked = [];
+    while (left.length && picked.length < 10)
+        picked.push(left.splice(Math.min(left.length - 1, Math.floor(random() * left.length)), 1)[0]);
+    return picked;
+}

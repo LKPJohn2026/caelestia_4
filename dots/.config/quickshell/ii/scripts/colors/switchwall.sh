@@ -216,8 +216,9 @@ switch() {
             exit 0
         fi
 
-        # caelestia4: unless the shell fits wallpapers to the screen itself (scripts/caelestia4/wallpaper-fit.py)
-        [[ $(jq -r '.background.wallpaperFit.enable' "$SHELL_CONFIG_FILE" 2>/dev/null) == "false" ]] && check_and_prompt_upscale "$imgpath" &
+        # caelestia4: unless the shell fits wallpapers to the screen itself (scripts/caelestia4/wallpaper-fit.py), and not
+        # about one nobody picked
+        [[ -z "$unasked_flag" && $(jq -r '.background.wallpaperFit.enable' "$SHELL_CONFIG_FILE" 2>/dev/null) == "false" ]] && check_and_prompt_upscale "$imgpath" &
         kill_existing_mpvpaper
 
         if is_video "$imgpath"; then
@@ -284,6 +285,14 @@ switch() {
             set_wallpaper_path "$imgpath"
             remove_restore
         fi
+    fi
+
+    # caelestia4: the wallpaper is new, the accent colour stays (--unasked): the colours are made from that as before
+    if [[ -n "$kept_accent" ]]; then
+        color_flag="1"
+        color="$kept_accent"
+        matugen_args=(--source-color-index 0 color hex "$color")
+        generate_colors_material_args=(--color "$color")
     fi
 
     # Determine mode if not set
@@ -372,6 +381,8 @@ main() {
     color_flag=""
     color=""
     noswitch_flag=""
+    unasked_flag=""
+    kept_accent=""
 
     get_type_from_config() {
         jq -r '.appearance.palette.type' "$SHELL_CONFIG_FILE" 2>/dev/null || echo "auto"
@@ -418,6 +429,10 @@ main() {
             --image)
                 imgpath="$2"
                 shift 2
+                ;;
+            --unasked) # caelestia4: with --image, for one that comes by itself: the accent colour stays, no question
+                unasked_flag="1"
+                shift
                 ;;
             --noswitch)
                 noswitch_flag="1"
@@ -471,7 +486,11 @@ main() {
     fi
 
     if [[ -n "$imgpath" && -z "$noswitch_flag" ]]; then
-        set_accent_color ""
+        if [[ -n "$unasked_flag" ]]; then
+            kept_accent="$color" # caelestia4: only a wallpaper the user picks clears it
+        else
+            set_accent_color ""
+        fi
         color_flag=""
         color=""
     fi

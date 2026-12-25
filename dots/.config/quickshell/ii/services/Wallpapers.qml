@@ -39,9 +39,10 @@ Singleton {
         Quickshell.execDetached([Directories.wallpaperSwitchScriptPath, "--mode", darkMode ? "dark" : "light"]);
     }
 
-    function apply(path, darkMode = Appearance.m3colors.darkmode) {
+    // caelestia4: unasked: nobody picked this one (services/WallpaperShuffle.qml), so the user's accent colour stays
+    function apply(path, darkMode = Appearance.m3colors.darkmode, unasked = false) {
         if (!path || path.length === 0) return;
-        Quickshell.execDetached([Directories.wallpaperSwitchScriptPath, "--mode", darkMode ? "dark" : "light", "--image", path]);
+        Quickshell.execDetached([Directories.wallpaperSwitchScriptPath, "--mode", darkMode ? "dark" : "light", ...(unasked ? ["--unasked"] : []), "--image", path]);
         root.changed()
     }
 

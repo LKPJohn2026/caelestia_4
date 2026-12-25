@@ -141,8 +141,87 @@ const qml = dir => fs.readdirSync(path.join(II, dir), { withFileTypes: true }).f
         callers.push(name);
 });
 ["modules", "services", "panelFamilies"].forEach(qml);
-assert.deepStrictEqual(callers, ["modules/caelestia/wallpaperSelector/WallpaperSelector.qml"]);
-ok("the wallpapers are read only for the selector");
+assert.deepStrictEqual(callers.sort(), ["modules/caelestia/wallpaperSelector/WallpaperSelector.qml", "services/WallpaperShuffle.qml"]);
+ok("the wallpapers are read only for the selector and for a change that is due");
+
+// ---- The wallpaper that changes by itself. Every time and every random number here is made up
+const min = 60000, t0 = 1e12;
+assert.strictEqual(L.nextDelay(t0, 30, t0), 30 * min);
+assert.strictEqual(L.nextDelay(t0, 30, t0 + 12 * min), 18 * min);
+assert.strictEqual(L.nextDelay(t0, 30, t0 + 30 * min - 1), 1000);
+assert.strictEqual(L.nextDelay(t0, 30, t0 + 999 * min), 1000);
+assert.strictEqual(L.nextDelay(t0, 30, t0 - 999 * min), 30 * min);
+assert.deepStrictEqual([1, 99999, undefined, "x"].map(n => L.nextDelay(t0, n, t0) / min), [5, 1440, 30, 30]);
+ok("the time left: after a pick, after a restart, overdue, with the clock set back, within 5 min and a day");
+
+const order = ["locked", "gameMode", "fullscreen", "picking", "presetApplying", "presetOwns", "ownVideo", "ownWorkspaces", "away", "nothing"];
+const all = Object.fromEntries(order.map(h => [h, true]));
+for (const h of order) {
+    assert.strictEqual(L.holdReason({ [h]: true }), h);
+    assert.strictEqual(L.holdReason(all), h);
+    all[h] = false;
+}
+assert.strictEqual(L.holdReason(all), "");
+ok("each reason to wait, in their order, and none");
+
+const idx = {
+    "/a/Walls/1.png": { w: 2000, h: 1000 },
+    "/a/Walls/sea/2.png": { w: 1000, h: 2000 },
+    "/a/Walls/seaside/5.png": { w: 1000, h: 1000 },
+};
+const from = o => L.shufflePool({ favourites: false, favouriteList: ["/b/f.mp4", "/a/Walls/sea/2.png"], library, walls: W, sameShape: false, index: {}, ratio: 2, ...o });
+assert.deepStrictEqual(from({}), [library[0], library[1], library[4]]);
+ok("the folder: its stills and those below it, no videos, not the presets' own");
+assert.deepStrictEqual(from({ index: idx }), [library[0], library[4]]);
+assert.deepStrictEqual(from({ index: idx, ratio: 0.5 }), [library[1], library[4]]);
+assert.deepStrictEqual(from({ index: idx, ratio: 0 }), [library[0], library[1], library[4]]);
+ok("a picture that stands isn't for a screen that lies, nor the other way round");
+assert.deepStrictEqual(from({ index: idx, sameShape: true }), [library[0]]);
+assert.deepStrictEqual(from({ index: { [library[0]]: { w: 1000, h: 1000 } }, sameShape: true }), [library[1], library[4]]);
+ok("only the screen's shape; one that hasn't been read yet may come");
+assert.deepStrictEqual(from({ library: ["/a/Walls/bad.png", "/a/Walls/v.svg", "/a/Walls/a\nb.png"], index: { "/a/Walls/bad.png": { e: 1 }, "/a/Walls/v.svg": { e: 1 } } }), ["/a/Walls/v.svg"]);
+ok("no damaged picture, and no name switchwall.sh refuses");
+assert.deepStrictEqual(from({ favourites: true, index: idx }), ["/b/f.mp4", "/a/Walls/sea/2.png"]);
+assert.deepStrictEqual(from({ favourites: true, index: idx, sameShape: true }), ["/b/f.mp4"]);
+ok("favourites: all of them, videos too, unless the shape counts");
+
+const many = Array.from({ length: 30 }, (_, i) => `/w/${i}.png`);
+let seed = 7;
+const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+let on = "/w/0.png", past = [];
+for (let i = 0; i < 300; i++) {
+    const ones = L.nextOnes(many, on, past, rnd);
+    assert.strictEqual(ones.length, 10);
+    assert.strictEqual(new Set(ones).size, 10);
+    assert.ok(!ones.includes(on) && !ones.some(p => past.slice(-15).includes(p)));
+    on = ones[0];
+    past = [...past, on].slice(-50);
+}
+assert.ok(new Set(past).size > 20);
+ok("300 changes among 30: never one of the last 15");
+assert.deepStrictEqual(L.nextOnes(["/1"], "/1", [], () => 0), []);
+assert.deepStrictEqual(L.nextOnes([], "/1", ["/1"], () => 0), []);
+assert.deepStrictEqual(L.nextOnes(["/1", "/2"], "/1", ["/2", "/1"], () => 0.999), ["/2"]);
+assert.deepStrictEqual(L.nextOnes(["/1", "/2"], "/2", ["/1", "/2"], () => 1), ["/1"]);
+assert.deepStrictEqual(L.nextOnes(["/a-dark.png", "/b.png"], "/a-light.png", [], () => 0), ["/b.png"]);
+ok("one or none to pick from: nothing; of two, the other");
+
+const shuffle = read("services/WallpaperShuffle.qml");
+const block = (text, start) => text.slice(text.indexOf(start), text.indexOf("\n    }\n", text.indexOf(start)));
+assert.ok(/readonly property string holdReason: due \? /.test(shuffle) && /readonly property var pool: due \? candidates\(\) : \[\]/.test(shuffle));
+assert.ok(/id: wait\n\n\s+onTriggered: root\.due = true\n/.test(shuffle) && !/repeat:/.test(shuffle));
+assert.ok(/wait\.stop\(\);\n\s+if \(!enabled\)\n\s+return;/.test(block(shuffle, "function schedule()")) && (shuffle.match(/wait\.start\(\)/g) ?? []).length === 1);
+assert.ok(shuffle.includes('running: root.due && root.holdReason === "" && !pickProc.running') && shuffle.includes("enabled: root.enabled"));
+ok("the timer runs once and only while it is on; what it waits for is looked at only when a change is due");
+assert.ok(/function onResumed\(\): void \{\s+if \(root\.enabled && !root\.due\)\s+root\.schedule\(\);\s+\}\s+\}?\s*target: CS\.SessionManager/.test(shuffle));
+ok("after a sleep, in which the timer stood still, the time is worked out again");
+assert.ok(/property JsonObject wallpaperShuffle: JsonObject \{\s+property bool enable: false\n/.test(read("modules/common/Config.qml")));
+ok("off by default");
+const adapter = read("modules/caelestia/adapters/Wallpapers.qml");
+assert.ok(!block(adapter, "function setShared(").includes("assignToFocusedWorkspace") && block(adapter, "function setShared(").includes("sharedPending = path"));
+assert.ok(/if \(!WallpaperLib\.samePicture\(sharedPending, end4Current\)\)\s+assignToFocusedWorkspace\(end4Current, true\);\s+sharedPending = "";/.test(adapter));
+assert.ok(shuffle.includes("CA.Wallpapers.setShared(") && !shuffle.includes("setWallpaper("));
+ok("a workspace's own wallpaper is never given away");
 
 // ---- How the shell uses it
 const walls = read("services/Wallpapers.qml");

@@ -226,6 +226,36 @@ def leave_accent(mode=None, variant=None):
     apply_colours(scheme.colours, scheme.mode)
 
 
+def known_wallpaper():
+    """The wallpaper caelestia-cli was told last, or "" """
+    try:
+        with open(WALL_PATH) as f:
+            return f.read().strip()
+    except OSError:
+        return ""
+
+
+def remember_wallpaper(wall):
+    """Tell caelestia-cli the wallpaper while the colours come from an accent: one that comes by itself keeps the accent
+    (switchwall.sh --unasked), and wallpaper colours have to be this one's when the user asks for them again. Its own
+    `wallpaper -f` would make them now, everywhere, so its files are written here: the package is pinned"""
+    from pathlib import Path
+
+    from caelestia.utils import paths
+    from caelestia.utils.wallpaper import get_thumb
+
+    wall = Path(wall).resolve()
+    try:
+        thumb = get_thumb(wall, paths.wallpapers_cache_dir / paths.compute_hash(wall))
+    except OSError:
+        return  # not a picture it can read (an SVG): `wall` has the same trouble with it
+    for link, target in ((paths.wallpaper_link_path, wall), (paths.wallpaper_thumbnail_path, thumb)):
+        link.parent.mkdir(parents=True, exist_ok=True)
+        link.unlink(missing_ok=True)
+        link.symlink_to(target)
+    paths.wallpaper_path_path.write_text(str(wall))
+
+
 def ensure_wallpaper():
     """caelestia-cli needs a wallpaper before it can make a dynamic scheme"""
     if not os.path.exists(WALL_PATH) and (wall := wallpaper_path()):
@@ -353,11 +383,7 @@ def main():
             os.remove(ACCENT_MARK)
         caelestia("scheme", "set", "--notify", "-n", name, "-f", flavour, "-m", mode)
     elif cmd == "wall" and len(args) >= 2:
-        try:
-            with open(WALL_PATH) as f:
-                same = f.read().strip() == os.path.realpath(args[1])
-        except OSError:
-            same = False
+        same = known_wallpaper() == os.path.realpath(args[1])
         if same and from_accent():
             leave_accent()  # its colours again, without the smart scheme picking light/dark: it isn't a new wallpaper
         elif not same:  # the same path again would only re-run every theme
@@ -402,6 +428,8 @@ def main():
             raise SystemExit("accent: a colour like #ff1814")
         save_config_accent(f"#{accent.upper()}")
         apply_accent(accent, mode, variant)
+        if (wall := wallpaper_path()) and known_wallpaper() != os.path.realpath(wall):
+            remember_wallpaper(wall)
     elif cmd == "bridge":
         colours = json.loads(os.environ["SCHEME_COLOURS"]) if os.environ.get("SCHEME_COLOURS") else scheme["colours"]
         apply_to_end4(colours, os.environ.get("SCHEME_MODE") or scheme.get("mode", "dark"))

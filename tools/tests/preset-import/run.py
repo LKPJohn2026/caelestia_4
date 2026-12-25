@@ -1039,6 +1039,39 @@ def test_end4pc_apply(mod):
         check(r.returncode == 0 and not current.exists() and not from_lib.exists(),
               "--disable: neither preset-current nor preset-current-library left")
         run(env, "--enable")
+
+        # the wallpaper the preset in use brought (preset-wallpaper): one that changes by itself leaves that one alone
+        # (services/WallpaperShuffle.qml)
+        brought = state / "preset-wallpaper"
+        lib_benign = home / ".local/share/caelestia4/presets/benign"
+        with_wall = root / "elsewhere" / "withwall"
+        shutil.copytree(lib_benign, with_wall)
+        doc_file = with_wall / "benign.json"
+        doc = json.loads(doc_file.read_text())
+        doc.setdefault("background", {})["wallpaperPath"] = "/somewhere/wall one.png"
+        doc_file.write_text(json.dumps(doc))
+        (with_wall / "wall one.png").write_bytes(b"x")
+        r = run(env, str(with_wall))
+        wall = brought.read_text() if brought.exists() else ""
+        check(r.returncode == 0 and wall.endswith("/withwall/wall one.png\n") and Path(wall[:-1]).is_file(),
+              "a preset's wallpaper: preset-wallpaper names the copy that is put on")
+        doc["background"].pop("wallpaperPath")
+        doc_file.write_text(json.dumps(doc))
+        r = run(env, str(with_wall), "--dry-run")
+        check(r.returncode == 0 and brought.read_text() == wall, "a dry run leaves preset-wallpaper")
+        r = run(env, str(with_wall))
+        check(r.returncode == 0 and brought.read_text() == "\n", "a preset without one: preset-wallpaper is empty")
+        r = run(env, "--undo")
+        check(r.returncode == 0 and brought.read_text() == wall, "--undo: the earlier preset's wallpaper is named again")
+        brought.unlink()
+        run(env, str(with_wall))
+        r = run(env, "--undo")
+        check(r.returncode == 0 and not brought.exists(), "--undo to a preset from before there was the file: none either")
+        run(env, str(with_wall))
+        r = run(env, "--disable")
+        check(r.returncode == 0 and not brought.exists(), "--disable: no preset-wallpaper left")
+        run(env, "--enable")
+
         empty_xdg = dict(env, XDG_STATE_HOME="")
         r = run(empty_xdg, "--set-pins", "benign", "foot")
         check(r.returncode == 0 and json.loads((home / ".local/state/caelestia4/dock-pins.json").read_text())

@@ -60,6 +60,7 @@ Singleton {
             // caelestia4: not in config.json, which a preset's undo brings back whole (caelestia/adapters/WallpaperLibrary.qml)
             property JsonObject wallpaper: JsonObject {
                 property list<string> favourites: [] // paths, the latest first
+                property real lastChange: 0 // epoch ms, while it changes by itself (services/WallpaperShuffle.qml); 0: it doesn't
             }
 
             property JsonObject overlay: JsonObject {

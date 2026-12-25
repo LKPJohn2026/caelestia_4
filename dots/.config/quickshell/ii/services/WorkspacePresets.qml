@@ -6,6 +6,7 @@ import qs.modules.common.functions
 import Quickshell
 import Quickshell.Hyprland
 import Quickshell.Io
+import "../modules/caelestia/adapters/wallpaperlib.js" as WallpaperLib
 
 /**
  * caelestia4: a preset per workspace (Nexus > Wallpaper & style > Presets, background.workspacePresets). A preset
@@ -25,6 +26,10 @@ Singleton {
     readonly property string focused: Hyprland.focusedMonitor?.activeWorkspace?.name ?? ""
     property var presets: ({}) // workspace -> preset
     property string current // the preset on now
+    // The wallpaper that preset brought: "" for one without, null when an older version applied it and didn't say
+    property var wallpaper: null
+    // The preset's wallpaper is the one on (or may be): it isn't changed behind its back (WallpaperShuffle.qml)
+    readonly property bool ownsWallpaper: Config.options.background.presetsEnabled && current !== "" && (wallpaper === null || WallpaperLib.samePicture(wallpaper, Config.options.background.wallpaperPath))
 
     // The workspace whose preset is going on, until the shell has followed it: the wallpaper it sets is that
     // workspace's (Wallpapers.qml), though the focus may have moved on by then
@@ -139,5 +144,14 @@ Singleton {
         onFileChanged: reload()
         onLoaded: root.current = text().trim()
         onLoadFailed: root.current = ""
+    }
+
+    FileView {
+        path: `${root.stateDir}/preset-wallpaper`
+        watchChanges: true
+        printErrors: false
+        onFileChanged: reload()
+        onLoaded: root.wallpaper = text().replace(/\n$/, "")
+        onLoadFailed: root.wallpaper = null
     }
 }

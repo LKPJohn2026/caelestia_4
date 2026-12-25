@@ -659,6 +659,70 @@ msgstr "お気に入りから削除"
 msgid "No favourites yet: press the heart on a wallpaper"
 msgstr "お気に入りはまだありません: 壁紙のハートを押してください"
 
+msgid "Change by itself"
+msgstr "自動で切り替え"
+
+msgid "Change the wallpaper by itself"
+msgstr "壁紙を自動で切り替える"
+
+msgid "A new wallpaper every so often. It waits while the screen is locked, a fullscreen window is open, game mode is on or nobody is at the computer. Colours follow, unless you chose your own"
+msgstr "ときどき新しい壁紙に変わります。画面のロック中、全画面のウィンドウがあるとき、ゲームモード中、誰も使っていないときは待ちます。自分で色を選んでいなければ、色も合わせて変わります"
+
+msgid "Change every"
+msgstr "切り替える間隔"
+
+msgid "How long each wallpaper stays. One you pick yourself starts the time again"
+msgstr "1枚の壁紙を表示する時間。自分で選ぶと、その時点から数え直します"
+
+msgid "Pick from"
+msgstr "選ぶ場所"
+
+msgid "The wallpaper folder has its pictures and those in its folders, without videos and the presets' own files"
+msgstr "壁紙フォルダーでは、その中とサブフォルダーの画像から選びます。動画とプリセット用のファイルは除きます"
+
+msgid "Only my screen's shape"
+msgstr "画面と同じ形だけ"
+
+msgid "Leaves out pictures that would be cut off a lot"
+msgstr "大きく切り取られる画像を除きます"
+
+msgid "Also while a preset is on"
+msgstr "プリセットの使用中も"
+
+msgid "Off: a preset keeps its own wallpaper. On: the wallpaper changes and the preset's widgets stay"
+msgstr "オフ: プリセットの壁紙のままにします。オン: 壁紙は切り替わり、プリセットのウィジェットは残ります"
+
+# TRANSLATORS: %1 = a time of day
+msgid "Next change at %1"
+msgstr "次の切り替え: %1"
+
+msgid "Waiting: a preset's wallpaper is on"
+msgstr "待機中: プリセットの壁紙を使用しています"
+
+msgid "Waiting: the video you picked stays"
+msgstr "待機中: 選んだ動画をそのままにします"
+
+msgid "Waiting: this workspace has its own wallpaper"
+msgstr "待機中: このワークスペースには専用の壁紙があります"
+
+msgid "Waiting: a fullscreen window is open"
+msgstr "待機中: 全画面のウィンドウが開いています"
+
+msgid "Waiting: game mode is on"
+msgstr "待機中: ゲームモードがオンです"
+
+msgid "Waiting until you're back"
+msgstr "戻ってくるのを待っています"
+
+msgid "Nothing to pick from"
+msgstr "選べる壁紙がありません"
+
+msgid "slideshow"
+msgstr "スライドショー"
+
+msgid "favourites"
+msgstr "お気に入り"
+
 msgid "No weather"
 msgstr "天気情報なし"
 

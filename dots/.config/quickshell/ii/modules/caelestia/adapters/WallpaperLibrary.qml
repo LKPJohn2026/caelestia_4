@@ -2,7 +2,8 @@ pragma Singleton
 
 // caelestia4: what is known about the wallpapers besides their names.
 // Size and main colours: from the index scripts/caelestia4/wallpaper-index.py keeps in ~/.cache/caelestia4. Nothing is
-// read, and the script doesn't run, until someone asks with want(): never at login and never on a timer.
+// read, and the script doesn't run, until someone asks with want(), or with look() for what is there already. That is the
+// selector, and a wallpaper change that is due (services/WallpaperShuffle.qml): never at login.
 // Favourites: a list of paths in ~/.local/state/quickshell/states.json (Persistent), from any folder. One whose file is
 // gone (a drive that isn't there, a file moved away for a while) stays in the list and is only not shown.
 
@@ -20,6 +21,12 @@ Singleton {
     readonly property bool indexing: job.running
     property bool missingPillow
     property bool wanted
+    property bool looking
+
+    // The index as it is, without bringing it up to date
+    function look(): void {
+        looking = true;
+    }
 
     // The screen the user is at, as it stands (0: unknown), for "My screen's shape"
     readonly property real screenRatio: Lib.ratioOf(Hypr.focusedMonitor?.lastIpcObject) || Lib.ratioOf(Quickshell.screens[0])
@@ -94,7 +101,7 @@ Singleton {
     FileView {
         id: file
 
-        path: root.wanted ? `${Quickshell.env("XDG_CACHE_HOME") || `${Quickshell.env("HOME")}/.cache`}/caelestia4/wallpaper-index.json` : ""
+        path: root.wanted || root.looking ? `${Quickshell.env("XDG_CACHE_HOME") || `${Quickshell.env("HOME")}/.cache`}/caelestia4/wallpaper-index.json` : ""
         watchChanges: true // the shapes, then the colours a hundred files at a time
         printErrors: false
         onFileChanged: reload()

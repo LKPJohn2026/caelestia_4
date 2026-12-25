@@ -659,6 +659,70 @@ msgstr "从收藏中移除"
 msgid "No favourites yet: press the heart on a wallpaper"
 msgstr "还没有收藏：点击壁纸上的心形"
 
+msgid "Change by itself"
+msgstr "自动更换"
+
+msgid "Change the wallpaper by itself"
+msgstr "自动更换壁纸"
+
+msgid "A new wallpaper every so often. It waits while the screen is locked, a fullscreen window is open, game mode is on or nobody is at the computer. Colours follow, unless you chose your own"
+msgstr "每隔一段时间换一张新壁纸。锁屏、有全屏窗口、游戏模式开启或没有人使用电脑时会等待。颜色会随之变化，除非你自己选了颜色"
+
+msgid "Change every"
+msgstr "更换间隔"
+
+msgid "How long each wallpaper stays. One you pick yourself starts the time again"
+msgstr "每张壁纸显示多久。您自己选择壁纸后会重新计时"
+
+msgid "Pick from"
+msgstr "选取来源"
+
+msgid "The wallpaper folder has its pictures and those in its folders, without videos and the presets' own files"
+msgstr "壁纸文件夹包括其中及其子文件夹里的图片，不包括视频和预设自带的文件"
+
+msgid "Only my screen's shape"
+msgstr "仅限与屏幕形状相同"
+
+msgid "Leaves out pictures that would be cut off a lot"
+msgstr "跳过会被裁掉很多的图片"
+
+msgid "Also while a preset is on"
+msgstr "使用预设时也更换"
+
+msgid "Off: a preset keeps its own wallpaper. On: the wallpaper changes and the preset's widgets stay"
+msgstr "关：预设保留自己的壁纸。开：壁纸会更换，预设的小组件保留"
+
+# TRANSLATORS: %1 = a time of day
+msgid "Next change at %1"
+msgstr "下次更换：%1"
+
+msgid "Waiting: a preset's wallpaper is on"
+msgstr "正在等待：当前是预设的壁纸"
+
+msgid "Waiting: the video you picked stays"
+msgstr "正在等待：保留您选择的视频"
+
+msgid "Waiting: this workspace has its own wallpaper"
+msgstr "正在等待：此工作区有自己的壁纸"
+
+msgid "Waiting: a fullscreen window is open"
+msgstr "正在等待：有全屏窗口打开"
+
+msgid "Waiting: game mode is on"
+msgstr "正在等待：游戏模式已开启"
+
+msgid "Waiting until you're back"
+msgstr "正在等您回来"
+
+msgid "Nothing to pick from"
+msgstr "没有可选的壁纸"
+
+msgid "slideshow"
+msgstr "幻灯片"
+
+msgid "favourites"
+msgstr "收藏"
+
 msgid "No weather"
 msgstr "无天气数据"
 

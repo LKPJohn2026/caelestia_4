@@ -128,6 +128,9 @@ CURRENT = STATE.parent / "preset-current"  # the name of the preset applied last
 # the same name again when that preset came from the library, missing when it came from a folder given by path (whose
 # name can be an installed preset's too): the dock keeps pins changed by hand only for a library preset (DockPins.qml)
 CURRENT_LIBRARY = STATE.parent / "preset-current-library"
+# the wallpaper that preset brought (empty: none), so that one that changes by itself leaves it alone
+# (services/WallpaperShuffle.qml); missing after a preset applied before there was this file
+CURRENT_WALLPAPER = STATE.parent / "preset-wallpaper"
 WORKSPACES = STATE.parent / "preset-workspaces.json"  # {workspace name: preset}, with background.workspacePresets on
 LAST = STATE.parent / "preset-last"  # the preset that was on when presets were turned off (--enable applies it again)
 OWN = STATE.parent / "preset-own.json"  # your own desktop, for presets off: only what presets change
@@ -1856,7 +1859,7 @@ def backup():
     # to the microsecond: two presets in a second (Ctrl+Super+P) each keep theirs; still in order by name
     dest = STATE / datetime.datetime.now().strftime("%Y%m%d-%H%M%S-%f")
     dest.mkdir(parents=True)
-    for src in (II_CONFIG, SHELL_CONFIG, LOCKWALL, FACE, CURRENT, CURRENT_LIBRARY):
+    for src in (II_CONFIG, SHELL_CONFIG, LOCKWALL, FACE, CURRENT, CURRENT_LIBRARY, CURRENT_WALLPAPER):
         if src.is_file():
             shutil.copy2(src, dest / src.name)
     # always, empty or not: the workspaces' presets before this one is given to one (an undo takes that back too)
@@ -1872,7 +1875,7 @@ def undo():
     # a setting changed since isn't taken back with the preset: the switches below the Undo button stay as they are
     bg = load(II_CONFIG).get("background", {})
     kept = {k: bg[k] for k in ("workspacePresets", "presetsEnabled") if k in bg}
-    for dst in (II_CONFIG, SHELL_CONFIG, LOCKWALL, FACE, CURRENT, CURRENT_LIBRARY):
+    for dst in (II_CONFIG, SHELL_CONFIG, LOCKWALL, FACE, CURRENT, CURRENT_LIBRARY, CURRENT_WALLPAPER):
         src = last / dst.name
         if dst == FACE and src.is_file():
             put_face(src)
@@ -1882,7 +1885,7 @@ def undo():
             dst.unlink(missing_ok=True)  # there was none: not the preset's left on
         elif dst == LOCKWALL:
             dst.write_text(LOCKWALL_DEFAULT)
-        elif dst in (CURRENT, CURRENT_LIBRARY):  # (a backup from before CURRENT_LIBRARY: pins stay in memory only)
+        elif dst in (CURRENT, CURRENT_LIBRARY, CURRENT_WALLPAPER):  # (a backup from before CURRENT_LIBRARY: pins stay in memory only)
             dst.unlink(missing_ok=True)
     ii = load(II_CONFIG)
     bg = ii.setdefault("background", {})
@@ -2041,6 +2044,7 @@ def disable():
         FACE.unlink(missing_ok=True)  # there was none: not the preset's left on
     CURRENT.unlink(missing_ok=True)
     CURRENT_LIBRARY.unlink(missing_ok=True)
+    CURRENT_WALLPAPER.unlink(missing_ok=True)
     print(f"presets off: your own desktop back (from {own.get('origin', 'preset-own.json')})"
           + (f"; {current} goes back on with --enable" if current else ""))
     palette = ii.get("appearance", {}).get("palette", {})
@@ -2277,6 +2281,8 @@ def apply(preset_arg, args):
     LOCKWALL.write_text(LOCKWALL_DEFAULT + (f"$background_image = {lockwall}\n" if lockwall else ""))
     if avatar:
         put_face(avatar)
+    # before the name: the shell reads both, and must not take the last preset's wallpaper for this one's
+    CURRENT_WALLPAPER.write_text(f"{wallpaper or ''}\n")
     CURRENT.write_text(name + "\n")
     if from_library:
         CURRENT_LIBRARY.write_text(name + "\n")

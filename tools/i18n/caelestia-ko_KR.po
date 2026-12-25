@@ -659,6 +659,70 @@ msgstr "즐겨찾기에서 제거"
 msgid "No favourites yet: press the heart on a wallpaper"
 msgstr "아직 즐겨찾기가 없습니다: 배경 화면의 하트를 누르세요"
 
+msgid "Change by itself"
+msgstr "자동으로 바꾸기"
+
+msgid "Change the wallpaper by itself"
+msgstr "배경 화면 자동으로 바꾸기"
+
+msgid "A new wallpaper every so often. It waits while the screen is locked, a fullscreen window is open, game mode is on or nobody is at the computer. Colours follow, unless you chose your own"
+msgstr "일정한 시간마다 새 배경 화면으로 바뀝니다. 화면이 잠겨 있거나, 전체 화면 창이 있거나, 게임 모드가 켜져 있거나, 컴퓨터를 쓰는 사람이 없으면 기다립니다. 직접 고른 색상이 없으면 색상도 따라 바뀝니다"
+
+msgid "Change every"
+msgstr "바꾸는 간격"
+
+msgid "How long each wallpaper stays. One you pick yourself starts the time again"
+msgstr "배경 화면 하나를 보여 주는 시간입니다. 직접 고르면 시간을 처음부터 다시 셉니다"
+
+msgid "Pick from"
+msgstr "고를 곳"
+
+msgid "The wallpaper folder has its pictures and those in its folders, without videos and the presets' own files"
+msgstr "배경 화면 폴더에서는 그 안과 하위 폴더의 사진 중에서 고르며, 동영상과 프리셋 자체 파일은 뺍니다"
+
+msgid "Only my screen's shape"
+msgstr "내 화면 비율만"
+
+msgid "Leaves out pictures that would be cut off a lot"
+msgstr "많이 잘려 나갈 사진은 뺍니다"
+
+msgid "Also while a preset is on"
+msgstr "프리셋을 쓰는 동안에도"
+
+msgid "Off: a preset keeps its own wallpaper. On: the wallpaper changes and the preset's widgets stay"
+msgstr "끄면 프리셋의 배경 화면이 그대로 유지됩니다. 켜면 배경 화면은 바뀌고 프리셋의 위젯은 남습니다"
+
+# TRANSLATORS: %1 = a time of day
+msgid "Next change at %1"
+msgstr "다음 변경: %1"
+
+msgid "Waiting: a preset's wallpaper is on"
+msgstr "기다리는 중: 프리셋의 배경 화면을 쓰고 있습니다"
+
+msgid "Waiting: the video you picked stays"
+msgstr "기다리는 중: 직접 고른 동영상을 그대로 둡니다"
+
+msgid "Waiting: this workspace has its own wallpaper"
+msgstr "기다리는 중: 이 작업 공간에는 자체 배경 화면이 있습니다"
+
+msgid "Waiting: a fullscreen window is open"
+msgstr "기다리는 중: 전체 화면 창이 열려 있습니다"
+
+msgid "Waiting: game mode is on"
+msgstr "기다리는 중: 게임 모드가 켜져 있습니다"
+
+msgid "Waiting until you're back"
+msgstr "돌아오실 때까지 기다리는 중"
+
+msgid "Nothing to pick from"
+msgstr "고를 것이 없습니다"
+
+msgid "slideshow"
+msgstr "슬라이드쇼"
+
+msgid "favourites"
+msgstr "즐겨찾기"
+
 msgid "No weather"
 msgstr "날씨 정보 없음"
 

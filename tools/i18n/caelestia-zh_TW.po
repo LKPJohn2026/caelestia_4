@@ -659,6 +659,70 @@ msgstr "從最愛移除"
 msgid "No favourites yet: press the heart on a wallpaper"
 msgstr "還沒有最愛：按一下桌布上的愛心"
 
+msgid "Change by itself"
+msgstr "自動更換"
+
+msgid "Change the wallpaper by itself"
+msgstr "自動更換桌布"
+
+msgid "A new wallpaper every so often. It waits while the screen is locked, a fullscreen window is open, game mode is on or nobody is at the computer. Colours follow, unless you chose your own"
+msgstr "每隔一段時間換一張新桌布。螢幕鎖定、有全螢幕視窗、遊戲模式開啟或沒有人使用電腦時會等待。顏色會隨之變化，除非你自己選了顏色"
+
+msgid "Change every"
+msgstr "更換間隔"
+
+msgid "How long each wallpaper stays. One you pick yourself starts the time again"
+msgstr "每張桌布顯示多久。您自己選擇桌布後會重新計時"
+
+msgid "Pick from"
+msgstr "選取來源"
+
+msgid "The wallpaper folder has its pictures and those in its folders, without videos and the presets' own files"
+msgstr "桌布資料夾包括其中及其子資料夾裡的圖片，不包括影片和預設集自帶的檔案"
+
+msgid "Only my screen's shape"
+msgstr "僅限與螢幕形狀相同"
+
+msgid "Leaves out pictures that would be cut off a lot"
+msgstr "略過會被裁掉很多的圖片"
+
+msgid "Also while a preset is on"
+msgstr "使用預設集時也更換"
+
+msgid "Off: a preset keeps its own wallpaper. On: the wallpaper changes and the preset's widgets stay"
+msgstr "關：預設集保留自己的桌布。開：桌布會更換，預設集的小工具保留"
+
+# TRANSLATORS: %1 = a time of day
+msgid "Next change at %1"
+msgstr "下次更換：%1"
+
+msgid "Waiting: a preset's wallpaper is on"
+msgstr "等待中：目前是預設集的桌布"
+
+msgid "Waiting: the video you picked stays"
+msgstr "等待中：保留您選擇的影片"
+
+msgid "Waiting: this workspace has its own wallpaper"
+msgstr "等待中：此工作區有自己的桌布"
+
+msgid "Waiting: a fullscreen window is open"
+msgstr "等待中：有全螢幕視窗開啟"
+
+msgid "Waiting: game mode is on"
+msgstr "等待中：遊戲模式已開啟"
+
+msgid "Waiting until you're back"
+msgstr "正在等您回來"
+
+msgid "Nothing to pick from"
+msgstr "沒有可選的桌布"
+
+msgid "slideshow"
+msgstr "投影片"
+
+msgid "favourites"
+msgstr "最愛"
+
 msgid "No weather"
 msgstr "沒有天氣資料"
 

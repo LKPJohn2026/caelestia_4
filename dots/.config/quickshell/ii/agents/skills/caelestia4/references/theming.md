@@ -48,6 +48,9 @@ qs -c ii ipc call wallpaper set PATH
 ```
 
 The user can also right-click a picture or a video in Atlas and choose **Set as wallpaper**.
+It can also change by itself: Nexus > Wallpaper & style > Wallpaper options > Change by itself (the settings
+`e4:background.wallpaperShuffle.*`, off by default). `qs -c ii ipc call wallpaperShuffle status` says when, or what it
+waits for; `wallpaperShuffle next` changes it now.
 To find one by colour or shape: the wallpaper selector (Ctrl+Super+T) has filters over the pictures.
 
 Light or dark:

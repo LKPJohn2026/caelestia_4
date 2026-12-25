@@ -22,6 +22,7 @@ import qs.services as E4 // caelestia4: keep
 import qs.modules.common as E4C // caelestia4: keep
 import qs.modules.caelestia.adapters
 import qs.modules.caelestia.utils
+import "wallpaperlib.js" as WallpaperLib
 
 Searcher {
     id: root
@@ -178,6 +179,17 @@ Searcher {
             actualCurrent = path;
         assignToFocusedWorkspace(path, false);
         E4.Wallpapers.apply(path);
+    }
+
+    // caelestia4: a wallpaper nobody picked (it changes by itself, services/WallpaperShuffle.qml): for the workspaces that
+    // have none of their own, and the accent colour stays. Otherwise as setWallpaper()
+    property string sharedPending // until the config has it, which would give it to the focused workspace
+
+    function setShared(path: string): void {
+        sharedPending = path;
+        if (!/\.(mp4|webm|mkv|avi|mov)$/i.test(path))
+            actualCurrent = path;
+        E4.Wallpapers.apply(path, E4C.Appearance.m3colors.darkmode, true);
     }
 
     // caelestia4 (upstream #2210): a wallpaper per workspace (Nexus > Wallpaper & style > Workspace wallpapers).
@@ -412,8 +424,11 @@ Searcher {
             actualCurrent = videoStill();
         // caelestia4: a wallpaper set elsewhere (end-4's selector, random, switchwall.sh) goes to the focused
         // workspace too; the first load at startup is not a change
-        if (seenEnd4Current && end4Current && end4Current !== seenEnd4Current)
-            assignToFocusedWorkspace(end4Current, true);
+        if (seenEnd4Current && end4Current && end4Current !== seenEnd4Current) {
+            if (!WallpaperLib.samePicture(sharedPending, end4Current))
+                assignToFocusedWorkspace(end4Current, true);
+            sharedPending = "";
+        }
         seenEnd4Current = end4Current;
     }
 
