@@ -1,0 +1,2 @@
+Needs this fork's Quickshell (qs); runs SelectionAsk.qml offscreen with a made-up home and a stub wl-paste (no desktop,
+no clipboard). tools/ci-qml.sh runs it (run.sh, passing on its SMOKE OK line): tools/tests/selection-ask/run.sh

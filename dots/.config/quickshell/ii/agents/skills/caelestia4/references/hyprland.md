@@ -113,6 +113,7 @@ The assistant's shortcuts, in the defaults:
 | Super+Ctrl+A | opens the assistant on the coding agent |
 | Super+Ctrl+Shift+A | continues the agent's session in a terminal |
 | Super+Ctrl+D | starts or stops dictation into the assistant (Voxtype) |
+| Super+Ctrl+E | puts the text selected in any window in the assistant's input (sends nothing) |
 | Super+Shift+Esc | the panic key: stops the agent and its computer-use tools, also on the lock screen and in every submap |
 
 The panic key is two binds on one key: a `global` for the shell and an `exec` of `agent-panic.py`, which works when

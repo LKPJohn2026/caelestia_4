@@ -2720,8 +2720,8 @@ msgstr "窗口"
 msgid "Middle-click paste"
 msgstr "中键粘贴"
 
-msgid "Paste the last selected text with the middle mouse button"
-msgstr "用鼠标中键粘贴最近选中的文本"
+msgid "Paste the last selected text with the middle mouse button. Asking the assistant about selected text needs it on"
+msgstr "用鼠标中键粘贴最近选中的文本。向助手询问选中的文本需要开启此项"
 
 msgid "Logo"
 msgstr "徽标"
@@ -11642,8 +11642,8 @@ msgstr "按 %1 可停止"
 msgid "/terminal and Super+Ctrl+Shift+A stop the agent and open its session in a terminal, where your own permission settings apply"
 msgstr "/terminal 和 Super+Ctrl+Shift+A 会停止智能体并在终端中打开其会话，届时适用你自己的权限设置"
 
-msgid "A longer notification, crash log or clipboard text is cut, and says so"
-msgstr "超过上限的通知、崩溃日志或剪贴板文本会被截断，并有提示"
+msgid "A longer notification, crash log, clipboard text or selection is cut, and says so"
+msgstr "超过上限的通知、崩溃日志、剪贴板文本或选中的文本会被截断，并有提示"
 
 msgid "A microphone button in the assistant and Super+Ctrl+D. Voxtype turns your speech into text in the input; nothing is typed into other windows and nothing is sent"
 msgstr "助手中的麦克风按钮和 Super+Ctrl+D。Voxtype 把你的语音转成文字填入输入框；不会向其他窗口输入任何内容，也不会发送任何内容"
@@ -11660,8 +11660,8 @@ msgstr "允许电脑操控工具"
 msgid "An icon in the bar while the agent works. The computer-use icon shows anyway"
 msgstr "智能体工作时在状态栏显示图标。电脑操控图标始终显示"
 
-msgid "Apps without the button"
-msgstr "不显示该按钮的应用"
+msgid "Apps the assistant leaves alone"
+msgstr "助手不会读取的应用"
 
 msgid "Cancel when the sidebar closes"
 msgstr "侧边栏关闭时取消"
@@ -11726,14 +11726,20 @@ msgstr "要匹配的程序名（至少 6 个字符）"
 msgid "No microphone left open out of sight"
 msgstr "避免麦克风在看不见时一直开着"
 
-msgid "Notifications from these apps never get \"Ask the agent\", such as password managers"
-msgstr "这些应用的通知永远不会出现“询问智能体”，例如密码管理器"
+msgid "Notifications from these apps never get \"Ask the agent\", and text selected in them is not read, such as password managers"
+msgstr "这些应用的通知永远不会出现“询问智能体”，在其中选中的文本也不会被读取，例如密码管理器"
 
 msgid "Only servers you add to your agent. Each action asks you; the panic key Super+Shift+Esc stops them"
 msgstr "仅限你添加到智能体的服务器。每次操作都会询问你；按紧急停止键 Super+Shift+Esc 可停止它们"
 
 msgid "Puts the notification in the assistant's input, marked as text from outside. Nothing is sent until you send it"
 msgstr "将通知放入助手的输入框，并标记为外部文本。在你发送之前不会发送任何内容"
+
+msgid "Ask about selected text"
+msgstr "询问选中的文本"
+
+msgid "Super+Ctrl+E puts the text you selected in any window in the assistant's input, marked as text from outside. Nothing is sent until you send it or choose an action"
+msgstr "Super+Ctrl+E 将你在任意窗口中选中的文本放入助手的输入框，并标记为外部文本。在你发送或选择操作之前不会发送任何内容"
 
 msgid "Server name (as in the agent's MCP settings)"
 msgstr "服务器名称（与智能体的 MCP 设置中一致）"
@@ -12719,6 +12725,10 @@ msgstr "在终端中继续智能体的会话"
 msgctxt "keybind: Shell"
 msgid "Dictate into the assistant"
 msgstr "向助手语音输入"
+
+msgctxt "keybind: Shell"
+msgid "Ask about the selected text"
+msgstr "询问选中的文本"
 
 msgctxt "keybind: Shell"
 msgid "Stop the agent, its computer-use tools and running reviews"

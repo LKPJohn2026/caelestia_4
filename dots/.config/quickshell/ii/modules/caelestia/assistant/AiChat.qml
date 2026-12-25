@@ -57,8 +57,8 @@ Item {
     Component.onDestruction: { root.cancelPairPreview(); root.cancelDictationOnClose(); } // caelestia4: the drawer's content goes when it closes
 
     // caelestia4: hand-offs (services/AssistantHandoff.qml). Text from outside, staged by a notification's button, a
-    // crash notification or /clipboard, is put in the input and never sent. The send that takes the input next taints
-    // the agent's session (AcpClient.addTaint) or the built-in assistant's turn and chat (Ai.sendUserMessage's reason)
+    // crash notification, /clipboard or the key for selected text, is put in the input and never sent. The send that
+    // takes the input next taints the agent's session (AcpClient.addTaint) or the built-in assistant's turn and chat (Ai.sendUserMessage's reason)
     // with each reason, whatever the text holds by then: deleting the fence's first line does not lift it. Emptying
     // the input drops the reasons (the text is gone)
     property var handoffReasons: []
@@ -98,10 +98,87 @@ Item {
             messageInputField.text = merged;
         if (root.handoffReasons.indexOf(staged.reason) < 0)
             root.handoffReasons = [...root.handoffReasons, staged.reason];
+        if (staged.reason === "selection") {
+            root.selectionText = staged.text;
+            root.selectionWarned = root.selectionWarned || staged.warnKey !== "";
+        }
         messageInputField.cursorPosition = 0;
         root.focusInput();
         if (added && staged.warnKey !== "")
             root.say(root.handoffWarnings[staged.warnKey] ?? Translation.tr("Check this text before sending it"));
+    }
+
+    // The input is empty (emptied, or its text was sent): no hand-off's text is in it any more
+    function dropHandoffs() {
+        root.handoffReasons = [];
+        root.selectionText = "";
+        root.selectionTold = "";
+        root.selectionWarned = false;
+    }
+
+    // caelestia4: Translate, Explain, Rewrite and Summarise, for text selected in a window (Super+Ctrl+E,
+    // services/SelectionAsk.qml): each puts its instruction on the input's first line and sends that. The key alone
+    // sends nothing, and an action only fills the input when it holds a draft of the user's own as well, when a file is
+    // attached, or when the text looked like a password, a key or a sign-in code: then the send is a second step.
+    // selectionText: the staged text as the input got it; selectionTold: the instruction an action put before it
+    property string selectionText: ""
+    property string selectionTold: ""
+    property bool selectionWarned: false
+    readonly property var selectionActions: [
+        { "kind": "translate", "icon": "translate", "text": Translation.tr("Translate") },
+        { "kind": "explain", "icon": "lightbulb", "text": Translation.tr("Explain") },
+        { "kind": "rewrite", "icon": "edit_note", "text": Translation.tr("Rewrite") },
+        { "kind": "summarise", "icon": "summarize", "text": Translation.tr("Summarise") }
+    ]
+    // Not while a reply is coming (the send would be refused), nor over the preview of a review
+    readonly property bool selectionActionsShown: root.handoffReasons.indexOf("selection") >= 0
+        && !(root.acpMode ? AcpClient.busy : Ai.stoppable) && root.pairPreview === null
+
+    // The instruction of an action, in the shell's language, so the user reads what is asked for them. Languages are
+    // named in their own words. A translation goes to the Translator's target language, or the shell's when that is Auto;
+    // text that already is in that language goes to English instead
+    function selectionWords(kind: string): string {
+        const own = Qt.locale(Translation.languageCode).nativeLanguageName;
+        if (kind === "explain")
+            return Translation.tr("Explain the text below in simple words, in %1.").arg(own);
+        if (kind === "rewrite")
+            return Translation.tr("Rewrite the text below so it is clear and correct. Keep its language and meaning. Give only the new text.");
+        if (kind === "summarise")
+            return Translation.tr("Summarise the text below in a few short points, in %1.").arg(own);
+        const chosen = Config.options?.language?.translator?.targetLanguage ?? "auto";
+        const auto = chosen === "" || chosen === "auto";
+        const code = String(auto ? Translation.languageCode : chosen).replace(/-/g, "_");
+        // A code Qt does not know gives the C locale: then the code itself, which the model may know
+        const target = Qt.locale(code);
+        const name = target.name === "C" ? code : target.nativeLanguageName;
+        if (/^en(_|$|glish)/i.test(code))
+            return Translation.tr("Translate the text below into %1. Give only the translation.").arg(name);
+        return Translation.tr("Translate the text below into %1. If it is already in %1, translate it into English. Give only the translation.").arg(name);
+    }
+
+    function askSelection(kind: string) {
+        const text = messageInputField.text;
+        const told = root.selectionTold !== "" && text.startsWith(root.selectionTold + "\n");
+        const rest = told ? text.slice(root.selectionTold.length) : text; // starts with the staged text's empty line
+        const alone = root.selectionText !== "" && rest === root.selectionText
+            && (root.acpMode || Ai.pendingFilePath.length === 0);
+        root.selectionTold = root.selectionWords(kind);
+        messageInputField.text = root.selectionTold + (rest.startsWith("\n") ? rest : "\n" + rest);
+        messageInputField.cursorPosition = root.selectionTold.length;
+        root.focusInput();
+        if (alone && !root.selectionWarned)
+            root.submitInput();
+    }
+
+    // Alt+1 to Alt+4 in the input: the actions in the order of their chips, while those are shown. true when it was one
+    function selectionKey(key: int, modifiers: int): bool {
+        if (modifiers !== Qt.AltModifier || !root.selectionActionsShown)
+            return false;
+        const action = root.selectionActions[key - Qt.Key_1];
+        if (action === undefined)
+            return false;
+        root.askSelection(action.kind);
+        return true;
     }
 
     // The send of an input that holds a hand-off's text: the session (agent) or the turn (built-in) is tainted with
@@ -306,7 +383,7 @@ Item {
             messageInputField.text = inputText; // caelestia4: not sent: kept
             root.stashedDraft = draft;
         } else if (messageInputField.text.length === 0) {
-            root.handoffReasons = [];
+            root.dropHandoffs();
             if (draft !== null && inputText.startsWith(root.commandPrefix))
                 root.restoreDraft(draft);
         }
@@ -1046,7 +1123,8 @@ Inline w/ backslash and round brackets \\(e^{i\\pi} + 1 = 0\\)
     readonly property var handoffWords: ({
         "notification": Translation.tr("Text from a notification"),
         "crash-log": Translation.tr("Text from a crash log"),
-        "clipboard": Translation.tr("Text from the clipboard")
+        "clipboard": Translation.tr("Text from the clipboard"),
+        "selection": Translation.tr("Text you selected")
     })
 
     // caelestia4: the list's index of a request waiting for the user (an agent's permission, a built-in approval), -1
@@ -1786,6 +1864,28 @@ Inline w/ backslash and round brackets \\(e^{i\\pi} + 1 = 0\\)
                     onRemove: Ai.attachFile("")
                 }
 
+                Flow { // caelestia4: what to do with the text selected in a window, one click or Alt and its number
+                    id: selectionChips
+                    objectName: "selectionActions"
+                    visible: root.selectionActionsShown
+                    Layout.fillWidth: true
+                    Layout.leftMargin: CC.Tokens.padding.small
+                    spacing: CC.Tokens.spacing.extraSmall
+                    Repeater {
+                        model: root.selectionActions
+                        delegate: QuickChip {
+                            required property var modelData
+                            required property int index
+                            objectName: "selection-" + modelData.kind
+                            icon: modelData.icon
+                            text: modelData.text
+                            tooltip: `${modelData.text} · Alt+${index + 1}`
+                            maximumLabelWidth: Math.max(0, selectionChips.width - CC.Tokens.padding.large * 3)
+                            onClicked: root.askSelection(modelData.kind)
+                        }
+                    }
+                }
+
                 Flow { // caelestia4: the hand-off's reasons: the next send is marked as holding text from outside
                     id: handoffChips
                     visible: root.handoffReasons.length > 0
@@ -1953,7 +2053,7 @@ Inline w/ backslash and round brackets \\(e^{i\\pi} + 1 = 0\\)
                             // Handle suggestions
                             if (messageInputField.text.length === 0) {
                                 if (!root.keepHandoff)
-                                    root.handoffReasons = []; // caelestia4: the hand-off's text is gone
+                                    root.dropHandoffs(); // caelestia4: the hand-off's text is gone
                                 root.suggestionQuery = "";
                                 root.suggestionList = [];
                                 return;
@@ -2070,6 +2170,10 @@ Inline w/ backslash and round brackets \\(e^{i\\pi} + 1 = 0\\)
                         }
 
                         Keys.onPressed: event => {
+                            if (root.selectionKey(event.key, event.modifiers)) { // caelestia4: Alt+1 to Alt+4
+                                event.accepted = true;
+                                return;
+                            }
                             // caelestia4: Ctrl+D detaches (or attaches back) from here too: the field would take it as
                             // "delete the next character" and the drawer's and the window's handlers never see it
                             if (event.modifiers === Qt.ControlModifier && event.key === Qt.Key_D) {

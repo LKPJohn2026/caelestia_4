@@ -33,6 +33,14 @@ Item {
     // agent and takes a staged hand-off and a dictated text into its input, and looking at a review request must do
     // none of that. Once made they stay, hidden while the list is shown, so the draft, a running turn and a
     // dictation in progress are as they were when the user comes back.
+    // A hand-off goes into the chat's input, so the chat (the first tab) comes to the front of the other tabs
+    Connections {
+        target: AssistantHandoff
+        enabled: root.aiChatEnabled
+        function onOpenRequested() {
+            root.swipeView?.setCurrentIndex(0);
+        }
+    }
     readonly property bool listShown: TeamController.page === "reviews"
     property bool chatMade: false
     onListShownChanged: {

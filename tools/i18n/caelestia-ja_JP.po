@@ -2720,8 +2720,8 @@ msgstr "ウィンドウ"
 msgid "Middle-click paste"
 msgstr "中クリックで貼り付け"
 
-msgid "Paste the last selected text with the middle mouse button"
-msgstr "最後に選択したテキストをマウスの中ボタンで貼り付けます"
+msgid "Paste the last selected text with the middle mouse button. Asking the assistant about selected text needs it on"
+msgstr "最後に選択したテキストをマウスの中ボタンで貼り付けます。選択したテキストについてアシスタントに質問するにはオンにしてください"
 
 msgid "Logo"
 msgstr "ロゴ"
@@ -11642,8 +11642,8 @@ msgstr "%1で停止します"
 msgid "/terminal and Super+Ctrl+Shift+A stop the agent and open its session in a terminal, where your own permission settings apply"
 msgstr "/terminalとSuper+Ctrl+Shift+Aはエージェントを停止し、そのセッションをターミナルで開きます。そこでは自分の権限設定が適用されます"
 
-msgid "A longer notification, crash log or clipboard text is cut, and says so"
-msgstr "これより長い通知、クラッシュログ、クリップボードのテキストは切り詰められ、その旨が示されます"
+msgid "A longer notification, crash log, clipboard text or selection is cut, and says so"
+msgstr "これより長い通知、クラッシュログ、クリップボードのテキスト、選択したテキストは切り詰められ、その旨が示されます"
 
 msgid "A microphone button in the assistant and Super+Ctrl+D. Voxtype turns your speech into text in the input; nothing is typed into other windows and nothing is sent"
 msgstr "アシスタントのマイクボタンとSuper+Ctrl+D。Voxtypeが音声を入力欄のテキストに変換します。他のウィンドウには入力されず、何も送信されません"
@@ -11660,8 +11660,8 @@ msgstr "PC操作ツールを許可"
 msgid "An icon in the bar while the agent works. The computer-use icon shows anyway"
 msgstr "エージェントの作業中、バーにアイコンを表示します。PC操作のアイコンは常に表示されます"
 
-msgid "Apps without the button"
-msgstr "ボタンを表示しないアプリ"
+msgid "Apps the assistant leaves alone"
+msgstr "アシスタントが読み取らないアプリ"
 
 msgid "Cancel when the sidebar closes"
 msgstr "サイドバーを閉じたらキャンセル"
@@ -11726,14 +11726,20 @@ msgstr "照合するプログラム名（6文字以上）"
 msgid "No microphone left open out of sight"
 msgstr "気付かないうちにマイクがオンのままになるのを防ぎます"
 
-msgid "Notifications from these apps never get \"Ask the agent\", such as password managers"
-msgstr "これらのアプリ（パスワードマネージャーなど）の通知には「エージェントに質問」を表示しません"
+msgid "Notifications from these apps never get \"Ask the agent\", and text selected in them is not read, such as password managers"
+msgstr "これらのアプリ（パスワードマネージャーなど）の通知には「エージェントに質問」を表示せず、その中で選択したテキストも読み取りません"
 
 msgid "Only servers you add to your agent. Each action asks you; the panic key Super+Shift+Esc stops them"
 msgstr "エージェントに追加したサーバーのみ。操作のたびに確認します。緊急停止キーSuper+Shift+Escで停止します"
 
 msgid "Puts the notification in the assistant's input, marked as text from outside. Nothing is sent until you send it"
 msgstr "通知を、外部からのテキストと明記してアシスタントの入力欄に入れます。自分で送信するまで何も送信されません"
+
+msgid "Ask about selected text"
+msgstr "選択したテキストについて質問"
+
+msgid "Super+Ctrl+E puts the text you selected in any window in the assistant's input, marked as text from outside. Nothing is sent until you send it or choose an action"
+msgstr "Super+Ctrl+E で、どのウィンドウで選択したテキストも、外部からのテキストと明記してアシスタントの入力欄に入れます。自分で送信するか操作を選ぶまで何も送信されません"
 
 msgid "Server name (as in the agent's MCP settings)"
 msgstr "サーバー名（エージェントのMCP設定と同じ）"
@@ -12719,6 +12725,10 @@ msgstr "エージェントのセッションをターミナルで続ける"
 msgctxt "keybind: Shell"
 msgid "Dictate into the assistant"
 msgstr "アシスタントに音声入力"
+
+msgctxt "keybind: Shell"
+msgid "Ask about the selected text"
+msgstr "選択したテキストについて質問"
 
 msgctxt "keybind: Shell"
 msgid "Stop the agent, its computer-use tools and running reviews"

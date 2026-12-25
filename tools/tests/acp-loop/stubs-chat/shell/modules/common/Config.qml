@@ -10,6 +10,11 @@ Singleton {
         property QtObject policies: QtObject {
             property int ai: 1
         }
+        property QtObject language: QtObject {
+            property QtObject translator: QtObject {
+                property string targetLanguage: "auto"
+            }
+        }
         property QtObject interactions: QtObject {
             property QtObject scrolling: QtObject {
                 property real touchpadScrollFactor: 1

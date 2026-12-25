@@ -341,11 +341,13 @@ Singleton {
                         property bool showCost: true // caelestia4: the cost so far (an equivalent) next to the 5-hour %
                     }
                 }
-                // caelestia4: text from outside (notifications, crash logs, the clipboard) put in the assistant's
+                // caelestia4: text from outside (notifications, crash logs, the clipboard, selected text) put in the assistant's
                 // input, fenced and never sent by the shell; sending it taints the session
                 property JsonObject handoff: JsonObject { // caelestia4
                     property bool notifications: true // caelestia4: "Ask the agent" on notifications (pre-fills only)
-                    // caelestia4: apps whose notifications get no button (case and outer spaces ignored)
+                    property bool selection: true // caelestia4: Super+Ctrl+E puts the selected text in the input
+                    // caelestia4: apps whose notifications get no button (case and outer spaces ignored), and whose
+                    // windows' selected text is not read
                     property list<string> blockApps: ["KeePassXC", "Bitwarden", "1Password", "Proton Pass",
                         "KDE Connect"]
                     property bool crashes: true // caelestia4: report crashes and failed units (crash-report.py)

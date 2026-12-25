@@ -117,6 +117,7 @@ Singleton {
         "notification": Translation.tr("a notification"),
         "crash-log": Translation.tr("a crash log"),
         "clipboard": Translation.tr("the clipboard"),
+        "selection": Translation.tr("the text you selected"),
         "hands": Translation.tr("your screen, read by computer-use tools")
     })
     readonly property var usageWords: ({
@@ -467,8 +468,8 @@ Singleton {
         cancelWait.restart();
     }
 
-    // Content from outside (a notification, a crash log, the clipboard) is about to be sent: the session that gets it
-    // is tainted with reason, and the chat says so (showTaint). Before the agent is ready the reason waits for the
+    // Content from outside (a notification, a crash log, the clipboard, selected text) is about to be sent: the session
+    // that gets it is tainted with reason, and the chat says so (showTaint). Before the agent is ready the reason waits for the
     // session the queued message goes to (setupDone). false for a reason the client cannot name
     function addTaint(reason: string): bool {
         if (typeof reason !== "string" || root.taintWords[reason] === undefined) return false;

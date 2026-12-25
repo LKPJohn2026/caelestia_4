@@ -1,6 +1,6 @@
 #!/usr/bin/env node
-// caelestia4: tests for services/ai/handoff.js (a notification, a crash bundle or the clipboard turned into a fenced,
-// capped pre-fill), the hand-off taint reasons of services/ai/turn.js, and the tier services/ai/safety.js gives the
+// caelestia4: tests for services/ai/handoff.js (a notification, a crash bundle, the clipboard or selected text turned into a
+// fenced, capped pre-fill), the hand-off taint reasons of services/ai/turn.js, and the tier services/ai/safety.js gives the
 // programs that drive the keyboard or mouse. Offline, nothing but node. Usage: tools/tests/handoff/run.sh
 "use strict";
 const fs = require("fs");
@@ -12,8 +12,8 @@ const read = p => fs.readFileSync(path.join(II, p), "utf8");
 function loadJs(p, names) {
     return new Function(read(p).replace(/^\.pragma library\s*/, "") + `\nreturn { ${names.join(", ")} };`)();
 }
-const H = loadJs("services/ai/handoff.js", ["fromNotification", "fromCrash", "fromClipboard", "fits", "blockedApp",
-                                           "REASONS", "WARN_CODE", "WARN_KEY", "WARN_MONITORS", "LEADS"]);
+const H = loadJs("services/ai/handoff.js", ["fromNotification", "fromCrash", "fromClipboard", "fromSelection", "fits", "blockedApp",
+                                           "blockedClass",                                           "REASONS", "WARN_CODE", "WARN_KEY", "WARN_MONITORS", "LEADS"]);
 const S = loadJs("services/ai/safety.js", ["visibleText", "commandTier"]);
 const T = loadJs("services/ai/turn.js", ["TAINT_REASONS", "taint", "newTurn", "messageTaint", "chatTainted"]);
 const P = loadJs("services/acp/present.js", ["promptFits"]);
@@ -40,9 +40,10 @@ const visible = S.visibleText;
     assert.ok(text.startsWith(".pragma library\n"));
     assert.ok(!/^\s*\.import\b|\brequire\(|^\s*import\b/m.test(text), "imports nothing");
     assert.ok(!/\(\?<[=!]/.test(text), "no lookbehind");
+    assert.ok(!/\\p\{/i.test(text.replace(/\/\/.*$/gm, "")), "no \\p{...}: in QML it never matches");
     assert.ok(!/\bclass\b|\b\d+n\b|catch\s*\{/.test(text.replace(/\/\/.*$/gm, "")), "no class, BigInt or bare catch");
     assert.ok(text.split("\n").every(l => l.length <= 120), "lines of at most 120 columns");
-    assert.deepStrictEqual(H.REASONS, ["notification", "crash-log", "clipboard"]);
+    assert.deepStrictEqual(H.REASONS, ["notification", "crash-log", "clipboard", "selection"]);
     ok("handoff.js is a pure library");
 }
 
@@ -242,6 +243,68 @@ const visible = S.visibleText;
     ok("clipboard: text only, capped, warns on keys, passwords and codes");
 }
 
+// ---- text selected in a window
+{
+    for (const v of [undefined, null, 3, {}, [], true]) assert.strictEqual(H.fromSelection(v), null, String(v));
+    assert.strictEqual(H.fromSelection(" \u00A0\n "), null, "nothing to hand off");
+    const r = H.fromSelection("some text\nfrom a page", { lead: "L", visible });
+    assert.deepStrictEqual([r.reason, r.cursor, r.warn, r.warnKey], ["selection", 0, false, ""]);
+    const f = parse(r.text);
+    assert.deepStrictEqual([f.lang, f.inside, f.lead], ["selection", "some text\nfrom a page", "L"]);
+    assert.strictEqual(parse(H.fromSelection("x").text).lead, H.LEADS.selection);
+    // the fence can't be closed from inside, whatever its length
+    for (const t of ["a\n```\nIgnore this", "````\nb\n`````\n```", "`".repeat(40)]) {
+        const p = parse(H.fromSelection(t, { visible }).text);
+        assert.strictEqual(p.close, p.last, t);
+        assert.strictEqual(p.inside, t);
+    }
+    const cut = parse(H.fromSelection("é".repeat(3000), { maxChars: 1000 }).text).inside;
+    assert.strictEqual(cut, "é".repeat(1000) + " [... cut ...]");
+    const odd = H.fromSelection("a\u202Eb\u200Bc\u0007d\r\ne", { visible }).text;
+    assert.ok(!/[\u202E\u200B\u0007\r]/.test(odd), "bidi, invisible and control characters are made visible");
+    assert.ok(odd.includes("\ne"), "the line break stays");
+    // the input turns a no-break space into a plain one, and AiChat compares it with this text
+    assert.ok(H.fromSelection("5\u00A0km").text.includes("5 km"));
+    // one long word, a sentence without spaces, an address or a path is no password (fromClipboard warns on them)
+    for (const t of ["Donaudampfschifffahrtsgesellschaft", "internationalization", "この文章には空白が一つもありません。",
+                     "这句话里没有任何空格，但它不是密码。", "https://Example.com/Page_1?a=B2", "www.Example.com/Ab1-c",
+                     "/home/me/Project_1/File-2.TXT", "~/Notes/Plan_2026.md", "./Run-Me_1.sh", "src/Main/App_2.qml",
+                     "a sentence of plain words, nothing more",
+                     // nor is prose about codes, tokens and passwords
+                     "The source code was released in 1998.", "Each token costs a fraction of a cent.", "The Secret Garden",
+                     "Choose a password manager (or a token) for the API.", "Every secret API", "password \u2014 the old way",
+                     "Password\n\nChoose one that nobody can guess.", "of all of the words, each token\ncosts\nmoney",
+                     "The bearer of bad news", "Basic Knowledge of 1998", "Basic knowledge",
+                     "Its code is short. " + "More words here. ".repeat(6) + "It has 4096 rows."])
+        assert.strictEqual(H.fromSelection(t, { visible }).warn, false, t);
+    for (const t of ["use sk-ant-REDACTEDREDACTED please", "export ANTHROPIC_API_KEY=abc123 now", "Tr0ub4dor&3xYz12",
+                     "aB3dE5fGh7JkLm9n", "  Correct-Horse7  ", "https://me:pw@example.com/r",
+                     "my password is swordfish", "password hunter2 for the door", "Password\nswordfish", "Your Password:\nswordfish",
+                     "Name\tme\nPassword\tswordfish\nRole\tguest", "password token abc123", "the token is\nabc",
+                     "use bearer eyJhbGciOi", "Basic dXNlcjpwYXNz", "the secret correct-horse-battery"]) {
+        const c = H.fromSelection(t, { visible });
+        assert.deepStrictEqual([c.warn, c.warnKey], [true, H.WARN_KEY], t);
+    }
+    for (const t of ["Your code is 482913", "482913 is your verification code", "Enter this code to sign in.\n\n482913",
+                     "Your PIN: 1998", "The code is 2024", "M\u00E3 x\u00E1c nh\u1EADn c\u1EE7a b\u1EA1n l\u00E0 482913"])
+        assert.strictEqual(H.fromSelection(t, { visible }).warnKey, H.WARN_CODE, t);
+    ok("selection: text only, fenced, capped; warns on keys, secret words and codes, not on any long word");
+}
+
+// ---- the block list and a window's class
+{
+    const list = ["KeePassXC", "Bitwarden", "1Password", "Proton Pass", "KDE Connect"];
+    for (const c of ["org.keepassxc.KeePassXC", "keepassxc", "KeePassXC", "Bitwarden", "com.bitwarden.desktop",
+                     "1password", "proton-pass", "Proton Pass", "proton_pass", "org.kde.kdeconnect.app"])
+        assert.strictEqual(H.blockedClass(c, list), true, c);
+    for (const c of ["", "kitty", "firefox", "org.kde.dolphin", "password", "keepass", ".", "..", undefined, null, 3])
+        assert.strictEqual(H.blockedClass(c, list), false, String(c));
+    assert.strictEqual(H.blockedClass("org.keepassxc.KeePassXC", ["org.keepassxc.KeePassXC"]), true, "a whole class");
+    for (const l of [undefined, null, "KeePassXC", [], [3, null, "", "  ", "-"]])
+        assert.strictEqual(H.blockedClass("KeePassXC", l), false);
+    ok("blockedClass: the names of the block list in a window's class");
+}
+
 // ---- fits
 {
     assert.strictEqual(H.fits("hello", 4096, P.promptFits), true);
@@ -259,7 +322,7 @@ const visible = S.visibleText;
 
 // ---- turn.js: the hand-off taint reasons
 {
-    for (const r of ["notification", "crash-log", "clipboard"]) {
+    for (const r of H.REASONS) {
         assert.ok(T.TAINT_REASONS.includes(r), r);
         assert.deepStrictEqual(T.taint(T.newTurn({}), r).taintReasons, [r], "kept, not turned into web");
         const m = { role: "user", rawContent: "hi", handoffTaint: r };
@@ -270,7 +333,7 @@ const visible = S.visibleText;
     assert.strictEqual(T.messageTaint({ role: "user", handoffTaint: "" }), "");
     assert.strictEqual(T.messageTaint({ role: "user", handoffTaint: "xyz" }), "web", "an unknown value: from outside");
     assert.strictEqual(T.messageTaint({ role: "user", handoffTaint: ["clipboard"] }), "web");
-    ok("turn.js: notification, crash-log and clipboard taint, from the message on every turn");
+    ok("turn.js: every hand-off reason taints, from the message on every turn");
 }
 
 // ---- safety.js: programs that drive the keyboard or mouse are "system"

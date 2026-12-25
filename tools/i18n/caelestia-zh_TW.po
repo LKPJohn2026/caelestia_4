@@ -2720,8 +2720,8 @@ msgstr "視窗"
 msgid "Middle-click paste"
 msgstr "按中鍵貼上"
 
-msgid "Paste the last selected text with the middle mouse button"
-msgstr "用滑鼠中鍵貼上最後選取的文字"
+msgid "Paste the last selected text with the middle mouse button. Asking the assistant about selected text needs it on"
+msgstr "用滑鼠中鍵貼上最後選取的文字。要向助理詢問選取的文字，必須開啟此項"
 
 msgid "Logo"
 msgstr "標誌"
@@ -11642,8 +11642,8 @@ msgstr "按 %1 可停止"
 msgid "/terminal and Super+Ctrl+Shift+A stop the agent and open its session in a terminal, where your own permission settings apply"
 msgstr "/terminal 和 Super+Ctrl+Shift+A 會停止代理，並在終端機中開啟其工作階段，那裡會套用你自己的權限設定"
 
-msgid "A longer notification, crash log or clipboard text is cut, and says so"
-msgstr "超過長度的通知、當機記錄或剪貼簿文字會被截斷，並加以註明"
+msgid "A longer notification, crash log, clipboard text or selection is cut, and says so"
+msgstr "超過長度的通知、當機記錄、剪貼簿文字或選取的文字會被截斷，並加以註明"
 
 msgid "A microphone button in the assistant and Super+Ctrl+D. Voxtype turns your speech into text in the input; nothing is typed into other windows and nothing is sent"
 msgstr "助理中的麥克風按鈕以及 Super+Ctrl+D。Voxtype 會把你說的話轉成文字放進輸入框；不會輸入到其他視窗，也不會傳送任何內容"
@@ -11660,8 +11660,8 @@ msgstr "允許電腦操作工具"
 msgid "An icon in the bar while the agent works. The computer-use icon shows anyway"
 msgstr "代理工作時在工作列顯示圖示。電腦操作圖示一律會顯示"
 
-msgid "Apps without the button"
-msgstr "不顯示按鈕的應用程式"
+msgid "Apps the assistant leaves alone"
+msgstr "助理不會讀取的應用程式"
 
 msgid "Cancel when the sidebar closes"
 msgstr "側邊欄關閉時取消"
@@ -11726,14 +11726,20 @@ msgstr "要比對的程式名稱（至少 6 個字元）"
 msgid "No microphone left open out of sight"
 msgstr "不會在看不到的地方讓麥克風一直開著"
 
-msgid "Notifications from these apps never get \"Ask the agent\", such as password managers"
-msgstr "這些應用程式的通知不會出現「詢問代理」，例如密碼管理員"
+msgid "Notifications from these apps never get \"Ask the agent\", and text selected in them is not read, such as password managers"
+msgstr "這些應用程式的通知不會出現「詢問代理」，在其中選取的文字也不會被讀取，例如密碼管理員"
 
 msgid "Only servers you add to your agent. Each action asks you; the panic key Super+Shift+Esc stops them"
 msgstr "僅限你加到代理的伺服器。每個動作都會先詢問你；緊急停止鍵 Super+Shift+Esc 可停止它們"
 
 msgid "Puts the notification in the assistant's input, marked as text from outside. Nothing is sent until you send it"
 msgstr "將通知放入助理的輸入框，並標示為外部內容。在你傳送之前不會送出任何內容"
+
+msgid "Ask about selected text"
+msgstr "詢問選取的文字"
+
+msgid "Super+Ctrl+E puts the text you selected in any window in the assistant's input, marked as text from outside. Nothing is sent until you send it or choose an action"
+msgstr "Super+Ctrl+E 將你在任何視窗中選取的文字放入助理的輸入框，並標示為外部內容。在你傳送或選擇動作之前不會送出任何內容"
 
 msgid "Server name (as in the agent's MCP settings)"
 msgstr "伺服器名稱（與代理的 MCP 設定相同）"
@@ -12719,6 +12725,10 @@ msgstr "在終端機中繼續代理的工作階段"
 msgctxt "keybind: Shell"
 msgid "Dictate into the assistant"
 msgstr "語音輸入給助理"
+
+msgctxt "keybind: Shell"
+msgid "Ask about the selected text"
+msgstr "詢問選取的文字"
 
 msgctxt "keybind: Shell"
 msgid "Stop the agent, its computer-use tools and running reviews"

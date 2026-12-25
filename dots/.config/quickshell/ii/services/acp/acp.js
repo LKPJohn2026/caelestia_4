@@ -66,9 +66,10 @@ const TOOL_STATUSES = ["pending", "in_progress", "completed", "failed"];
 const OPTION_KINDS = ["allow_once", "allow_always", "reject_once", "reject_always"];
 const STOP_REASONS = ["end_turn", "max_tokens", "max_turn_requests", "refusal", "cancelled"];
 // "hands": a tool of a listed computer-use server ran (it may have read the screen). Unlike the others it does not
-// refuse the next hands request, or computer use could never be approved at all. "notification", "crash-log" and
-// "clipboard": the user sent outside text the shell handed to the chat
-const TAINT_REASONS = ["web", "search", "mcp", "loaded-chat", "notification", "crash-log", "clipboard", "hands"];
+// refuse the next hands request, or computer use could never be approved at all. "notification", "crash-log",
+// "clipboard" and "selection": the user sent outside text the shell handed to the chat
+const TAINT_REASONS = ["web", "search", "mcp", "loaded-chat", "notification", "crash-log", "clipboard", "selection",
+    "hands"];
 
 // While computer use is on, a mode (or a plan option) that lets a model classifier approve calls is refused like a
 // bypass-like one: whether an ask rule still prompts there is not known

@@ -10,6 +10,9 @@ Singleton {
     property string page: "chat"
     property var calls: []
 
+    function showChat() {
+        page = "chat";
+    }
     function showReviews(): bool {
         calls.push("showReviews");
         if (!allowed) return false;

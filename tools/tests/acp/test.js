@@ -1450,7 +1450,7 @@ const click = { sessionUpdate: "tool_call", toolCallId: "toolu_H1", name: "mcp__
     assert.strictEqual(A.permissionView(s, a2.key).screenRead, true);
     assert.strictEqual(A.permissionView(s, a2.key).options[0].allowed, true, "the hands taint does not refuse hands");
     // outside content refuses it: web, and each hand-off reason
-    for (const reason of ["web", "mcp", "notification", "crash-log", "clipboard", "loaded-chat"]) {
+    for (const reason of ["web", "mcp", "notification", "crash-log", "clipboard", "selection", "loaded-chat"]) {
         const t = handsSession();
         A.addTaint(t, reason);
         upd(t, click);
@@ -1652,9 +1652,10 @@ const click = { sessionUpdate: "tool_call", toolCallId: "toolu_H1", name: "mcp__
 // Taint reasons and the clear-context flag
 {
     const s = A.newSession("s");
-    for (const r of ["notification", "crash-log", "clipboard", "hands"]) assert.strictEqual(A.addTaint(s, r), true, r);
+    const reasons = ["notification", "crash-log", "clipboard", "selection", "hands"];
+    for (const r of reasons) assert.strictEqual(A.addTaint(s, r), true, r);
     assert.strictEqual(A.addTaint(s, "xyz"), false);
-    assert.deepStrictEqual(s.taintReasons, ["notification", "crash-log", "clipboard", "hands"]);
+    assert.deepStrictEqual(s.taintReasons, reasons);
     for (const id of ["exit-plan-clear-auto", "exit-plan-clear-accept-edits", "exit-plan-default"]) {
         const p = planSession();
         assert.strictEqual(p.freshContext, false);

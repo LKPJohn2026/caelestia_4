@@ -2720,8 +2720,8 @@ msgstr "창"
 msgid "Middle-click paste"
 msgstr "가운데 클릭 붙여넣기"
 
-msgid "Paste the last selected text with the middle mouse button"
-msgstr "마지막으로 선택한 텍스트를 마우스 가운데 버튼으로 붙여넣습니다"
+msgid "Paste the last selected text with the middle mouse button. Asking the assistant about selected text needs it on"
+msgstr "마지막으로 선택한 텍스트를 마우스 가운데 버튼으로 붙여넣습니다. 선택한 텍스트를 어시스턴트에게 물어보려면 켜져 있어야 합니다"
 
 msgid "Logo"
 msgstr "로고"
@@ -11642,8 +11642,8 @@ msgstr "중지: %1"
 msgid "/terminal and Super+Ctrl+Shift+A stop the agent and open its session in a terminal, where your own permission settings apply"
 msgstr "/terminal과 Super+Ctrl+Shift+A는 에이전트를 중지하고 그 세션을 터미널에서 엽니다. 터미널에서는 내 권한 설정이 적용됩니다"
 
-msgid "A longer notification, crash log or clipboard text is cut, and says so"
-msgstr "더 긴 알림, 비정상 종료 로그, 클립보드 텍스트는 잘리고 그 사실이 표시됩니다"
+msgid "A longer notification, crash log, clipboard text or selection is cut, and says so"
+msgstr "더 긴 알림, 비정상 종료 로그, 클립보드 텍스트, 선택한 텍스트는 잘리고 그 사실이 표시됩니다"
 
 msgid "A microphone button in the assistant and Super+Ctrl+D. Voxtype turns your speech into text in the input; nothing is typed into other windows and nothing is sent"
 msgstr "어시스턴트의 마이크 버튼과 Super+Ctrl+D입니다. Voxtype이 말한 내용을 입력란의 텍스트로 바꿉니다. 다른 창에는 아무것도 입력되지 않고 아무것도 전송되지 않습니다"
@@ -11660,8 +11660,8 @@ msgstr "컴퓨터 조작 도구 허용"
 msgid "An icon in the bar while the agent works. The computer-use icon shows anyway"
 msgstr "에이전트가 작업하는 동안 바에 아이콘을 표시합니다. 컴퓨터 조작 아이콘은 이 설정과 관계없이 표시됩니다"
 
-msgid "Apps without the button"
-msgstr "버튼을 표시하지 않을 앱"
+msgid "Apps the assistant leaves alone"
+msgstr "어시스턴트가 건드리지 않는 앱"
 
 msgid "Cancel when the sidebar closes"
 msgstr "사이드바가 닫히면 취소"
@@ -11726,14 +11726,20 @@ msgstr "일치시킬 프로그램 이름(6자 이상)"
 msgid "No microphone left open out of sight"
 msgstr "보이지 않는 곳에서 마이크가 켜진 채로 남지 않습니다"
 
-msgid "Notifications from these apps never get \"Ask the agent\", such as password managers"
-msgstr "암호 관리자처럼 이 앱에서 온 알림에는 \"에이전트에게 질문\"이 표시되지 않습니다"
+msgid "Notifications from these apps never get \"Ask the agent\", and text selected in them is not read, such as password managers"
+msgstr "암호 관리자처럼 이 앱에서 온 알림에는 \"에이전트에게 질문\"이 표시되지 않으며, 이 앱에서 선택한 텍스트도 읽지 않습니다"
 
 msgid "Only servers you add to your agent. Each action asks you; the panic key Super+Shift+Esc stops them"
 msgstr "에이전트에 직접 추가한 서버만 해당됩니다. 동작마다 확인을 요청하며, 긴급 중지 키 Super+Shift+Esc로 중지합니다"
 
 msgid "Puts the notification in the assistant's input, marked as text from outside. Nothing is sent until you send it"
 msgstr "알림을 외부에서 온 텍스트로 표시해 어시스턴트 입력란에 넣습니다. 직접 보내기 전에는 아무것도 전송되지 않습니다"
+
+msgid "Ask about selected text"
+msgstr "선택한 텍스트에 대해 질문"
+
+msgid "Super+Ctrl+E puts the text you selected in any window in the assistant's input, marked as text from outside. Nothing is sent until you send it or choose an action"
+msgstr "Super+Ctrl+E를 누르면 어느 창에서든 선택한 텍스트를 외부에서 온 텍스트로 표시해 어시스턴트 입력란에 넣습니다. 직접 보내거나 동작을 고르기 전에는 아무것도 전송되지 않습니다"
 
 msgid "Server name (as in the agent's MCP settings)"
 msgstr "서버 이름(에이전트의 MCP 설정에 있는 이름)"
@@ -12719,6 +12725,10 @@ msgstr "에이전트 세션을 터미널에서 계속"
 msgctxt "keybind: Shell"
 msgid "Dictate into the assistant"
 msgstr "어시스턴트에 받아쓰기"
+
+msgctxt "keybind: Shell"
+msgid "Ask about the selected text"
+msgstr "선택한 텍스트에 대해 질문"
 
 msgctxt "keybind: Shell"
 msgid "Stop the agent, its computer-use tools and running reviews"

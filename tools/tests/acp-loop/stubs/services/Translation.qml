@@ -4,6 +4,7 @@ import Quickshell
 
 Singleton {
     readonly property var locale: Qt.locale("en_US")
+    property string languageCode: "en_US" // the shell's language; chat.qml changes it
 
     function tr(text) {
         return text;
