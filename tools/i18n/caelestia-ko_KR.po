@@ -3268,6 +3268,12 @@ msgstr "스크린샷 저장 위치"
 msgid "Empty: copy to the clipboard only"
 msgstr "비워 두면 클립보드에만 복사합니다"
 
+msgid "Notify after saving a screenshot"
+msgstr "스크린샷 저장 후 알림"
+
+msgid "Shows where it was saved, with buttons to open it, show its folder or copy its path. Not for screenshots that are only copied"
+msgstr "저장된 위치와 함께 열기, 폴더에서 보기, 경로 복사 버튼을 표시합니다. 복사만 한 스크린샷에는 표시하지 않습니다"
+
 msgid "Save recordings to"
 msgstr "녹화 저장 위치"
 

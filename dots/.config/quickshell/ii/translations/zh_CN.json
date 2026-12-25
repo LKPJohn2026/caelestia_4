@@ -1184,5 +1184,10 @@
   "Network interface": "网络接口",
   "Log out": "注销",
   "Started without uwsm": "未通过 uwsm 启动",
-  "This setup needs the \"Hyprland (uwsm-managed)\" session: log out and pick it at the login screen, or run: %1": "此配置需要“Hyprland (uwsm-managed)”会话：请注销后在登录界面选择它，或运行：%1"
+  "This setup needs the \"Hyprland (uwsm-managed)\" session: log out and pick it at the login screen, or run: %1": "此配置需要“Hyprland (uwsm-managed)”会话：请注销后在登录界面选择它，或运行：%1",
+  "Screenshot saved": "截图已保存",
+  "Couldn't take the screenshot": "无法截图",
+  "The picture couldn't be saved to %1": "无法将图片保存到 %1",
+  "Show in folder": "在文件夹中显示",
+  "Copy path": "复制路径"
 }

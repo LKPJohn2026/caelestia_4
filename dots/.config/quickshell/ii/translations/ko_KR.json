@@ -1184,5 +1184,10 @@
   "Network interface": "네트워크 인터페이스",
   "Log out": "로그아웃",
   "Started without uwsm": "uwsm 없이 시작되었습니다",
-  "This setup needs the \"Hyprland (uwsm-managed)\" session: log out and pick it at the login screen, or run: %1": "이 설정에는 \"Hyprland (uwsm-managed)\" 세션이 필요합니다. 로그아웃한 뒤 로그인 화면에서 선택하거나 다음을 실행하세요: %1"
+  "This setup needs the \"Hyprland (uwsm-managed)\" session: log out and pick it at the login screen, or run: %1": "이 설정에는 \"Hyprland (uwsm-managed)\" 세션이 필요합니다. 로그아웃한 뒤 로그인 화면에서 선택하거나 다음을 실행하세요: %1",
+  "Screenshot saved": "스크린샷을 저장했습니다",
+  "Couldn't take the screenshot": "스크린샷을 찍지 못했습니다",
+  "The picture couldn't be saved to %1": "사진을 %1에 저장하지 못했습니다",
+  "Show in folder": "폴더에서 보기",
+  "Copy path": "경로 복사"
 }

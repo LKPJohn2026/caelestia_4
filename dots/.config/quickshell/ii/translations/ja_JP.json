@@ -1184,5 +1184,10 @@
   "Network interface": "ネットワークインターフェース",
   "Log out": "ログアウト",
   "Started without uwsm": "uwsm を使わずに起動しました",
-  "This setup needs the \"Hyprland (uwsm-managed)\" session: log out and pick it at the login screen, or run: %1": "この環境には「Hyprland (uwsm-managed)」セッションが必要です。ログアウトしてログイン画面で選択するか、次を実行してください: %1"
+  "This setup needs the \"Hyprland (uwsm-managed)\" session: log out and pick it at the login screen, or run: %1": "この環境には「Hyprland (uwsm-managed)」セッションが必要です。ログアウトしてログイン画面で選択するか、次を実行してください: %1",
+  "Screenshot saved": "スクリーンショットを保存しました",
+  "Couldn't take the screenshot": "スクリーンショットを撮れませんでした",
+  "The picture couldn't be saved to %1": "画像を%1に保存できませんでした",
+  "Show in folder": "フォルダーで表示",
+  "Copy path": "パスをコピー"
 }

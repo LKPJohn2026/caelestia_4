@@ -27,10 +27,16 @@ StyledRect {
     required property NotifData modelData
     readonly property bool hasImage: (modelData?.image ?? "").length > 0
     readonly property bool hasAppIcon: (modelData?.appIcon ?? "").length > 0
-    readonly property int bodyTextFormat: /[<*_`#\[\]]/.test(modelData?.body ?? "") ? Text.MarkdownText : Text.PlainText
+    // caelestia4: the shell's own scripts say with two hints that a body is no Markdown (a path with _ in it), and that the
+    // card opens with its buttons in sight. Another app that sends them gets no more than that
+    readonly property bool plainBody: modelData?.hints?.["x-caelestia4-plain"] === true
+    readonly property int bodyTextFormat: !plainBody && /[<*_`#\[\]]/.test(modelData?.body ?? "") ? Text.MarkdownText : Text.PlainText
     // caelestia4: never lower than the picture, which small text is
-    readonly property int nonAnimHeight: Math.max(TokenConfig.sizes.notifs.image, summary.implicitHeight + (root.expanded ? Tokens.spacing.extraSmall * 2 + appName.height + body.height + actions.height + actions.anchors.topMargin : bodyPreview.height)) + inner.anchors.margins * 2
-    property bool expanded: Config.notifs.openExpanded
+    readonly property int nonAnimHeight: Math.max(TokenConfig.sizes.notifs.image, summary.implicitHeight + (root.expanded ? Tokens.spacing.extraSmall * 2 + appName.height + body.height + (root.manyActions ? actionFlow.height + actionFlow.anchors.topMargin : 0) + actions.height + actions.anchors.topMargin : bodyPreview.height)) + inner.anchors.margins * 2
+    property bool expanded: Config.notifs.openExpanded || modelData?.hints?.["x-caelestia4-expand"] === true
+    // caelestia4: three buttons have no room for their words between Close and Copy: they get lines of their own
+    readonly property bool manyActions: (modelData?.actions.length ?? 0) > 2
+    readonly property bool plainRow: manyActions || (modelData?.actions.length ?? 0) === 0
     // caelestia4: "Ask the agent about this" (ai.handoff.notifications): hidden while policies.ai is 0 (no AI), for the
     // block list's apps and for CrashWatch's own notifications (they have their own action, with the crash bundle).
     // Only CrashWatch's live ones are its own, so a look-alike sent by another program under the name caelestia4 still
@@ -490,12 +496,41 @@ StyledRect {
                 }
             }
 
+            // caelestia4: the buttons of a notification with three or more, each as wide as its words
+            Flow {
+                id: actionFlow
+
+                anchors.left: body.left
+                anchors.right: body.right
+                anchors.top: body.bottom
+                anchors.topMargin: Tokens.spacing.small
+
+                visible: root.manyActions
+                enabled: root.expanded
+                spacing: Tokens.spacing.extraSmall
+                opacity: root.expanded ? 1 : 0
+
+                Behavior on opacity {
+                    Anim {
+                        type: Anim.DefaultEffects
+                    }
+                }
+
+                Repeater {
+                    model: root.manyActions ? root.modelData?.actions ?? [] : []
+
+                    ActionButton {
+                        width: Math.min(implicitWidth, actionFlow.width)
+                    }
+                }
+            }
+
             ButtonRow {
                 id: actions
 
                 anchors.left: body.left
                 anchors.right: body.right
-                anchors.top: body.bottom
+                anchors.top: root.manyActions ? actionFlow.bottom : body.bottom
                 anchors.topMargin: Tokens.spacing.small
 
                 spacing: Tokens.spacing.extraSmall
@@ -510,7 +545,7 @@ StyledRect {
                 IconButton {
                     isRound: true
                     shapeMorph: true
-                    fillWidth: root.modelData?.actions.length === 0
+                    fillWidth: root.plainRow
                     inactiveColour: root.modelData?.urgency === NotificationUrgency.Critical ? Colours.palette.m3secondary : Colours.layer(Colours.palette.m3surfaceContainerHighest, 2)
                     inactiveOnColour: root.modelData?.urgency === NotificationUrgency.Critical ? Colours.palette.m3onSecondary : Colours.palette.m3onSurfaceVariant
                     icon: "close"
@@ -519,33 +554,17 @@ StyledRect {
                 }
 
                 Repeater {
-                    model: root.modelData?.actions ?? []
+                    model: root.manyActions ? [] : root.modelData?.actions ?? []
 
-                    TextButton {
-                        required property var modelData
-
-                        isRound: true
-                        shapeMorph: true
+                    ActionButton {
                         fillWidth: true
-                        inactiveColour: root.modelData?.urgency === NotificationUrgency.Critical ? Colours.palette.m3secondary : Colours.layer(Colours.palette.m3surfaceContainerHighest, 2)
-                        inactiveOnColour: root.modelData?.urgency === NotificationUrgency.Critical ? Colours.palette.m3onSecondary : Colours.palette.m3onSurfaceVariant
-                        text: modelData.text
-                        onClicked: modelData.invoke()
-
-                        label.horizontalAlignment: Text.AlignHCenter
-                        label.anchors.left: left
-                        label.anchors.right: right
-                        label.anchors.verticalCenter: verticalCenter
-                        label.anchors.centerIn: undefined
-                        label.anchors.margins: Tokens.padding.medium
-                        label.elide: Text.ElideRight
                     }
                 }
 
                 IconButton {
                     isRound: true
                     shapeMorph: true
-                    fillWidth: root.modelData?.actions.length === 0
+                    fillWidth: root.plainRow
                     inactiveColour: root.modelData?.urgency === NotificationUrgency.Critical ? Colours.palette.m3secondary : Colours.layer(Colours.palette.m3surfaceContainerHighest, 2)
                     inactiveOnColour: root.modelData?.urgency === NotificationUrgency.Critical ? Colours.palette.m3onSecondary : Colours.palette.m3onSurfaceVariant
                     icon: copyTimer.running ? "inventory" : "content_copy"
@@ -571,7 +590,7 @@ StyledRect {
                     visible: root.canAskAgent
                     isRound: true
                     shapeMorph: true
-                    fillWidth: root.modelData?.actions.length === 0
+                    fillWidth: root.plainRow
                     inactiveColour: root.modelData?.urgency === NotificationUrgency.Critical
                         ? Colours.palette.m3secondary : Colours.layer(Colours.palette.m3surfaceContainerHighest, 2)
                     inactiveOnColour: root.modelData?.urgency === NotificationUrgency.Critical
@@ -587,5 +606,24 @@ StyledRect {
                 }
             }
         }
+    }
+
+    component ActionButton: TextButton {
+        required property var modelData
+
+        isRound: true
+        shapeMorph: true
+        inactiveColour: root.modelData?.urgency === NotificationUrgency.Critical ? Colours.palette.m3secondary : Colours.layer(Colours.palette.m3surfaceContainerHighest, 2)
+        inactiveOnColour: root.modelData?.urgency === NotificationUrgency.Critical ? Colours.palette.m3onSecondary : Colours.palette.m3onSurfaceVariant
+        text: modelData.text
+        onClicked: modelData.invoke()
+
+        label.horizontalAlignment: Text.AlignHCenter
+        label.anchors.left: left
+        label.anchors.right: right
+        label.anchors.verticalCenter: verticalCenter
+        label.anchors.centerIn: undefined
+        label.anchors.margins: Tokens.padding.medium
+        label.elide: Text.ElideRight
     }
 }

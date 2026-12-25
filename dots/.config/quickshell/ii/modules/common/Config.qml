@@ -1034,6 +1034,7 @@ Singleton {
 
             property JsonObject screenSnip: JsonObject {
                 property string savePath: "" // only copy to clipboard when empty
+                property bool notify: true // caelestia4: a notification with buttons once one is saved (scripts/images/screenshot.sh)
             }
 
             property JsonObject sounds: JsonObject {

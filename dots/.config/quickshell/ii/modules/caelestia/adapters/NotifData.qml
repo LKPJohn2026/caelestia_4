@@ -72,7 +72,7 @@ QtObject {
     property string appIcon
     property string appName
     property string image
-    property var hints // Hints are not persisted across restarts
+    property var hints // Hints are not persisted across restarts, but for Notifs.lastingHints
     property real expireTimeout: GlobalConfig.notifs.defaultExpireTimeout
     property int urgency: NotificationUrgency.Normal
     property bool resident

@@ -19,6 +19,7 @@ StyledRect {
 
     // caelestia4: with how often it came, which the time says when expanded
     readonly property string summaryLine: (modelData?.summary ?? "") + (!expanded && modelData?.countStr ? `  ${modelData.countStr}` : "")
+    readonly property bool plainBody: modelData?.hints?.["x-caelestia4-plain"] === true // caelestia4: as in the popup (Notification.qml)
     readonly property StyledText body: (expandedContent.item as ExpandedBody)?.body ?? null
     readonly property real nonAnimHeight: expanded ? summary.implicitHeight + expandedContent.implicitHeight + expandedContent.anchors.topMargin + Tokens.padding.medium * 2 : summaryHeightMetrics.height
 
@@ -139,9 +140,9 @@ StyledRect {
             id: bodyText
 
             Layout.fillWidth: true
-            textFormat: Text.MarkdownText
+            textFormat: root.plainBody ? Text.PlainText : Text.MarkdownText
             // caelestia4: any app (or a website through the browser) writes the body: no remote images, only simple tags
-            text: Untrusted.notificationMarkdown(String(root.modelData?.body ?? "").replace(/(.)\n(?!\n)/g, "$1\n\n")) || Tr.tr("No body here! :/")
+            text: (root.plainBody ? root.modelData?.body : Untrusted.notificationMarkdown(String(root.modelData?.body ?? "").replace(/(.)\n(?!\n)/g, "$1\n\n"))) || Tr.tr("No body here! :/")
             color: root.modelData?.urgency === "critical" ? Colours.palette.m3secondary : Colours.palette.m3outline
             wrapMode: Text.WordWrap
 

@@ -83,8 +83,16 @@ ShellRoot {
         id: listComp
         NotifActionList { width: 400 }
     }
-    Item { id: holder; width: 400; height: 2000 }
+    // In a window: only there does a Flow place its buttons
+    FloatingWindow {
+        implicitWidth: 400
+        implicitHeight: 2000
+        Item { id: holder; width: 400; height: 2000 }
+    }
 
+    property string pressed
+    // The buttons with these words, drawn (not in a hidden part)
+    function buttons(popup) { return all(popup, x => x.visible && x.hasOwnProperty("shapeMorph") && x.hasOwnProperty("text")); }
     property var n: ({})
     property var p: ({})
     property var l: ({})
@@ -114,6 +122,13 @@ ShellRoot {
                 "notificationId": "41" });
             root.make("lookalike", { "appName": "caelestia4", "summary": "The shell crashed", "body": "x",
                 "notificationId": "42" });
+            // Long words, as in a language that needs more room
+            const long = ["Trong thư mục ảnh chụp", "Hiện trong thư mục", "Sao chép đường dẫn"];
+            root.make("three", { "appName": "Shell", "summary": "Saved", "body": "/tmp/my_shots/*a*_b.png", "notificationId": "11",
+                "hints": { "x-caelestia4-expand": true, "x-caelestia4-plain": true },
+                "actions": long.map(text => ({ "identifier": text, "text": text, "invoke": () => root.pressed = text })) });
+            root.make("two", { "appName": "Shell", "summary": "Two", "body": "a *b*", "notificationId": "12",
+                "actions": long.slice(1).map(text => ({ "identifier": text, "text": text, "invoke": () => {} })) });
             root.make("long", { "appName": "Logs", "summary": "Long", "body": "word ".repeat(1200),
                 "notificationId": "10" });
         } },
@@ -135,6 +150,23 @@ ShellRoot {
             root.check(tips[2] !== undefined && tips[2].alternativeVisibleCondition === false,
                 "the sidebar entry has the tooltip, hidden until hovered");
             root.check(root.staged().length === 0, "nothing is staged before a click");
+        } },
+        { name: "many buttons", run: () => {
+            const p = root.p.three;
+            root.check(p.expanded && !root.p.two.expanded, "the hint opens the card, and only that one");
+            const b = root.buttons(p);
+            root.check(b.length === 3, "three buttons: " + b.map(x => x.text));
+            root.check(b.every(x => !x.label.truncated && x.label.width >= x.label.implicitWidth - 0.5), "their words aren't cut");
+            const inside = x => { const at = x.mapToItem(p, 0, 0); return at.x >= 0 && at.x + x.width <= p.width && at.y + x.height <= p.nonAnimHeight; };
+            const row = root.button(p).parent;
+            root.check(b.every(inside) && inside(root.button(p)), "they and the row below are inside the card");
+            root.check(b.every(x => x.mapToItem(p, 0, x.height).y <= row.mapToItem(p, 0, 0).y), "Close, Copy and Ask are below them");
+            b[1].clicked();
+            root.check(root.pressed === b[1].text, "a click runs its own action");
+            const two = root.buttons(root.p.two);
+            root.check(two.length === 2 && two.every(x => x.parent === root.button(root.p.two).parent), "two buttons stay in the row with Close and Copy");
+            root.check(root.find(p, x => x.text === "/tmp/my_shots/*a*_b.png" && x.textFormat === Text.PlainText) !== null, "the hint keeps the body as it is");
+            root.check(root.p.two.bodyTextFormat === Text.MarkdownText, "without it, it is Markdown as before");
         } },
         { name: "click popup", run: () => {
             root.button(root.p.mail).clicked();

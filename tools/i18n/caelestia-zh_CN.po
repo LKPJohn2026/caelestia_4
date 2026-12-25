@@ -3268,6 +3268,12 @@ msgstr "截图保存位置"
 msgid "Empty: copy to the clipboard only"
 msgstr "留空则仅复制到剪贴板"
 
+msgid "Notify after saving a screenshot"
+msgstr "保存截图后通知"
+
+msgid "Shows where it was saved, with buttons to open it, show its folder or copy its path. Not for screenshots that are only copied"
+msgstr "显示保存位置，并提供打开、在文件夹中显示和复制路径的按钮。仅复制的截图不会通知"
+
 msgid "Save recordings to"
 msgstr "录像保存位置"
 

@@ -32,6 +32,10 @@ PageBase {
             mustExist: false
         }
 
+        ToggleRow {
+            setting: "e4:screenSnip.notify"
+        }
+
         PathRow {
             setting: "e4:screenRecord.savePath"
             // caelestia4: scripts/videos/record.sh makes the folder (mkdir -p), so a new one is fine

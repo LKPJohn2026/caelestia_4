@@ -1184,5 +1184,10 @@
   "Network interface": "網路介面",
   "Log out": "登出",
   "Started without uwsm": "未透過 uwsm 啟動",
-  "This setup needs the \"Hyprland (uwsm-managed)\" session: log out and pick it at the login screen, or run: %1": "此設定需要「Hyprland (uwsm-managed)」工作階段：請登出後在登入畫面選擇它，或執行：%1"
+  "This setup needs the \"Hyprland (uwsm-managed)\" session: log out and pick it at the login screen, or run: %1": "此設定需要「Hyprland (uwsm-managed)」工作階段：請登出後在登入畫面選擇它，或執行：%1",
+  "Screenshot saved": "已儲存螢幕截圖",
+  "Couldn't take the screenshot": "無法擷取螢幕截圖",
+  "The picture couldn't be saved to %1": "無法將圖片儲存到 %1",
+  "Show in folder": "在資料夾中顯示",
+  "Copy path": "複製路徑"
 }

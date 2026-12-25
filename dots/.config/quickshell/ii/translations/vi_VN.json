@@ -1995,5 +1995,8 @@
   "Network interface": "Giao diện mạng",
   "Log out": "Đăng xuất",
   "Started without uwsm": "Đã khởi động không qua uwsm",
-  "This setup needs the \"Hyprland (uwsm-managed)\" session: log out and pick it at the login screen, or run: %1": "Thiết lập này cần phiên \"Hyprland (uwsm-managed)\": hãy đăng xuất rồi chọn phiên đó ở màn hình đăng nhập, hoặc chạy: %1"
+  "This setup needs the \"Hyprland (uwsm-managed)\" session: log out and pick it at the login screen, or run: %1": "Thiết lập này cần phiên \"Hyprland (uwsm-managed)\": hãy đăng xuất rồi chọn phiên đó ở màn hình đăng nhập, hoặc chạy: %1",
+  "Screenshot saved": "Đã lưu ảnh chụp",
+  "Couldn't take the screenshot": "Không chụp được màn hình",
+  "The picture couldn't be saved to %1": "Không lưu được ảnh vào %1"
 }

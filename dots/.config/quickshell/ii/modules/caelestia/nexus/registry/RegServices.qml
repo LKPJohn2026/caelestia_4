@@ -495,6 +495,14 @@ QtObject {
                 type: "path",
                 pathMode: "folder"
             },
+            "e4:screenSnip.notify": {
+                route: "services/capture",
+                section: Tr.mark("Saving"),
+                title: Tr.mark("Notify after saving a screenshot"),
+                desc: Tr.mark("Shows where it was saved, with buttons to open it, show its folder or copy its path. Not for screenshots that are only copied"),
+                keywords: [Tr.mark("screenshot"), Tr.mark("save"), Tr.mark("notification"), Tr.mark("popup"), Tr.mark("path"), Tr.mark("capture"), Tr.mark("snip")],
+                type: "bool"
+            },
             "e4:screenRecord.savePath": {
                 route: "services/capture",
                 section: Tr.mark("Saving"),

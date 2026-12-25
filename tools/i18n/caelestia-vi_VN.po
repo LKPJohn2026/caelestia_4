@@ -3710,6 +3710,12 @@ msgstr "Lưu ảnh chụp vào"
 msgid "Empty: copy to the clipboard only"
 msgstr "Để trống: chỉ sao chép vào bộ nhớ tạm"
 
+msgid "Notify after saving a screenshot"
+msgstr "Thông báo sau khi lưu ảnh chụp"
+
+msgid "Shows where it was saved, with buttons to open it, show its folder or copy its path. Not for screenshots that are only copied"
+msgstr "Hiện nơi đã lưu, kèm các nút để mở ảnh, hiện thư mục hoặc sao chép đường dẫn. Không áp dụng cho ảnh chụp chỉ được sao chép"
+
 msgid "Save recordings to"
 msgstr "Lưu bản ghi vào"
 

@@ -63,12 +63,15 @@ Singleton {
     readonly property string notifimagecache: state + "/images"
 }
 QML
-# A saved history: one of before the count was kept, one with it. shell.qml sets their times
+# A saved history: one of before the count was kept, one with it, one with a hint. shell.qml sets their times
 cat >"$tmp/state/caelestia/notifs.json" <<'JSON'
 [{"time": "2026-12-25T10:00:00.000Z", "id": "901", "summary": "old file", "body": "b", "appIcon": "", "appName": "demo",
   "image": "", "expireTimeout": 100000, "urgency": 1, "resident": false, "hasActionIcons": false, "actions": []},
  {"time": "2026-12-25T09:00:00.000Z", "id": "902", "summary": "counted", "body": "b", "appIcon": "", "appName": "demo",
-  "image": "", "expireTimeout": 100000, "urgency": 1, "resident": false, "hasActionIcons": false, "actions": [], "repeats": 4}]
+  "image": "", "expireTimeout": 100000, "urgency": 1, "resident": false, "hasActionIcons": false, "actions": [], "repeats": 4},
+ {"time": "2026-12-25T08:00:00.000Z", "id": "903", "summary": "drawn plain", "body": "/a_b_c", "appIcon": "", "appName": "demo",
+  "image": "", "expireTimeout": 100000, "urgency": 1, "resident": false, "hasActionIcons": false, "actions": [], "repeats": 1,
+  "hints": {"x-caelestia4-plain": true}}]
 JSON
 status=0
 # shellcheck disable=SC2016

@@ -3268,6 +3268,12 @@ msgstr "スクリーンショットの保存先"
 msgid "Empty: copy to the clipboard only"
 msgstr "空欄: クリップボードにコピーするだけ"
 
+msgid "Notify after saving a screenshot"
+msgstr "スクリーンショットの保存後に通知"
+
+msgid "Shows where it was saved, with buttons to open it, show its folder or copy its path. Not for screenshots that are only copied"
+msgstr "保存先を表示し、開く、フォルダーで表示、パスをコピーのボタンを付けます。コピーするだけのスクリーンショットでは通知しません"
+
 msgid "Save recordings to"
 msgstr "録画の保存先"
 

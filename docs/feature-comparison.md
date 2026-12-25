@@ -218,7 +218,7 @@ Status legend:
 | Copied text stays after its app closes | ✅ new | `wl-clip-persist`, a unit of the session ([uwsm.md](uwsm.md#the-clipboard-after-an-app-closes)) |
 | Emoji picker | ✅ | launcher `:` and Super+. |
 | Music recognition (SongRec) | ✅ E→C | toggle |
-| Colour picker, screenshot, record keybinds | ✅ | |
+| Colour picker, screenshot, record keybinds | ✅ | a screenshot that is saved (Ctrl+Print, or a region once "Save screenshots to" is set) says where, with Open, Show in folder and Copy path; a switch in Nexus → Services → Screenshots & recording |
 | AI summary of selected text | 🚫 Dropped | end-4's Super+Shift+Alt+right-click (a local ollama model), removed 2026-12-09 |
 | Screen zoom in / out | ✅ | keybinds |
 | Light/dark switch, material colours from wallpaper (matugen), terminal / KDE / GTK colouring | ✅ | |

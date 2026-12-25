@@ -129,8 +129,24 @@ Singleton {
                     resident: n.resident,
                     hasActionIcons: n.hasActionIcons,
                     actions: n.actions,
-                    repeats: n.repeats
+                    repeats: n.repeats,
+                    hints: root.savedHints(n.hints)
                 }))))
+    }
+
+    // caelestia4: of the hints only the shell's own that say how a card in the history is drawn (Notification.qml), so a
+    // path isn't read as Markdown after a restart. Undefined, which leaves the key out, when there are none
+    readonly property list<string> lastingHints: ["x-caelestia4-plain"]
+
+    function savedHints(hints: var): var {
+        let kept;
+        for (const name of lastingHints) {
+            if (hints?.[name] === true) {
+                kept = kept ?? {};
+                kept[name] = true;
+            }
+        }
+        return kept;
     }
 
     // caelestia4: a function, as a repeat that its app changes gets a card of its own too (NotifData.earlierComp)

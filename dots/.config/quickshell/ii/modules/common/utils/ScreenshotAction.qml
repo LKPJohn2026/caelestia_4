@@ -42,20 +42,8 @@ Singleton {
         const annotationCommand = `${Config.options.regionSelector.annotation.useSatty ? "satty" : "swappy"} -f -`;
         switch (action) {
             case ScreenshotAction.Action.Copy:
-                if (saveDir === "") {
-                    // not saving the screenshot, just copy to clipboard
-                    return ["bash", "-c", `${cropToStdout} | wl-copy --type image/png && ${cleanup}`]
-                    break;
-                }
-                return [
-                    "bash", "-c",
-                    `mkdir -p '${StringUtils.shellSingleQuoteEscape(saveDir)}' && \
-                    saveFileName="screenshot-$(date '+%Y-%m-%d_%H.%M.%S').png" && \
-                    savePath="${saveDir}/$saveFileName" && \
-                    ${cropToStdout} | tee >(wl-copy --type image/png) > "$savePath" && \
-                    ${cleanup}`
-                ]
-
+                // caelestia4: an argument list: the folder's name was part of a shell script here, and could run commands
+                return [`${Directories.scriptPath}/images/screenshot.sh`, "--crop", `${rw}x${rh}+${rx}+${ry}`, ...(saveDir ? ["--save", saveDir] : []), FileUtils.trimFileProtocol(screenshotPath)];
                 break;
             case ScreenshotAction.Action.Edit:
                 return ["bash", "-c", `${cropToStdout} | ${annotationCommand} && ${cleanup}`]

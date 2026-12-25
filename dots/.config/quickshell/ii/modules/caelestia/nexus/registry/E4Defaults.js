@@ -577,6 +577,7 @@ var defaults = {
     "regionSelector.targetRegions.windows": true,
     "resources.historyLength": 60,
     "resources.updateInterval": 3000,
+    "screenSnip.notify": true,
     "screenSnip.savePath": "",
     "search.engineBaseUrl": "https://www.google.com/search?q=",
     "search.excludedSites": [
