@@ -10408,6 +10408,21 @@ msgstr "Ctrl+JとCtrl+Kで結果を移動します。Ctrl+NとCtrl+Pでも移動
 msgid "Ctrl+J and Ctrl+K move between the buttons, as do Ctrl+N and Ctrl+P"
 msgstr "Ctrl+JとCtrl+Kでボタン間を移動します。Ctrl+NとCtrl+Pでも移動できます"
 
+msgid "Hold to confirm"
+msgstr "長押しで確認"
+
+msgid "Log out, restart and shut down only run after you hold the button or Enter until its ring is full. Lock and sleep stay instant"
+msgstr "ログアウト、再起動、シャットダウンは、ボタンまたはEnterキーを円がいっぱいになるまで押し続けると実行されます。ロックとスリープはすぐに実行されます"
+
+msgid "Keep the button or Enter pressed until the ring is full"
+msgstr "円がいっぱいになるまで、ボタンまたはEnterキーを押し続けてください"
+
+msgid "confirm"
+msgstr "確認"
+
+msgid "accident"
+msgstr "誤操作"
+
 msgid "Or a pattern"
 msgstr "またはパターン"
 

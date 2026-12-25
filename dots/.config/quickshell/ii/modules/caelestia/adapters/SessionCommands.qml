@@ -18,6 +18,8 @@ pragma Singleton
 import QtQuick
 import Quickshell
 import Quickshell.Io
+import Caelestia
+import Caelestia.I18n
 import Caelestia.Services
 import qs.modules.common as E4C // caelestia4: keep (end-4's updates.updateBeforePowerOff)
 import "sessioncommands.js" as SC
@@ -60,6 +62,12 @@ Singleton {
         }
         if (!SessionManager.exec(cmd))
             Quickshell.execDetached(cmd);
+    }
+
+    // Hold to confirm (caelestia.session.holdToConfirm): a button was let go too early. Without a word the tap would
+    // look broken. The drawer and the island's strip both say it here
+    function showHoldHint(): void {
+        Toaster.toast(Tr.tr("Hold to confirm"), Tr.tr("Keep the button or Enter pressed until the ring is full"), "touch_app");
     }
 
     function startUpdateThen(kind: string, cmd: var, opts: var): void {

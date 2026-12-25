@@ -67,6 +67,7 @@ const PROTECTED_KEYS = [
     "lock",                         // the lock screen: keyring unlock, a password to power off, lock at start-up
     "caelestia.idle",               // auto-lock, lock before sleep (hypridle takes a change at once; 0 = never)
     "caelestia.games",              // no auto-lock while a game is fullscreen
+    "caelestia.session",            // hold to confirm for log out, restart and shut down
     "battery.automaticSuspend",     // suspend before the battery runs out,
     "battery.suspend",              // and the level it happens at
     "audio.protection",             // the limit on sudden and loud volume

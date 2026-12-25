@@ -1,4 +1,4 @@
-// Ported from pctrade/end4-pC fdbcc08 (GPL-3.0-or-later as upstream), modules/ii/bar/DiSession.qml; caelestia4 changes: lock and sleep through end-4's Session functions and reboot and shutdown through Caelestia's session commands (what Caelestia's session drawer runs), closed through its host's sessionDone() instead of GlobalStates.diSessionOpen, the labels as accessible names
+// Ported from pctrade/end4-pC fdbcc08 (GPL-3.0-or-later as upstream), modules/ii/bar/DiSession.qml; caelestia4 changes: lock and sleep through end-4's Session functions and reboot and shutdown through Caelestia's session commands (what Caelestia's session drawer runs), closed through its host's sessionDone() instead of GlobalStates.diSessionOpen, the labels as accessible names, Reboot and Shutdown held to confirm when that is asked for
 import QtQuick
 import QtQuick.Layouts
 import Quickshell
@@ -21,6 +21,8 @@ import qs.modules.end4pc.widgets
 //   and sleep are end-4's Session.lock() / suspend(), as Caelestia's drawer uses for its own lock and sleep buttons.
 // - The fork took keyboard focus but had no key handler, so its strip was hover and click only; so is this one (no
 //   focus is taken: the bar window takes none).
+// - With Hold to confirm on (caelestia.session.holdToConfirm), Reboot and Shutdown run once they were held until their
+//   ring is full, as in Caelestia's drawer; a click only says so.
 // - `di` is whatever hosts the strip: the island or the expanded panel. It has sessionDone(), called after an action.
 Item {
     id: diSessionRoot
@@ -34,8 +36,8 @@ Item {
     readonly property var actions: [
         { icon: "lock", label: Translation.tr("Lock"), action: () => E4F.Session.lock() },
         { icon: "dark_mode", label: Translation.tr("Sleep"), action: () => E4F.Session.suspend() },
-        { icon: "restart_alt", label: Translation.tr("Reboot"), action: () => diSessionRoot.runCommand(CC.GlobalConfig.session?.commands?.reboot) },
-        { icon: "power_settings_new", label: Translation.tr("Shutdown"), action: () => diSessionRoot.runCommand(CC.GlobalConfig.session?.commands?.shutdown) }
+        { icon: "restart_alt", label: Translation.tr("Reboot"), hold: true, action: () => diSessionRoot.runCommand(CC.GlobalConfig.session?.commands?.reboot) },
+        { icon: "power_settings_new", label: Translation.tr("Shutdown"), hold: true, action: () => diSessionRoot.runCommand(CC.GlobalConfig.session?.commands?.shutdown) }
     ]
 
     property int focusedIndex: 0
@@ -61,6 +63,12 @@ Item {
                 implicitHeight: Appearance.scaled(34)
 
                 readonly property bool isFocused: diSessionRoot.focusedIndex === actionDelegate.index
+                readonly property bool needsHold: (modelData.hold ?? false) && Config.options.caelestia.session.holdToConfirm
+
+                function confirm(): void {
+                    diSessionRoot.focusedIndex = actionDelegate.index;
+                    diSessionRoot.confirmCurrent();
+                }
 
                 MaterialShapeWrappedMaterialSymbol {
                     anchors.fill: parent
@@ -94,9 +102,39 @@ Item {
                     Accessible.role: Accessible.Button
                     Accessible.name: actionDelegate.modelData.label
                     onEntered: diSessionRoot.focusedIndex = actionDelegate.index
+                    onPressed: diSessionRoot.focusedIndex = actionDelegate.index
                     onClicked: {
-                        diSessionRoot.focusedIndex = actionDelegate.index;
-                        diSessionRoot.confirmCurrent();
+                        if (!actionDelegate.needsHold)
+                            actionDelegate.confirm();
+                    }
+                }
+
+                HoldToConfirm {
+                    id: hold
+                    objectName: "hold"
+                    needed: actionDelegate.needsHold
+                    holding: actionArea.pressed && actionArea.containsMouse
+                    onConfirmed: actionDelegate.confirm()
+                    // Dragged off the button to let go elsewhere: a change of mind, which needs no hint
+                    onTooShort: {
+                        if (!actionArea.pressed)
+                            CA.SessionCommands.showHoldHint();
+                    }
+                }
+
+                // Inside the cookie, not around it: the pill is lower than the cookie and would cut a ring outside it
+                Loader {
+                    anchors.centerIn: parent
+                    active: actionDelegate.needsHold
+                    sourceComponent: CircularProgress {
+                        implicitSize: Appearance.scaled(32)
+                        lineWidth: Appearance.scaled(2)
+                        visible: hold.progress > 0
+                        value: hold.progress
+                        enableAnimation: false
+                        gapAngle: 0
+                        colPrimary: Appearance.colors.colOnPrimary
+                        colSecondary: "transparent"
                     }
                 }
             }

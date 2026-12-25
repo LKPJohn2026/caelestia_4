@@ -332,7 +332,7 @@ with tempfile.TemporaryDirectory() as tmp:
 
     PAGE = "Change it in Nexus (Super+I), page "
     for option in ("e4:lock.useHyprlock", "e4:caelestia.idle.lockMinutes", "e4:caelestia.idle.lockBeforeSleep",
-                   "e4:caelestia.games.keepAwake",
+                   "e4:caelestia.games.keepAwake", "e4:caelestia.session.holdToConfirm",
                    "e4:battery.automaticSuspend", "e4:battery.suspend", "e4:audio.protection.enable"):
         for verb in (("set", option, "1", "--dry-run"), ("reset", option, "--dry-run")):
             code, out = settings_run(*verb)
@@ -348,7 +348,7 @@ with tempfile.TemporaryDirectory() as tmp:
         check(re.search(r"(user's|yours) to\s+change in\s+Nexus|user\s+changes\s+them\s+in\s+Nexus", text) is not None,
               f"{where} says they are the user's to change in Nexus")
     for where, text in (("settings.md", settings_md), ("docs/agents.md", doc_text)):
-        for key in ("caelestia.idle", "caelestia.games", "battery.automaticSuspend", "battery.suspend", "audio.protection"):
+        for key in ("caelestia.idle", "caelestia.games", "caelestia.session", "battery.automaticSuspend", "battery.suspend", "audio.protection"):
             check(f"`{key}`" in text, f"{where} lists {key} among the protected keys")
         check("`lock.security`" not in text, f"{where} does not give lock.security as the protected part of lock")
     check("options are protected in `settings.py`" not in every_text, "no guide calls c:lock or c:general.idle protected")

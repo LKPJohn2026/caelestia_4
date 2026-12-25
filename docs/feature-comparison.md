@@ -194,7 +194,7 @@ Status legend:
 | Polkit dialog | ✅ E→C | |
 | Region selector: screenshot, Google Lens, OCR, record, circle-to-search, annotate | ✅ E→C | + the picture goes straight from the browser to Google Lens, not over a public file host. + reads QR codes (Super+Shift+D or the "QR code" chip): copied, and never opened by itself; a link names its real host and has a button, a Wi-Fi password or sign-in key is never shown, and copied only when you press Copy |
 | Screen translator | ✅ E→C | |
-| Session screen | 🔁 Equivalent | Caelestia session + end-4 extras |
+| Session screen | 🔁 Equivalent | Caelestia session + end-4 extras; Hold to confirm for log out, restart and shut down (off by default, the island's strip too) |
 | Left sidebar: AI chat (Gemini Interactions API, OpenAI-compatible, Mistral, Ollama/LM Studio), tools, attachments, LaTeX, think blocks | ✅ E→C | Assistant drawer, detachable |
 | Assistant: a coding agent instead of a model (Claude Code over ACP) | ✅ added 2026-12 | not in either upstream; permission box with the agent's own options, no mode that never asks, sessions kept and loaded again (docs/agents.md, "The agent backend") |
 | Assistant: usage meter | ✅ added 2026-12 | the session's context, Claude's 5-hour and 7-day limits with their reset times, and the cost as an API-price equivalent, beside the agent's name |

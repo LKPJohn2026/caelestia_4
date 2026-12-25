@@ -10408,6 +10408,21 @@ msgstr "Ctrl+J와 Ctrl+K로 결과 사이를 이동하며, Ctrl+N과 Ctrl+P도 �
 msgid "Ctrl+J and Ctrl+K move between the buttons, as do Ctrl+N and Ctrl+P"
 msgstr "Ctrl+J와 Ctrl+K로 버튼 사이를 이동하며, Ctrl+N과 Ctrl+P도 같습니다"
 
+msgid "Hold to confirm"
+msgstr "길게 눌러 확인"
+
+msgid "Log out, restart and shut down only run after you hold the button or Enter until its ring is full. Lock and sleep stay instant"
+msgstr "로그아웃, 다시 시작, 시스템 종료는 원이 가득 찰 때까지 버튼이나 Enter 키를 누르고 있어야 실행됩니다. 화면 잠금과 절전은 바로 실행됩니다"
+
+msgid "Keep the button or Enter pressed until the ring is full"
+msgstr "원이 가득 찰 때까지 버튼이나 Enter 키를 누르고 계세요"
+
+msgid "confirm"
+msgstr "확인"
+
+msgid "accident"
+msgstr "실수"
+
 msgid "Or a pattern"
 msgstr "또는 패턴"
 

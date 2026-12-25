@@ -117,7 +117,7 @@ const U = loadJs("modules/common/functions/untrusted.js", ["isWebUrl", "markdown
                      "lock.security.unlockKeyring", "lock", "lock.launchOnStartup", "lock.useHyprlock",
                      "lock.blur.enable", "caelestia.idle", "caelestia.idle.lockMinutes",
                      "caelestia.idle.lockBeforeSleep", "caelestia.idle.suspendMinutes", "caelestia.games",
-                     "caelestia.games.keepAwake", "battery.automaticSuspend",
+                     "caelestia.games.keepAwake", "caelestia.session.holdToConfirm", "battery.automaticSuspend",
                      "battery.suspend", "audio.protection", "audio.protection.enable",
                      "audio.protection.maxAllowed", "profile.avatarPath", "background.wallpaperPath",
                      "background.widgets.customImage.path", "screenRecord.savePath", "language.translator.engine",

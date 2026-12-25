@@ -35,6 +35,10 @@ PageBase {
             setting: "c:session.vimKeybinds"
         }
 
+        ToggleRow {
+            setting: "e4:caelestia.session.holdToConfirm"
+        }
+
         StepperRow {
             setting: "c:session.dragThreshold"
         }

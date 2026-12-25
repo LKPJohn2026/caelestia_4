@@ -12,6 +12,8 @@ import qs.modules.caelestia.components.controls
 import qs.modules.caelestia.adapters
 import qs.modules.caelestia.utils
 import qs.services as E4 // caelestia4: keep
+import qs.modules.common as E4C // caelestia4: keep
+import qs.modules.common.widgets as E4W // caelestia4: keep (HoldToConfirm)
 import qs.modules.common.functions as E4F // caelestia4: keep
 
 Column {
@@ -115,6 +117,7 @@ Column {
 
         icon: Config.session.icons.logout
         command: Config.session.commands.logout
+        confirmHold: true
 
         KeyNavigation.up: sleep
         KeyNavigation.down: shutdown
@@ -136,6 +139,7 @@ Column {
 
         icon: Config.session.icons.shutdown
         command: Config.session.commands.shutdown
+        confirmHold: true
 
         KeyNavigation.up: logout
         KeyNavigation.down: hibernate
@@ -174,6 +178,7 @@ Column {
 
         icon: Config.session.icons.reboot
         command: Config.session.commands.reboot
+        confirmHold: true
 
         KeyNavigation.up: hibernate
         KeyNavigation.down: firmware
@@ -185,6 +190,7 @@ Column {
 
         icon: "settings_applications"
         action: () => E4F.Session.rebootToFirmware()
+        confirmHold: true
 
         KeyNavigation.up: reboot
         KeyNavigation.down: taskManager
@@ -204,6 +210,32 @@ Column {
 
         property list<string> command
         property var action: null // caelestia4: a function instead of a command (end-4 Session actions)
+        // caelestia4: Hold to confirm (caelestia.session.holdToConfirm) covers the buttons that end the session. Lock,
+        // sleep, hibernate and the task manager lose no work, so they always run at once
+        property bool confirmHold: false
+        readonly property bool needsHold: confirmHold && E4C.Config.options.caelestia.session.holdToConfirm
+        property bool keyHeld: false // Enter or Return is down on this button, and it needs a hold
+
+        // Enter and Return, down or up; true when it was one of them. Holding a key sends it again and again, a press
+        // and a release each time: those repeats are neither a new press nor the end of the hold
+        function confirmKey(key: int, isAutoRepeat: bool, down: bool): bool {
+            if (key !== Qt.Key_Return && key !== Qt.Key_Enter)
+                return false;
+            if (isAutoRepeat)
+                return true;
+            if (!down)
+                keyHeld = false;
+            else if (needsHold)
+                keyHeld = true;
+            else
+                exec();
+            return true;
+        }
+
+        function cancelHold(): void {
+            hold.cancel();
+            keyHeld = false;
+        }
 
         function exec(): void {
             if (action) {
@@ -224,12 +256,25 @@ Column {
         inactiveOnColour: activeFocus ? Colours.palette.m3onSecondaryContainer : Colours.palette.m3onSurface
         radius: pressed ? Tokens.rounding.medium : activeFocus ? Tokens.rounding.extraLarge : Tokens.rounding.largeIncreased
         font: Tokens.font.icon.builders.large.scale(1.3).build()
-        onClicked: exec()
+        onClicked: {
+            if (!needsHold)
+                exec();
+        }
+        onActiveFocusChanged: {
+            if (!activeFocus && keyHeld)
+                cancelHold();
+        }
 
-        Keys.onEnterPressed: exec()
-        Keys.onReturnPressed: exec()
         Keys.onEscapePressed: root.screenState.session = false
+        Keys.onReleased: event => {
+            event.accepted = confirmKey(event.key, event.isAutoRepeat, false);
+        }
         Keys.onPressed: event => {
+            if (confirmKey(event.key, event.isAutoRepeat, true)) {
+                event.accepted = true;
+                return;
+            }
+
             if (!Config.session.vimKeybinds)
                 return;
 
@@ -249,6 +294,43 @@ Column {
                     KeyNavigation.up.focus = true;
                     event.accepted = true;
                 }
+            }
+        }
+
+        E4W.HoldToConfirm {
+            id: hold
+
+            objectName: "hold"
+            needed: button.needsHold
+            holding: (button.pressed && button.hovered) || button.keyHeld
+            onConfirmed: button.exec()
+            // Dragged off the button to let go elsewhere: a change of mind, which needs no hint
+            onTooShort: {
+                if (!button.pressed)
+                    SessionCommands.showHoldHint();
+            }
+        }
+
+        Connections {
+            function onSessionChanged(): void {
+                if (!root.screenState.session)
+                    button.cancelHold();
+            }
+
+            target: root.screenState
+        }
+
+        Loader {
+            anchors.centerIn: parent
+            active: button.needsHold
+
+            sourceComponent: CircularProgress {
+                implicitSize: Math.round(button.width * 0.8)
+                visible: hold.progress > 0
+                value: hold.progress
+                fgColour: Colours.palette.m3error
+                bgColour: "transparent"
+                hasEndIndicator: false
             }
         }
     }

@@ -11590,6 +11590,21 @@ msgstr "Ctrl+J và Ctrl+K di chuyển qua các kết quả, Ctrl+N và Ctrl+P c�
 msgid "Ctrl+J and Ctrl+K move between the buttons, as do Ctrl+N and Ctrl+P"
 msgstr "Ctrl+J và Ctrl+K di chuyển giữa các nút, Ctrl+N và Ctrl+P cũng vậy"
 
+msgid "Hold to confirm"
+msgstr "Giữ để xác nhận"
+
+msgid "Log out, restart and shut down only run after you hold the button or Enter until its ring is full. Lock and sleep stay instant"
+msgstr "Đăng xuất, khởi động lại và tắt máy chỉ chạy sau khi bạn giữ nút hoặc phím Enter đến khi vòng tròn đầy. Khóa màn hình và ngủ vẫn chạy ngay"
+
+msgid "Keep the button or Enter pressed until the ring is full"
+msgstr "Giữ nút hoặc phím Enter đến khi vòng tròn đầy"
+
+msgid "confirm"
+msgstr "xác nhận"
+
+msgid "accident"
+msgstr "bấm nhầm"
+
 msgid "Icons for workspaces in the Icons style, by workspace name or a pattern such as code.*. Not used while 'Always show numbers' is on"
 msgstr "Biểu tượng cho không gian làm việc ở kiểu Biểu tượng, theo tên không gian làm việc hoặc một mẫu như code.*. Không dùng khi 'Luôn hiện số' đang bật"
 

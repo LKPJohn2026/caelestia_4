@@ -10408,6 +10408,21 @@ msgstr "Ctrl+J 和 Ctrl+K 在结果间移动，Ctrl+N 和 Ctrl+P 也可以"
 msgid "Ctrl+J and Ctrl+K move between the buttons, as do Ctrl+N and Ctrl+P"
 msgstr "Ctrl+J 和 Ctrl+K 在按钮间移动，Ctrl+N 和 Ctrl+P 也可以"
 
+msgid "Hold to confirm"
+msgstr "长按确认"
+
+msgid "Log out, restart and shut down only run after you hold the button or Enter until its ring is full. Lock and sleep stay instant"
+msgstr "按住按钮或 Enter 键直到圆环填满，才会执行注销、重启和关机。锁定和睡眠仍会立即执行"
+
+msgid "Keep the button or Enter pressed until the ring is full"
+msgstr "请按住按钮或 Enter 键，直到圆环填满"
+
+msgid "confirm"
+msgstr "确认"
+
+msgid "accident"
+msgstr "误触"
+
 msgid "Or a pattern"
 msgstr "或匹配模式"
 

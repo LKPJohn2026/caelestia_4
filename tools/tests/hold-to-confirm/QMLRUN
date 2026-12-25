@@ -1,0 +1,3 @@
+Needs this fork's Quickshell (qs) and the Caelestia plugin; runs offscreen with a made-up home, a private D-Bus and no
+desktop; nothing in it can log out or power off. tools/ci-qml.sh runs it (run.sh, passing on its SMOKE OK line):
+tools/tests/hold-to-confirm/run.sh

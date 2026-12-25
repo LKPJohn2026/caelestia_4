@@ -1316,6 +1316,15 @@ QtObject {
                     value: true
                 }
             },
+            // caelestia4: no `requires` on c:session.enabled: the island's session strip follows it too (DiSession.qml)
+            "e4:caelestia.session.holdToConfirm": {
+                route: "panels/session",
+                section: Tr.mark("General"),
+                title: Tr.mark("Hold to confirm"),
+                desc: Tr.mark("Log out, restart and shut down only run after you hold the button or Enter until its ring is full. Lock and sleep stay instant"),
+                keywords: [Tr.mark("session"), Tr.mark("power"), Tr.mark("confirm"), Tr.mark("accident"), Tr.mark("logout"), Tr.mark("shutdown"), Tr.mark("restart")],
+                type: "bool"
+            },
             // The commands are lists (session.commands.*) shown as one line: TextFieldRow writes text, so the page
             // provides them as x: ids over the c: options, split on spaces
             "x:session.commands.logout": {

@@ -379,6 +379,7 @@ var defaults = {
     "caelestia.randomWallpaper.matchScreen": true,
     "caelestia.randomWallpaper.preferScreenRatio": true,
     "caelestia.randomWallpaper.source": "wallhaven",
+    "caelestia.session.holdToConfirm": false,
     "caelestia.utilitiesSliders": true,
     "caelestia.utilitiesSystem": true,
     "caelestia.windowAnimations.style": "default",
