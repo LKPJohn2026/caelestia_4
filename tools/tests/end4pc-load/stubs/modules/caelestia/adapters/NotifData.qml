@@ -13,6 +13,9 @@ QtObject {
     property string appIcon
     property string appName
     property string timeStr: "now"
+    property int repeats: 1
+    property string countStr
+    property string whenStr: timeStr
     property list<var> actions
     property date time: new Date()
     // the real one's expiry; long here, so it never fires during the run

@@ -374,7 +374,7 @@ StyledRect {
 
                 animate: true
                 horizontalAlignment: Text.AlignLeft
-                text: root.modelData?.timeStr ?? ""
+                text: root.modelData?.whenStr ?? ""
                 color: Colours.palette.m3onSurfaceVariant
                 font: Tokens.font.body.small
             }

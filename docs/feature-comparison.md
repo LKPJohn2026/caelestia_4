@@ -94,7 +94,7 @@ Status legend:
 ### Sidebar (right) and notifications
 | Feature | Status | Notes |
 |---|---|---|
-| Notification popups, actions, inline images | ✅ C | |
+| Notification popups, actions, inline images | ✅ C | the same notification again within 10 minutes counts up on its card ("now ×3") instead of adding one; a switch in Nexus → Services → Notifications |
 | Notification history grouped by app, clear all, DND | ✅ C | urgent notifications still pop up in Do not disturb; a switch in Nexus → Services → Notifications |
 | Inline notification replies | ❌ Missing | neither project has it |
 

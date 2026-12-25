@@ -10,6 +10,9 @@ QtObject {
     property bool closed
     property date time: new Date()
     property string timeStr: "now"
+    property int repeats: 1
+    property string countStr
+    property string whenStr: timeStr
     property var notification: null
     property string notificationId
     property string summary

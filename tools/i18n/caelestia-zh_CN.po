@@ -1320,6 +1320,10 @@ msgctxt "forecast column"
 msgid "Now"
 msgstr "现在"
 
+msgctxt "how many times the same notification came"
+msgid "×%1"
+msgstr "×%1"
+
 msgctxt "idle inhibitor"
 msgid "Keep awake"
 msgstr "保持唤醒"
@@ -7419,6 +7423,12 @@ msgstr "dunst"
 msgid "duplicate"
 msgstr "重复"
 
+msgid "repeated"
+msgstr "重复"
+
+msgid "merge"
+msgstr "合并"
+
 msgid "duration"
 msgstr "时长"
 
@@ -12478,6 +12488,12 @@ msgstr "现在只有紧急通知会弹出"
 
 msgid "Urgent ones in Do not disturb"
 msgstr "勿扰模式下的紧急通知"
+
+msgid "Merge repeated notifications"
+msgstr "合并重复通知"
+
+msgid "The same notification again within 10 minutes counts up on one card instead of adding another"
+msgstr "10 分钟内再次收到相同的通知时，只在同一张卡片上增加次数，不再添加新卡片"
 
 msgid "Notifications an app marks as urgent still pop up. The others wait in the sidebar"
 msgstr "应用标记为紧急的通知仍会弹出。其他通知留在侧边栏中等待"

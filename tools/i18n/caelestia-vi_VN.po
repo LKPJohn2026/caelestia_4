@@ -1341,6 +1341,10 @@ msgctxt "forecast column"
 msgid "Now"
 msgstr "Bây giờ"
 
+msgctxt "how many times the same notification came"
+msgid "×%1"
+msgstr "×%1"
+
 msgctxt "idle inhibitor"
 msgid "Keep awake"
 msgstr "Giữ máy thức"
@@ -8547,6 +8551,12 @@ msgstr "dunst"
 msgid "duplicate"
 msgstr "trùng lặp"
 
+msgid "repeated"
+msgstr "lặp lại"
+
+msgid "merge"
+msgstr "gộp"
+
 msgid "duration"
 msgstr "thời lượng"
 
@@ -13715,6 +13725,12 @@ msgstr "Giờ chỉ thông báo khẩn mới bật lên"
 
 msgid "Urgent ones in Do not disturb"
 msgstr "Thông báo khẩn khi Không làm phiền"
+
+msgid "Merge repeated notifications"
+msgstr "Gộp thông báo lặp lại"
+
+msgid "The same notification again within 10 minutes counts up on one card instead of adding another"
+msgstr "Thông báo giống hệt đến lại trong vòng 10 phút sẽ tăng số đếm trên một thẻ thay vì thêm thẻ mới"
 
 msgid "Notifications an app marks as urgent still pop up. The others wait in the sidebar"
 msgstr "Thông báo mà ứng dụng đánh dấu là khẩn vẫn bật lên. Các thông báo khác chờ trong thanh bên"

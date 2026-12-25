@@ -503,7 +503,7 @@ Item {
                                             color: ColorUtils.transparentize(notifCard.textColor, 0.25)
                                         }
                                         StyledText {
-                                            text: notifCard.modelData?.timeStr ?? ""
+                                            text: notifCard.modelData?.whenStr ?? ""
                                             textFormat: Text.PlainText
                                             font.pixelSize: Appearance.font.pixelSize.smaller
                                             color: ColorUtils.transparentize(notifCard.textColor, 0.25)

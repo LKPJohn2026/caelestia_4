@@ -47,6 +47,17 @@ QtObject {
         return Tr.trCtx("%1m", "abbreviated notification age, minutes").arg(ageMins);
     }
 
+    // caelestia4: how many times the same notification has come (Notifs.repeatOf)
+    property int repeats: 1
+    // The ones before the newest that are still open, the oldest first (adopt), and how many of them at most
+    property var earlier: []
+    property int earlierLimit: 20
+    // How many of the repeats are from before the shell started, and when the last of those came: nothing can take them back
+    property int savedRepeats: 0
+    property date savedTime
+    readonly property string countStr: repeats > 1 ? Tr.trCtx("×%1", "how many times the same notification came").arg(repeats) : ""
+    readonly property string whenStr: countStr ? `${timeStr} ${countStr}` : timeStr
+
     readonly property Timer timeStrTimer: Timer {
         running: !notif.closed
         repeat: true
@@ -160,8 +171,11 @@ QtObject {
     }
 
     readonly property Connections conn: Connections {
-        function onClosed(): void {
-            notif.close();
+        function onClosed(reason: int): void {
+            if (reason === NotificationCloseReason.CloseRequested)
+                notif.withdrawn();
+            else
+                notif.close();
         }
 
         function onSummaryChanged(): void {
@@ -259,13 +273,16 @@ QtObject {
             Notifs.list = Notifs.list.filter(n => n !== this);
             const transientPopup = isTransient;
             notification?.dismiss();
+            while (earlier.length > 0) // caelestia4: the card stood for these, too
+                release(earlier[0])?.dismiss();
             // The island draws the last popup through its 100 ms fade (DiViewSwitch).
             // Leave its text alive for the animation only, outside both lists.
             destroy(transientPopup ? 150 : 0);
         }
     }
 
-    Component.onCompleted: {
+    // caelestia4: a function, as adopt() needs it too. Without a notification (one from the saved history) it does nothing
+    function load(): void {
         if (!notification)
             return;
 
@@ -289,4 +306,119 @@ QtObject {
                     invoke: () => a.invoke()
                 }));
     }
+
+    // caelestia4: the same notification once more (Notifs.repeatOf): this card becomes the new one's, counts it and is
+    // as new as it. The older one stays open behind it, as it would with a card of its own: its app can still take it back
+    // or change it, and isn't told that the user has seen it. An app that never stops doesn't get to pile them up: past
+    // the limit the oldest ends as expired
+    function adopt(next: Notification, show: bool): void {
+        if (notification) {
+            earlier.push(earlierComp.createObject(notif, {
+                target: notification,
+                time
+            }));
+        } else {
+            savedRepeats = repeats;
+            savedTime = time;
+        }
+        notification = next; // conn follows it, so the end of the older one isn't the end of this card
+        load();
+        time = new Date();
+        repeats++;
+        updateTimeStr();
+        if (show && !popup)
+            popup = true; // starts the timer, too
+        else if (popup && timer.running) // stopped: the pointer is on the popup and holds it
+            timer.restart();
+        if (earlier.length > earlierLimit)
+            release(earlier[0]).expire();
+    }
+
+    // caelestia4: an older one that this card doesn't stand for any more, or null when it already doesn't
+    function release(one: Connections): Notification {
+        const i = earlier.indexOf(one);
+        if (i < 0)
+            return null;
+        earlier.splice(i, 1);
+        const its = one.target as Notification;
+        one.target = null;
+        one.destroy();
+        return its;
+    }
+
+    readonly property Component earlierComp: Component {
+        Connections {
+            id: one
+
+            property date time
+
+            // Its app has other words for it now: no repeat any more
+            function changed(): void {
+                const its = notif.release(one);
+                if (!its)
+                    return;
+                notif.repeats--;
+                Notifs.add(its, notif.popup);
+            }
+
+            function onClosed(): void {
+                if (!notif.release(one))
+                    return;
+                notif.repeats--;
+                Notifs.save();
+            }
+
+            // What Notifs.repeatOf compares
+            function onAppNameChanged(): void {
+                changed();
+            }
+
+            function onSummaryChanged(): void {
+                changed();
+            }
+
+            function onBodyChanged(): void {
+                changed();
+            }
+
+            function onAppIconChanged(): void {
+                changed();
+            }
+
+            function onUrgencyChanged(): void {
+                changed();
+            }
+
+            function onTransientChanged(): void {
+                changed();
+            }
+
+            function onActionsChanged(): void {
+                changed();
+            }
+        }
+    }
+
+    // caelestia4: the app took back its notification. With repeats that is the newest one alone: the card is the one before
+    // it then, as if that had kept a card of its own, and goes with the last one. Those from before the shell started stay,
+    // as they do without merging; nothing can answer their buttons
+    function withdrawn(): void {
+        const last = earlier[earlier.length - 1] ?? null;
+        if (closed || (!last && savedRepeats === 0)) {
+            close();
+            return;
+        }
+        time = last ? last.time : savedTime;
+        repeats = last ? repeats - 1 : savedRepeats;
+        notification = last ? release(last) : null;
+        load();
+        if (!last)
+            actions = [];
+        updateTimeStr();
+        popup = false;
+        Notifs.list = [...Notifs.list].sort((a, b) => b.time - a.time);
+        Notifs.save();
+    }
+
+    Component.onCompleted: load()
 }

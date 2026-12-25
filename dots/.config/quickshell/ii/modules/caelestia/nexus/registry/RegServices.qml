@@ -81,6 +81,14 @@ QtObject {
                 keywords: [Tr.mark("notifications"), Tr.mark("urgent"), Tr.mark("critical"), Tr.mark("do not disturb"), Tr.mark("dnd"), Tr.mark("popup")],
                 type: "bool"
             },
+            "e4:notifications.mergeRepeated": {
+                route: "services/notifications",
+                section: Tr.mark("Pop-ups"),
+                title: Tr.mark("Merge repeated notifications"),
+                desc: Tr.mark("The same notification again within 10 minutes counts up on one card instead of adding another"),
+                keywords: [Tr.mark("notifications"), Tr.mark("repeated"), Tr.mark("duplicate"), Tr.mark("merge"), Tr.mark("count"), Tr.mark("popup")],
+                type: "bool"
+            },
             "c:notifs.groupPreviewNum": {
                 route: "services/notifications",
                 section: Tr.mark("Pop-ups"),

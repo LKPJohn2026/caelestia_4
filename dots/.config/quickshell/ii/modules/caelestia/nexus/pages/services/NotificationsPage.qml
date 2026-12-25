@@ -93,6 +93,10 @@ PageBase {
         }
 
         ToggleRow {
+            setting: "e4:notifications.mergeRepeated"
+        }
+
+        ToggleRow {
             setting: "c:notifs.openExpanded"
         }
 

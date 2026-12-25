@@ -1320,6 +1320,10 @@ msgctxt "forecast column"
 msgid "Now"
 msgstr "지금"
 
+msgctxt "how many times the same notification came"
+msgid "×%1"
+msgstr "×%1"
+
 msgctxt "idle inhibitor"
 msgid "Keep awake"
 msgstr "절전 방지"
@@ -7419,6 +7423,12 @@ msgstr "dunst"
 msgid "duplicate"
 msgstr "중복"
 
+msgid "repeated"
+msgstr "반복"
+
+msgid "merge"
+msgstr "합치기"
+
 msgid "duration"
 msgstr "지속 시간"
 
@@ -12478,6 +12488,12 @@ msgstr "이제 긴급 알림만 팝업으로 표시됩니다"
 
 msgid "Urgent ones in Do not disturb"
 msgstr "방해 금지 중 긴급 알림"
+
+msgid "Merge repeated notifications"
+msgstr "반복되는 알림 합치기"
+
+msgid "The same notification again within 10 minutes counts up on one card instead of adding another"
+msgstr "같은 알림이 10분 안에 다시 오면 새 카드를 추가하지 않고 한 카드의 횟수를 늘립니다"
 
 msgid "Notifications an app marks as urgent still pop up. The others wait in the sidebar"
 msgstr "앱이 긴급으로 표시한 알림은 그대로 팝업으로 표시됩니다. 나머지는 사이드바에서 기다립니다"

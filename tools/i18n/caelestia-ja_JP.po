@@ -1320,6 +1320,10 @@ msgctxt "forecast column"
 msgid "Now"
 msgstr "現在"
 
+msgctxt "how many times the same notification came"
+msgid "×%1"
+msgstr "×%1"
+
 msgctxt "idle inhibitor"
 msgid "Keep awake"
 msgstr "スリープ防止"
@@ -7419,6 +7423,12 @@ msgstr "dunst"
 msgid "duplicate"
 msgstr "重複"
 
+msgid "repeated"
+msgstr "繰り返し"
+
+msgid "merge"
+msgstr "まとめる"
+
 msgid "duration"
 msgstr "時間"
 
@@ -12478,6 +12488,12 @@ msgstr "緊急の通知のみポップアップ表示されます"
 
 msgid "Urgent ones in Do not disturb"
 msgstr "おやすみモード中の緊急通知"
+
+msgid "Merge repeated notifications"
+msgstr "繰り返しの通知をまとめる"
+
+msgid "The same notification again within 10 minutes counts up on one card instead of adding another"
+msgstr "同じ通知が10分以内にまた届くと、新しいカードを増やさず、1枚のカードの回数を増やします"
 
 msgid "Notifications an app marks as urgent still pop up. The others wait in the sidebar"
 msgstr "アプリが緊急に指定した通知は引き続きポップアップ表示されます。その他はサイドバーで確認できます"

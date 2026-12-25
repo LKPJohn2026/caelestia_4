@@ -866,6 +866,7 @@ Singleton {
             property JsonObject notifications: JsonObject {
                 property int timeout: 7000
                 property bool urgentInDnd: true // caelestia4: urgent ones still pop up in Do not disturb
+                property bool mergeRepeated: true // caelestia4: the same one again counts up on its card (Notifs.repeatOf)
                 // caelestia4: upstream 9e1568f renamed notifications.monitor -> forceMonitor in the settings page and
                 // NotificationPopup but not here, so both read an undefined object
                 property JsonObject forceMonitor: JsonObject {

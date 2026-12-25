@@ -17,6 +17,8 @@ StyledRect {
     required property bool expanded
     required property ScreenState screenState
 
+    // caelestia4: with how often it came, which the time says when expanded
+    readonly property string summaryLine: (modelData?.summary ?? "") + (!expanded && modelData?.countStr ? `  ${modelData.countStr}` : "")
     readonly property StyledText body: (expandedContent.item as ExpandedBody)?.body ?? null
     readonly property real nonAnimHeight: expanded ? summary.implicitHeight + expandedContent.implicitHeight + expandedContent.anchors.topMargin + Tokens.padding.medium * 2 : summaryHeightMetrics.height
 
@@ -64,7 +66,7 @@ StyledRect {
         anchors.left: parent.left
 
         width: parent.width
-        text: root.modelData?.summary ?? ""
+        text: root.summaryLine
         color: root.modelData?.urgency === "critical" ? Colours.palette.m3onSecondaryContainer : Colours.palette.m3onSurface
         elide: Text.ElideRight
         wrapMode: Text.WordWrap
@@ -78,7 +80,7 @@ StyledRect {
         anchors.left: parent.left
 
         visible: false
-        text: root.modelData?.summary ?? ""
+        text: root.summaryLine
     }
 
     WrappedLoader {
@@ -106,7 +108,7 @@ StyledRect {
 
         sourceComponent: StyledText {
             animate: true
-            text: root.modelData?.timeStr ?? ""
+            text: root.modelData?.whenStr ?? ""
             color: Colours.palette.m3outline
             font: Tokens.font.body.small
         }

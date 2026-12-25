@@ -14,7 +14,7 @@ import Caelestia.I18n
 import qs.modules.caelestia.components.misc
 import qs.modules.caelestia.adapters
 import qs.modules.caelestia.utils
-import qs.modules.common as E4C // caelestia4: keep (notifications.urgentInDnd)
+import qs.modules.common as E4C // caelestia4: keep (notifications.urgentInDnd, mergeRepeated)
 
 Singleton {
     id: root
@@ -58,6 +58,35 @@ Singleton {
         return true;
     }
 
+    // caelestia4: how long after a notification the same one counts as its repeat, in ms. "Backup finished" of today and of
+    // yesterday are two
+    readonly property int mergeWindow: 600000
+
+    // caelestia4: the card that a new notification is only a repeat of, or null. The picture isn't compared (one sent as
+    // data gets a new address each time), nor a progress value in the hints
+    function repeatOf(notif: Notification): NotifData {
+        if (!E4C.Config.options.notifications.mergeRepeated || !(notif.summary || notif.body))
+            return null;
+        // The shell's own with buttons are known by their id to the part that sent them (CrashWatch, Bluetooth)
+        if (notif.appName === "caelestia4" && notif.actions.length > 0)
+            return null;
+        const now = Date.now();
+        return list.find(n => {
+            const age = now - n.time.getTime();
+            return !n.closed && age >= 0 && age <= mergeWindow && n.appName === notif.appName && n.summary === notif.summary && n.body === notif.body && n.appIcon === notif.appIcon && n.urgency === notif.urgency && (n.notification?.transient === true) === notif.transient && sameActions(n.actions, notif.actions);
+        }) ?? null;
+    }
+
+    function sameActions(a: var, b: var): bool {
+        if (a.length !== b.length)
+            return false;
+        for (let i = 0; i < a.length; i++) {
+            if (a[i].identifier !== b[i].identifier || a[i].text !== b[i].text)
+                return false;
+        }
+        return true;
+    }
+
     onDndChanged: {
         if (!GlobalConfig.utilities.toasts.dndChanged)
             return;
@@ -74,6 +103,11 @@ Singleton {
     onHistoryChanged: {
         if (history.length > historyLimit)
             Qt.callLater(root.trimHistory);
+        save();
+    }
+
+    // caelestia4: also called for what a card says when the history holds the same cards in the same order, and is silent
+    function save(): void {
         if (loaded)
             saveTimer.restart();
     }
@@ -94,8 +128,18 @@ Singleton {
                     urgency: n.urgency,
                     resident: n.resident,
                     hasActionIcons: n.hasActionIcons,
-                    actions: n.actions
+                    actions: n.actions,
+                    repeats: n.repeats
                 }))))
+    }
+
+    // caelestia4: a function, as a repeat that its app changes gets a card of its own too (NotifData.earlierComp)
+    function add(notification: Notification, popup: bool): void {
+        const comp = notifComp.createObject(root, {
+            popup,
+            notification
+        });
+        root.list = [comp, ...root.list];
     }
 
     function trimHistory(): void {
@@ -127,11 +171,15 @@ Singleton {
             const popup = root.shouldShowPopup(notif.urgency === NotificationUrgency.Critical);
             notif.tracked = true;
 
-            const comp = notifComp.createObject(root, {
-                popup,
-                notification: notif
-            });
-            root.list = [comp, ...root.list];
+            const same = root.repeatOf(notif);
+            if (same) {
+                same.adopt(notif, popup);
+                root.list = [same, ...root.list.filter(n => n !== same)];
+                root.save();
+                return;
+            }
+
+            root.add(notif, popup);
         }
     }
 

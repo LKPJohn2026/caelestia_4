@@ -134,8 +134,8 @@ Item {
             rightMargin: Appearance.scaled(10)
             topMargin: Appearance.scaled(8)
         }
-        // The notification's age as Caelestia shows it ("now", "5m", ...); the fork showed the clock here
-        text: diNotifsRoot.drawnNotif?.timeStr ?? ""
+        // The notification's age as Caelestia shows it ("now", "5m", "now ×3", ...); the fork showed the clock here
+        text: diNotifsRoot.drawnNotif?.whenStr ?? ""
         textFormat: Text.PlainText
         font.pixelSize: Appearance.font.pixelSize.small - Appearance.scaled(2)
         color: diNotifsRoot.di.contentColor
