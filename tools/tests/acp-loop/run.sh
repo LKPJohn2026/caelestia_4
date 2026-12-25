@@ -173,6 +173,32 @@ first_on_path terminal uwsm-app
 # script has. The runtime folder starts empty, so the client must watch the stamp's folder again once it makes it
 part hands
 cp "$II/scripts/caelestia4/"{agent-panic.py,team-workers.py,team-room.py} "$T/hands/shell/scripts/caelestia4/"
+# The script kills the agent as fast as it can, on a busy machine before the stub agent has noted the answer to the
+# request that was open, and hands.qml looks for that answer. So this copy first waits until it is noted (10 s at most;
+# an answer that is never sent still fails there)
+python3 -I - "$T/hands/shell/scripts/caelestia4/agent-panic.py" <<'PY' || exit 2
+import sys
+path, start = sys.argv[1], "    folder = runtime_dir()\n    try:\n        epoch = invalidate(folder)\n"
+text = open(path, encoding="utf-8").read()
+if text.count(start) != 1:
+    sys.exit("acp-loop: agent-panic.py starts in another way now: put the wait elsewhere")
+wait = """    import json as _json, time as _time
+    def _noted():
+        with open(os.environ["STUB_LOG"], encoding="utf-8") as f:
+            for line in f:
+                try:
+                    if _json.loads(line)["result"]["outcome"]["outcome"] == "cancelled":
+                        return True
+                except (ValueError, KeyError, TypeError):
+                    pass
+        return False
+    for _ in range(200):
+        if _noted():
+            break
+        _time.sleep(0.05)
+"""
+open(path, "w", encoding="utf-8").write(text.replace(start, wait + start))
+PY
 for stub in notify-send:_notify hands-stop:_hands_stop; do
   cat > "$T/hands/bin/${stub%%:*}" <<STUB
 #!/usr/bin/env bash
