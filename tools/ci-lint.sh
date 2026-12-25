@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 # The checks run on every push and pull request (.github/workflows/lint.yml), and the same ones to run before you open a
 # pull request. Only files git tracks are checked, and nothing here runs the shell or touches the desktop.
+# tools/ci/local.sh lint runs it in the container CI uses, with CI's versions of the tools, new files included.
 #   1. tools/lint-caelestia.sh: the Caelestia family's own checks (singletons, unported imports, hyprlock variables)
-#   2. Lua syntax of the Hyprland config (luac -p; the Lua config is Lua 5.4)
+#   2. Lua syntax of the Hyprland config (luac -p; in CI Arch's lua, the version its Hyprland is linked with)
 #   3. JSON files parse (translations, presets, settings)
 #   4. Python files parse
 #   5. shellcheck (warnings and errors) on this fork's own shell scripts; the ones from end-4 aren't checked
@@ -163,7 +164,8 @@ elif [[ $# -gt 0 ]]; then echo "ci-lint: unknown argument '$1' (see the top of t
 fi
 
 command -v python3 >/dev/null || { echo "FAIL: python3 is not installed (it starts the tests)"; exit 1; }
-# exec: Ctrl+C and a cancelled CI job then reach the runner itself, which ends every test and removes its folders
+# exec: Ctrl+C then reaches the runner itself, which ends every test and removes its folders. (A cancelled CI job doesn't
+# reach into its container, which is removed with all that runs in it)
 exec python3 -I tools/ci/run-tests.py lint \
   --check "lint-caelestia" "tools/ci-lint.sh --check caelestia" \
   --check "Lua syntax" "tools/ci-lint.sh --check lua" \

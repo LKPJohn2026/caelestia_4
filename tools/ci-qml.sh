@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # The QML checks: the same run locally and in CI (.github/workflows/qml.yml builds what they need, then runs this as a
-# normal user). Run it before a pull request that changes the shell, after tools/ci-lint.sh.
+# normal user). Run it before a pull request that changes the shell, after tools/ci-lint.sh. tools/ci/local.sh qml builds
+# what it needs from this clone and runs it in the container CI uses; run by itself it takes what is installed here.
 #   1. every tools/tests/<name>/ with a file named QML: its shell.qml under this fork's Quickshell, offscreen (no
 #      compositor at all), with an empty environment, a fake HOME and XDG dirs and a private D-Bus; it passes when
 #      the output has a "SMOKE OK" line (plugin-smoke: the Caelestia plugin's modules load)

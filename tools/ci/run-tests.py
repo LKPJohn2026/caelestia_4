@@ -414,8 +414,7 @@ def main():
                 + (", ".join(sorted(j.name for j in runner.running.values())) or "nothing"))
     finally:
         # A test's leftovers; when stopped (or on an error here) also the tests. INT first: a shell runs its EXIT trap
-        # and Python its finally blocks, which remove their folders. All of it within the 7 s that
-        # GitHub leaves between INT and TERM when it cancels the lint job (nothing in the QML job's container gets a
+        # and Python its finally blocks, which remove their folders. (On GitHub nothing in the jobs' container gets a
         # signal: the container is removed)
         kind = [] if runner.stopped_by is None and not runner.running else [(signal.SIGINT, 2)]
         runner.end_all(*kind, (signal.SIGTERM, 2), (signal.SIGKILL, 1))
