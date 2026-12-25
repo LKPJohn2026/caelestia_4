@@ -13726,3 +13726,15 @@ msgstr "管理員"
 
 msgid "administrator"
 msgstr "系統管理員"
+
+msgid "Keep text readable on the wallpaper"
+msgstr "讓桌布上的文字清晰可讀"
+
+msgid "The clock and text without a card turn lighter or darker to suit the picture behind them. A colour you picked stays"
+msgstr "時鐘和沒有卡片的文字會隨背後的畫面變亮或變暗。你自己選的顏色維持不變"
+
+msgid "readable"
+msgstr "易讀"
+
+msgid "legible"
+msgstr "清晰"

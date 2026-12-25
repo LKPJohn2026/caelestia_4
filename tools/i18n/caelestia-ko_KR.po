@@ -13726,3 +13726,15 @@ msgstr "관리자"
 
 msgid "administrator"
 msgstr "시스템 관리자"
+
+msgid "Keep text readable on the wallpaper"
+msgstr "배경 화면 위의 글자를 읽기 쉽게 유지"
+
+msgid "The clock and text without a card turn lighter or darker to suit the picture behind them. A colour you picked stays"
+msgstr "시계와 카드가 없는 글자가 뒤에 있는 그림에 맞춰 밝아지거나 어두워집니다. 직접 고른 색은 그대로입니다"
+
+msgid "readable"
+msgstr "읽기 쉬운"
+
+msgid "legible"
+msgstr "가독성"

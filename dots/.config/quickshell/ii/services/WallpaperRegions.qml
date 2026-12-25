@@ -5,7 +5,7 @@ import Quickshell
 
 /**
  * caelestia4: the results of scripts/images/least-busy-region-venv.sh (a widget's leastBusy/mostBusy place and the
- * wallpaper's dominant colour, for colText), kept by the script's arguments. The lock screen draws a second set of
+ * wallpaper's dominant colour, for colText where WallpaperTone.qml doesn't choose it), kept by the script's arguments. The lock screen draws a second set of
  * desktop widgets (modules/ii/lock/LockBackdrop.qml), made at every lock: while locked a widget takes the result the
  * desktop's already has for the same wallpaper and size at once, instead of starting the script again and jumping
  * from its default place and colour a second later. Unlocked, a widget always runs the script (and keeps its result

@@ -113,6 +113,7 @@ var defaults = {
     "background.parallax.widgetsFactor": 1.2,
     "background.parallax.workspaceZoom": 1.07,
     "background.presetsEnabled": true,
+    "background.readableText": true,
     "background.saveToPreset": true,
     "background.showGrid": true,
     "background.showSnapLines": true,

@@ -92,8 +92,10 @@ Variants {
                 readonly property real extraH: height - parent.height
                 // the slide is animated here and the layer put on the device pixel nearest it each frame, so the
                 // wallpaper is drawn unshifted by a fraction of a pixel (and in step with the widgets, which follow x)
-                property real slideX: win.verticalParallax ? -extraW / 2 : -extraW * win.fraction
-                property real slideY: win.verticalParallax ? -extraH * win.fraction : -extraH / 2
+                readonly property real endX: win.verticalParallax ? -extraW / 2 : -extraW * win.fraction
+                readonly property real endY: win.verticalParallax ? -extraH * win.fraction : -extraH / 2
+                property real slideX: endX
+                property real slideY: endY
 
                 // a zoomed layer a whole number of device pixels across too
                 width: win.snapToDevice(parent.width * win.zoom)
@@ -117,6 +119,13 @@ Variants {
 
                 Loader {
                     id: wallpaper
+
+                    // caelestia4: what is drawn here, for text on it (services/WallpaperTone.qml): "" while the shell
+                    // draws no wallpaper; a video's first frame while mpvpaper plays it under this window (moving).
+                    // sliding: the parallax is on its way, so what is under the text isn't what will stay there
+                    readonly property string wallpaperPath: Config.background.wallpaperEnabled ? Wallpapers.forScreen(win.modelData) : ""
+                    readonly property bool moving: win.videoShowing
+                    readonly property bool sliding: wallLayer.slideX !== wallLayer.endX || wallLayer.slideY !== wallLayer.endY
 
                     asynchronous: true
 
@@ -163,6 +172,9 @@ Variants {
 
         Loader {
             id: clockLoader
+
+            // caelestia4: for the clock below, where "wallpaper" is its own property of that name
+            readonly property Item picture: wallpaper
 
             asynchronous: true
             active: Config.background.desktopClock.enabled
@@ -266,6 +278,7 @@ Variants {
 
             sourceComponent: DesktopClock {
                 wallpaper: behindClock
+                picture: clockLoader.picture
                 absX: clockLoader.x
                 absY: clockLoader.y
             }

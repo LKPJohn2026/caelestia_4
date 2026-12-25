@@ -5,6 +5,7 @@ import qs
 import qs.modules.common
 import qs.modules.common.functions
 import qs.modules.common.widgets.widgetCanvas
+import qs.modules.caelestia.adapters as CA // caelestia4: Wallpapers, for showPreview
 import qs.services
 
 AbstractWidget {
@@ -123,31 +124,110 @@ AbstractWidget {
     property color dominantColor: Appearance.colors.colPrimary
     property bool dominantColorIsDark: dominantColor.hslLightness < 0.5
     property color colText: {
+        // caelestia4: the ink that reads on the picture under the widget; what follows is for when there is none
+        if (root.toneInk) return ColorUtils.colorWithLightness(Appearance.colors.colPrimary, root.toneInk.lightness);
         const onNormalBackground = (GlobalStates.screenLocked && Config.options.lock.blur.enable)
         const adaptiveColor = ColorUtils.colorWithLightness(Appearance.colors.colPrimary, (dominantColorIsDark ? 0.8 : 0.12))
         return onNormalBackground ? Appearance.colors.colOnLayer0 : adaptiveColor;
+    }
+    // (off while it is dragged: the ink follows at once. The first ink isn't a change either)
+    Behavior on colText {
+        enabled: root.toneShown && !root.dragging && !root.groupDragActive
+        animation: Appearance.animation.elementMoveFast.colorAnimation.createObject(this)
+    }
+
+    // caelestia4: text on the wallpaper itself (background.readableText): as light or dark as the part of the picture
+    // under the widget needs, for the hue it always had. services/WallpaperTone.qml knows how bright the picture is
+    // there; this only looks it up, whenever the widget, the picture or the colours change
+    // What this screen shows (Background.qml, LockBackdrop.qml): a workspace's own wallpaper, the copy made for the
+    // screen, a video's first frame. "" when the shell draws no wallpaper
+    readonly property string shownPath: root.wallpaperItem?.wallpaperPath ?? ""
+    readonly property bool wantsTone: root.needsColText && Config.options.background.readableText && WallpaperTone.available
+        && root.shownPath !== ""
+    // (not from a picture that can't be read: the script chooses then)
+    readonly property bool usesTone: root.wantsTone
+        && (root.previewing || !(WallpaperTone.revision > 0 && WallpaperTone.unreadable(root.shownPath)))
+    property var tonePatch: null // how bright the picture is under the widget
+    property var toneInk: null // {side, lightness, halo}
+    property string tonePath: "" // the picture last asked for
+    property bool toneShown: false // colText has had one
+    // The picture is too mixed for any one colour, or it moves: the text gets a soft edge of the opposite brightness
+    readonly property bool textHalo: root.toneInk !== null && (root.toneInk.halo || (root.wallpaperItem?.moving ?? false))
+    readonly property color haloColor: root.toneInk?.side === "dark" ? "white" : "black"
+
+    // Where the widget is on the picture isn't something a binding can follow (mapToItem), so: all that can change it.
+    // The parallax slides the widgets by another amount than the wallpaper: looked up again when that has come to rest
+    readonly property var toneInputs: root.wantsTone ? [root.usesTone, root.x, root.y, root.drawnWidth, root.drawnHeight,
+        root.scaledScreenWidth, root.scaledScreenHeight, root.wallpaperItem.width, root.wallpaperItem.height,
+        root.wallpaperItem.sliding ?? false, root.shownPath, WallpaperTone.revision, Appearance.colors.colPrimary, root.dragging, root.groupDragActive] : null
+    onToneInputsChanged: Qt.callLater(root.updateTone)
+    function updateTone() {
+        // asked for when it comes on, also when it is known or couldn't be read (its file may have been rewritten since),
+        // and when others have pushed it out. Until the answer is there the ink stays as it is
+        const known = WallpaperTone.known(root.shownPath);
+        if (root.wantsTone) {
+            if (!known || root.shownPath !== root.tonePath) WallpaperTone.ask(root.shownPath);
+            root.tonePath = root.shownPath;
+        }
+        if (!root.usesTone) {
+            root.toneInk = null;
+            root.tonePatch = null;
+            root.toneShown = false;
+            return;
+        }
+        if (!known) return;
+        const at = root.mapToItem(root.wallpaperItem, 0, 0);
+        const patch = WallpaperTone.patch(root.shownPath, root.wallpaperItem.width, root.wallpaperItem.height, at.x, at.y, root.drawnWidth, root.drawnHeight);
+        if (!patch) return;
+        root.tonePatch = patch;
+        // the side it has counts only in the user's hand: at rest the ink comes from the place alone, so the lock
+        // screen's copy of the widget has the same
+        const side = root.dragging || root.groupDragActive ? (root.toneInk?.side ?? "") : "";
+        root.toneInk = WallpaperTone.ink(Appearance.colors.colPrimary, { light: 0.8, dark: 0.12 }, patch, side);
+        root.toneShown = true;
+    }
+    // Another colour on the bare wallpaper: itself where it reads, else lighter or darker too
+    function readable(colour: color): color {
+        const own = root.tonePatch ? WallpaperTone.keepOrInk(colour, root.tonePatch) : null;
+        return own && !own.keep ? ColorUtils.colorWithLightness(colour, own.lightness) : colour;
     }
 
     property bool wallpaperIsVideo: Config.options.background.wallpaperPath.endsWith(".mp4") || Config.options.background.wallpaperPath.endsWith(".webm") || Config.options.background.wallpaperPath.endsWith(".mkv") || Config.options.background.wallpaperPath.endsWith(".avi") || Config.options.background.wallpaperPath.endsWith(".mov")
     property string wallpaperPath: wallpaperIsVideo ? Config.options.background.thumbnailPath : Config.options.background.wallpaperPath
     
-    onWallpaperPathChanged: refreshPlacementIfNeeded()
-    onPlacementStrategyChanged: refreshPlacementIfNeeded()
-    // caelestia4: a widget is made after Config.ready, so a free one needing colText samples the wallpaper here too
-    // (free: nothing moves, only dominantColor is set)
+    // caelestia4: the script looks at the picture this screen shows, not at the one in the config
+    readonly property string sampledPath: root.shownPath || root.wallpaperPath
+    onSampledPathChanged: refreshSoon()
+    // not for each wallpaper looked at in the launcher: the widgets would wander about. Once it is picked, or not
+    readonly property bool previewing: CA.Wallpapers.showPreview
+    onPreviewingChanged: refreshSoon()
+    onPlacementStrategyChanged: refreshSoon()
+    // caelestia4: a free widget needing colText samples the wallpaper too (nothing moves, only dominantColor is set),
+    // unless its ink comes from WallpaperTone
     function refreshColTextIfNeeded() {
-        if (root.needsColText && root.placementStrategy === "free") refreshPlacementIfNeeded();
+        if (root.needsColText && root.placementStrategy === "free") refreshSoon();
     }
     onNeedsColTextChanged: refreshColTextIfNeeded()
-    Component.onCompleted: refreshColTextIfNeeded()
+    onUsesToneChanged: refreshColTextIfNeeded()
+    // caelestia4: once everything that changed together has: whether the script is needed at all depends on several of
+    // these. While a widget is made they come one by one too; it looks once, when it is complete
+    property bool made: false
+    function refreshSoon() {
+        if (root.made) Qt.callLater(root.refreshPlacementIfNeeded);
+    }
+    Component.onCompleted: {
+        root.made = true;
+        root.updateTone(); // at once, for the lock screen's copy: the desktop's map is there already
+        refreshPlacementIfNeeded();
+    }
     Connections {
         target: Config
         function onReadyChanged() { refreshPlacementIfNeeded() }
     }
     function refreshPlacementIfNeeded() {
-        if (!Config.ready) return;
-        if (root.placementStrategy === "free" && !root.needsColText) return;
-        leastBusyRegionProc.wallpaperPath = root.wallpaperPath;
+        if (!root.made || !Config.ready || root.previewing) return;
+        if (root.placementStrategy === "free" && (!root.needsColText || root.usesTone)) return;
+        leastBusyRegionProc.wallpaperPath = root.sampledPath;
         // caelestia4: while locked (the lock screen's copy of the widgets, made at every lock), the desktop's result
         // for the same wallpaper and size, at once (services/WallpaperRegions.qml)
         const cached = GlobalStates.screenLocked ? WallpaperRegions.get(leastBusyRegionProc.command) : null;
@@ -166,7 +246,7 @@ AbstractWidget {
     }
     Process {
         id: leastBusyRegionProc
-        property string wallpaperPath: root.wallpaperPath
+        property string wallpaperPath: root.sampledPath
         // TODO: make these less arbitrary
         property int contentWidth: 300
         property int contentHeight: 300

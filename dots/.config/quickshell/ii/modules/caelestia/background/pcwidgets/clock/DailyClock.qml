@@ -11,6 +11,7 @@ Item {
     id: root
 
     property color colText: Appearance.colors.colOnSurface
+    property color colAccent: Appearance.colors.colPrimary // caelestia4: the script variant's weekday, on the wallpaper too
     readonly property string variant: Config.options.background.widgets.clock.daily.variant
     readonly property date now: DateTime.clock.date
     // caelestia4: a script face for the greeting and the weekday. "cursive" is whatever fontconfig picks (here a font
@@ -253,7 +254,7 @@ Item {
             }
             Txt {
                 text: root.withStop(Translation.formatDate(root.now, "weekday"))
-                color: Appearance.colors.colPrimary
+                color: root.colAccent
                 font {
                     pixelSize: 84
                     weight: 400

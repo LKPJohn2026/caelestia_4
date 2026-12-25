@@ -213,7 +213,7 @@ PageBase {
             }
         }
 
-        // caelestia4: every widget card (WidgetCard.qml)
+        // caelestia4: every widget card (WidgetCard.qml), and the text that has none
         SectionHeader {
             text: Tr.tr("Look")
         }
@@ -232,6 +232,10 @@ PageBase {
 
         ToggleRow {
             setting: "e4:background.widgets.shadow"
+        }
+
+        ToggleRow {
+            setting: "e4:background.readableText"
         }
 
         // caelestia4: end4-pC's widget canvas: right-click a widget to lock or unlock them all

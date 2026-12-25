@@ -132,6 +132,14 @@ QtObject {
                 keywords: [Tr.mark("shadow"), Tr.mark("widgets"), Tr.mark("depth"), Tr.mark("drop shadow")],
                 type: "bool"
             },
+            "e4:background.readableText": {
+                route: "appearance/desktop",
+                section: Tr.mark("Look"),
+                title: Tr.mark("Keep text readable on the wallpaper"),
+                desc: Tr.mark("The clock and text without a card turn lighter or darker to suit the picture behind them. A colour you picked stays"),
+                keywords: [Tr.mark("readable"), Tr.mark("legible"), Tr.mark("contrast"), Tr.mark("brightness"), Tr.mark("clock"), Tr.mark("text"), Tr.mark("wallpaper")],
+                type: "bool"
+            },
             "e4:background.widgetsLocked": {
                 route: "appearance/desktop",
                 section: Tr.mark("Arranging"),

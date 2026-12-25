@@ -51,6 +51,15 @@ AbstractBackgroundWidget {
         anchors.centerIn: parent
         spacing: 10
 
+        // caelestia4: around the clock and "Locked" (textHalo is only for the styles without a card). Not with a colour
+        // picked by hand, nor for the daily clock's bold variant, which has a card
+        layer.enabled: root.textHalo && root.customClockColorKey === ""
+            && !(root.clockStyle === "daily" && Config.options.background.widgets.clock.daily.variant === "bold")
+        layer.textureSize: Qt.size(width * root.renderScale, height * root.renderScale)
+        layer.effect: TextHalo {
+            halo: root.haloColor
+        }
+
         FadeLoader {
             id: cookieClockLoader
             anchors.horizontalCenter: parent.horizontalCenter
@@ -82,6 +91,7 @@ AbstractBackgroundWidget {
             fade: false
             sourceComponent: DailyClock {
                 colText: root.resolvedClockColor
+                colAccent: root.readable(Appearance.colors.colPrimary)
             }
         }
 

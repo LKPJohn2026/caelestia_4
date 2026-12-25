@@ -97,16 +97,12 @@ AbstractBackgroundWidget {
             pixelSize: root.fontSize
         }
 
-        layer.enabled: root.configEntry.shadow
+        // caelestia4: where the picture is too mixed for any colour the halo takes the shadow's place, also with the
+        // shadow turned off (textHalo; never with a colour picked by hand)
+        layer.enabled: root.configEntry.shadow || root.textHalo
 
         layer.textureSize: Qt.size(width * root.renderScale, height * root.renderScale)
-        layer.effect: DropShadow {
-            radius: 8
-            samples: radius * 2 + 1
-            verticalOffset: 2
-            color: Appearance.colors.colShadow
-            transparentBorder: true
-        }
+        layer.effect: root.textHalo ? haloEffect : shadowEffect
 
         Keys.onEscapePressed: root.finishEditing(false)
         Keys.onReturnPressed: (event) => {
@@ -116,6 +112,24 @@ AbstractBackgroundWidget {
         Keys.onEnterPressed: (event) => {
             if (event.modifiers & Qt.ControlModifier) root.finishEditing(true);
             else event.accepted = false;
+        }
+    }
+
+    Component {
+        id: shadowEffect
+        DropShadow {
+            radius: 8
+            samples: radius * 2 + 1
+            verticalOffset: 2
+            color: Appearance.colors.colShadow
+            transparentBorder: true
+        }
+    }
+
+    Component {
+        id: haloEffect
+        TextHalo {
+            halo: root.haloColor
         }
     }
 

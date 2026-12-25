@@ -1,0 +1,2 @@
+Needs this fork's Quickshell (qs), the Caelestia plugin and our native module; runs offscreen with a made-up home and no
+desktop. tools/ci-qml.sh runs it (run.sh, passing on its SMOKE OK line): tools/tests/wallpaper-ink/run.sh

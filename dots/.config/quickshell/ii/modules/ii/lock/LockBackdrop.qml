@@ -12,7 +12,8 @@ import qs.modules.end4pc as E4PC
 // the desktop is drawn under the lock surface, not even the background layer: the wallpaper and the desktop widgets
 // shown while locked (the lock-style clock and "Locked" text, the rest with lock.showWidgets) are drawn here instead,
 // opaque, and take no input. They are made at every lock (the lock's surfaces only exist while locked): a leastBusy
-// place or a colText colour is the desktop's, at once (services/WallpaperRegions.qml), not worked out again. While the picture loads (or is missing) the surface is a plain colour, never see-through.
+// place (services/WallpaperRegions.qml) or a colText colour (services/WallpaperTone.qml) is the desktop's, at once, not
+// worked out again. While the picture loads (or is missing) the surface is a plain colour, never see-through.
 Item {
     id: root
 
@@ -36,11 +37,15 @@ Item {
     Image {
         id: wallpaper
 
+        // for the widgets' text (services/WallpaperTone.qml)
+        readonly property string wallpaperPath: root.screen ? CA.Wallpapers.forScreen(root.screen) : ""
+
         anchors.fill: parent
         fillMode: Image.PreserveAspectCrop
+        autoTransform: true // a photo turned by its EXIF note, as the desktop draws it
         asynchronous: true
         cache: false
-        source: root.screen ? FileUtils.fileUrl(CA.Wallpapers.forScreen(root.screen)) : ""
+        source: wallpaperPath ? FileUtils.fileUrl(wallpaperPath) : ""
         sourceSize: WidgetScale.sourceSize(wallpaper, root.width, root.height)
     }
 

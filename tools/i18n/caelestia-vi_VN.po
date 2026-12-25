@@ -14963,3 +14963,15 @@ msgstr "quản trị"
 
 msgid "administrator"
 msgstr "quản trị viên"
+
+msgid "Keep text readable on the wallpaper"
+msgstr "Giữ chữ trên hình nền dễ đọc"
+
+msgid "The clock and text without a card turn lighter or darker to suit the picture behind them. A colour you picked stays"
+msgstr "Đồng hồ và chữ không có thẻ sẽ sáng hoặc tối hơn cho hợp với phần ảnh phía sau. Màu bạn đã chọn thì giữ nguyên"
+
+msgid "readable"
+msgstr "dễ đọc"
+
+msgid "legible"
+msgstr "rõ chữ"
