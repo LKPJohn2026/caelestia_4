@@ -73,7 +73,23 @@ class PairHandler(Handler):
         self.wfile.write(frame("left" if left else "right", "stop", model)+b"data: [DONE]\n\n")
 
 
-def exercise(base, server, other=None):
+class StallHandler(Handler):
+    """Half an answer, then nothing until the other side goes"""
+    def do_POST(self):
+        self.rfile.read(int(self.headers["Content-Length"]))
+        self.send_response(200)
+        self.send_header("Content-Type", "text/event-stream")
+        self.end_headers()
+        self.wfile.write(http_test["frame"]("HALF"))
+        self.wfile.flush()
+        self.connection.settimeout(20)
+        try:
+            self.connection.recv(1)
+        except OSError:
+            pass
+
+
+def prepare(base, server, qml, other=None):
     shell = base/"shell"
     root = base/"run"
     env = dict(HOME=str(base/"home"), XDG_RUNTIME_DIR=str(root), PATH=str(base/"bin")+":"+os.environ["PATH"],
@@ -85,7 +101,7 @@ def exercise(base, server, other=None):
     install()
     source = workers["SOURCE"]
     shutil.copytree(HERE.parent/"team-loop/stubs", shell)
-    shutil.copyfile(HERE/("pair.qml" if other else "shell.qml"), shell/"shell.qml")
+    shutil.copyfile(HERE/qml, shell/"shell.qml")
     shutil.copytree(source.parents[1]/"services/team", shell/"services/team")
     # Change the account exactly when the worker asks for its post-connect
     # grant. No test hooks in the installed controller or in the network code.
@@ -120,6 +136,11 @@ def exercise(base, server, other=None):
     # The manager double verifies the real shell PID, including from its worker.
     cmd = ['dbus-run-session', '--', 'bash', '-c',
            'echo $$ > "$XDG_RUNTIME_DIR/shell"; exec qs -p "$1" --no-color', 'bash', str(shell)]
+    return root, env, cmd, scripts
+
+
+def exercise(base, server, other=None):
+    root, env, cmd, _ = prepare(base, server, "pair.qml" if other else "shell.qml", other)
     proc = subprocess.run(cmd, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=40)
     out = proc.stdout.decode()
     assert "synthetic-test-key" not in out and "Q-731" not in out
@@ -164,6 +185,79 @@ def exercise(base, server, other=None):
     assert not json.loads((root/"caelestia4-temp/team/state.json").read_text())["runs"]
 
 
+# The panic key during a review: the shell's own stop and the emergency sweep run at the same time. Here the sweep waits
+# for the shell's stop to be over, at each place where that can happen, and then goes on or dies. After a sweep that died
+# the panic key is the way to try again, and then the shell's own check and the new sweep meet in the same way.
+WAITS = """
+def wait_for(fd, test):
+    while True:
+        with contextlib.suppress(ValueError): # no lock here: the file can be replaced while it is read
+            if test(snapshot(fd)): return
+        time.sleep(.005)
+
+
+def after_stop(fd):
+    wait_for(fd, lambda s: not s["runs"])
+    time.sleep(.5)
+
+
+def first(fd):
+    with contextlib.suppress(FileExistsError):
+        os.close(os.open("first", os.O_CREAT | os.O_EXCL, 0o600, dir_fd=fd))
+        return True
+    return False
+
+
+"""
+BEGIN = "    whole = mode in (\"panic\", \"startup\")\n"
+REVOKED = "        revoked_at = s[\"revision\"]\n"
+STARTUP = "        if mode == \"startup\":\n"
+DIES = "        if mode == \"panic\": after_stop(fd); os.kill(os.getpid(), 9)\n"
+ORDERS = {
+    "the shell's stop ends before the sweep": ({BEGIN: "    if mode == \"panic\": after_stop(fd)\n"}, ["stopping", "ready"]),
+    "the shell's stop ends during the sweep": ({REVOKED: "        if mode == \"panic\": after_stop(fd)\n"},
+                                               ["stopping", "ready"]),
+    "the sweep dies": ({REVOKED: DIES}, ["stopping", "unconfirmed"]),
+    "the sweep dies, then a retry": ({
+        BEGIN: "    again = mode == \"panic\" and not first(fd)\n"
+               "    if again: wait_for(fd, lambda s: not s[\"blocked\"])\n",
+        # The shell's check answers while the new sweep is at work
+        STARTUP: "            result = sweep(fd, now()+6, mode, args[0])\n"
+                 "            wait_for(fd, lambda s: s[\"blocked\"])\n"
+                 "            return result\n",
+        REVOKED: "        if again: time.sleep(.5)\n"+DIES.replace("if mode == \"panic\"", "elif mode == \"panic\""),
+    }, ["stopping", "unconfirmed", "checking", "ready"]),
+}
+
+
+def panics(tmp, server):
+    runs = []
+    for i, (name, (extra, states)) in enumerate(ORDERS.items()):
+        base = tmp/str(i)
+        base.mkdir()
+        _, env, cmd, scripts = prepare(base, server, "panic.qml")
+        env["HTTP_RETRY"] = str(int("checking" in states))
+        helper = scripts/"team-workers.py"
+        text = helper.read_text()
+        for line, more in extra.items():
+            assert text.count(line) == 1
+            text = text.replace(line, line+more)
+        assert text.count("def sweep(") == 1
+        helper.write_text(text.replace("def sweep(", WAITS.lstrip()+"def sweep("))
+        runs.append((name, states, subprocess.Popen(cmd, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)))
+    try:
+        for name, states, proc in runs:
+            out = proc.communicate(timeout=60)[0].decode()
+            seen = [line.split("CLEANUP ")[1] for line in out.splitlines() if "CLEANUP " in line]
+            assert proc.returncode == 0 and seen == states, (name, seen, out[-2600:])
+            print(f"PASS {name}: {', '.join(states)}")
+    finally:
+        for _, _, proc in runs:
+            if proc.poll() is None:
+                proc.kill()
+                proc.wait()
+
+
 with tempfile.TemporaryDirectory() as tmp, http.server.ThreadingHTTPServer(("127.0.0.1", 0), Handler) as server:
     threading.Thread(target=server.serve_forever, daemon=True).start()
     try:
@@ -180,5 +274,11 @@ with tempfile.TemporaryDirectory() as tmp, http.server.ThreadingHTTPServer(("127
     finally:
         left.shutdown()
         right.shutdown()
+with tempfile.TemporaryDirectory() as tmp, http.server.ThreadingHTTPServer(("127.0.0.1", 0), StallHandler) as server:
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    try:
+        panics(Path(tmp), server)
+    finally:
+        server.shutdown()
 print("SMOKE OK")
 print("team-http-loop tests: OK")

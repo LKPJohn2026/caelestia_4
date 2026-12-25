@@ -123,7 +123,7 @@ ShellRoot {
             } else if (root.step === 11 && w?.text === "HALF") {
                 emergency.running = true;
                 root.step++;
-            } else if (root.step === 12 && root.panicDone && !team.round) {
+            } else if (root.step === 12 && root.panicDone && !team.round && s.cleanup !== "stopping") {
                 root.check(w.ended !== "finished" && w.reply === "partial", "panic interrupts HTTP");
                 root.send();
                 root.step++;

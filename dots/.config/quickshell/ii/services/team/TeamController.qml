@@ -216,7 +216,9 @@ Singleton {
                 text: "", answer: "", seen: false, authorized: false, passed: false,
                 words: [row.end, "reply-missing", "delivery-unknown"]
             }));
-            cleanup = result.ok && (!known || verified(transport.registry())) ? "ready" : "unconfirmed";
+            const state = transport.registry();
+            if (result.ok && known && !verified(state) && sweepPending(state)) confirmLater([]);
+            else cleanup = result.ok && (!known || verified(state)) ? "ready" : "unconfirmed";
             changes++;
         });
     }
@@ -235,20 +237,63 @@ Singleton {
 
     function settle(pair) {
         if (round !== pair || pair.pending) return;
-        const state = transport.registry();
-        // The helper may have died, or a simultaneous emergency sweep may
-        // have superseded it. A stale callback is never proof of cleanup.
-        const clean = verified(state) && pair.members.every(w =>
-            state.rows.some(row => row?.attempt === w.attempt && row.sender === w.sender));
         for (const w of pair.members) {
             Attempts.endAttempt(book, w.attempt, "stopped", Date.now());
             if (w.ticket?.turn && !w.recording) nativeRoom.endTurn(w.ticket.turn, "uncertain");
-            w.cleanup = clean ? (w.cleanup ? "stopped" : "") : "unconfirmed";
         }
         pulse.stop();
         round = null;
+        // The helper may have died, or a simultaneous emergency sweep may
+        // have superseded it. A stale callback is never proof of cleanup.
+        const state = transport.registry();
+        if (confirmed(state, pair.members)) finishCleanup(pair.members, true);
+        else if (sweepPending(state)) {
+            // Nothing new can start until this says "ready"
+            cleanup = "stopping";
+            for (const w of pair.members) if (w.cleanup) w.cleanup = "stopping";
+            confirmLater(pair.members);
+            changes++;
+        } else finishCleanup(pair.members, false);
+    }
+
+    function confirmed(state, members) {
+        return verified(state) && members.every(w =>
+            state.rows.some(row => row?.attempt === w.attempt && row.sender === w.sender));
+    }
+
+    // The emergency stop has begun (it changes the epoch first of all) and its sweep of the registry isn't over. Our own
+    // stop can end before that, and the registry can't be verified yet then. That isn't a failed stop, and no stamp
+    // would take it back when the sweep finds nothing left to stop
+    function sweepPending(state) {
+        return state?.instance === instance && (state.sweeping === true
+            || state.blocked === false && state.epoch !== transport.readEpoch());
+    }
+
+    function confirmLater(members) {
+        confirm.members = members;
+        confirm.until = Date.now() + 8000; // agent-panic.py's own limit is 7 s, its BUDGET
+        confirm.start();
+    }
+
+    function finishCleanup(members, clean) {
+        confirm.stop();
+        confirm.members = [];
+        for (const w of members) w.cleanup = clean ? (w.cleanup ? "stopped" : "") : "unconfirmed";
         cleanup = clean ? "ready" : "unconfirmed";
         changes++;
+    }
+
+    Timer {
+        id: confirm
+        property var members: []
+        property real until: 0
+        interval: 100
+        repeat: true
+        onTriggered: {
+            const state = transport.registry();
+            if (root.confirmed(state, members)) root.finishCleanup(members, true);
+            else if (!root.sweepPending(state) || Date.now() >= until) root.finishCleanup(members, false);
+        }
     }
 
     function stopOwned(members, target, reason) {
