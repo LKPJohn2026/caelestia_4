@@ -13,6 +13,7 @@ import QtQuick.Layouts
 import Quickshell
 import Quickshell.Hyprland
 import qs.modules.caelestia.components // caelestia4: last, so StyledText is Caelestia's
+import "../../../common/functions/latex.js" as Latex // caelestia4: what in a reply is maths
 import "../../../common/functions/untrusted.js" as Untrusted // caelestia4: images and tags from the reply, link schemes
 
 ColumnLayout {
@@ -51,20 +52,14 @@ ColumnLayout {
     }
 
     function renderLatex() {
-        // Regex for $...$, $$...$$, \[...\]
-        // Note: This is a simple approach and may need refinement for edge cases
-        let regex = /(\$\$([\s\S]+?)\$\$)|(\$([^\$]+?)\$)|(\\\[((?:.|\n)+?)\\\])|(\\\(([\s\S]+?)\\\))/g;
-        let match;
-        while ((match = regex.exec(segmentContent)) !== null) {
-            let expression = match[1] || match[2] || match[3] || match[4] || match[5] || match[6] || match[7] || match[8];
-            if (expression) {
-                Qt.callLater(() => {
-                    const [renderHash, isNew] = LatexRenderer.requestRender(expression.trim());
-                    if (!renderedLatexHashes.includes(renderHash)) {
-                        renderedLatexHashes.push(renderHash);
-                    }
-                });
-            }
+        // caelestia4: $...$, $$...$$, \[...\] and \(...\), but not two prices in a sentence (latex.js)
+        for (const expression of Latex.mathsIn(segmentContent)) {
+            Qt.callLater(() => {
+                const [renderHash, isNew] = LatexRenderer.requestRender(expression.trim());
+                if (!renderedLatexHashes.includes(renderHash)) {
+                    renderedLatexHashes.push(renderHash);
+                }
+            });
         }
     }
 
