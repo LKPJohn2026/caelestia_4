@@ -7,6 +7,7 @@ import Quickshell
 import qs.services
 import qs.modules.common
 import qs.modules.common.functions
+import Caelestia.Config as CC
 
 // caelestia4: what the end-4-pC bar, dock and frame read from the fork's Appearance and Config that this shell does not
 // have, or has with the wrong source:
@@ -128,6 +129,15 @@ Singleton {
             }
         }
         return best;
+    }
+
+    // ---- the island's motion follows Nexus > Look & feel > Animation duration, as Caelestia's panels do: 0 is none
+    readonly property real motionScale: {
+        const scale = CC.GlobalConfig.appearance.anim.durations.scale;
+        return scale >= 0.01 ? scale : scale >= 0 ? 0 : 1; // (missing or negative: as if never set)
+    }
+    function ms(duration: real): int {
+        return Math.round(duration * root.motionScale);
     }
 
     // ---- sizes (fork Appearance.sizes, read from end4pc.bar)

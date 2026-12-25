@@ -3136,8 +3136,8 @@ msgstr "項目之間的空間"
 msgid "Space inside panels and buttons"
 msgstr "面板與按鈕內部的空間"
 
-msgid "Lower is faster; 0 turns panel animations off"
-msgstr "數值越低越快；設為 0 則關閉面板動畫"
+msgid "Lower is faster; 0 turns panel animations off, also those of a preset's dynamic island"
+msgstr "數值越低越快；設為 0 則關閉面板動畫，也包括預設集的動態島"
 
 msgid "The border around the screen that holds the bar and drawers"
 msgstr "環繞螢幕的邊框，工作列與滑出面板都在其中"

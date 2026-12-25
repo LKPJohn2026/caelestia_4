@@ -3136,8 +3136,8 @@ msgstr "項目どうしの間隔"
 msgid "Space inside panels and buttons"
 msgstr "パネルとボタンの内側の余白"
 
-msgid "Lower is faster; 0 turns panel animations off"
-msgstr "小さいほど速くなります。0でパネルのアニメーションをオフにします"
+msgid "Lower is faster; 0 turns panel animations off, also those of a preset's dynamic island"
+msgstr "小さいほど速くなります。0でパネルのアニメーションをオフにします（プリセットのダイナミックアイランドも含む）"
 
 msgid "The border around the screen that holds the bar and drawers"
 msgstr "バーとドロワーを収める、画面を囲む枠"

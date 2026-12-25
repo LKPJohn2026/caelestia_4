@@ -34,7 +34,7 @@ Scope {
     readonly property real cardWidth: Appearance.sizes.mediaControlsWidth - Appearance.sizes.elevationMargin * 2
     // The content is under 500 px high (IslandPanelContent); some more for a larger font
     readonly property real cardMaxHeight: Appearance.scaled(560)
-    // Around the shape: the curve's overshoot (under 2 %) and the shadow
+    // Around the shape: the overshoot (IslandMorph's motion.max: 3 % of the card) and the shadow
     readonly property real room: 24
     // The least the card keeps from the screen's sides
     readonly property real edgeGap: 4

@@ -211,7 +211,7 @@ Item {
     readonly property real backgroundOpacity: barBackground.opacity
     // Out with the card's growth and back with its shrinking (about their length), from wherever it is on a turn
     component IslandFade: NumberAnimation {
-        duration: 200
+        duration: End4PcAppearance.ms(200)
         easing.type: Easing.OutCubic
     }
     property real useShortenedForm: (End4PcAppearance.barHellaShortenScreenWidthThreshold >= screen?.width) ? 2 : (End4PcAppearance.barShortenScreenWidthThreshold >= screen?.width) ? 1 : 0

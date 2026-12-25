@@ -1,6 +1,7 @@
 // Ported from pctrade/end4-pC fdbcc08 (GPL-3.0-or-later as upstream), modules/ii/bar/DynamicIsland.qml; caelestia4 changes: the pill's view Loader as two that cross-fade when the view changes (the fork swapped views at once)
 import QtQuick
 import qs.modules.common
+import qs.modules.end4pc
 
 // caelestia4: shows one of the island's views and fades to the next: the old one out in 100 ms, then the new one in over
 // 200 ms, inside the pill's own 350 ms resize. Opacity only (no blur, no layer).
@@ -102,7 +103,7 @@ Item {
             id: fadeOutStep
             property: "opacity"
             to: 0
-            duration: 100
+            duration: End4PcAppearance.ms(100)
         }
         ScriptAction {
             script: root.drop(root.other)
@@ -111,13 +112,13 @@ Item {
     SequentialAnimation {
         id: fadeIn
         PauseAnimation {
-            duration: 100
+            duration: End4PcAppearance.ms(100)
         }
         NumberAnimation {
             id: fadeInStep
             property: "opacity"
             to: 1
-            duration: Appearance.animationCurves.expressiveEffectsDuration
+            duration: End4PcAppearance.ms(Appearance.animationCurves.expressiveEffectsDuration)
             easing.type: Easing.BezierSpline
             easing.bezierCurve: Appearance.animationCurves.expressiveEffects
         }

@@ -3136,8 +3136,8 @@ msgstr "항목 사이의 간격"
 msgid "Space inside panels and buttons"
 msgstr "패널과 버튼 안쪽의 공간"
 
-msgid "Lower is faster; 0 turns panel animations off"
-msgstr "낮을수록 빠릅니다. 0이면 패널 애니메이션을 끕니다"
+msgid "Lower is faster; 0 turns panel animations off, also those of a preset's dynamic island"
+msgstr "낮을수록 빠릅니다. 0이면 패널 애니메이션을 끕니다(프리셋의 다이내믹 아일랜드 포함)"
 
 msgid "The border around the screen that holds the bar and drawers"
 msgstr "바와 드로어가 들어가는 화면 둘레의 테두리"

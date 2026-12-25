@@ -3482,8 +3482,8 @@ msgstr "Khoảng trống bên trong bảng và nút"
 msgid "Animation duration (%)"
 msgstr "Thời lượng hiệu ứng (%)"
 
-msgid "Lower is faster; 0 turns panel animations off"
-msgstr "Càng thấp càng nhanh; 0 tắt hiệu ứng của bảng"
+msgid "Lower is faster; 0 turns panel animations off, also those of a preset's dynamic island"
+msgstr "Càng thấp càng nhanh; 0 tắt hiệu ứng của bảng, cả của đảo động trong preset"
 
 msgid "Screen frame thickness (px)"
 msgstr "Độ dày khung màn hình (px)"

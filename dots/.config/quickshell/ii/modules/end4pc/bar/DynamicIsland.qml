@@ -262,6 +262,8 @@ Item {
     property string engagedTimerKind: ""
     Component.onCompleted: {
         root.engagedTimerKind = root.runningTimerKind();
+        pillSpring.value = root.wantedWidth; // no longer bound: from here on it moves
+        root.widthReady = true;
         if (root.screenName)
             End4PcState.registerIsland(root.screenName, root);
     }
@@ -622,12 +624,26 @@ Item {
     }
 
     implicitHeight: root.pillHeight
-    implicitWidth: root.widthFor(root.displayedProvider)
-        + (root.badgeProviders.length > 0 ? root.badgeProviders.length * (root.badgeSpacing + root.badgeSize) : 0)
+    implicitWidth: pillSpring.value + root.badgesWidth
 
-    Behavior on implicitWidth {
+    // The pill's width on its way to the view's own. Views can follow each other quickly (a volume step, then the next
+    // track): it turns with the speed it has. The first width is there without a motion
+    readonly property real wantedWidth: root.widthFor(root.displayedProvider)
+    property bool widthReady: false
+    onWantedWidthChanged: {
+        if (root.widthReady)
+            pillSpring.go(root.wantedWidth, 0.26 * End4PcAppearance.motionScale, 0.8);
+    }
+    SpringValue {
+        id: pillSpring
+        value: root.wantedWidth
+        epsilon: 0.25 // px
+    }
+
+    property real badgesWidth: root.badgeProviders.length * (root.badgeSpacing + root.badgeSize)
+    Behavior on badgesWidth {
         NumberAnimation {
-            duration: 350
+            duration: End4PcAppearance.ms(350)
             easing.type: Easing.BezierSpline
             easing.bezierCurve: Appearance.animationCurves.expressiveDefaultSpatial
         }
@@ -637,20 +653,12 @@ Item {
         id: pill
         anchors.left: parent.left
         anchors.verticalCenter: parent.verticalCenter
-        width: root.widthFor(root.displayedProvider)
+        width: pillSpring.value
         height: root.pillHeight
         color: root.groupPainted ? "transparent" : root.surfaceColor
         radius: height / 2
         clip: true
         opacity: root.handedOver ? 0 : 1
-
-        Behavior on width {
-            NumberAnimation {
-                duration: 350
-                easing.type: Easing.BezierSpline
-                easing.bezierCurve: Appearance.animationCurves.expressiveDefaultSpatial
-            }
-        }
 
         HoverHandler {
             id: mediaHoverHandler
@@ -834,7 +842,7 @@ Item {
         enabled: !End4PcState.islandCoverOn(root.screenName)
         Behavior on opacity {
             NumberAnimation {
-                duration: 200
+                duration: End4PcAppearance.ms(200)
                 easing.type: Easing.OutCubic
             }
         }

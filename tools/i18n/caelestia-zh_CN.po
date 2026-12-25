@@ -3136,8 +3136,8 @@ msgstr "各项之间的距离"
 msgid "Space inside panels and buttons"
 msgstr "面板和按钮内部的留白"
 
-msgid "Lower is faster; 0 turns panel animations off"
-msgstr "数值越低越快；0 则关闭面板动画"
+msgid "Lower is faster; 0 turns panel animations off, also those of a preset's dynamic island"
+msgstr "数值越低越快；0 则关闭面板动画，也包括预设的灵动岛"
 
 msgid "The border around the screen that holds the bar and drawers"
 msgstr "环绕屏幕、容纳状态栏和抽屉的边框"

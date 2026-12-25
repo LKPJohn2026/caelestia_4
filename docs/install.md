@@ -150,11 +150,12 @@ middle of the bar and, if the preset turns it on, end-4's dock. Each installed p
   horizontal end-4 bar: when the preset's bar does not have it, the shell adds it there (the preset itself is not
   changed). Click it, or press **Super+M** (the bar's media item does the same), and it expands into a panel under it:
   the media player with its controls, your notifications with their buttons, the running timer, and Lock, Sleep,
-  Reboot and Shutdown. A click outside or Super+M again closes it. While the island is on screen, Caelestia's own
-  on-screen display and notification popups step aside so nothing shows twice, and **Ctrl+Alt+Delete** opens the
-  island's own Lock / Sleep / Reboot / Shutdown strip (the power button still opens the full session menu). A
-  vertical bar has no island in it (end-4's has none either): there Super+M opens the same panel at the top centre of
-  the screen, and Caelestia's on-screen display and popups stay.
+  Reboot and Shutdown. A click outside or Super+M again closes it. Closed or opened again half way, it turns round
+  with the speed it has; Nexus → Look & feel → Animation duration makes it faster or slower, and 0 % stills it. While
+  the island is on screen, Caelestia's own on-screen display and notification popups step aside so nothing shows
+  twice, and **Ctrl+Alt+Delete** opens the island's own Lock / Sleep / Reboot / Shutdown strip (the power button still
+  opens the full session menu). A vertical bar has no island in it (end-4's has none either): there Super+M opens the
+  same panel at the top centre of the screen, and Caelestia's on-screen display and popups stay.
 - **Hover for Caelestia's popouts.** Hovering a button of end-4's bar opens the popout the Caelestia bar has for the
   same thing, growing out of the bar's edge: the volume icon, a muted mic and the mic button open audio; the Wi-Fi icon
   and the network speed open the network list (with its password step); bluetooth, the battery (and a low mouse or

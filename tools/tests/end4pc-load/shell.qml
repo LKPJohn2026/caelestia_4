@@ -47,6 +47,7 @@ import qs.modules.end4pc.verticalBar as V
 import qs.modules.end4pc.frame as F
 import qs.modules.end4pc.dock as D
 import qs.modules.caelestia.adapters as CA
+import Caelestia.Config as CC
 
 ShellRoot {
     id: root
@@ -507,6 +508,7 @@ ShellRoot {
     property bool morphTurned: false
     property bool morphClosing: false
     readonly property string morphScreen: "e4pc-morph"
+    property var morphStages: []
     function morphStart(): void {
         const S = E.End4PcState;
         // End4PcState opens nothing with no end-4 bar: the state is written as setIslandExpanded would
@@ -521,6 +523,7 @@ ShellRoot {
         root.morph = m;
         if (!m)
             return;
+        m.stageChanged.connect(() => root.morphStages.push(m.stage));
         const s = m.shownArea;
         check(m.stage === "waiting" && !S.islandDrawnOn(root.morphScreen) && s.x === 230 && s.y === 4 && s.width === 140
             && s.height === 32 && s.radius === 16 && m.pillOpacity === 1 && m.contentOpacity === 0 && m.lateOpacity === 0,
@@ -641,9 +644,97 @@ ShellRoot {
         check(S.islandCoverOn(root.morphScreen) === null, "IslandMorph: closed, nothing of the bar is covered");
         check(!S.islandDrawnOn(root.morphScreen) && !S.islandClosingOn(root.morphScreen) && !S.islandExpandedOn(root.morphScreen),
             "IslandMorph: the pill is the bar's again and nothing keeps the window");
+        check(root.morphStages.join(" ") === "opening open closing opening open closing landing",
+            "IslandMorph: each stage comes once for each motion (" + root.morphStages.join(" ") + ")");
         root.made.splice(root.made.indexOf(m), 1);
         root.morph = null;
         m?.destroy();
+    }
+
+    // The spring under it, stepped by hand: turned round half way the shape keeps its speed, both ways
+    function morphMomentum(): void {
+        make(bIslandMorph, "IslandMorph", {
+            screenName: "e4pc-hand",
+            island: root.islandItem,
+            open: true,
+            place: { winX: 0, winY: 0, seed: Qt.rect(230, 4, 140, 32), cardX: 90, edgeY: 4, maxHeight: 560, atBottom: false }
+        });
+        const m = root.made[root.made.length - 1];
+        const spring = Array.from(m.resources).find(o => o.objectName === "e4pcMotion");
+        spring.manual = true;
+        const range = [];
+        const run = n => {
+            for (let i = 0; i < n; i++) {
+                spring.advance(1 / 120);
+                range.push(m.progress);
+            }
+        };
+        m.start();
+        run(8);
+        const out = [m.progress, spring.velocity];
+        m.open = false;
+        check(m.stage === "closing" && spring.velocity === out[1] && out[1] > 1 && m.progress === out[0],
+            "IslandMorph: turned round while it grows, it keeps its place and its speed (" + out.map(v => v.toFixed(2)).join(", ") + ")");
+        run(1);
+        check(m.progress > out[0], "IslandMorph: so it still grows for a moment");
+        run(12);
+        const back = [m.progress, spring.velocity];
+        m.open = true;
+        check(m.stage === "opening" && spring.velocity === back[1] && back[1] < 0 && back[0] < out[0],
+            "IslandMorph: and the same the other way (" + back.map(v => v.toFixed(2)).join(", ") + ")");
+        run(240);
+        check(m.progress === 1 && spring.velocity === 0 && !spring.moving && Math.min(...range) >= 0 && Math.max(...range) <= 1.03,
+            "IslandMorph: it comes to rest exactly on the card, never past the window's room (" + Math.max(...range).toFixed(3) + ")");
+        // a hitch of a second is one long frame, not a jump to the end
+        m.open = false;
+        spring.advance(1);
+        check(m.progress > 0.3 && m.progress < 1, "IslandMorph: a late frame doesn't skip the motion (" + m.progress.toFixed(2) + ")");
+        E.End4PcState.dropIsland("e4pc-hand");
+        root.made.pop().destroy();
+    }
+    // Nexus > Look & feel > Animation duration at 0: everything in one go, and the same stages
+    function morphStill(): void {
+        const durations = CC.GlobalConfig.appearance.anim.durations;
+        const was = durations.scale;
+        durations.scale = 0;
+        const S = E.End4PcState;
+        make(bIslandMorph, "IslandMorph", {
+            screenName: "e4pc-still",
+            island: root.islandItem,
+            open: true,
+            place: { winX: 0, winY: 0, seed: Qt.rect(230, 4, 140, 32), cardX: 90, edgeY: 4, maxHeight: 560, atBottom: false }
+        });
+        const m = root.made[root.made.length - 1];
+        const stages = [];
+        m.stageChanged.connect(() => stages.push(m.stage));
+        m.start();
+        check(m.stage === "open" && m.progress === 1 && m.contentOpacity === 1 && m.lateOpacity === 1 && m.pillOpacity === 0,
+            "IslandMorph: with animations off the card is there at once (" + m.stage + " " + m.progress + ")");
+        m.show();
+        check(S.islandDrawnOn("e4pc-still"), "IslandMorph: and the bar leaves its pill out once a frame of it is on screen, as ever");
+        m.open = false;
+        check(m.stage === "landing" && m.progress === 0 && m.contentOpacity === 0 && m.pillOpacity === 1 && !S.islandDrawnOn("e4pc-still"),
+            "IslandMorph: and gone at once, with the hand-over to the bar still to come (" + m.stage + " " + m.progress + ")");
+        check(stages.join(" ") === "opening open closing landing", "IslandMorph: no stage is left out (" + stages.join(" ") + ")");
+        const pill = root.islandItem;
+        pill.osdOpen = !pill.osdOpen;
+        check(pill.pillWidth === pill.wantedWidth, "DynamicIsland: the pill's width is the new view's at once (" + pill.pillWidth + ")");
+        pill.osdOpen = !pill.osdOpen;
+        S.dropIsland("e4pc-still");
+        root.made.pop().destroy();
+        durations.scale = was;
+        check(E.End4PcAppearance.ms(350) === 350 && E.End4PcAppearance.motionScale === 1, "End4PcAppearance: at 100 % every duration is its own");
+        make(bSpringValue, "SpringValue", { manual: true, value: 100, epsilon: 0.25 });
+        const s = root.made[root.made.length - 1];
+        s.go(200, 0.26, 0.8);
+        for (let i = 0; i < 5; i++)
+            s.advance(1 / 60);
+        const v = s.velocity;
+        s.go(120, 0.26, 0.8);
+        check(v > 0 && s.velocity === v && s.moving, "SpringValue: sent elsewhere it keeps its speed (the pill's width)");
+        for (let i = 0; i < 240; i++)
+            s.advance(1 / 60);
+        check(s.value === 120 && !s.moving, "SpringValue: and rests exactly there");
     }
 
     // End4PcState's three states and what ends them at once
@@ -1170,6 +1261,8 @@ ShellRoot {
         GlobalStates.screenLocked = false;
         check(!S.setIslandExpanded("", true) && (CA.Hypr.focusedMonitor !== null || !S.setFocusedIslandExpanded(true)),
             "no screen name (no focused monitor offscreen): nothing opens");
+        root.morphMomentum();
+        root.morphStill();
         // the window scope: made with the bar; offscreen no screen, so no window
         make(bIslandPanel, "IslandPanel (scope)");
         root.closingStates();
@@ -1592,6 +1685,7 @@ ShellRoot {
     Component { id: bDiSession; B.DiSession {} }
     Component { id: bIslandPlayer; B.IslandPlayer { width: 440; height: 160 } }
     Component { id: bIslandContent; B.IslandPanelContent {} }
+    Component { id: bSpringValue; B.SpringValue {} }
     Component { id: bIslandMorph; B.IslandMorph { width: 600; height: 600 } }
     Component { id: bDiCover; B.DiCover {} }
     Component { id: bDiButton; B.DiButton {} }

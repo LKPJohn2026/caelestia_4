@@ -1,4 +1,4 @@
-// Ported from pctrade/end4-pC fdbcc08 (GPL-3.0-or-later as upstream), modules/ii/bar/DynamicIsland.qml and modules/common/widgets/StyledPopup.qml; caelestia4 changes: new, the island's pill and its expanded panel as one shape (the fork's island never expands): the pill's rectangle, radius and colour grow into the card and shrink back, with the fork's resize curve to open and its popup's timing to close
+// Ported from pctrade/end4-pC fdbcc08 (GPL-3.0-or-later as upstream), modules/ii/bar/DynamicIsland.qml and modules/common/widgets/StyledPopup.qml; caelestia4 changes: new, the island's pill and its expanded panel as one shape (the fork's island never expands): the pill's rectangle, radius and colour grow into the card and shrink back, moved by a spring
 pragma ComponentBehavior: Bound
 import QtQuick
 import qs
@@ -16,7 +16,10 @@ import qs.modules.end4pc
 //   while the shape is smaller than the card. Three fades run beside it: the pill's view, the card's top (player and
 //   header) and the card's rest (`lateOpacity`: the lines below the header).
 // - Stages: "waiting" (made, not yet on screen), "opening", "open", "closing", "landing". Turning round half way starts
-//   from wherever things are.
+//   from wherever things are, and the shape keeps the speed it has (SpringValue.qml): it runs on for a moment and turns,
+//   as a thing thrown up does.
+// - Nexus > Look & feel > Animation duration scales all of it (End4PcAppearance.ms). At 0 the shape is there, or gone, at
+//   once: the stages and the hand-over are gone through all the same.
 // - Hand-over. The shape starts as the pill's exact picture over the pill and moves at once: waiting for the window's
 //   first frame to be on screen first cost two or three frames before anything happened. It always covers the pill as
 //   it grows, so the bar's own pill under it shows nowhere, and only once that first frame has been swapped does the bar
@@ -73,7 +76,7 @@ Item {
     readonly property real contentY: root.place?.atBottom ? root.place.edgeY - root.shownHeight : root.place?.edgeY ?? 0
     // ... and while the shape moves: the card at the shape's width, from the shape's top left. At rest it is the card
     // Exactly 1 at rest (a scale a hair off it would draw every text of the open card blurred), and never past 1 (in the
-    // curve's overshoot the card would stick out of the shape's side)
+    // spring's overshoot the card would stick out of the shape's side)
     readonly property real contentScale: root.stage === "open" || content.width <= 0 ? 1 : Math.min(1, shape.width / content.width)
     function inContent(r: rect): rect {
         return Qt.rect(shape.x + r.x * root.contentScale, shape.y + r.y * root.contentScale,
@@ -83,7 +86,7 @@ Item {
         id: heightAnim
         target: root
         property: "shownHeight"
-        duration: 350
+        duration: End4PcAppearance.ms(350)
         easing.type: Easing.BezierSpline
         easing.bezierCurve: Appearance.animationCurves.expressiveDefaultSpatial
     }
@@ -121,7 +124,40 @@ Item {
             End4PcState.setIslandDrawn(root.screenName, true);
         root.stage = "opening";
         root.coverBar(true);
-        openAnim.restart();
+        // Passes the card's size once, by 1.5 %, and is there after about 350 ms
+        root.move(openAnim, 1, 0.26, 0.8);
+    }
+    SpringValue {
+        id: motion
+        objectName: "e4pcMotion"
+        min: 0 // never smaller than the pill
+        max: 1.03 // the window's room for it (IslandPanel.room)
+        onValueChanged: root.progress = motion.value
+        onSettled: root.arrived()
+    }
+    // The spring and the fades beside it start together. With animations off either is over before the other has begun,
+    // so what comes after waits for both to have been started
+    property bool starting: false
+    function move(fades: ParallelAnimation, to: real, response: real, zeta: real): void {
+        root.starting = true;
+        motion.value = root.progress;
+        motion.go(to, response * End4PcAppearance.motionScale, zeta);
+        fades.restart();
+        root.starting = false;
+        root.arrived();
+    }
+    // The end of a motion: the shape is there and the fades are through, whichever was last
+    function arrived(): void {
+        if (root.starting || motion.moving || openAnim.running || closeAnim.running)
+            return;
+        if (root.stage === "opening") {
+            root.stage = "open";
+        } else if (root.stage === "closing") {
+            root.stage = "landing";
+            End4PcState.setIslandDrawn(root.screenName, false);
+            if (!root.island) // no pill to wait for
+                End4PcState.islandClosed(root.screenName);
+        }
     }
     // What of the bar the card will cover, for its items there to fade (BarContent.qml); none once it shrinks
     function coverBar(on: bool): void {
@@ -147,99 +183,79 @@ Item {
         if (atRest)
             root.takeLead();
         root.coverBar(false);
-        closeAnim.restart();
+        // Without passing the pill's size, there after about 280 ms and nearly there after half of that
+        root.move(closeAnim, 0, 0.2, 1);
     }
 
     // Opening: the pill's view goes within the first frames (seen through the growing shape it was a ghost of the
     // pill), the card's top comes in with the shape and its rest just after, so the shape is never an empty slab
     ParallelAnimation {
         id: openAnim
-        onFinished: root.stage = "open"
-        NumberAnimation {
-            target: root
-            property: "progress"
-            to: 1
-            duration: 350
-            easing.type: Easing.BezierSpline
-            easing.bezierCurve: Appearance.animationCurves.expressiveDefaultSpatial
-        }
+        onFinished: root.arrived()
         NumberAnimation {
             target: root
             property: "pillOpacity"
             to: 0
-            duration: 40
+            duration: End4PcAppearance.ms(40)
             easing.type: Easing.OutCubic
         }
         NumberAnimation {
             target: root
             property: "contentOpacity"
             to: 1
-            duration: 150
+            duration: End4PcAppearance.ms(150)
             easing.type: Easing.OutCubic
         }
         SequentialAnimation {
             PauseAnimation {
-                duration: 50
+                duration: End4PcAppearance.ms(50)
             }
             NumberAnimation {
                 target: root
                 property: "lateOpacity"
                 to: 1
-                duration: 150
+                duration: End4PcAppearance.ms(150)
                 easing.type: Easing.OutCubic
             }
         }
     }
     // Closing: the card shrinks with the shape, whole, so the shape is not an empty block below its header; the rest of
     // it goes a little before its top, which leaves as the pill's view comes back: the two overlap and there is never a
-    // blank shape in between
+    // blank shape in between. The shape is small early (the spring leaves at once), so the fades are early too
     ParallelAnimation {
         id: closeAnim
-        onFinished: {
-            root.stage = "landing";
-            End4PcState.setIslandDrawn(root.screenName, false);
-            if (!root.island) // no pill to wait for
-                End4PcState.islandClosed(root.screenName);
-        }
-        NumberAnimation {
-            target: root
-            property: "progress"
-            to: 0
-            duration: 220
-            easing.type: Easing.BezierSpline
-            easing.bezierCurve: Appearance.animationCurves.emphasizedAccel
-        }
+        onFinished: root.arrived()
         SequentialAnimation {
             PauseAnimation {
-                duration: 70
+                duration: End4PcAppearance.ms(20)
             }
             NumberAnimation {
                 target: root
                 property: "lateOpacity"
                 to: 0
-                duration: 90
+                duration: End4PcAppearance.ms(70)
             }
         }
         SequentialAnimation {
             PauseAnimation {
-                duration: 110
+                duration: End4PcAppearance.ms(40)
             }
             NumberAnimation {
                 target: root
                 property: "contentOpacity"
                 to: 0
-                duration: 90
+                duration: End4PcAppearance.ms(80)
             }
         }
         SequentialAnimation {
             PauseAnimation {
-                duration: 110
+                duration: End4PcAppearance.ms(50)
             }
             NumberAnimation {
                 target: root
                 property: "pillOpacity"
                 to: 1
-                duration: 100
+                duration: End4PcAppearance.ms(90)
             }
         }
     }

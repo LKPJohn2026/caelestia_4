@@ -298,8 +298,12 @@ for prop in ("implicitWidth", "implicitHeight", "left"):
 morph = code("IslandMorph.qml")
 if "islandClosed(root.screenName)" not in morph or "setIslandDrawn(root.screenName, false)" not in morph:
     bad.append("  IslandMorph.qml: the shape does not give the pill back and end")
-if len(re.findall(r'property: "progress"', morph)) != 2 or re.search(r"Behavior on", morph):
-    bad.append("  IslandMorph.qml: something besides the opening and the closing animation drives the shape")
+if (re.search(r'property: "progress"|Behavior on', morph) or re.findall(r"root\.progress = ([^;\n]*)", morph) != ["motion.value"]
+        or len(re.findall(r"^    SpringValue \{", morph, re.M)) != 1):
+    bad.append("  IslandMorph.qml: something besides the one spring drives the shape")
+for f in ("IslandMorph.qml", "DynamicIsland.qml", "DiViewSwitch.qml"):
+    if re.search(r"\bduration: (?!End4PcAppearance\.ms\()", code(f)):
+        bad.append(f"  {f}: an animation that doesn't follow Nexus' Animation duration (End4PcAppearance.ms)")
 state = open(f"{d}/../End4PcState.qml", encoding="utf-8").read()
 state = re.sub(r"//[^\n]*", "", state)
 def body(name):
