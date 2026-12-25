@@ -288,7 +288,8 @@ def in_the_shell():
     enums = [re.search(r"enum (?:SnipAction|Action) \{([^}]*)\}", re.sub(r"//.*", "", (II / p).read_text()))[1].replace(",", " ").split()
              for p in ("modules/common/utils/ScreenshotAction.qml", "modules/caelestia/regionSelector/RegionSelection.qml",
                        "modules/ii/regionSelector/RegionSelection.qml")]
-    check(enums[0] == enums[1] == enums[2] and enums[0][-1] == "ScanQr", "the three lists of actions agree")
+    # The region selector's own list goes on with what never reaches ScreenshotAction (Pin)
+    check(enums[0] == enums[1][:len(enums[0])] == enums[2] and enums[0][-1] == "ScanQr", "the three lists of actions agree")
     selector = (II / "modules/caelestia/regionSelector/RegionSelector.qml").read_text()
     selection = (II / "modules/caelestia/regionSelector/RegionSelection.qml").read_text()
     keys = (REPO / "dots/.config/hypr/hyprland/keybinds.lua").read_text()

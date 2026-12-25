@@ -864,6 +864,44 @@ msgstr "QR 코드"
 msgid "Read a QR code"
 msgstr "QR 코드 읽기"
 
+msgid "Pin on the screen"
+msgstr "화면에 고정"
+
+msgid "Pin to the screen (stays on top of the windows)"
+msgstr "화면에 고정(항상 창 위에 표시)"
+
+msgid "Drag into an app"
+msgstr "앱으로 끌어다 놓기"
+
+msgid "Copy the picture"
+msgstr "이미지 복사"
+
+msgctxt "a pinned picture, to see through it"
+msgid "Fade"
+msgstr "흐리게"
+
+msgid "Let clicks through"
+msgstr "클릭 통과시키기"
+
+msgid "Clicks go through this picture. Hide and show the pins to get it back"
+msgstr "클릭이 이 이미지를 통과합니다. 고정한 이미지를 숨겼다가 다시 표시하면 다시 조작할 수 있습니다"
+
+msgid "Close the picture"
+msgstr "이미지 닫기"
+
+msgid "%n pinned picture hidden"
+msgid_plural "%n pinned pictures hidden"
+msgstr[0] "고정한 이미지 %n개를 숨겼습니다"
+
+msgid "Too many pinned pictures"
+msgstr "고정한 이미지가 너무 많습니다"
+
+msgid "Close one first"
+msgstr "먼저 하나를 닫으세요"
+
+msgid "There is no picture on the clipboard"
+msgstr "클립보드에 이미지가 없습니다"
+
 msgid "Record"
 msgstr "녹화"
 
@@ -3400,6 +3438,21 @@ msgstr "캡처할 창 강조"
 msgid "Click a highlighted window to select it"
 msgstr "강조된 창을 클릭하여 선택합니다"
 
+msgid "Pinned pictures"
+msgstr "고정한 이미지"
+
+msgid "Pins stay over fullscreen windows"
+msgstr "전체 화면 창 위에도 고정한 이미지 표시"
+
+msgid "Pinned screenshots are also shown on top of a fullscreen window or game"
+msgstr "고정한 스크린샷을 전체 화면 창이나 게임 위에도 표시합니다"
+
+msgid "float"
+msgstr "띄우기"
+
+msgid "on top"
+msgstr "맨 위"
+
 msgid "Aim lines"
 msgstr "조준 안내선"
 
@@ -3950,6 +4003,10 @@ msgstr "문자 인식 >> 클립보드"
 msgctxt "keybind: Utilities"
 msgid "Read a QR code >> clipboard"
 msgstr "QR 코드 읽기 >> 클립보드"
+
+msgctxt "keybind: Utilities"
+msgid "Hide or show pinned pictures"
+msgstr "고정한 이미지 숨기기/표시"
 
 msgctxt "keybind: Utilities"
 msgid "Translate screen content"

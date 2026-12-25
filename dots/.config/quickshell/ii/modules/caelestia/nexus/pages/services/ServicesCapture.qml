@@ -71,6 +71,15 @@ PageBase {
             setting: "e4:search.imageSearch.useCircleSelection"
         }
 
+        // caelestia4: modules/caelestia/shot
+        SectionHeader {
+            text: Tr.tr("Pinned pictures")
+        }
+
+        ToggleRow {
+            setting: "e4:regionSelector.pins.overFullscreen"
+        }
+
         AdvancedSection {
             ToggleRow {
                 setting: "e4:regionSelector.targetRegions.showLabel"

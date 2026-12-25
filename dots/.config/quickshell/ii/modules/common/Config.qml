@@ -955,6 +955,9 @@ Singleton {
                 property JsonObject annotation: JsonObject {
                     property bool useSatty: false
                 }
+                property JsonObject pins: JsonObject { // caelestia4: pinned pictures (modules/caelestia/shot)
+                    property bool overFullscreen: false
+                }
             }
 
             property JsonObject resources: JsonObject {

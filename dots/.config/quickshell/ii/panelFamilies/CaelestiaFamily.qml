@@ -21,6 +21,7 @@ import qs.modules.caelestia.polkit as CPolkit
 import qs.modules.caelestia.bluetooth as CBluetooth
 import qs.modules.caelestia.sharePicker as CSharePicker
 import qs.modules.caelestia.regionSelector as CRegion
+import qs.modules.caelestia.shot as CShot
 import qs.modules.caelestia.screenTranslator as CTranslator
 import qs.modules.caelestia.assistant as CAssistant
 import qs.modules.ii.lock
@@ -46,6 +47,7 @@ Scope {
     PanelLoader { component: CWindowSwitcher.WindowSwitcher {} } // Super+Tab window switcher (end-4 PR #3693, Caelestia style)
     PanelLoader { component: COsk.Osk {} } // on-screen keyboard (end-4 logic, Caelestia style)
     PanelLoader { component: CRegion.RegionSelector {} } // screenshot / Lens / OCR / record (end-4 logic, Caelestia style)
+    PanelLoader { component: CShot.PinLayer {} } // pictures pinned on the screen (region selector, Super+Alt+P)
     PanelLoader { component: CTranslator.ScreenTranslator {} } // screen translator (end-4 Google Cloud logic, Caelestia style)
     PanelLoader { component: CPolkit.Polkit {} } // polkit auth dialog (end-4 PolkitService, Caelestia style)
     PanelLoader { component: CBluetooth.PairingPrompt {} }

@@ -46,6 +46,7 @@ Singleton {
     property string generatedWallpaperCategoryPath: FileUtils.trimFileProtocol(`${Directories.state}/user/generated/wallpaper/category.txt`)
     property string cliphistDecode: `${tempBase}/media/cliphist`
     property string screenshotTemp: `${tempBase}/media/screenshot`
+    property string shots: `${tempBase}/shots` // caelestia4: pinned pictures (modules/caelestia/shot)
     property string wallpaperSwitchScriptPath: FileUtils.trimFileProtocol(`${Directories.scriptPath}/colors/switchwall.sh`)
     property string defaultAiPrompts: Quickshell.shellPath("defaults/ai/prompts")
     property string userAiPrompts: FileUtils.trimFileProtocol(`${Directories.shellConfig}/ai/prompts`)

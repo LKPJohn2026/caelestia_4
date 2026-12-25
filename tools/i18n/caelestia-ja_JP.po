@@ -864,6 +864,44 @@ msgstr "QRコード"
 msgid "Read a QR code"
 msgstr "QRコードを読み取る"
 
+msgid "Pin on the screen"
+msgstr "画面にピン留め"
+
+msgid "Pin to the screen (stays on top of the windows)"
+msgstr "画面にピン留め（ウィンドウの手前に表示されたままになります）"
+
+msgid "Drag into an app"
+msgstr "アプリへドラッグ"
+
+msgid "Copy the picture"
+msgstr "画像をコピー"
+
+msgctxt "a pinned picture, to see through it"
+msgid "Fade"
+msgstr "薄くする"
+
+msgid "Let clicks through"
+msgstr "クリックを通す"
+
+msgid "Clicks go through this picture. Hide and show the pins to get it back"
+msgstr "この画像へのクリックは下に通ります。ピン留めした画像を隠して再表示すると、また操作できます"
+
+msgid "Close the picture"
+msgstr "画像を閉じる"
+
+msgid "%n pinned picture hidden"
+msgid_plural "%n pinned pictures hidden"
+msgstr[0] "ピン留めした画像%n枚を隠しました"
+
+msgid "Too many pinned pictures"
+msgstr "ピン留めした画像が多すぎます"
+
+msgid "Close one first"
+msgstr "先に1枚閉じてください"
+
+msgid "There is no picture on the clipboard"
+msgstr "クリップボードに画像がありません"
+
 msgid "Record"
 msgstr "録画"
 
@@ -3400,6 +3438,21 @@ msgstr "キャプチャするウィンドウを強調表示"
 msgid "Click a highlighted window to select it"
 msgstr "強調表示されたウィンドウをクリックして選択します"
 
+msgid "Pinned pictures"
+msgstr "ピン留めした画像"
+
+msgid "Pins stay over fullscreen windows"
+msgstr "全画面ウィンドウの上にもピン留めを表示"
+
+msgid "Pinned screenshots are also shown on top of a fullscreen window or game"
+msgstr "ピン留めしたスクリーンショットを、全画面のウィンドウやゲームの手前にも表示します"
+
+msgid "float"
+msgstr "フロート"
+
+msgid "on top"
+msgstr "最前面"
+
 msgid "Aim lines"
 msgstr "照準線"
 
@@ -3950,6 +4003,10 @@ msgstr "文字認識 >> クリップボード"
 msgctxt "keybind: Utilities"
 msgid "Read a QR code >> clipboard"
 msgstr "QRコードを読み取る >> クリップボード"
+
+msgctxt "keybind: Utilities"
+msgid "Hide or show pinned pictures"
+msgstr "ピン留めした画像を隠す / 表示"
 
 msgctxt "keybind: Utilities"
 msgid "Translate screen content"

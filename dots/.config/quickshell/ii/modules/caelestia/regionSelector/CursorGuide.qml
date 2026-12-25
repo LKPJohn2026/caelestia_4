@@ -23,6 +23,8 @@ Item {
             return Tr.tr("Recognize text");
         case RegionSelection.SnipAction.ScanQr:
             return Tr.tr("Read a QR code");
+        case RegionSelection.SnipAction.Pin:
+            return Tr.tr("Pin to the screen (stays on top of the windows)");
         case RegionSelection.SnipAction.Record:
             return Tr.tr("Record region");
         case RegionSelection.SnipAction.RecordWithSound:
@@ -41,6 +43,8 @@ Item {
             return "document_scanner";
         case RegionSelection.SnipAction.ScanQr:
             return "qr_code_scanner";
+        case RegionSelection.SnipAction.Pin:
+            return "push_pin";
         case RegionSelection.SnipAction.Record:
         case RegionSelection.SnipAction.RecordWithSound:
             return "videocam";

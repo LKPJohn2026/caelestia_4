@@ -140,7 +140,7 @@ and folders** turns this off.
 ### Area picker (modules/areapicker)
 | Feature | Status | Notes |
 |---|---|---|
-| Region / window screenshot picker, freeze | 🔁 Equivalent | end-4 region selector in Caelestia style: screenshot, Lens, OCR, QR code, record, circle, freeze |
+| Region / window screenshot picker, freeze | 🔁 Equivalent | end-4 region selector in Caelestia style: screenshot, Lens, OCR, QR code, pin, record, circle, freeze |
 
 ### Nexus control centre (modules/nexus, 65 files, ported 2026-10-12)
 | Page | Status | Notes |
@@ -217,6 +217,7 @@ and folders** turns this off.
 | Workspace overview | ✅ E→C | + Windows-style Alt+Tab; Super+Tab is a window switcher (end-4 PR #3693) |
 | Polkit dialog | ✅ E→C | |
 | Region selector: screenshot, Google Lens, OCR, record, circle-to-search, annotate | ✅ E→C | + the picture goes straight from the browser to Google Lens, not over a public file host. + reads QR codes (Super+Shift+D or the "QR code" chip): copied, and never opened by itself; a link names its real host and has a button, a Wi-Fi password or sign-in key is never shown, and copied only when you press Copy |
+| Pinned pictures: a screenshot that stays on top of the windows | ✅ new | the region selector's "Pin on the screen" (P) leaves the region where it was; drag moves it, the wheel zooms, a middle click closes it, and buttons drag it into an app, copy, fade it or let clicks through (modules/caelestia/shot). Super+Alt+P hides or shows all of them; the global shortcut `quickshell:pinClipboard` (no key by default) or `qs -c ii ipc call pins clipboard` pins the picture on the clipboard. They survive a restart of the shell and end with the session. Over a fullscreen window only with the switch in Nexus → Services → Screenshots & recording |
 | Screen translator | ✅ E→C | |
 | Session screen | 🔁 Equivalent | Caelestia session + end-4 extras; Hold to confirm for log out, restart and shut down (off by default, the island's strip too) |
 | Left sidebar: AI chat (Gemini Interactions API, OpenAI-compatible, Mistral, Ollama/LM Studio), tools, attachments, LaTeX, think blocks | ✅ E→C | Assistant drawer, detachable |

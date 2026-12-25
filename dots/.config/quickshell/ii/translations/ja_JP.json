@@ -1257,5 +1257,7 @@
   "The selected text is not read": "選択したテキストは読み取りません",
   "Its app marks it as a password": "元のアプリがパスワードとして扱っています",
   "The selected text is too long to send": "選択したテキストが長すぎて送信できません",
-  "The selected text could not be read": "選択したテキストを読み取れませんでした"
+  "The selected text could not be read": "選択したテキストを読み取れませんでした",
+  "Couldn't pin the picture": "画像をピン留めできませんでした",
+  "Couldn't copy the screenshot": "スクリーンショットをコピーできませんでした"
 }

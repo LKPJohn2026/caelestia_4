@@ -129,6 +129,9 @@ hl.bind("SUPER + SHIFT + X", hl.dsp.exec_cmd(qsIsAlive .. " || pidof slurp || " 
 --# QR code: no other program for when the shell isn't running
 hl.bind("SUPER + SHIFT + D", hl.dsp.global("quickshell:regionQr"),
     { description = "Utilities: Read a QR code >> clipboard" })
+--# Pinned pictures: the region selector makes them. No other program for when the shell isn't running
+hl.bind("SUPER + ALT + P", hl.dsp.global("quickshell:pinsToggle"),
+    { description = "Utilities: Hide or show pinned pictures" })
 --# Color picker
 hl.bind("SUPER + SHIFT + C", hl.dsp.exec_cmd("hyprpicker -a"),
     { description = "Utilities: Pick color #RRGGBB >> clipboard" })

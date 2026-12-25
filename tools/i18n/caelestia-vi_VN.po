@@ -876,6 +876,44 @@ msgstr "Mã QR"
 msgid "Read a QR code"
 msgstr "Đọc mã QR"
 
+msgid "Pin on the screen"
+msgstr "Ghim lên màn hình"
+
+msgid "Pin to the screen (stays on top of the windows)"
+msgstr "Ghim lên màn hình (luôn nằm trên các cửa sổ)"
+
+msgid "Drag into an app"
+msgstr "Kéo vào ứng dụng"
+
+msgid "Copy the picture"
+msgstr "Sao chép ảnh"
+
+msgctxt "a pinned picture, to see through it"
+msgid "Fade"
+msgstr "Làm trong suốt"
+
+msgid "Let clicks through"
+msgstr "Cho nhấp chuột xuyên qua"
+
+msgid "Clicks go through this picture. Hide and show the pins to get it back"
+msgstr "Nhấp chuột sẽ đi xuyên qua ảnh này. Ẩn rồi hiện lại các ảnh đã ghim để thao tác lại"
+
+msgid "Close the picture"
+msgstr "Đóng ảnh"
+
+msgid "%n pinned picture hidden"
+msgid_plural "%n pinned pictures hidden"
+msgstr[0] "Đã ẩn %n ảnh đã ghim"
+
+msgid "Too many pinned pictures"
+msgstr "Quá nhiều ảnh đã ghim"
+
+msgid "Close one first"
+msgstr "Hãy đóng bớt một ảnh trước"
+
+msgid "There is no picture on the clipboard"
+msgstr "Không có ảnh trong bộ nhớ tạm"
+
 msgid "Record"
 msgstr "Ghi hình"
 
@@ -3842,6 +3880,21 @@ msgstr "Tô sáng cửa sổ để chụp"
 msgid "Click a highlighted window to select it"
 msgstr "Bấm vào cửa sổ được tô sáng để chọn"
 
+msgid "Pinned pictures"
+msgstr "Ảnh đã ghim"
+
+msgid "Pins stay over fullscreen windows"
+msgstr "Ảnh đã ghim nằm trên cả cửa sổ toàn màn hình"
+
+msgid "Pinned screenshots are also shown on top of a fullscreen window or game"
+msgstr "Ảnh chụp đã ghim cũng hiện trên cửa sổ hoặc trò chơi toàn màn hình"
+
+msgid "float"
+msgstr "nổi"
+
+msgid "on top"
+msgstr "trên cùng"
+
 msgid "Aim lines"
 msgstr "Đường ngắm"
 
@@ -4567,6 +4620,10 @@ msgstr "Nhận dạng chữ (OCR) >> bộ nhớ tạm"
 msgctxt "keybind: Utilities"
 msgid "Read a QR code >> clipboard"
 msgstr "Đọc mã QR >> bộ nhớ tạm"
+
+msgctxt "keybind: Utilities"
+msgid "Hide or show pinned pictures"
+msgstr "Ẩn hoặc hiện ảnh đã ghim"
 
 msgctxt "keybind: Utilities"
 msgid "Translate screen content"

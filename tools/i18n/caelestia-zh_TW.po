@@ -864,6 +864,44 @@ msgstr "QR 碼"
 msgid "Read a QR code"
 msgstr "讀取 QR 碼"
 
+msgid "Pin on the screen"
+msgstr "釘在螢幕上"
+
+msgid "Pin to the screen (stays on top of the windows)"
+msgstr "釘在螢幕上（一直顯示在視窗上方）"
+
+msgid "Drag into an app"
+msgstr "拖曳到應用程式"
+
+msgid "Copy the picture"
+msgstr "複製圖片"
+
+msgctxt "a pinned picture, to see through it"
+msgid "Fade"
+msgstr "變淡"
+
+msgid "Let clicks through"
+msgstr "讓點擊穿透"
+
+msgid "Clicks go through this picture. Hide and show the pins to get it back"
+msgstr "點擊會穿過這張圖片。隱藏再顯示釘住的圖片即可恢復"
+
+msgid "Close the picture"
+msgstr "關閉圖片"
+
+msgid "%n pinned picture hidden"
+msgid_plural "%n pinned pictures hidden"
+msgstr[0] "已隱藏 %n 張釘住的圖片"
+
+msgid "Too many pinned pictures"
+msgstr "釘住的圖片太多"
+
+msgid "Close one first"
+msgstr "請先關閉一張"
+
+msgid "There is no picture on the clipboard"
+msgstr "剪貼簿中沒有圖片"
+
 msgid "Record"
 msgstr "錄影"
 
@@ -3400,6 +3438,21 @@ msgstr "標示要擷取的視窗"
 msgid "Click a highlighted window to select it"
 msgstr "點擊標示的視窗即可選取"
 
+msgid "Pinned pictures"
+msgstr "釘住的圖片"
+
+msgid "Pins stay over fullscreen windows"
+msgstr "釘住的圖片顯示在全螢幕視窗之上"
+
+msgid "Pinned screenshots are also shown on top of a fullscreen window or game"
+msgstr "釘住的螢幕截圖也會顯示在全螢幕視窗或遊戲之上"
+
+msgid "float"
+msgstr "浮動"
+
+msgid "on top"
+msgstr "最上層"
+
 msgid "Aim lines"
 msgstr "瞄準線"
 
@@ -3950,6 +4003,10 @@ msgstr "文字辨識 >> 剪貼簿"
 msgctxt "keybind: Utilities"
 msgid "Read a QR code >> clipboard"
 msgstr "讀取 QR 碼 >> 剪貼簿"
+
+msgctxt "keybind: Utilities"
+msgid "Hide or show pinned pictures"
+msgstr "隱藏或顯示釘住的圖片"
 
 msgctxt "keybind: Utilities"
 msgid "Translate screen content"

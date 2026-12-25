@@ -1257,5 +1257,7 @@
   "The selected text is not read": "不會讀取選取的文字",
   "Its app marks it as a password": "它的應用程式將其標示為密碼",
   "The selected text is too long to send": "選取的文字太長，無法傳送",
-  "The selected text could not be read": "無法讀取選取的文字"
+  "The selected text could not be read": "無法讀取選取的文字",
+  "Couldn't pin the picture": "無法釘住圖片",
+  "Couldn't copy the screenshot": "無法複製螢幕截圖"
 }
