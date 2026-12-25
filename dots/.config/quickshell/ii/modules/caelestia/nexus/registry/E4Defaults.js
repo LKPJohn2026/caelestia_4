@@ -577,7 +577,7 @@ var defaults = {
     "profile.avatarPath": "",
     "profile.avatarPicture": "",
     "profile.displayName": "",
-    "regionSelector.annotation.inPlace": false,
+    "regionSelector.annotation.inPlace": true,
     "regionSelector.annotation.useSatty": false,
     "regionSelector.circle.padding": 10,
     "regionSelector.circle.strokeWidth": 6,

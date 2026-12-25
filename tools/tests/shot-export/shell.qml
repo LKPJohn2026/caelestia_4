@@ -64,7 +64,7 @@ ShellRoot {
     }
 
     function made(id: int, type: string, more: var, ...path): var {
-        return Shot.make(type, path.map(p => ({x: p[0], y: p[1]})), false, {w: root.crop.w, h: root.crop.h}, Object.assign({id: id, color: "#e53935", width: 4, seed: 5}, more));
+        return Shot.make(type, path.map(p => ({x: p[0], y: p[1]})), false, {w: root.crop.w, h: root.crop.h}, Object.assign({id: id, color: "#e53935", width: 4, unit: 1, seed: 5}, more));
     }
 
     // In fractions: it has to cover every pixel it touches
@@ -145,6 +145,10 @@ ShellRoot {
                 root.made(6, "mark", {}, [30, 70], [70, 70]), root.made(7, "pen", {}, [5, 2], [5, 5], [5, 15])];
             root.exportTo("drawn");
         }],
+        ["the tools without a font", () => root.waiting === 0, () => {
+            stage.ops = [root.made(8, "step", {}, [20, 20]), {id: 9, type: "text", at: {x: 45, y: 40}, text: "WWW", wrap: 55, size: {w: 50, h: 25}, color: "#e53935", width: 4, unit: 1}];
+            root.exportTo("words");
+        }],
         ["the other tools", () => root.waiting === 0, () => root.openEditor()],
 
         ["a frozen screen", () => !probe.running, () => root.check("the editor opens", editor.open(root.request) && !ShotWindows.list.length)],
@@ -153,6 +157,7 @@ ShellRoot {
             root.check("the selection is where it was", area.x === 16 && area.y === 8 && area.width === 80 && area.height === 64);
             root.check("one at a time", !editor.open(root.request));
             root.content.forceActiveFocus();
+            root.check("begins with the arrow", root.content.tool === "arrow");
             // 80 x 64 units are 100 x 80 pixels
             root.drag([8, 8], [40, 20], [60, 40]);
             const op = root.content.drawing.ops[0];
@@ -200,9 +205,66 @@ ShellRoot {
         ["again", () => !probe.running, () => editor.open(root.request)],
         ["another one", () => root.shown === 1 && !!root.content, () => {
             root.content.forceActiveFocus();
-            root.check("starts empty", root.content.drawing.ops.length === 0);
-            root.drag([8, 8], [60, 40]);
-            root.click("shot-save");
+            const c = root.content;
+            const ops = () => c.drawing.ops;
+            root.check("starts empty, with the last tool", ops().length === 0 && c.tool === "pen");
+            root.click("shot-hide");
+            root.check("Hide isn't remembered", c.remembered.tool === "pen");
+            root.key(Qt.Key_N);
+            for (const p of [[10, 10], [40, 10], [70, 10]])
+                root.drag(p, p);
+            root.check("a click is a step", ops().length === 3 && ops().every(o => o.type === "step"));
+
+            root.key(Qt.Key_V);
+            root.drag([40, 10], [40, 10]);
+            root.check("a click picks one", c.selected === ops()[1].id);
+            root.drag([40, 10], [45, 20], [50, 40]);
+            root.check("a drag moves it", Math.abs(ops()[1].at.x - 62.5) <= 1);
+            root.check("down too", Math.abs(ops()[1].at.y - 50) <= 1);
+            root.key(Qt.Key_Z, Qt.ControlModifier);
+            root.check("which can be undone", ops()[1].at.x === 50 && ops()[1].at.y === 12.5);
+            root.drag([40, 10], [40, 10]);
+            root.key(Qt.Key_Delete);
+            root.check("Delete removes it", ops().length === 2 && ops()[1].at.x === 87.5 && c.selected === 0);
+            root.drag([10, 10], [10, 10]);
+            root.key(Qt.Key_Escape);
+            root.check("Esc only lets go of it", c.selected === 0 && !c.leaving);
+            root.drag([40, 50], [60, 60]);
+            root.check("nothing there: nothing happens", ops().length === 2 && c.selected === 0);
+
+            root.key(Qt.Key_T);
+            root.drag([20, 30], [20, 30]);
+            root.check("a click with Text: typing", !!c.typing && root.part("shot-words").activeFocus);
+            for (const letter of "Vab")
+                events.keyClickChar(letter, Qt.NoModifier, 0);
+            root.check("a letter is a letter, not a tool", root.part("shot-words").text === "Vab" && c.tool === "text");
+            const words = root.part("shot-words");
+            const inWords = x => events.mouseClick(words, x, words.height / 2, Qt.LeftButton, Qt.NoModifier, 0);
+            inWords(1);
+            root.check("a click into it puts the cursor there", !!c.typing && words.activeFocus && words.cursorPosition === 0);
+            inWords(words.contentWidth + 3);
+            root.check("and behind it, at its end", !!c.typing && words.cursorPosition === 3);
+            root.drag([70, 60], [70, 60]);
+            root.check("a click elsewhere keeps it, and does nothing else", !c.typing && ops().length === 3 && ops()[2].text === "Vab" && ops()[2].size.w > 5);
+            root.drag([60, 50], [60, 50]);
+            root.key(Qt.Key_Escape);
+            root.check("nothing typed: no text", !c.typing && ops().length === 3 && !c.leaving);
+            root.key(Qt.Key_V);
+            const area = root.part("shot-area");
+            events.mouseDoubleClickSequence(area, 22, 30, Qt.LeftButton, Qt.NoModifier, 0);
+            root.check("a double click opens it again", c.typing?.op?.id === ops()[2].id && root.part("shot-words").text === "Vab" && c.shownOps.length === 2);
+            events.keyClickChar("c", Qt.NoModifier, 0);
+            events.keyClick(Qt.Key_Return, Qt.ControlModifier, 0);
+            root.check("changed, in its place", !c.typing && ops().length === 3 && ops()[2].text === "Vabc");
+            events.mouseDoubleClickSequence(area, 22, 30, Qt.LeftButton, Qt.NoModifier, 0);
+            root.part("shot-words").clear();
+            root.key(Qt.Key_Escape);
+            root.check("emptied: gone", ops().length === 2);
+            root.key(Qt.Key_T);
+            root.drag([20, 30], [20, 30]);
+            events.keyClickChar("W", Qt.NoModifier, 0);
+            root.click("shot-save"); // still typing
+            root.check("a text being typed is saved too", ops().length === 3);
         }],
         ["saved: closed", () => !editor.active, () => {
             probe.look("cp \"$HOME\"/Pictures/Screenshots/screenshot-*.png \"$1/out/saved.ppm\" && echo ok", root.dir);
@@ -211,6 +273,7 @@ ShellRoot {
         ["a third", () => !probe.running, () => editor.open(root.request)],
         ["to pin", () => root.shown === 1 && !!root.content, () => {
             root.content.forceActiveFocus();
+            root.key(Qt.Key_A);
             root.drag([8, 8], [60, 40]);
             root.key(Qt.Key_P, Qt.ControlModifier);
         }],
@@ -219,7 +282,38 @@ ShellRoot {
             root.check("in the same place, as large as it was", pin.x === 16 && pin.y === 8 && pin.w === 80 && pin.h === 64 && pin.pxW === 100 && pin.pxH === 80);
             probe.look("cp \"$2\" \"$1/out/pinned.ppm\" && echo ok", root.dir, Pins.pathOf(pin));
         }],
-        ["the flat picture", () => probe.out !== "", () => root.openEditor()],
+        ["the flat picture", () => probe.out !== "", () => {
+            const pin = Pins.pins[0];
+            root.kept.file = Pins.pathOf(pin);
+            root.shown = 0;
+            root.check("a pin is drawn on where it is", editor.open({screen: Quickshell.screens[0], pinId: pin.pinId, picture: root.kept.file,
+                crop: {x: 0, y: 0, w: 100, h: 80}, place: {x: 16, y: 8}, scale: 1.25}));
+        }],
+        ["on the pin", () => root.shown === 1 && !!root.content, () => {
+            root.content.forceActiveFocus();
+            root.key(Qt.Key_Escape);
+            probe.look("[ -s \"$1\" ] && echo there", root.kept.file);
+        }],
+        ["left again: its file is still there", () => probe.out !== "" && !editor.active, () => {
+            root.shown = 0;
+            editor.open({screen: Quickshell.screens[0], pinId: Pins.pins[0].pinId, picture: root.kept.file, crop: {x: 0, y: 0, w: 100, h: 80}, place: {x: 16, y: 8}, scale: 1.25});
+        }],
+        ["once more", () => root.shown === 1 && !!root.content, () => {
+            root.content.forceActiveFocus();
+            root.key(Qt.Key_B);
+            root.drag([20, 20], [60, 60]);
+            Pins.saveDelay = 1000000; // the list has to be written because of the file, not some time later
+            root.click("shot-pin");
+        }],
+        ["the pin has the new picture", () => !editor.active, () => {
+            const pin = Pins.pins[0];
+            root.check("the same pin, in the same place", Pins.pins.length === 1 && Pins.pathOf(pin) !== root.kept.file && pin.x === 16 && pin.w === 80);
+            probe.look("while [ -e \"$2\" ]; do sleep .02; done; cp \"$3\" \"$1/out/redrawn.ppm\" && cat \"${3%/*}/pins.json\"", root.dir, root.kept.file, Pins.pathOf(pin));
+        }],
+        ["and the old one is gone", () => probe.out !== "", () => {
+            root.check("not before the list has the new one", JSON.parse(probe.out).pins[0]?.file === Pins.pins[0].file);
+            root.openEditor();
+        }],
         ["a last one", () => !probe.running, () => editor.open(root.request)],
         ["to leave", () => root.shown === 1 && !!root.content, () => {
             root.content.forceActiveFocus();

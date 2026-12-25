@@ -15,8 +15,9 @@ Item {
     readonly property string description: {
         switch (root.action) {
         case RegionSelection.SnipAction.Copy:
+            return Tr.tr("Copy (left click) or draw on it (right click)");
         case RegionSelection.SnipAction.Edit:
-            return Tr.tr("Copy (left click) or annotate (right click)");
+            return Tr.tr("Draw on it");
         case RegionSelection.SnipAction.Search:
             return Tr.tr("Search with Google Lens");
         case RegionSelection.SnipAction.CharRecognition:
@@ -35,8 +36,9 @@ Item {
     readonly property string icon: {
         switch (root.action) {
         case RegionSelection.SnipAction.Copy:
-        case RegionSelection.SnipAction.Edit:
             return "screenshot_region";
+        case RegionSelection.SnipAction.Edit:
+            return "draw";
         case RegionSelection.SnipAction.Search:
             return "image_search";
         case RegionSelection.SnipAction.CharRecognition:

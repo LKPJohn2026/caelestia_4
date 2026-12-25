@@ -230,8 +230,8 @@ msgstr "연결 중..."
 msgid "Connection failed. Please check your password and try again."
 msgstr "연결하지 못했습니다. 암호를 확인한 다음 다시 시도하세요."
 
-msgid "Copy (left click) or annotate (right click)"
-msgstr "복사(왼쪽 클릭) 또는 주석(오른쪽 클릭)"
+msgid "Copy (left click) or draw on it (right click)"
+msgstr "복사(왼쪽 클릭) 또는 그리기(오른쪽 클릭)"
 
 msgid "Could not connect to %1"
 msgstr "%1에 연결할 수 없습니다"
@@ -864,6 +864,9 @@ msgstr "QR 코드"
 msgid "Read a QR code"
 msgstr "QR 코드 읽기"
 
+msgid "Draw on it"
+msgstr "그 위에 그리기"
+
 msgid "Pin on the screen"
 msgstr "화면에 고정"
 
@@ -921,6 +924,18 @@ msgstr "형광펜"
 msgctxt "drawing tool"
 msgid "Hide"
 msgstr "가리기"
+
+msgctxt "drawing tool"
+msgid "Move"
+msgstr "이동"
+
+msgctxt "drawing tool"
+msgid "Numbered step"
+msgstr "번호 매긴 단계"
+
+msgctxt "drawing tool"
+msgid "Text"
+msgstr "텍스트"
 
 msgid "Covers the area for good: what is under it can't be recovered from the picture"
 msgstr "영역을 완전히 덮습니다. 아래 내용은 이미지에서 복구할 수 없습니다"
@@ -5739,8 +5754,8 @@ msgstr "아주 큰 카드의 위쪽을 가로지르는 사진입니다. 비워 �
 msgid "The quick brown fox jumps over the lazy dog. 0123456789"
 msgstr "다람쥐 헌 쳇바퀴에 타고파. 0123456789"
 
-msgid "The region selector's Edit action opens Satty instead of Swappy"
-msgstr "영역 선택 도구의 편집 동작이 Swappy 대신 Satty를 엽니다"
+msgid "A right-click selection opens in Satty instead of the shell's own tools"
+msgstr "오른쪽 버튼으로 선택한 영역을 셸의 자체 도구 대신 Satty에서 엽니다"
 
 msgid "Draw on the screenshot in place"
 msgstr "스크린샷에 바로 그리기"

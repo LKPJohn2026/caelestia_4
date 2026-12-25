@@ -2,11 +2,13 @@
 
 // caelestia4: what is drawn on a screenshot (ShotEditor.qml): the list of drawings with undo, and their geometry. No Qt
 // objects, so tools/tests/shot-edit runs it in node. All numbers are pixels of the picture, whatever the monitor's scale.
-// A drawing: {id, type, color, width, ...} and
+// A drawing: {id, type, color, width, unit, ...}, unit is how many pixels one unit on the screen had, and
 //   arrow, mark   a, b: {x, y}, its two ends (mark is the highlighter: one straight band, since a see-through line that
 //                 crosses itself would be darker there)
 //   pen           points: [{x, y}, ...]
 //   box, hide     rect: {x, y, w, h}; hide also has seed
+//   step          at: {x, y}, the middle of a circle with a number, which is not kept: see stepNumber
+//   text          at: {x, y}, the top left corner; text; wrap, the width of its lines; size: {w, h}, what it takes
 
 const STEPS = 100; // how many can be undone
 const SMALLEST = 3; // a click that slipped, not a drawing
@@ -28,6 +30,15 @@ function change(state, ops) {
 
 function commit(state, op) {
     return change(state, [...state.ops, op]);
+}
+
+function remove(state, id) {
+    return change(state, state.ops.filter(o => o.id !== id));
+}
+
+// The drawing with op's id becomes op
+function replace(state, op) {
+    return change(state, state.ops.map(o => o.id === op.id ? op : o));
 }
 
 function undo(state) {
@@ -87,6 +98,10 @@ function make(type, path, straight, picture, more) {
         op.rect = snapOut(rect, picture.w, picture.h);
         return op.rect.w > 0 && op.rect.h > 0 ? op : null;
     }
+    if (type === "step") {
+        op.at = b;
+        return op;
+    }
     op.a = a;
     op.b = b;
     return Math.hypot(b.x - a.x, b.y - a.y) >= SMALLEST ? op : null;
@@ -124,6 +139,109 @@ function snapOut(rect, width, height) {
     const x = Math.floor(rect.x);
     const y = Math.floor(rect.y);
     return within({ x, y, w: Math.ceil(rect.x + rect.w) - x, h: Math.ceil(rect.y + rect.h) - y }, width, height);
+}
+
+// The number in a step: its place among the steps. So after one is removed there is no gap. draft: one that isn't in
+// the list yet
+function stepNumber(ops, id) {
+    const steps = ops.filter(o => o.type === "step");
+    const at = steps.findIndex(o => o.id === id);
+    return (at < 0 ? steps.length : at) + 1;
+}
+
+function stepRadius(op) {
+    return op.width * 1.75 + op.unit * 8;
+}
+
+function textPixels(op) {
+    return Math.round(op.width * 3 + op.unit * 10);
+}
+
+// Black or white, whichever can be read on a colour, "#rrggbb"
+function readableOn(color) {
+    const part = at => Math.pow(parseInt(color.slice(at, at + 2), 16) / 255, 2.2);
+    return 0.2126 * part(1) + 0.7152 * part(3) + 0.0722 * part(5) > 0.3 ? "#000000" : "#ffffff";
+}
+
+// The drawing somewhere else, by whole pixels. Hide stays all in the picture: a part outside would cover nothing
+function moved(op, dx, dy, picture) {
+    const by = p => ({ x: p.x + dx, y: p.y + dy });
+    dx = Math.round(dx);
+    dy = Math.round(dy);
+    const to = Object.assign({}, op);
+    if (op.rect) {
+        if (op.type === "hide") {
+            dx = clamp(dx, -op.rect.x, picture.w - op.rect.x - op.rect.w);
+            dy = clamp(dy, -op.rect.y, picture.h - op.rect.y - op.rect.h);
+        }
+        to.rect = Object.assign({}, op.rect, by(op.rect));
+    }
+    if (op.at)
+        to.at = by(op.at);
+    if (op.points)
+        to.points = op.points.map(by);
+    if (op.a) {
+        to.a = by(op.a);
+        to.b = by(op.b);
+    }
+    return to;
+}
+
+// How far a point is from the line between two others
+function away(p, a, b) {
+    const length = (b.x - a.x) ** 2 + (b.y - a.y) ** 2;
+    const t = length === 0 ? 0 : clamp(((p.x - a.x) * (b.x - a.x) + (p.y - a.y) * (b.y - a.y)) / length, 0, 1);
+    return Math.hypot(p.x - a.x - t * (b.x - a.x), p.y - a.y - t * (b.y - a.y));
+}
+
+function inside(p, rect, more) {
+    return p.x >= rect.x - more && p.x <= rect.x + rect.w + more && p.y >= rect.y - more && p.y <= rect.y + rect.h + more;
+}
+
+// Whether a click there means this drawing: a little beside a thin line too. A box is only its line, so that what is in it
+// can be reached
+function touches(op, p) {
+    const near = Math.max(op.width / 2, op.unit * 6);
+    switch (op.type) {
+    case "arrow":
+        return away(p, op.a, op.b) <= Math.max(near, op.width * 2);
+    case "mark":
+        return away(p, op.a, op.b) <= Math.max(near, op.width * 2.5);
+    case "pen":
+        return op.points.some((q, i) => away(p, op.points[Math.max(0, i - 1)], q) <= near);
+    case "box":
+        return inside(p, op.rect, near) && !inside(p, op.rect, -near - op.width / 2);
+    case "hide":
+        return inside(p, op.rect, 0);
+    case "step":
+        return Math.hypot(p.x - op.at.x, p.y - op.at.y) <= Math.max(stepRadius(op), near);
+    case "text":
+        return inside(p, { x: op.at.x, y: op.at.y, w: op.size.w, h: op.size.h }, near);
+    }
+    return false;
+}
+
+// The drawing at a point, the one on top first, or null
+function hit(ops, p) {
+    for (let i = ops.length - 1; i >= 0; i--)
+        if (touches(ops[i], p))
+            return ops[i];
+    return null;
+}
+
+// The rectangle around a drawing
+function bounds(op) {
+    if (op.rect)
+        return op.rect;
+    if (op.type === "text")
+        return { x: op.at.x, y: op.at.y, w: op.size.w, h: op.size.h };
+    const points = op.points ?? (op.at ? [op.at] : [op.a, op.b]);
+    const more = op.type === "step" ? stepRadius(op) : op.type === "mark" ? op.width * 2.5 : op.type === "arrow" ? op.width * 2 : op.width / 2;
+    const xs = points.map(p => p.x);
+    const ys = points.map(p => p.y);
+    const x = Math.min(...xs) - more;
+    const y = Math.min(...ys) - more;
+    return { x, y, w: Math.max(...xs) + more - x, h: Math.max(...ys) + more - y };
 }
 
 // The blocks that hide covers a rectangle with, at most BLOCKS, leaving no gap: {x, y, w, h, c}, c is which colour.

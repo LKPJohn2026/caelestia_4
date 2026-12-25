@@ -14,6 +14,8 @@ Item {
     required property var crop // the part of the picture: {x, y, w, h}, whole pixels
     property var ops: []
     property var draft: null
+    property int held // the id of one that is being moved
+    property string family // the font of texts and numbers
     readonly property alias status: picture.status
     readonly property size pictureSize: Qt.size(picture.implicitWidth, picture.implicitHeight)
 
@@ -57,6 +59,9 @@ Item {
 
             source: root.source
             offset: Qt.point(root.crop.x, root.crop.y)
+            draft: modelData === root.held
+            number: Shot.stepNumber(root.ops, modelData)
+            family: root.family
             Component.onCompleted: look()
 
             Connections {
@@ -72,5 +77,7 @@ Item {
     ShotOp {
         op: root.draft
         draft: true
+        number: Shot.stepNumber(root.ops, 0)
+        family: root.family
     }
 }

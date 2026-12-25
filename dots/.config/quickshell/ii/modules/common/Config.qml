@@ -954,7 +954,7 @@ Singleton {
                 }
                 property JsonObject annotation: JsonObject {
                     property bool useSatty: false
-                    property bool inPlace: false // caelestia4: with the shell's own tools (modules/caelestia/shot); useSatty wins
+                    property bool inPlace: true // caelestia4: with the shell's own tools (modules/caelestia/shot); useSatty wins
                 }
                 property JsonObject pins: JsonObject { // caelestia4: pinned pictures (modules/caelestia/shot)
                     property bool overFullscreen: false

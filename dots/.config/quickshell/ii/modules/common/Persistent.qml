@@ -125,6 +125,12 @@ Singleton {
                 }
             }
 
+            property JsonObject shot: JsonObject { // caelestia4: drawing on a screenshot (caelestia/shot/ShotEditor.qml)
+                property string tool: "arrow"
+                property string ink: ""
+                property int thickness: 1
+            }
+
             property JsonObject timer: JsonObject {
                 property JsonObject pomodoro: JsonObject {
                     property bool running: false

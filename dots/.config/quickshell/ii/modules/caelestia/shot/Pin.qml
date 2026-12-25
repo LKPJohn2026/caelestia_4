@@ -36,6 +36,8 @@ Item {
     property int barDelay: 150 // the pointer may be between the picture and its buttons for a moment
     readonly property rect barArea: Qt.rect(x + bar.x, y + bar.y, bar.width, bar.height)
 
+    signal drawRequested
+
     // On whole pixels, or a text in the picture would be blurred
     function snap(v: real): real {
         return Math.round(v * ratio) / ratio;
@@ -326,6 +328,14 @@ Item {
 
                                 interval: 1500
                             }
+                        }
+
+                        ToolChip {
+                            readonly property string name: Tr.tr("Draw on it")
+
+                            objectName: "pinDraw"
+                            icon: "draw"
+                            onClicked: root.drawRequested()
                         }
 
                         ToolChip {

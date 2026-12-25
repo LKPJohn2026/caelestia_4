@@ -21,10 +21,10 @@ import qs.modules.caelestia.shot
 
 // caelestia4: end-4's region selector (modules/ii/regionSelector/RegionSelection.qml) in Caelestia style. Same
 // logic: frozen screen, click a window / layer / detected image to take it, drag a rectangle or draw a circle,
-// left button = action, right button = annotate (screenshot), recording is stopped by re-triggering.
+// left button = action, right button = draw on it (screenshot), recording is stopped by re-triggering.
 // Caelestia parts: palette colours, rounded selection with corner handles and a size chip, cursor chip, region
-// labels, and a floating toolbar where the shape (rect / circle) and the action (screenshot / Lens / text / QR code / pin /
-// record) can be switched while selecting.
+// labels, and a floating toolbar where the shape (rect / circle) and the action (screenshot / draw / Lens / text / QR code /
+// pin / record) can be switched while selecting.
 PanelWindow {
     id: root
 
@@ -282,9 +282,9 @@ PanelWindow {
         root.regionWidth = Math.max(0, Math.min(root.regionWidth, root.screen.width - root.regionX));
         root.regionHeight = Math.max(0, Math.min(root.regionHeight, root.screen.height - root.regionY));
 
-        // Right button = annotate
-        if (root.action === RegionSelection.SnipAction.Copy || root.action === RegionSelection.SnipAction.Edit)
-            root.action = root.mouseButton === Qt.RightButton ? RegionSelection.SnipAction.Edit : RegionSelection.SnipAction.Copy;
+        // Right button = draw on it. Picked in the toolbar, it is that with either button
+        if (root.action === RegionSelection.SnipAction.Copy && root.mouseButton === Qt.RightButton)
+            root.action = RegionSelection.SnipAction.Edit;
 
         if (root.action === RegionSelection.SnipAction.Pin) {
             root.pinRegion();
@@ -594,8 +594,16 @@ PanelWindow {
                     icon: "screenshot_region"
                     text: Tr.tr("Screenshot")
                     compact: toolbar.compact
-                    checked: root.action === RegionSelection.SnipAction.Copy || root.action === RegionSelection.SnipAction.Edit
+                    checked: root.action === RegionSelection.SnipAction.Copy
                     onClicked: root.actionPicked(RegionSelection.SnipAction.Copy)
+                }
+
+                ToolChip {
+                    icon: "draw"
+                    text: Tr.tr("Draw on it")
+                    compact: toolbar.compact
+                    checked: root.action === RegionSelection.SnipAction.Edit
+                    onClicked: root.actionPicked(RegionSelection.SnipAction.Edit)
                 }
 
                 ToolChip {

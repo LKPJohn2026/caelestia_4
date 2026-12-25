@@ -544,14 +544,14 @@ QtObject {
                 section: Tr.mark("Saving"),
                 title: Tr.mark("Draw on the screenshot in place"),
                 desc: Tr.mark("Right-click a selection to draw on it right there. Off: it opens in Swappy"),
-                keywords: [Tr.mark("screenshot"), Tr.mark("draw"), Tr.mark("arrow"), Tr.mark("blur"), Tr.mark("hide"), Tr.mark("pixelate"), Tr.mark("redact"), Tr.mark("markup")],
+                keywords: [Tr.mark("screenshot"), Tr.mark("draw"), Tr.mark("arrow"), Tr.mark("blur"), Tr.mark("hide"), Tr.mark("pixelate"), Tr.mark("redact"), Tr.mark("number"), Tr.mark("markup")],
                 type: "bool"
             },
             "e4:regionSelector.annotation.useSatty": {
                 route: "services/capture",
                 section: Tr.mark("Saving"),
                 title: Tr.mark("Edit with Satty"),
-                desc: Tr.mark("The region selector's Edit action opens Satty instead of Swappy"),
+                desc: Tr.mark("A right-click selection opens in Satty instead of the shell's own tools"),
                 keywords: [Tr.mark("screenshot"), Tr.mark("edit"), Tr.mark("annotate"), Tr.mark("draw"), Tr.mark("satty"), Tr.mark("swappy"), Tr.mark("markup")],
                 type: "bool"
             },
