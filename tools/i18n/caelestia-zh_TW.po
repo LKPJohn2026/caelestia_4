@@ -647,6 +647,18 @@ msgstr "依形狀和顏色篩選需要套件 python-pillow"
 msgid "By colour or shape"
 msgstr "依顏色或形狀"
 
+msgid "Favourites"
+msgstr "最愛"
+
+msgid "Add to favourites"
+msgstr "加入最愛"
+
+msgid "Remove from favourites"
+msgstr "從最愛移除"
+
+msgid "No favourites yet: press the heart on a wallpaper"
+msgstr "還沒有最愛：按一下桌布上的愛心"
+
 msgid "No weather"
 msgstr "沒有天氣資料"
 

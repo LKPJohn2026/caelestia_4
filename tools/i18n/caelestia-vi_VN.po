@@ -659,6 +659,18 @@ msgstr "Cần gói python-pillow để lọc theo hình dạng và màu"
 msgid "By colour or shape"
 msgstr "Theo màu hoặc hình dạng"
 
+msgid "Favourites"
+msgstr "Yêu thích"
+
+msgid "Add to favourites"
+msgstr "Thêm vào mục yêu thích"
+
+msgid "Remove from favourites"
+msgstr "Bỏ khỏi mục yêu thích"
+
+msgid "No favourites yet: press the heart on a wallpaper"
+msgstr "Chưa có mục yêu thích nào: nhấn vào trái tim trên một hình nền"
+
 msgid "No weather"
 msgstr "Không có thời tiết"
 

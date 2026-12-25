@@ -16,6 +16,7 @@ Item {
     property alias radius: imgWrapper.radius
     property alias imgHeight: imgWrapper.implicitHeight
     property bool fillLabel: true
+    property string favouritePath // caelestia4: a wallpaper's file gets a heart; empty: none (a folder's tile)
 
     signal clicked
 
@@ -90,5 +91,24 @@ Item {
 
         anchors.bottomMargin: root.fillLabel ? 0 : layout.implicitHeight - imgWrapper.implicitHeight
         onClicked: root.clicked()
+    }
+
+    Loader {
+        anchors.left: parent.left
+        anchors.top: parent.top
+        anchors.margins: Tokens.padding.small
+        active: root.favouritePath !== ""
+
+        sourceComponent: FavouriteButton {
+            path: root.favouritePath
+            // (its own hover: over the heart the pointer isn't on the tile)
+            opacity: favourite || stateLayer.containsMouse || hovered ? 1 : 0
+
+            Behavior on opacity {
+                Anim {
+                    type: Anim.DefaultEffects
+                }
+            }
+        }
     }
 }

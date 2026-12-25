@@ -3,7 +3,8 @@
 // (Caelestia.Multimedia's Visual: cached, sized to the tile) instead of end-4's thumbnail script. Videos are listed too (mpvpaper plays them).
 // Keys: type to search (/ focuses it), arrows move, Enter applies or opens a folder, Alt+Left/Right/Up back/forward/up,
 // Ctrl+L edits the path, Ctrl+V with a copied file/folder goes there, Esc closes. Mouse back/forward buttons work.
-// The filters over the grid (shape, colour) search the folders inside this one too, and show files only.
+// The filters over the grid (shape, colour) search the folders inside this one too, and show files only. The heart on
+// a tile, or Ctrl+D, makes it a favourite; Favourites on the left lists them, from any folder.
 pragma ComponentBehavior: Bound
 
 import QtQuick
@@ -92,9 +93,11 @@ Scope {
         // The filters. With one on, the grid shows `found` in place of the folder; gone when the selector closes
         property string shape // "", "screen" or one of wallpaperlib.js' shapes
         property string colour // "" or a name from scripts/caelestia4/wallpaper-index.py
+        property bool favourites // the Favourites place: those instead of a folder
         readonly property bool filtering: WallpaperLib.filtering({
             shape: shape,
-            colour: colour
+            colour: colour,
+            favourites: favourites
         })
         property var foundPaths: []
         property string foundFor // the filters, the search and the folder they were found with
@@ -104,6 +107,7 @@ Scope {
             const filter = {
                 shape: panel.shape,
                 colour: panel.colour,
+                favourites: panel.favourites,
                 text: search.text
             };
             // (not the property: it may not have followed the change that brought us here yet)
@@ -118,7 +122,8 @@ Scope {
                 names[w.path] = w.relativePath;
             const index = WallpaperLibrary.index;
             const ratio = WallpaperLibrary.screenRatio;
-            const paths = WallpaperLib.libraryPart(Paths.toLocalFile(E4.Wallpapers.directory), Paths.wallsdir, Object.keys(names)).filter(p => WallpaperLib.matches(names[p], index[p], filter, ratio));
+            const from = panel.favourites ? [...WallpaperLibrary.shownFavourites] : WallpaperLib.libraryPart(Paths.toLocalFile(E4.Wallpapers.directory), Paths.wallsdir, Object.keys(names));
+            const paths = from.filter(p => WallpaperLib.matches(names[p] ?? p, index[p], filter, ratio));
             const rows = list => list.map(p => ({
                         filePath: p,
                         fileName: p.slice(p.lastIndexOf("/") + 1),
@@ -134,7 +139,8 @@ Scope {
                 grid.positionViewAtBeginning();
                 return;
             }
-            // The same question again, since the index grew: no tile moves under the pointer or the highlight
+            // The same question again (the index grew, a heart was taken away): no tile moves under the pointer or the
+            // highlight
             const change = WallpaperLib.refill(panel.foundPaths, paths, grid.current);
             for (const row of change.gone)
                 found.remove(row);
@@ -149,6 +155,14 @@ Scope {
             panel.colour = "";
         }
 
+        // Back from the favourites is the folder they were opened from
+        function back(): void {
+            if (panel.favourites)
+                panel.favourites = false;
+            else
+                E4.Wallpapers.navigateBack();
+        }
+
         function random(): void {
             if (panel.filtering)
                 panel.choose(WallpaperLib.pick(panel.foundPaths, E4C.Config.options.background.wallpaperPath, Math.random()));
@@ -158,6 +172,7 @@ Scope {
 
         onShapeChanged: find()
         onColourChanged: find()
+        onFavouritesChanged: find()
         Component.onDestruction: E4.Wallpapers.searchQuery = "" // the next one opens with an empty search field
 
         ListModel {
@@ -177,6 +192,10 @@ Scope {
                 findSoon.restart();
             }
 
+            function onShownFavouritesChanged(): void {
+                panel.find();
+            }
+
             target: WallpaperLibrary
         }
 
@@ -190,6 +209,7 @@ Scope {
 
         Connections {
             function onDirectoryChanged(): void {
+                panel.favourites = false;
                 findSoon.restart();
             }
 
@@ -223,6 +243,7 @@ Scope {
             opacity = 1;
             search.forceActiveFocus();
             WallpaperLibrary.want();
+            WallpaperLibrary.checkFavourites();
         }
 
         Behavior on scale {
@@ -241,7 +262,7 @@ Scope {
             acceptedButtons: Qt.LeftButton | Qt.BackButton | Qt.ForwardButton
             onPressed: event => {
                 if (event.button === Qt.BackButton)
-                    E4.Wallpapers.navigateBack();
+                    panel.back();
                 else if (event.button === Qt.ForwardButton)
                     E4.Wallpapers.navigateForward();
             }
@@ -263,11 +284,13 @@ Scope {
             } else if (alt && event.key === Qt.Key_Up) {
                 E4.Wallpapers.navigateUp();
             } else if (alt && event.key === Qt.Key_Left) {
-                E4.Wallpapers.navigateBack();
+                panel.back();
             } else if (alt && event.key === Qt.Key_Right) {
                 E4.Wallpapers.navigateForward();
             } else if (ctrl && event.key === Qt.Key_L) {
                 panel.editingPath = true;
+            } else if (ctrl && event.key === Qt.Key_D) {
+                grid.toggleFavourite();
             } else if (event.key === Qt.Key_Left) {
                 grid.move(-1);
             } else if (event.key === Qt.Key_Right) {
@@ -319,6 +342,12 @@ Scope {
                                 name: Tr.tr("Wallpapers"),
                                 path: `${E4C.Directories.pictures}/Wallpapers`
                             },
+                            {
+                                icon: "heart_check",
+                                name: Tr.tr("Favourites"),
+                                path: "",
+                                favourites: true
+                            },
                             ...(E4C.Config.options.policies.weeb === 1 ? [
                                     {
                                         icon: "favorite",
@@ -357,7 +386,7 @@ Scope {
                             id: place
 
                             required property var modelData
-                            readonly property bool selected: E4.Wallpapers.effectiveDirectory === E4F.FileUtils.trimFileProtocol(modelData.path)
+                            readonly property bool selected: panel.favourites ? !!modelData.favourites : E4.Wallpapers.effectiveDirectory === E4F.FileUtils.trimFileProtocol(modelData.path)
 
                             Layout.fillWidth: true
                             implicitHeight: placeRow.implicitHeight + Tokens.padding.medium * 2
@@ -366,7 +395,11 @@ Scope {
 
                             StateLayer {
                                 color: place.selected ? Colours.palette.m3onSecondaryContainer : Colours.palette.m3onSurface
-                                onClicked: E4.Wallpapers.setDirectory(place.modelData.path)
+                                onClicked: {
+                                    panel.favourites = !!place.modelData.favourites;
+                                    if (!panel.favourites)
+                                        E4.Wallpapers.setDirectory(place.modelData.path);
+                                }
                             }
 
                             RowLayout {
@@ -408,7 +441,7 @@ Scope {
                     IconButton {
                         type: IconButton.Text
                         icon: "arrow_back"
-                        onClicked: E4.Wallpapers.navigateBack()
+                        onClicked: panel.back()
                     }
 
                     IconButton {
@@ -445,7 +478,7 @@ Scope {
                             spacing: Tokens.spacing.small
 
                             MaterialIcon {
-                                text: "folder"
+                                text: panel.favourites ? "favorite" : "folder"
                                 fill: 1
                                 color: Colours.palette.m3primary
                             }
@@ -454,7 +487,7 @@ Scope {
                                 id: pathText
 
                                 Layout.fillWidth: true
-                                text: E4.Wallpapers.effectiveDirectory.replace(E4C.Directories.home.replace("file://", ""), "~")
+                                text: panel.favourites ? Tr.tr("Favourites") : E4.Wallpapers.effectiveDirectory.replace(E4C.Directories.home.replace("file://", ""), "~")
                                 elide: Text.ElideMiddle
                                 color: Colours.palette.m3onSurface
                             }
@@ -656,7 +689,7 @@ Scope {
                     }
 
                     IconTextButton {
-                        visible: panel.filtering
+                        visible: panel.shape !== "" || panel.colour !== ""
                         type: IconTextButton.Text
                         icon: "filter_alt_off"
                         text: Tr.tr("Clear filters")
@@ -675,7 +708,7 @@ Scope {
                                 return Tr.tr("Shapes and colours need the package python-pillow");
                             if (!panel.filtering)
                                 return "";
-                            return WallpaperLibrary.indexing ? Tr.tr("Reading your wallpapers…") : Tr.trN("%n wallpaper", "%n wallpapers", found.count);
+                            return WallpaperLibrary.indexing && (panel.shape || panel.colour) ? Tr.tr("Reading your wallpapers…") : Tr.trN("%n wallpaper", "%n wallpapers", found.count);
                         }
                         color: Colours.palette.m3onSurfaceVariant
                         font: Tokens.font.body.small
@@ -708,6 +741,11 @@ Scope {
 
                         function activate(): void {
                             panel.choose(pathAt(current));
+                        }
+
+                        function toggleFavourite(): void {
+                            if (panel.filtering || !E4.Wallpapers.folderModel.get(current, "fileIsDir"))
+                                WallpaperLibrary.toggleFavourite(pathAt(current));
                         }
 
                         anchors.fill: parent
@@ -787,6 +825,14 @@ Scope {
                                             fontStyle: Tokens.font.icon.builders.extraLarge.scale(1.6).build()
                                         }
 
+                                        FavouriteButton {
+                                            anchors.left: parent.left
+                                            anchors.top: parent.top
+                                            anchors.margins: Tokens.padding.small
+                                            visible: !tile.fileIsDir && (tile.isSelected || favourite)
+                                            path: tile.filePath
+                                        }
+
                                         // Applied now
                                         StyledRect {
                                             visible: tile.isCurrent
@@ -832,14 +878,20 @@ Scope {
 
                         MaterialIcon {
                             anchors.horizontalCenter: parent.horizontalCenter
-                            text: panel.filtering ? "filter_alt_off" : search.text ? "search_off" : "hide_image"
+                            text: panel.favourites && !WallpaperLibrary.shownFavourites.length ? "favorite" : panel.filtering ? "filter_alt_off" : search.text ? "search_off" : "hide_image"
                             color: Colours.palette.m3outline
                             fontStyle: Tokens.font.icon.builders.extraLarge.scale(2).build()
                         }
 
                         StyledText {
                             anchors.horizontalCenter: parent.horizontalCenter
-                            text: panel.filtering ? (WallpaperLibrary.indexing ? Tr.tr("Reading your wallpapers…") : Tr.tr("No wallpapers match these filters")) : search.text ? Tr.tr("No wallpapers match “%1”").arg(search.text) : Tr.tr("No images or videos in this folder")
+                            text: {
+                                if (panel.favourites && !WallpaperLibrary.shownFavourites.length)
+                                    return Tr.tr("No favourites yet: press the heart on a wallpaper");
+                                if (panel.filtering)
+                                    return WallpaperLibrary.indexing && (panel.shape || panel.colour) ? Tr.tr("Reading your wallpapers…") : Tr.tr("No wallpapers match these filters");
+                                return search.text ? Tr.tr("No wallpapers match “%1”").arg(search.text) : Tr.tr("No images or videos in this folder");
+                            }
                             color: Colours.palette.m3outline
                         }
                     }

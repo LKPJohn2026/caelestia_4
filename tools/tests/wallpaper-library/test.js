@@ -85,7 +85,7 @@ assert.ok(m({ shape: "screen", colour: "blue", text: "big" }) && !m({ shape: "sc
 ok("every filter that is on has to match");
 assert.ok(!m({ shape: "landscape" }, null) && !m({ colour: "blue" }, null) && !m({ shape: "screen" }, { e: 1 }) && !m({ colour: "blue" }, { w: 2000, h: 1000 }));
 ok("one that isn't read yet, or can't be, has no shape and no colour");
-assert.ok(L.filtering({ shape: "square" }) && L.filtering({ colour: "red" }) && !L.filtering({ shape: "", colour: "" }) && !L.filtering({}));
+assert.ok(L.filtering({ favourites: true }) && L.filtering({ shape: "square" }) && L.filtering({ colour: "red" }) && !L.filtering({ shape: "", colour: "" }) && !L.filtering({}));
 ok("a search alone is no filter");
 
 // While the index is read, more and more files match: as the selector does it, on a list of its own
@@ -105,6 +105,21 @@ assert.deepStrictEqual(refilled(["a", "b", "c"], ["a", "c"], 1), ["ac", 1]);
 assert.deepStrictEqual(refilled(["a", "b", "c"], ["a", "b"], 2), ["ab", 1]);
 assert.deepStrictEqual(refilled(["a"], [], 0), ["", 0]);
 ok("one that matches no more leaves the highlight on its file, or on what took its place");
+
+// ---- Favourites
+const hearts = Object.freeze(["/w/b.png", "/gone/c.png"]);
+assert.deepStrictEqual(L.toggled(hearts, "/w/a.png"), ["/w/a.png", "/w/b.png", "/gone/c.png"]);
+assert.deepStrictEqual(L.toggled(hearts, "/gone/c.png"), ["/w/b.png"]);
+assert.deepStrictEqual(L.toggled(L.toggled(hearts, "/w/a.png"), "/w/a.png"), hearts);
+assert.deepStrictEqual(L.toggled({ length: 1, 0: "/w/b.png" }, "/w/a.png"), ["/w/a.png", "/w/b.png"]); // a Qt list is no array
+assert.deepStrictEqual([L.toggled([], ""), L.toggled(["/a"], "")], [[], ["/a"]]);
+assert.ok(L.toggled(hearts, "") !== hearts);
+ok("a heart adds at the front or takes away, in a new list");
+const library_ = read("modules/caelestia/adapters/WallpaperLibrary.qml");
+assert.strictEqual((library_.match(/wallpaper\.favourites = /g) ?? []).length, 1);
+assert.ok(/!E4C\.Persistent\.ready\)\s*return;\s*E4C\.Persistent\.states\.wallpaper\.favourites = Lib\.toggled\(favourites, path\)/.test(library_));
+assert.ok(library_.includes("shownFavourites: favourites.filter(p => !missingFavourites.includes(p))"));
+ok("a favourite whose file is gone isn't shown, and only a heart ever takes one off the list");
 
 const selector = read("modules/caelestia/wallpaperSelector/WallpaperSelector.qml");
 assert.ok(/WallpaperLib\.refill\(panel\.foundPaths, paths, grid\.current\)/.test(selector) && (selector.match(/found\.clear\(\)/g) ?? []).length === 2);

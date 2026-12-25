@@ -32,6 +32,8 @@ QtObject {
     property string focusKey
 
     property string selectedWallpaperCategory
+    // caelestia4: the category that isn't a folder: the favourites (no folder's name has this character)
+    readonly property string favouriteWallpapers: "\u0001favourites"
     property BluetoothDevice selectedBtDevice
     property DesktopEntry selectedApp
     property int editingVpnIndex: -1

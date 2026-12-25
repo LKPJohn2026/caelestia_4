@@ -77,6 +77,28 @@ Item {
             playing: !root.isDir && ((root.PathView.isCurrentItem && !Wallpapers.videoPaused) || stateLayer.containsMouse)
         }
 
+        // caelestia4: a favourite (hearts are given in the wallpaper selector and in Nexus)
+        StyledRect {
+            anchors.right: parent.right
+            anchors.top: parent.top
+            anchors.margins: Tokens.padding.small
+            visible: !root.isDir && WallpaperLibrary.isFavourite(root.modelData.path)
+            implicitWidth: implicitHeight
+            implicitHeight: heart.implicitHeight + Tokens.padding.small
+            radius: Tokens.rounding.full
+            color: Colours.palette.m3secondary
+
+            MaterialIcon {
+                id: heart
+
+                anchors.centerIn: parent
+                text: "favorite"
+                fill: 1
+                color: Colours.palette.m3onSecondary
+                fontStyle: Tokens.font.icon.small
+            }
+        }
+
         // caelestia4 (upstream #2135): folders and ".." are an icon over a dimmed thumbnail
         StyledRect {
             anchors.fill: parent

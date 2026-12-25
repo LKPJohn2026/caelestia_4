@@ -647,6 +647,18 @@ msgstr "形と色で絞り込むには python-pillow パッケージが必要で
 msgid "By colour or shape"
 msgstr "色や形で探す"
 
+msgid "Favourites"
+msgstr "お気に入り"
+
+msgid "Add to favourites"
+msgstr "お気に入りに追加"
+
+msgid "Remove from favourites"
+msgstr "お気に入りから削除"
+
+msgid "No favourites yet: press the heart on a wallpaper"
+msgstr "お気に入りはまだありません: 壁紙のハートを押してください"
+
 msgid "No weather"
 msgstr "天気情報なし"
 

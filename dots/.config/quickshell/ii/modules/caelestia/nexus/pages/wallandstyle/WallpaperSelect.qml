@@ -63,8 +63,14 @@ PageBase {
 
     readonly property string wallsdir: Paths.wallsdir
 
+    // caelestia4: a first tile for them when there are any; it opens the page a folder's tile does (WallpaperCategory)
+    readonly property bool hasFavourites: WallpaperLibrary.shownFavourites.length > 0
+
     onWallsdirChanged: checkFolder()
-    Component.onCompleted: checkFolder()
+    Component.onCompleted: {
+        checkFolder();
+        WallpaperLibrary.checkFavourites();
+    }
 
     ColumnLayout {
         anchors.horizontalCenter: parent.horizontalCenter
@@ -163,18 +169,28 @@ PageBase {
 
         GridLayout {
             Layout.fillWidth: true
-            visible: root.localList.length > 0
+            visible: root.localList.length > 0 || root.hasFavourites
 
             columns: Config.nexus.wallpapersPerRow
             rowSpacing: Tokens.spacing.medium
             columnSpacing: Tokens.spacing.large
+
+            WallItem {
+                visible: root.hasFavourites
+                source: WallpaperLibrary.shownFavourites[0] ?? ""
+                text: Tr.tr("Favourites")
+                onClicked: {
+                    root.nState.selectedWallpaperCategory = root.nState.favouriteWallpapers;
+                    root.nState.openSubPage("category");
+                }
+            }
 
             Repeater {
                 id: localWalls
 
                 model: {
                     const list = root.localList.slice();
-                    while (list.length < Config.nexus.wallpapersPerRow)
+                    while (list.length + (root.hasFavourites ? 1 : 0) < Config.nexus.wallpapersPerRow)
                         list.push(null);
                     return list;
                 }
@@ -187,6 +203,7 @@ PageBase {
                     enabled: modelData
 
                     source: String(modelData?.path ?? "")
+                    favouritePath: modelData?.parentDir === Paths.wallsdir ? modelData.path : ""
                     text: {
                         if (!modelData)
                             return "";

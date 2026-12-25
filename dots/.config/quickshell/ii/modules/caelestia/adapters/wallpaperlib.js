@@ -63,12 +63,13 @@ function ratioOf(mon) {
 }
 
 function filtering(filter) {
-    return !!(filter.shape || filter.colour);
+    return !!(filter.shape || filter.colour || filter.favourites);
 }
 
 // Whether a wallpaper gets through every filter that is on. name: its path in the wallpaper folder; entry: what the
 // index says about it, nothing yet for one that hasn't been read, which then has no shape and no colour.
-// filter: {shape: "" | "screen" | a shape, colour: "" | a name, text: every word has to be in the name}
+// filter: {shape: "" | "screen" | a shape, colour: "" | a name, text: every word has to be in the name}. Its favourites
+// (true: only those) decide which files are asked about at all, not whether one matches
 function matches(name, entry, filter, screenRatio) {
     if (filter.shape) {
         if (!entry || !(entry.w > 0) || !(entry.h > 0))
@@ -106,4 +107,19 @@ function refill(shown, now, row) {
     const added = now.filter(p => !had[p]);
     const all = list.concat(added);
     return { gone: gone, added: added, list: all, row: Math.max(0, Math.min(all.length - 1, place)) };
+}
+
+// ---- Favourites
+
+// The list with path added at the front, or without it. A new list each time, so a property that holds it changes
+function toggled(list, path) {
+    const rest = [];
+    let had = false;
+    for (let i = 0; i < list.length; i++) {
+        if (list[i] === path)
+            had = true;
+        else
+            rest.push(list[i]);
+    }
+    return had || !path ? rest : [path].concat(rest);
 }

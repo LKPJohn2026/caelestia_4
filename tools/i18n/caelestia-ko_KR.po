@@ -647,6 +647,18 @@ msgstr "모양과 색으로 찾으려면 python-pillow 패키지가 필요합니
 msgid "By colour or shape"
 msgstr "색이나 모양으로"
 
+msgid "Favourites"
+msgstr "즐겨찾기"
+
+msgid "Add to favourites"
+msgstr "즐겨찾기에 추가"
+
+msgid "Remove from favourites"
+msgstr "즐겨찾기에서 제거"
+
+msgid "No favourites yet: press the heart on a wallpaper"
+msgstr "아직 즐겨찾기가 없습니다: 배경 화면의 하트를 누르세요"
+
 msgid "No weather"
 msgstr "날씨 정보 없음"
 

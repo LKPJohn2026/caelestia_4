@@ -57,6 +57,11 @@ Singleton {
                 property bool inhibit: false
             }
 
+            // caelestia4: not in config.json, which a preset's undo brings back whole (caelestia/adapters/WallpaperLibrary.qml)
+            property JsonObject wallpaper: JsonObject {
+                property list<string> favourites: [] // paths, the latest first
+            }
+
             property JsonObject overlay: JsonObject {
                 property list<string> open: ["crosshair", "recorder", "volumeMixer", "resources"]
                 property JsonObject crosshair: JsonObject {
