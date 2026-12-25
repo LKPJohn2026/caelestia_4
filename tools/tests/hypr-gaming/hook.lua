@@ -9,7 +9,12 @@ local function proxy(p)
 end
 hl = setmetatable({
     config = function() end,
-    window_rule = function(spec) rules[#rules + 1] = spec; return { set_enabled = function() end } end,
+    -- a rule is on until its handle says otherwise
+    window_rule = function(spec)
+        local r = { spec = spec, on = true, set_enabled = function(self, on) self.on = on end }
+        rules[#rules + 1] = spec
+        return r
+    end,
     on = function(ev, fn) handlers[ev] = fn end,
     timer = function(fn, o) timers[#timers + 1] = { fn = fn, o = o } end,
     get_active_window = function() return state.win end,
@@ -69,12 +74,31 @@ local function effectsRule()
 end
 check(effectsRule() == nil and type(mod) == "table" and type(mod.addEffects) == "function",
     "no effect rule while the file loads: addEffects() makes it")
+check(pcall(GAMING.set_keep_awake, true) and GAMING_RULES.keep_awake == nil, "set_keep_awake() before addEffects(): nothing, no error")
 GAMING.effects.immediate = false
 mod.addEffects()
 local r = effectsRule()
 check(r and r.match.tag == "game" and r.immediate == false and r.render_unfocused == true and r.no_shortcuts_inhibit == true
     and GAMING_RULES.effects ~= nil, "addEffects(): one rule on the tag, with GAMING.effects as custom/gaming.lua left it")
 GAMING.effects.immediate = true
+check(r.idle_inhibit == nil, "game-effects itself never keeps the screen on")
+
+-- Stay awake during fullscreen games: a rule of its own that the shell switches (GamesAwake.qml)
+local awake = GAMING_RULES.keep_awake
+check(awake and awake.spec.name == "game-keep-awake" and awake.spec.match.tag == "game" and awake.spec.idle_inhibit == "fullscreen",
+    "one rule on the tag keeps the screen on, only while the game is fullscreen")
+check(awake.on == false, "it is off by default")
+GAMING.set_keep_awake(true)
+check(awake.on == true, "set_keep_awake(true) turns it on")
+GAMING.set_keep_awake(false)
+check(awake.on == false, "set_keep_awake(false) turns it off")
+GAMING.effects.idle_inhibit = true
+mod.addEffects()
+awake = GAMING_RULES.keep_awake
+check(awake.on == true, "GAMING.effects.idle_inhibit = true: on from the start")
+GAMING.set_keep_awake(false)
+check(awake.on == true, "and the shell's switch doesn't turn it off")
+GAMING.effects.idle_inhibit = false
 
 local game = { mapped = true, visible = true, hidden = false, tags = { "game*" }, at = { x = 0, y = 0 }, size = { x = 100, y = 100 } }
 state.win = game

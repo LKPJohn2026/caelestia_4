@@ -3286,6 +3286,18 @@ msgstr "절전 대기 시간"
 msgid "Lock before sleeping"
 msgstr "절전 전 화면 잠금"
 
+msgid "Stay awake during fullscreen games"
+msgstr "전체 화면 게임 중 절전 방지"
+
+msgid "The screen doesn't lock or turn off and the computer doesn't sleep while a game fills the screen, for playing with a controller. Anyone near the computer can use it meanwhile"
+msgstr "게임이 전체 화면인 동안에는 화면이 잠기거나 꺼지지 않고 컴퓨터가 절전 상태로 들어가지 않습니다. 컨트롤러로 플레이할 때 유용합니다. 그동안 근처에 있는 누구나 컴퓨터를 사용할 수 있습니다"
+
+msgid "controller"
+msgstr "컨트롤러"
+
+msgid "gamepad"
+msgstr "게임패드"
+
 msgid "The Keep awake card in the utilities drawer pauses all of the above while it is on"
 msgstr "유틸리티 드로어의 절전 방지 카드가 켜져 있는 동안에는 위 항목이 모두 멈춥니다"
 

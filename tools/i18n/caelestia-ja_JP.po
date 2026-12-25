@@ -3286,6 +3286,18 @@ msgstr "スリープまでの時間"
 msgid "Lock before sleeping"
 msgstr "スリープ前にロック"
 
+msgid "Stay awake during fullscreen games"
+msgstr "全画面のゲーム中はスリープ防止"
+
+msgid "The screen doesn't lock or turn off and the computer doesn't sleep while a game fills the screen, for playing with a controller. Anyone near the computer can use it meanwhile"
+msgstr "ゲームが全画面の間は、画面のロックやオフ、スリープを行いません。コントローラーで遊ぶときに便利です。その間は、近くにいる人なら誰でもPCを操作できます"
+
+msgid "controller"
+msgstr "コントローラー"
+
+msgid "gamepad"
+msgstr "ゲームパッド"
+
 msgid "The Keep awake card in the utilities drawer pauses all of the above while it is on"
 msgstr "ユーティリティドロワーのスリープ防止カードがオンの間は、上記のすべてが一時停止されます"
 

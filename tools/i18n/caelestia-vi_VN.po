@@ -3678,6 +3678,18 @@ msgstr "Ngủ sau"
 msgid "Lock before sleeping"
 msgstr "Khóa trước khi ngủ"
 
+msgid "Stay awake during fullscreen games"
+msgstr "Giữ máy thức khi chơi game toàn màn hình"
+
+msgid "The screen doesn't lock or turn off and the computer doesn't sleep while a game fills the screen, for playing with a controller. Anyone near the computer can use it meanwhile"
+msgstr "Màn hình không khóa, không tắt và máy không ngủ khi game chiếm toàn màn hình, tiện khi chơi bằng tay cầm. Trong lúc đó, ai ở gần máy cũng dùng được"
+
+msgid "controller"
+msgstr "tay cầm chơi game"
+
+msgid "gamepad"
+msgstr "tay cầm"
+
 msgid "The Keep awake card in the utilities drawer pauses all of the above while it is on"
 msgstr "Thẻ Giữ máy thức trong ngăn tiện ích tạm dừng tất cả các mục trên khi được bật"
 

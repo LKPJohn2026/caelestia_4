@@ -41,6 +41,7 @@ Scope {
     PanelLoader { component: BatteryMonitor {} }
     PanelLoader { component: KeybindBridge {} }
     PanelLoader { component: BackgroundMute {} } // mute games while unfocused (caelestia.backgroundMute)
+    PanelLoader { component: GamesAwake {} } // no lock or sleep during fullscreen games (caelestia.games.keepAwake)
     PanelLoader { component: COverview.Overview {} } // workspaces grid on Alt+Tab (end-4 data, Caelestia style)
     PanelLoader { component: CWindowSwitcher.WindowSwitcher {} } // Super+Tab window switcher (end-4 PR #3693, Caelestia style)
     PanelLoader { component: COsk.Osk {} } // on-screen keyboard (end-4 logic, Caelestia style)

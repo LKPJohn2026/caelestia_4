@@ -43,11 +43,11 @@ A refusal is exit 1 and one line. `set` and `reset` refuse these with a line tha
 - protected options: the same keys the shell's own assistant may not set (`configKeyProblem` in
   `services/ai/safety.js`). For `config.json` that is everything under `apps`, `ai`, `policies`, `search`,
   `networking`, `overlay.floatingImage`, `lock` (the whole lock screen section), `caelestia.idle` (the idle timers
-  and lock before sleep), `battery.automaticSuspend`, `battery.suspend`, `audio.protection`, `profile`,
-  `language.translator`, `caelestia.randomWallpaper` and `caelestia.backgroundMute`, the three wallpaper paths
-  under `background`, plus any key whose last part is a path, a URL or a command. For `shell.json` it is that last
-  rule and `session.commands`, `general.apps`, `launcher.actions`, `launcher.enableDangerousActions`, `paths`,
-  `utilities.vpn`, `lock` and `general.idle`;
+  and lock before sleep), `caelestia.games` (staying awake during fullscreen games), `battery.automaticSuspend`,
+  `battery.suspend`, `audio.protection`, `profile`, `language.translator`, `caelestia.randomWallpaper` and
+  `caelestia.backgroundMute`, the three wallpaper paths under `background`, plus any key whose last part is a path,
+  a URL or a command. For `shell.json` it is that last rule and `session.commands`, `general.apps`,
+  `launcher.actions`, `launcher.enableDangerousActions`, `paths`, `utilities.vpn`, `lock` and `general.idle`;
 - a read-only type (`its type (font) can only be edited in Nexus`), and `h:` and `x:` ids;
 - an option that another Nexus row edits, for example `c:services.maxVolume`, which Nexus shows as a percentage:
   that row applies limits the command does not know. `describe` shows it as `shown by`;

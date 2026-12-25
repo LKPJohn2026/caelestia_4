@@ -260,6 +260,9 @@ Singleton {
                     property bool enable: true
                     property string classes: "^(steam_app_\\d+|gamescope)$" // window classes treated as games (regex)
                 }
+                property JsonObject games: JsonObject {
+                    property bool keepAwake: false // no lock, screen off or sleep while a game is fullscreen (GamesAwake.qml)
+                }
             }
 
             property JsonObject policies: JsonObject {

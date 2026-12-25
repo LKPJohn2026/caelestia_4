@@ -750,6 +750,7 @@ def main():
             "search.prefix.shellCommand", "networking.userAgent", "overlay.floatingImage", "overlay.floatingImage.scale",
             "overlay.floatingImagex", "lock.security", "lock.security.unlockKeyring", "lock.securityx", "lock.blur.radius",
             "profile", "language.translator.engine", "language.ui", "caelestia.randomWallpaper.interval",
+            "caelestia.games", "caelestia.games.keepAwake", "caelestia.gamesx",
             "caelestia.backgroundMute.enable", "background.wallpaperPath", "background.wallpaperPathx",
             "background.thumbnailPath", "background.lockWall", "background.lockWallx",
             "x.path", "x.Path", "x.PATH", "x.xpath", "x.xPath", "x.Xpath", "x.pathx", "x.savePath", "x.save_path", "x._path",

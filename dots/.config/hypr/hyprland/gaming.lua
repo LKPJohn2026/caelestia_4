@@ -30,6 +30,9 @@ GAMING = {
         immediate = true,            -- tearing allowed (lowest input lag)
         render_unfocused = true,     -- drawn while you can't see it, at misc.render_unfocused_fps
         no_shortcuts_inhibit = true, -- Super+number and the shell's keys reach Hyprland even when the game grabs the keyboard
+        -- Set to true: no lock, screen off or sleep by itself while a game is fullscreen. Nexus > Power & idle > Stay
+        -- awake during fullscreen games does the same; with true here it is on whatever that switch says
+        idle_inhibit = false,
     },
 }
 
@@ -88,6 +91,22 @@ local function addEffects()
         render_unfocused = e.render_unfocused ~= false,
         no_shortcuts_inhibit = e.no_shortcuts_inhibit ~= false,
     })
+    -- A rule of its own, so that it can be switched while everything runs. "fullscreen": only while the game is really
+    -- fullscreen (not maximised) on a workspace that is shown, so not behind the shell's own lock, which moves every
+    -- screen to an empty workspace.
+    GAMING_RULES.keep_awake = hl.window_rule({
+        name = "game-keep-awake",
+        match = { tag = "game" },
+        idle_inhibit = "fullscreen",
+    })
+    GAMING.set_keep_awake(false)
+end
+
+-- For the shell's switch (modules/caelestia/GamesAwake.qml, through `eval`). Hyprland looks at the rule again when a
+-- window gets the focus or changes to fullscreen, which going back to the game always does.
+function GAMING.set_keep_awake(on)
+    local rule = GAMING_RULES.keep_awake
+    if rule then rule:set_enabled(on == true or (GAMING.effects or {}).idle_inhibit == true) end
 end
 
 -- The pointer comes back to a game without a click (hyprwm/Hyprland#5992). After a switch by keyboard (Super+number,

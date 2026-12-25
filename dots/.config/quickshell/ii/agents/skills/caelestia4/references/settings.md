@@ -117,12 +117,12 @@ Every refusal is exit 1 and one line. `get`, `describe` and `list` still show an
   is a safeguard. A wrong value there can run a command, leak data or leave the machine unlocked, so the user sets
   them in Nexus. The line says "it is protected (it holds a command, a path, an address or a security setting)".
   - `e4:` keys at or under: `apps`, `ai`, `policies`, `search`, `networking`, `overlay.floatingImage`, `lock`,
-    `caelestia.idle`, `battery.automaticSuspend`, `battery.suspend`, `audio.protection`, `profile`,
+    `caelestia.idle`, `caelestia.games`, `battery.automaticSuspend`, `battery.suspend`, `audio.protection`, `profile`,
     `language.translator`, `caelestia.randomWallpaper`, `caelestia.backgroundMute`, `background.wallpaperPath`,
     `background.thumbnailPath`, `background.lockWall`.
-  - So the lock screen (`e4:lock.*`), the idle timers and lock before sleep (`e4:caelestia.idle.*`), suspend on low
-    battery (`e4:battery.automaticSuspend`, `e4:battery.suspend`) and volume protection (`e4:audio.protection.*`)
-    are refused. They are the user's to change in Nexus. Do not offer to change them another way.
+  - So the lock screen (`e4:lock.*`), the idle timers and lock before sleep (`e4:caelestia.idle.*`), staying awake
+    during fullscreen games (`e4:caelestia.games.*`), suspend on low battery (`e4:battery.automaticSuspend`, `e4:battery.suspend`) and volume protection
+    (`e4:audio.protection.*`) are refused. They are the user's to change in Nexus. Do not offer to change them another way.
   - `c:` keys at or under: `session.commands`, `general.apps`, `launcher.actions`,
     `launcher.enableDangerousActions`, `paths`, `utilities.vpn`, `lock`, `general.idle`.
   - In both stores, any key whose last part ends in path, dir, folder, url, uri, imageSource, command, cmd, exec,

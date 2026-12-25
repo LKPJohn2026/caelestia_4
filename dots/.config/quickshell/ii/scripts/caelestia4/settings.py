@@ -53,6 +53,7 @@ STORE_NAMES = {"c": "shell.json", "e4": "config.json"}
 # catalogue id and a list of hostile keys, and fails when they differ: change the two together.
 PROTECTED_KEYS = (
     "apps", "ai", "policies", "search", "networking", "overlay.floatingImage", "lock", "caelestia.idle",
+    "caelestia.games",
     "battery.automaticSuspend", "battery.suspend", "audio.protection", "profile",
     "language.translator", "caelestia.randomWallpaper", "caelestia.backgroundMute",
     "background.wallpaperPath", "background.thumbnailPath", "background.lockWall",

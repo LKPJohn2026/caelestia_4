@@ -6,6 +6,7 @@
 --   wait longer for it:    GAMING.warp_delay = 120
 --   turn a rule off:       GAMING_RULES.wine:set_enabled(false)   (steam, wine, minecraft, minecraft_title)
 --   no tearing for games:  GAMING.effects.immediate = false   (immediate, render_unfocused, no_shortcuts_inhibit)
+--   no lock or sleep while a game is fullscreen:  GAMING.effects.idle_inhibit = true   (also in Nexus > Power & idle)
 --   VRR for games only:    hl.config({ misc = { vrr = 3 } })
 -- This file is yours: updates never overwrite it. It loads after the defaults in ~/.config/hypr/hyprland/, so what you
 -- set here wins over them. Settings changed in Nexus load after it (hyprland/shellOverrides/main.lua) and win over it:

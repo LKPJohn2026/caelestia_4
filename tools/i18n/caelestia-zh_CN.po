@@ -3286,6 +3286,18 @@ msgstr "睡眠延时"
 msgid "Lock before sleeping"
 msgstr "睡眠前锁定"
 
+msgid "Stay awake during fullscreen games"
+msgstr "全屏游戏时保持唤醒"
+
+msgid "The screen doesn't lock or turn off and the computer doesn't sleep while a game fills the screen, for playing with a controller. Anyone near the computer can use it meanwhile"
+msgstr "游戏全屏时，屏幕不会锁定或关闭，电脑也不会睡眠，适合用手柄玩游戏。在此期间，电脑旁的任何人都可以使用它"
+
+msgid "controller"
+msgstr "手柄"
+
+msgid "gamepad"
+msgstr "游戏手柄"
+
 msgid "The Keep awake card in the utilities drawer pauses all of the above while it is on"
 msgstr "实用工具抽屉中的“保持唤醒”卡片开启时，以上各项全部暂停"
 

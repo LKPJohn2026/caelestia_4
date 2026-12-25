@@ -37,6 +37,7 @@ local TEMPLATES = {
 --   wait longer for it:    GAMING.warp_delay = 120
 --   turn a rule off:       GAMING_RULES.wine:set_enabled(false)   (steam, wine, minecraft, minecraft_title)
 --   no tearing for games:  GAMING.effects.immediate = false   (immediate, render_unfocused, no_shortcuts_inhibit)
+--   no lock or sleep while a game is fullscreen:  GAMING.effects.idle_inhibit = true   (also in Nexus > Power & idle)
 --   VRR for games only:    hl.config({ misc = { vrr = 3 } })
 ]],
    ["variables.lua"] = [[

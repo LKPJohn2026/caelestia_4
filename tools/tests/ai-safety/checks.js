@@ -102,7 +102,7 @@ const U = loadJs("modules/common/functions/untrusted.js", ["isWebUrl", "markdown
 
     for (const k of ["bar.borderless", "a_b.c1", "appearance.transparency.enable", "background.widgets.clock.style",
                      "background.widgets.visualizer.colorSource", "time.format", "apps_x", "aiStuff.x",
-                     "locker.x", "lockx", "caelestia.idleInhibit", "battery.low", "battery.suspendx",
+                     "locker.x", "lockx", "caelestia.idleInhibit", "caelestia.gamesx", "battery.low", "battery.suspendx",
                      "audio.protectionx", "audio.volume"])
         assert.strictEqual(S.configKeyProblem(k), "", k);
     for (const k of ["", "__proto__.x", "a.constructor", "a.prototype.b", "a..b", "a.b-c", "a.1b", " a"])
@@ -116,7 +116,8 @@ const U = loadJs("modules/common/functions/untrusted.js", ["isWebUrl", "markdown
                      "overlay.floatingImage.imageSource", "lock.security.requirePasswordToPower",
                      "lock.security.unlockKeyring", "lock", "lock.launchOnStartup", "lock.useHyprlock",
                      "lock.blur.enable", "caelestia.idle", "caelestia.idle.lockMinutes",
-                     "caelestia.idle.lockBeforeSleep", "caelestia.idle.suspendMinutes", "battery.automaticSuspend",
+                     "caelestia.idle.lockBeforeSleep", "caelestia.idle.suspendMinutes", "caelestia.games",
+                     "caelestia.games.keepAwake", "battery.automaticSuspend",
                      "battery.suspend", "audio.protection", "audio.protection.enable",
                      "audio.protection.maxAllowed", "profile.avatarPath", "background.wallpaperPath",
                      "background.widgets.customImage.path", "screenRecord.savePath", "language.translator.engine",

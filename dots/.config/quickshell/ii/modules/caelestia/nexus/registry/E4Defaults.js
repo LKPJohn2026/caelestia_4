@@ -368,6 +368,7 @@ var defaults = {
     "caelestia.dashboardTimer": true,
     "caelestia.dashboardTodo": true,
     "caelestia.desktopWeather": true,
+    "caelestia.games.keepAwake": false,
     "caelestia.idle.lockBeforeSleep": true,
     "caelestia.idle.lockMinutes": 5,
     "caelestia.idle.screenOffMinutes": 10,

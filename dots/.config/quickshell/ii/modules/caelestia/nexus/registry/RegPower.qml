@@ -106,6 +106,19 @@ QtObject {
                 keywords: [Tr.mark("lock"), Tr.mark("sleep"), Tr.mark("suspend"), Tr.mark("wake"), Tr.mark("security")],
                 type: "bool"
             },
+            "e4:caelestia.games.keepAwake": {
+                route: "power",
+                section: Tr.mark("When idle"),
+                title: Tr.mark("Stay awake during fullscreen games"),
+                desc: Tr.mark("The screen doesn't lock or turn off and the computer doesn't sleep while a game fills the screen, for playing with a controller. Anyone near the computer can use it meanwhile"),
+                keywords: [Tr.mark("games"), Tr.mark("idle"), Tr.mark("lock"), Tr.mark("sleep"), Tr.mark("fullscreen"), Tr.mark("controller"), Tr.mark("gamepad")],
+                type: "bool",
+                // caelestia4: Hyprlock leaves the workspaces as they are, so the game would keep the screens on behind it
+                requires: {
+                    id: "e4:lock.useHyprlock",
+                    value: false
+                }
+            },
 
             // Power & idle > Battery. Caelestia's warnings (BatteryMonitor.qml: a toast per level) and hibernate
             "c:general.battery.warnLevels": {

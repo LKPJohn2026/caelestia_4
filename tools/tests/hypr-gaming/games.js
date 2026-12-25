@@ -1,5 +1,6 @@
 #!/usr/bin/env node
-// caelestia4: adapters/games.js: which windows BackgroundMute.qml takes for games. Prints "ok: ..." lines; exits
+// caelestia4: adapters/games.js: which windows BackgroundMute.qml takes for games; and that GamesAwake.qml switches
+// Hyprland's rule. Prints "ok: ..." lines; exits
 // non-zero on the first failure.
 "use strict";
 const fs = require("fs");
@@ -35,3 +36,14 @@ check(null, false, "no window");
 const mute = fs.readFileSync(path.join(ii, "BackgroundMute.qml"), "utf8");
 assert.ok(/gamePids: windows\.filter\(w => Games\.isGame\(w, root\.classRegex\)\)/.test(mute), "BackgroundMute.qml asks games.js");
 console.log("ok: BackgroundMute.qml asks games.js");
+
+const awake = fs.readFileSync(path.join(ii, "GamesAwake.qml"), "utf8");
+const family = fs.readFileSync(path.join(ii, "../../panelFamilies/CaelestiaFamily.qml"), "utf8");
+assert.ok(/^\s*PanelLoader \{ component: GamesAwake \{\} \}/m.test(family), "CaelestiaFamily.qml loads GamesAwake.qml");
+const sent = awake.match(/extras\.message\(.*\)/g);
+assert.deepStrictEqual(sent, ['extras.message(`eval if GAMING and GAMING.set_keep_awake then GAMING.set_keep_awake(${root.wanted ? "true" : "false"}) end`)'],
+    "GamesAwake.qml sends Hyprland one of two fixed texts");
+assert.ok(/wanted:.*games\.keepAwake && !.*lock\.useHyprlock/.test(awake), "not with Hyprlock");
+assert.ok(/onWantedChanged: apply\(\)/.test(awake), "a changed setting counts at once");
+assert.ok(/function onConfigReloaded\(\): void \{\s*if \(root\.wanted\)\s*root\.apply\(\);/.test(awake), "again after a reload of Hyprland's config");
+console.log("ok: GamesAwake.qml switches the rule, also after a reload, and not with Hyprlock");

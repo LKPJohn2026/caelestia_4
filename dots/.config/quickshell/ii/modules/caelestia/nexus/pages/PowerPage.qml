@@ -79,6 +79,10 @@ PageBase {
             setting: "e4:caelestia.idle.lockBeforeSleep"
         }
 
+        ToggleRow {
+            setting: "e4:caelestia.games.keepAwake"
+        }
+
         InfoRow {
             icon: "coffee"
             label: Tr.tr("Keep awake")
