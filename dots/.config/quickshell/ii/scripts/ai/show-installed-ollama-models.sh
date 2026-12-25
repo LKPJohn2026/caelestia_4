@@ -1,15 +1,16 @@
 #!/usr/bin/env bash
 # caelestia4: the installed Ollama models as one JSON array on one line. From the server's HTTP API, each model is
-# {"name": ..., "capabilities": [...]} (what Ai.qml needs to know whether the model can call tools); a server that
-# doesn't list capabilities is asked per model. Without an answer from the server, the `ollama` command's names (end-4's
-# way): plain names, so what a model can do stays unknown.
+# {"name": ..., "capabilities": [...], "cloud": ...} (what Ai.qml needs to know whether the model can call tools, and
+# whether the server passes it on to another machine: remote_host or remote_model is set then); a server that doesn't
+# list capabilities is asked per model. Without an answer from the server, the `ollama` command's names (end-4's way):
+# plain names, so what a model can do stays unknown.
 
 api="http://localhost:11434"
 caps='if (.capabilities | type) == "array" then .capabilities else null end'
 
 if command -v curl > /dev/null && command -v jq > /dev/null \
     && tags=$(curl -sf --max-time 3 "$api/api/tags") \
-    && list=$(jq -c "[.models[]? | select(.name | type == \"string\") | {name: .name, capabilities: ($caps)}]" <<< "$tags" 2> /dev/null); then
+    && list=$(jq -c "[.models[]? | select(.name | type == \"string\") | {name: .name, capabilities: ($caps), cloud: ([.remote_host, .remote_model] | any(. != null and . != \"\"))}]" <<< "$tags" 2> /dev/null); then
     jq -c '.[]' <<< "$list" | while IFS= read -r item; do
         if [ "$(jq -r '.capabilities == null' <<< "$item")" = true ]; then
             body=$(jq -nc --arg m "$(jq -r .name <<< "$item")" '{model: $m}')

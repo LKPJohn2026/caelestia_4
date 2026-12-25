@@ -528,6 +528,37 @@ ShellRoot {
         } },
         { name: "S20 left", wait: () => shellCmd.ended, run: () => check(shellCmd.out === "0\n", "S20: nothing left running: " + JSON.stringify(shellCmd.out)) },
 
+        // S22: local models only. An online model chosen before the policy sends nothing, and the next local one does
+        { name: "S22 online", run: () => {
+            Ai.clearMessages();
+            Ai.currentModelId = "online";
+            root.saved.sent = requestsSoFar().length;
+            check(Ai.modelList.indexOf("online") >= 0 && Ai.modelList.indexOf("gemini-3.8-flash") >= 0, "S22: every model is listed while online ones are allowed");
+            Config.options.policies.ai = 2;
+            check(["online", "far_cloud", "gemini-3.8-flash"].every(id => Ai.modelList.indexOf(id) < 0) && Ai.modelList.indexOf("test") >= 0 && Ai.modelList.indexOf("stubby_2b") >= 0,
+                "S22: with local models only the online ones are not: " + Ai.modelList.join());
+            check(Ai.sendUserMessage("S22 private") === false && !Ai.isBusy() && all().length === 1 && last().content.startsWith("Online models disallowed"),
+                "S22: a message to the online model is refused and not added: " + JSON.stringify(last()?.content));
+            Ai.currentModelId = "far_cloud";
+            check(Ai.sendUserMessage("S22 private") === false && !Ai.isBusy(), "S22: nor to one that Ollama passes on");
+            Ai.currentModelId = "gemini-3.8-flash";
+            check(Ai.sendUserMessage("S22 private") === false && !Ai.isBusy(), "S22: nor to one that is no longer there");
+            Ai.currentModelId = "test";
+            check(Ai.sendUserMessage("S1 uname") === true, "S22: a model on this machine is asked");
+        } },
+        { name: "S22 tool", wait: () => !Ai.busy && pending() !== undefined, run: () => {
+            check(requestsSoFar().length === root.saved.sent + 1, "S22: one request in all");
+            // the policy's answer can change while a tool runs: here the model does
+            Ai.models["test"].endpoint = "http://localhost.example:" + root.port + "/v1/chat/completions";
+            Ai.approveCommand(pending());
+        } },
+        { name: "S22 follow-up", wait: () => !Ai.isBusy() && last().role === "interface", run: () => {
+            check(outputs().length === 1 && last().content.startsWith("Online models disallowed") && requestsSoFar().length === root.saved.sent + 1,
+                "S22: the tool's result is not sent on: " + JSON.stringify(last().content));
+            Ai.models["test"].endpoint = "http://127.0.0.1:" + root.port + "/v1/chat/completions";
+            Config.options.policies.ai = 1;
+        } },
+
         // S16: a command still running when the chat is cleared does not taint the new, empty chat
         { name: "S16 send", run: () => { Ai.clearMessages(); Ai.sendUserMessage("S16 clear"); } },
         { name: "S16 pending", wait: () => !Ai.busy && pending() !== undefined, run: () => { Ai.approveCommand(pending()); root.saved.t = Date.now(); } },

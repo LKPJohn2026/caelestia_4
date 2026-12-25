@@ -58,7 +58,9 @@ const S = loadJs("services/ai/safety.js", ["visibleText", "lineCount", "charCoun
                                            "isApiKeyMessage", "splitCommand", "commandTier", "ruleDecision", "capOutput",
                                            "sandboxArgv", "safeAppId", "tierReasons", "outputBuffer", "outputAdd", "outputText",
                                            "parseRules", "noteLine", "parseSandboxProbe", "sandboxPrivate", "sandboxProbeScript",
-                                           "cappedArgv", "outputCutMark", "outputByteCap", "utf8Length"]);
+                                           "cappedArgv", "outputCutMark", "outputByteCap", "utf8Length",
+                                           "localEndpoint", "noProxy"]);
+const O = loadJs("services/ai/ollama.js", ["cloudName", "hasTools"]);
 const LINK = loadJs("services/ai/link.js", ["entry", "answerLink", "linkValid"]); // loadChat reads saved link fields through it
 const T = loadJs("services/ai/turn.js", ["newTurn", "matchesApproval", "noteUsage", "taint", "mayContinue", "stop", "summary", "chatTainted", "messageTaint"]);
 const TOOLS = loadJs("services/ai/tools.js", ["definitions", "forFormat", "modes", "byName", "approvalFor"]);
@@ -1263,7 +1265,11 @@ const U = loadJs("modules/common/functions/untrusted.js", ["isWebUrl", "markdown
                    addMessage: (text, role) => (role === "user" ? e.userMessages : e.notes).push([role, String(text)]),
                    saveNote: line => e.saved.push(line), probeSandbox: () => e.probes++,
                    clearNotes: confirmed => e.cleared.push(confirmed), printNotes: () => e.printed++ };
-        e.Config = { options: { apps: { taskManager: "btop" } }, setNestedValue: (k, v) => e.set.push([k, v]) };
+        e.models = { m: { name: "M", endpoint: "https://api.example/v1/chat/completions", model: "m", api_format: "openai" } };
+        e.Persistent = { states: { ai: { model: "m" } } };
+        e.root.pendingFilePath = "";
+        e.root.removeMessage = k => e.root.messageIDs.splice(k, 1);
+        e.Config = { options: { apps: { taskManager: "btop" }, policies: { ai: 1 } }, setNestedValue: (k, v) => e.set.push([k, v]) };
         e.requester = { makeRequest: () => e.requests++, running: false };
         e.commandExecutionProc = { running: false, addOutput: text => e.cmdOut.push(String(text)) };
         e.sandboxProbe = { running: false, pendingRun: false };
@@ -1276,18 +1282,20 @@ const U = loadJs("modules/common/functions/untrusted.js", ["isWebUrl", "markdown
     };
     const names = ["root", "Config", "requester", "commandExecutionProc", "sandboxProbe", "addFunctionOutputMessage",
                    "createFunctionOutputMessage", "idForMessage", "Translation", "CF", "Safety", "Turn", "Quickshell", "Directories",
-                   "console"];
+                   "console", "Ollama", "models", "currentModelId", "modelList", "messageIDs", "Persistent", "Ai"];
     // every function is also reached as root.<name>, as in Ai.qml
     const fns = ["askApproval", "expireApproval", "consumeApproval", "pendingFunctionName", "takeFunctionCall", "handleFunctionCall", "approveCommand", "rejectCommand", "runCommand",
                  "turnLimits", "startTurn", "taintTurn", "continueTurn", "stopTurn", "sendUserMessage", "sandboxProbed",
-                 "requestPrompt", "tierName", "noteRefusal", "notesCommand", "addNoteByHand"];
+                 "requestPrompt", "tierName", "noteRefusal", "notesCommand", "addNoteByHand",
+                 "modelHasTools", "getModel", "modelAllowed", "refusedOnline", "regenerate", "setModel"];
     const make = e => {
         const f = new Function(...names, fns.map(fn => extractFunction(src, fn)).join("\n") +
             `\n${fns.map(fn => `root.${fn} = ${fn};`).join("\n")}\nreturn { ${fns.join(", ")} };`);
         return f(e.root, e.Config, e.requester, e.commandExecutionProc, e.sandboxProbe, e.addFunctionOutputMessage,
                   e.createFunctionOutputMessage, e.idForMessage, { tr },
                   { ObjectUtils: { toPlainObject: x => x }, FileUtils: { trimFileProtocol: x => String(x).replace(/^file:\/\//, "") } },
-                  S, T, e.Quickshell, e.Directories, { log: () => {} });
+                  S, T, e.Quickshell, e.Directories, { log: () => {} }, O, e.models, e.root.currentModelId,
+                  Object.keys(e.models), e.root.messageIDs, e.Persistent, e.root);
     };
     const message = call => ({ functionCall: call, functionName: "", functionPending: false, content: "", rawContent: "" });
 
@@ -1439,6 +1447,79 @@ const U = loadJs("modules/common/functions/untrusted.js", ["isWebUrl", "markdown
             assert.ok(/root\.isBusy\(\)[\s\S]*root\.startTurn\(\);[\s\S]*requester\.makeRequest\(\)/.test(extractFunction(src, fn)), fn);
     }
     ok("tool results continue the turn only within the step and token caps");
+
+    // ---- Local models only (policies.ai 2): asked at every request, whatever was chosen before
+    {
+        const local = { name: "L", endpoint: "http://localhost:11434/v1/chat/completions", model: "qwen3.5:2b", api_format: "openai" };
+        const refused = (model, file = "") => {
+            const e = env();
+            if (model) e.models.m = model; else delete e.models.m;
+            e.root.pendingFilePath = file;
+            const A = make(e);
+            // a new message: not added, so the input keeps the text (sendUserMessage says it wasn't taken), and no turn starts
+            e.Config.options.policies.ai = 2;
+            const taken = A.sendUserMessage("private text");
+            assert.strictEqual(e.requests, taken ? 1 : 0);
+            assert.strictEqual(e.userMessages.length, taken ? 1 : 0);
+            assert.ok(taken || (e.notes.length === 1 && e.notes[0][1].startsWith("Online models disallowed") && !e.root.turnId));
+            // Regenerate: refused before the answer that is there is removed
+            e.root.messageIDs.push("a");
+            e.root.messageByID = { a: { role: "assistant", turnId: "" } };
+            A.regenerate(0);
+            assert.strictEqual(e.root.messageIDs.length, taken ? 0 : 1);
+            assert.strictEqual(e.requests, taken ? 2 : 0);
+            return !taken;
+        };
+        assert.strictEqual(refused({ name: "Saved", endpoint: "https://openrouter.ai/api/v1/chat/completions", model: "x" }), true);
+        assert.strictEqual(refused(undefined), true);
+        assert.strictEqual(refused(local), false);
+        assert.strictEqual(refused({ ...local, endpoint: "https://x.example/localhost" }), true);
+        assert.strictEqual(refused({ ...local, cloud: true }), true);
+        assert.strictEqual(refused({ ...local, model: "gpt-oss:120b-cloud" }), true);
+        // the older Gemini format uploads a file to Google before it asks the model's own address
+        assert.strictEqual(refused({ ...local, api_format: "gemini" }), false);
+        assert.strictEqual(refused({ ...local, api_format: "gemini" }, "/home/u/a.png"), true);
+        assert.strictEqual(refused(local, "/home/u/a.png"), false);
+        // choosing one: an online model says why, a local one is taken
+        const e = env();
+        e.models.loc = local;
+        e.Config.options.policies.ai = 2;
+        const A = make(e);
+        e.Persistent.states.ai.model = "";
+        A.setModel("m");
+        assert.ok(e.Persistent.states.ai.model === "" && e.notes.pop()[1].startsWith("Online models disallowed"));
+        A.setModel("loc");
+        assert.strictEqual(e.Persistent.states.ai.model, "loc");
+        // with online models allowed nothing changes, a missing model included
+        e.Config.options.policies.ai = 1;
+        assert.ok(A.modelAllowed(e.models.m) && A.modelAllowed(undefined));
+        // a tool's result goes through makeRequest alone, which asks again before it reads a key or builds anything
+        const body = extractFunction(src, "makeRequest");
+        const asks = body.indexOf("if (root.refusedOnline()) return;");
+        assert.ok(asks > 0 && asks < body.indexOf("KeyringStorage") && asks < body.indexOf("buildRequestData"));
+        for (const yes of ["http://localhost:11434/v1/chat/completions", "https://localhost/v1", "http://127.0.0.1:1234/v1?a=b&c=d",
+                           "http://[::1]:8080/v1", "HTTP://LOCALHOST:1/x", "http://localhost"])
+            assert.strictEqual(S.localEndpoint(yes), true, yes);
+        for (const no of ["https://x.example/localhost", "http://localhost.example/v1", "http://notlocalhost/v1", "http://localhost@x.example/v1",
+                          "http://a:b@localhost/v1", "http://localhost:80@x.example/", "http://localhost:x.example/", "http://localhost#@x.example/",
+                          "http://localhost?@x.example/", "http://localhost\\@x.example/", "http://{localhost,x.example}/v1", "ftp://localhost/",
+                          "localhost:11434/v1", "http://127.0.0.1.x.example/", "http://127.0.0.2/", "http://0.0.0.0/", "http://192.168.1.5:11434/v1",
+                          "http://localhost/ https://x.example/", 'http://localhost/" "https://x.example/', "http://localhost/$(id)",
+                          "http://localhost/\nhttps://x.example/", " http://localhost/", "", null, undefined, {}])
+            assert.strictEqual(S.localEndpoint(no), false, String(no));
+        // and past a proxy of the session's, which curl would hand a request for localhost to as well: both places that
+        // write a request into the script (an old Gemini upload is always online)
+        assert.strictEqual(S.noProxy(local.endpoint), " --noproxy '*'");
+        assert.strictEqual(S.noProxy("https://openrouter.ai/api/v1/chat/completions"), "");
+        assert.ok(body.includes('`curl --no-buffer${Safety.noProxy(endpoint)} "${endpoint}"`'), "a request to a local model may go through a proxy");
+        const script = endpoint => new Function("root", "CF", "Safety", "buildAuthorizationHeader",
+            extractFunction(read("services/ai/InteractionsApiStrategy.qml"), "finalizeScriptContent")
+            + "\nreturn finalizeScriptContent('');")({ endpoint, workDir: "/w", body: "{}", attachments: [], notBuiltText: "" },
+                { StringUtils: { shellSingleQuoteEscape: s => s } }, S, () => "").split("\n").find(l => l.startsWith("curl "));
+        assert.ok(script(local.endpoint).startsWith(`curl --no-buffer -sS --noproxy '*' '${local.endpoint}' `), script(local.endpoint));
+        assert.ok(!script("https://generativelanguage.googleapis.com/v1beta/interactions").includes("noproxy"));
+    }
+    ok("local models only: nothing is sent to an online model, a cloud model behind localhost included");
 
     // ---- One thing at a time, and Stop
     {

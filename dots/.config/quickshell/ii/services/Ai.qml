@@ -264,6 +264,23 @@ Singleton {
         return true;
     }
 
+    // Local models only (policies.ai is 2): asked at every request, not only when a model is chosen, since the model
+    // may have been chosen before the policy. No model counts as not allowed then
+    function modelAllowed(model): bool {
+        if (Config.options.policies.ai !== 2) return true;
+        return Safety.localEndpoint(model?.endpoint) && !model.cloud && !Ollama.cloudName(model.model);
+    }
+
+    // true, with a line in the chat, when the policy forbids the request that would go out now
+    function refusedOnline(): bool {
+        const model = root.getModel();
+        // An attachment of the older Gemini format is first uploaded to Google, wherever the model's own address is
+        const uploads = Config.options.policies.ai === 2 && root.pendingFilePath.length > 0 && model?.api_format === "gemini";
+        if (root.modelAllowed(model) && !uploads) return false;
+        root.addMessage(Translation.tr("Online models disallowed\n\nControlled by `policies.ai` config option"), root.interfaceRole);
+        return true;
+    }
+
     // Stop: ends the request and the command that are running; the turn makes no further request
     function stopTurn() {
         if (!root.isBusy() && !root.approval) return;
@@ -593,7 +610,7 @@ Singleton {
             "api_format": "mistral",
         }),
     }
-    property var modelList: Object.keys(root.models)
+    property var modelList: Object.keys(root.models).filter(id => root.modelAllowed(root.models[id])) // caelestia4: the policy's
     // caelestia4: saved choices of models that were replaced map to their successor
     readonly property var legacyModelIds: ({
         "gemini-2.5-flash": "gemini-3.8-flash",
@@ -688,6 +705,7 @@ Singleton {
                             "requires_key": false,
                             "is_ollama": true,
                             "capabilities": item.capabilities,
+                            "cloud": item.cloud === true,
                         })
                     });
                 } catch (e) {
@@ -841,16 +859,16 @@ Singleton {
     function setModel(modelId, feedback = true, setPersistentState = true) {
         if (!modelId) modelId = ""
         modelId = modelId.toLowerCase()
+        const model = models[modelId]
+        // See if policy prevents online models (caelestia4: before the list, which leaves them out then)
+        if (model && !root.modelAllowed(model)) {
+            root.addMessage(
+                Translation.tr("Online models disallowed\n\nControlled by `policies.ai` config option"),
+                root.interfaceRole
+            );
+            return;
+        }
         if (modelList.indexOf(modelId) !== -1) {
-            const model = models[modelId]
-            // See if policy prevents online models
-            if (Config.options.policies.ai === 2 && !model.endpoint.includes("localhost")) {
-                root.addMessage(
-                    Translation.tr("Online models disallowed\n\nControlled by `policies.ai` config option"),
-                    root.interfaceRole
-                );
-                return;
-            }
             if (setPersistentState) Persistent.states.ai.model = modelId;
             if (feedback) root.addMessage(Translation.tr("Model set to %1").arg(model.name), root.interfaceRole);
             if (feedback && root.currentTool === "functions" && !root.modelHasTools(model)) // caelestia4
@@ -972,6 +990,8 @@ Singleton {
                 console.log("[AI] A request is still running: not starting another");
                 return;
             }
+            // caelestia4: here too, for a tool's result: the policy may have changed since the message was sent
+            if (root.refusedOnline()) return;
             const model = models[currentModelId];
 
             // Fetch API keys if needed
@@ -1043,7 +1063,7 @@ Singleton {
 
             /* Create command string */
             let scriptRequestContent = ""
-            scriptRequestContent += `curl --no-buffer "${endpoint}"`
+            scriptRequestContent += `curl --no-buffer${Safety.noProxy(endpoint)} "${endpoint}"` // caelestia4: a local model without a proxy
                 + ` ${headerString}`
                 + (authHeader ? ` ${authHeader}` : "")
                 + ` --data '${CF.StringUtils.shellSingleQuoteEscape(JSON.stringify(data))}'`
@@ -1183,6 +1203,7 @@ Singleton {
             root.addMessage(Translation.tr("The assistant is still working. Wait for it, or stop it first."), root.interfaceRole);
             return false;
         }
+        if (root.refusedOnline()) return false; // caelestia4: before the message is added, so the input keeps it
         root.startTurn();
         const question = root.addMessage(message, "user");
         if (question) { // caelestia4: the one question of this turn (Link)
@@ -1208,6 +1229,7 @@ Singleton {
         const message = root.messageByID[id];
         if (message.role !== "assistant") return;
         if (root.isBusy()) return; // caelestia4
+        if (root.refusedOnline()) return; // caelestia4: before the old answer is removed
         const oldTurn = message.turnId; // caelestia4: the turn whose answer is made again (below)
         // Remove all messages after this one
         for (let i = root.messageIDs.length - 1; i >= messageIndex; i--) {

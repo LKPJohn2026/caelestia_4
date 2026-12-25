@@ -2,6 +2,7 @@ import QtQuick
 import qs.modules.common
 import qs.modules.common.functions as CF
 import "interactions.js" as Interactions
+import "safety.js" as Safety
 
 // caelestia4: Gemini through the Interactions API (api_format "gemini-interactions"), replacing end-4's
 // generateContent strategy (GeminiApiStrategy, kept for user-defined "gemini" models). Logic in interactions.js.
@@ -101,7 +102,7 @@ ApiStrategy {
         }
         // caelestia4: an empty body (disk full) is an error here, not a request. On stdout, which is what the chat shows
         s += '[ -s "$dir/request.full.json" ] || { printf "%s\\n" ' + q(root.notBuiltText) + '; exit 1; }\n';
-        s += `curl --no-buffer -sS ${q(root.endpoint)} -H 'Content-Type: application/json' ${buildAuthorizationHeader("API_KEY")} --data-binary @"$dir/request.full.json"\n`;
+        s += `curl --no-buffer -sS${Safety.noProxy(root.endpoint)} ${q(root.endpoint)} -H 'Content-Type: application/json' ${buildAuthorizationHeader("API_KEY")} --data-binary @"$dir/request.full.json"\n`;
         return s;
     }
 }

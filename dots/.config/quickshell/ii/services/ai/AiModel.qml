@@ -16,6 +16,7 @@ import QtQuick;
  * - extraParams: Extra parameters to be passed to the model. This is a JSON object.
  * - is_ollama, capabilities (caelestia4): set for the local Ollama models; capabilities is what the server lists for
  *   the model (e.g. "tools"), or null when it doesn't say
+ * - cloud (caelestia4): the local Ollama server passes this model's requests on to another machine
  */
 
 QtObject {
@@ -34,4 +35,5 @@ QtObject {
     property var extraParams: ({})
     property bool is_ollama: false
     property var capabilities: null
+    property bool cloud: false
 }

@@ -96,8 +96,9 @@ server=$!
 for _ in $(seq 1 200); do [[ -s $T/port ]] && break; sleep 0.1; done
 [[ -s $T/port ]] || { echo "ai-loop: the stand-in server did not start"; exit 2; }
 
+# The proxy is one nothing listens on: a request to a model on this machine that went through it would fail
 out=$(env -i PATH="$T/bin:$PATH" LANG=C.UTF-8 HOME="$home" XDG_CONFIG_HOME="$home/.config" XDG_STATE_HOME="$home/.local/state" \
-  XDG_CACHE_HOME="$home/.cache" XDG_DATA_HOME="$home/.local/share" XDG_RUNTIME_DIR="$T/run" \
+  XDG_CACHE_HOME="$home/.cache" XDG_DATA_HOME="$home/.local/share" XDG_RUNTIME_DIR="$T/run" http_proxy=http://127.0.0.1:1 \
   STUB_PORT="$(cat "$T/port")" STUB_LOG="$T/requests.jsonl" QT_QPA_PLATFORM=offscreen QS_DISABLE_CRASH_HANDLER=1 \
   AI_LOOP_SLEEP_TAG="$sleep_tag" AI_LOOP_DECOY=decoy-not-a-secret dbus-run-session -- timeout 120 qs -p "$shell" --no-color 2>&1)
 status=$?

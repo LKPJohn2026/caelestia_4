@@ -18,7 +18,12 @@ Singleton {
             property var extraModels: [{ "name": "Test", "endpoint": "http://127.0.0.1:" + Quickshell.env("STUB_PORT") + "/v1/chat/completions",
                 "model": "test", "requires_key": false, "api_format": "openai" },
                 { "name": "Gem", "endpoint": "http://127.0.0.1:" + Quickshell.env("STUB_PORT") + "/gemini",
-                "model": "gem", "requires_key": false, "api_format": "gemini" }]
+                "model": "gem", "requires_key": false, "api_format": "gemini" },
+                // For local models only: one elsewhere, and one a local server passes on
+                { "name": "Online", "endpoint": "http://localhost.example:" + Quickshell.env("STUB_PORT") + "/v1/chat/completions",
+                "model": "online", "requires_key": false, "api_format": "openai" },
+                { "name": "Far", "endpoint": "http://127.0.0.1:" + Quickshell.env("STUB_PORT") + "/v1/chat/completions",
+                "model": "far:cloud", "requires_key": false, "api_format": "openai" }]
             property int maxSteps: 3
             property int maxTurnTokens: 0
             property int commandTimeout: 3

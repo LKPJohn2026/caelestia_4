@@ -93,6 +93,19 @@ function configKeyProblem(key) {
     return "";
 }
 
+// Whether a model's address is this machine: http(s) and a host that is exactly localhost, 127.0.0.1 or [::1]. The
+// rest of the address is judged strictly too (no user info, nothing the shell or curl would read as more than one
+// address), since Ai.qml writes it into a script: what isn't plainly local counts as online
+function localEndpoint(url) {
+    return /^https?:\/\/(localhost|127\.0\.0\.1|\[::1\])(:[0-9]{1,5})?(\/[A-Za-z0-9._~%\/:=&?+-]*)?$/i.test(String(url ?? ""));
+}
+
+// The curl option for a request to that address: nothing for an online one. curl sends a request for localhost to a proxy
+// too (http_proxy, all_proxy or ~/.curlrc, without an exception for it), and the whole chat would go there
+function noProxy(url) {
+    return localEndpoint(url) ? " --noproxy '*'" : "";
+}
+
 // A /key get message (the "API key:" template in any language: a short label, then the key alone in a txt fence).
 // Chats saved before /key get became ephemeral hold the key in plain text: such a message is never saved, and is
 // dropped from a chat file when it loads (Ai.qml loadChat)

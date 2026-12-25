@@ -11,7 +11,7 @@ const assert = require("assert");
 const { spawnSync } = require("child_process");
 const II = path.join(__dirname, "../../../dots/.config/quickshell/ii");
 const whole = fs.readFileSync(path.join(II, "services/ai/ollama.js"), "utf8");
-const O = new Function(whole.replace(/^\.pragma library\s*/, "") + "\nreturn { modelList, hasTools, contextLength, smallForTools, MIN_TOOL_CONTEXT };")();
+const O = new Function(whole.replace(/^\.pragma library\s*/, "") + "\nreturn { modelList, cloudName, hasTools, contextLength, smallForTools, MIN_TOOL_CONTEXT };")();
 let n = 0;
 const ok = name => { n++; console.log(`ok: ${name}`); };
 
@@ -37,6 +37,12 @@ const ok = name => { n++; console.log(`ok: ${name}`); };
     assert.strictEqual(O.hasTools({ 0: "completion", 1: "tools", length: 2 }), true);
     assert.strictEqual(O.hasTools({ 0: "completion", length: 1 }), false);
     for (const no of [null, undefined, [], ["completion"], "tools", { tools: true }, ["Tools"]]) assert.strictEqual(O.hasTools(no), false, JSON.stringify(no));
+    // one the server passes on to another machine: it says so, or the tag does
+    assert.deepStrictEqual(O.modelList(JSON.stringify([{ name: "a:1b", cloud: true }, { name: "b:1b", cloud: false }, { name: "c:1b", cloud: "yes" }, "gpt-oss:120b-cloud"])),
+        [{ name: "a:1b", capabilities: null, cloud: true }, { name: "b:1b", capabilities: null }, { name: "c:1b", capabilities: null },
+         { name: "gpt-oss:120b-cloud", capabilities: null, cloud: true }]);
+    assert.deepStrictEqual(["glm:cloud", "x/y:120b-cloud", "Z:CLOUD", "cloud", "cloud:8b", "my-cloud:latest", "x:cloudy", "x:1b-cloud-q4", undefined].map(O.cloudName),
+        [true, true, true, false, false, false, false, false, false]);
     ok("the model list: capabilities from the server, unknown is no tools");
 }
 
@@ -91,9 +97,12 @@ printf 'NAME ID SIZE MODIFIED\\nllama3:8b abc 4.7GB today\\nphi4:latest def 9GB 
             // the server's list with capabilities: one request, no ollama command
             fs.writeFileSync(path.join(T, "tags.json"), JSON.stringify({ models: [
                 { name: "qwen3.5:2b", details: { context_length: 262144 }, capabilities: ["completion", "tools"] },
-                { name: "plain:1b", capabilities: ["completion"] }, { nome: "junk" }] }));
+                { name: "plain:1b", capabilities: ["completion"] }, { nome: "junk" },
+                { name: "far:1", capabilities: ["completion"], remote_model: "far:1", remote_host: "https://ollama.com:443" },
+                { name: "near:1", capabilities: ["completion"], remote_host: "" }] }));
             fs.writeFileSync(path.join(T, "curl.log"), "");
-            assert.deepStrictEqual(run(), [{ name: "qwen3.5:2b", capabilities: ["completion", "tools"] }, { name: "plain:1b", capabilities: ["completion"] }]);
+            assert.deepStrictEqual(run(), [{ name: "qwen3.5:2b", capabilities: ["completion", "tools"] }, { name: "plain:1b", capabilities: ["completion"] },
+                { name: "far:1", capabilities: ["completion"], cloud: true }, { name: "near:1", capabilities: ["completion"] }]);
             const log = fs.readFileSync(path.join(T, "curl.log"), "utf8");
             assert.ok(log.includes("http://localhost:11434/api/tags") && !log.includes("/api/show"), log);
             // an older server: no capabilities in the list, so each model is asked

@@ -12,8 +12,15 @@ function isModelName(name) {
     return typeof name === "string" && /^[A-Za-z0-9][A-Za-z0-9._:\/-]{0,199}$/.test(name);
 }
 
+// A model whose tag says that Ollama runs it on its own servers ("glm:cloud", "gpt-oss:120b-cloud"): the local server
+// only passes the chat on. For names from the `ollama` command or the user's own list, which say nothing else
+function cloudName(name) {
+    return typeof name === "string" && /:([^:]*-)?cloud$/i.test(name);
+}
+
 // text: one JSON array, of { "name", "capabilities": [..] | null } (the HTTP API) or of plain names (the `ollama`
-// command, which doesn't say what a model can do). -> [{ name, capabilities: [string] | null }], null = not known.
+// command, which doesn't say what a model can do). -> [{ name, capabilities: [string] | null }], null = not known;
+// with cloud: true for one that runs on another machine (the server names its host, or its tag says so).
 // What can't be read gives []
 function modelList(text) {
     let data;
@@ -30,7 +37,9 @@ function modelList(text) {
         seen[name] = true;
         const caps = item !== null && typeof item === "object" && Array.isArray(item.capabilities)
             ? item.capabilities.filter(c => typeof c === "string") : null;
-        out.push({ "name": name, "capabilities": caps });
+        const model = { "name": name, "capabilities": caps };
+        if (cloudName(name) || (item !== null && typeof item === "object" && item.cloud === true)) model.cloud = true;
+        out.push(model);
     }
     return out;
 }

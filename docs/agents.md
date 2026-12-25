@@ -423,6 +423,24 @@ and that `settings.py` and `machine-map.py` are the way to read and change it; t
   started, or in the Ollama app's settings. A reply with the tools off, or one after which the server did not
   answer or did not list the model, does not count: it is asked again after the next one.
 
+### Local models only
+
+With **Allow AI** on **Local models only** (`policies.ai` 2), the chat sends to this PC and nowhere else.
+
+- A model counts as local when its address is `http` or `https` and its host is exactly `localhost`, `127.0.0.1` or
+  `[::1]`. A server elsewhere in your network is not local. The request goes straight to it, past a proxy the session
+  has set (`http_proxy`, `all_proxy`, `~/.curlrc`).
+- Ollama's cloud models are refused although the local server answers for them: it passes the chat on. They are known by
+  the host the server names for them, or by a tag that ends in `cloud`.
+- The policy is checked at every request: a message, Regenerate, and each request that carries a tool's result. A model
+  chosen before the policy was set sends nothing; your text stays in the input. `/model` and its list only offer local
+  models then.
+- An attachment is refused with a model of the older `gemini` format, which uploads files to Google first.
+- What another program on `localhost` does with a chat can't be seen from here. A proxy that forwards to an online
+  service counts as local.
+- The cookie clock's **Match the wallpaper** is a switch of its own, off by default: it sends the wallpaper to Gemini
+  whatever this policy says.
+
 ### Settings
 
 All under `ai.` in `config.json`, on Nexus > Panels > Assistant. The assistant cannot change them itself: the whole
