@@ -58,9 +58,28 @@ Singleton {
 
     // ---- days
 
-    function today(): string {
-        const d = DateTime.clock.date;
+    // The day a Date is in, here
+    function dayOf(d: date): string {
         return Days.key(d.getFullYear(), d.getMonth() + 1, d.getDate());
+    }
+
+    function today(): string {
+        return root.dayOf(DateTime.clock.date);
+    }
+
+    // What is left of today: its holidays, then the events that aren't over, [{time, title, holiday}]
+    readonly property var ahead: {
+        const now = Qt.formatTime(DateTime.clock.date, "HH:mm");
+        const day = root.today();
+        return [...root.holidaysOn(day).map(k => ({
+                        time: "",
+                        title: root.holidayName(k),
+                        holiday: true
+                    })), ...root.eventsOn(day).filter(e => !e.time || (e.end || e.time) >= now).map(e => ({
+                        time: root.timeText(e),
+                        title: e.title,
+                        holiday: false
+                    }))];
     }
 
     // At noon, for the texts: no time zone's summer time begins or ends then

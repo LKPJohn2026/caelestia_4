@@ -7,6 +7,7 @@ import qs.modules.common.widgets
 ;import qs.modules.common.functions
 import qs.modules.common.widgets.widgetCanvas
 import qs.modules.caelestia.background.pcwidgets
+import "../../../../../services/calendar/days.js" as Days
 
 AbstractBackgroundWidget {
     id: root
@@ -79,26 +80,15 @@ AbstractBackgroundWidget {
     function getMonthMatrix(date) {
         const year  = date.getFullYear()
         const month = date.getMonth()
-        const firstOfMonth   = new Date(year, month, 1)
-        const startOffset    = (firstOfMonth.getDay() - root.firstDay + 7) % 7
-        const daysInMonth    = new Date(year, month + 1, 0).getDate()
-        const daysInPrevMonth = new Date(year, month, 0).getDate()
-
+        // caelestia4: every cell knows its date, the days of the months beside this one too
+        const first = Days.number(year, month + 1, 1)
+        const startOffset = ((first + 1) % 7 - root.firstDay + 7) % 7 // (first, not date: that can be any day of the month)
         let cells = []
-        for (let i = 0; i < startOffset; i++)
-            cells.push({ day: daysInPrevMonth - startOffset + i + 1, currentMonth: false, isToday: false })
-
-        for (let d = 1; d <= daysInMonth; d++) {
-            const isToday = monthShift === 0
-                && d === today.getDate()
-                && month === today.getMonth()
-                && year  === today.getFullYear()
-            cells.push({ day: d, currentMonth: true, isToday: isToday })
-        }
-
-        let nextDay = 1
-        while (cells.length < 42) {
-            cells.push({ day: nextDay++, currentMonth: false, isToday: false })
+        for (let i = 0; i < 42; i++) {
+            const [y, m, d] = Days.date(first - startOffset + i)
+            const key = Days.key(y, m, d)
+            const currentMonth = m === month + 1
+            cells.push({ key: key, day: d, currentMonth: currentMonth, isToday: currentMonth && key === root.dayKey })
         }
 
         let weeks = []
@@ -117,6 +107,53 @@ AbstractBackgroundWidget {
 
     property var weeks: getMonthMatrix(viewingDate)
 
+    // caelestia4: a day that is open in place of the month (CalendarWidgetDay). Only in the two sizes that have room for it,
+    // and never while the screen is locked: the widgets can show there, and what the events are is nobody else's business
+    // (the dots and the holidays stay)
+    property bool dayOpen: false
+    property string shownDay: ""
+    readonly property bool canOpenDay: (sizeMode === "2x2" || sizeMode === "2x3") && !GlobalStates.screenLocked
+    onCanOpenDayChanged: if (!canOpenDay) dayOpen = false
+    onDayOpenChanged: GlobalStates.desktopWidgetKeyboardFocus = dayOpen
+    Component.onDestruction: if (root.dayOpen) GlobalStates.desktopWidgetKeyboardFocus = false
+
+    // The day under a click. Asked here, as a MouseArea or a TapHandler in the cell would keep the widget from being
+    // dragged by a day
+    onClicked: mouse => {
+        if (mouse.button !== Qt.LeftButton || (mouse.modifiers & Qt.ControlModifier)) return
+        const cell = dayAt(card, mouse.x, mouse.y)
+        if (cell) root.showDay(cell.key)
+    }
+    function dayAt(item, x, y) {
+        if (!item.visible) return null
+        if (item instanceof DayCell) return item.opens && item.contains(item.mapFromItem(root, x, y)) ? item : null
+        for (const child of item.children) {
+            const cell = dayAt(child, x, y)
+            if (cell) return cell
+        }
+        return null
+    }
+
+    function showDay(key) {
+        if (!root.canOpenDay) return
+        root.shownDay = key
+        root.dayOpen = true
+        Qt.callLater(root.backToLine)
+    }
+
+    // A press on the widget takes the keyboard from the day's line, and a click selects the widget: the next Backspace,
+    // meant for the text, would take the calendar off the desktop. So while a day is open neither stays (called later,
+    // as AbstractWidget does its part in the click, which comes after the release)
+    signal lineWanted
+    onReleased: mouse => {
+        if (root.dayOpen && mouse.button === Qt.LeftButton) Qt.callLater(root.backToLine)
+    }
+    function backToLine() {
+        if (!root.dayOpen) return
+        root.selected = false
+        root.lineWanted()
+    }
+
     implicitWidth:  card.implicitWidth
     implicitHeight: card.implicitHeight
 
@@ -125,15 +162,24 @@ AbstractBackgroundWidget {
     }
 
     component DayCell: Rectangle {
+        id: cell
         property int day: 0
         property bool currentMonth: true
         property bool isToday: false
         property bool bold: false
+        // caelestia4: its date, a dot for its events, a day off in red. `opens`: a click opens it (the widget's onClicked)
+        property string key: ""
+        property bool opens: false
+        readonly property bool hasEvents: key !== "" && CalendarEvents.eventsOn(key).length > 0
+        readonly property bool holiday: key !== "" && CalendarEvents.holidaysOn(key).length > 0
 
         implicitWidth: 28
         implicitHeight: 28
         radius: 14
         color: isToday ? Appearance.colors.colPrimary : "transparent"
+
+        Accessible.role: opens ? Accessible.Button : Accessible.StaticText
+        Accessible.name: key !== "" ? CalendarEvents.spoken(key) : ""
 
         StyledText {
             anchors.centerIn: parent
@@ -142,8 +188,26 @@ AbstractBackgroundWidget {
             font.weight: parent.bold || parent.isToday ? Font.Bold : Font.Normal
             color: parent.isToday
                 ? Appearance.colors.colOnPrimary
+                : parent.holiday ? Appearance.colors.colError
                 : Appearance.colors.colOnPrimaryContainer
             opacity: parent.currentMonth ? 1.0 : 0.3
+        }
+
+        Rectangle {
+            anchors.horizontalCenter: parent.horizontalCenter
+            anchors.bottom: parent.bottom
+            anchors.bottomMargin: 2
+            visible: cell.hasEvents
+            width: 4
+            height: 4
+            radius: 2
+            color: cell.isToday ? Appearance.colors.colOnPrimary : Appearance.colors.colPrimary
+            opacity: cell.currentMonth ? 1.0 : 0.3
+        }
+
+        HoverHandler {
+            enabled: cell.opens
+            cursorShape: Qt.PointingHandCursor
         }
     }
 
@@ -162,6 +226,27 @@ AbstractBackgroundWidget {
                 if (root.sizeMode === "1x2") return oneByTwoContent
                 if (root.sizeMode === "2x3") return twoByThreeContent
                 return twoByTwoContent
+            }
+        }
+
+        // caelestia4: over the whole month in 2x2; 2x3 has it in place of its right part, below
+        Loader {
+            anchors { fill: parent; margins: 14 }
+            active: root.dayOpen && root.sizeMode === "2x2"
+            sourceComponent: dayPage
+        }
+
+        Component {
+            id: dayPage
+            CalendarWidgetDay {
+                id: openDay
+                day: root.shownDay
+                onClosed: root.dayOpen = false
+
+                Connections {
+                    target: root
+                    function onLineWanted() { openDay.takeKeyboard() }
+                }
             }
         }
 
@@ -273,22 +358,12 @@ AbstractBackgroundWidget {
                             implicitWidth: (card.implicitWidth - 28) / 7
                             implicitHeight: 28
 
-                            Rectangle {
+                            DayCell {
                                 anchors.centerIn: parent
-                                width: 28; height: 28
-                                radius: 14
-                                color: modelData.isToday ? Appearance.colors.colPrimary : "transparent"
-
-                                StyledText {
-                                    anchors.centerIn: parent
-                                    text: modelData.day
-                                    font.pixelSize: Appearance.font.basePixelSize.smaller
-                                    font.weight: modelData.isToday ? Font.Bold : Font.Normal
-                                    color: modelData.isToday
-                                        ? Appearance.colors.colOnPrimary
-                                        : Appearance.colors.colOnPrimaryContainer
-                                    opacity: modelData.currentMonth ? 1.0 : 0.3
-                                }
+                                key: modelData.key
+                                day: modelData.day
+                                currentMonth: modelData.currentMonth
+                                isToday: modelData.isToday
                             }
                         }
                     }
@@ -304,6 +379,7 @@ AbstractBackgroundWidget {
             ColumnLayout {
                 anchors { fill: parent; margins: 16 }
                 spacing: 4
+                visible: !root.dayOpen
 
                 RowLayout {
                     Layout.fillWidth: true
@@ -393,6 +469,9 @@ AbstractBackgroundWidget {
                                         day: modelData.day
                                         currentMonth: modelData.currentMonth
                                         isToday: modelData.isToday
+                                        key: modelData.key
+                                        opens: root.canOpenDay
+                                        Accessible.onPressAction: root.showDay(key)
                                     }
                                 }
                             }
@@ -457,9 +536,16 @@ AbstractBackgroundWidget {
                     color: ColorUtils.transparentize(Appearance.colors.colLayer0, 0.8)
                     radius: (Appearance.rounding?.verylarge ?? 30) - 8
 
+                    Loader {
+                        anchors { fill: parent; margins: 10 }
+                        active: root.dayOpen
+                        sourceComponent: dayPage
+                    }
+
                     ColumnLayout {
                         anchors { fill: parent; margins: 10 }
                         spacing: 4
+                        visible: !root.dayOpen
 
                         RowLayout {
                             Layout.alignment: Qt.AlignHCenter
@@ -495,7 +581,10 @@ AbstractBackgroundWidget {
                                             required property var modelData
                                             day: modelData.day
                                             currentMonth: modelData.currentMonth
-                                            isToday: modelData.currentMonth && modelData.day === root.today.getDate()
+                                            isToday: modelData.isToday
+                                            key: modelData.key
+                                            opens: root.canOpenDay
+                                            Accessible.onPressAction: root.showDay(key)
                                         }
                                     }
                                 }

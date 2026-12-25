@@ -37,7 +37,7 @@ source tools/lib-fill-submodules.sh
 fill_submodules "$shell" || exit 2
 # Only the services the end4pc files use (and what those need): the rest of qs.services needs a compositor
 # (PanelWindow) to load at all. A service an end4pc file starts using must be added here.
-keep=(AppLauncher AppSearch Audio Battery BluetoothStatus DateTime GlobalFocusGrab HyprlandData HyprlandXkb
+keep=(AppLauncher AppSearch Audio Battery BluetoothStatus CalendarEvents DateTime GlobalFocusGrab HyprlandData HyprlandXkb
   MprisController Network ResourceUsage SystemInfo TimerService Todo TrayService Translation)
 args=()
 for k in "${keep[@]}"; do args+=(! -name "$k.qml"); done

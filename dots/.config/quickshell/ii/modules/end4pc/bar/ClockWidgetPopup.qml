@@ -1,4 +1,4 @@
-// Ported from pctrade/end4-pC fdbcc08 (GPL-3.0-or-later as upstream), modules/ii/bar/ClockWidgetPopup.qml; caelestia4 changes: the fork's bar popup (end4pc widgets), the date from the shell's clock, open to-dos counted once
+// Ported from pctrade/end4-pC fdbcc08 (GPL-3.0-or-later as upstream), modules/ii/bar/ClockWidgetPopup.qml; caelestia4 changes: the fork's bar popup (end4pc widgets), the date from the shell's clock, open to-dos counted once, the calendar's events and holidays (CalendarEvents)
 import qs.modules.common
 import qs.modules.common.widgets
 import qs.modules.end4pc.widgets
@@ -71,6 +71,9 @@ StyledPopup {
                                date.getFullYear() === t.getFullYear()
                     }
 
+                    readonly property string day: CalendarEvents.dayOf(date)
+                    readonly property bool holiday: CalendarEvents.holidaysOn(day).length > 0
+
                     Layout.fillWidth: true
                     implicitHeight: Appearance.scaled(56) // a layout takes a later change of implicitHeight, not of height
                     radius: Appearance.rounding.normal
@@ -101,10 +104,62 @@ StyledPopup {
                                 ? Appearance.font.pixelSize.normal
                                 : Appearance.font.pixelSize.small
                             font.weight: isToday ? Font.Bold : Font.Normal
-                            color: isToday
+                            color: holiday ? Appearance.colors.colError
+                                : isToday
                                 ? Appearance.colors.colPrimary
                                 : Appearance.colors.colOnLayer1
                         }
+                    }
+
+                    // caelestia4: a day with events
+                    Rectangle {
+                        anchors.horizontalCenter: parent.horizontalCenter
+                        anchors.bottom: parent.bottom
+                        anchors.bottomMargin: 4
+                        visible: CalendarEvents.eventsOn(parent.day).length > 0
+                        width: 4
+                        height: 4
+                        radius: 2
+                        color: Appearance.colors.colPrimary
+                    }
+                }
+            }
+        }
+
+        // caelestia4: what is left of today: its holiday and the next events
+        Column {
+            width: parent.width
+            spacing: 2
+            visible: CalendarEvents.ahead.length > 0
+
+            Repeater {
+                model: CalendarEvents.ahead.slice(0, 3)
+                delegate: RowLayout {
+                    required property var modelData
+                    width: parent.width
+                    spacing: 6
+
+                    MaterialSymbol {
+                        text: modelData.holiday ? "celebration" : "event"
+                        iconSize: Appearance.font.pixelSize.normal
+                        color: modelData.holiday ? Appearance.colors.colError : Appearance.colors.colPrimary
+                    }
+
+                    StyledText {
+                        textFormat: Text.PlainText
+                        visible: text !== ""
+                        text: modelData.time
+                        font.pixelSize: Appearance.font.pixelSize.smaller
+                        color: Appearance.colors.colOnSurfaceVariant
+                    }
+
+                    StyledText {
+                        Layout.fillWidth: true
+                        textFormat: Text.PlainText
+                        text: modelData.title
+                        font.pixelSize: Appearance.font.pixelSize.smaller
+                        color: Appearance.colors.colOnLayer1
+                        elide: Text.ElideRight
                     }
                 }
             }

@@ -14158,9 +14158,6 @@ msgstr "有時間的行程提前多久提醒。沒有時間的行程在當天 8:
 msgid "Lunar dates"
 msgstr "農曆日期"
 
-msgid "Marks public holidays in the dashboard's calendar. Worked out on this computer; extra days off announced each year are not included"
-msgstr "在儀表板的行事曆中標出國定假日。由這台電腦計算；不包括每年另行公布的額外假日"
-
 msgid "Remind me"
 msgstr "提醒我"
 
@@ -14208,3 +14205,12 @@ msgstr "越南"
 
 msgid "week"
 msgstr "週"
+
+msgid "For every calendar of the shell, under Language & region"
+msgstr "適用於 Shell 的所有行事曆，位於「語言與地區」"
+
+msgid "Holidays and reminders"
+msgstr "國定假日和提醒"
+
+msgid "Marks public holidays in the dashboard's calendar, the desktop calendar and the bar's clock card. Worked out on this computer; extra days off announced each year are not included"
+msgstr "在儀表板的行事曆、桌面行事曆和工作列的時鐘卡片中標出國定假日。由這台電腦計算；不包括每年另行公布的額外假日"
