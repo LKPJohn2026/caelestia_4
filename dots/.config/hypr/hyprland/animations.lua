@@ -184,12 +184,42 @@ M.styles = STYLES
 
 local set = hl.animation
 local yours = {} -- the animations set in custom/, in their order (see below)
+local current = "default"
+local fading = false -- see M.fade_workspaces
+
+-- How workspaces change now: your own animation, else the style's, else the standard one. While they have to fade, one
+-- that slides sideways fades instead, and not slower than 0.35 s; one that moves up and down stays as it is
+local function set_workspaces()
+    local spec
+    for _, list in ipairs({ BASE, STYLES[current], yours }) do
+        for _, s in ipairs(list) do
+            if s.leaf == "workspaces" then spec = s end
+        end
+    end
+    local style = spec.style or "slide"
+    if fading and spec.enabled ~= false and style:find("^slide") and not style:find("vert", 1, true) then
+        local copy = {}
+        for key, value in pairs(spec) do copy[key] = value end
+        copy.style, copy.speed = "fade", math.min(spec.speed or 3.5, 3.5)
+        spec = copy
+    end
+    set(spec)
+end
 
 -- Changes to a style; a name that isn't one gives the standard look. BASE goes first, so nothing of the last style stays
 function M.apply(name)
+    current = STYLES[name] and name or "default"
     for _, spec in ipairs(BASE) do set(spec) end
-    for _, spec in ipairs(STYLES[name] or {}) do set(spec) end
+    for _, spec in ipairs(STYLES[current]) do set(spec) end
     for _, spec in ipairs(yours) do set(spec) end
+    if fading then set_workspaces() end
+end
+
+-- For the scrolling layout (layouts.lua says why). Only "workspaces" is set, the one the lock screen puts back
+function M.fade_workspaces(on)
+    if on == fading then return end
+    fading = on
+    set_workspaces()
 end
 
 -- The style picked in Nexus. No file yet, a broken one or an unknown name: the standard look

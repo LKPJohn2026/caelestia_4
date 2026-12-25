@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# caelestia4: the notifications Hyprland's Lua sends (keybinds.lua, specialws.lua), in the shell's language: the
+# caelestia4: the notifications Hyprland's Lua sends (keybinds.lua, specialws.lua, layouts.lua), in the shell's language: the
 # compositor only starts this script, and the texts are looked up here.
 # Usage: hypr-notice.sh close-key | vm-on | vm-off | specialws-unreadable [REASON] | specialws-malformed APP |
-#        specialws-missing NAMES | no-uwsm
+#        specialws-missing NAMES | layout-scrolling | layout-tiled | no-uwsm
 source "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/tr.sh"
 notify() { notify-send -a Hyprland "$@"; }
 # shellcheck disable=SC2088 # as people write it, not a path to open
@@ -30,6 +30,12 @@ case "${1:-}" in
         notify -- "$(tr_ "Special workspaces: not installed: %1" "${2:-}")" \
             "$(tr_ "Install it, or set another app under \"toggles\" in %1" "$apps_file")"
         ;;
+    # -e: shown for a moment, not kept in the list
+    layout-scrolling)
+        notify -e -- "$(tr_ "Scrolling layout is on for this workspace")" \
+            "$(tr_ "Super+Y switches it. Super+Shift+Y changes a column's width.")"
+        ;;
+    layout-tiled) notify -e -- "$(tr_ "Scrolling layout is off for this workspace")" ;;
     no-uwsm)
         # In a window of Hyprland's own (hyprland-guiutils, which it depends on): the shell is what shows notifications,
         # and without uwsm there is no shell, so one would leave the screen empty
@@ -50,7 +56,7 @@ case "${1:-}" in
         fi
         ;;
     *)
-        echo "Usage: $0 close-key | vm-on | vm-off | specialws-unreadable [REASON] | specialws-malformed APP | specialws-missing NAMES | no-uwsm" >&2
+        echo "Usage: $0 close-key | vm-on | vm-off | specialws-unreadable [REASON] | specialws-malformed APP | specialws-missing NAMES | layout-scrolling | layout-tiled | no-uwsm" >&2
         exit 2
         ;;
 esac

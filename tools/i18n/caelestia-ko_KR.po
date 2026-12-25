@@ -2926,6 +2926,45 @@ msgstr "Dwindle(둘로 분할)"
 msgid "Master (one big window)"
 msgstr "Master(큰 창 하나)"
 
+msgid "Scrolling (side by side, off the screen)"
+msgstr "스크롤(나란히, 화면 밖까지)"
+
+msgid "New column width"
+msgstr "새 열 너비"
+
+msgid "Scrolling layout: how much of the screen a new window takes"
+msgstr "스크롤 레이아웃: 새 창이 화면에서 차지하는 비율"
+
+msgid "A lone window fills the screen"
+msgstr "창이 하나면 화면 채우기"
+
+msgid "Scrolling layout: off keeps the column width, also for a single window"
+msgstr "스크롤 레이아웃: 끄면 창이 하나여도 열 너비를 유지합니다"
+
+msgid "Bring a column into view"
+msgstr "열을 화면에 들이는 방식"
+
+msgid "Scrolling layout: where the window you focus goes"
+msgstr "스크롤 레이아웃: 포커스된 창이 놓이는 위치"
+
+msgid "Move as little as possible"
+msgstr "최소한만 이동"
+
+msgid "Centre it"
+msgstr "가운데로"
+
+msgid "scrolling"
+msgstr "스크롤"
+
+msgid "strip"
+msgstr "띠"
+
+msgid "column width"
+msgstr "열 너비"
+
+msgid "wide screen"
+msgstr "와이드 화면"
+
 msgid "Keyboard"
 msgstr "키보드"
 
@@ -4007,6 +4046,22 @@ msgstr "가짜 전체 화면"
 msgctxt "keybind: Window"
 msgid "Pin"
 msgstr "고정"
+
+msgctxt "keybind: Window"
+msgid "Smaller split or column"
+msgstr "분할 또는 열 줄이기"
+
+msgctxt "keybind: Window"
+msgid "Larger split or column"
+msgstr "분할 또는 열 늘리기"
+
+msgctxt "keybind: Window"
+msgid "Scrolling layout on this workspace"
+msgstr "이 작업 공간에 스크롤 레이아웃"
+
+msgctxt "keybind: Window"
+msgid "Next column width"
+msgstr "다음 열 너비"
 
 msgctxt "keybind: Window"
 msgid "Send to workspace <Number>"

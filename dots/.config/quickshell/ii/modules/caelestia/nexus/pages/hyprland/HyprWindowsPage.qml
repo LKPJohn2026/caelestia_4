@@ -183,6 +183,18 @@ PageBase {
             setting: "h:dwindle:preserve_split"
         }
 
+        StepperRow {
+            setting: "h:scrolling:column_width"
+        }
+
+        ToggleRow {
+            setting: "h:scrolling:fullscreen_on_one_column"
+        }
+
+        SelectRow {
+            setting: "h:scrolling:focus_fit_method"
+        }
+
         ToggleRow {
             setting: "h:general:resize_on_border"
         }

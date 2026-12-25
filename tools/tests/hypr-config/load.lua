@@ -78,7 +78,9 @@ end
 real.get_monitors = function() return { { name = "OLD-1", description = "", physical_width = 0, physical_height = 0 } } end
 local setAnimation = function() return handle end
 real.animation = setAnimation
-for _, n in ipairs({ "workspace_rule", "curve", "gesture",
+local setGesture = function() return handle end
+real.gesture = setGesture
+for _, n in ipairs({ "workspace_rule", "curve",
     "env", "exec_cmd", "dispatch", "device", "permission", "unbind" }) do
     real[n] = function() return handle end
 end
@@ -95,7 +97,7 @@ local want = { "hyprland.lib", "hyprland.services", "hyprland.services.create_cu
     "custom.variables", "hyprland.env", "custom.env", "hyprland.execs", "hyprland.general", "hyprland.x11scale", "hyprland.input",
     "hyprland.animations", "hyprland.rules", "hyprland.gaming", "hyprland.colors", "hyprland.userbinds", "hyprland.keybinds",
     "hyprland.specialws", "hyprland.lib.json", "hyprland.resizer", "hyprland.session", "custom.execs", "custom.general", "custom.rules",
-    "custom.gaming", "custom.keybinds", "hyprland.shellOverrides.main" }
+    "custom.gaming", "custom.keybinds", "hyprland.shellOverrides.main", "hyprland.layouts" }
 check(table.concat(order, " ") == table.concat(want, " "), "load order: " .. table.concat(order, " "))
 check(counts["hyprland/lib"] == nil and counts["hyprland/services/create_custom_config"] == nil,
     "no slash requires (each file is loaded once)")
@@ -104,8 +106,10 @@ check(idx("hyprland.variables") < idx("hyprland.execs") and idx("custom.variable
     "the variables load before execs, general and rules")
 check(effectsAt and effectsAt >= idx("custom.gaming") and effectsAt < idx("custom.keybinds"),
     "the game effect rule comes after custom/gaming.lua (a game added there gets the effects)")
-check(idx("hyprland.shellOverrides.main") == #order, "the shell overrides (Nexus) load last: Nexus wins over custom/")
+check(idx("hyprland.shellOverrides.main") == #order - 1, "the shell overrides (Nexus) load last: Nexus wins over custom/")
+check(order[#order] == "hyprland.layouts", "then the workspaces' own layouts, which need the one Nexus set")
 check(hl.animation == setAnimation, "animations.lua stops taking animations for yours once everything has loaded")
+check(hl.gesture == setGesture, "and input.lua gestures")
 
 check(sendPicker and sendPicker.float and sendPicker.center and sendPicker.size and
     sendPicker.size[1] == "(monitor_w*0.45)" and sendPicker.size[2] == "(monitor_h*0.45)",
@@ -176,6 +180,11 @@ from("misc.vrr", "hyprland/gaming.lua", 2)
 from("misc.render_unfocused_fps", "hyprland/gaming.lua", 60)
 from("misc.session_lock_xray", "hyprland/general.lua", false)
 from("general.gaps_in", "hyprland/general.lua", 4)
+-- (these three are also the defaults Nexus shows: registry/RegHyprland.qml)
+from("scrolling.column_width", "hyprland/general.lua", 0.5)
+from("scrolling.fullscreen_on_one_column", "hyprland/general.lua", true)
+from("scrolling.focus_fit_method", "hyprland/general.lua", 1)
+from("binds.client_requested_fs_uses_layout_handler", "hyprland/input.lua", false)
 from("input.kb_layout", "hyprland/input.lua", "us")
 from("input.follow_mouse", "hyprland/input.lua", 1)
 from("cursor.zoom_factor", "hyprland/input.lua", 1)

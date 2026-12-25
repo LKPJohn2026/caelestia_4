@@ -114,6 +114,14 @@ hl.config({
         smart_resizing = false
         -- precise_mouse_move = true,
     },
+    -- caelestia4: the layout Nexus and Super+Y can pick (layouts.lua). With a second screen beside this one, a column
+    -- past the edge lies where that screen is. Hyprland 0.57 neither draws it there nor gives it the pointer (it looks
+    -- only at the windows of the workspace that screen shows), so nothing of ours guards against that
+    scrolling = {
+        column_width = 0.5,
+        fullscreen_on_one_column = true,
+        focus_fit_method = 1 -- 0 centres the column you focus, 1 moves the strip as little as possible
+    },
 
     misc = {
         disable_hyprland_logo = true,

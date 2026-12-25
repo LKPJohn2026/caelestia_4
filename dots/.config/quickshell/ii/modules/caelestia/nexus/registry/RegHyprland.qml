@@ -504,7 +504,7 @@ QtObject {
                 section: Tr.mark("Tiling & focus"),
                 title: Tr.mark("Tiling layout"),
                 desc: Tr.mark("How new windows share the screen"),
-                keywords: [Tr.mark("layout"), Tr.mark("tiling"), Tr.mark("dwindle"), Tr.mark("master"), Tr.mark("windows")],
+                keywords: [Tr.mark("layout"), Tr.mark("tiling"), Tr.mark("dwindle"), Tr.mark("master"), Tr.mark("scrolling"), Tr.mark("columns"), Tr.mark("windows")],
                 type: "enum",
                 options: [
                     {
@@ -514,6 +514,10 @@ QtObject {
                     {
                         value: "master",
                         label: Tr.mark("Master (one big window)")
+                    },
+                    {
+                        value: "scrolling",
+                        label: Tr.mark("Scrolling (side by side, off the screen)")
                     }
                 ],
                 default: "dwindle"
@@ -530,6 +534,49 @@ QtObject {
                     id: "h:general:layout",
                     value: "dwindle"
                 }
+            },
+            // caelestia4: no `requires` on these three: Super+Y can turn the layout on for one workspace
+            "h:scrolling:column_width": {
+                route: "hyprland/windows",
+                section: Tr.mark("Tiling & focus"),
+                title: Tr.mark("New column width"),
+                desc: Tr.mark("Scrolling layout: how much of the screen a new window takes"),
+                keywords: [Tr.mark("scrolling"), Tr.mark("columns"), Tr.mark("strip"), Tr.mark("column width"), Tr.mark("wide screen")],
+                type: "real",
+                min: 0.2,
+                max: 1,
+                step: 0.05,
+                unit: "%",
+                scale: 100,
+                default: 0.5
+            },
+            "h:scrolling:fullscreen_on_one_column": {
+                route: "hyprland/windows",
+                section: Tr.mark("Tiling & focus"),
+                title: Tr.mark("A lone window fills the screen"),
+                desc: Tr.mark("Scrolling layout: off keeps the column width, also for a single window"),
+                keywords: [Tr.mark("scrolling"), Tr.mark("columns"), Tr.mark("strip"), Tr.mark("column width"), Tr.mark("wide screen")],
+                type: "bool",
+                default: true
+            },
+            "h:scrolling:focus_fit_method": {
+                route: "hyprland/windows",
+                section: Tr.mark("Tiling & focus"),
+                title: Tr.mark("Bring a column into view"),
+                desc: Tr.mark("Scrolling layout: where the window you focus goes"),
+                keywords: [Tr.mark("scrolling"), Tr.mark("columns"), Tr.mark("strip"), Tr.mark("centre")],
+                type: "enum",
+                options: [
+                    {
+                        value: 1,
+                        label: Tr.mark("Move as little as possible")
+                    },
+                    {
+                        value: 0,
+                        label: Tr.mark("Centre it")
+                    }
+                ],
+                default: 1
             },
             "h:general:resize_on_border": {
                 route: "hyprland/windows",

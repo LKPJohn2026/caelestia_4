@@ -3212,6 +3212,45 @@ msgstr "Dwindle (chia đôi)"
 msgid "Master (one big window)"
 msgstr "Master (một cửa sổ lớn)"
 
+msgid "Scrolling (side by side, off the screen)"
+msgstr "Cuộn (xếp cạnh nhau, tràn ra ngoài màn hình)"
+
+msgid "New column width"
+msgstr "Độ rộng cột mới"
+
+msgid "Scrolling layout: how much of the screen a new window takes"
+msgstr "Bố cục cuộn: cửa sổ mới chiếm bao nhiêu màn hình"
+
+msgid "A lone window fills the screen"
+msgstr "Cửa sổ duy nhất chiếm cả màn hình"
+
+msgid "Scrolling layout: off keeps the column width, also for a single window"
+msgstr "Bố cục cuộn: tắt thì giữ độ rộng cột, kể cả khi chỉ có một cửa sổ"
+
+msgid "Bring a column into view"
+msgstr "Đưa cột vào tầm nhìn"
+
+msgid "Scrolling layout: where the window you focus goes"
+msgstr "Bố cục cuộn: cửa sổ được chọn sẽ nằm ở đâu"
+
+msgid "Move as little as possible"
+msgstr "Di chuyển ít nhất có thể"
+
+msgid "Centre it"
+msgstr "Đưa vào giữa"
+
+msgid "scrolling"
+msgstr "cuộn"
+
+msgid "strip"
+msgstr "dải"
+
+msgid "column width"
+msgstr "độ rộng cột"
+
+msgid "wide screen"
+msgstr "màn hình rộng"
+
 msgid "Keyboard"
 msgstr "Bàn phím"
 
@@ -4628,6 +4667,22 @@ msgstr "Giả lập toàn màn hình"
 msgctxt "keybind: Window"
 msgid "Pin"
 msgstr "Ghim"
+
+msgctxt "keybind: Window"
+msgid "Smaller split or column"
+msgstr "Thu hẹp phần chia hoặc cột"
+
+msgctxt "keybind: Window"
+msgid "Larger split or column"
+msgstr "Mở rộng phần chia hoặc cột"
+
+msgctxt "keybind: Window"
+msgid "Scrolling layout on this workspace"
+msgstr "Bố cục cuộn trên không gian làm việc này"
+
+msgctxt "keybind: Window"
+msgid "Next column width"
+msgstr "Độ rộng cột tiếp theo"
 
 msgctxt "keybind: Window"
 msgid "Send to workspace <Number>"

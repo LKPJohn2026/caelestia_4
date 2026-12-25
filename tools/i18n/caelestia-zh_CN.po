@@ -2926,6 +2926,45 @@ msgstr "Dwindle（对半分割）"
 msgid "Master (one big window)"
 msgstr "Master（一个大窗口）"
 
+msgid "Scrolling (side by side, off the screen)"
+msgstr "滚动（并排，可超出屏幕）"
+
+msgid "New column width"
+msgstr "新列宽度"
+
+msgid "Scrolling layout: how much of the screen a new window takes"
+msgstr "滚动布局：新窗口占屏幕的多少"
+
+msgid "A lone window fills the screen"
+msgstr "单个窗口占满屏幕"
+
+msgid "Scrolling layout: off keeps the column width, also for a single window"
+msgstr "滚动布局：关闭后，只有一个窗口时也保持列宽"
+
+msgid "Bring a column into view"
+msgstr "将列移入视野"
+
+msgid "Scrolling layout: where the window you focus goes"
+msgstr "滚动布局：获得焦点的窗口移到哪里"
+
+msgid "Move as little as possible"
+msgstr "尽量少移动"
+
+msgid "Centre it"
+msgstr "居中"
+
+msgid "scrolling"
+msgstr "滚动"
+
+msgid "strip"
+msgstr "长条"
+
+msgid "column width"
+msgstr "列宽"
+
+msgid "wide screen"
+msgstr "宽屏"
+
 msgid "Keyboard"
 msgstr "键盘"
 
@@ -4007,6 +4046,22 @@ msgstr "伪全屏"
 msgctxt "keybind: Window"
 msgid "Pin"
 msgstr "固定"
+
+msgctxt "keybind: Window"
+msgid "Smaller split or column"
+msgstr "缩小分割或列"
+
+msgctxt "keybind: Window"
+msgid "Larger split or column"
+msgstr "放大分割或列"
+
+msgctxt "keybind: Window"
+msgid "Scrolling layout on this workspace"
+msgstr "此工作区使用滚动布局"
+
+msgctxt "keybind: Window"
+msgid "Next column width"
+msgstr "下一个列宽"
 
 msgctxt "keybind: Window"
 msgid "Send to workspace <Number>"

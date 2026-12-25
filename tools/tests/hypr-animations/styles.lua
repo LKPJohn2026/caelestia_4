@@ -179,4 +179,36 @@ hl.animation({ leaf = "workspaces", enabled = true, speed = 7, bezier = "menu_de
 M.apply("slow")
 check(last.workspaces.style == "slide" and last.workspaces.speed == 12, "what is set after the config has loaded isn't kept")
 
+-- the fade the scrolling layout asks for
+M.finish()
+for _, name in ipairs(names) do
+    with_style(name)
+    M, last = load_module()
+    local before = all(last)
+    local ws = last.workspaces
+    local sideways = ws.style == "slide" or ws.style:find("^slidefade ") ~= nil
+    M.fade_workspaces(true)
+    local now = last.workspaces
+    local good = sideways and now.style == "fade" and now.speed == math.min(ws.speed, 3.5) and now.bezier == ws.bezier
+        or not sideways and text(now) == text(ws)
+    M.apply("minimal")
+    M.apply(name)
+    good = good and text(last.workspaces) == text(now)
+    M.fade_workspaces(false)
+    check(good and all(last) == before, name .. ": " .. (sideways and "fades instead of sliding sideways" or "stays as it is")
+        .. ", also when picked live, and then as before")
+end
+with_style("default")
+M, last = load_module()
+hl.animation({ leaf = "workspaces", enabled = true, speed = 2, bezier = "stall" })
+M.finish()
+M.fade_workspaces(true)
+check(last.workspaces.style == "fade" and last.workspaces.speed == 2 and last.workspaces.bezier == "stall",
+    "your own, which slides when it names no style, fades too")
+M, last = load_module()
+hl.animation({ leaf = "workspaces", enabled = false })
+M.finish()
+M.fade_workspaces(true)
+check(last.workspaces.enabled == false, "switched off by you, it stays off")
+
 os.exit(fails == 0 and 0 or 1)

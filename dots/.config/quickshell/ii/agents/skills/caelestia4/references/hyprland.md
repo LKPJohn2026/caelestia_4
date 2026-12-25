@@ -13,7 +13,8 @@ The config is Lua (Hyprland 0.55 or newer). Run `machine-map.py` for the version
 4. `custom/nexus-keybinds.lua` when it exists, then `hyprland/keybinds`, `hyprland/resizer`, `hyprland/session`
 5. `custom/execs.lua`, `custom/general.lua`, `custom/rules.lua`, `custom/gaming.lua`, `custom/keybinds.lua`
 6. `workspaces.lua` and `monitors.lua` when they exist
-7. `hyprland/shellOverrides/main.lua`, last
+7. `hyprland/shellOverrides/main.lua`
+8. the layouts Super+Y gave single workspaces (`hyprland/layouts.lua`), last
 
 Later files win. So the user's `custom/` files override the defaults, and the shell's overrides win over both: a
 setting changed in Nexus beats the same key in `custom/general.lua` until it is reset in Nexus.
@@ -33,6 +34,7 @@ All paths are under `~/.config/hypr/`.
 | `hypridle-timeouts.conf` | Nexus > Power & idle | read only |
 | `hyprland/colors.lua`, `hyprlock/colors.conf` | the colour scheme | read only |
 | `hyprlock/strings.conf`, `hyprlock/layout.conf`, `hyprlock/lockwall.conf` | the lock screen scripts and settings | read only |
+| `~/.local/state/caelestia4/workspace-layouts` (not under `~/.config/hypr/`) | Super+Y | read only |
 | `workspaces.lua`, `xdph.conf` | created once, then the user's | edit, after asking |
 
 An edit to a "replaced at every update" file is lost at the next update. An edit to a generated file is lost the
@@ -90,6 +92,18 @@ shortcuts in `custom/keybinds.lua`. Check `list` first so the keys are free: a b
 on the same keys. `keep_default = true` in its options lets both run.
 
 Some shortcuts to know: Super+I opens Nexus, Ctrl+Super+R restarts the shell, Super+L locks.
+
+## Layouts
+
+The layout of every workspace is Nexus > Hyprland > Windows & effects > Tiling layout (`h:general:layout`): `dwindle`,
+`master` or `scrolling`, where windows stand side by side in a strip that runs past the screen's edges. Super+Y turns
+scrolling on or off for the workspace in front only, and that is kept; Super+Shift+Y steps through the preset column
+widths; Super+; and Super+' make the split or the column smaller or larger in any layout. Super+arrows move the focus,
+also to a column off the screen. While any workspace scrolls, all workspace changes fade instead of sliding sideways,
+because the columns off the screen would slide over the other workspace, and the three-finger pinch makes a window
+fullscreen only when the fingers are lifted. To give a workspace a layout, tell the user to press Super+Y there: it wins
+over a rule for that workspace in `workspaces.lua` or `custom/`. If it seems to do nothing, look there for a rule for
+several workspaces (`r[1-9]`) with a `layout`, after one for that workspace alone: that one still wins.
 
 The assistant's shortcuts, in the defaults:
 

@@ -2926,6 +2926,45 @@ msgstr "Dwindle（2分割）"
 msgid "Master (one big window)"
 msgstr "Master（大きなウィンドウ1つ）"
 
+msgid "Scrolling (side by side, off the screen)"
+msgstr "スクロール（横に並べ、画面の外まで）"
+
+msgid "New column width"
+msgstr "新しい列の幅"
+
+msgid "Scrolling layout: how much of the screen a new window takes"
+msgstr "スクロールレイアウト：新しいウィンドウが画面に占める割合"
+
+msgid "A lone window fills the screen"
+msgstr "1つだけのウィンドウは画面いっぱいに"
+
+msgid "Scrolling layout: off keeps the column width, also for a single window"
+msgstr "スクロールレイアウト：オフにすると、ウィンドウが1つでも列の幅を保ちます"
+
+msgid "Bring a column into view"
+msgstr "列を画面内に入れる方法"
+
+msgid "Scrolling layout: where the window you focus goes"
+msgstr "スクロールレイアウト：アクティブなウィンドウの位置"
+
+msgid "Move as little as possible"
+msgstr "動きを最小限にする"
+
+msgid "Centre it"
+msgstr "中央に置く"
+
+msgid "scrolling"
+msgstr "スクロール"
+
+msgid "strip"
+msgstr "帯"
+
+msgid "column width"
+msgstr "列の幅"
+
+msgid "wide screen"
+msgstr "ワイド画面"
+
 msgid "Keyboard"
 msgstr "キーボード"
 
@@ -4007,6 +4046,22 @@ msgstr "全画面を偽装"
 msgctxt "keybind: Window"
 msgid "Pin"
 msgstr "ピン留め"
+
+msgctxt "keybind: Window"
+msgid "Smaller split or column"
+msgstr "分割または列を狭くする"
+
+msgctxt "keybind: Window"
+msgid "Larger split or column"
+msgstr "分割または列を広くする"
+
+msgctxt "keybind: Window"
+msgid "Scrolling layout on this workspace"
+msgstr "このワークスペースをスクロールレイアウトにする"
+
+msgctxt "keybind: Window"
+msgid "Next column width"
+msgstr "次の列の幅"
 
 msgctxt "keybind: Window"
 msgid "Send to workspace <Number>"

@@ -164,6 +164,7 @@ Status legend:
 | `caelestia resizer`: auto-resize / float / centre / PiP rules per window | ✅ | hyprland/resizer.lua (upstream's Lua listeners): picture-in-picture floated, pinned, ¼ screen height, bottom-right (also when the title comes late); Bitwarden popups; float_50_60/60_70/70_80 tags; Super+Alt+Backslash PiP, Ctrl+Super+Alt+Backslash reset size |
 | `caelestia install` / `update` | 🔁 Equivalent | tools/install-main.sh; tools/sync-upstreams.sh (Caelestia), tools/sync-end4.sh (picks end-4 commits) |
 | Hyprland config: animations, decoration, gestures, groups, input, rules | 🔁 Equivalent | end-4's Hyprland config + Settings > Windows / Input; 13 window animation styles to pick from (Hyprland > Windows & effects, hyprland/animations.lua), an `hl.animation` in custom/general.lua wins over them |
+| Hyprland's scrolling layout (not in upstream) | ✅ added | Hyprland > Windows & effects > Tiling layout for every workspace, Super+Y for one (hyprland/layouts.lua, kept in ~/.local/state/caelestia4/workspace-layouts), Super+Shift+Y for the next column width. Workspaces fade while one scrolls. A second screen beside a strip needs no guard: Hyprland 0.57 neither draws a column there nor gives it the pointer |
 | Gestures: 4-finger workspace swipe, 4-finger up/down | ✅ | + 3-finger move / pinch fullscreen (end-4) |
 | uwsm session files | ✅ | own setup (tools/uwsm-setup.sh), uwsm-only |
 | App themes: foot, fish, starship, fastfetch, btop | ✅ | foot, fish, starship themed; btop + fastfetch now too (apptheme.py) |

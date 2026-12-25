@@ -242,15 +242,24 @@ hl.bind("SUPER + SHIFT + ALT + Q", hl.dsp.exec_cmd("hyprctl kill"), { descriptio
 
 --# Window split ratio
 --#/# binde = SUPER, ;/',, -- Adjust split ratio
-hl.bind("SUPER + Semicolon", hl.dsp.layout("splitratio -0.1"), { repeating = true })
-hl.bind("SUPER + Apostrophe", hl.dsp.layout("splitratio +0.1"), { repeating = true })
+-- caelestia4: in the words of the layout in front, and the scrolling layout for one workspace (layouts.lua)
+hl.bind("SUPER + Semicolon", function() require("hyprland.layouts").resize(-1) end,
+    { repeating = true, description = "Window: Smaller split or column" })
+hl.bind("SUPER + Apostrophe", function() require("hyprland.layouts").resize(1) end,
+    { repeating = true, description = "Window: Larger split or column" })
+hl.bind("SUPER + Y", function() require("hyprland.layouts").toggle() end,
+    { description = "Window: Scrolling layout on this workspace" })
+hl.bind("SUPER + SHIFT + Y", function() require("hyprland.layouts").next_width() end,
+    { description = "Window: Next column width" })
 --# Positioning mode
 hl.bind("SUPER + ALT + Space", hl.dsp.window.float({ action = "toggle" }), { description = "Window: Float/Tile" })
-hl.bind("SUPER + D", hl.dsp.window.fullscreen({ mode = "maximized", action = "toggle" }),
+-- caelestia4: layout_aware = false: focusing another window ends it in the scrolling layout too, as in the others
+-- (input.lua, at client_requested_fs_uses_layout_handler, has the reason, and does the same for the pinch)
+hl.bind("SUPER + D", hl.dsp.window.fullscreen({ mode = "maximized", action = "toggle", layout_aware = false }),
     { description = "Window: Maximize" })
-hl.bind("SUPER + F", hl.dsp.window.fullscreen({ mode = "fullscreen", action = "toggle" }),
+hl.bind("SUPER + F", hl.dsp.window.fullscreen({ mode = "fullscreen", action = "toggle", layout_aware = false }),
     { description = "Window: Fullscreen" })
-hl.bind("SUPER + ALT + F", hl.dsp.window.fullscreen_state({ internal = 0, client = 3, action = "toggle" }),
+hl.bind("SUPER + ALT + F", hl.dsp.window.fullscreen_state({ internal = 0, client = 3, action = "toggle", layout_aware = false }),
     { description = "Window: Fullscreen spoof" })
 hl.bind("SUPER + P", hl.dsp.window.pin(), { description = "Window: Pin" })
 

@@ -2926,6 +2926,45 @@ msgstr "Dwindle（對半分割）"
 msgid "Master (one big window)"
 msgstr "Master（一個大視窗）"
 
+msgid "Scrolling (side by side, off the screen)"
+msgstr "捲動（並排，可超出螢幕）"
+
+msgid "New column width"
+msgstr "新欄寬度"
+
+msgid "Scrolling layout: how much of the screen a new window takes"
+msgstr "捲動版面配置：新視窗佔螢幕的多少"
+
+msgid "A lone window fills the screen"
+msgstr "單一視窗佔滿螢幕"
+
+msgid "Scrolling layout: off keeps the column width, also for a single window"
+msgstr "捲動版面配置：關閉後，只有一個視窗時也保持欄寬"
+
+msgid "Bring a column into view"
+msgstr "將欄移入畫面"
+
+msgid "Scrolling layout: where the window you focus goes"
+msgstr "捲動版面配置：取得焦點的視窗移到哪裡"
+
+msgid "Move as little as possible"
+msgstr "盡量少移動"
+
+msgid "Centre it"
+msgstr "置中"
+
+msgid "scrolling"
+msgstr "捲動"
+
+msgid "strip"
+msgstr "長條"
+
+msgid "column width"
+msgstr "欄寬"
+
+msgid "wide screen"
+msgstr "寬螢幕"
+
 msgid "Keyboard"
 msgstr "鍵盤"
 
@@ -4007,6 +4046,22 @@ msgstr "偽裝全螢幕"
 msgctxt "keybind: Window"
 msgid "Pin"
 msgstr "釘選"
+
+msgctxt "keybind: Window"
+msgid "Smaller split or column"
+msgstr "縮小分割或欄"
+
+msgctxt "keybind: Window"
+msgid "Larger split or column"
+msgstr "放大分割或欄"
+
+msgctxt "keybind: Window"
+msgid "Scrolling layout on this workspace"
+msgstr "此工作區使用捲動版面配置"
+
+msgctxt "keybind: Window"
+msgid "Next column width"
+msgstr "下一個欄寬"
 
 msgctxt "keybind: Window"
 msgid "Send to workspace <Number>"
