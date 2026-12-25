@@ -15135,9 +15135,6 @@ msgstr "Dịch vụ của shell"
 msgid "A service of the shell is missing, off or out of date"
 msgstr "Một dịch vụ của shell bị thiếu, đang tắt hoặc đã cũ"
 
-msgid "Running the installer again puts this right"
-msgstr "Chạy lại trình cài đặt sẽ khắc phục việc này"
-
 msgid "Copies of the shell"
 msgstr "Số bản shell đang chạy"
 
@@ -15322,3 +15319,45 @@ msgstr "Đã bỏ qua"
 
 msgid "Show again"
 msgstr "Hiện lại"
+
+msgid "End process %1"
+msgstr "Kết thúc tiến trình %1"
+
+msgid "In a terminal, one by one; asks for the password"
+msgstr "Trong cửa sổ dòng lệnh, từng tệp một; sẽ hỏi mật khẩu"
+
+msgid "Install the fonts"
+msgstr "Cài phông chữ"
+
+msgid "It is still there"
+msgstr "Vấn đề vẫn còn"
+
+msgid "Merge them"
+msgstr "Hợp nhất"
+
+msgid "Open %1"
+msgstr "Mở %1"
+
+msgid "Open Plugins"
+msgstr "Mở trang Plugin"
+
+msgid "Repair"
+msgstr "Sửa"
+
+msgid "Repair installs and turns on all of them again"
+msgstr "Nút Sửa sẽ cài và bật lại tất cả"
+
+msgid "Repairing…"
+msgstr "Đang sửa…"
+
+msgid "Restart %1"
+msgstr "Khởi động lại %1"
+
+msgid "That is no longer needed"
+msgstr "Không còn cần nữa"
+
+msgid "The repair failed: %1"
+msgstr "Sửa không thành công: %1"
+
+msgid "What was off starts at the next login"
+msgstr "Dịch vụ đang tắt sẽ chạy từ lần đăng nhập sau"

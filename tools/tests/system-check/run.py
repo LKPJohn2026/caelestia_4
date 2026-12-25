@@ -10,8 +10,11 @@ from a table. Nothing of the real system is read or asked. Checked:
 2. A command that is missing, fails or never answers makes its own check "unknown" or "skipped", and no other.
 3. Only commands that look are run, and the home folder is as it was, down to the times.
 4. A secret in another program's text doesn't come out. A folder that is mounted on demand isn't touched.
-5. The page has a sentence for every check and every reason the script can give, and no other. The lists of packages and
-   units are the installer's.
+5. --repair: the exact commands of each repair, and what is refused: a finding that isn't there any more, a unit that isn't
+   the shell's, a process that is the unit's own, its child, another program's or not a copy of the shell. A unit that
+   starts but ends again isn't called repaired, nor is anything the next check can't tell.
+6. The page has a sentence for every check and every reason the script can give, and no other. The lists of packages and
+   units are the installer's, and the page offers the script's repairs, each for its check.
 """
 import json
 import os
@@ -43,7 +46,8 @@ def check(cond, msg, detail=""):
     fails += not cond
 
 
-# Every stub: logs its argv as one JSON line, then answers with the first row of its table that its arguments start with
+# Every stub: logs its argv as one JSON line, then answers with the first row of its table that its arguments start with. A
+# list of texts is one for each call, the last of them for all that follow
 STUB = """#!{py} -I
 import json, os, sys, time
 name, args = os.path.basename(sys.argv[0]), sys.argv[1:]
@@ -53,6 +57,9 @@ for start, code, text in json.load(open(os.environ["SC_DIR"] + "/table.json")).g
     if args[:len(start)] == start:
         if code == "hang":
             time.sleep(600)
+        if isinstance(text, list):
+            asked = [json.loads(l) for l in open(os.environ["SC_DIR"] + "/log")]
+            text = text[min(sum(a[0] == name and a[1:][:len(start)] == start for a in asked), len(text)) - 1]
         sys.stdout.write(text)
         sys.exit(code)
 sys.exit(97)
@@ -72,7 +79,8 @@ class Case:
         self.dir = Path(tempfile.mkdtemp(dir=tmp))
         self.home, self.root, self.bin = self.dir / "home", self.dir / "root", self.dir / "bin"
         self.config, self.clone = self.home / ".config", self.dir / "clone"
-        self.env = {"HYPRLAND_INSTANCE_SIGNATURE": "test"}
+        # (a unit that was started again is looked at once, unless a case waits for what it says next)
+        self.env = {"HYPRLAND_INSTANCE_SIGNATURE": "test", "C4_CHECK_STAYS": "0"}
         self.bin.mkdir()
         for name in ["systemctl", "qs", "pacman", "hyprctl", "df", "uname", "pacdiff", "coredumpctl", "journalctl", *OPTIONAL]:
             self.stub(name)
@@ -176,7 +184,8 @@ LOOKS = [["systemctl", "--user", "list-units", "--state=failed"], ["systemctl", 
          ["systemctl", "--user", "show", "-p", "MainPID", "--value"], ["qs", "--version"], ["qs", "list", "--all", "--json"],
          ["pacman", "-Q"], ["pacman", "-Qqo"], ["hyprctl", "-j", "configerrors"], ["df", "-B1", "--output=avail", "--"],
          ["uname", "-r"], ["pacdiff", "-o", "--nocolor"], ["coredumpctl", "list"], ["journalctl", "--user", "-u"],
-         ["hyprctl", "monitors"], ["systemctl", "--user", "show", "caelestia4-shell.service"]]
+         ["hyprctl", "monitors"], ["systemctl", "--user", "show", "caelestia4-shell.service"],
+         ["systemctl", "--user", "show", "-p", "ActiveState,SubState,NRestarts", "--"]]
 
 tmp = tempfile.mkdtemp()
 details = set()
@@ -314,6 +323,93 @@ try:
         x.answer("df", [], 0, "x"), x.answer("systemctl", ["--user", "is-enabled", ALL_UNITS[0]], 1, "enabled\n")),
         {i: "unknown" for i in ("hyprland", "shell-copies", "disk", "shell-units")})
 
+    # ---- repairs
+    def repaired(what, name, key, change, want, commands=None):
+        """change breaks a case; then --repair name key ends with want (code, or (code, words on stderr)); the commands that
+        change something are exactly these"""
+        case = Case(tmp)
+        change(case)
+        p = case.command("--repair", name, key)
+        code, words = want if isinstance(want, tuple) else (want, "")
+        did = [l for l in case.log() if not any(l[:len(k)] == k for k in LOOKS)] if (case.dir / "log").exists() else []
+        check(p.returncode == code and words in p.stderr and len(p.stderr.splitlines()) == bool(words) and not p.stdout
+              and did == (commands or []), f"--repair {name}: {what}", (p.returncode, p.stderr, did))
+
+    unit = "caelestia4-cliphist@text.service"
+    user = ["systemctl", "--user"]
+
+    def unit_failed(name, *answers):
+        return lambda x: (x.answer("systemctl", ["--user", "list-units"], 0, failed(name)),
+                          [x.answer("systemctl", ["--user", *a[0]], *a[1:]) for a in answers])
+    def shows(*states):
+        """What systemd says of a unit, one after the other: (ActiveState, SubState, NRestarts)"""
+        return ["show", "-p", "ActiveState,SubState,NRestarts", "--", unit], 0, [
+            "ActiveState={}\nSubState={}\nNRestarts={}\n".format(*s) for s in states]
+    up, again = ("active", "running", 0), ("activating", "auto-restart", 0)
+    fine = (["reset-failed"], 0), (["restart"], 0), shows(up)
+    both = [[*user, "reset-failed", "--", unit], [*user, "restart", "--", unit]]
+    repaired("a unit of the shell is started again", "user-units", unit, unit_failed(unit, *fine), 0, both)
+    repaired("one that fails again", "user-units", unit, unit_failed(unit, fine[0], (["restart"], 1)), (1, "systemctl ended with 1"), both)
+
+    # systemd's own tries: `restart` went well, and the unit is only failed some tries later. Nothing here waits for a time:
+    # the case ends when the stub says "failed"
+    def loops(x):
+        x.env["C4_CHECK_STAYS"] = "60"
+        unit_failed(unit, *fine[:2], shows(up, again, ("active", "running", 1), ("failed", "failed", 4)))(x)
+    ended = (1, "it ended again right after its start")
+    repaired("one that ends right after its start, until systemd gives up", "user-units", unit, loops, ended, both)
+    repaired("one that systemd is still trying", "user-units", unit, unit_failed(unit, *fine[:2], shows(again)), ended, both)
+    repaired("one that ended and is up for now", "user-units", unit, unit_failed(unit, *fine[:2], shows(("active", "running", 2))), ended, both)
+    repaired("one that ended well by itself", "user-units", unit, unit_failed(unit, *fine[:2], shows(("inactive", "dead", 0))), 0, both)
+    repaired("systemd doesn't say how it is", "user-units", unit, unit_failed(unit, *fine[:2], (["show"], 1)), (1, "can't be told whether"), both)
+    repaired("one that runs by now", "user-units", unit, lambda x: None, 3)
+    repaired("another program's", "user-units", "app@one.service", unit_failed("app@one.service", *fine), (1, "isn't one of the shell's"))
+    repaired("a key like an option", "user-units", "--now", unit_failed(unit, *fine), 3)
+    repaired("it can't be told", "user-units", unit, lambda x: x.answer("systemctl", ["--user", "list-units"], 1), (1, "can't be told"))
+    repaired("nothing here for that", "disk", "/", lambda x: x.answer("df", df + ["/"], 0, "Avail\n5\n"), (1, "can't be repaired here"))
+
+    def setup_script(text):
+        return lambda x: (x.write(x.clone / "tools/uwsm-setup.sh", text), x.write(x.guard, "older"))
+    repaired("the clone's script is run", "shell-units", "shell-guard.sh", setup_script("systemctl --user set-up-ran"), (1, "ended with 97"),
+             [[*user, "set-up-ran"]])
+    repaired("and done", "shell-units", "shell-guard.sh", setup_script("exit 0"), 0)
+    repaired("its last line, without a secret", "shell-units", "shell-guard.sh",
+             setup_script(f"echo one >&2; echo 'token={secret}' >&2; exit 1"), (1, "token=<removed>"))
+
+    # A process of ours, to be ended or left alone; what /proc says of it is real but for its program's name
+    def process(what, want, ends, exe="/usr/bin/quickshell (deleted)", main=MAIN, parent=1, listed=True):
+        proc = subprocess.Popen([sys.executable, "-I", "-c", "print('up', flush=True); input()"], stdin=subprocess.PIPE, stdout=subprocess.PIPE)
+        proc.stdout.readline()
+
+        def change(x):
+            folder = x.root / f"proc/{proc.pid}"
+            x.write(folder / "stat", f"{proc.pid} (a) b) S {parent} 1 1 0")
+            (folder / "exe").symlink_to(exe)
+            x.write(x.root / f"proc/{MAIN + 1}/stat", f"{MAIN + 1} (qs) S {MAIN} 1 1 0")
+            pid = proc.pid if main == "own" else main
+            x.answer("systemctl", ["--user", "show", "-p", "MainPID"], 0, f"{pid}\n")
+            x.answer("qs", ["list"], 0, x.instances(MAIN, proc.pid) if listed else x.instances(MAIN, 99))
+        repaired(what, "shell-copies", str(proc.pid), change, want)
+        if not ends:
+            check(proc.poll() is None, "and it goes on")
+            proc.stdin.close()
+        # (left alone, it ends by itself, as its input has ended)
+        check(proc.wait(60) == (-15 if ends else 1), "it was ended, by TERM" if ends else "no signal came")
+    process("a second shell", 0, True)
+    process("the unit's own shell", 3, False, main="own")
+    process("a child of the unit's shell", (1, "belongs to caelestia4-shell.service"), False, parent=MAIN + 1)
+    process("a process of another program", (1, "isn't a shell of yours"), False, exe="/usr/bin/other")
+    process("one that Quickshell doesn't name", 3, False, listed=False)
+
+    # ---- what the page says after a repair: the adapter's own function, run in node
+    adapter = (II / "modules/caelestia/adapters/SystemCheck.qml").read_text()
+    code = "".join(re.search(rf"^    function {f}\(.*?^    \}}\n", adapter, re.S | re.M)[0] for f in ("bad", "outcome"))
+    code = re.sub(r": (var|string|bool)\b", "", code)
+    asked = [[[{"id": "fonts", "state": s, "items": [{"key": k, "detail": ""}] if k else []}], "fonts", "caveat"]
+             for s, k in (("ok", ""), ("notice", "caveat"), ("notice", "pacifico"), ("unknown", ""), ("skipped", ""))] + [[[], "fonts", "caveat"]]
+    p = subprocess.run(["node", "-e", f"{code}\nconsole.log({json.dumps(asked)}.map(a => outcome(...a)).join())"], capture_output=True, text=True)
+    check(p.stdout.strip() == "fixed,still,fixed,unknown,fixed,unknown", "after a repair: fixed, still there, or it can't be told", p.stdout + p.stderr)
+
     # ---- the page's texts
     page = PAGE.read_text()
     block = re.search(r"property var texts: \(\{\n(.*?)\n        \}\)", page, re.S)[1]
@@ -321,6 +417,14 @@ try:
     check(len(shown) == len(set(shown)) and set(shown) == ids, "the page has a name, a title and a hint for every check", set(shown) ^ ids)
     why = set(re.findall(r'^ +"(\w+)": Tr', re.search(r"const why = \{\n(.*?)\n        \};", page, re.S)[1], re.M))
     check(details - {""} == why, "and words for every reason the script gives", (details - {""}) ^ why)
+    said = re.search(r"NexusActions\.toast\(\{\n(.*?)\n +\}\[outcome\]", page, re.S)[1]
+    check(set(re.findall(r"^ +(\w+): Tr", said, re.M)) == {"fixed", "still", "gone", "unknown"}, "and for every way a repair can end")
+    script = SCRIPT.read_text()
+    offered = set(re.findall(r'case "([\w-]+)":', re.search(r"function run\(.*?SystemCheck\.repair\(", page, re.S)[0]))
+    check(offered == set(re.findall(r'"([\w-]+)": \w+', re.search(r"^REPAIRS = \{(.*)\}$", script, re.M)[1])),
+          "the page offers the script's own repairs, and no other as such", offered)
+    check(re.search(r"\^\((caelestia4-\|xdg-desktop-portal)\)", page) and re.search(r'r"\((caelestia4-\|xdg-desktop-portal)\)', script),
+          "and for the same units")
 finally:
     shutil.rmtree(tmp, ignore_errors=True)
 

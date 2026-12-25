@@ -13901,9 +13901,6 @@ msgstr "셸 서비스"
 msgid "A service of the shell is missing, off or out of date"
 msgstr "셸 서비스가 없거나 꺼져 있거나 오래되었습니다"
 
-msgid "Running the installer again puts this right"
-msgstr "설치 프로그램을 다시 실행하면 해결됩니다"
-
 msgid "Copies of the shell"
 msgstr "셸 중복 실행"
 
@@ -14088,3 +14085,45 @@ msgstr "무시한 항목"
 
 msgid "Show again"
 msgstr "다시 표시"
+
+msgid "End process %1"
+msgstr "프로세스 %1 종료"
+
+msgid "In a terminal, one by one; asks for the password"
+msgstr "터미널에서 하나씩 진행하며 암호를 묻습니다"
+
+msgid "Install the fonts"
+msgstr "글꼴 설치"
+
+msgid "It is still there"
+msgstr "문제가 아직 남아 있습니다"
+
+msgid "Merge them"
+msgstr "병합"
+
+msgid "Open %1"
+msgstr "%1 열기"
+
+msgid "Open Plugins"
+msgstr "“플러그인” 열기"
+
+msgid "Repair"
+msgstr "복구"
+
+msgid "Repair installs and turns on all of them again"
+msgstr "“복구”를 누르면 모두 다시 설치하고 켭니다"
+
+msgid "Repairing…"
+msgstr "복구 중…"
+
+msgid "Restart %1"
+msgstr "%1 다시 시작"
+
+msgid "That is no longer needed"
+msgstr "더 이상 필요하지 않습니다"
+
+msgid "The repair failed: %1"
+msgstr "복구 실패: %1"
+
+msgid "What was off starts at the next login"
+msgstr "꺼져 있던 것은 다음 로그인 때 시작됩니다"

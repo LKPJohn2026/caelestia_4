@@ -447,6 +447,12 @@ keyring and the portals, and crashes of the last 7 days. It says what each findi
 (if the last check is older than 10 minutes) or press *Check now*, never by itself, and only looks. What you don't want to
 see again goes away with *Ignore*, and comes back under *Ignored*.
 
+Where something can be done from there, the finding has a button for it, and a new check follows and tells whether it
+helped. With no password: restart one of the shell's own services or the portals, end a second copy of the shell, install
+and turn on the shell's units again (`tools/uwsm-setup.sh`). In a terminal that asks for it: update a helper, install the
+fonts, go through the `.pacnew` files (`pacdiff -s`). A settings file with a mistake opens in its editor, and *Open
+Plugins* leads to the rebuild. For a missing package, run `./install.sh` again.
+
 When there is no shell to open Nexus in, the same from a terminal or a text console, in English:
 
 ```bash

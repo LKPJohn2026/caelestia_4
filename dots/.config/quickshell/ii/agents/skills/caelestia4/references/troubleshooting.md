@@ -13,6 +13,7 @@ journalctl --user -u caelestia4-shell.service -b --no-pager | tail -n 100
 ```
 
 `system-check.py` looks for the known problems (Nexus > System check shows the same) and only reads.
+Its `--repair` restarts services and ends processes: leave that to the user, who has the buttons in Nexus.
 
 For a bug report, this writes one text file with versions, the changed settings and the last log lines, with
 secrets replaced and the home folder shown as `~`. It only reads. It prints the path it wrote:

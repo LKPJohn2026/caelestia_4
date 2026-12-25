@@ -13901,9 +13901,6 @@ msgstr "Shell 的服务"
 msgid "A service of the shell is missing, off or out of date"
 msgstr "Shell 的某个服务缺失、已关闭或版本过旧"
 
-msgid "Running the installer again puts this right"
-msgstr "重新运行安装程序即可解决"
-
 msgid "Copies of the shell"
 msgstr "Shell 重复运行"
 
@@ -14088,3 +14085,45 @@ msgstr "已忽略"
 
 msgid "Show again"
 msgstr "重新显示"
+
+msgid "End process %1"
+msgstr "结束进程 %1"
+
+msgid "In a terminal, one by one; asks for the password"
+msgstr "在终端中逐个进行，会要求输入密码"
+
+msgid "Install the fonts"
+msgstr "安装字体"
+
+msgid "It is still there"
+msgstr "问题仍然存在"
+
+msgid "Merge them"
+msgstr "合并"
+
+msgid "Open %1"
+msgstr "打开 %1"
+
+msgid "Open Plugins"
+msgstr "打开“插件”"
+
+msgid "Repair"
+msgstr "修复"
+
+msgid "Repair installs and turns on all of them again"
+msgstr "“修复”会重新安装并开启所有服务"
+
+msgid "Repairing…"
+msgstr "正在修复…"
+
+msgid "Restart %1"
+msgstr "重启 %1"
+
+msgid "That is no longer needed"
+msgstr "已不再需要"
+
+msgid "The repair failed: %1"
+msgstr "修复失败：%1"
+
+msgid "What was off starts at the next login"
+msgstr "之前关闭的服务会在下次登录时启动"

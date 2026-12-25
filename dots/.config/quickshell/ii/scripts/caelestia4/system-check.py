@@ -1,10 +1,17 @@
 #!/usr/bin/env python3
-"""caelestia4: looks for the known ways this desktop goes wrong, for Nexus > System check. Only looks: it writes nothing,
-starts and stops nothing, and uses no network and no sudo.
+"""caelestia4: looks for the known ways this desktop goes wrong, for Nexus > System check. Without --repair it only looks:
+it writes nothing, starts and stops nothing. It never uses the network or sudo.
 
   system-check.py            one JSON object:
                              {"version": 1, "checked": ISO time, "results": [{"id", "state", "items", "values"}, ...]}
   system-check.py --text     the same as plain English lines, also for a text console while the shell is down
+  system-check.py --repair ID KEY
+                             repairs one thing a check found: ID is the check, KEY the item's. The check runs again first,
+                             and only what it still finds is touched. Only these can be repaired here (REPAIRS):
+                               user-units    clears the unit's failure, starts it again and watches whether it stays up:
+                                             the shell's own units and the portals, no other program's
+                               shell-copies  ends that process (TERM), never the unit's own shell
+                               shell-units   runs the clone's tools/uwsm-setup.sh
 
 state is "ok", "notice" (worth a look), "problem", "unknown" (it couldn't be told) or "skipped" (doesn't apply here).
 items is [{"key", "detail"}, ...], what exactly was found; values holds numbers for the page's text. The page
@@ -15,9 +22,11 @@ Each check is one function. They run side by side, each command with argv, a tim
 fails or takes too long gives "unknown" and never stops the others. When in doubt a check says "skipped" or "notice": a
 page that always shows something isn't read any more. Text from other programs goes through redact.py.
 
-Test hooks: C4_CHECK_ROOT goes in front of the /etc, /sys, /proc, /usr paths read here (commands come from PATH), and
-C4_CRASH_TIMEOUT shortens the commands' limit of 10 seconds (crash-report.py, whose way to run commands this uses).
-Exit codes: 0 printed, whatever was found, 2 wrong usage.
+Test hooks: C4_CHECK_ROOT goes in front of the /etc, /sys, /proc, /usr paths read here (commands come from PATH),
+C4_CRASH_TIMEOUT shortens the commands' limit of 10 seconds (crash-report.py, whose way to run commands this uses), and
+C4_CHECK_STAYS is how many seconds a unit is watched after it was started again (3).
+Exit codes: 0 printed, whatever was found, or repaired; 1 the repair failed or isn't allowed (one line on stderr says
+why); 2 wrong usage; 3 there is nothing to repair any more.
 """
 import concurrent.futures
 import datetime
@@ -27,6 +36,8 @@ import json
 import os
 import re
 import shutil
+import signal
+import subprocess
 import sys
 import time
 
@@ -39,6 +50,7 @@ GUARD = os.path.join(HOME, ".local/lib/caelestia4/shell-guard.sh")
 SHELL_UNIT = "caelestia4-shell.service"
 WORKERS = 6
 MAX_ITEMS = 20
+STAYS = float(os.environ.get("C4_CHECK_STAYS", 3))
 GIB = 1024 ** 3
 # What tools/install-main.sh asks for before it copies anything (the test compares the two lists)
 PACKAGES = ("hyprland", "caelestia4-quickshell", "caelestia4-qtengine", "caelestia4-wormhole", "qt6-m3shapes-git",
@@ -410,6 +422,110 @@ def check_all():
         return list(pool.map(check, CHECKS))
 
 
+# ---- repairs. Each gets a KEY that its check has just found again
+
+class Refused(Exception):
+    """Why something wasn't repaired, in one line"""
+
+
+def do(*argv, limit=60):
+    """A command that changes something: Refused with its last line when it fails"""
+    try:
+        p = subprocess.run(argv, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, timeout=limit)
+    except (OSError, subprocess.TimeoutExpired) as e:
+        raise Refused(f"{argv[0]}: {'it took too long' if isinstance(e, subprocess.TimeoutExpired) else e.strerror}") from None
+    if p.returncode:
+        lines = p.stderr.decode("utf-8", "replace").strip().splitlines()
+        raise Refused(lines[-1] if lines else f"{argv[0]} ended with {p.returncode}")
+
+
+def restart_unit(unit):
+    if not re.match(r"(caelestia4-|xdg-desktop-portal)[^/]*\.service$", unit):
+        raise Refused(f"{unit} isn't one of the shell's services")
+    do("systemctl", "--user", "reset-failed", "--", unit)
+    do("systemctl", "--user", "restart", "--", unit)
+    stays_up(unit)
+
+
+def stays_up(unit):
+    """Refused when the unit ends again. `restart` says yes as soon as the program runs, and systemd starts one that ends at
+    once several times more before it calls it failed: until then a new check would find nothing. So this waits for that"""
+    until, ended = time.monotonic() + STAYS, False
+    while True:
+        res = run("systemctl", "--user", "show", "-p", "ActiveState,SubState,NRestarts", "--", unit)
+        now = dict(l.split("=", 1) for l in res[1].splitlines() if "=" in l) if res and res[0] == 0 else {}
+        if "ActiveState" not in now:
+            raise Refused("it can't be told whether it runs now")
+        failed = now["ActiveState"] == "failed"
+        # (reset-failed has set the count to 0)
+        if not ended and (now.get("SubState", "").startswith("auto-restart") or now.get("NRestarts", "0") != "0"):
+            ended, until = True, time.monotonic() + 4 * STAYS
+        if failed or time.monotonic() >= until:
+            break
+        time.sleep(0.2)
+    if failed or ended:
+        raise Refused("it ended again right after its start")
+
+
+def parent_of(pid):
+    with open(f"{ROOT}/proc/{pid}/stat", encoding="utf-8", errors="replace") as f:
+        return int(f.read().rsplit(")", 1)[1].split()[1])
+
+
+def end_copy(key):
+    pid = int(key)
+    try:
+        # Held from here on: the signal reaches this very process, not another that got its number meanwhile
+        handle = os.pidfd_open(pid)
+    except OSError:
+        return
+    try:
+        proc = f"{ROOT}/proc/{pid}"
+        exe = os.path.basename(os.readlink(proc + "/exe").removesuffix(" (deleted)"))
+        if os.stat(proc).st_uid != os.getuid() or exe not in CRASH.SHELL_EXES:
+            raise Refused(f"process {pid} isn't a shell of yours")
+        main, up = shell_pid(), pid
+        while up > 1:
+            if up == main:
+                raise Refused(f"process {pid} belongs to {SHELL_UNIT}")
+            up = parent_of(up)
+        if pid not in shell_instances():
+            raise Refused(f"process {pid} isn't a copy of the shell")
+        signal.pidfd_send_signal(handle, signal.SIGTERM)
+    except (OSError, ValueError, IndexError, Unknown):
+        raise Refused(f"process {pid} couldn't be looked at") from None
+    finally:
+        os.close(handle)
+
+
+def set_up_units(_key):
+    repo = clone()
+    if not repo:
+        raise Refused("the caelestia_4 folder wasn't found")
+    do("bash", os.path.join(repo, "tools/uwsm-setup.sh"), limit=120)
+
+
+REPAIRS = {"user-units": restart_unit, "shell-copies": end_copy, "shell-units": set_up_units}
+
+
+def repair(name, key):
+    if name not in REPAIRS:
+        print(f"system-check: {name} can't be repaired here", file=sys.stderr)
+        return 1
+    result = check(name)
+    if result["state"] == "unknown":
+        print("system-check: it can't be told whether that is still so", file=sys.stderr)
+        return 1
+    if key not in [i["key"] for i in result["items"]]:
+        return 3
+    try:
+        REPAIRS[name](key)
+    except Refused as e:
+        print(f"system-check: {clean(redact(str(e)), 300)}", file=sys.stderr)
+        return 1
+    return 0
+
+
 def as_text(results):
     words = {"ok": "fine", "notice": "look", "problem": "PROBLEM", "unknown": "can't tell", "skipped": "skipped"}
     lines = []
@@ -423,6 +539,8 @@ def as_text(results):
 
 
 def main(argv):
+    if len(argv) == 3 and argv[0] == "--repair":
+        return repair(*argv[1:])
     if argv not in ([], ["--text"]):
         print(__doc__.split("\n\n")[1], file=sys.stderr)
         return 2

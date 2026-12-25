@@ -13901,9 +13901,6 @@ msgstr "シェルのサービス"
 msgid "A service of the shell is missing, off or out of date"
 msgstr "シェルのサービスが、ない、オフ、または古い状態です"
 
-msgid "Running the installer again puts this right"
-msgstr "インストーラーをもう一度実行すると直ります"
-
 msgid "Copies of the shell"
 msgstr "シェルの重複起動"
 
@@ -14088,3 +14085,45 @@ msgstr "無視した項目"
 
 msgid "Show again"
 msgstr "もう一度表示"
+
+msgid "End process %1"
+msgstr "プロセス%1を終了"
+
+msgid "In a terminal, one by one; asks for the password"
+msgstr "ターミナルで一つずつ。パスワードの入力を求めます"
+
+msgid "Install the fonts"
+msgstr "フォントをインストール"
+
+msgid "It is still there"
+msgstr "まだ残っています"
+
+msgid "Merge them"
+msgstr "統合する"
+
+msgid "Open %1"
+msgstr "%1を開く"
+
+msgid "Open Plugins"
+msgstr "「プラグイン」を開く"
+
+msgid "Repair"
+msgstr "修復"
+
+msgid "Repair installs and turns on all of them again"
+msgstr "「修復」ですべてを入れ直し、オンにします"
+
+msgid "Repairing…"
+msgstr "修復中…"
+
+msgid "Restart %1"
+msgstr "%1を再起動"
+
+msgid "That is no longer needed"
+msgstr "もう必要ありません"
+
+msgid "The repair failed: %1"
+msgstr "修復に失敗しました: %1"
+
+msgid "What was off starts at the next login"
+msgstr "オフだったものは次のログインで起動します"

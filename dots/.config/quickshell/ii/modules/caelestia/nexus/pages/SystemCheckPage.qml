@@ -2,6 +2,7 @@ pragma ComponentBehavior: Bound
 
 import QtQuick
 import QtQuick.Layouts
+import Quickshell
 import Caelestia.Config
 import Caelestia.I18n
 import qs.modules.caelestia.components
@@ -12,7 +13,7 @@ import qs.services as E4 // caelestia4: keep (Translation: dates and times in th
 
 // caelestia4: Nexus > System check: what scripts/caelestia4/system-check.py found, in plain words. The script gives ids,
 // states and names only; every sentence is here, by the check's id (tools/tests/system-check compares the two lists).
-// What needs a look comes first, each with an Ignore of its own; the rest is folded up.
+// What needs a look comes first, each with its repair, where there is one, and an Ignore of its own; the rest is folded up.
 PageBase {
     id: root
 
@@ -42,7 +43,7 @@ PageBase {
             "shell-units": {
                 name: Tr.tr("The shell's services"),
                 title: Tr.tr("A service of the shell is missing, off or out of date"),
-                hint: Tr.tr("Running the installer again puts this right")
+                hint: Tr.tr("Repair installs and turns on all of them again")
             },
             "shell-copies": {
                 name: Tr.tr("Copies of the shell"),
@@ -156,6 +157,73 @@ PageBase {
         return lines.join("\n");
     }
 
+    // What can be done about a finding here, [{action, key, icon, text, subtext}]. The script never says what to run:
+    // `run` has all there is. No "repair all", as most of these restart something
+    function repairs(result: var): var {
+        const terminal = Tr.tr("In a terminal; asks for the password");
+        const keys = result.items.slice(0, shownItems).map(i => i.key);
+        const each = (icon, list, text, subtext) => list.map(key => ({
+                    action: result.id,
+                    key,
+                    icon,
+                    text: text(key),
+                    subtext: subtext ?? ""
+                }));
+        switch (result.id) {
+        case "user-units":
+            // (the script restarts no others)
+            return each("restart_alt", keys.filter(k => /^(caelestia4-|xdg-desktop-portal)[^\/]*\.service$/.test(k)), k => Tr.tr("Restart %1").arg(k));
+        case "shell-copies":
+            return each("cancel", keys, k => Tr.tr("End process %1").arg(k));
+        case "shell-units":
+            // (one run puts all of them right, so any key will do)
+            return each("build", keys.slice(0, 1), () => Tr.tr("Repair"), Tr.tr("What was off starts at the next login"));
+        case "rebuild":
+            return each("extension", keys.slice(0, 1), () => Tr.tr("Open Plugins"));
+        case "pacnew":
+            return each("merge", keys.slice(0, 1), () => Tr.tr("Merge them"), Tr.tr("In a terminal, one by one; asks for the password"));
+        case "helpers":
+            return each("upgrade", keys, k => k === "aur" ? Tr.tr("Update the AUR service") : k === "shutdown" ? Tr.tr("Update the shutdown service") : Tr.tr("Update passwordless sudo"), terminal);
+        case "settings-files":
+            return each("edit", keys, k => Tr.tr("Open %1").arg(k));
+        case "fonts":
+            return each("download", keys.slice(0, 1), () => Tr.tr("Install the fonts"), terminal);
+        }
+        return [];
+    }
+
+    readonly property bool terminalFree: !SystemUpdates.terminalOpen
+    readonly property bool hasClone: !!SystemUpdates.caelestia4.path
+
+    function canRun(action: string): bool {
+        if (action === "rebuild" || action === "settings-files")
+            return true;
+        if (SystemCheck.busy)
+            return false;
+        if (action === "pacnew")
+            return terminalFree;
+        return action === "helpers" || action === "fonts" ? terminalFree && hasClone : true;
+    }
+
+    function run(action: string, key: string): void {
+        switch (action) {
+        case "user-units":
+        case "shell-copies":
+        case "shell-units":
+            return SystemCheck.repair(action, key);
+        case "rebuild":
+            return nState.navigate("plugins");
+        case "pacnew":
+            return SystemCheck.mergeFiles();
+        case "helpers":
+            return SystemCheck.repairInTerminal(() => key === "aur" ? SystemUpdates.setAurService(true) : key === "shutdown" ? SystemUpdates.setShutdownService(true) : PasswordlessSudo.setUp(true));
+        case "settings-files":
+            return Quickshell.execDetached(["xdg-open", `${Quickshell.env("HOME")}/.config/${key === "shell.json" ? "caelestia/shell.json" : "illogical-impulse/config.json"}`]);
+        case "fonts":
+            return SystemCheck.installFonts();
+        }
+    }
+
     title: Tr.tr("System check")
 
     Component.onCompleted: SystemCheck.checkIfOld()
@@ -165,11 +233,24 @@ PageBase {
         anchors.top: parent.top
         width: root.cappedWidth
 
+        Connections {
+            function onRepairEnded(outcome: string, reason: string): void {
+                NexusActions.toast({
+                    fixed: Tr.tr("Fixed"),
+                    still: Tr.tr("It is still there"),
+                    gone: Tr.tr("That is no longer needed"),
+                    unknown: Tr.tr("Couldn't check")
+                }[outcome] ?? Tr.tr("The repair failed: %1").arg(reason));
+            }
+
+            target: SystemCheck
+        }
+
         InfoRow {
             readonly property int count: SystemCheck.found.length
 
-            icon: SystemCheck.running ? "sync" : SystemCheck.failed ? "error" : count > 0 ? "health_and_safety" : "check_circle"
-            label: SystemCheck.running ? Tr.tr("Checking…") : SystemCheck.failed ? Tr.tr("The check didn't run") : count > 0 ? Tr.trN("%n thing needs a look", "%n things need a look", count) : SystemCheck.checkedAt ? Tr.tr("Everything looks fine") : Tr.tr("Not checked yet")
+            icon: SystemCheck.busy ? "sync" : SystemCheck.failed ? "error" : count > 0 ? "health_and_safety" : "check_circle"
+            label: SystemCheck.repairing && !SystemCheck.running ? Tr.tr("Repairing…") : SystemCheck.running ? Tr.tr("Checking…") : SystemCheck.failed ? Tr.tr("The check didn't run") : count > 0 ? Tr.trN("%n thing needs a look", "%n things need a look", count) : SystemCheck.checkedAt ? Tr.tr("Everything looks fine") : Tr.tr("Not checked yet")
             subtext: SystemCheck.failed && !SystemCheck.running ? Tr.tr("In a terminal: %1").arg("~/.config/quickshell/ii/scripts/caelestia4/system-check.py --text") : SystemCheck.checkedAt ? Tr.tr("Last check: %1").arg(root.shortWhen(SystemCheck.checkedAt)) : ""
         }
 
@@ -177,7 +258,7 @@ PageBase {
             icon: "refresh"
             text: Tr.tr("Check now")
             subtext: Tr.tr("Only looks: nothing is changed")
-            disabled: SystemCheck.running
+            disabled: SystemCheck.busy
             onClicked: SystemCheck.check()
 
             ActionMark {
@@ -214,6 +295,20 @@ PageBase {
                 InfoRow {
                     visible: finding.items !== ""
                     label: finding.items
+                }
+
+                Repeater {
+                    model: root.repairs(finding.modelData)
+
+                    RowButton {
+                        required property var modelData
+
+                        icon: modelData.icon
+                        text: modelData.text
+                        subtext: modelData.subtext
+                        disabled: !root.canRun(modelData.action)
+                        onClicked: root.run(modelData.action, modelData.key)
+                    }
                 }
 
                 RowButton {
