@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """caelestia4: offline test of the Default player mirror (owner decision 3, E4BAR-06): end-4's
-bar.media.preferredPlayer follows Caelestia's services.defaultPlayer, so end-4's MprisController (the desktop media
-widget, and a preset's end-4 bar media, dynamic island and dock) picks the player the Caelestia bar does.
+bar.media.preferredPlayer follows Caelestia's services.defaultPlayer, so end-4's MprisController, which picks the player
+for the whole shell and the media keys, knows it. (What it picks: tools/tests/media-player.)
 
   python3 -I tools/tests/player-mirror/run.py
 

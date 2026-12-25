@@ -31,8 +31,10 @@ Singleton {
 		return null;
 	}
 
+	// caelestia4: the player every part of the shell shows and the media keys control (modules/caelestia/adapters/
+	// Players.qml takes it from here, and gives the one chosen on the dashboard as manualPlayer)
 	property MprisPlayer manualPlayer: null;
-	property MprisPlayer activePlayer: manualPlayer ?? preferredPlayer ?? trackedPlayer ?? Mpris.players.values[0] ?? null;
+	property MprisPlayer activePlayer: manualPlayer ?? preferredPlayer ?? trackedPlayer ?? players[0] ?? Mpris.players.values[0] ?? null;
 	signal trackChanged(reverse: bool);
 
 	property bool __reverse: false;
@@ -55,6 +57,12 @@ Singleton {
             !(player.dbusName?.endsWith('.mpd') && !player.dbusName.endsWith('MediaPlayer2.mpd')));
     }
 
+	// caelestia4: the tracked player stopped or is gone: another one that still plays takes its place, if there is one
+	function handOver(from: MprisPlayer): void {
+		const next = root.players.find(player => player !== from && player.isPlaying);
+		if (next) root.trackedPlayer = next;
+	}
+
 	// Original stuff from fox below
 	Instantiator {
 		model: Mpris.players;
@@ -64,19 +72,16 @@ Singleton {
 			target: modelData;
 
 			Component.onCompleted: {
+				if (!root.isRealPlayer(modelData)) return; // caelestia4: a copy of another player
 				if (root.trackedPlayer == null || modelData.isPlaying) {
 					root.trackedPlayer = modelData;
 				}
 			}
 
 			Component.onDestruction: {
-				if (root.trackedPlayer == null || !root.trackedPlayer.isPlaying) {
-					for (const player of Mpris.players.values) {
-						if (player.isPlaying) {
-							root.trackedPlayer = player;
-							break;
-						}
-					}
+				// caelestia4: also when this is the tracked one, which may be closed while it plays
+				if (root.trackedPlayer == null || root.trackedPlayer === modelData || !root.trackedPlayer.isPlaying) {
+					root.handOver(modelData);
 
 					if (trackedPlayer == null && Mpris.players.values.length != 0) {
 						trackedPlayer = Mpris.players.values[0];
@@ -85,7 +90,11 @@ Singleton {
 			}
 
 			function onPlaybackStateChanged() {
-				if (root.trackedPlayer !== modelData) root.trackedPlayer = modelData;
+				// caelestia4: a player that stops (a video paused in a browser tab) doesn't take the place of one that plays,
+				// nor keep it
+				if (!root.isRealPlayer(modelData)) return;
+				if (modelData.isPlaying || !root.trackedPlayer?.isPlaying) root.trackedPlayer = modelData;
+				if (!modelData.isPlaying && root.trackedPlayer === modelData) root.handOver(modelData);
 			}
 		}
 	}

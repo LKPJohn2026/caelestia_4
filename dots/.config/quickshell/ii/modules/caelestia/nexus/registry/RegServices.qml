@@ -406,7 +406,7 @@ QtObject {
                 route: "services/media",
                 section: Tr.mark("Media & lyrics"),
                 title: Tr.mark("Default player"),
-                desc: Tr.mark("Preferred media player when several are open. Also the one the desktop media widget and a preset's end-4 bar, island and dock follow"),
+                desc: Tr.mark("Preferred media player when several are open; without one, the player that played last. The media keys, the desktop media widget and a preset's end-4 bar, island and dock follow it too"),
                 keywords: [Tr.mark("media"), Tr.mark("player"), Tr.mark("default"), Tr.mark("music"), Tr.mark("spotify"), Tr.mark("mpris"), Tr.mark("bar"), Tr.mark("dock"), Tr.mark("island"), Tr.mark("end-4")],
                 type: "string"
             },

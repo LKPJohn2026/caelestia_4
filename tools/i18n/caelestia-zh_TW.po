@@ -11729,8 +11729,8 @@ msgstr "設定檔絕不會儲存密碼和金鑰，也不會儲存預設集所設
 msgid "Pop-ups go away after a while. They stay in the notification list. Also in a preset's dynamic island"
 msgstr "彈出通知會在一段時間後消失，但仍留在通知清單中。也適用於預設集的動態島"
 
-msgid "Preferred media player when several are open. Also the one the desktop media widget and a preset's end-4 bar, island and dock follow"
-msgstr "同時開啟多個媒體播放器時優先使用的播放器。桌面媒體小工具，以及預設集的 end-4 工作列、動態島和 Dock 也會跟隨它"
+msgid "Preferred media player when several are open; without one, the player that played last. The media keys, the desktop media widget and a preset's end-4 bar, island and dock follow it too"
+msgstr "同時開啟多個媒體播放器時優先使用的播放器；未指定時為最近播放的那個。媒體鍵、桌面媒體小工具，以及預設集的 end-4 工作列、動態島和 Dock 也會跟隨它"
 
 msgid "Preset bar"
 msgstr "預設集工作列"

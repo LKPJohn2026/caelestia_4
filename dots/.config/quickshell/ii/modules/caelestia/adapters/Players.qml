@@ -8,13 +8,16 @@ import Caelestia
 import Caelestia.Config
 import Caelestia.I18n
 import qs.modules.caelestia.components.misc
+import qs.services as E4 // caelestia4: keep
 import "../../common/functions/untrusted.js" as Untrusted
 
 Singleton {
     id: root
 
     readonly property list<MprisPlayer> list: Mpris.players.values
-    readonly property MprisPlayer active: props.manualActive ?? list.find(p => getIdentity(p) === GlobalConfig.services.defaultPlayer) ?? list[0] ?? null
+    // caelestia4: end-4's MprisController decides, for both sides of the shell and for the media keys: the player chosen
+    // on the dashboard, else the Default player (ServiceLoader hands it over), else the one that played last
+    readonly property MprisPlayer active: E4.MprisController.activePlayer
     property alias manualActive: props.manualActive
 
     // Dedup key for progressive metadata (e.g. mpv-mpris/yt-dlp player fills title then artist later).
@@ -69,6 +72,13 @@ Singleton {
 
     onActiveChanged: lastNowPlayingKey = ""
 
+    // caelestia4: the choice made on the dashboard counts everywhere
+    Binding {
+        target: E4.MprisController
+        property: "manualPlayer"
+        value: props.manualActive
+    }
+
     Connections {
         function onPostTrackChanged(): void {
             root.maybeToastNowPlaying();
@@ -122,11 +132,17 @@ Singleton {
         // qmllint enable unresolved-type
         name: "mediaNext"
         description: "Next track"
-        onPressed: {
-            const active = root.active;
-            if (active && active.canGoNext)
-                active.next();
-        }
+        onPressed: root.nextOrEnd()
+    }
+
+    // caelestia4: what the Next key does (keybinds.lua). A player that can't skip goes to the end of what it plays, so
+    // it goes on by itself; not one whose length isn't known (a live stream says none, or an impossible one)
+    function nextOrEnd(): void {
+        const active = root.active;
+        if (active?.canGoNext)
+            active.next();
+        else if (active?.canSeek && active.lengthSupported && active.length > 0 && active.length <= 2147483647)
+            active.position = Math.floor(active.length);
     }
 
     // caelestia4: seek the active player (the names caelestia-dots/caelestia#484 binds; the shell has none yet)

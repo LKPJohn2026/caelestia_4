@@ -12957,8 +12957,8 @@ msgstr "Mật khẩu và khóa không bao giờ được lưu trong hồ sơ, th
 msgid "Pop-ups go away after a while. They stay in the notification list. Also in a preset's dynamic island"
 msgstr "Thông báo bật lên tự biến mất sau một lúc. Chúng vẫn nằm trong danh sách thông báo. Cũng áp dụng trong đảo động của preset"
 
-msgid "Preferred media player when several are open. Also the one the desktop media widget and a preset's end-4 bar, island and dock follow"
-msgstr "Trình phát ưu tiên khi có nhiều trình phát đang mở. Cũng là trình phát mà widget media trên màn hình nền cùng thanh end-4, đảo và dock của preset theo"
+msgid "Preferred media player when several are open; without one, the player that played last. The media keys, the desktop media widget and a preset's end-4 bar, island and dock follow it too"
+msgstr "Trình phát ưu tiên khi có nhiều trình phát đang mở; nếu không chọn thì là trình phát vừa phát gần nhất. Các phím media, widget media trên màn hình nền cùng thanh end-4, đảo và dock của preset cũng theo trình phát này"
 
 msgid "Preset bar"
 msgstr "Thanh của preset"

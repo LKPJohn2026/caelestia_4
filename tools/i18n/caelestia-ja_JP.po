@@ -11729,8 +11729,8 @@ msgstr "パスワードとキー、プリセットが設定するバーとドッ
 msgid "Pop-ups go away after a while. They stay in the notification list. Also in a preset's dynamic island"
 msgstr "ポップアップはしばらくすると消えます。通知一覧には残ります。プリセットのダイナミックアイランドにも適用されます"
 
-msgid "Preferred media player when several are open. Also the one the desktop media widget and a preset's end-4 bar, island and dock follow"
-msgstr "複数開いているときに優先するメディアプレーヤー。デスクトップのメディアウィジェットと、プリセットのend-4バー、アイランド、ドックもこれに従います"
+msgid "Preferred media player when several are open; without one, the player that played last. The media keys, the desktop media widget and a preset's end-4 bar, island and dock follow it too"
+msgstr "複数開いているときに優先するメディアプレーヤー。未設定なら最後に再生したプレーヤーになります。メディアキー、デスクトップのメディアウィジェット、プリセットのend-4バー、アイランド、ドックもこれに従います"
 
 msgid "Preset bar"
 msgstr "プリセットのバー"

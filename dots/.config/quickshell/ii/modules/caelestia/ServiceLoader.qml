@@ -27,8 +27,8 @@ Scope {
             "bar.weather.city": GlobalConfig.services.weatherLocation.trim(),
             // end-4 has only metric or US units: Fahrenheit (also Auto in a US/UK locale) -> US, °C and K -> metric
             "bar.weather.useUSCS": Units.resolveTempUnit(GlobalConfig.services.weatherUnits) === TemperatureUnit.Fahrenheit,
-            // end-4's MprisController (the desktop media widget, and a preset's end-4 bar media, island and dock) picks
-            // the player the Caelestia bar does: the Default player, matched there by a part of its name
+            // end-4's MprisController picks the player for the whole shell (Players.active is its choice): the Default
+            // player, matched there by a part of its name
             "bar.media.preferredPlayer": root.playerName(GlobalConfig.services.defaultPlayer)
         })
 

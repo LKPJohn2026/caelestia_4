@@ -315,6 +315,8 @@ Second review 2026-10-27 (same upstream heads; open PRs checked). Upstream fixes
 - dots #484: media seek keys, Super+Shift+, / . (5 s) and Ctrl+Super+Shift+, / . (10 s), locked and repeating. The
   PR only binds `caelestia:mediaSeek*` (its key variables are undefined and the shell has no such shortcuts), so the
   four shortcuts are added here too (Players adapter, MPRIS `seek()`)
+  (2026-12-25: next, previous and play/pause are the shell's too, `caelestia:mediaNext` / `mediaPrev` / `mediaToggle`:
+  every media key controls the player the shell shows, and `playerctl` only runs when the shell doesn't)
 
 Lock, lid, UPS, iGPU and multi-GPU PRs don't apply here.
 

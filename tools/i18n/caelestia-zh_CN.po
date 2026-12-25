@@ -11729,8 +11729,8 @@ msgstr "配置方案从不保存密码和密钥，也不保存预设所设的状
 msgid "Pop-ups go away after a while. They stay in the notification list. Also in a preset's dynamic island"
 msgstr "弹出通知过一会儿自动消失，但仍保留在通知列表中。也适用于预设的灵动岛"
 
-msgid "Preferred media player when several are open. Also the one the desktop media widget and a preset's end-4 bar, island and dock follow"
-msgstr "同时打开多个媒体播放器时优先使用的播放器。桌面媒体小组件以及预设的 end-4 状态栏、灵动岛和程序坞也跟随它"
+msgid "Preferred media player when several are open; without one, the player that played last. The media keys, the desktop media widget and a preset's end-4 bar, island and dock follow it too"
+msgstr "同时打开多个媒体播放器时优先使用的播放器；未指定时为最近播放的那个。媒体键、桌面媒体小组件以及预设的 end-4 状态栏、灵动岛和程序坞也跟随它"
 
 msgid "Preset bar"
 msgstr "预设状态栏"
