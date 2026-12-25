@@ -1178,6 +1178,7 @@
   "%1 min %2 s": "%1 分钟 %2 秒",
   "%1 s": "%1 秒",
   "Network interface": "网络接口",
+  "Log out": "注销",
   "Started without uwsm": "未通过 uwsm 启动",
   "This setup needs the \"Hyprland (uwsm-managed)\" session: log out and pick it at the login screen, or run: %1": "此配置需要“Hyprland (uwsm-managed)”会话：请注销后在登录界面选择它，或运行：%1"
 }

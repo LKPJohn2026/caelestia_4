@@ -1178,6 +1178,7 @@
   "%1 min %2 s": "%1 分鐘 %2 秒",
   "%1 s": "%1 秒",
   "Network interface": "網路介面",
+  "Log out": "登出",
   "Started without uwsm": "未透過 uwsm 啟動",
   "This setup needs the \"Hyprland (uwsm-managed)\" session: log out and pick it at the login screen, or run: %1": "此設定需要「Hyprland (uwsm-managed)」工作階段：請登出後在登入畫面選擇它，或執行：%1"
 }

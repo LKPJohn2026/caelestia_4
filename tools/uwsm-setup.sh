@@ -69,13 +69,14 @@ systemctl --user daemon-reload
 # Private copy of hyprland.desktop for uwsm ("uwsm start … hyprland.desktop" looks in ~/.local/share first). The login
 # screen (ReGreet, as the greeter user) lists every file in /usr/share/wayland-sessions, so hiding the plain
 # "Hyprland" entry means removing the system copy; this one keeps uwsm working.
-mkdir -p "$HOME/.local/share/wayland-sessions"
-[[ -e "$HOME/.local/share/wayland-sessions/hyprland.desktop" ]] || install -m644 "$REPO/dots-extra/uwsm/hyprland.desktop" "$HOME/.local/share/wayland-sessions/hyprland.desktop"
+# In both places when XDG_DATA_HOME is another one: which of them uwsm looks in depends on where that is set
+for d in "$HOME/.local/share" "${XDG_DATA_HOME:-$HOME/.local/share}"; do
+  mkdir -p "$d/wayland-sessions"
+  [[ -e "$d/wayland-sessions/hyprland.desktop" ]] || install -m644 "$REPO/dots-extra/uwsm/hyprland.desktop" "$d/wayland-sessions/hyprland.desktop"
+done
 say "uwsm compositor entry: ~/.local/share/wayland-sessions/hyprland.desktop"
 if [[ -e /usr/share/wayland-sessions/hyprland.desktop ]]; then
-  say "to hide the plain \"Hyprland\" login entry (once):"
-  say "  sudo sed -i 's|^#NoExtract *=.*|NoExtract   = usr/share/wayland-sessions/hyprland.desktop|' /etc/pacman.conf"
-  say "  sudo rm /usr/share/wayland-sessions/hyprland.desktop"
+  say "to hide the plain \"Hyprland\" login entry, which starts without the shell: tools/plain-session.sh hide"
 fi
 
 # what the units above run has an autostart entry too; a copy of the user's, if any, stays as it is

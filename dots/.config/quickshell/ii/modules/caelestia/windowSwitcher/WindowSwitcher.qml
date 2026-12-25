@@ -117,9 +117,10 @@ Scope {
         sourceComponent: StyledWindow {
             id: win
 
-            readonly property int thumbWidth: root.cardWidth - Tokens.padding.medium * 2
+            // caelestia4: contentItem's Tokens, which know the screen; the window's own don't, and warn
+            readonly property int thumbWidth: root.cardWidth - contentItem.Tokens.padding.medium * 2
             readonly property int thumbHeight: Math.round(thumbWidth * 9 / 16)
-            readonly property int perRow: Math.max(1, Math.min(root.cards.length, Math.floor((width * 0.9 - Tokens.padding.extraLarge * 2 + Tokens.spacing.medium) / (root.cardWidth + Tokens.spacing.medium))))
+            readonly property int perRow: Math.max(1, Math.min(root.cards.length, Math.floor((width * 0.9 - contentItem.Tokens.padding.extraLarge * 2 + contentItem.Tokens.spacing.medium) / (root.cardWidth + contentItem.Tokens.spacing.medium))))
 
             screen: Quickshell.screens.find(s => s.name === Hyprland.focusedMonitor?.name) ?? Quickshell.screens[0]
             name: "windowSwitcher"

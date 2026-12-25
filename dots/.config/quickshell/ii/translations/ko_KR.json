@@ -1178,6 +1178,7 @@
   "%1 min %2 s": "%1분 %2초",
   "%1 s": "%1초",
   "Network interface": "네트워크 인터페이스",
+  "Log out": "로그아웃",
   "Started without uwsm": "uwsm 없이 시작되었습니다",
   "This setup needs the \"Hyprland (uwsm-managed)\" session: log out and pick it at the login screen, or run: %1": "이 설정에는 \"Hyprland (uwsm-managed)\" 세션이 필요합니다. 로그아웃한 뒤 로그인 화면에서 선택하거나 다음을 실행하세요: %1"
 }

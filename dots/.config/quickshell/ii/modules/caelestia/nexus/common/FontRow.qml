@@ -22,7 +22,16 @@ SettingRow {
     property string value: link.active ? String(link.value ?? "") : ""
     property string emptyText: Tr.tr("Default")
     property string sampleText: Tr.tr("The quick brown fox jumps over the lazy dog. 0123456789")
-    readonly property bool installed: !value || _families().indexOf(value) >= 0
+    // The installed family the value names. As fontconfig finds one, spaces and case aside: the defaults are written
+    // "GoogleSansFlex" and "JetBrains Mono NF", the fonts call themselves "Google Sans Flex" and "JetBrainsMono NF"
+    readonly property string family: {
+        const all = root._families();
+        if (!root.value || all.indexOf(root.value) >= 0)
+            return root.value;
+        const plain = s => s.replace(/ /g, "").toLowerCase();
+        return all.find(f => plain(f) === plain(root.value)) ?? "";
+    }
+    readonly property bool installed: !value || family !== ""
     // caelestia4: an icon/symbol font can't draw its own name (it showed as "MATERIAL SYMBOLS…" in icons), so the
     // button writes those names in the normal UI font
     readonly property bool symbolFont: /symbol|icon|emoji|awesome|dingbat|wingding|codicon|webdings/i.test(value)
@@ -146,12 +155,12 @@ SettingRow {
         onOpenedChanged: {
             if (opened) {
                 root._fontFamilies = Qt.fontFamilies();
-                dialog.chosen = root.installed ? root.value : "";
+                dialog.chosen = root.family;
                 dialog.refilter("");
             }
         }
         onAccepted: {
-            if (dialog.chosen && dialog.chosen !== root.value)
+            if (dialog.chosen && dialog.chosen !== root.family)
                 root.pick(dialog.chosen);
         }
         onExtraClicked: {

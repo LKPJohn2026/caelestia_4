@@ -46,7 +46,8 @@ What it does, in order, asking before anything you might not want:
 6. Installs the fonts no package has (`tools/fonts-install.sh`) and the configs (`tools/install-main.sh`, no sudo,
    backs up what it replaces to `~/.local/state/caelestia4/backup-*`).
 7. The login screen: if you have one (SDDM, GDM, LightDM…), it stays. With none, it asks to set up **greetd +
-   ReGreet** (`tools/greetd-setup.sh`). `--no-login` skips this step.
+   ReGreet** (`tools/greetd-setup.sh`). It also asks whether to hide the plain "Hyprland" session, which starts without
+   the shell (`tools/plain-session.sh`). `--no-login` skips this step.
 
 Reboot (or log out) and pick **Hyprland (uwsm-managed)**. The shell runs as the `caelestia4-shell` user unit
 (`systemctl --user restart caelestia4-shell`, or Ctrl+Super+R). After the first login, `tools/greetd-setup.sh` again
@@ -529,6 +530,9 @@ account keep working: log into them as usual. What they see of this setup is und
 - **`yay-bin`**, only with no AUR helper and after asking (step 3). Undo: `sudo pacman -Rs yay-bin`.
 - **A pacman hook**, `/usr/share/libalpm/hooks/quickshell-check.hook`: after a Qt update it asks Quickshell whether it
   still matches. It comes with `caelestia4-quickshell` (`packaging/caelestia4-quickshell/PKGBUILD`) and goes with it.
+- **A udev rule**, `/usr/lib/udev/rules.d/70-caelestia4-uinput.rules`: whoever is logged in at this PC may use
+  `/dev/uinput`, which `ydotool` needs (the on-screen keyboard, pasting from the clipboard history). Any program of that
+  account can then act as a keyboard and mouse. It comes with `illogical-impulse-caelestia4` and goes with it.
 - **System services** (step 7): `NetworkManager` and `bluetooth` enabled and started when they weren't already;
   NetworkManager not when another network service is enabled. Undo, only for a service that was off before (the
   install log, `~/.local/state/caelestia4/install-*.log`, shows whether step 7 ran `systemctl enable`):
@@ -544,7 +548,13 @@ account keep working: log into them as usual. What they see of this setup is und
   `sudo mv /etc/pam.d/greetd.caelestia4-orig /etc/pam.d/greetd`, delete those files in `/etc/greetd` (or move the
   `.caelestia4-orig` config back), then `sudo pacman -Rs greetd-regreet greetd`.
 
-It adds you to no group and changes no sudoers file, udev rule, boot loader or `/etc/pacman.conf`: only the opt-ins
+- **The plain "Hyprland" session**, hidden from the login screen when you agree (step 10, `tools/plain-session.sh hide`):
+  a `NoExtract` line in `/etc/pacman.conf`, and `/usr/share/wayland-sessions/hyprland.desktop` removed. Another account
+  that uses Hyprland (uwsm-managed) needs `tools/uwsm-setup.sh` of its own then, so with several accounts the default is
+  no; a no is remembered. Undo: `tools/plain-session.sh show`, before you remove the packages or your own
+  `~/.local/share/wayland-sessions/hyprland.desktop`: with both entries gone, uwsm has no Hyprland to start.
+
+It adds you to no group and changes no sudoers file, boot loader or other line of `/etc/pacman.conf`: only the opt-ins
 under [Only when you run them](#only-when-you-run-them) do.
 
 ### Your account (no sudo)
@@ -572,7 +582,8 @@ creates when missing, or sets a few keys in, aren't copied there.
   `~/.config/gtk-3.0/thunar.css`, Zen's `chrome/caelestia.css`, spicetify's `Themes/caelestia/color.ini` and
   `~/.local/state/caelestia/scheme.json`. Undo: delete the files, uninstall the extension, set the btop, micro and
   spicetify options back.
-- **Qt colours**: caelestia-cli writes `~/.config/qtengine/caelestia.colors` and `config.json` at each colour change
+- **Qt colours**: caelestia-cli writes `~/.config/qtengine/caelestia.colors` and `config.json` at each colour change, and
+  `tools/install-main.sh` its default ones when there are none yet
   (`"enableQt"` in `cli.json`). Only a session with `QT_QPA_PLATFORMTHEME=qtengine` reads them. Undo: delete the
   folder.
 - **Portals**: `~/.config/xdg-desktop-portal/hyprland-portals.conf`, created when missing (Open / Save dialogs from
@@ -699,9 +710,6 @@ creates when missing, or sets a few keys in, aren't copied there.
   folder that holds other policies).
 - `system/udev/99-caelestia4-dgpu.rules`, copied to `/etc/udev/rules.d/` by hand (its header says how). Undo: delete
   it, `sudo udevadm control --reload`.
-- Hiding the plain "Hyprland" login entry, the two commands `tools/uwsm-setup.sh` prints: a `NoExtract` line in
-  `/etc/pacman.conf`, and `/usr/share/wayland-sessions/hyprland.desktop` removed. Undo: delete that line, then
-  `sudo pacman -S hyprland`.
 - `tools/keyring-switch.sh prepare` / `finish`: KWallet's Secret Service off (`kwalletrc`), gnome-keyring's socket
   unmasked and enabled, the Secret portal on gnome-keyring, every KWallet entry copied to the login keyring, every app
   moved, `XDG_CURRENT_DESKTOP=Hyprland` in your `caelestia4-local.sh`. KWallet keeps everything. Undo:

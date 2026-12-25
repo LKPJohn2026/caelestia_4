@@ -17,7 +17,7 @@ Item {
     id: root
 
     property ShellScreen screen
-    readonly property var screenConfig: GlobalConfig.forScreen(root.screen?.name ?? "")
+    readonly property var screenConfig: root.screen ? GlobalConfig.forScreen(root.screen.name) : null // not for "": that makes a layer of a nameless screen
     readonly property real borderThickness: root.screenConfig?.border?.thickness ?? 0
     // the Caelestia bar without its padding, as wide as BarWrapper.qml draws it (it grows with the text size)
     readonly property real barWidth: Math.round(Tokens.sizes.bar.innerWidth * Math.max(1, root.screenConfig?.appearance?.font?.scale ?? 1))

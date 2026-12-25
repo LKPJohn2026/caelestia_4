@@ -1,0 +1,3 @@
+# caelestia4: /dev/uinput for the account logged in at the seat (ydotoold runs as it), as Steam's and KDE Connect's own
+# rules do. The number has to be below 73: 73-seat-late.rules gives out the access.
+KERNEL=="uinput", SUBSYSTEM=="misc", TAG+="uaccess", OPTIONS+="static_node=uinput"

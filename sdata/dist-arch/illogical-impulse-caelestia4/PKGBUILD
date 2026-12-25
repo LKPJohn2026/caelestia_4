@@ -2,7 +2,7 @@
 groups=(illogical-impulse)
 pkgname=illogical-impulse-caelestia4
 pkgver=1.0
-pkgrel=4
+pkgrel=5
 pkgdesc='Caelestia shell dependencies of caelestia_4'
 arch=(any)
 license=(None)
@@ -29,3 +29,11 @@ depends=(
   python-gobject # the tray watcher and the system file dialog
   socat # pausing a video wallpaper
 )
+# /dev/uinput for whoever is logged in at this PC, which ydotool (the on-screen keyboard, pasting from the clipboard
+# history) needs. ydotool's own rule is for the input group, whose members can also read every key anyone types
+source=(70-caelestia4-uinput.rules)
+sha256sums=(681830a893b9d6c0a5ac8dc3922979874fd30048ae2a3034a22fed43e7e55bca)
+
+package() {
+  install -Dm644 "$srcdir/70-caelestia4-uinput.rules" -t "$pkgdir/usr/lib/udev/rules.d/"
+}

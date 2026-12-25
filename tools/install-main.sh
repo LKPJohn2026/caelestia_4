@@ -361,6 +361,19 @@ if "iconThemeDark" not in t and "iconTheme" not in t:
     json.dump(d, open(p, "w"), indent=4)
 PY
 command -v caelestia >/dev/null || warn "caelestia-cli is not installed (step 4 of docs/install.md, packaging/caelestia4-cli): colours fall back to end-4's matugen"
+# Until the first wallpaper or scheme, nothing has written the Qt theme: Qt apps came up white, and the assistant's links
+# dark blue on dark. So caelestia-cli's default colours for Qt now, only when there are none yet and cli.json allows it
+if command -v caelestia >/dev/null && [[ ! -e "$CFG/qtengine/config.json" ]]; then
+  python3 - <<'PY' || warn "the first Qt colours couldn't be made: they come with the first wallpaper"
+from caelestia.utils.paths import scheme_path
+from caelestia.utils.scheme import Scheme, get_scheme
+from caelestia.utils.theme import apply_qt, get_config
+# (get_scheme would save the default as the chosen scheme, and the shell would take it over its own first colours)
+theme, scheme = get_config().get("theme", {}), get_scheme() if scheme_path.exists() else Scheme(None)
+if theme.get("enableQt", True):
+    apply_qt(scheme.colours, scheme.mode, theme.get(f"iconTheme{scheme.mode.capitalize()}") or theme.get("iconTheme"))
+PY
+fi
 mkdir -p "$HOME/.local/share/icons"; cp -n "$REPO/dots/.local/share/icons/illogical-impulse.svg" "$HOME/.local/share/icons/" 2>/dev/null || true
 
 # ---- end-4 shell config: start in the caelestia family; never auto-kill KDE daemons ----

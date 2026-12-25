@@ -4,6 +4,8 @@
 //@ pragma Env QT_QUICK_FLICKABLE_WHEEL_DECELERATION=10000
 // caelestia4: no widget style from qtengine (Darkly): the shell draws no widgets, and Darkly watches the colour scheme
 // file by its absolute path, which KConfig doesn't support ("Watching absolute paths is not supported")
+// This one also picks the style of Qt Quick's controls, over QT_QUICK_CONTROLS_STYLE above: a text field without a
+// background of its own gets Fusion's box, in the Qt theme's colours (tools/lint-caelestia.sh looks for those).
 //@ pragma Env QT_STYLE_OVERRIDE=Fusion
 // caelestia4: QML disk cache for the shell's own files (packaging/caelestia4-quickshell/qml-disk-cache.patch): loaded
 // from a file mirror in the runtime dir, which Qt's disk cache takes, so a start no longer compiles every file again;

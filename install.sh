@@ -235,7 +235,7 @@ if [[ -z "$AUR" ]]; then
       # makepkg -s, then only yay-bin itself: -si would also install the yay-bin-debug that Arch's makepkg.conf makes
       (cd "$tmp/yay-bin" && run makepkg -s "${NOCONFIRM[@]}" && run sudo pacman -U "${NOCONFIRM[@]}" \
         "$(makepkg --packagelist | command grep -v -- '-debug-' | head -1)") || die "couldn't build yay-bin"
-      rm -r -- "$tmp"
+      rm -rf -- "$tmp" # -f: git's pack files are read-only, and rm would ask about each on a terminal
     fi
     AUR=yay
   else
@@ -405,6 +405,10 @@ fi
 [[ "$(systemctl is-enabled bluetooth.service 2>/dev/null)" == enabled ]] && say "Bluetooth: on" \
   || run sudo systemctl enable --now bluetooth.service || warn "couldn't start Bluetooth (no adapter?)"
 
+# /dev/uinput, for ydotool (the on-screen keyboard, pasting from the clipboard history): udev gives it to who is logged in
+# (illogical-impulse-caelestia4's rule) when the module loads or at boot, so without this only a reboot would do
+[[ -w /dev/uinput ]] || run sudo modprobe uinput || say "the on-screen keyboard and pasting from the clipboard history work after a reboot"
+
 # ---- 8. fonts ----
 step "8/10 fonts"
 run "$REPO/tools/fonts-install.sh" || warn "the fonts weren't installed: run tools/fonts-install.sh later"
@@ -424,6 +428,19 @@ if [[ -z "$dm" ]]; then
 fi
 if [[ -z "$dm" ]] && command grep -qs -- '--autologin' /etc/systemd/system/getty@*.service.d/*.conf; then
   dm="a getty autologin"
+fi
+# Hyprland's package brings two sessions, and a login screen lists both. The plain one starts without the shell (all of
+# it runs as uwsm's units), and ReGreet preselects either. Default no with other people's accounts here: one that never
+# ran this installer has no hyprland.desktop of its own, which uwsm needs once the system's is gone
+keep_plain="$STATE/caelestia4/keep-plain-session" # a "no" from before
+if $LOGIN && [[ -e /usr/share/wayland-sessions/hyprland.desktop && ! -e "$keep_plain" ]]; then
+  people=$(getent passwd | awk -F: '$3 >= 1000 && $3 < 60000 && $7 !~ /(nologin|false)$/' | wc -l)
+  if ask "Hide the plain \"Hyprland\" session from the login screen? It starts without the shell; \"Hyprland (uwsm-managed)\" stays (tools/plain-session.sh)" "$( ((people > 1)) && echo n || echo y)"; then
+    run "$REPO/tools/plain-session.sh" hide || warn "the plain \"Hyprland\" is still on the login screen: pick \"Hyprland (uwsm-managed)\", or run tools/plain-session.sh hide"
+  elif ! $DRY; then
+    : >"$keep_plain"
+    say "it stays, and this won't be asked again (tools/plain-session.sh hide does it later)"
+  fi
 fi
 NEXT=""
 if ! $LOGIN; then

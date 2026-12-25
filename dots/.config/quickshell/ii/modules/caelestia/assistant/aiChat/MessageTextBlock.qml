@@ -169,6 +169,7 @@ ColumnLayout {
                 animation: Appearance.animation.elementMoveFast.numberAnimation.createObject(this)
             }
 
+            background: null // caelestia4: the style's own is a box in the Qt theme's colour, white until there is one
             Layout.fillWidth: true
             readOnly: !editing
             selectByMouse: enableMouseSelection || editing

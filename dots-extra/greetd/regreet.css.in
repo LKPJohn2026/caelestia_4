@@ -37,7 +37,8 @@ overlay > frame:nth-child(2) {
     padding: 18px 14px;
 }
 
-overlay > frame:nth-child(2) > grid label {
+/* The grid's own labels ("User:"): not those inside its buttons and lists, which have their widget's colour */
+overlay > frame:nth-child(2) > grid > label {
     color: @onSurfaceVariant@;
 }
 

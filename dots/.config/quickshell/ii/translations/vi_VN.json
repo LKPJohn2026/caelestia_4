@@ -1989,6 +1989,7 @@
   "%1 min %2 s": "%1 phút %2 giây",
   "%1 s": "%1 giây",
   "Network interface": "Giao diện mạng",
+  "Log out": "Đăng xuất",
   "Started without uwsm": "Đã khởi động không qua uwsm",
   "This setup needs the \"Hyprland (uwsm-managed)\" session: log out and pick it at the login screen, or run: %1": "Thiết lập này cần phiên \"Hyprland (uwsm-managed)\": hãy đăng xuất rồi chọn phiên đó ở màn hình đăng nhập, hoặc chạy: %1"
 }

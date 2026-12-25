@@ -31,8 +31,23 @@ case "${1:-}" in
             "$(tr_ "Install it, or set another app under \"toggles\" in %1" "$apps_file")"
         ;;
     no-uwsm)
-        notify -u critical -- "$(tr_ "Started without uwsm")" \
-            "$(tr_ "This setup needs the \"Hyprland (uwsm-managed)\" session: log out and pick it at the login screen, or run: %1" "uwsm start hyprland.desktop")"
+        # In a window of Hyprland's own (hyprland-guiutils, which it depends on): the shell is what shows notifications,
+        # and without uwsm there is no shell, so one would leave the screen empty
+        title=$(tr_ "Started without uwsm")
+        text=$(tr_ "This setup needs the \"Hyprland (uwsm-managed)\" session: log out and pick it at the login screen, or run: %1" "uwsm start hyprland.desktop")
+        if command -v hyprland-dialog >/dev/null; then
+            logout=$(tr_ "Log out")
+            # Without a usable GPU (a virtual machine) it runs but gets no window: then Hyprland's own line of text says it
+            (
+                sleep 3
+                pgrep -u "$UID" -x hyprland-dialog >/dev/null || exit 0 # answered already
+                hyprctl clients | grep -F -- "$title" >/dev/null || hyprctl notify 0 60000 0 "fontsize:16 $title"$'\n'"$text"
+            ) &
+            answer=$(hyprland-dialog --title "$title" --apptitle "$title" --text "$text" --buttons "$logout;$(tr_ "Close")") || answer=""
+            [[ "$answer" != "$logout" ]] || hyprctl dispatch 'hl.dsp.exit()'
+        else
+            notify -u critical -- "$title" "$text"
+        fi
         ;;
     *)
         echo "Usage: $0 close-key | vm-on | vm-off | specialws-unreadable [REASON] | specialws-malformed APP | specialws-missing NAMES | no-uwsm" >&2

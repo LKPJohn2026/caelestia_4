@@ -53,11 +53,13 @@ watcher module (2026-10-27, plasma-workspace goes with Plasma). Before that, kde
 start first for the same reason: D-Bus-activated later by a KDE app, it took the watcher over mid-session.
 
 ## Login screen
-greetd + ReGreet (`tools/greetd-setup.sh`, docs/install.md). Only **Hyprland (uwsm-managed)** is shown: the greeter
-lists every file in `/usr/share/wayland-sessions`, so the plain entry is removed (`NoExtract` in `/etc/pacman.conf` keeps upgrades from
-restoring it). uwsm still needs a `hyprland.desktop` to start the compositor; it reads the private copy in
-`~/.local/share/wayland-sessions/` (repo: `dots-extra/uwsm/`), which the login manager can't see. The plain session
-still works from a TTY: `start-hyprland`.
+greetd + ReGreet (`tools/greetd-setup.sh`, docs/install.md). Pick **Hyprland (uwsm-managed)**. The greeter lists every
+file in `/usr/share/wayland-sessions`, and Hyprland's package brings a plain "Hyprland" too, which starts without the
+shell: `install.sh` offers to hide it (`tools/plain-session.sh hide`: the file removed, and a `NoExtract` line in
+`/etc/pacman.conf` that keeps updates from restoring it; `show` undoes both). uwsm still needs a `hyprland.desktop` to
+start the compositor; it reads the private copy in `~/.local/share/wayland-sessions/` (repo: `dots-extra/uwsm/`), which
+the login manager can't see. The plain session still starts from a TTY (`start-hyprland`); a window then says what is
+missing and offers to log out.
 
 ## Handy commands
 ```
