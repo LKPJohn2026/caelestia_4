@@ -119,6 +119,7 @@ Scope {
 
         IdleInhibitor;
         GameMode;
+        WindowAnimations; // caelestia4: sends a new animation style to Hyprland
         Notifs;
         Players;
         Brightness;

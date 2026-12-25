@@ -253,6 +253,9 @@ Singleton {
                 property JsonObject overview: JsonObject { // Caelestia-style overview (modules/caelestia/overview)
                     property bool altTabSkipEmpty: true // Alt+Tab cycles only through workspaces with windows (+ the current one)
                 }
+                property JsonObject windowAnimations: JsonObject { // read by Hyprland too (hypr/hyprland/animations.lua)
+                    property string style: "default" // one of the styles there; adapters/WindowAnimations.qml sends a change
+                }
                 property JsonObject backgroundMute: JsonObject { // mute games' audio while their window isn't focused
                     property bool enable: true
                     property string classes: "^(steam_app_\\d+|gamescope)$" // window classes treated as games (regex)

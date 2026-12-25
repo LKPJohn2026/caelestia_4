@@ -380,6 +380,7 @@ var defaults = {
     "caelestia.randomWallpaper.source": "wallhaven",
     "caelestia.utilitiesSliders": true,
     "caelestia.utilitiesSystem": true,
+    "caelestia.windowAnimations.style": "default",
     "calendar.locale": "en-GB",
     "cheatsheet.fontSize.comment": 12,
     "cheatsheet.fontSize.key": 12,

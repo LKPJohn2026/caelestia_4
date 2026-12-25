@@ -2983,6 +2983,60 @@ msgstr "ウィンドウの影"
 msgid "Window animations"
 msgstr "ウィンドウのアニメーション"
 
+msgid "Animation style"
+msgstr "アニメーションのスタイル"
+
+msgid "How windows open, close and move, and how workspaces change. The shell's own panels stay the same"
+msgstr "ウィンドウの開閉と移動、ワークスペースの切り替え方です。シェル自体のパネルは変わりません"
+
+msgid "Standard"
+msgstr "標準"
+
+msgid "Quick"
+msgstr "すばやい"
+
+msgid "Gentle"
+msgstr "やわらか"
+
+msgid "Fade"
+msgstr "フェード"
+
+msgid "Minimal (almost still)"
+msgstr "最小限（ほぼ動かない）"
+
+msgid "Springy"
+msgstr "ばね"
+
+msgid "Bouncy"
+msgstr "バウンド"
+
+msgid "Rise from below"
+msgstr "下からせり上がる"
+
+msgid "Unfold"
+msgstr "広がる"
+
+msgid "Floors (workspaces move up and down)"
+msgstr "フロア（ワークスペースが上下に動く）"
+
+msgid "Machine (even speed)"
+msgstr "機械的（一定の速さ）"
+
+msgid "Slow motion"
+msgstr "スローモーション"
+
+msgid "animation style"
+msgstr "アニメーションのスタイル"
+
+msgid "bounce"
+msgstr "バウンド"
+
+msgid "spring"
+msgstr "ばね"
+
+msgid "curve"
+msgstr "曲線"
+
 msgid "Tiling layout"
 msgstr "タイルレイアウト"
 

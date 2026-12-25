@@ -167,6 +167,10 @@ PageBase {
             setting: "h:animations:enabled"
         }
 
+        SelectRow {
+            setting: "e4:caelestia.windowAnimations.style"
+        }
+
         SectionHeader {
             text: Tr.tr("Tiling & focus")
         }

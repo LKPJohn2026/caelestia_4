@@ -432,6 +432,73 @@ QtObject {
                 type: "bool",
                 default: true
             },
+            "e4:caelestia.windowAnimations.style": {
+                route: "hyprland/windows",
+                section: Tr.mark("Effects"),
+                title: Tr.mark("Animation style"),
+                desc: Tr.mark("How windows open, close and move, and how workspaces change. The shell's own panels stay the same"),
+                keywords: [Tr.mark("animation style"), Tr.mark("animations"), Tr.mark("preset"), Tr.mark("bounce"), Tr.mark("spring"), Tr.mark("slow"), Tr.mark("speed"), Tr.mark("curve")],
+                type: "enum",
+                options: [
+                    {
+                        value: "default",
+                        label: Tr.mark("Standard")
+                    },
+                    {
+                        value: "quick",
+                        label: Tr.mark("Quick")
+                    },
+                    {
+                        value: "gentle",
+                        label: Tr.mark("Gentle")
+                    },
+                    {
+                        value: "fade",
+                        label: Tr.mark("Fade")
+                    },
+                    {
+                        value: "minimal",
+                        label: Tr.mark("Minimal (almost still)")
+                    },
+                    {
+                        value: "springy",
+                        label: Tr.mark("Springy")
+                    },
+                    {
+                        value: "bounce",
+                        label: Tr.mark("Bouncy")
+                    },
+                    {
+                        value: "rise",
+                        label: Tr.mark("Rise from below")
+                    },
+                    {
+                        value: "unfold",
+                        label: Tr.mark("Unfold")
+                    },
+                    {
+                        value: "zoom",
+                        label: Tr.mark("Zoom")
+                    },
+                    {
+                        value: "floors",
+                        label: Tr.mark("Floors (workspaces move up and down)")
+                    },
+                    {
+                        value: "machine",
+                        label: Tr.mark("Machine (even speed)")
+                    },
+                    {
+                        value: "slow",
+                        label: Tr.mark("Slow motion")
+                    }
+                ],
+                default: "default",
+                requires: {
+                    id: "h:animations:enabled",
+                    value: true
+                }
+            },
             "h:general:layout": {
                 route: "hyprland/windows",
                 section: Tr.mark("Tiling & focus"),

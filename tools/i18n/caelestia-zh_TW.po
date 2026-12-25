@@ -2983,6 +2983,60 @@ msgstr "視窗陰影"
 msgid "Window animations"
 msgstr "視窗動畫"
 
+msgid "Animation style"
+msgstr "動畫風格"
+
+msgid "How windows open, close and move, and how workspaces change. The shell's own panels stay the same"
+msgstr "視窗開啟、關閉和移動以及切換工作區的方式。Shell 本身的面板不變"
+
+msgid "Standard"
+msgstr "標準"
+
+msgid "Quick"
+msgstr "快速"
+
+msgid "Gentle"
+msgstr "柔和"
+
+msgid "Fade"
+msgstr "淡入淡出"
+
+msgid "Minimal (almost still)"
+msgstr "極簡（幾乎不動）"
+
+msgid "Springy"
+msgstr "彈性"
+
+msgid "Bouncy"
+msgstr "彈跳"
+
+msgid "Rise from below"
+msgstr "從下方升起"
+
+msgid "Unfold"
+msgstr "展開"
+
+msgid "Floors (workspaces move up and down)"
+msgstr "樓層（工作區上下移動）"
+
+msgid "Machine (even speed)"
+msgstr "機械（等速）"
+
+msgid "Slow motion"
+msgstr "慢動作"
+
+msgid "animation style"
+msgstr "動畫風格"
+
+msgid "bounce"
+msgstr "彈跳"
+
+msgid "spring"
+msgstr "彈簧"
+
+msgid "curve"
+msgstr "曲線"
+
 msgid "Tiling layout"
 msgstr "平鋪版面配置"
 

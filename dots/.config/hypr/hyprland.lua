@@ -6,6 +6,7 @@
 --   3. workspaces.lua, monitors.lua (Nexus > Display saves the screens)
 --   4. hyprland/shellOverrides/main.lua, last: the settings you change in Nexus. They win over custom/ too, so a
 --      key set both in Nexus and in custom/general.lua takes Nexus's value; reset it in Nexus to let yours apply.
+--      The animation style picked in Nexus is the exception: an hl.animation of yours in custom/ wins in every style.
 -- Shortcuts are the exception: Nexus's (custom/nexus-keybinds.lua) load before the default keybinds, so yours in
 -- custom/keybinds.lua come after both. One of yours on a default's keys takes the default's place (hyprland/userbinds.lua).
 
@@ -31,7 +32,7 @@ require("hyprland.execs")
 require("hyprland.general")
 require("hyprland.x11scale") -- caelestia4: the screen's scale for X11 programs
 require("hyprland.input") -- caelestia4: keyboard, mouse, touchpad, gestures, cursor (split from general.lua)
-require("hyprland.animations") -- caelestia4: curves and animations (split from general.lua)
+local animations = require("hyprland.animations") -- caelestia4: curves, animations and their styles (split from general.lua)
 require("hyprland.rules")
 local gaming = require("hyprland.gaming") -- caelestia4: the "game" tag and what games get (tearing, VRR, background frames)
 require("hyprland.colors")
@@ -72,3 +73,4 @@ end
 -- Shell overrides --
 -- caelestia4: last on purpose, so a setting changed in Nexus wins over the defaults and over custom/ (see the top)
 require("hyprland.shellOverrides.main")
+animations.finish() -- caelestia4: every hl.animation of yours is known now (see animations.lua)

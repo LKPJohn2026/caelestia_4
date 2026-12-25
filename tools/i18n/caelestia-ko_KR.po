@@ -2983,6 +2983,60 @@ msgstr "창 그림자"
 msgid "Window animations"
 msgstr "창 애니메이션"
 
+msgid "Animation style"
+msgstr "애니메이션 스타일"
+
+msgid "How windows open, close and move, and how workspaces change. The shell's own panels stay the same"
+msgstr "창이 열리고 닫히고 움직이는 방식과 작업 공간이 바뀌는 방식입니다. 셸 자체의 패널은 그대로입니다"
+
+msgid "Standard"
+msgstr "표준"
+
+msgid "Quick"
+msgstr "빠르게"
+
+msgid "Gentle"
+msgstr "부드럽게"
+
+msgid "Fade"
+msgstr "페이드"
+
+msgid "Minimal (almost still)"
+msgstr "최소(거의 움직이지 않음)"
+
+msgid "Springy"
+msgstr "탄력 있게"
+
+msgid "Bouncy"
+msgstr "통통 튀게"
+
+msgid "Rise from below"
+msgstr "아래에서 올라오기"
+
+msgid "Unfold"
+msgstr "펼치기"
+
+msgid "Floors (workspaces move up and down)"
+msgstr "층(작업 공간이 위아래로 이동)"
+
+msgid "Machine (even speed)"
+msgstr "기계적(일정한 속도)"
+
+msgid "Slow motion"
+msgstr "슬로 모션"
+
+msgid "animation style"
+msgstr "애니메이션 스타일"
+
+msgid "bounce"
+msgstr "튀기"
+
+msgid "spring"
+msgstr "스프링"
+
+msgid "curve"
+msgstr "곡선"
+
 msgid "Tiling layout"
 msgstr "타일링 레이아웃"
 

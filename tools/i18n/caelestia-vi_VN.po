@@ -3305,6 +3305,60 @@ msgstr "Bóng đổ cửa sổ"
 msgid "Window animations"
 msgstr "Hiệu ứng cửa sổ"
 
+msgid "Animation style"
+msgstr "Kiểu hiệu ứng"
+
+msgid "How windows open, close and move, and how workspaces change. The shell's own panels stay the same"
+msgstr "Cách cửa sổ mở, đóng, di chuyển và cách chuyển không gian làm việc. Các bảng của shell giữ nguyên"
+
+msgid "Standard"
+msgstr "Tiêu chuẩn"
+
+msgid "Quick"
+msgstr "Nhanh"
+
+msgid "Gentle"
+msgstr "Nhẹ nhàng"
+
+msgid "Fade"
+msgstr "Mờ dần"
+
+msgid "Minimal (almost still)"
+msgstr "Tối giản (gần như đứng yên)"
+
+msgid "Springy"
+msgstr "Đàn hồi"
+
+msgid "Bouncy"
+msgstr "Nảy"
+
+msgid "Rise from below"
+msgstr "Trồi lên từ dưới"
+
+msgid "Unfold"
+msgstr "Mở ra"
+
+msgid "Floors (workspaces move up and down)"
+msgstr "Tầng (không gian làm việc chạy lên xuống)"
+
+msgid "Machine (even speed)"
+msgstr "Máy móc (tốc độ đều)"
+
+msgid "Slow motion"
+msgstr "Quay chậm"
+
+msgid "animation style"
+msgstr "kiểu hiệu ứng"
+
+msgid "bounce"
+msgstr "nảy"
+
+msgid "spring"
+msgstr "lò xo"
+
+msgid "curve"
+msgstr "đường cong"
+
 msgid "Tiling layout"
 msgstr "Bố cục xếp cửa sổ"
 

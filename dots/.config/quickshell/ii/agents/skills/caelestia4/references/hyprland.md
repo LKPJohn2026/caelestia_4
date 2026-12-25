@@ -43,6 +43,9 @@ next time its tool writes it.
 Put it in the matching file under `~/.config/hypr/custom/`:
 
 - A setting: `custom/general.lua`.
+- How windows and workspaces move: first offer Nexus > Hyprland > Windows & effects > Animation style (the setting
+  `e4:caelestia.windowAnimations.style`, live). An animation of the user's own is an `hl.animation` in
+  `custom/general.lua`; it wins over every style, so a style that seems to do nothing may be hidden by one there.
 - A window or layer rule: `custom/rules.lua`.
 - A game (one rule adding the `game` tag) or the game settings (`GAMING`, `GAMING_RULES`): `custom/gaming.lua`.
 - Something to start with the session: `custom/execs.lua`.

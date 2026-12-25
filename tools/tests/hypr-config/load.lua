@@ -76,7 +76,9 @@ real.monitor = function(spec)
 end
 -- plugged in while the config loads (a reload): a projector, which reports no size
 real.get_monitors = function() return { { name = "OLD-1", description = "", physical_width = 0, physical_height = 0 } } end
-for _, n in ipairs({ "workspace_rule", "curve", "animation", "gesture",
+local setAnimation = function() return handle end
+real.animation = setAnimation
+for _, n in ipairs({ "workspace_rule", "curve", "gesture",
     "env", "exec_cmd", "dispatch", "device", "permission", "unbind" }) do
     real[n] = function() return handle end
 end
@@ -103,6 +105,7 @@ check(idx("hyprland.variables") < idx("hyprland.execs") and idx("custom.variable
 check(effectsAt and effectsAt >= idx("custom.gaming") and effectsAt < idx("custom.keybinds"),
     "the game effect rule comes after custom/gaming.lua (a game added there gets the effects)")
 check(idx("hyprland.shellOverrides.main") == #order, "the shell overrides (Nexus) load last: Nexus wins over custom/")
+check(hl.animation == setAnimation, "animations.lua stops taking animations for yours once everything has loaded")
 
 check(sendPicker and sendPicker.float and sendPicker.center and sendPicker.size and
     sendPicker.size[1] == "(monitor_w*0.45)" and sendPicker.size[2] == "(monitor_h*0.45)",
