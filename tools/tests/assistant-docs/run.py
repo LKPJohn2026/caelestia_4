@@ -9,7 +9,7 @@ outside, dictation, computer use and the panic key. A doc that drifts from the c
 reading the skill) something that is not so, so this reads both and compares:
 1. agents.md has the Phase 3 subsections, in the ACP section, before "What this does and doesn't protect", which
    names the new limits.
-2. Key binds: the four combos in the docs' tables (agents.md, hyprland.md) and the feature table are the ones
+2. Key binds: the five combos in the docs' tables (agents.md, hyprland.md) and the feature table are the ones
    keybinds.lua binds to the four globals; the panic combo also runs agent-panic.py, and the docs say so; no doc tells
    anyone to write custom/keybinds.lua for them.
 3. IPC: the `assistant` IpcHandler's functions are exactly the ones agents.md and shell.md name.
@@ -147,7 +147,7 @@ new_text = "\n".join(part(acp, "### " + s) for s in SUBS)
 
 # ---- 2. key binds ----
 GLOBALS = {"assistantAgent": "agent", "assistantTerminal": "terminal", "assistantDictate": "dictation",
-           "agentPanic": "panic"}
+           "assistantSelection": "selected", "agentPanic": "panic"}
 lua_lines = flat(keybinds)
 bound = {}
 for name in GLOBALS:

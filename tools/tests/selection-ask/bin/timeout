@@ -1,0 +1,10 @@
+#!/usr/bin/env bash
+# The stub timeout of tools/tests/selection-ask: no waiting. With hang in $SELECTION_DIR the command "took too long"
+# at once: "types" for the question what is on offer, "text" for the text
+[[ $1 == 2 ]] || { echo "timeout: not 2 seconds: $1" >> "$SELECTION_DIR/calls"; exit 125; }
+shift
+case $(cat "$SELECTION_DIR/hang" 2>/dev/null) in
+  types) exit 124 ;;
+  text) [[ " $* " == *" --list-types "* ]] || exit 124 ;;
+esac
+exec "$@"

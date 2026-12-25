@@ -122,7 +122,7 @@ ShellRoot {
                 "the session holds it: " + AcpClient.taintReasons);
             check(lines("content from outside (a notification)") === 1, "named in a line: " + root.last().content);
             const w = AcpClient.taintWords;
-            check(w["crash-log"] === "a crash log" && w.clipboard === "the clipboard"
+            check(w["crash-log"] === "a crash log" && w.clipboard === "the clipboard" && w.selection === "the text you selected"
                 && w.hands === "your screen, read by computer-use tools", "the new reasons have their words");
             // ---- auto mode with computer use off: allowed
             check(AcpClient.modes.some(m => m.id === "auto"), "auto offered with computer use off");

@@ -203,7 +203,7 @@ Status legend:
 | Assistant: a coding agent instead of a model (Claude Code over ACP) | ✅ added 2026-12 | not in either upstream; permission box with the agent's own options, no mode that never asks, sessions kept and loaded again (docs/agents.md, "The agent backend") |
 | Assistant: usage meter | ✅ added 2026-12 | the session's context, Claude's 5-hour and 7-day limits with their reset times, and the cost as an API-price equivalent, beside the agent's name |
 | AI limits in the bar | ✅ added 2026-12-25 | off by default (Nexus > Panels > Assistant > AI limits): how much of your Claude and Codex plans' limits is used and when they reset, from the installed `claude` and `codex` programs. See [agents.md](agents.md#in-the-bar) |
-| Assistant: key binds | ✅ added 2026-12 | Super+Ctrl+A the agent, Super+Ctrl+Shift+A continue in a terminal, Super+Ctrl+D dictation, Super+Shift+Esc the panic key; in the defaults, remapped in Nexus; IPC target `assistant` (`agent`, `panic`) |
+| Assistant: key binds | ✅ added 2026-12 | Super+Ctrl+A the agent, Super+Ctrl+Shift+A continue in a terminal, Super+Ctrl+D dictation, Super+Ctrl+E the selected text, Super+Shift+Esc the panic key; in the defaults, remapped in Nexus; IPC target `assistant` (`agent`, `panic`) |
 | Assistant: continue a session in a terminal | ✅ added 2026-12 | `/terminal`: the sidebar's agent stops first, then `claude --resume` in the work folder; refused while another process holds the session |
 | Assistant: hand-offs from notifications, crashes and the clipboard | ✅ added 2026-12 | "Ask the agent" on notifications (not for password managers), a crash watch (on, the shell's own crashes, redacted report), `/clipboard`; pre-filled and fenced, never sent by the shell, the session marked as content from outside |
 | Assistant: dictation | ✅ added 2026-12 | through Voxtype (optional, `voxtype-bin`, off by default): the text lands in the input by Voxtype's file output, no typing into windows; mic icon in the bar |
@@ -225,7 +225,7 @@ Status legend:
 | Emoji picker | ✅ | launcher `:` and Super+. |
 | Music recognition (SongRec) | ✅ E→C | toggle |
 | Colour picker, screenshot, record keybinds | ✅ | a screenshot that is saved (Ctrl+Print, or a region once "Save screenshots to" is set) says where, with Open, Show in folder and Copy path; a switch in Nexus → Services → Screenshots & recording |
-| AI summary of selected text | 🚫 Dropped | end-4's Super+Shift+Alt+right-click (a local ollama model), removed 2026-12-09 |
+| Ask the AI about selected text | ✅ rebuilt 2026-12-25 | Super+Ctrl+E puts the text selected in any window in the assistant's input, with Translate, Explain, Rewrite and Summarise ([agents.md](agents.md#selected-text)). End-4's summary on Super+Shift+Alt+right-click (a local ollama model) was removed 2026-12-09 |
 | Screen zoom in / out | ✅ | keybinds |
 | Light/dark switch, material colours from wallpaper (matugen), terminal / KDE / GTK colouring | ✅ | |
 | Video wallpapers (mpvpaper) | ✅ | |

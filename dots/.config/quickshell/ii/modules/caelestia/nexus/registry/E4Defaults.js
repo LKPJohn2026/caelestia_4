@@ -61,6 +61,7 @@ var defaults = {
     "ai.handoff.crashes": true,
     "ai.handoff.maxChars": 6000,
     "ai.handoff.notifications": true,
+    "ai.handoff.selection": true,
     "ai.limits.bar": false,
     "ai.limits.claude": true,
     "ai.limits.codex": true,

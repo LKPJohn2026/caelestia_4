@@ -55,7 +55,8 @@ hl.bind("CTRL + ALT + Delete", hl.dsp.global("quickshell:sessionToggle"), { desc
 hl.bind("SUPER + J", hl.dsp.global("quickshell:barToggle"), { description = "Shell: Toggle bar" })
 hl.bind("CTRL + ALT + Delete", hl.dsp.exec_cmd(qsIsAlive .. " || pkill wlogout || wlogout -p layer-shell"))
 -- caelestia4: the agent (the Assistant's ACP backend; modules/caelestia/KeybindBridge.qml). Super+Ctrl+A opens it,
--- Super+Ctrl+Shift+A continues its session in a terminal, Super+Ctrl+D dictates into the assistant (Voxtype, when on).
+-- Super+Ctrl+Shift+A continues its session in a terminal, Super+Ctrl+D dictates into the assistant (Voxtype, when on),
+-- Super+Ctrl+E puts the text selected in any window in its input (nothing is sent by it; not on the lock screen).
 -- The panic key stops the agent and its computer-use tools, on the lock screen and in any submap too: the global tells
 -- the shell, and its exec twin runs agent-panic.py on its own, so it works when the shell is stuck. No qsIsAlive guard
 hl.bind("SUPER + CTRL + A", hl.dsp.global("quickshell:assistantAgent"), { description = "Shell: Open the agent" })
@@ -63,6 +64,8 @@ hl.bind("SUPER + CTRL + SHIFT + A", hl.dsp.global("quickshell:assistantTerminal"
     { description = "Shell: Continue the agent's session in a terminal" })
 hl.bind("SUPER + CTRL + D", hl.dsp.global("quickshell:assistantDictate"),
     { description = "Shell: Dictate into the assistant" })
+hl.bind("SUPER + CTRL + E", hl.dsp.global("quickshell:assistantSelection"),
+    { description = "Shell: Ask about the selected text" })
 hl.bind("SUPER + SHIFT + Escape", hl.dsp.global("quickshell:agentPanic"),
     { locked = true, submap_universal = true,
       description = "Shell: Stop the agent, its computer-use tools and running reviews" })

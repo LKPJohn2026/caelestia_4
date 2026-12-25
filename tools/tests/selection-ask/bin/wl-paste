@@ -1,0 +1,11 @@
+#!/usr/bin/env bash
+# The stub wl-paste of tools/tests/selection-ask: a selection made of files in $SELECTION_DIR: types (its types; none:
+# nothing is selected) and text (what it holds), or fail (reading it fails). Every call is noted in calls
+printf '%s\n' "$*" >> "$SELECTION_DIR/calls"
+[[ " $* " == *" --primary "* ]] || { echo "CLIPBOARD-NOT-SELECTION"; exit 0; }
+if [[ " $* " == *" --list-types "* ]]; then
+  [[ -s $SELECTION_DIR/types ]] || { echo "Nothing is copied" >&2; exit 1; }
+  exec cat "$SELECTION_DIR/types"
+fi
+if [[ -e $SELECTION_DIR/fail ]]; then echo "STDERR-MARKER $(<"$SELECTION_DIR/text")" >&2; exit 1; fi
+exec cat "$SELECTION_DIR/text"

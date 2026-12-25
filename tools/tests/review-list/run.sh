@@ -52,7 +52,7 @@ cp "$here/shell.qml" "$shell/shell.qml"
 # The real files under test
 cp "$II/modules/caelestia/assistant/"{SidebarLeftContent.qml,ReviewList.qml} "$shell/modules/caelestia/assistant/"
 cp -R "$II/services/team" "$shell/services/team"
-cp "$II/services/AssistantReview.qml" "$shell/services/"
+cp "$II/services/"{AssistantReview.qml,AssistantHandoff.qml} "$shell/services/"
 
 # A standalone room fixture. Never access the desktop clipboard or a real session.
 env -i HOME="$home" XDG_STATE_HOME="$home/.local/state" PATH="$PATH" python3 -I - "$shell/scripts/caelestia4/team-room-real.py" <<'PY' || exit 2

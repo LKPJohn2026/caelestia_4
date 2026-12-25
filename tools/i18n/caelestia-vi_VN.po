@@ -2960,8 +2960,8 @@ msgstr "Cửa sổ"
 msgid "Middle-click paste"
 msgstr "Dán bằng chuột giữa"
 
-msgid "Paste the last selected text with the middle mouse button"
-msgstr "Dán đoạn chữ vừa chọn bằng nút chuột giữa"
+msgid "Paste the last selected text with the middle mouse button. Asking the assistant about selected text needs it on"
+msgstr "Dán đoạn chữ vừa chọn bằng nút chuột giữa. Cần bật để hỏi trợ lý về văn bản đã chọn"
 
 msgid "Logo"
 msgstr "Logo"
@@ -12863,8 +12863,8 @@ msgstr "%1 sẽ dừng nó"
 msgid "/terminal and Super+Ctrl+Shift+A stop the agent and open its session in a terminal, where your own permission settings apply"
 msgstr "/terminal và Super+Ctrl+Shift+A dừng agent rồi mở phiên của nó trong một terminal, nơi các thiết lập quyền của riêng bạn được áp dụng"
 
-msgid "A longer notification, crash log or clipboard text is cut, and says so"
-msgstr "Thông báo, nhật ký lỗi hoặc văn bản bộ nhớ tạm dài hơn sẽ bị cắt bớt, kèm ghi chú"
+msgid "A longer notification, crash log, clipboard text or selection is cut, and says so"
+msgstr "Thông báo, nhật ký lỗi, văn bản bộ nhớ tạm hoặc văn bản đã chọn dài hơn sẽ bị cắt bớt, kèm ghi chú"
 
 msgid "A microphone button in the assistant and Super+Ctrl+D. Voxtype turns your speech into text in the input; nothing is typed into other windows and nothing is sent"
 msgstr "Một nút micro trong trợ lý và Super+Ctrl+D. Voxtype chuyển giọng nói của bạn thành chữ trong ô nhập; không có gì được gõ vào cửa sổ khác và không có gì được gửi đi"
@@ -12881,8 +12881,8 @@ msgstr "Cho phép công cụ điều khiển máy tính"
 msgid "An icon in the bar while the agent works. The computer-use icon shows anyway"
 msgstr "Một biểu tượng trên thanh khi agent đang làm việc. Biểu tượng điều khiển máy tính vẫn luôn hiện"
 
-msgid "Apps without the button"
-msgstr "Ứng dụng không có nút này"
+msgid "Apps the assistant leaves alone"
+msgstr "Ứng dụng mà trợ lý không động đến"
 
 msgid "Cancel when the sidebar closes"
 msgstr "Huỷ khi thanh bên đóng"
@@ -12947,14 +12947,20 @@ msgstr "Tên chương trình cần khớp (từ 6 ký tự)"
 msgid "No microphone left open out of sight"
 msgstr "Không để micro mở khi bạn không thấy"
 
-msgid "Notifications from these apps never get \"Ask the agent\", such as password managers"
-msgstr "Thông báo từ các ứng dụng này không bao giờ có \"Hỏi agent\", ví dụ trình quản lý mật khẩu"
+msgid "Notifications from these apps never get \"Ask the agent\", and text selected in them is not read, such as password managers"
+msgstr "Thông báo từ các ứng dụng này không bao giờ có \"Hỏi agent\", và văn bản chọn trong đó không được đọc, ví dụ trình quản lý mật khẩu"
 
 msgid "Only servers you add to your agent. Each action asks you; the panic key Super+Shift+Esc stops them"
 msgstr "Chỉ các máy chủ bạn thêm vào agent. Mỗi thao tác đều hỏi bạn; phím khẩn cấp Super+Shift+Esc dừng chúng"
 
 msgid "Puts the notification in the assistant's input, marked as text from outside. Nothing is sent until you send it"
 msgstr "Đưa thông báo vào ô nhập của trợ lý, đánh dấu là văn bản từ bên ngoài. Không có gì được gửi cho đến khi bạn gửi"
+
+msgid "Ask about selected text"
+msgstr "Hỏi về văn bản đã chọn"
+
+msgid "Super+Ctrl+E puts the text you selected in any window in the assistant's input, marked as text from outside. Nothing is sent until you send it or choose an action"
+msgstr "Super+Ctrl+E đưa văn bản bạn chọn ở bất kỳ cửa sổ nào vào ô nhập của trợ lý, đánh dấu là văn bản từ bên ngoài. Không có gì được gửi cho đến khi bạn gửi hoặc chọn một thao tác"
 
 msgid "Server name (as in the agent's MCP settings)"
 msgstr "Tên máy chủ (như trong thiết lập MCP của agent)"
@@ -13953,6 +13959,10 @@ msgstr "Tiếp tục phiên của agent trong terminal"
 msgctxt "keybind: Shell"
 msgid "Dictate into the assistant"
 msgstr "Đọc chính tả vào trợ lý"
+
+msgctxt "keybind: Shell"
+msgid "Ask about the selected text"
+msgstr "Hỏi về văn bản đã chọn"
 
 msgctxt "keybind: Shell"
 msgid "Stop the agent, its computer-use tools and running reviews"

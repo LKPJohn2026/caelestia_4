@@ -15,15 +15,17 @@
 //                    end-4 bar through End4PcState while End4PcState.barActive)
 //   Super+Ctrl+A / Super+Ctrl+Shift+A / Super+Ctrl+D / Super+Shift+Esc  assistantAgent / assistantTerminal /
 //                    assistantDictate / agentPanic -> the agent, its terminal hand-off, dictation, the panic key
+//   Super+Ctrl+E     assistantSelection -> the text selected in any window, in the assistant's input
 // Alt+Tab (workspaces) is overview/Overview.qml, Super+Tab (windows) windowSwitcher/WindowSwitcher.qml. Cheatsheet, region tools, left sidebar, lock… are the
 // end-4 modules the family loads as-is.
 import QtQuick
 import Quickshell
 import Quickshell.Io
 import Quickshell.Hyprland
+import Caelestia
 import qs // caelestia4: keep
 import qs.modules.common as E4C // caelestia4: keep
-import qs.services as E4S // caelestia4: keep (Ai, Dictation, AssistantHandoff, Translation)
+import qs.services as E4S // caelestia4: keep (Ai, Dictation, AssistantHandoff, SelectionAsk, HyprlandData, Translation)
 import qs.services.acp as E4Acp // caelestia4: keep (AcpClient)
 import qs.services.team as E4Team // caelestia4: keep (TeamController: the Assistant's page)
 import qs.modules.caelestia.adapters
@@ -388,11 +390,41 @@ Scope {
             E4S.Dictation.stop();
     }
 
-    // The four shortcuts above, by name (tools/tests/agent-binds-loop fires them as Hyprland does)
+    // Super+Ctrl+E: the text selected in any window into the assistant's input (services/SelectionAsk.qml; the sidebar
+    // opens once it is staged, below). The focused window's class is for the apps whose text is left alone: the last
+    // event's, which is there before the list of windows is read again; with the keyboard in a panel of the shell, the
+    // window that had it last
+    function askSelection(): void {
+        if (!root.aiAllowed)
+            return;
+        const data = E4S.HyprlandData;
+        E4S.SelectionAsk.ask(data.activeClass || (data.windowList.find(w => w.focusHistoryID === 0)?.class ?? ""));
+    }
+
+    // Nothing came: the sidebar stays as it is, and a toast says why
+    Connections {
+        function onFailed(why: string): void {
+            if (why === "empty")
+                Toaster.toast(E4S.Translation.tr("No text is selected"), E4S.Translation.tr("Select some text and press the key again. If it stays empty, turn on Middle-click paste in Nexus or copy the text and type /clipboard"), "text_select_start");
+            else if (why === "blocked")
+                Toaster.toast(E4S.Translation.tr("This window's text is not read"), E4S.Translation.tr("It is on the list of apps the assistant leaves alone"), "block");
+            else if (why === "password")
+                Toaster.toast(E4S.Translation.tr("The selected text is not read"), E4S.Translation.tr("Its app marks it as a password"), "password");
+            else if (why === "long")
+                Toaster.toast(E4S.Translation.tr("The selected text is too long to send"), "", "text_select_start", Toast.Warning);
+            else
+                Toaster.toast(E4S.Translation.tr("The selected text could not be read"), "", "text_select_start", Toast.Warning);
+        }
+
+        target: E4S.SelectionAsk
+    }
+
+    // The five shortcuts above, by name (tools/tests/agent-binds-loop fires them as Hyprland does)
     readonly property var agentShortcuts: ({
             "assistantAgent": agentShortcut,
             "assistantTerminal": terminalShortcut,
             "assistantDictate": dictateShortcut,
+            "assistantSelection": selectionShortcut,
             "agentPanic": panicShortcut
         })
 
@@ -428,6 +460,14 @@ Scope {
     }
 
     GlobalShortcut {
+        id: selectionShortcut
+
+        name: "assistantSelection"
+        description: "Puts the selected text in the assistant's input"
+        onPressed: root.askSelection()
+    }
+
+    GlobalShortcut {
         id: panicShortcut
 
         name: "agentPanic"
@@ -435,19 +475,23 @@ Scope {
         onPressed: root.panicKey()
     }
 
-    // A hand-off staged by a notification, a crash or /clipboard opens the sidebar, where it is pre-filled
+    // A hand-off staged by a notification, a crash, /clipboard or the selection key opens the sidebar, where it is
+    // pre-filled. The key asks for the chat, so it leaves the review requests; the others wait behind that page
     Connections {
         function onOpenRequested(): void {
-            if (root.aiAllowed)
-                root.assistant(true);
+            if (!root.aiAllowed)
+                return;
+            if (E4S.AssistantHandoff.staged?.reason === "selection")
+                E4Team.TeamController.showChat();
+            root.assistant(true);
         }
 
         target: E4S.AssistantHandoff
     }
 
     // `qs ipc call assistant agent|panic`. Only these two: any process of the user can call IPC, the agent's own Bash
-    // included, so nothing here turns on the microphone or moves a session out of the sidebar's rules (no dictate or
-    // terminal). panic() also runs agent-panic.py: no exec twin comes with an IPC call
+    // included, so nothing here turns on the microphone, reads the selection or moves a session out of the sidebar's
+    // rules (no dictate, selection or terminal). panic() also runs agent-panic.py: no exec twin comes with an IPC call
     IpcHandler {
         target: "assistant"
 

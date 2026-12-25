@@ -2,7 +2,8 @@
 # caelestia4: the Phase 3 shortcuts of modules/caelestia/KeybindBridge.qml run for real in Quickshell without a
 # desktop: Super+Ctrl+A (the agent backend, kept, the drawer open, the input focused), Super+Ctrl+Shift+A (the
 # terminal hand-off; a refusal opens the sidebar), Super+Ctrl+D (off: nothing runs and a line says so; toggle; hold
-# to talk), Super+Shift+Esc (panic(false): its exec twin runs the script) and a staged hand-off opening the sidebar
+# to talk), Super+Ctrl+E (the selected text asked for with the focused window's class; a toast when nothing came),
+# Super+Shift+Esc (panic(false): its exec twin runs the script) and a staged hand-off opening the sidebar
 # (shell.qml). Then the `assistant` IPC target through `qs ipc` on this test instance only: `show` lists exactly
 # agent and panic (C18), `call assistant panic` is panic(true), dictate and terminal do not exist. With policies.ai 0
 # (no AI) the agent keys, `call assistant agent` and a staged hand-off do nothing (the panic key still works).
@@ -36,7 +37,8 @@ cp "$II/modules/caelestia/KeybindBridge.qml" "$shell/modules/caelestia/"
 
 envs=(env -i PATH="$T/bin:$PATH" LANG=C.UTF-8 HOME="$home" XDG_CONFIG_HOME="$home/.config"
   XDG_STATE_HOME="$home/.local/state" XDG_CACHE_HOME="$home/.cache" XDG_DATA_HOME="$home/.local/share"
-  XDG_RUNTIME_DIR="$T/run" QT_QPA_PLATFORM=offscreen QS_DISABLE_CRASH_HANDLER=1)
+  XDG_RUNTIME_DIR="$T/run" QT_QPA_PLATFORM=offscreen QS_DISABLE_CRASH_HANDLER=1
+  QML_IMPORT_PATH="$here/stubs-imports")
 # One D-Bus session for the shell and the qs ipc calls (IPC itself goes through the runtime directory)
 cat > "$T/session.sh" <<'SH'
 #!/bin/sh
@@ -67,7 +69,7 @@ if [[ -n $ready ]]; then
     r=$(ipc call assistant "$f") && ! grep -qi 'not found' <<<"$r" ||
       { echo "FAIL: qs ipc call assistant $f: $r"; fail=1; }
   done
-  for f in dictate terminal; do
+  for f in dictate terminal selection; do
     r=$(ipc call assistant "$f"); rc=$?
     [[ -n ${AGENT_BINDS_LOOP_DEBUG:-} ]] && echo "call $f: exit $rc: $r"
     if [[ $rc -ne 0 ]] || grep -qi 'function not found' <<<"$r"; then

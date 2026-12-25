@@ -10,6 +10,7 @@ Singleton {
     readonly property string interfaceRole: "interface"
     property int stops: 0
     property var sent: []
+    property bool refuses: false // sendUserMessage takes nothing, as while the policy forbids the model
     property var lines: []
     property var taints: []
     property bool busy: false
@@ -32,6 +33,8 @@ Singleton {
         return { "name": "Stub model" };
     }
     function sendUserMessage(text, reason) {
+        if (root.refuses)
+            return false;
         root.sent = root.sent.concat([{ "text": text, "reason": reason === undefined ? null : reason }]);
         return true;
     }

@@ -1193,8 +1193,8 @@ Singleton {
     }
 
     // caelestia4: taintReason: the input held text from outside put there by a hand-off (services/AssistantHandoff.qml:
-    // a notification, a crash log, the clipboard), whatever the text holds now. The message keeps it (handoffTaint,
-    // saved with the chat), so this turn is tainted before its first request and every later turn of the chat too
+    // a notification, a crash log, the clipboard, selected text), whatever the text holds now. The message keeps it
+    // (handoffTaint, saved with the chat), so this turn is tainted before its first request and every later turn of the chat too
     // (Turn.messageTaint: a turn's taint is rebuilt from the messages at its start)
     function sendUserMessage(message, taintReason = ""): bool {
         if (message.length === 0) return false;

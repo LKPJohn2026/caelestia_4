@@ -5,11 +5,11 @@
 
 // Why a turn counts as holding content from outside. Fixed, so the UI can translate them
 const TAINT_REASONS = ["search", "command-output", "attachment", "web", "loaded-chat", "notification", "crash-log",
-                       "clipboard"];
+                       "clipboard", "selection"];
 
-// The reasons a hand-off (services/ai/handoff.js: a notification, a crash log or the clipboard put into the input)
+// The reasons a hand-off (services/ai/handoff.js: a notification, a crash log, the clipboard or selected text in the input)
 // gives a user message: message.handoffTaint holds one, and the message taints every turn of its chat
-const HANDOFF_REASONS = ["notification", "crash-log", "clipboard"];
+const HANDOFF_REASONS = ["notification", "crash-log", "clipboard", "selection"];
 
 // Used when the limit given is not a number: a broken setting must not turn the cap off
 const DEFAULT_MAX_STEPS = 8;

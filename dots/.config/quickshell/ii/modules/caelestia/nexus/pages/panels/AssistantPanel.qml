@@ -170,14 +170,18 @@ PageBase {
             setting: "e4:ai.acp.panicStopsYdotool"
         }
 
-        // caelestia4: notifications, crash logs and the clipboard into the input, fenced and never sent
-        // (services/ai/handoff.js, services/CrashWatch.qml)
+        // caelestia4: notifications, crash logs, the clipboard and selected text into the input, fenced and never sent
+        // (services/ai/handoff.js, services/CrashWatch.qml, services/SelectionAsk.qml)
         SectionHeader {
             text: Tr.tr("Hand-offs")
         }
 
         ToggleRow {
             setting: "e4:ai.handoff.notifications"
+        }
+
+        ToggleRow {
+            setting: "e4:ai.handoff.selection"
         }
 
         KeyValueListRow {

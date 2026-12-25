@@ -600,7 +600,7 @@ QtObject {
                 route: "hyprland/windows",
                 section: Tr.mark("Tiling & focus"),
                 title: Tr.mark("Middle-click paste"),
-                desc: Tr.mark("Paste the last selected text with the middle mouse button"),
+                desc: Tr.mark("Paste the last selected text with the middle mouse button. Asking the assistant about selected text needs it on"),
                 keywords: [Tr.mark("middle click"), Tr.mark("paste"), Tr.mark("primary selection"), Tr.mark("clipboard")],
                 type: "bool",
                 default: true

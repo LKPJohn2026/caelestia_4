@@ -740,6 +740,13 @@ ShellRoot {
         } },
         { wait: () => root.shown(drawer.item, "assistantTabs").some(t => t.width > 0 && t.height > 0) && root.shown(drawer.item, "teamEntry").some(e => e.width > 0) && settled(tabsLaidOut()), run: () => {
             root.check(tabsLaidOut(), "with several tabs the entry has its full width and the tabs keep the whole row");
+            // A hand-off is put in the chat's input, so the chat comes to the front of the other tabs
+            const tabs = drawer.item.swipeView;
+            tabs.setCurrentIndex(1);
+            const away = tabs.currentIndex;
+            root.check(AssistantHandoff.stage("notification", "text", "") && away === 1 && tabs.currentIndex === 0,
+                "a staged hand-off brings the chat to the front of the other tabs");
+            AssistantHandoff.take();
             drawer.active = false;
             Config.options.policies.ai = 0;
             drawer.active = true;

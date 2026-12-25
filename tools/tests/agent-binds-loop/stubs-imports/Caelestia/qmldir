@@ -1,0 +1,3 @@
+module Caelestia
+singleton Toaster 1.0 Toaster.qml
+Toast 1.0 Toast.qml

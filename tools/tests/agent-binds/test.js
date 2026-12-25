@@ -141,6 +141,7 @@ const customBefore = fs.readFileSync(path.join(hypr, "custom/keybinds.lua"), "ut
         ["quickshell:assistantAgent", "SUPER + CTRL + A", "Open the agent", 1],
         ["quickshell:assistantTerminal", "SUPER + CTRL + SHIFT + A", "Continue the agent's session in a terminal", 1],
         ["quickshell:assistantDictate", "SUPER + CTRL + D", "Dictate into the assistant", 1],
+        ["quickshell:assistantSelection", "SUPER + CTRL + E", "Ask about the selected text", 1],
         ["quickshell:agentPanic", "SUPER + SHIFT + Escape", "Stop the agent, its computer-use tools and running reviews", 2],
     ];
     for (const [g, keys, title, count] of want) {
@@ -158,7 +159,7 @@ const customBefore = fs.readFileSync(path.join(hypr, "custom/keybinds.lua"), "ut
         assert.strictEqual(s.locked, g === "quickshell:agentPanic", g);
         assert.strictEqual(s.universal, g === "quickshell:agentPanic", g);
     }
-    ok("the four shortcuts: their keys, Shell titles (cheatsheet, Nexus), no conflict; the panic key locked and in " +
+    ok("the five shortcuts: their keys, Shell titles (cheatsheet, Nexus), no conflict; the panic key locked and in " +
        "every submap");
 
     // The panic pair, line by line: the global and its exec twin, both locked and in every submap
@@ -223,7 +224,7 @@ const customBefore = fs.readFileSync(path.join(hypr, "custom/keybinds.lua"), "ut
     ok("reviews(): active and waiting are counted apart, ended attempts are not active, Review off shows nothing");
 }
 
-// ---- KeybindBridge.qml: the four shortcuts, the hand-off connection and the `assistant` IPC target (pins; they run
+// ---- KeybindBridge.qml: the five shortcuts, the hand-off connection and the `assistant` IPC target (pins; they run
 // for real in tools/tests/agent-binds-loop)
 // The { } block that opens at or after index i
 function blockAt(text, i) {
@@ -248,13 +249,14 @@ const blocks = (text, opener) => {
     assert.deepStrictEqual(handlers(sc.assistantTerminal), ["onPressed root.terminalHandoff()"]);
     assert.deepStrictEqual(handlers(sc.assistantDictate),
                            ["onPressed root.dictatePressed()", "onReleased root.dictateReleased()"]);
+    assert.deepStrictEqual(handlers(sc.assistantSelection), ["onPressed root.askSelection()"]);
     assert.deepStrictEqual(handlers(sc.agentPanic), ["onPressed root.panicKey()"]);
     const fn = name => blockAt(text, text.indexOf(`function ${name}(`));
     assert.ok(/E4Acp\.AcpClient\.panic\(false\);/.test(fn("panicKey")),
               "the key passes false: the exec twin runs the script");
     assert.ok(!/panic\(true\)/.test(fn("panicKey")));
     assert.ok(/E4Acp\.AcpClient\.handOffToTerminal\(true\)/.test(fn("terminalHandoff")));
-    ok("the four shortcuts call their functions; the panic key calls panic(false)");
+    ok("the five shortcuts call their functions; the panic key calls panic(false)");
 
     const ipc = blocks(text, "IpcHandler {").filter(b => /target: "assistant"/.test(b));
     assert.strictEqual(ipc.length, 1, "one assistant target");
@@ -268,18 +270,18 @@ const blocks = (text, opener) => {
     assert.ok(!/backend|AcpClient|Dictation|AssistantHandoff|focusTimer/.test(openReviews), "openReviews touches nothing of Single");
     assert.ok(/function panic\(\): void \{\s*E4Acp\.AcpClient\.panic\(true\);\s*\}/.test(ipc[0]),
               "IPC panic runs the script");
-    assert.ok(!/Dictation|handOffToTerminal|property/.test(ipc[0]));
+    assert.ok(!/Dictation|handOffToTerminal|[sS]election|property/.test(ipc[0]));
     ok("IPC target assistant: exactly agent(), panic() and reviews(); panic(true)");
 
     const conn = blocks(text, "Connections {").filter(b => /target: E4S\.AssistantHandoff/.test(b));
     assert.strictEqual(conn.length, 1);
-    assert.ok(/function onOpenRequested\(\): void \{\s*if \(root\.aiAllowed\)\s*root\.assistant\(true\);\s*\}/
-        .test(conn[0]));
+    assert.ok(/function onOpenRequested\(\): void \{\s*if \(!root\.aiAllowed\)\s*return;/.test(conn[0]));
+    assert.ok(/\n\s*root\.assistant\(true\);\s*\}\s*target:/.test(conn[0]));
     ok("a staged hand-off opens the sidebar (while AI is allowed)");
 
     // policies.ai 0 (no AI): the agent keys and the IPC agent() do nothing; only the panic key is not gated
     assert.ok(/readonly property bool aiAllowed: \(E4C\.Config\.options\?\.policies\?\.ai \?\? 1\) !== 0/.test(text));
-    for (const name of ["openAgent", "terminalHandoff", "dictatePressed"])
+    for (const name of ["openAgent", "terminalHandoff", "dictatePressed", "askSelection"])
         assert.ok(/^\w+\([^)]*\): void \{\s*if \(!root\.aiAllowed\)\s*return;/.test(fn(name).replace(/^function /, "")),
                   name + " returns first while AI is off");
     assert.ok(/if \(root\.aiAllowed && E4S\.Dictation\.enabled/.test(fn("dictateReleased")));

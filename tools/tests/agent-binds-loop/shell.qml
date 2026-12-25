@@ -13,6 +13,7 @@ import qs.services
 import qs.services.acp
 import qs.services.team
 import qs.modules.end4pc as E4PC
+import Caelestia // the stub Toaster (stubs-imports)
 
 ShellRoot {
     id: root
@@ -41,6 +42,7 @@ ShellRoot {
             "assistantAgent": "openAgent",
             "assistantTerminal": "terminalHandoff",
             "assistantDictate": "dictatePressed",
+            "assistantSelection": "askSelection",
             "agentPanic": "panicKey"
         })
     function press(name) {
@@ -59,6 +61,10 @@ ShellRoot {
         AcpClient.lines = [];
         Ai.lines = [];
         Dictation.calls = [];
+        SelectionAsk.calls = [];
+        Toaster.toasts = [];
+        AssistantHandoff.staged = null;
+        TeamController.page = "chat";
     }
 
     KeybindBridge {
@@ -85,7 +91,8 @@ ShellRoot {
         root.steps = [
             () => {
                 root.check(TeamController.initialized, "Review cleanup initializes before the drawer opens");
-                for (const name of ["assistantAgent", "assistantTerminal", "assistantDictate", "agentPanic"])
+                for (const name of ["assistantAgent", "assistantTerminal", "assistantDictate", "assistantSelection",
+                                    "agentPanic"])
                     root.check(root.shortcut(name) !== null, "the shortcut " + name + " is registered");
                 root.check(root.shortcut("assistantDictate").description !== "", "the shortcuts have a description");
             },
@@ -230,6 +237,42 @@ ShellRoot {
                 root.check(AcpClient.calls.length === 0 && Dictation.calls.length === 0,
                            "a staged hand-off: nothing else");
             },
+            // Super+Ctrl+E: the selection is asked for with the focused window's class; the sidebar opens only once
+            // the text is staged, on the chat; a failure is a toast
+            () => {
+                root.resetState();
+                HyprlandData.windowList = [{ "class": "kitty", "focusHistoryID": 1 },
+                    { "class": "firefox", "focusHistoryID": 0 }];
+                HyprlandData.activeClass = "org.keepassxc.KeePassXC";
+                root.press("assistantSelection");
+                HyprlandData.activeClass = "";
+                root.press("assistantSelection");
+                HyprlandData.windowList = [];
+                root.press("assistantSelection");
+                root.check(JSON.stringify(SelectionAsk.calls) === '["org.keepassxc.KeePassXC","firefox",""]',
+                           "Super+Ctrl+E: SelectionAsk.ask() with the focused window's class, else the last one's: "
+                           + JSON.stringify(SelectionAsk.calls));
+                root.check(ShellState.state.assistant === false && Toaster.toasts.length === 0,
+                           "Super+Ctrl+E: the sidebar stays shut until there is a text");
+                TeamController.page = "reviews";
+                AssistantHandoff.staged = { "reason": "selection" };
+                AssistantHandoff.openRequested();
+                root.check(ShellState.state.assistant === true && TeamController.page === "chat",
+                           "a staged selection opens the sidebar, on the chat instead of the review requests");
+                root.resetState();
+                TeamController.page = "reviews";
+                AssistantHandoff.staged = { "reason": "notification" };
+                AssistantHandoff.openRequested();
+                root.check(ShellState.state.assistant === true && TeamController.page === "reviews",
+                           "a staged notification leaves the review requests in front");
+                root.resetState();
+                for (const why of ["empty", "blocked", "password", "long", "error"])
+                    SelectionAsk.failed(why);
+                const titles = Toaster.toasts.map(t => t.title);
+                root.check(titles.length === 5 && new Set(titles).size === 5 && titles[0] === "No text is selected"
+                           && ShellState.state.assistant === false,
+                           "nothing came: a toast says why, the sidebar stays shut: " + JSON.stringify(titles));
+            },
             // policies.ai 0 (no AI): every agent key and a staged hand-off do nothing, ai.backend is never written;
             // the panic key still works
             () => {
@@ -252,6 +295,8 @@ ShellRoot {
                     root.release("assistantDictate");
                 }
                 Config.options.ai.dictation.holdToTalk = false;
+                root.press("assistantSelection");
+                root.check(SelectionAsk.calls.length === 0, "AI off: Super+Ctrl+E asks for nothing");
                 AssistantHandoff.openRequested();
                 root.check(ShellState.state.assistant === false && GlobalStates.sidebarLeftOpen === false,
                            "AI off: the agent keys and a staged hand-off leave the sidebar shut");

@@ -141,12 +141,11 @@ assert.deepStrictEqual(reg["e4:ai.acp.handsServers"].fields.map(f => [f.key, f.t
 // The rows that only mean something when another is on
 const req = id => reg[id].requires ? [reg[id].requires.id, reg[id].requires.value] : null;
 assert.deepStrictEqual(req("e4:ai.acp.panicStopsYdotool"), ["e4:ai.acp.computerUse", true]);
-assert.deepStrictEqual(req("e4:ai.handoff.blockApps"), ["e4:ai.handoff.notifications", true]);
 for (const k of ["crashScope", "crashPollMin"]) assert.deepStrictEqual(req("e4:ai.handoff." + k), ["e4:ai.handoff.crashes", true]);
 for (const k of ["command", "timeoutSec", "maxChars", "cancelOnClose", "holdToTalk"])
     assert.deepStrictEqual(req("e4:ai.dictation." + k), ["e4:ai.dictation.enabled", true], k);
 for (const id of ["e4:ai.acp.computerUse", "e4:ai.acp.handsServers", "e4:ai.handoff.crashes", "e4:ai.dictation.enabled",
-    "e4:ai.handoff.notifications", "e4:ai.handoff.maxChars", "e4:ai.acp.terminalHandoff"])
+    "e4:ai.handoff.notifications", "e4:ai.handoff.selection", "e4:ai.handoff.blockApps", "e4:ai.handoff.maxChars", "e4:ai.acp.terminalHandoff"])
     assert.strictEqual(req(id), null, id + " is always reachable");
 // The agent list's editor shows the new fields, so editing an entry in Nexus keeps them
 const fields = reg["e4:ai.acp.agents"].fields.map(f => [f.key, f.type]);

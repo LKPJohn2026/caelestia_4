@@ -2426,7 +2426,8 @@ const U = loadJs("modules/common/functions/untrusted.js", ["isWebUrl", "markdown
         // no option id or allow kind written by code in the client, the chat or the shortcuts
         for (const f of ["services/acp/AcpClient.qml", "modules/caelestia/assistant/AiChat.qml",
                          "modules/caelestia/KeybindBridge.qml",
-                         "services/AssistantHandoff.qml", "services/CrashWatch.qml", "services/Dictation.qml"])
+                         "services/AssistantHandoff.qml", "services/CrashWatch.qml", "services/Dictation.qml",
+                         "services/SelectionAsk.qml"])
             assert.ok(!/["'](allow_once|allow_always|proceed_always|proceed_once|exit-plan-[\w-]+)["']/
                 .test(codeOnly(read(f))), `${f} names an option`);
         // ...and what the two helpers return is the request's reject_once, never an allow
@@ -2518,15 +2519,18 @@ const U = loadJs("modules/common/functions/untrusted.js", ["isWebUrl", "markdown
                 + '{ description = "Shell: Continue the agent\'s session in a terminal" })',
             'hl.bind("SUPER + CTRL + D", hl.dsp.global("quickshell:assistantDictate"), '
                 + '{ description = "Shell: Dictate into the assistant" })',
+            'hl.bind("SUPER + CTRL + E", hl.dsp.global("quickshell:assistantSelection"), '
+                + '{ description = "Shell: Ask about the selected text" })',
             'hl.bind("SUPER + SHIFT + Escape", hl.dsp.global("quickshell:agentPanic"), '
                 + '{ locked = true, submap_universal = true, '
                 + 'description = "Shell: Stop the agent, its computer-use tools and running reviews" })',
             'hl.bind("SUPER + SHIFT + Escape", hl.dsp.exec_cmd("/usr/bin/env python3 -I " .. qsScripts .. '
                 + '"/caelestia4/agent-panic.py"), { locked = true, submap_universal = true })'];
         for (const w of want) assert.strictEqual(calls.filter(c => c === w).length, 1, "keybinds.lua lacks: " + w);
-        for (const name of ["assistantAgent", "assistantTerminal", "assistantDictate", "agentPanic"])
+        for (const name of ["assistantAgent", "assistantTerminal", "assistantDictate", "assistantSelection",
+                            "agentPanic"])
             assert.strictEqual(calls.filter(c => c.includes(`"quickshell:${name}"`)).length, 1, name + " bound twice");
-        assert.deepStrictEqual(calls.filter(c => /SUPER \+ SHIFT \+ Escape|agent-panic/.test(c)), want.slice(3));
+        assert.deepStrictEqual(calls.filter(c => /SUPER \+ SHIFT \+ Escape|agent-panic/.test(c)), want.slice(4));
         // which files name the user's file, and that none of their lines writes it
         const readers = { "dots/.config/hypr/hyprland.lua": "loads it (require), after the defaults",
                           "dots/.config/hypr/hyprland/userbinds.lua": "a comment (hyprland.lua loads the file through it)",
@@ -2548,7 +2552,7 @@ const U = loadJs("modules/common/functions/untrusted.js", ["isWebUrl", "markdown
             fs.readFileSync(f, "utf8").split("\n")
                 .filter(l => l.includes("custom/keybinds.lua") && !/^\s*(\/\/|#|--|\*)/.test(l))
                 .forEach(l => assert.ok(!WRITES.test(l), `${f} writes custom/keybinds.lua: ${l.trim()}`));
-        ok("keybinds.lua: the five binds of Phase 3, the panic pair locked and universal; "
+        ok("keybinds.lua: the five binds of Phase 3 and the one for selected text, the panic pair locked and universal; "
            + "custom/keybinds.lua only read");
     }
 
@@ -2575,7 +2579,7 @@ const U = loadJs("modules/common/functions/untrusted.js", ["isWebUrl", "markdown
                                          + 't = tr("Start ydotool again")'), []);
         assert.strictEqual(runsInput('exec_cmd("sleep 1 && env ydotool type x")').length, 1);
         const phase3 = ["services/ai/handoff.js", "services/AssistantHandoff.qml", "services/CrashWatch.qml",
-                        "services/Dictation.qml",
+                        "services/Dictation.qml", "services/SelectionAsk.qml", "scripts/caelestia4/selection.sh",
                         "services/acp/AcpClient.qml", "services/acp/present.js", "services/Ai.qml",
                         "services/ai/turn.js",
                         "modules/caelestia/assistant/AiChat.qml",
@@ -2627,7 +2631,7 @@ const U = loadJs("modules/common/functions/untrusted.js", ["isWebUrl", "markdown
                 assert.ok(!m[0].includes("/dev/"), `${path.relative(II, p)}: a FileView on a device`);
         }
         for (const f of ["services/CrashWatch.qml", "services/Dictation.qml", "services/AssistantHandoff.qml",
-                         "services/acp/AcpClient.qml"])
+                         "services/SelectionAsk.qml", "services/acp/AcpClient.qml"])
             assert.ok(!codeOnly(read(f)).includes("/dev/"), `${f} names a device`);
         for (const f of ["crash-report.py", "redact.py", "agent-panic.py"]) {
             const src = read(`scripts/caelestia4/${f}`);
@@ -2661,7 +2665,7 @@ const U = loadJs("modules/common/functions/untrusted.js", ["isWebUrl", "markdown
             const src = fs.readFileSync(p, "utf8");
             for (const m of src.matchAll(/^( *)IpcHandler \{\n([\s\S]*?)^\1\}/gm)) {
                 if (m === handlers[0] || /^\s*target: "assistant"$/m.test(m[2])) continue;
-                assert.ok(!/AcpClient|Dictation\.|handOffToTerminal|AssistantHandoff/.test(m[2]),
+                assert.ok(!/AcpClient|Dictation\.|handOffToTerminal|AssistantHandoff|SelectionAsk/.test(m[2]),
                           `${path.relative(II, p)}: an IpcHandler reaches the agent`);
             }
         }

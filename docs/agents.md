@@ -563,9 +563,9 @@ or run `settings.py` directly.
 ### Content from outside
 
 A session is marked once it has read something you did not write: a web page, a web search, another MCP server's
-tool, a session loaded again (what was said before is back in the model's context), or a notification, crash log or
-clipboard text you sent ([Hand-offs](#hand-offs)); a computer-use server's output marks it as your screen
-([Computer use](#computer-use)). A line in the chat says so the first time, once for each reason (after a load or
+tool, a session loaded again (what was said before is back in the model's context), or a notification, crash log,
+clipboard text or selected text you sent ([Hand-offs](#hand-offs)); a computer-use server's output marks it as your
+screen ([Computer use](#computer-use)). A line in the chat says so the first time, once for each reason (after a load or
 reload too), the box then says so with the reasons, and the always buttons are off. The mark stays for the session.
 
 ### Sessions and reload
@@ -652,6 +652,7 @@ prints what the shell gets.
 | Super+Ctrl+A | Opens the assistant on the agent and puts the cursor in the input. It switches the chat to the agent for good, so Super+A then shows the agent too |
 | Super+Ctrl+Shift+A | Continues the agent's session in a terminal ([Continue in a terminal](#continue-in-a-terminal)); when that is refused, opens the sidebar so you see why |
 | Super+Ctrl+D | Starts or stops dictation ([Dictation](#dictation)); with dictation off it opens the sidebar and says where to turn it on |
+| Super+Ctrl+E | Puts the text selected in any window in the input ([Selected text](#selected-text)). It sends nothing |
 | Super+Shift+Esc | The panic key: stops the agent, its computer-use tools and running reviews ([The panic key](#the-panic-key)). Works on the lock screen and in every submap |
 
 They are in the defaults (`~/.config/hypr/hyprland/keybinds.lua`), so the cheatsheet and Nexus > Hyprland > Keyboard
@@ -664,11 +665,11 @@ turns off both. A bind of your own on Super+Shift+Esc in `custom/keybinds.lua` t
 The shell also answers `qs -c ii ipc call assistant agent` (the same as Super+Ctrl+A), `assistant panic` (the
 panic key, with the script) and `assistant reviews` (opens the review request list; it answers no request and starts
 nothing). Nothing else: any program of yours can make IPC calls, the agent's own commands too, so
-there is no IPC call that starts the microphone or moves the session to a terminal. The binds' Hyprland globals
-(`quickshell:assistantTerminal`, `quickshell:assistantDictate` and the others) are just as open: any program of yours
-can dispatch them with `hyprctl dispatch global` or through Hyprland's socket. So the sidebar treats a `hyprctl` command
-that dispatches as one that drives your mouse or keyboard ([Computer use](#computer-use)), and the terminal key never
-confirms the hand-off of a marked session (below).
+there is no IPC call that starts the microphone, reads the selection or moves the session to a terminal. The binds'
+Hyprland globals (`quickshell:assistantTerminal`, `quickshell:assistantDictate` and the others) are just as open: any
+program of yours can dispatch them with `hyprctl dispatch global` or through Hyprland's socket. So the sidebar treats a
+`hyprctl` command that dispatches as one that drives your mouse or keyboard ([Computer use](#computer-use)), and the
+terminal key never confirms the hand-off of a marked session (below).
 
 ### Continue in a terminal
 
@@ -704,17 +705,17 @@ content from outside asks first, since the terminal applies none of the sidebar'
 
 ### Hand-offs
 
-Three ways to give the assistant text from outside, with either backend. Each puts the text in the input, fenced and
+Four ways to give the assistant text from outside, with either backend. Each puts the text in the input, fenced and
 marked as from outside, with an empty line above it for your question. Nothing is sent until you send it; sending it
 marks the session as holding content from outside (above), with what it was: "a notification", "a crash
-log" or "the clipboard". The mark comes with the next message you send after a hand-off, whatever you changed in the
-text; emptying the input drops it.
+log", "the clipboard" or "the text you selected". The mark comes with the next message you send after a hand-off,
+whatever you changed in the text; emptying the input drops it.
 
 - **A notification**: the button "Ask the agent about this" next to Copy, in the popup and in the sidebar's list.
   The app's name, the summary, the time and the body as the app sent it (tags removed, at most
-  **Longest hand-off**). Notifications of the apps in **Apps without the button** (KeePassXC, Bitwarden, 1Password,
-  Proton Pass, KDE Connect) never get it, and nor do the shell's own crash notifications (they have their own). A body
-  that looks like a sign-in code shows "This looks like a sign-in code. Sending it gives it to the agent's provider."
+  **Longest hand-off**). Notifications of the apps in **Apps the assistant leaves alone** (KeePassXC, Bitwarden,
+  1Password, Proton Pass, KDE Connect) never get it, and nor do the shell's own crash notifications (they have their
+  own). A body that looks like a sign-in code shows "This looks like a sign-in code. Sending it gives it to the agent's provider."
 - **A crash**: with **Watch for crashes** on (the default), the shell checks every 10 minutes, and at its start for
   its own crash, and sends one notification, "The shell crashed" or "A service failed", with the action "Ask the
   agent". The report is made by `scripts/caelestia4/crash-report.py` and kept only by that notification's process (at
@@ -723,6 +724,7 @@ text; emptying the input drops it.
   yours (other apps' logs can hold personal data).
 - **The clipboard**: `/clipboard` puts the clipboard's text in the input the same way. A plain paste stays your own
   typing and marks nothing. Text that looks like a password or a key gets a warning line in the chat.
+- **Selected text**: Super+Ctrl+E, in any window ([below](#selected-text)).
 
 What a crash report holds: for a shell crash, Quickshell's version, a few lines of its instance (the signal, the
 process id, the run and shell ids, the config path), the first 60 lines of the stack trace and the last 40 log lines;
@@ -735,11 +737,35 @@ or environment sections, a core file, a program's command line, or another user'
 | Option (`ai.handoff`) | Default | |
 |---|---|---|
 | `notifications` | true | "Ask the agent" on notifications |
-| `blockApps` | KeePassXC, Bitwarden, 1Password, Proton Pass, KDE Connect | apps without the button |
+| `selection` | true | Super+Ctrl+E puts the selected text in the input |
+| `blockApps` | KeePassXC, Bitwarden, 1Password, Proton Pass, KDE Connect | apps without the button, and whose windows' selected text is not read |
 | `crashes` | true | watch for crashes |
 | `crashScope` | `shell` | `shell`, `units` or `all` |
 | `crashPollMin` | 10 | minutes between checks, 2 to 120 |
 | `maxChars` | 6000 | the longest text put in the input |
+
+#### Selected text
+
+Select some text in any window and press Super+Ctrl+E: the assistant opens with it in the input, fenced like the other
+hand-offs. The key sends nothing. Above the input are four actions, also on Alt+1 to Alt+4 there: **Translate**,
+**Explain**, **Rewrite** and **Summarise**. One puts its instruction on the first line, where you can read it, and
+sends both. You can also type a question of your own and press Enter. The answer has the usual Copy button; nothing is
+typed or pasted into another window.
+
+- An action only fills in its instruction, and leaves the sending to you, when the input also holds something you
+  wrote, when a file is attached, or when the text looks like a password, a key or a sign-in code (a warning line in
+  the chat says so). An ordinary sentence about passwords, tokens or codes has none in most cases.
+- **Translate** goes to the Translator's target language, or the shell's language while that is Auto. Text that
+  already is in that language goes to English.
+- The selection is read once, when you press the key (`scripts/caelestia4/selection.sh`): nothing watches it, and it is
+  in no file or log. Not read at all: in windows of **Apps the assistant leaves alone**, when the program marks it as a
+  password, and with **Ask about selected text** or the AI off. At most **Longest hand-off** characters are used.
+- It goes where the chat's messages go: with an online model or agent that is its provider.
+- It is the "primary selection", the text the middle mouse button pastes. Each program decides whether what you select
+  becomes that; terminals and most GTK, Qt and browser windows do. It stays when you go to another window, so it can be
+  an older one: look at the input before you send. With **Middle-click paste** off (Nexus > Hyprland > Windows &
+  effects) Hyprland drops the selection of Wayland windows and the key finds nothing: copy the text and type
+  `/clipboard` then.
 
 ### Review: a second opinion, or a check of an answer
 
@@ -1089,8 +1115,8 @@ What the shell does, for Claude (an agent entry with **Claude Code: send its per
   (`grep ydotool notes.txt`) gets the same box, to be safe. A tool of another server whose name sounds like it
   (click, keyboard, screenshot…) gets "May drive your mouse or keyboard (by its name)", a warning only.
 - It is refused at once, with "Refused: %1", while the screen is locked, and while the session holds content from
-  outside: a web page, a notification, a crash log, the clipboard, another MCP server's tool or a loaded session.
-  `/new` starts one it can be used in. Locked means the shell's lock screen or Hyprlock, whoever started it (the
+  outside: a web page, a notification, a crash log, the clipboard, selected text, another MCP server's tool or a loaded
+  session. `/new` starts one it can be used in. Locked means the shell's lock screen or Hyprlock, whoever started it (the
   shell, hypridle or a key): while an agent with computer use on runs or such a box is open, the shell looks for a
   running `hyprlock` of yours once a second, so a box open when it locks is refused within a second (with no agent
   nothing is polled). Unlocking does not bring a refused box back. Only a process named `hyprlock` counts: another
@@ -1191,8 +1217,9 @@ the shell.
 - **For Claude, rules at the agent too.** Each session is started with bypass mode off and the ask (or deny) rules of
   [Computer use](#computer-use). They are Claude's own rules, a speed bump that another spelling of a command gets
   past, and a managed policy with `allowManagedPermissionRulesOnly` turns them off.
-- **Text from outside stays marked.** A notification, a crash log or the clipboard is only ever put in the input,
-  fenced, never sent by the shell, and marks the session once you send it. The fence keeps the text from closing it;
+- **Text from outside stays marked.** A notification, a crash log, the clipboard or selected text is only ever put in
+  the input, fenced. It goes out with your Enter, the Send button or an action you choose, never by itself, and marks
+  the session then. The fence keeps the text from closing it;
   it does not stop the model from believing what the text says. A crash report has secrets and monitor names taken
   out, which is a pattern match: read it before you send it.
 - **Computer use is asked, every time.** No tool that drives the mouse or keyboard is approved by the shell, a rule
@@ -1230,7 +1257,8 @@ the shell.
   report and its shared redaction vectors), `agent-panic` (the script against the real `timeout`, relay and
   `setsid` process shape), `assistant-options` (the options and Nexus rows), `agent-binds` (the
   binds through `nexus-keybinds.py`), and in Quickshell `dictation-loop` (with a stub `voxtype`, never the real one),
-  `notif-ask`, `crash-watch` and `agent-binds-loop` (the `assistant` IPC target). `tools/tests/assistant-docs`
+  `notif-ask`, `crash-watch`, `selection-ask` (with a stub `wl-paste`) and `agent-binds-loop` (the `assistant` IPC
+  target). `tools/tests/assistant-docs`
   checks that what this page says about them (binds, IPC, defaults, quoted lines, the ask rules, the report's limits)
   is what the code does.
 - `tools/tests/ai-limits` (the script against stand-ins for `claude` and `codex`, and the rules) and

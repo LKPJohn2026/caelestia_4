@@ -601,17 +601,22 @@ QtObject {
                 keywords: [Tr.mark("ai"), Tr.mark("agent"), Tr.mark("notifications"), Tr.mark("ask"), Tr.mark("hand off")],
                 type: "bool"
             },
+            "e4:ai.handoff.selection": {
+                route: "panels/assistant",
+                section: Tr.mark("Hand-offs"),
+                title: Tr.mark("Ask about selected text"),
+                desc: Tr.mark("Super+Ctrl+E puts the text you selected in any window in the assistant's input, marked as text from outside. Nothing is sent until you send it or choose an action"),
+                keywords: [Tr.mark("ai"), Tr.mark("agent"), Tr.mark("selection"), Tr.mark("translate"), Tr.mark("ask"), Tr.mark("hand off")],
+                type: "bool"
+            },
+            // caelestia4: no `requires`: the list also counts for selected text, with or without the button
             "e4:ai.handoff.blockApps": {
                 route: "panels/assistant",
                 section: Tr.mark("Hand-offs"),
-                title: Tr.mark("Apps without the button"),
-                desc: Tr.mark("Notifications from these apps never get \"Ask the agent\", such as password managers"),
+                title: Tr.mark("Apps the assistant leaves alone"),
+                desc: Tr.mark("Notifications from these apps never get \"Ask the agent\", and text selected in them is not read, such as password managers"),
                 keywords: [Tr.mark("ai"), Tr.mark("agent"), Tr.mark("notifications"), Tr.mark("block"), Tr.mark("apps"), Tr.mark("password")],
-                type: "list",
-                requires: {
-                    id: "e4:ai.handoff.notifications",
-                    value: true
-                }
+                type: "list"
             },
             "e4:ai.handoff.crashes": {
                 route: "panels/assistant",
@@ -666,7 +671,7 @@ QtObject {
                 route: "panels/assistant",
                 section: Tr.mark("Hand-offs"),
                 title: Tr.mark("Longest hand-off (characters)"),
-                desc: Tr.mark("A longer notification, crash log or clipboard text is cut, and says so"),
+                desc: Tr.mark("A longer notification, crash log, clipboard text or selection is cut, and says so"),
                 keywords: [Tr.mark("ai"), Tr.mark("agent"), Tr.mark("hand off"), Tr.mark("limit"), Tr.mark("characters")],
                 type: "int",
                 min: 1000,
