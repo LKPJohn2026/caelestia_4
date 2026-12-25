@@ -11,6 +11,7 @@ import fcntl
 import json
 import os
 from pathlib import Path
+import runpy
 import select
 import shutil
 import signal
@@ -48,9 +49,6 @@ if Path(sys.argv[0]).name == "systemd-run":
     while (root / "submit").exists(): time.sleep(.01)
     os.execv(cmd[0], cmd)
 if (root/"stall").exists(): time.sleep(12)
-if (root/"slow").exists() and int((root/"slow").read_text()):
-    (root/"slow").write_text(str(int((root/"slow").read_text())-1))
-    time.sleep(2)
 if (root/"offline").exists(): sys.exit(1)
 if "show" in args:
     print("ActiveState=active")
@@ -200,6 +198,7 @@ def idle_agent():
 
 
 def stopping():
+    patience()
     for target in ("all", "a1"):
         result = json.loads(finish(start("stop", OWNER, target, "interrupted")))
         assert result["ok"] and result["count"] == 0
@@ -255,18 +254,49 @@ def stopping():
     assert {r["end"] for r in result["rows"]} == {"stopped","interrupted"}
     assert not state()["runs"] and not any(map(alive, members()))
     print("PASS 7,9,12 offline pidfds, survivor block, verified retry, stop one and crash")
-    # The manager is busy for a while (a PC that has just woken, a full disk queue): five answers come too late to
-    # count, then it says that nothing is left. That is a clean stop, not one that nobody could confirm. (The supervisor
-    # is gone first: it asks the manager too, and would use up some of the five)
-    p = ready(launch(1))
-    p.kill()
-    p.wait()
-    (root/"slow").write_text("5")
-    panic()
-    assert (root/"slow").read_text() == "0" and not state()["blocked"] and not state()["runs"]
-    print("PASS a manager that is slow for a few seconds doesn't make a clean stop unconfirmed")
     single.kill()
     single.wait()
+
+
+def patience():
+    """How long a stop goes on asking a manager that answers late or not at all. On a clock of its own: with real delays
+    the test had 6 s for 4 s of them, too little on a machine that is slow itself."""
+    os.environ.update(env)
+    cleanup = runpy.run_path(str(base/"team-workers.py"))["cleanup"]
+    run = dict(unit="caelestia4-review-x.service", pid=0)
+
+    def stop(answers, until=6.0):
+        """answers(call number): what the manager says, None for nothing within the 0.65 s it is given"""
+        clock, calls = [0.0], [0]
+
+        def control(limit, *args):
+            calls[0] += 1
+            answer = answers(calls[0], args)
+            clock[0] += .01 if answer is not None else min(.65, max(.01, limit-clock[0]))
+            if answer is None or clock[0] >= limit:
+                raise subprocess.TimeoutExpired(args, .65)
+            return answer
+
+        class Time:
+            sleep = staticmethod(lambda seconds: clock.__setitem__(0, clock[0]+seconds))
+        cleanup.__globals__.update(control=control, now=lambda: clock[0], time=Time, signal_owned=lambda *_: None,
+                                   populated=lambda _: False)
+        return cleanup([run], False, until, False), clock[0]
+
+    # Five answers too late, one more than the two rounds of signals ask for, then: nothing is left
+    ok, took = stop(lambda n, _: None if n <= 5 else "")
+    assert ok and took < 4, took
+    # Late now and then, all along
+    ok, took = stop(lambda n, args: None if n % 3 == 0 else "" if n > 12 or "list-units" not in args else
+                    run["unit"]+" loaded deactivating stop-sigterm", 14.0)
+    assert ok and took < 14, took
+    # Nothing at all: given up, well before the time is over, and never called a clean stop
+    ok, took = stop(lambda n, _: None, 14.0)
+    assert not ok and 3 < took < 7, took
+    # It answers, and the unit never goes: until the end, with a moment left to write that down
+    ok, took = stop(lambda n, args: run["unit"]+" loaded active running" if "list-units" in args else "")
+    assert not ok and 5 < took < 6, took
+    print("PASS a manager that is slow for a few seconds doesn't make a clean stop unconfirmed, a silent one does")
 
 
 def recovery():
@@ -445,7 +475,6 @@ def recovery():
 
 def identity_checks(single):
     # Isolate module globals and fake a replacement between lookup and pin.
-    import runpy
     os.environ.update(env)
     ns = runpy.run_path(str(base/"team-workers.py"))
     signal_owned = ns["signal_owned"]
