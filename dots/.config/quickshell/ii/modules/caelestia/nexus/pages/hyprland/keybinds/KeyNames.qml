@@ -227,9 +227,9 @@ QtObject {
         case "exec_cmd":
             {
                 const cmd = String(args["1"] ?? "");
-                if (/^wpctl set-volume .*%\+/.test(cmd))
+                if (/^wpctl set-volume .*%\+|\/volume\.sh up$/.test(cmd))
                     return Tr.tr("Volume up");
-                if (/^wpctl set-volume .*%-/.test(cmd))
+                if (/^wpctl set-volume .*%-|\/volume\.sh down$/.test(cmd))
                     return Tr.tr("Volume down");
                 if (/record\.sh/.test(cmd))
                     return /--sound/.test(cmd) ? Tr.tr("Record the screen with sound") : Tr.tr("Record the screen");

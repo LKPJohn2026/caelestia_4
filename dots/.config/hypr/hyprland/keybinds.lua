@@ -77,9 +77,10 @@ hl.bind("XF86MonBrightnessUp", hl.dsp.global("caelestia:brightnessUp"),
     { locked = true, repeating = true })
 hl.bind("XF86MonBrightnessDown", hl.dsp.global("caelestia:brightnessDown"),
     { locked = true, repeating = true })
-hl.bind("XF86AudioRaiseVolume", hl.dsp.exec_cmd("wpctl set-volume @DEFAULT_AUDIO_SINK@ 2%+ -l 1.5"),
+-- caelestia4: by Nexus > Audio's Volume step, up to its Highest volume (the script reads both at each press)
+hl.bind("XF86AudioRaiseVolume", hl.dsp.exec_cmd(qsScripts .. "/caelestia4/volume.sh up"),
     { locked = true, repeating = true })
-hl.bind("XF86AudioLowerVolume", hl.dsp.exec_cmd("wpctl set-volume @DEFAULT_AUDIO_SINK@ 2%-"),
+hl.bind("XF86AudioLowerVolume", hl.dsp.exec_cmd(qsScripts .. "/caelestia4/volume.sh down"),
     { locked = true, repeating = true })
 
 hl.bind("CTRL + SUPER + T", hl.dsp.global("quickshell:wallpaperSelectorToggle"),
