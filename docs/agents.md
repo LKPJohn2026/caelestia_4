@@ -622,7 +622,8 @@ agent's; `/usage` in `claude` run in a terminal shows the same windows. Nothing 
 
 **Show AI limits in the bar** (Nexus > Panels > Assistant, section AI limits; off by default) puts an icon with the
 highest percent used of your Claude and Codex plans' limits in the bar. It takes the warning colour at 75% and the
-error colour at 90%. Hover it for every limit, when each resets and a mark where even use would be by now.
+error colour at 90%. Hover it for every limit, when each resets and a mark where even use would be by now. A preset's
+end-4 bar has it too, beside the preset's own items.
 
 - Who is asked: the shell runs the programs you installed, `claude -p /usage` (in safe mode, with no tools, in an
   empty folder) and `codex app-server` (its `account/rateLimits/read`). They use their own sign-in and contact

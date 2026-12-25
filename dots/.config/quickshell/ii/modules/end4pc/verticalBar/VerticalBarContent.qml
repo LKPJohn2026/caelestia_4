@@ -147,7 +147,7 @@ Item {
     // caelestia4: with a larger text size a full bar's sections would run into each other on a low screen; they are drawn
     // smaller together then, never below their size at 100 % (as BarContent.fit)
     readonly property real fit: {
-        const length = Math.max(topItem.height, bottomItem.height + sudoSign.height) + absoluteCenter.height / 2;
+        const length = Math.max(topItem.height, bottomItem.height + sudoSign.height + limitsSign.height) + absoluteCenter.height / 2;
         const room = contentContainer.height / 2 - root.endMargin; // (the margin keeps its size)
         return Appearance.fontScale > 1 && length > room && room > 0 ? Math.max(1 / Appearance.fontScale, room / length) : 1;
     }
@@ -451,6 +451,33 @@ Item {
                 Loader {
                     Layout.fillWidth: true
                     sourceComponent: PasswordlessSudoSign {
+                        vertical: true
+                    }
+                }
+            }
+        }
+
+        // caelestia4: how much of the AI plans' limits is used: as in BarContent, past the sign above when both are there
+        Loader {
+            id: limitsSign
+            objectName: "e4pcAiLimits"
+            active: Config.options.ai.limits.bar && Config.options.policies.ai === 1 && CA.AiLimits.percent >= 0
+            anchors.left: parent.left
+            anchors.right: parent.right
+            height: active ? implicitHeight : 0
+            scale: root.fit
+            transformOrigin: sudoSign.transformOrigin
+            y: root.centerOnly
+                ? sudoSign.y + (sudoSign.active ? sudoSign.height * root.fit + Appearance.scaled(8) : 0)
+                : sudoSign.y + sudoSign.height * (1 - root.fit) - (sudoSign.active ? Appearance.scaled(4) : 0) - limitsSign.height
+            sourceComponent: BarGroup {
+                vertical: true
+                widgetName: "aiLimits"
+                totalCount: 1
+                paintMaterialPill: root.isMaterial
+                Loader {
+                    Layout.fillWidth: true
+                    sourceComponent: AiLimitsSign {
                         vertical: true
                     }
                 }

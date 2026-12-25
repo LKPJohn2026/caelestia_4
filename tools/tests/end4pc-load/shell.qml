@@ -324,6 +324,9 @@ ShellRoot {
         make(bUpdates, "UpdatesCount");
         make(bSudoSign, "PasswordlessSudoSign");
         make(bSudoSignV, "PasswordlessSudoSign vertical");
+        CA.AiLimits.firstWait = 1e9; // never asks a real program here: limitsSign() tells the numbers
+        make(bLimitsSign, "AiLimitsSign");
+        make(bLimitsSignV, "AiLimitsSign vertical");
         make(bUtilButtons, "UtilButtons");
         make(bUtilButton, "UtilButton");
         make(bCircleUtil, "CircleUtilButton");
@@ -1329,6 +1332,36 @@ ShellRoot {
         CA.PasswordlessSudo.take(null);
         check(!sign.active && (vertical ? sign.height : sign.width) === 0, what + ": and it is gone with it");
     }
+    // The AI limits, only while their setting is on: in the same place as that sign, and past it when both are there
+    function limitsSign(content, after: bool, vertical: bool, what: string): void {
+        const [sign, sudo] = ["e4pcAiLimits", "e4pcPasswordlessSudo"].map(n => root.itemsWith(content, "sourceComponent", []).find(i => i.objectName === n));
+        const tell = share => GlobalStates.claudeLimits = { limits: { fiveHour: { utilization: share, resetsAt: Date.now() / 1000 + 3600 }, sevenDay: null }, at: Date.now() };
+        const length = i => vertical ? i.height : i.width;
+        const start = i => vertical ? i.mapToItem(content, 0, 0).y : i.mapToItem(content, 0, 0).x;
+        check(sign && !sign.active && length(sign) === 0, what + ": no AI limits while their setting is off");
+        if (!sign || !sudo)
+            return;
+        Config.options.ai.limits.bar = true;
+        tell(0.42);
+        root.settleLayouts(content);
+        const texts = () => root.itemsWith(sign, "text", []).filter(t => t.visible).map(t => t.text).join("|");
+        check(sign.active && length(sign) > 20 && texts() === "data_usage|42%", what + ": the AI limits' icon and the highest percent (" + texts() + ", " + length(sign) + " px)");
+        const alone = after ? start(sign) : start(sign) + length(sign);
+        CA.PasswordlessSudo.take({ id: "e4pc3", since: Math.floor(Date.now() / 1000), until: 0 });
+        root.settleLayouts(content);
+        const gap = after ? start(sign) - start(sudo) - length(sudo) : start(sudo) - start(sign) - length(sign);
+        check(gap > 0 && gap < 20 && Math.abs((after ? start(sudo) : start(sudo) + length(sudo)) - alone) < 1 && start(sign) >= 0,
+            what + ": past the sudo sign, which has its place (" + gap.toFixed(1) + " px)");
+        CA.PasswordlessSudo.take(null);
+        tell(0.95);
+        check(texts() === "data_usage|95%" && root.itemsWith(sign, "contentColor", []).some(i => Qt.colorEqual(i.contentColor, Appearance.m3colors.m3error)),
+            what + ": in the error colour from 90 % (" + texts() + ")");
+        Config.options.policies.ai = 2;
+        check(!sign.active, what + ": gone with local models only");
+        Config.options.policies.ai = 1;
+        Config.options.ai.limits.bar = false;
+        check(!sign.active && length(sign) === 0, what + ": and with the setting");
+    }
     // true: done
     function bareSurface(): bool {
         const S = E.End4PcState;
@@ -1360,6 +1393,7 @@ ShellRoot {
             check(content.centerOnly && s?.radius > 0 && s.width > 100 && s.opacity === 1 && !content.islandSurfaceBare,
                 "BarContent: a floating centre pill under the island (" + s?.width + " px)");
             root.sudoSign(content, "systemIcons", true, false, "BarContent, centre only");
+            root.limitsSign(content, true, false, "BarContent, centre only");
             root.bareCover(12, 12);
             check(content.islandSurfaceBare, "BarContent: every item under the card, the surface is bare");
             break;
@@ -1408,6 +1442,7 @@ ShellRoot {
             root.settleLayouts(content);
             check(!content.centerOnly && s.width > 1800 && content.backgroundOpacity === 1, "BarContent: a bar across the screen (" + s.width + " px)");
             root.sudoSign(content, "clockWidget", false, false, "BarContent");
+            root.limitsSign(content, false, false, "BarContent");
             root.bareCover(600, 600);
             check(!content.islandSurfaceBare, "BarContent: its side items stay, so its background does");
             root.bareCover(12, 12);
@@ -1550,6 +1585,7 @@ ShellRoot {
             + (flat.length ? "; not vertical: " + flat.join(", ") : "") + ")");
         root.settleLayouts(content);
         root.sudoSign(content.children[0], "resources", false, true, "VerticalBarContent");
+        root.limitsSign(content.children[0], false, true, "VerticalBarContent");
         // the bar's edge: its width on the left, nothing at the top; the drawers read it through reservedLeft
         const width = E.End4PcAppearance.baseVerticalBarWidth;
         check(B.BarControl.barEdge === "left" && B.BarControl.reservedFor("left") === width
@@ -1726,6 +1762,8 @@ ShellRoot {
     Component { id: bUpdates; B.UpdatesCount {} }
     Component { id: bSudoSign; B.PasswordlessSudoSign {} }
     Component { id: bSudoSignV; B.PasswordlessSudoSign { vertical: true } }
+    Component { id: bLimitsSign; B.AiLimitsSign {} }
+    Component { id: bLimitsSignV; B.AiLimitsSign { vertical: true } }
     Component { id: bUtilButtons; B.UtilButtons {} }
     Component { id: bUtilButton; B.UtilButton { iconText: "mic" } }
     Component { id: bCircleUtil; B.CircleUtilButton { Item {} } }

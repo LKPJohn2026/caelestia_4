@@ -151,7 +151,7 @@ Item {
     // side sections run into the middle one. The three are drawn smaller together when that happens, by as much as it
     // takes and never below their size at 100 %
     readonly property real islandSideWidth: Math.max(diLeftWidget.width, diRightWidget.width)
-    readonly property real fit: root.fitFor(Math.max(leftSection.width, rightSection.width + sudoSign.width)
+    readonly property real fit: root.fitFor(Math.max(leftSection.width, rightSection.width + sudoSign.width + limitsSign.width)
         + absoluteCenter.width / 2 + (root.islandSideWidth > 0 ? root.islandSideWidth + Appearance.scaled(8) : 0), contentContainer.width / 2 - root.sideMargin) // (the margin keeps its size)
     function fitFor(length: real, room: real): real {
         return Appearance.fontScale > 1 && length > room && room > 0 ? Math.max(1 / Appearance.fontScale, room / length) : 1;
@@ -188,7 +188,7 @@ Item {
             return false;
         // The side widgets lie on the whole bar's background only: beside the centre pill, not on it
         const onBar = surface === barBackground;
-        if (onBar && (root.staysBeside(diLeftWidget, cover) || root.staysBeside(diRightWidget, cover) || root.staysBeside(sudoSign, cover)))
+        if (onBar && (root.staysBeside(diLeftWidget, cover) || root.staysBeside(diRightWidget, cover) || root.staysBeside(sudoSign, cover) || root.staysBeside(limitsSign, cover)))
             return false;
         const rows = onBar ? [leftRow, middleRow, rightRow] : surface === centerPill ? [middleRow] : [centerMaterialRow];
         for (const row of rows) {
@@ -630,6 +630,37 @@ Item {
                 Loader {
                     Layout.fillHeight: true
                     sourceComponent: PasswordlessSudoSign {}
+                }
+            }
+        }
+
+        // caelestia4: how much of the AI plans' limits is used (Nexus, off by default): placed as the sign above, past it
+        // when both are there. The adapter is named last: with the setting off it isn't even made
+        Loader {
+            id: limitsSign
+            objectName: "e4pcAiLimits"
+            active: Config.options.ai.limits.bar && Config.options.policies.ai === 1 && CA.AiLimits.percent >= 0
+            opacity: root.underIsland(limitsSign, root.islandCover) ? 0 : 1
+            enabled: !root.underIsland(limitsSign, root.islandCover)
+            Behavior on opacity {
+                IslandFade {}
+            }
+            width: active ? implicitWidth : 0
+            height: root.useTabWrapper ? implicitHeight : parent.height
+            scale: root.fit
+            transformOrigin: sudoSign.transformOrigin
+            anchors.verticalCenter: parent.verticalCenter
+            // (sudoSign has its place also while it isn't there, and no width then)
+            x: root.centerOnly
+                ? sudoSign.x + (sudoSign.active ? sudoSign.width * root.fit + Appearance.scaled(8) : 0)
+                : sudoSign.x + sudoSign.width * (1 - root.fit) - (sudoSign.active ? Appearance.scaled(4) : 0) - limitsSign.width
+            sourceComponent: BarGroup {
+                widgetName: "aiLimits"
+                totalCount: 1
+                paintMaterialPill: root.isMaterial
+                Loader {
+                    Layout.fillHeight: true
+                    sourceComponent: AiLimitsSign {}
                 }
             }
         }

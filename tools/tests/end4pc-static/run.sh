@@ -530,9 +530,9 @@ if not names or not item_map or sorted(parts) != ["sysTray", "systemIcons", "uti
 for wid, name in sorted(item_map.items()):
     if name not in names:
         bad.append(f"  PopoutControl.itemPopouts: {wid} opens \"{name}\", which Caelestia has no popout for")
-    if wid not in files and wid != "passwordlessSudo":  # (no layout id: checked below)
+    if wid not in files and wid not in ("passwordlessSudo", "aiLimits"):  # (no layout ids: checked below)
         bad.append(f"  PopoutControl.itemPopouts: {wid} is not a bar item")
-want = {"activeWindow": "activewindow", "batteryIndicator": "battery", "bluetooth": "bluetooth", "hyprlandXkbIndicator": "kblayout",
+want = {"activeWindow": "activewindow", "aiLimits": "ailimits", "batteryIndicator": "battery", "bluetooth": "bluetooth", "hyprlandXkbIndicator": "kblayout",
         "networkSpeed": "network", "passwordlessSudo": "passwordlesssudo", "updatesCount": "updates"}
 if item_map != want:
     bad.append(f"  PopoutControl.itemPopouts is not the decided mapping: {item_map}")
@@ -542,6 +542,14 @@ if "passwordlessSudo" in files or "passwordlessSudo" in code("End4PcState.qml"):
 for f in ("bar/BarContent.qml", "verticalBar/VerticalBarContent.qml"):
     if not re.search(r"id: sudoSign\b.*?\n\s*active: CA\.PasswordlessSudo\.active\n.*?widgetName: \"passwordlessSudo\"\n.*?PasswordlessSudoSign \{", code(f), re.S):
         bad.append(f"  {f}: no sign while sudo asks for no password")
+# the same for the AI limits, and the adapter that asks the programs is named only once its setting is on: naming it makes it
+if "aiLimits" in files or "aiLimits" in code("End4PcState.qml"):
+    bad.append("  aiLimits is a layout id: a preset could name it, or leave it out")
+for f in ("bar/BarContent.qml", "verticalBar/VerticalBarContent.qml"):
+    src = code(f)
+    if src.count("AiLimits.") != 1 or not re.search(r"id: limitsSign\b.*?\n\s*active: Config\.options\.ai\.limits\.bar && Config\.options\.policies\.ai === 1 "
+                     r"&& CA\.AiLimits\.percent >= 0\n.*?widgetName: \"aiLimits\"\n.*?AiLimitsSign \{", src, re.S):
+        bad.append(f"  {f}: no sign of the AI limits, or their adapter is made with the setting off")
 answers = {"systemIcons": {"audio", "kblayout", "network", "bluetooth", "battery"}, "utilButtons": {"audio"}, "sysTray": set()}
 for wid in parts:
     src = code("bar/" + files.get(wid, "missing.qml")) if wid in files else ""
