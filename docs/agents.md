@@ -618,6 +618,32 @@ The row turns to a warning colour at 75% of the context or of either window, and
 Panels > Assistant, section Agent: **Show usage limits** and **Show the cost** (both on). The numbers are the
 agent's; `/usage` in `claude` run in a terminal shows the same windows. Nothing about usage is written to the log.
 
+#### In the bar
+
+**Show AI limits in the bar** (Nexus > Panels > Assistant, section AI limits; off by default) puts an icon with the
+highest percent used of your Claude and Codex plans' limits in the bar. It takes the warning colour at 75% and the
+error colour at 90%. Hover it for every limit, when each resets and a mark where even use would be by now.
+
+- Who is asked: the shell runs the programs you installed, `claude -p /usage` (in safe mode, with no tools, in an
+  empty folder) and `codex app-server` (its `account/rateLimits/read`). They use their own sign-in and contact
+  Anthropic and OpenAI; no model is asked, so it uses no tokens. The shell opens neither program's files and reads no
+  login. Each can be turned off by itself: **Ask Claude Code**, **Ask Codex**.
+- How often: every 15 minutes (**Check every**, 5 to 120), first 30 seconds after the shell starts, and when you
+  open the popout on numbers more than a minute old. After a failure it waits twice as long, up to 2 hours.
+  **Check now**, in the popout and in Nexus, asks at once (twice a minute at most), and turning the setting off and on
+  asks again within 30 seconds after a failure. Not while the screen is locked, nobody has touched the PC for 5
+  minutes, or game mode is on. A chat with Claude in the Assistant tells its limits by itself, and then Claude isn't
+  asked.
+- What is kept: only the percents, the windows' lengths and reset times, and a model's name where a limit is for
+  one model, in memory. No account, plan, email or cost, and nothing in the log.
+- When there is no icon: with no number there is nothing to show; the section in Nexus says why (not installed, not
+  signed in, no limits reported, as with an API key) and has **Check now** for when that is put right. With AI off or
+  set to local models only, nothing is asked.
+
+Both programs may change how they answer (Claude Code calls its own report experimental). An answer the shell doesn't
+understand counts as no limits, never as a guessed number. `scripts/caelestia4/ai-limits.py claude` (or `codex`)
+prints what the shell gets.
+
 ### Key binds
 
 | Keys | Does |
@@ -1206,6 +1232,8 @@ the shell.
   `notif-ask`, `crash-watch` and `agent-binds-loop` (the `assistant` IPC target). `tools/tests/assistant-docs`
   checks that what this page says about them (binds, IPC, defaults, quoted lines, the ask rules, the report's limits)
   is what the code does.
+- `tools/tests/ai-limits` (the script against stand-ins for `claude` and `codex`, and the rules) and
+  `tools/tests/ai-limits-ui` (the bar's icon and popout, in Quickshell) test the limits in the bar.
 - `tools/tests/ai-safety` pins the box (plain text, read-only, never the reply's text), that `bypassPermissions` is
   named nowhere in the client or the chat, and that `initialize` offers no client capability.
 - A change to the client or the adapter's version is checked by hand against the real adapter too, in a nested test

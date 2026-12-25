@@ -495,6 +495,59 @@ QtObject {
                 keywords: [Tr.mark("ai"), Tr.mark("agent"), Tr.mark("usage"), Tr.mark("cost"), Tr.mark("price"), Tr.mark("money")],
                 type: "bool"
             },
+            // caelestia4: the plans' limits in the bar (adapters/AiLimits.qml)
+            "e4:ai.limits.bar": {
+                route: "panels/assistant",
+                section: Tr.mark("AI limits"),
+                title: Tr.mark("Show AI limits in the bar"),
+                desc: Tr.mark("How much of your Claude and Codex limits is used, and when they reset. The shell asks the claude and codex programs on this PC, which use their own sign-in and contact Anthropic and OpenAI"),
+                keywords: [Tr.mark("ai"), Tr.mark("limits"), Tr.mark("usage"), Tr.mark("quota"), Tr.mark("rate limit"), Tr.mark("claude"), Tr.mark("codex"), Tr.mark("bar")],
+                type: "bool",
+                requires: {
+                    id: "e4:policies.ai",
+                    value: 1
+                }
+            },
+            "e4:ai.limits.claude": {
+                route: "panels/assistant",
+                section: Tr.mark("AI limits"),
+                title: Tr.mark("Ask Claude Code"),
+                desc: Tr.mark("Runs claude -p /usage, which uses no tokens"),
+                keywords: [Tr.mark("ai"), Tr.mark("limits"), Tr.mark("usage"), Tr.mark("claude")],
+                type: "bool",
+                requires: {
+                    id: "e4:ai.limits.bar",
+                    value: true
+                }
+            },
+            "e4:ai.limits.codex": {
+                route: "panels/assistant",
+                section: Tr.mark("AI limits"),
+                title: Tr.mark("Ask Codex"),
+                desc: Tr.mark("Runs codex app-server for a moment, which uses no tokens"),
+                keywords: [Tr.mark("ai"), Tr.mark("limits"), Tr.mark("usage"), Tr.mark("codex")],
+                type: "bool",
+                requires: {
+                    id: "e4:ai.limits.bar",
+                    value: true
+                }
+            },
+            "e4:ai.limits.refreshMin": {
+                route: "panels/assistant",
+                section: Tr.mark("AI limits"),
+                title: Tr.mark("Check every"),
+                desc: Tr.mark("Also checked when you open the popout. Longer is lighter"),
+                keywords: [Tr.mark("ai"), Tr.mark("limits"), Tr.mark("usage"), Tr.mark("interval")],
+                type: "int",
+                unit: "min",
+                min: 5,
+                max: 120,
+                step: 5,
+                requires: {
+                    id: "e4:ai.limits.bar",
+                    value: true
+                }
+            },
             "e4:ai.acp.computerUse": {
                 route: "panels/assistant",
                 section: Tr.mark("Computer use"),

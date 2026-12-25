@@ -10,6 +10,7 @@
 import QtQuick
 import Quickshell
 import Quickshell.Io
+import qs
 import qs.modules.common
 import qs.services.acp
 
@@ -96,6 +97,9 @@ ShellRoot {
             check(t[3] === "Cost so far: 0.03 USD (equivalent; since the agent started)", "tooltip cost: " + t[3]);
             check(t[4] === "Last turn: 2 in, 4 out, 42,001 cached" && t.length === 5, "tooltip last turn: " + t[4]);
             check(!AcpClient.usageTooltip.includes("%1"), "no time left unfilled");
+            const told = GlobalStates.claudeLimits;
+            check(Math.round(told?.limits.fiveHour.utilization * 100) === 81 && Math.round(told.limits.sevenDay.utilization * 100) === 28
+                && Date.now() - told.at < 60000 && told.at <= Date.now(), "the bar's AI limits are told of both windows, with the time");
             // The options apply at once, with no new update from the agent
             Config.options.ai.acp.usage.showCost = false;
             check(AcpClient.usageView.pillText === "4% · 5h 81%" && !AcpClient.usageTooltip.includes("Cost"),

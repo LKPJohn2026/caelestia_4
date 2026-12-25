@@ -16,4 +16,9 @@ Singleton {
     function formatDate(date, kind) {
         return locale.toString(date, "ddd");
     }
+
+    function formatDayTime(date) {
+        const time = formatTime(date);
+        return date.toDateString() === new Date().toDateString() ? time : formatDate(date) + " " + time;
+    }
 }

@@ -227,6 +227,12 @@ Singleton {
         return root.locale.name.startsWith("ko") ? `${parts.marker} ${parts.time}` : parts.marker + parts.time;
     }
 
+    // A moment of the days around now: the time alone today, else the weekday too
+    function formatDayTime(date) {
+        const time = root.formatTime(date);
+        return date.toDateString() === new Date().toDateString() ? time : `${root.formatDate(date, "weekdayShort")} ${time}`;
+    }
+
     // An hour alone, for a row of them: "14:00" with the 24-hour clock, else "2 PM", 午後2時, 오후 2시
     function formatHour(date) {
         const parts = root.timeParts(date);

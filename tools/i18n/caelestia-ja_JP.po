@@ -13741,3 +13741,84 @@ msgstr "見やすい"
 
 msgid "On this page"
 msgstr "このページの内容"
+
+msgid "%1 is not installed"
+msgstr "%1がインストールされていません"
+
+msgid "%1 reported no limits"
+msgstr "%1から上限の情報が届きませんでした"
+
+msgid "%1% used"
+msgstr "%1%使用"
+
+msgid "%n-day limit"
+msgid_plural "%n-day limits"
+msgstr[0] "%n日間の上限"
+
+msgid "%n-hour limit"
+msgid_plural "%n-hour limits"
+msgstr[0] "%n時間の上限"
+
+msgid "5-hour limit"
+msgstr "5時間の上限"
+
+msgid "AI limits"
+msgstr "AIの上限"
+
+msgid "Also checked when you open the popout. Longer is lighter"
+msgstr "ポップアウトを開いたときにも確認します。長いほど負荷が軽くなります"
+
+msgid "Ask Claude Code"
+msgstr "Claude Codeに確認"
+
+msgid "Ask Codex"
+msgstr "Codexに確認"
+
+msgid "Couldn't ask %1"
+msgstr "%1に確認できませんでした"
+
+msgid "Couldn't ask %1. These are the last numbers"
+msgstr "%1に確認できませんでした。前回の数値を表示しています"
+
+msgid "How much of your Claude and Codex limits is used, and when they reset. The shell asks the claude and codex programs on this PC, which use their own sign-in and contact Anthropic and OpenAI"
+msgstr "ClaudeとCodexの上限をどれだけ使ったかと、リセットされる時刻を表示します。シェルはこのPCのclaudeとcodexに確認します。どちらも自身のログインを使い、AnthropicとOpenAIに接続します"
+
+msgid "Not signed in to %1. Run %2 in a terminal and sign in"
+msgstr "%1にログインしていません。端末で%2を実行してログインしてください"
+
+msgid "Runs claude -p /usage, which uses no tokens"
+msgstr "claude -p /usageを実行します。トークンは使いません"
+
+msgid "Runs codex app-server for a moment, which uses no tokens"
+msgstr "codex app-serverを少しの間だけ実行します。トークンは使いません"
+
+msgid "Show AI limits in the bar"
+msgstr "バーにAIの上限を表示"
+
+msgid "The mark on a bar shows where even use would be by now"
+msgstr "バーの印は、均等に使った場合の現時点の位置です"
+
+msgid "Weekly limit"
+msgstr "週間の上限"
+
+msgid "codex"
+msgstr "codex"
+
+msgid "quota"
+msgstr "クォータ"
+
+msgctxt "a time, or a day and a time"
+msgid "Checked at %1"
+msgstr "%1に確認"
+
+msgctxt "a time, or a day and a time"
+msgid "Resets %1"
+msgstr "%1にリセット"
+
+msgctxt "an AI plan's limit, and the model it is for"
+msgid "%1 (%2)"
+msgstr "%1（%2）"
+
+msgctxt "how much of an AI plan can be used"
+msgid "Limit"
+msgstr "上限"

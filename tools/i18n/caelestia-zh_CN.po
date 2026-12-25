@@ -13741,3 +13741,84 @@ msgstr "清晰"
 
 msgid "On this page"
 msgstr "本页内容"
+
+msgid "%1 is not installed"
+msgstr "未安装 %1"
+
+msgid "%1 reported no limits"
+msgstr "%1 没有提供限额信息"
+
+msgid "%1% used"
+msgstr "已用 %1%"
+
+msgid "%n-day limit"
+msgid_plural "%n-day limits"
+msgstr[0] "%n 天限额"
+
+msgid "%n-hour limit"
+msgid_plural "%n-hour limits"
+msgstr[0] "%n 小时限额"
+
+msgid "5-hour limit"
+msgstr "5 小时限额"
+
+msgid "AI limits"
+msgstr "AI 限额"
+
+msgid "Also checked when you open the popout. Longer is lighter"
+msgstr "打开弹出面板时也会检查。间隔越长负担越小"
+
+msgid "Ask Claude Code"
+msgstr "询问 Claude Code"
+
+msgid "Ask Codex"
+msgstr "询问 Codex"
+
+msgid "Couldn't ask %1"
+msgstr "无法询问 %1"
+
+msgid "Couldn't ask %1. These are the last numbers"
+msgstr "无法询问 %1。显示的是上次的数据"
+
+msgid "How much of your Claude and Codex limits is used, and when they reset. The shell asks the claude and codex programs on this PC, which use their own sign-in and contact Anthropic and OpenAI"
+msgstr "显示 Claude 和 Codex 的限额用了多少、何时重置。Shell 会询问这台电脑上的 claude 和 codex 程序，它们使用自己的登录信息并连接 Anthropic 和 OpenAI"
+
+msgid "Not signed in to %1. Run %2 in a terminal and sign in"
+msgstr "尚未登录 %1。请在终端中运行 %2 并登录"
+
+msgid "Runs claude -p /usage, which uses no tokens"
+msgstr "运行 claude -p /usage，不消耗 token"
+
+msgid "Runs codex app-server for a moment, which uses no tokens"
+msgstr "短暂运行 codex app-server，不消耗 token"
+
+msgid "Show AI limits in the bar"
+msgstr "在状态栏显示 AI 限额"
+
+msgid "The mark on a bar shows where even use would be by now"
+msgstr "进度条上的标记表示按平均速度使用时此刻应到的位置"
+
+msgid "Weekly limit"
+msgstr "每周限额"
+
+msgid "codex"
+msgstr "codex"
+
+msgid "quota"
+msgstr "配额"
+
+msgctxt "a time, or a day and a time"
+msgid "Checked at %1"
+msgstr "检查于 %1"
+
+msgctxt "a time, or a day and a time"
+msgid "Resets %1"
+msgstr "%1 重置"
+
+msgctxt "an AI plan's limit, and the model it is for"
+msgid "%1 (%2)"
+msgstr "%1（%2）"
+
+msgctxt "how much of an AI plan can be used"
+msgid "Limit"
+msgstr "限额"

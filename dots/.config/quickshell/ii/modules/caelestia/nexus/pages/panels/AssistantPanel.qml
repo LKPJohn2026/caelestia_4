@@ -4,18 +4,22 @@ import QtQuick
 import QtQuick.Layouts
 import Caelestia.Config
 import Caelestia.I18n
+import qs.modules.caelestia.adapters
 import qs.modules.caelestia.nexus.common
 import qs.modules.common as E4C // caelestia4: keep (end-4 settings)
 import qs.services as E4 // caelestia4: keep (Dictation: Voxtype's state, for the dictation status line)
 import "../../registry/E4Defaults.js" as E4Defaults
 
-// caelestia4: Panels > Assistant (the drawer that hosts end-4's AI chat, translator and anime tabs): AI policy,
-// tools and safeguards, the agent's extras, computer use, hand-offs and dictation, the translator, the anime tab, then
-// the AI's limits, the prompt, models and image sources in Advanced (work safety is on
-// the Launcher page: only its clipboard search reads it). The same
-// keys as end-4's Settings app (Apps & services). The menus come from the registry entries' options (registry/RegPanels.qml)
+// caelestia4: Panels > Assistant (the drawer that hosts end-4's AI chat, translator and anime tabs): AI policy, tools
+// and safeguards, the agent's extras, the plans' limits in the bar, computer use, hand-offs and dictation, the
+// translator, the anime tab, then the AI's limits, the prompt, models and image sources in Advanced (work safety is on
+// the Launcher page: only its clipboard search reads it). The same keys as end-4's Settings app (Apps & services). The
+// menus come from the registry entries' options (registry/RegPanels.qml)
 PageBase {
     id: root
+
+    // caelestia4: the AI limits' adapter is made when it is first named, so not before this
+    readonly property bool limitsOn: E4C.Config.options.ai.limits.bar && E4C.Config.options.policies.ai === 1
 
     title: Tr.tr("Assistant")
     isSubPage: true
@@ -100,6 +104,47 @@ PageBase {
 
         ToggleRow {
             setting: "e4:ai.acp.usage.showCost"
+        }
+
+        // caelestia4: how much of the Claude and Codex plans' limits is used, in the bar (adapters/AiLimits.qml)
+        SectionHeader {
+            text: Tr.tr("AI limits")
+        }
+
+        ToggleRow {
+            setting: "e4:ai.limits.bar"
+        }
+
+        // Without a number there is no icon in the bar and so no popout: why there is none is said here, and asking again
+        // is possible here
+        InfoRow {
+            readonly property string problems: root.limitsOn ? AiLimits.problems.join("\n") : ""
+
+            visible: problems
+            icon: "info"
+            label: problems
+        }
+
+        RowButton {
+            readonly property bool asking: root.limitsOn && AiLimits.asking
+
+            visible: root.limitsOn && AiLimits.services.length > 0
+            icon: "refresh"
+            text: asking ? Tr.tr("Checking…") : Tr.tr("Check now")
+            disabled: asking
+            onClicked: AiLimits.check()
+        }
+
+        ToggleRow {
+            setting: "e4:ai.limits.claude"
+        }
+
+        ToggleRow {
+            setting: "e4:ai.limits.codex"
+        }
+
+        StepperRow {
+            setting: "e4:ai.limits.refreshMin"
         }
 
         // caelestia4: computer-use MCP servers the user added to the agent: asked for each call, denied when off, and

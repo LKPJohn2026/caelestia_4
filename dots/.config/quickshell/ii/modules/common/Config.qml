@@ -373,6 +373,14 @@ Singleton {
                     // the bar's review counts (running reviews, waiting requests: bar/components/StatusIcons.qml)
                     property bool barCounts: true
                 }
+                // caelestia4: how much of the Claude and Codex plans' limits is used, in the bar (adapters/AiLimits.qml).
+                // Off by default: it starts the claude and codex programs, which contact Anthropic and OpenAI
+                property JsonObject limits: JsonObject {
+                    property bool bar: false
+                    property bool claude: true
+                    property bool codex: true
+                    property int refreshMin: 15 // minutes between two questions (5-120)
+                }
             }
 
             property JsonObject appearance: JsonObject {

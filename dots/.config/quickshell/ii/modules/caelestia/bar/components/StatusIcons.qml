@@ -4,6 +4,7 @@ import QtQuick
 import QtQuick.Layouts
 import Quickshell
 import Caelestia.Config
+import Caelestia.I18n
 import qs.modules.caelestia.components
 import qs.modules.caelestia.adapters
 import qs.modules.caelestia.utils
@@ -69,6 +70,11 @@ StyledRect {
         root.reviewOn && E4Team.TeamController.changes >= 0 ? E4Team.TeamController.snapshot() : null)
     readonly property bool privacyShown: AgentStatus.privacyShown(root.micInUse, root.screenCaptured, root.agentInd) || root.reviewInd.shown
 
+    // caelestia4: how much of the Claude and Codex plans' limits is used (adapters/AiLimits.qml). Read only while its
+    // setting is on, so that with it off nothing is made or asked
+    readonly property bool aiLimitsOn: (aiOptions.limits?.bar ?? false) && E4C.Config.options.policies.ai === 1
+    readonly property int aiLimit: aiLimitsOn ? AiLimits.percent : -1
+
     // Entries that can shrink to nothing, spacing included
     function collapsed(entry: var): bool {
         if (entry.id === "lockStatus")
@@ -79,6 +85,8 @@ StyledRect {
             return !root.updatesPending;
         if (entry.id === "passwordlessSudo") // caelestia4
             return !PasswordlessSudo.active;
+        if (entry.id === "aiLimits") // caelestia4
+            return root.aiLimit < 0;
         return false;
     }
 
@@ -103,11 +111,11 @@ StyledRect {
             model: ScriptModel {
                 id: model
 
-                // caelestia4: passwordless sudo, privacy + updates are always offered (they collapse when idle) unless
+                // caelestia4: passwordless sudo, privacy, AI limits + updates are always offered (they collapse when idle) unless
                 // shell.json lists them
                 values: {
                     const list = root.Config.bar.statusIcons.values;
-                    const extras = ["passwordlessSudo", "privacy", "updates"].filter(id => !list.some(e => e.id === id)).map(id => ({
+                    const extras = ["passwordlessSudo", "privacy", "aiLimits", "updates"].filter(id => !list.some(e => e.id === id)).map(id => ({
                                 id: id,
                                 enabled: true
                             }));
@@ -271,6 +279,45 @@ StyledRect {
                                         // Sets the page first, then opens: the chat pages are not made by this
                                         onTapped: if (E4Team.TeamController.showReviews()) E4Root.GlobalStates.sidebarLeftOpen = true
                                     }
+                                }
+                            }
+                        }
+                    }
+                }
+                // caelestia4: the highest used of the AI plans' limits, in percent
+                DelegateChoice {
+                    roleValue: "aiLimits"
+                    delegate: EntryWrapper {
+                        margin: Tokens.spacing.extraSmall / 2
+
+                        Item {
+                            id: limitItem
+
+                            readonly property color colour: {
+                                const level = root?.aiLimit >= 0 ? AiLimits.level : "ok"; // (root is null while the bar goes away)
+                                return level === "high" ? Colours.palette.m3error : level === "warn" ? Colours.palette.m3tertiary : root?.colour ?? "transparent";
+                            }
+
+                            objectName: "barAiLimits"
+                            clip: true
+                            implicitWidth: limitCol.implicitWidth
+                            implicitHeight: root?.aiLimit >= 0 ? limitCol.implicitHeight : 0
+
+                            Column {
+                                id: limitCol
+
+                                MaterialIcon {
+                                    anchors.horizontalCenter: parent.horizontalCenter
+                                    text: "data_usage"
+                                    color: limitItem.colour
+                                    fontStyle: Tokens.font.icon.medium
+                                }
+
+                                StyledText {
+                                    anchors.horizontalCenter: parent.horizontalCenter
+                                    text: Tr.tr("%1%").arg(Math.max(0, root?.aiLimit ?? 0))
+                                    color: limitItem.colour
+                                    font: Tokens.font.label.small
                                 }
                             }
                         }

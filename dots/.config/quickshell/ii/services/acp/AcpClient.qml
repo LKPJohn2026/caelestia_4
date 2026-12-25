@@ -1155,16 +1155,15 @@ Singleton {
         const s = root.sess;
         const view = s === null ? Present.usageView(null) : Present.usageView(s.usage, Date.now(), root.usageWords,
             { "showCost": root.usageShowCost, "showLimits": root.usageShowLimits });
-        const tip = view.tooltipLines.map(l => l.resetsAt === null ? l.text : l.text.arg(root.resetTime(l.resetsAt)))
+        const tip = view.tooltipLines.map(l => l.resetsAt === null ? l.text : l.text.arg(Translation.formatDayTime(new Date(l.resetsAt * 1000))))
             .join("\n");
         if (JSON.stringify(view) !== JSON.stringify(root.usageView)) root.usageView = view;
         if (tip !== root.usageTooltip) root.usageTooltip = tip;
-    }
-
-    function resetTime(epochS: real): string {
-        const d = new Date(epochS * 1000);
-        const time = Translation.formatTime(d);
-        return d.toDateString() === new Date().toDateString() ? time : Translation.formatDate(d, "weekdayShort") + " " + time;
+        // For the bar's AI limits (adapters/AiLimits.qml), which then needn't ask Claude itself. The windows are the
+        // Claude adapter's own, whatever the agent is called
+        const limits = s?.usage?.limits ?? null;
+        if (limits !== null && JSON.stringify(limits) !== JSON.stringify(GlobalStates.claudeLimits?.limits))
+            GlobalStates.claudeLimits = { "limits": limits, "at": Date.now() };
     }
 
     // The configured computer-use server names: ai.acp.handsServers holds { name, stop, match } entries (a plain name

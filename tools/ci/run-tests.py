@@ -58,7 +58,7 @@ COST = {
              "system-update": (20, 0.5), "ai-safety": (36, 2), "update-at-shutdown": (19, 0.1), "ci-runner": (28, 0.1),
              "machine-map": (11, 1), "update-before-power-off": (11, 0.1), "agent-panic": (8, 0.2),
              "acp-relay": (8, 0.1), "preset-import": (7, 1), "image-search": (7, 0.1), "agent-setup": (6, 0.7),
-             "agent-skill": (4, 1), "crash-report": (4, 0.4), "end4pc-static": (4, 1), "i18n-missing": (3, 1),
+             "agent-skill": (4, 1), "ai-limits": (12, 0.3), "crash-report": (4, 0.4), "end4pc-static": (4, 1), "i18n-missing": (3, 1),
              "shellcheck (this fork's scripts)": (6, 2)},
     "qml": {"acp-loop": (40, 0.3), "bt-agent": (38, 0.2), "dictation-loop": (28, 0.1),
             "passwordless-sudo-ui": (25, 0.4), "end4-popouts": (35, 0.1), "bt-receive-ui": (30, 0.3),

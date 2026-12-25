@@ -13,6 +13,9 @@ Singleton {
     property bool crosshairOpen: false
     property bool sidebarLeftOpen: false
     property bool agentStarted: false // caelestia4: the ACP agent was started in this run: the bar keeps showing its state
+    // caelestia4: the plan's limits a chat with Claude last told, { limits (acp.js applyUsage), at (epoch ms) }: the bar
+    // reads them here and so doesn't make the agent's client (adapters/AiLimits.qml)
+    property var claudeLimits: null
     property bool assistantDetached: false // caelestia4: Assistant popped out of its drawer into a window (Ctrl+D, Super+Alt+A)
     property bool sidebarRightOpen: false
     property bool mediaControlsOpen: false
