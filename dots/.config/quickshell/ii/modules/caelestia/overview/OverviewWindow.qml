@@ -19,13 +19,14 @@ Item {
     required property var toplevel // Quickshell Toplevel (for the live preview), may be null
     required property real ratio // tile pixels per logical screen pixel
     required property var monData // end-4 HyprlandData monitor entry of the window's monitor
+    required property real originX // the logical x at the tile's left edge
+    required property real offsetY // tile pixels above the monitor's top edge
     required property real tileWidth
     required property real tileHeight
     property bool live: true
     property bool dragging: false
 
     readonly property string iconPath: Quickshell.iconPath(E4.AppSearch.guessIcon(winData?.class ?? ""), "image-missing")
-    readonly property real monX: monData?.x ?? 0
     readonly property real monY: monData?.y ?? 0
 
     signal activated
@@ -36,8 +37,8 @@ Item {
 
     width: Math.max(8, Math.min(tileWidth, (winData?.size[0] ?? 0) * ratio))
     height: Math.max(8, Math.min(tileHeight, (winData?.size[1] ?? 0) * ratio))
-    x: Math.max(0, Math.min(tileWidth - width, ((winData?.at[0] ?? 0) - monX) * ratio))
-    y: Math.max(0, Math.min(tileHeight - height, ((winData?.at[1] ?? 0) - monY) * ratio))
+    x: Math.max(0, Math.min(tileWidth - width, ((winData?.at[0] ?? 0) - originX) * ratio))
+    y: Math.max(0, Math.min(tileHeight - height, offsetY + ((winData?.at[1] ?? 0) - monY) * ratio))
     z: (winData?.fullscreen ? 2 : 0) + (winData?.floating ? 1 : 0)
     opacity: dragging ? 0.3 : 1
 

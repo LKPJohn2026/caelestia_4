@@ -17,11 +17,13 @@ import qs.modules.caelestia.components
 import qs.modules.caelestia.components.containers
 import qs.modules.caelestia.components.effects
 import qs.modules.caelestia.adapters
+import "strip.js" as Strip
 
 // caelestia4: workspace overview in Caelestia style (replaces the end-4 overview grid in the caelestia family).
 // Same data and layout options as end-4's overview (overview.rows/columns/scale/orderRightLeft/orderBottomUp),
 // live window previews, click a workspace/window to go there, drag a window onto another workspace to move it,
-// middle-click a window to close it.
+// middle-click a window to close it. A workspace with the scrolling layout is shown whole, with the columns past the
+// screen's edges (strip.js).
 //
 // Two ways in:
 //  - overviewWorkspacesToggle (4-finger swipe up / down, `qs ipc call search toggle`; Super+Tab is the window
@@ -331,6 +333,27 @@ Scope {
                                 required property int index
                                 readonly property int ws: root.wsForIndex(index)
                                 readonly property var wins: E4.HyprlandData.windowList.filter(w => w.workspace?.id === ws)
+                                // The monitor the workspace is on, and what of the workspace the tile shows
+                                readonly property var monData: E4.HyprlandData.monitors.find(m => m.id === wins[0]?.monitor) ?? win.monData
+                                readonly property var area: monData ? {
+                                    x: monData.x,
+                                    y: monData.y,
+                                    w: (monData.transform % 2 ? monData.height : monData.width) / monData.scale,
+                                    h: (monData.transform % 2 ? monData.width : monData.height) / monData.scale
+                                } : {
+                                    x: 0,
+                                    y: 0,
+                                    w: win.logicalW,
+                                    h: win.logicalH
+                                }
+                                readonly property var strip: Strip.fit(area, wins.filter(w => w.monitor === monData?.id).map(w => ({
+                                            x: w.at[0],
+                                            y: w.at[1],
+                                            w: w.size[0],
+                                            h: w.size[1],
+                                            floating: w.floating
+                                        })))
+                                readonly property real ratio: win.tileW / strip.width
                                 readonly property bool selected: root.selectedWs === ws
                                 readonly property bool current: root.activeWs === ws
                                 readonly property bool dropTarget: win.dropWs === ws && win.dragItem !== null && win.dragItem.winData?.workspace?.id !== ws
@@ -398,8 +421,10 @@ Scope {
 
                                             winData: modelData
                                             toplevel: Hyprland.toplevels.values.find(t => `0x${t.address}` === modelData.address)?.wayland ?? null
-                                            monData: E4.HyprlandData.monitors.find(m => m.id === modelData.monitor) ?? win.monData
-                                            ratio: win.tileW / (monData ? ((monData.transform % 2 ? monData.height : monData.width) / monData.scale) : win.logicalW)
+                                            monData: tile.monData
+                                            ratio: tile.ratio
+                                            originX: tile.strip.x
+                                            offsetY: Strip.top(tile.height, tile.area.h, tile.ratio, tile.strip.wide)
                                             tileWidth: tile.width
                                             tileHeight: tile.height
                                             live: root.revealed
