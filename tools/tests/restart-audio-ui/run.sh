@@ -31,6 +31,8 @@ cp "$II/scripts/caelestia4/restart-audio.sh" "$T/shell/scripts/caelestia4/"
 cat >"$T/bin/up" <<'STUB'
 #!/usr/bin/env bash
 [[ ! -e $T/pid ]] || kill -9 "$(<"$T/pid")" 2>/dev/null
+# Until it is really gone, and its locks with it: the next one doesn't start beside it
+for lock in "$XDG_RUNTIME_DIR"/pipewire-0*.lock; do [[ ! -e $lock ]] || flock -w 20 "$lock" true; done
 while IFS= read -r line; do
   case $line in
     '#'*) ;;
