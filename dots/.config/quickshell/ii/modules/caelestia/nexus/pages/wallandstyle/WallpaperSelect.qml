@@ -8,6 +8,8 @@ import Caelestia.Components
 import Caelestia.Config
 import Caelestia.I18n
 import Caelestia.Models
+import qs as E4Q // caelestia4: keep (GlobalStates, for the wallpaper selector)
+import qs.modules.common as E4C // caelestia4: keep
 import qs.modules.caelestia.components
 import qs.modules.caelestia.components.controls
 import qs.modules.caelestia.components.filedialog
@@ -70,47 +72,74 @@ PageBase {
         width: root.cappedWidth
         spacing: Tokens.spacing.small
 
-        ButtonRow {
+        // caelestia4: the third button goes below the others where they don't fit side by side
+        GridLayout {
             Layout.bottomMargin: Tokens.spacing.medium
             Layout.alignment: Qt.AlignHCenter
-            spacing: Tokens.spacing.small
+            columns: pickRow.implicitWidth + columnSpacing + filterButton.implicitWidth <= root.cappedWidth ? 2 : 1
+            columnSpacing: Tokens.spacing.small
+            rowSpacing: Tokens.spacing.small
 
-            IconTextButton {
-                icon: "photo_library"
-                text: Tr.tr("Browse")
-                font: Tokens.font.body.large
-                isRound: true
-                shapeMorph: true
-                horizontalPadding: Tokens.padding.extraLarge
-                verticalPadding: Tokens.padding.medium
-                onClicked: browseDialog.open()
+            ButtonRow {
+                id: pickRow
 
-                FileDialog {
-                    id: browseDialog
+                spacing: Tokens.spacing.small
 
-                    title: Tr.tr("Select a wallpaper")
-                    filterLabel: Tr.tr("Image and video files") // caelestia4: a video too (mpvpaper plays it)
-                    filters: Images.validWallpaperExtensions
-                    onAccepted: path => {
-                        Wallpapers.setWallpaper(path);
+                IconTextButton {
+                    icon: "photo_library"
+                    text: Tr.tr("Browse")
+                    font: Tokens.font.body.large
+                    isRound: true
+                    shapeMorph: true
+                    horizontalPadding: Tokens.padding.extraLarge
+                    verticalPadding: Tokens.padding.medium
+                    onClicked: browseDialog.open()
+
+                    FileDialog {
+                        id: browseDialog
+
+                        title: Tr.tr("Select a wallpaper")
+                        filterLabel: Tr.tr("Image and video files") // caelestia4: a video too (mpvpaper plays it)
+                        filters: Images.validWallpaperExtensions
+                        onAccepted: path => {
+                            Wallpapers.setWallpaper(path);
+                            root.nState.closeSubPage();
+                        }
+                    }
+                }
+
+                IconTextButton {
+                    icon: "shuffle"
+                    text: Tr.tr("Random")
+                    font: Tokens.font.body.large
+                    isRound: true
+                    shapeMorph: true
+                    horizontalPadding: Tokens.padding.extraLarge
+                    verticalPadding: Tokens.padding.medium
+                    type: IconTextButton.Tonal
+                    onClicked: {
+                        Wallpapers.setRandom();
                         root.nState.closeSubPage();
                     }
                 }
             }
 
+            // caelestia4: the wallpaper selector (Ctrl+Super+T) has the filters, and a grid that can show them all: this
+            // page's own builds every tile at once. It would open the file dialog with useSystemFileDialog on
             IconTextButton {
-                icon: "shuffle"
-                text: Tr.tr("Random")
+                id: filterButton
+
+                Layout.alignment: Qt.AlignHCenter
+                visible: !E4C.Config.options.wallpaperSelector.useSystemFileDialog
+                icon: "palette"
+                text: Tr.tr("By colour or shape")
                 font: Tokens.font.body.large
                 isRound: true
                 shapeMorph: true
                 horizontalPadding: Tokens.padding.extraLarge
                 verticalPadding: Tokens.padding.medium
                 type: IconTextButton.Tonal
-                onClicked: {
-                    Wallpapers.setRandom();
-                    root.nState.closeSubPage();
-                }
+                onClicked: E4Q.GlobalStates.wallpaperSelectorOpen = true
             }
         }
 

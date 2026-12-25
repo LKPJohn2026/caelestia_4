@@ -575,6 +575,78 @@ msgstr "壁紙が見つかりません"
 msgid "No wallpapers match “%1”"
 msgstr "「%1」に一致する壁紙はありません"
 
+msgid "Any shape"
+msgstr "すべての形"
+
+msgid "My screen's shape"
+msgstr "画面と同じ形"
+
+msgctxt "picture shape"
+msgid "Landscape"
+msgstr "横長"
+
+msgctxt "picture shape"
+msgid "Portrait"
+msgstr "縦長"
+
+msgid "Ultrawide"
+msgstr "ウルトラワイド"
+
+msgctxt "wallpaper colour"
+msgid "Red"
+msgstr "赤"
+
+msgctxt "wallpaper colour"
+msgid "Orange"
+msgstr "オレンジ"
+
+msgctxt "wallpaper colour"
+msgid "Yellow"
+msgstr "黄"
+
+msgctxt "wallpaper colour"
+msgid "Green"
+msgstr "緑"
+
+msgctxt "wallpaper colour"
+msgid "Teal"
+msgstr "青緑"
+
+msgctxt "wallpaper colour"
+msgid "Blue"
+msgstr "青"
+
+msgctxt "wallpaper colour"
+msgid "Purple"
+msgstr "紫"
+
+msgctxt "wallpaper colour"
+msgid "Pink"
+msgstr "ピンク"
+
+msgctxt "wallpaper colour"
+msgid "Grey"
+msgstr "グレー"
+
+msgid "Clear filters"
+msgstr "フィルターを解除"
+
+msgid "%n wallpaper"
+msgid_plural "%n wallpapers"
+msgstr[0] "%n枚の壁紙"
+
+msgid "Reading your wallpapers…"
+msgstr "壁紙を読み込み中…"
+
+msgid "No wallpapers match these filters"
+msgstr "このフィルターに合う壁紙はありません"
+
+msgid "Shapes and colours need the package python-pillow"
+msgstr "形と色で絞り込むには python-pillow パッケージが必要です"
+
+msgid "By colour or shape"
+msgstr "色や形で探す"
+
 msgid "No weather"
 msgstr "天気情報なし"
 

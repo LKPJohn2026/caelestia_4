@@ -34,6 +34,7 @@ assert.deepStrictEqual(pool(W + "/presets"), [library[3]]);
 assert.deepStrictEqual(pool(W + "/presets/x"), [library[3]]);
 ok("in a folder of it: that one and the ones in it, the presets' too when the user is there");
 assert.deepStrictEqual(pool("/b"), ["shown"]);
+assert.deepStrictEqual(pool(""), ["shown"]);
 assert.deepStrictEqual(pool("/a/Walls2"), ["shown"]);
 assert.deepStrictEqual(pool(W, ["match"], true), ["match"]);
 assert.deepStrictEqual(pool(W + "/empty"), ["shown"]);
@@ -50,6 +51,85 @@ assert.ok(L.samePicture("/w/a-dark.png", "/w/a-light.png") && L.samePicture("/w/
 assert.ok(!L.samePicture("/w/a-dark/b.png", "/w/a/b.png") && !L.samePicture("/w/a.png", "/w/a.jpg") && !L.samePicture("", "") && !L.samePicture("/w/a.png", ""));
 ok("-dark and -light are the same picture");
 
+// ---- The selector's filters
+const part = f => L.libraryPart(f, W, library);
+assert.deepStrictEqual(part(W + "/sea"), [library[1], library[2]]);
+assert.deepStrictEqual(part(W + "/presets/x"), [library[3]]);
+assert.deepStrictEqual(part("/b"), [library[0], library[1], library[2], library[4]]);
+assert.deepStrictEqual(part("/a/Walls2"), part("/b"));
+ok("filters look in the folder shown and below it; from a folder elsewhere, in the whole library");
+
+assert.deepStrictEqual([[89, 100], [90, 100], [110, 100], [111, 100], [210, 100], [211, 100]].map(s => L.shapeOf(...s)),
+    ["portrait", "square", "square", "landscape", "landscape", "ultrawide"]);
+ok("shapes at their limits");
+const mon = { width: 2000, height: 1000, transform: 0 };
+assert.strictEqual(L.ratioOf(mon), 2);
+assert.strictEqual(L.ratioOf({ ...mon, transform: 1 }), 0.5);
+assert.strictEqual(L.ratioOf({ ...mon, transform: 7 }), 0.5);
+assert.strictEqual(L.ratioOf({ ...mon, transform: 6 }), 2);
+assert.strictEqual(L.ratioOf({ width: 2000, height: 1000 }), 2); // a Quickshell screen, already as it stands
+assert.deepStrictEqual([null, undefined, {}, { width: 1, height: 0 }].map(L.ratioOf), [0, 0, 0, 0]);
+ok("a turned monitor's shape");
+assert.ok(L.likeScreen(2000, 1000, 2) && L.likeScreen(1810, 1000, 2) && L.likeScreen(2190, 1000, 2));
+assert.ok(!L.likeScreen(1790, 1000, 2) && !L.likeScreen(2210, 1000, 2) && !L.likeScreen(1000, 2000, 2) && !L.likeScreen(2000, 1000, 0));
+ok("like the screen: within a tenth");
+
+const entry = { w: 2000, h: 1000, c: ["blue", "teal"] };
+const m = (filter, e = entry, ratio = 2) => L.matches("sea/Big Wave.png", e, filter, ratio);
+assert.ok(m({}) && m({ shape: "", colour: "", text: "" }) && m({}, null));
+assert.ok(m({ shape: "landscape" }) && !m({ shape: "square" }) && m({ shape: "screen" }) && !m({ shape: "screen" }, entry, 0.5));
+assert.ok(m({ colour: "teal" }) && m({ colour: "blue" }) && !m({ colour: "red" }));
+assert.ok(m({ text: "wave" }) && m({ text: " WAVE  sea " }) && !m({ text: "wave sand" }));
+assert.ok(m({ shape: "screen", colour: "blue", text: "big" }) && !m({ shape: "screen", colour: "red", text: "big" }) &&
+    !m({ shape: "square", colour: "blue", text: "big" }) && !m({ shape: "screen", colour: "blue", text: "small" }));
+ok("every filter that is on has to match");
+assert.ok(!m({ shape: "landscape" }, null) && !m({ colour: "blue" }, null) && !m({ shape: "screen" }, { e: 1 }) && !m({ colour: "blue" }, { w: 2000, h: 1000 }));
+ok("one that isn't read yet, or can't be, has no shape and no colour");
+assert.ok(L.filtering({ shape: "square" }) && L.filtering({ colour: "red" }) && !L.filtering({ shape: "", colour: "" }) && !L.filtering({}));
+ok("a search alone is no filter");
+
+// While the index is read, more and more files match: as the selector does it, on a list of its own
+const refilled = (shown, now, row) => {
+    const c = L.refill(shown, now, row), model = [...shown];
+    c.gone.forEach(i => model.splice(i, 1));
+    model.push(...c.added);
+    assert.deepStrictEqual(model, c.list);
+    assert.deepStrictEqual([...model].sort(), [...now].sort());
+    return [model.join(""), c.row];
+};
+assert.deepStrictEqual(refilled(["b", "d"], ["a", "b", "c", "d"], 1), ["bdac", 1]);
+assert.deepStrictEqual(refilled([], ["a", "b"], 0), ["ab", 0]);
+ok("new matches come after the tiles there: the highlighted one, and the one under the pointer, stay where they are");
+assert.deepStrictEqual(refilled(["a", "b", "c", "d"], ["d", "b"], 3), ["bd", 1]);
+assert.deepStrictEqual(refilled(["a", "b", "c"], ["a", "c"], 1), ["ac", 1]);
+assert.deepStrictEqual(refilled(["a", "b", "c"], ["a", "b"], 2), ["ab", 1]);
+assert.deepStrictEqual(refilled(["a"], [], 0), ["", 0]);
+ok("one that matches no more leaves the highlight on its file, or on what took its place");
+
+const selector = read("modules/caelestia/wallpaperSelector/WallpaperSelector.qml");
+assert.ok(/WallpaperLib\.refill\(panel\.foundPaths, paths, grid\.current\)/.test(selector) && (selector.match(/found\.clear\(\)/g) ?? []).length === 2);
+assert.ok(/if \(asked !== panel\.foundFor\) \{[^}]*found\.clear\(\)/.test(selector) && /onCountChanged: \{\s+if \(!panel\.filtering\)\s+current = 0;/.test(selector));
+ok("the selector starts at the first tile only for another filter, search or folder");
+assert.ok(selector.includes("model: panel.filtering ? found : E4.Wallpapers.folderModel"));
+ok("without a filter the grid is the folder, as before");
+const colours = [...selector.matchAll(/name: "(\w+)",\s+sample: "#/g)].map(c => c[1]);
+const script = read("scripts/caelestia4/wallpaper-index.py");
+const made = new Set([...script.slice(script.indexOf("HUES ="), script.indexOf("]", script.indexOf("HUES ="))).matchAll(/"(\w+)"/g)].map(c => c[1]));
+assert.deepStrictEqual([...colours].sort(), [...made, "grey"].sort());
+ok("the colours to click are the ones the index has");
+const callers = [];
+const qml = dir => fs.readdirSync(path.join(II, dir), { withFileTypes: true }).forEach(f => {
+    const name = path.join(dir, f.name);
+    if (f.isDirectory())
+        qml(name);
+    else if (f.name.endsWith(".qml") && read(name).includes("WallpaperLibrary.want()"))
+        callers.push(name);
+});
+["modules", "services", "panelFamilies"].forEach(qml);
+assert.deepStrictEqual(callers, ["modules/caelestia/wallpaperSelector/WallpaperSelector.qml"]);
+ok("the wallpapers are read only for the selector");
+
+// ---- How the shell uses it
 const walls = read("services/Wallpapers.qml");
 const random = walls.slice(walls.indexOf("function randomFromCurrentFolder("), walls.indexOf("id: validateDirProc"));
 assert.ok(/if \(!folderModel\.get\(i, "fileIsDir"\)\)\s*shown\.push/.test(random), "folders are left out");

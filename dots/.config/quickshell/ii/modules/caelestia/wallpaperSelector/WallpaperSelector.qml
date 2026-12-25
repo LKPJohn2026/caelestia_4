@@ -3,6 +3,7 @@
 // (Caelestia.Multimedia's Visual: cached, sized to the tile) instead of end-4's thumbnail script. Videos are listed too (mpvpaper plays them).
 // Keys: type to search (/ focuses it), arrows move, Enter applies or opens a folder, Alt+Left/Right/Up back/forward/up,
 // Ctrl+L edits the path, Ctrl+V with a copied file/folder goes there, Esc closes. Mouse back/forward buttons work.
+// The filters over the grid (shape, colour) search the folders inside this one too, and show files only.
 pragma ComponentBehavior: Bound
 
 import QtQuick
@@ -18,11 +19,14 @@ import qs as E4G // caelestia4: keep (GlobalStates)
 import qs.services as E4 // caelestia4: keep
 import qs.modules.common as E4C // caelestia4: keep
 import qs.modules.common.functions as E4F // caelestia4: keep
+import qs.modules.common.widgets as EW // caelestia4: keep (tooltips)
 import qs.modules.caelestia.components
 import qs.modules.caelestia.components.containers
 import qs.modules.caelestia.components.controls
 import qs.modules.caelestia.components.images
 import qs.modules.caelestia.adapters
+import qs.modules.caelestia.utils
+import "../adapters/wallpaperlib.js" as WallpaperLib
 
 Scope {
     id: root
@@ -85,6 +89,113 @@ Scope {
         property bool editingPath: false
         readonly property int columns: Math.max(3, Math.floor(grid.width / 280))
 
+        // The filters. With one on, the grid shows `found` in place of the folder; gone when the selector closes
+        property string shape // "", "screen" or one of wallpaperlib.js' shapes
+        property string colour // "" or a name from scripts/caelestia4/wallpaper-index.py
+        readonly property bool filtering: WallpaperLib.filtering({
+            shape: shape,
+            colour: colour
+        })
+        property var foundPaths: []
+        property string foundFor // the filters, the search and the folder they were found with
+
+        function find(): void {
+            findSoon.stop();
+            const filter = {
+                shape: panel.shape,
+                colour: panel.colour,
+                text: search.text
+            };
+            // (not the property: it may not have followed the change that brought us here yet)
+            if (!WallpaperLib.filtering(filter)) {
+                panel.foundFor = "";
+                panel.foundPaths = [];
+                found.clear();
+                return;
+            }
+            const names = {};
+            for (const w of Wallpapers.list)
+                names[w.path] = w.relativePath;
+            const index = WallpaperLibrary.index;
+            const ratio = WallpaperLibrary.screenRatio;
+            const paths = WallpaperLib.libraryPart(Paths.toLocalFile(E4.Wallpapers.directory), Paths.wallsdir, Object.keys(names)).filter(p => WallpaperLib.matches(names[p], index[p], filter, ratio));
+            const rows = list => list.map(p => ({
+                        filePath: p,
+                        fileName: p.slice(p.lastIndexOf("/") + 1),
+                        fileIsDir: false
+                    }));
+            const asked = JSON.stringify([filter, String(E4.Wallpapers.directory)]);
+            if (asked !== panel.foundFor) {
+                panel.foundFor = asked;
+                panel.foundPaths = paths;
+                found.clear();
+                found.append(rows(paths));
+                grid.current = 0;
+                grid.positionViewAtBeginning();
+                return;
+            }
+            // The same question again, since the index grew: no tile moves under the pointer or the highlight
+            const change = WallpaperLib.refill(panel.foundPaths, paths, grid.current);
+            for (const row of change.gone)
+                found.remove(row);
+            if (change.added.length)
+                found.append(rows(change.added));
+            panel.foundPaths = change.list;
+            grid.current = change.row;
+        }
+
+        function clearFilters(): void {
+            panel.shape = "";
+            panel.colour = "";
+        }
+
+        function random(): void {
+            if (panel.filtering)
+                panel.choose(WallpaperLib.pick(panel.foundPaths, E4C.Config.options.background.wallpaperPath, Math.random()));
+            else
+                E4.Wallpapers.randomFromCurrentFolder(panel.darkMode);
+        }
+
+        onShapeChanged: find()
+        onColourChanged: find()
+        Component.onDestruction: E4.Wallpapers.searchQuery = "" // the next one opens with an empty search field
+
+        ListModel {
+            id: found
+        }
+
+        // Typing, and an index that fills in, come in quick succession
+        Timer {
+            id: findSoon
+
+            interval: 100
+            onTriggered: panel.find()
+        }
+
+        Connections {
+            function onIndexChanged(): void {
+                findSoon.restart();
+            }
+
+            target: WallpaperLibrary
+        }
+
+        Connections {
+            function onListChanged(): void {
+                findSoon.restart();
+            }
+
+            target: Wallpapers
+        }
+
+        Connections {
+            function onDirectoryChanged(): void {
+                findSoon.restart();
+            }
+
+            target: E4.Wallpapers
+        }
+
         function choose(path: string): void {
             if (!path)
                 return;
@@ -111,6 +222,7 @@ Scope {
             scale = 1;
             opacity = 1;
             search.forceActiveFocus();
+            WallpaperLibrary.want();
         }
 
         Behavior on scale {
@@ -141,7 +253,9 @@ Scope {
         function handleKey(event: var): bool {
             const alt = event.modifiers & Qt.AltModifier;
             const ctrl = event.modifiers & Qt.ControlModifier;
-            if (event.key === Qt.Key_Escape) {
+            if (event.key === Qt.Key_Escape && shapeButton.expanded) {
+                shapeButton.expanded = false;
+            } else if (event.key === Qt.Key_Escape) {
                 E4G.GlobalStates.wallpaperSelectorOpen = false;
             } else if (ctrl && event.key === Qt.Key_V) {
                 panel.pasteLocation(event);
@@ -375,6 +489,199 @@ Scope {
                     }
                 }
 
+                // ---- Filters. A Flow: in a narrow window or with a larger text they take a second line
+                Flow {
+                    id: filters
+
+                    readonly property real rowHeight: shapeButton.implicitHeight
+
+                    Layout.fillWidth: true
+                    spacing: Tokens.spacing.small
+
+                    SplitButton {
+                        id: shapeButton
+
+                        type: SplitButton.Tonal
+                        disabled: WallpaperLibrary.missingPillow
+                        stateLayer.onClicked: expanded = !expanded
+                        menu.onItemSelected: item => panel.shape = item.value
+                        menuItems: [
+                            MenuItem {
+                                value: ""
+                                icon: "aspect_ratio"
+                                text: Tr.tr("Any shape")
+                            },
+                            MenuItem {
+                                value: "screen"
+                                icon: "monitor"
+                                text: Tr.tr("My screen's shape")
+                            },
+                            MenuItem {
+                                value: "landscape"
+                                icon: "crop_landscape"
+                                text: Tr.trCtx("Landscape", "picture shape")
+                            },
+                            MenuItem {
+                                value: "portrait"
+                                icon: "crop_portrait"
+                                text: Tr.trCtx("Portrait", "picture shape")
+                            },
+                            MenuItem {
+                                value: "ultrawide"
+                                icon: "panorama_wide_angle"
+                                text: Tr.tr("Ultrawide")
+                            },
+                            MenuItem {
+                                value: "square"
+                                icon: "crop_square"
+                                text: Tr.tr("Square")
+                            }
+                        ]
+
+                        Connections {
+                            function onShapeChanged(): void {
+                                shapeButton.active = shapeButton.menuItems.find(i => i.value === panel.shape) ?? null;
+                            }
+
+                            target: panel
+                        }
+                    }
+
+                    // One colour at a time; a second click on it clears it. Samples, the same in every theme
+                    Repeater {
+                        model: [
+                            {
+                                name: "red",
+                                sample: "#e5484d",
+                                text: Tr.trCtx("Red", "wallpaper colour")
+                            },
+                            {
+                                name: "orange",
+                                sample: "#f2700f",
+                                text: Tr.trCtx("Orange", "wallpaper colour")
+                            },
+                            {
+                                name: "yellow",
+                                sample: "#f0d000",
+                                text: Tr.trCtx("Yellow", "wallpaper colour")
+                            },
+                            {
+                                name: "green",
+                                sample: "#3f9f51",
+                                text: Tr.trCtx("Green", "wallpaper colour")
+                            },
+                            {
+                                name: "teal",
+                                sample: "#12a594",
+                                text: Tr.trCtx("Teal", "wallpaper colour")
+                            },
+                            {
+                                name: "blue",
+                                sample: "#3e63dd",
+                                text: Tr.trCtx("Blue", "wallpaper colour")
+                            },
+                            {
+                                name: "purple",
+                                sample: "#8e4ec6",
+                                text: Tr.trCtx("Purple", "wallpaper colour")
+                            },
+                            {
+                                name: "pink",
+                                sample: "#e54fa0",
+                                text: Tr.trCtx("Pink", "wallpaper colour")
+                            },
+                            {
+                                name: "grey",
+                                sample: "#8b8d98",
+                                text: Tr.trCtx("Grey", "wallpaper colour")
+                            }
+                        ]
+
+                        Item {
+                            id: dot
+
+                            required property var modelData
+                            readonly property bool chosen: panel.colour === modelData.name
+
+                            function choose(): void {
+                                panel.colour = dot.chosen ? "" : dot.modelData.name;
+                            }
+
+                            implicitWidth: Math.round(filters.rowHeight * 0.8)
+                            implicitHeight: filters.rowHeight
+                            opacity: WallpaperLibrary.missingPillow ? 0.38 : 1
+
+                            Accessible.role: Accessible.RadioButton
+                            Accessible.name: modelData.text
+                            Accessible.checkable: true
+                            Accessible.checked: chosen
+                            Accessible.onPressAction: choose()
+
+                            StyledRect {
+                                anchors.centerIn: parent
+                                implicitWidth: Math.round(filters.rowHeight * (dot.chosen ? 0.8 : 0.62))
+                                implicitHeight: implicitWidth
+                                radius: implicitWidth / 2
+                                color: dot.modelData.sample
+                                border.width: dot.chosen ? 2 : 1
+                                border.color: dot.chosen ? Colours.palette.m3onSurface : Colours.palette.m3outline
+
+                                Behavior on implicitWidth {
+                                    Anim {}
+                                }
+
+                                MaterialIcon {
+                                    anchors.centerIn: parent
+                                    visible: dot.chosen
+                                    text: "check"
+                                    color: dot.modelData.name === "yellow" ? "black" : "white"
+                                    fontStyle: Tokens.font.icon.small
+                                }
+                            }
+
+                            StateLayer {
+                                id: dotLayer
+
+                                radius: height / 2
+                                disabled: WallpaperLibrary.missingPillow
+                                onClicked: dot.choose()
+                            }
+
+                            EW.StyledToolTip {
+                                extraVisibleCondition: false
+                                alternativeVisibleCondition: dotLayer.containsMouse
+                                text: dot.modelData.text
+                            }
+                        }
+                    }
+
+                    IconTextButton {
+                        visible: panel.filtering
+                        type: IconTextButton.Text
+                        icon: "filter_alt_off"
+                        text: Tr.tr("Clear filters")
+                        implicitHeight: filters.rowHeight
+                        onClicked: panel.clearFilters()
+                    }
+
+                    StyledText {
+                        visible: text !== ""
+                        width: Math.min(implicitWidth, filters.width)
+                        height: Math.max(filters.rowHeight, contentHeight)
+                        verticalAlignment: Text.AlignVCenter
+                        wrapMode: Text.WordWrap
+                        text: {
+                            if (WallpaperLibrary.missingPillow)
+                                return Tr.tr("Shapes and colours need the package python-pillow");
+                            if (!panel.filtering)
+                                return "";
+                            return WallpaperLibrary.indexing ? Tr.tr("Reading your wallpapers…") : Tr.trN("%n wallpaper", "%n wallpapers", found.count);
+                        }
+                        color: Colours.palette.m3onSurfaceVariant
+                        font: Tokens.font.body.small
+                    }
+                }
+
                 StyledRect {
                     Layout.fillWidth: true
                     Layout.fillHeight: true
@@ -392,9 +699,15 @@ Scope {
                             positionViewAtIndex(current, GridView.Contain);
                         }
 
+                        // (a ListModel and a folder's model are asked in different ways)
+                        function pathAt(i: int): string {
+                            if (i < 0 || i >= count)
+                                return "";
+                            return panel.filtering ? found.get(i).filePath : E4.Wallpapers.folderModel.get(i, "filePath");
+                        }
+
                         function activate(): void {
-                            if (count > 0)
-                                panel.choose(model.get(current, "filePath"));
+                            panel.choose(pathAt(current));
                         }
 
                         anchors.fill: parent
@@ -403,8 +716,13 @@ Scope {
                         cellHeight: cellWidth * 0.72
                         clip: true
                         boundsBehavior: Flickable.StopAtBounds
-                        model: E4.Wallpapers.folderModel
-                        onCountChanged: current = 0
+                        model: panel.filtering ? found : E4.Wallpapers.folderModel
+                        // (find() sets it for the files found, which change while the user is at them)
+                        onCountChanged: {
+                            if (!panel.filtering)
+                                current = 0;
+                        }
+                        onModelChanged: current = 0
 
                         delegate: Item {
                             id: tile
@@ -514,14 +832,14 @@ Scope {
 
                         MaterialIcon {
                             anchors.horizontalCenter: parent.horizontalCenter
-                            text: search.text ? "search_off" : "hide_image"
+                            text: panel.filtering ? "filter_alt_off" : search.text ? "search_off" : "hide_image"
                             color: Colours.palette.m3outline
                             fontStyle: Tokens.font.icon.builders.extraLarge.scale(2).build()
                         }
 
                         StyledText {
                             anchors.horizontalCenter: parent.horizontalCenter
-                            text: search.text ? Tr.tr("No wallpapers match “%1”").arg(search.text) : Tr.tr("No images or videos in this folder")
+                            text: panel.filtering ? (WallpaperLibrary.indexing ? Tr.tr("Reading your wallpapers…") : Tr.tr("No wallpapers match these filters")) : search.text ? Tr.tr("No wallpapers match “%1”").arg(search.text) : Tr.tr("No images or videos in this folder")
                             color: Colours.palette.m3outline
                         }
                     }
@@ -540,7 +858,10 @@ Scope {
                         verticalPadding: Tokens.padding.medium
                         leadingIcon: "search"
                         placeholderText: Tr.tr("Search this folder")
-                        onTextChanged: E4.Wallpapers.searchQuery = text
+                        onTextChanged: {
+                            E4.Wallpapers.searchQuery = text;
+                            findSoon.restart();
+                        }
                         Keys.onPressed: event => {
                             // Arrows, Enter, Esc and shortcuts go to the panel; typing stays here
                             const nav = [Qt.Key_Up, Qt.Key_Down, Qt.Key_Return, Qt.Key_Enter, Qt.Key_Escape].includes(event.key);
@@ -557,7 +878,7 @@ Scope {
                         icon: "shuffle"
                         text: Tr.tr("Random")
                         padding: Tokens.padding.medium
-                        onClicked: E4.Wallpapers.randomFromCurrentFolder(panel.darkMode)
+                        onClicked: panel.random()
                     }
 
                     IconTextButton {

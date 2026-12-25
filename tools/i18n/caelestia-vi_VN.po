@@ -587,6 +587,78 @@ msgstr "Không tìm thấy hình nền"
 msgid "No wallpapers match “%1”"
 msgstr "Không có hình nền khớp “%1”"
 
+msgid "Any shape"
+msgstr "Mọi hình dạng"
+
+msgid "My screen's shape"
+msgstr "Theo hình dạng màn hình"
+
+msgctxt "picture shape"
+msgid "Landscape"
+msgstr "Ngang"
+
+msgctxt "picture shape"
+msgid "Portrait"
+msgstr "Dọc"
+
+msgid "Ultrawide"
+msgstr "Siêu rộng"
+
+msgctxt "wallpaper colour"
+msgid "Red"
+msgstr "Đỏ"
+
+msgctxt "wallpaper colour"
+msgid "Orange"
+msgstr "Cam"
+
+msgctxt "wallpaper colour"
+msgid "Yellow"
+msgstr "Vàng"
+
+msgctxt "wallpaper colour"
+msgid "Green"
+msgstr "Xanh lá"
+
+msgctxt "wallpaper colour"
+msgid "Teal"
+msgstr "Xanh mòng két"
+
+msgctxt "wallpaper colour"
+msgid "Blue"
+msgstr "Xanh dương"
+
+msgctxt "wallpaper colour"
+msgid "Purple"
+msgstr "Tím"
+
+msgctxt "wallpaper colour"
+msgid "Pink"
+msgstr "Hồng"
+
+msgctxt "wallpaper colour"
+msgid "Grey"
+msgstr "Xám"
+
+msgid "Clear filters"
+msgstr "Xóa bộ lọc"
+
+msgid "%n wallpaper"
+msgid_plural "%n wallpapers"
+msgstr[0] "%n hình nền"
+
+msgid "Reading your wallpapers…"
+msgstr "Đang đọc hình nền của bạn…"
+
+msgid "No wallpapers match these filters"
+msgstr "Không có hình nền nào khớp với bộ lọc này"
+
+msgid "Shapes and colours need the package python-pillow"
+msgstr "Cần gói python-pillow để lọc theo hình dạng và màu"
+
+msgid "By colour or shape"
+msgstr "Theo màu hoặc hình dạng"
+
 msgid "No weather"
 msgstr "Không có thời tiết"
 

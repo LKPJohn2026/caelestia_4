@@ -26,7 +26,7 @@
 #      ci-qml.sh (tools/tests/ai-safety/checks.js pins that each stays wired)
 # All of them run side by side, since the tests mostly wait (tools/ci/run-tests.py: how many at once, the order, the
 # time limits), and what they say is shown in the order above. C4_TEST_JOBS=1 runs them one after another.
-# Needs: bash, git, luac5.4 (or luac), jq, python3, shellcheck, msgfmt (gettext); the tests also node, lua, visudo (sudo) and PyGObject.
+# Needs: bash, git, luac5.4 (or luac), jq, python3, shellcheck, msgfmt (gettext); the tests also node, lua, visudo (sudo), PyGObject and Pillow.
 # Locally a missing tool is skipped with a note; in CI (CI=true) it fails. Only python3 has to be there: it starts the
 # tests, and many of them need it.
 # Usage: tools/ci-lint.sh            everything

@@ -48,6 +48,7 @@ qs -c ii ipc call wallpaper set PATH
 ```
 
 The user can also right-click a picture or a video in Atlas and choose **Set as wallpaper**.
+To find one by colour or shape: the wallpaper selector (Ctrl+Super+T) has filters over the pictures.
 
 Light or dark:
 

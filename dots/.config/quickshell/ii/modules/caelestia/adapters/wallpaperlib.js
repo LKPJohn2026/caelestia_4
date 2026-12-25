@@ -15,20 +15,23 @@ function samePicture(a, b) {
     return !!a && !!b && plain(a) === plain(b);
 }
 
-// What "random" draws from: with the folder shown inside the wallpaper folder (walls), every file of the library under
-// it, subfolders too, but not the pictures presets bring (walls/presets) unless that is where the user is; elsewhere,
-// or with a search or an empty library, the files of the folder itself (shown)
+// The files of the library to show or choose from while the folder shown is `folder`: the ones under it, subfolders too;
+// with a folder elsewhere the whole library. The pictures presets bring (walls/presets) only when the user is in there
+function libraryPart(folder, walls, library) {
+    const here = String(folder ?? "").replace(/\/+$/, "");
+    const presets = String(walls ?? "").replace(/\/+$/, "") + "/presets";
+    const inPresets = here === presets || isInside(here, presets);
+    const inside = isInside(here, walls);
+    return library.filter(p => (!inside || isInside(p, here)) && (inPresets || !isInside(p, presets)));
+}
+
+// What "random" draws from: that part of the library in the wallpaper folder (walls); elsewhere, or with a search or an
+// empty library, the files of the folder itself (shown)
 function randomPool(folder, walls, library, shown, searching) {
     const here = String(folder ?? "").replace(/\/+$/, "");
-    const top = String(walls ?? "").replace(/\/+$/, "");
-    const presets = top + "/presets";
-    if (!searching && top && (here === top || isInside(here, top))) {
-        const inPresets = here === presets || isInside(here, presets);
-        const pool = library.filter(p => isInside(p, here) && (inPresets || !isInside(p, presets)));
-        if (pool.length)
-            return pool;
-    }
-    return shown;
+    const inLibrary = isInside(here, walls) || (here !== "" && here === String(walls ?? "").replace(/\/+$/, ""));
+    const pool = !searching && inLibrary ? libraryPart(here, walls, library) : [];
+    return pool.length ? pool : shown;
 }
 
 // One of them, not the one that is on when there is another; "" when there is none. random: a number from 0 up to 1
@@ -36,4 +39,71 @@ function pick(pool, current, random) {
     const others = pool.filter(p => !samePicture(p, current));
     const from = others.length ? others : pool;
     return from.length ? from[Math.min(from.length - 1, Math.floor(random * from.length))] : "";
+}
+
+// ---- The filters of the wallpaper selector (scripts/caelestia4/wallpaper-index.py reads the sizes and colours)
+
+// "portrait", "square", "landscape" or "ultrawide"
+function shapeOf(width, height) {
+    const ratio = width / height;
+    return ratio < 0.9 ? "portrait" : ratio <= 1.1 ? "square" : ratio <= 2.1 ? "landscape" : "ultrawide";
+}
+
+// Within 10 % of a screen's shape: about that much of the picture is cut off at most
+function likeScreen(width, height, ratio) {
+    return ratio > 0 && Math.abs(width / height / ratio - 1) <= 0.1;
+}
+
+// A monitor's width through its height as it stands: Hyprland gives the size before it is turned (transform 1, 3, 5
+// and 7 are the quarter turns). 0 when it isn't known
+function ratioOf(mon) {
+    if (!mon || !(mon.width > 0) || !(mon.height > 0))
+        return 0;
+    return mon.transform % 2 === 1 ? mon.height / mon.width : mon.width / mon.height;
+}
+
+function filtering(filter) {
+    return !!(filter.shape || filter.colour);
+}
+
+// Whether a wallpaper gets through every filter that is on. name: its path in the wallpaper folder; entry: what the
+// index says about it, nothing yet for one that hasn't been read, which then has no shape and no colour.
+// filter: {shape: "" | "screen" | a shape, colour: "" | a name, text: every word has to be in the name}
+function matches(name, entry, filter, screenRatio) {
+    if (filter.shape) {
+        if (!entry || !(entry.w > 0) || !(entry.h > 0))
+            return false;
+        if (filter.shape === "screen" ? !likeScreen(entry.w, entry.h, screenRatio) : shapeOf(entry.w, entry.h) !== filter.shape)
+            return false;
+    }
+    if (filter.colour && !(entry && entry.c && entry.c.includes(filter.colour)))
+        return false;
+    const text = String(filter.text ?? "").toLowerCase().split(" ").filter(w => w);
+    const lower = String(name ?? "").toLowerCase();
+    return text.every(w => lower.includes(w));
+}
+
+// The files a grid shows (shown), brought up to date with the ones that match now, so that the tiles there keep their
+// places: what matches no more goes, what is new comes last. row: the highlighted one. Gives {gone: the rows to take out,
+// the last one first; added: the paths to put at the end; list: the outcome; row: where the highlighted file is now, or
+// what took its place}
+function refill(shown, now, row) {
+    const matching = {}, had = {};
+    for (const p of now)
+        matching[p] = true;
+    const gone = [], list = [];
+    let place = row;
+    shown.forEach((p, i) => {
+        had[p] = true;
+        if (matching[p]) {
+            list.push(p);
+            return;
+        }
+        gone.unshift(i);
+        if (i < row)
+            place--;
+    });
+    const added = now.filter(p => !had[p]);
+    const all = list.concat(added);
+    return { gone: gone, added: added, list: all, row: Math.max(0, Math.min(all.length - 1, place)) };
 }

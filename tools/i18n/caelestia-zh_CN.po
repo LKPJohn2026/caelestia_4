@@ -575,6 +575,78 @@ msgstr "未找到壁纸"
 msgid "No wallpapers match “%1”"
 msgstr "没有与“%1”匹配的壁纸"
 
+msgid "Any shape"
+msgstr "任意形状"
+
+msgid "My screen's shape"
+msgstr "与屏幕形状相同"
+
+msgctxt "picture shape"
+msgid "Landscape"
+msgstr "横向"
+
+msgctxt "picture shape"
+msgid "Portrait"
+msgstr "纵向"
+
+msgid "Ultrawide"
+msgstr "超宽"
+
+msgctxt "wallpaper colour"
+msgid "Red"
+msgstr "红色"
+
+msgctxt "wallpaper colour"
+msgid "Orange"
+msgstr "橙色"
+
+msgctxt "wallpaper colour"
+msgid "Yellow"
+msgstr "黄色"
+
+msgctxt "wallpaper colour"
+msgid "Green"
+msgstr "绿色"
+
+msgctxt "wallpaper colour"
+msgid "Teal"
+msgstr "青色"
+
+msgctxt "wallpaper colour"
+msgid "Blue"
+msgstr "蓝色"
+
+msgctxt "wallpaper colour"
+msgid "Purple"
+msgstr "紫色"
+
+msgctxt "wallpaper colour"
+msgid "Pink"
+msgstr "粉色"
+
+msgctxt "wallpaper colour"
+msgid "Grey"
+msgstr "灰色"
+
+msgid "Clear filters"
+msgstr "清除筛选"
+
+msgid "%n wallpaper"
+msgid_plural "%n wallpapers"
+msgstr[0] "%n 张壁纸"
+
+msgid "Reading your wallpapers…"
+msgstr "正在读取壁纸…"
+
+msgid "No wallpapers match these filters"
+msgstr "没有符合这些筛选条件的壁纸"
+
+msgid "Shapes and colours need the package python-pillow"
+msgstr "按形状和颜色筛选需要软件包 python-pillow"
+
+msgid "By colour or shape"
+msgstr "按颜色或形状"
+
 msgid "No weather"
 msgstr "无天气数据"
 

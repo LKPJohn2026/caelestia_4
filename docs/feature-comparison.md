@@ -206,6 +206,7 @@ Status legend:
 | Left sidebar: translator, Anime (8 image boards) | ✅ E→C | |
 | Right sidebar: quick toggles, sliders, notifications, calendar, todo, timer, Wi-Fi/Bluetooth/volume/night-light dialogs | ✅ E→C | utilities drawer + dashboard + sidebar; dialogs open the Nexus pages |
 | Wallpaper selector (Ctrl+Super+T) | ✅ E→C | + videos listed |
+| Find wallpapers by colour and shape | ✅ added 2026-12-25 | a row of filters in the wallpaper selector, also from Nexus > Wallpapers > By colour or shape. `scripts/caelestia4/wallpaper-index.py` reads each picture once, when the selector opens (`~/.cache/caelestia4/wallpaper-index.json`: paths, sizes and colour names; no network) |
 | Set as wallpaper from the file manager | ✅ added 2026-12-25 | in Atlas' right-click menu on pictures and videos, also Thunar's on a new install (`scripts/caelestia4/set-wallpaper.sh`); a file in a temporary folder or on a drive that can be removed is copied to the wallpaper folder first |
 | Cheatsheet (keybinds + periodic table) | ✅ E→C | |
 | Settings app | 🔁 Equivalent | Caelestia's Nexus is the one settings app (Super+I); it has every row end-4's had, and end-4's was removed 2026-10-27 |

@@ -43,7 +43,8 @@ pm() { # pm ARGS...: pacman, 3 tries; without its sandbox when Landlock is missi
 if [[ $job == lint ]]; then
   # lua is Arch's own, the one its Hyprland reads the config with
   pkgs=(git python python-gobject jq nodejs lua shellcheck gettext sudo # sudo: visudo
-        iproute2 util-linux procps-ng)                                  # ip, unshare and setpriv, pgrep and pkill
+        iproute2 util-linux procps-ng                                   # ip, unshare and setpriv, pgrep and pkill
+        python-pillow)                                                  # the pictures of tests/wallpaper-index
 else
   mapfile -t qs_deps < <(
     # shellcheck disable=SC1091,SC2154 # the PKGBUILD sets depends and makedepends

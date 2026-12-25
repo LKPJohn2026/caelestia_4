@@ -575,6 +575,78 @@ msgstr "找不到桌布"
 msgid "No wallpapers match “%1”"
 msgstr "找不到符合「%1」的桌布"
 
+msgid "Any shape"
+msgstr "任何形狀"
+
+msgid "My screen's shape"
+msgstr "與螢幕形狀相同"
+
+msgctxt "picture shape"
+msgid "Landscape"
+msgstr "橫向"
+
+msgctxt "picture shape"
+msgid "Portrait"
+msgstr "直向"
+
+msgid "Ultrawide"
+msgstr "超寬"
+
+msgctxt "wallpaper colour"
+msgid "Red"
+msgstr "紅色"
+
+msgctxt "wallpaper colour"
+msgid "Orange"
+msgstr "橙色"
+
+msgctxt "wallpaper colour"
+msgid "Yellow"
+msgstr "黃色"
+
+msgctxt "wallpaper colour"
+msgid "Green"
+msgstr "綠色"
+
+msgctxt "wallpaper colour"
+msgid "Teal"
+msgstr "藍綠色"
+
+msgctxt "wallpaper colour"
+msgid "Blue"
+msgstr "藍色"
+
+msgctxt "wallpaper colour"
+msgid "Purple"
+msgstr "紫色"
+
+msgctxt "wallpaper colour"
+msgid "Pink"
+msgstr "粉紅色"
+
+msgctxt "wallpaper colour"
+msgid "Grey"
+msgstr "灰色"
+
+msgid "Clear filters"
+msgstr "清除篩選"
+
+msgid "%n wallpaper"
+msgid_plural "%n wallpapers"
+msgstr[0] "%n 張桌布"
+
+msgid "Reading your wallpapers…"
+msgstr "正在讀取桌布…"
+
+msgid "No wallpapers match these filters"
+msgstr "沒有符合這些篩選條件的桌布"
+
+msgid "Shapes and colours need the package python-pillow"
+msgstr "依形狀和顏色篩選需要套件 python-pillow"
+
+msgid "By colour or shape"
+msgstr "依顏色或形狀"
+
 msgid "No weather"
 msgstr "沒有天氣資料"
 
