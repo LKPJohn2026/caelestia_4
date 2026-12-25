@@ -1189,5 +1189,17 @@
   "Couldn't take the screenshot": "無法擷取螢幕截圖",
   "The picture couldn't be saved to %1": "無法將圖片儲存到 %1",
   "Show in folder": "在資料夾中顯示",
-  "Copy path": "複製路徑"
+  "Copy path": "複製路徑",
+  "QR code": "QR 碼",
+  "QR code: a link to %1": "QR 碼：前往 %1 的連結",
+  "QR code copied": "已複製 QR 碼內容",
+  "Several QR codes copied": "已複製多個 QR 碼的內容",
+  "Several QR codes, one with a secret": "多個 QR 碼，其中含有機密資訊",
+  "QR code with a Wi-Fi password": "含 Wi-Fi 密碼的 QR 碼",
+  "QR code with a sign-in key": "含登入金鑰的 QR 碼",
+  "No QR code found": "找不到 QR 碼",
+  "Select the whole code with a little space around it": "請選取整個 QR 碼，並在四周留一點空白",
+  "Couldn't read the QR code": "無法讀取 QR 碼",
+  "Install the package %1": "請安裝套件 %1",
+  "Open link": "開啟連結"
 }

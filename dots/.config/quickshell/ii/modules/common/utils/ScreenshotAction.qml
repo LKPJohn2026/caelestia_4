@@ -19,7 +19,8 @@ Singleton {
         Search,
         CharRecognition,
         Record,
-        RecordWithSound
+        RecordWithSound,
+        ScanQr // caelestia4
     }
 
     // caelestia4: the picture goes from the browser to Google Lens, no longer over a public file host (image-search.sh)
@@ -54,6 +55,9 @@ Singleton {
                 break;
             case ScreenshotAction.Action.CharRecognition:
                 return ["bash", "-c", `${cropInPlace} && tesseract '${StringUtils.shellSingleQuoteEscape(screenshotPath)}' stdout -l $(tesseract --list-langs | awk 'NR>1{print $1}' | tr '\\n' '+' | sed 's/\\+$/\\n/') | wl-copy && ${cleanup}`]
+                break;
+            case ScreenshotAction.Action.ScanQr:
+                return ["python3", "-I", `${Directories.scriptPath}/images/scan-qr.py`, "--crop", `${rw}x${rh}+${rx}+${ry}`, FileUtils.trimFileProtocol(screenshotPath)];
                 break;
             case ScreenshotAction.Action.Record:
                 return ["bash", "-c", `${Directories.recordScriptPath} --region '${slurpRegion}'`]

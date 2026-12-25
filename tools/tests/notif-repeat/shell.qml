@@ -290,10 +290,10 @@ ShellRoot {
         },
         // How a card is drawn outlives a restart, and no other hint does
         {
-            run: () => send("plain", { hints: "{'x-caelestia4-plain': <true>, 'value': <5>, 'x-other': <true>}" }),
+            run: () => send("plain", { hints: "{'x-caelestia4-plain': <true>, 'x-caelestia4-no-copy': <true>, 'value': <5>, 'x-other': <true>}" }),
             until: () => /"summary":"plain"/.test(saved),
             check: () => {
-                check(JSON.stringify(JSON.parse(saved).find(n => n.summary === "plain").hints) === '{"x-caelestia4-plain":true}', "the history file has the hint for plain text alone");
+                check(JSON.stringify(JSON.parse(saved).find(n => n.summary === "plain").hints) === '{"x-caelestia4-plain":true,"x-caelestia4-no-copy":true}', "the history file has the hints for plain text and no Copy icon alone");
                 check(!("hints" in JSON.parse(saved).find(n => n.summary === "quiet")), "and none for a card without it");
                 check(cards("drawn plain")[0].hints["x-caelestia4-plain"] === true, "it is read from there");
             }

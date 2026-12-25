@@ -127,9 +127,9 @@ Item {
                         isClose: true
                     },
                     ...(root.notif?.actions ?? []),
-                    {
-                        isCopy: true
-                    },
+                    ...(root.notif?.hints?.["x-caelestia4-no-copy"] === true ? [] : [{
+                                isCopy: true
+                            }]), // caelestia4: as on the popup
                     ...(root.canAskAgent ? [{
                                 isAskAgent: true
                             }] : []) // caelestia4: after Copy

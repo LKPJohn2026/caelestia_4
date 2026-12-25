@@ -136,7 +136,7 @@ Singleton {
 
     // caelestia4: of the hints only the shell's own that say how a card in the history is drawn (Notification.qml), so a
     // path isn't read as Markdown after a restart. Undefined, which leaves the key out, when there are none
-    readonly property list<string> lastingHints: ["x-caelestia4-plain"]
+    readonly property list<string> lastingHints: ["x-caelestia4-plain", "x-caelestia4-no-copy"]
 
     function savedHints(hints: var): var {
         let kept;

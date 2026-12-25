@@ -858,6 +858,12 @@ msgstr "随机"
 msgid "Recognize text"
 msgstr "识别文字"
 
+msgid "QR code"
+msgstr "二维码"
+
+msgid "Read a QR code"
+msgstr "读取二维码"
+
 msgid "Record"
 msgstr "录制"
 
@@ -3831,6 +3837,10 @@ msgstr "Google Lens"
 msgctxt "keybind: Utilities"
 msgid "Character recognition >> clipboard"
 msgstr "文字识别 >> 剪贴板"
+
+msgctxt "keybind: Utilities"
+msgid "Read a QR code >> clipboard"
+msgstr "读取二维码 >> 剪贴板"
 
 msgctxt "keybind: Utilities"
 msgid "Translate screen content"
@@ -12642,6 +12652,10 @@ msgstr "预设"
 msgctxt "notification sender"
 msgid "Shell"
 msgstr "Shell"
+
+msgctxt "notification sender"
+msgid "QR code"
+msgstr "二维码"
 
 msgctxt "chemical element"
 msgid "Hydrogen"

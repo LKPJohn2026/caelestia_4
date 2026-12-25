@@ -27,8 +27,9 @@ StyledRect {
     required property NotifData modelData
     readonly property bool hasImage: (modelData?.image ?? "").length > 0
     readonly property bool hasAppIcon: (modelData?.appIcon ?? "").length > 0
-    // caelestia4: the shell's own scripts say with two hints that a body is no Markdown (a path with _ in it), and that the
-    // card opens with its buttons in sight. Another app that sends them gets no more than that
+    // caelestia4: the shell's own scripts say with hints that a body is no Markdown (a path with _ in it), that the card
+    // opens with its buttons in sight, and that its text isn't worth copying (a QR code's, cut or without the password).
+    // Another app that sends them gets no more than that
     readonly property bool plainBody: modelData?.hints?.["x-caelestia4-plain"] === true
     readonly property int bodyTextFormat: !plainBody && /[<*_`#\[\]]/.test(modelData?.body ?? "") ? Text.MarkdownText : Text.PlainText
     // caelestia4: never lower than the picture, which small text is
@@ -562,6 +563,8 @@ StyledRect {
                 }
 
                 IconButton {
+                    objectName: "copyButton"
+                    visible: root.modelData?.hints?.["x-caelestia4-no-copy"] !== true // caelestia4
                     isRound: true
                     shapeMorph: true
                     fillWidth: root.plainRow

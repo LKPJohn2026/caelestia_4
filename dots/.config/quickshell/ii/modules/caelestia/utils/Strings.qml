@@ -27,6 +27,8 @@ Singleton {
             return Tr.trCtx("Presets", "notification sender");
         case "Shell":
             return Tr.trCtx("Shell", "notification sender");
+        case "QR code":
+            return Tr.trCtx("QR code", "notification sender");
         }
         return name;
     }

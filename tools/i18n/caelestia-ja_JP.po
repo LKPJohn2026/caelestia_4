@@ -858,6 +858,12 @@ msgstr "ランダム"
 msgid "Recognize text"
 msgstr "文字認識"
 
+msgid "QR code"
+msgstr "QRコード"
+
+msgid "Read a QR code"
+msgstr "QRコードを読み取る"
+
 msgid "Record"
 msgstr "録画"
 
@@ -3831,6 +3837,10 @@ msgstr "Googleレンズ"
 msgctxt "keybind: Utilities"
 msgid "Character recognition >> clipboard"
 msgstr "文字認識 >> クリップボード"
+
+msgctxt "keybind: Utilities"
+msgid "Read a QR code >> clipboard"
+msgstr "QRコードを読み取る >> クリップボード"
 
 msgctxt "keybind: Utilities"
 msgid "Translate screen content"
@@ -12642,6 +12652,10 @@ msgstr "プリセット"
 msgctxt "notification sender"
 msgid "Shell"
 msgstr "シェル"
+
+msgctxt "notification sender"
+msgid "QR code"
+msgstr "QRコード"
 
 msgctxt "chemical element"
 msgid "Hydrogen"

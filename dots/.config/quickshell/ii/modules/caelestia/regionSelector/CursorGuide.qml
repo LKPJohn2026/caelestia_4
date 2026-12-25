@@ -21,6 +21,8 @@ Item {
             return Tr.tr("Search with Google Lens");
         case RegionSelection.SnipAction.CharRecognition:
             return Tr.tr("Recognize text");
+        case RegionSelection.SnipAction.ScanQr:
+            return Tr.tr("Read a QR code");
         case RegionSelection.SnipAction.Record:
             return Tr.tr("Record region");
         case RegionSelection.SnipAction.RecordWithSound:
@@ -37,6 +39,8 @@ Item {
             return "image_search";
         case RegionSelection.SnipAction.CharRecognition:
             return "document_scanner";
+        case RegionSelection.SnipAction.ScanQr:
+            return "qr_code_scanner";
         case RegionSelection.SnipAction.Record:
         case RegionSelection.SnipAction.RecordWithSound:
             return "videocam";

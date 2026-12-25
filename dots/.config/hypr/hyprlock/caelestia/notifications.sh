@@ -55,6 +55,7 @@ SENDERS = {
     "Recorder": tr("Recorder"),
     "Presets": tr("Presets"),
     "Shell": tr("Shell"),
+    "QR code": tr("QR code"),
 }
 
 def columns(s):

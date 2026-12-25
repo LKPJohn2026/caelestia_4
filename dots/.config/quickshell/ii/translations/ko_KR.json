@@ -1189,5 +1189,17 @@
   "Couldn't take the screenshot": "스크린샷을 찍지 못했습니다",
   "The picture couldn't be saved to %1": "사진을 %1에 저장하지 못했습니다",
   "Show in folder": "폴더에서 보기",
-  "Copy path": "경로 복사"
+  "Copy path": "경로 복사",
+  "QR code": "QR 코드",
+  "QR code: a link to %1": "QR 코드: %1 링크",
+  "QR code copied": "QR 코드 내용을 복사했습니다",
+  "Several QR codes copied": "여러 QR 코드의 내용을 복사했습니다",
+  "Several QR codes, one with a secret": "여러 QR 코드(비밀 정보 포함)",
+  "QR code with a Wi-Fi password": "Wi-Fi 암호가 있는 QR 코드",
+  "QR code with a sign-in key": "로그인 키가 있는 QR 코드",
+  "No QR code found": "QR 코드를 찾지 못했습니다",
+  "Select the whole code with a little space around it": "코드 전체를 주변 여백이 조금 있도록 선택하세요",
+  "Couldn't read the QR code": "QR 코드를 읽지 못했습니다",
+  "Install the package %1": "%1 패키지를 설치하세요",
+  "Open link": "링크 열기"
 }

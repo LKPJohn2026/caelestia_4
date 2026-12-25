@@ -216,7 +216,9 @@ Singleton {
     }
 
     function getNotifIcon(summary: string, urgency: int, appName = ""): string {
-        // caelestia4: the rules look for English words, so the recorder's translated notifications go by their sender
+        // caelestia4: the rules look for English words, so the shell's own translated notifications go by their sender
+        if (appName === "QR code")
+            return "qr_code_scanner";
         const fallback = urgency === NotificationUrgency.Critical ? "release_alert" : appName === "Recorder" ? "screen_record" : "chat";
         return matchIcon(summary.toLowerCase(), notifIconRules, fallback);
     }

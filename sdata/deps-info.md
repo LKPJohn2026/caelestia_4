@@ -152,6 +152,8 @@ replaced by Caelestia's own (Nexus, the bar, the Quickshell polkit agent).
   - Used as data for tesseract.
 - `wf-recorder`
   - Used in Quickshell config.
+- `zbar`
+  - Provides `zbarimg`, which reads QR codes for the region selector (`scripts/images/scan-qr.py`).
 
 
 ## illogical-impulse-toolkit

@@ -870,6 +870,12 @@ msgstr "Ngẫu nhiên"
 msgid "Recognize text"
 msgstr "Nhận diện chữ"
 
+msgid "QR code"
+msgstr "Mã QR"
+
+msgid "Read a QR code"
+msgstr "Đọc mã QR"
+
 msgid "Record"
 msgstr "Ghi hình"
 
@@ -4448,6 +4454,10 @@ msgstr "Google Lens"
 msgctxt "keybind: Utilities"
 msgid "Character recognition >> clipboard"
 msgstr "Nhận dạng chữ (OCR) >> bộ nhớ tạm"
+
+msgctxt "keybind: Utilities"
+msgid "Read a QR code >> clipboard"
+msgstr "Đọc mã QR >> bộ nhớ tạm"
 
 msgctxt "keybind: Utilities"
 msgid "Translate screen content"
@@ -13879,6 +13889,10 @@ msgstr "Preset"
 msgctxt "notification sender"
 msgid "Shell"
 msgstr "Shell"
+
+msgctxt "notification sender"
+msgid "QR code"
+msgstr "Mã QR"
 
 msgctxt "chemical element"
 msgid "Hydrogen"

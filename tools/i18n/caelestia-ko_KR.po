@@ -858,6 +858,12 @@ msgstr "무작위"
 msgid "Recognize text"
 msgstr "텍스트 인식"
 
+msgid "QR code"
+msgstr "QR 코드"
+
+msgid "Read a QR code"
+msgstr "QR 코드 읽기"
+
 msgid "Record"
 msgstr "녹화"
 
@@ -3831,6 +3837,10 @@ msgstr "Google Lens"
 msgctxt "keybind: Utilities"
 msgid "Character recognition >> clipboard"
 msgstr "문자 인식 >> 클립보드"
+
+msgctxt "keybind: Utilities"
+msgid "Read a QR code >> clipboard"
+msgstr "QR 코드 읽기 >> 클립보드"
 
 msgctxt "keybind: Utilities"
 msgid "Translate screen content"
@@ -12642,6 +12652,10 @@ msgstr "프리셋"
 msgctxt "notification sender"
 msgid "Shell"
 msgstr "셸"
+
+msgctxt "notification sender"
+msgid "QR code"
+msgstr "QR 코드"
 
 msgctxt "chemical element"
 msgid "Hydrogen"

@@ -1189,5 +1189,17 @@
   "Couldn't take the screenshot": "スクリーンショットを撮れませんでした",
   "The picture couldn't be saved to %1": "画像を%1に保存できませんでした",
   "Show in folder": "フォルダーで表示",
-  "Copy path": "パスをコピー"
+  "Copy path": "パスをコピー",
+  "QR code": "QRコード",
+  "QR code: a link to %1": "QRコード: %1へのリンク",
+  "QR code copied": "QRコードの内容をコピーしました",
+  "Several QR codes copied": "複数のQRコードの内容をコピーしました",
+  "Several QR codes, one with a secret": "複数のQRコード（秘密の情報を含む）",
+  "QR code with a Wi-Fi password": "Wi-FiパスワードのQRコード",
+  "QR code with a sign-in key": "ログイン用キーのQRコード",
+  "No QR code found": "QRコードが見つかりません",
+  "Select the whole code with a little space around it": "コード全体を、周りに少し余白を入れて選択してください",
+  "Couldn't read the QR code": "QRコードを読み取れませんでした",
+  "Install the package %1": "パッケージ%1をインストールしてください",
+  "Open link": "リンクを開く"
 }

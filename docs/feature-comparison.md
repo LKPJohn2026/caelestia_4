@@ -119,7 +119,7 @@ Status legend:
 ### Area picker (modules/areapicker)
 | Feature | Status | Notes |
 |---|---|---|
-| Region / window screenshot picker, freeze | 🔁 Equivalent | end-4 region selector in Caelestia style: screenshot, Lens, OCR, record, circle, freeze |
+| Region / window screenshot picker, freeze | 🔁 Equivalent | end-4 region selector in Caelestia style: screenshot, Lens, OCR, QR code, record, circle, freeze |
 
 ### Nexus control centre (modules/nexus, 65 files, ported 2026-10-12)
 | Page | Status | Notes |
@@ -191,7 +191,7 @@ Status legend:
 | Overlay widgets (Super+G): crosshair, FPS limiter, floating image, notes, recorder, resources, volume mixer | ✅ E→C | |
 | Workspace overview | ✅ E→C | + Windows-style Alt+Tab; Super+Tab is a window switcher (end-4 PR #3693) |
 | Polkit dialog | ✅ E→C | |
-| Region selector: screenshot, Google Lens, OCR, record, circle-to-search, annotate | ✅ E→C | + the picture goes straight from the browser to Google Lens, not over a public file host |
+| Region selector: screenshot, Google Lens, OCR, record, circle-to-search, annotate | ✅ E→C | + the picture goes straight from the browser to Google Lens, not over a public file host. + reads QR codes (Super+Shift+D or the "QR code" chip): copied, and never opened by itself; a link names its real host and has a button, a Wi-Fi password or sign-in key is never shown, and copied only when you press Copy |
 | Screen translator | ✅ E→C | |
 | Session screen | 🔁 Equivalent | Caelestia session + end-4 extras |
 | Left sidebar: AI chat (Gemini Interactions API, OpenAI-compatible, Mistral, Ollama/LM Studio), tools, attachments, LaTeX, think blocks | ✅ E→C | Assistant drawer, detachable |

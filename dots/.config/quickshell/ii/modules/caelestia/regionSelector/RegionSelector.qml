@@ -9,7 +9,7 @@ import qs.modules.common as E4C // caelestia4: keep
 import qs.modules.caelestia.adapters // caelestia4: Screens.real
 
 // caelestia4: end-4's region tools (modules/ii/regionSelector/RegionSelector.qml) with the Caelestia-styled
-// RegionSelection. Same IPC target ("region") and global shortcuts (regionScreenshot/Search/Ocr/Record/RecordWithSound).
+// RegionSelection. Same IPC target ("region") and global shortcuts (regionScreenshot/Search/Ocr/Qr/Record/RecordWithSound).
 Scope {
     id: root
 
@@ -36,6 +36,10 @@ Scope {
 
     function ocr(): void {
         open(RegionSelection.SnipAction.CharRecognition, RegionSelection.SelectionMode.RectCorners);
+    }
+
+    function qr(): void {
+        open(RegionSelection.SnipAction.ScanQr, RegionSelection.SelectionMode.RectCorners);
     }
 
     function record(sound: bool): void {
@@ -78,6 +82,9 @@ Scope {
         function ocr(): void {
             root.ocr();
         }
+        function qr(): void {
+            root.qr();
+        }
         function record(): void {
             root.record(false);
         }
@@ -100,6 +107,11 @@ Scope {
         name: "regionOcr"
         description: "Recognizes text in the selected region"
         onPressed: root.ocr()
+    }
+    GlobalShortcut {
+        name: "regionQr"
+        description: "Reads a QR code in the selected region"
+        onPressed: root.qr()
     }
     GlobalShortcut {
         name: "regionRecord"

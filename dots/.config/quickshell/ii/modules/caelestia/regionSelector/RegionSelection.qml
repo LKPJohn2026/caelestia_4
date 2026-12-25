@@ -22,7 +22,7 @@ import qs.modules.caelestia.adapters
 // logic: frozen screen, click a window / layer / detected image to take it, drag a rectangle or draw a circle,
 // left button = action, right button = annotate (screenshot), recording is stopped by re-triggering.
 // Caelestia parts: palette colours, rounded selection with corner handles and a size chip, cursor chip, region
-// labels, and a floating toolbar where the shape (rect / circle) and the action (screenshot / Lens / text / record)
+// labels, and a floating toolbar where the shape (rect / circle) and the action (screenshot / Lens / text / QR code / record)
 // can be switched while selecting.
 PanelWindow {
     id: root
@@ -33,7 +33,8 @@ PanelWindow {
         Search,
         CharRecognition,
         Record,
-        RecordWithSound
+        RecordWithSound,
+        ScanQr
     }
     enum SelectionMode {
         RectCorners,
@@ -255,6 +256,8 @@ PanelWindow {
             return E4U.ScreenshotAction.Action.Record;
         case RegionSelection.SnipAction.RecordWithSound:
             return E4U.ScreenshotAction.Action.RecordWithSound;
+        case RegionSelection.SnipAction.ScanQr:
+            return E4U.ScreenshotAction.Action.ScanQr;
         default:
             console.warn("[Region Selector] Unknown snip action, skipping snip.");
             root.dismiss();
@@ -469,6 +472,14 @@ PanelWindow {
             id: toolbar
 
             readonly property bool shown: root.visible && root.phase === RegionSelection.Phase.Select && !root.dragging
+            // On a narrow screen with large text only the chosen action keeps its word
+            readonly property bool compact: {
+                let width = Tokens.padding.small * 2 + Tokens.padding.large * 2;
+                for (const item of toolRow.children)
+                    if (item.visible)
+                        width += (item.fullWidth ?? item.implicitWidth + item.Layout.leftMargin + item.Layout.rightMargin) + toolRow.spacing;
+                return width > root.width;
+            }
 
             z: 10
             anchors.horizontalCenter: parent.horizontalCenter
@@ -536,6 +547,7 @@ PanelWindow {
                 ToolChip {
                     icon: "screenshot_region"
                     text: Tr.tr("Screenshot")
+                    compact: toolbar.compact
                     checked: root.action === RegionSelection.SnipAction.Copy || root.action === RegionSelection.SnipAction.Edit
                     onClicked: root.actionPicked(RegionSelection.SnipAction.Copy)
                 }
@@ -543,6 +555,7 @@ PanelWindow {
                 ToolChip {
                     icon: "image_search"
                     text: Tr.tr("Lens")
+                    compact: toolbar.compact
                     checked: root.action === RegionSelection.SnipAction.Search
                     onClicked: root.actionPicked(RegionSelection.SnipAction.Search)
                 }
@@ -550,13 +563,23 @@ PanelWindow {
                 ToolChip {
                     icon: "document_scanner"
                     text: Tr.tr("Text")
+                    compact: toolbar.compact
                     checked: root.action === RegionSelection.SnipAction.CharRecognition
                     onClicked: root.actionPicked(RegionSelection.SnipAction.CharRecognition)
                 }
 
                 ToolChip {
+                    icon: "qr_code_scanner"
+                    text: Tr.tr("QR code")
+                    compact: toolbar.compact
+                    checked: root.action === RegionSelection.SnipAction.ScanQr
+                    onClicked: root.actionPicked(RegionSelection.SnipAction.ScanQr)
+                }
+
+                ToolChip {
                     icon: "videocam"
                     text: Tr.tr("Record")
+                    compact: toolbar.compact
                     checked: root.isRecording
                     onClicked: {
                         if (!root.isRecording)

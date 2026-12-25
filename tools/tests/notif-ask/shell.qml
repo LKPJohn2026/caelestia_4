@@ -129,6 +129,9 @@ ShellRoot {
                 "actions": long.map(text => ({ "identifier": text, "text": text, "invoke": () => root.pressed = text })) });
             root.make("two", { "appName": "Shell", "summary": "Two", "body": "a *b*", "notificationId": "12",
                 "actions": long.slice(1).map(text => ({ "identifier": text, "text": text, "invoke": () => {} })) });
+            root.make("secret", { "appName": "QR code", "summary": "Code", "body": "Home", "notificationId": "13",
+                "hints": { "x-caelestia4-no-copy": true },
+                "actions": [{ "identifier": "open", "text": "Copy", "invoke": () => {} }] });
             root.make("long", { "appName": "Logs", "summary": "Long", "body": "word ".repeat(1200),
                 "notificationId": "10" });
         } },
@@ -167,6 +170,13 @@ ShellRoot {
             root.check(two.length === 2 && two.every(x => x.parent === root.button(root.p.two).parent), "two buttons stay in the row with Close and Copy");
             root.check(root.find(p, x => x.text === "/tmp/my_shots/*a*_b.png" && x.textFormat === Text.PlainText) !== null, "the hint keeps the body as it is");
             root.check(root.p.two.bodyTextFormat === Text.MarkdownText, "without it, it is Markdown as before");
+        } },
+        { name: "no copy", run: () => {
+            const copy = p => root.find(p, x => x.objectName === "copyButton");
+            const kinds = l => root.entries(l).map(x => Object.keys(x.modelData)[0]).join();
+            root.check(!copy(root.p.secret).visible && root.buttons(root.p.secret).length === 1, "the hint takes the popup's Copy icon away, not its button");
+            root.check(kinds(root.l.secret) === "isClose,identifier,isAskAgent", "and the sidebar's: " + kinds(root.l.secret));
+            root.check(copy(root.p.two).visible && kinds(root.l.two) === "isClose,identifier,identifier,isCopy,isAskAgent", "without it, both have it as before");
         } },
         { name: "click popup", run: () => {
             root.button(root.p.mail).clicked();

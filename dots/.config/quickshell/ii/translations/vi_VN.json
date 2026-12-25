@@ -1998,5 +1998,17 @@
   "This setup needs the \"Hyprland (uwsm-managed)\" session: log out and pick it at the login screen, or run: %1": "Thiết lập này cần phiên \"Hyprland (uwsm-managed)\": hãy đăng xuất rồi chọn phiên đó ở màn hình đăng nhập, hoặc chạy: %1",
   "Screenshot saved": "Đã lưu ảnh chụp",
   "Couldn't take the screenshot": "Không chụp được màn hình",
-  "The picture couldn't be saved to %1": "Không lưu được ảnh vào %1"
+  "The picture couldn't be saved to %1": "Không lưu được ảnh vào %1",
+  "QR code": "Mã QR",
+  "QR code: a link to %1": "Mã QR: liên kết đến %1",
+  "QR code copied": "Đã sao chép mã QR",
+  "Several QR codes copied": "Đã sao chép nhiều mã QR",
+  "Several QR codes, one with a secret": "Nhiều mã QR, có mã chứa thông tin bí mật",
+  "QR code with a Wi-Fi password": "Mã QR có mật khẩu Wi-Fi",
+  "QR code with a sign-in key": "Mã QR có khóa đăng nhập",
+  "No QR code found": "Không tìm thấy mã QR",
+  "Select the whole code with a little space around it": "Hãy chọn trọn mã, chừa một chút khoảng trống xung quanh",
+  "Couldn't read the QR code": "Không đọc được mã QR",
+  "Install the package %1": "Hãy cài gói %1",
+  "Open link": "Mở liên kết"
 }

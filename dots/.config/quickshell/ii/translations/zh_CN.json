@@ -1189,5 +1189,17 @@
   "Couldn't take the screenshot": "无法截图",
   "The picture couldn't be saved to %1": "无法将图片保存到 %1",
   "Show in folder": "在文件夹中显示",
-  "Copy path": "复制路径"
+  "Copy path": "复制路径",
+  "QR code": "二维码",
+  "QR code: a link to %1": "二维码：指向 %1 的链接",
+  "QR code copied": "已复制二维码内容",
+  "Several QR codes copied": "已复制多个二维码的内容",
+  "Several QR codes, one with a secret": "多个二维码，其中含有机密信息",
+  "QR code with a Wi-Fi password": "含 Wi-Fi 密码的二维码",
+  "QR code with a sign-in key": "含登录密钥的二维码",
+  "No QR code found": "未找到二维码",
+  "Select the whole code with a little space around it": "请选中整个二维码，并在四周留一点空白",
+  "Couldn't read the QR code": "无法读取二维码",
+  "Install the package %1": "请安装软件包 %1",
+  "Open link": "打开链接"
 }
