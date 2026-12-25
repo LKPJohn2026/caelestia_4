@@ -5665,11 +5665,31 @@ msgstr "開いているウィンドウ"
 msgid "Find a window by its title or app and go to it"
 msgstr "タイトルやアプリ名でウィンドウを探して切り替えます"
 
+msgid "Files and folders"
+msgstr "ファイルとフォルダー"
+
+msgid "Search file names in your own folders, from three letters. Only on this PC, and only while the launcher is open"
+msgstr "自分のフォルダー内のファイル名を3文字から検索します。このPCの中だけで、ランチャーを開いている間だけ動作します"
+
+msgid "Folders to search"
+msgstr "検索するフォルダー"
+
+msgid "Empty: Desktop, Documents, Downloads, Music, Pictures and Videos"
+msgstr "空: デスクトップ、ドキュメント、ダウンロード、音楽、画像、動画"
+
 msgid "Results of each kind"
 msgstr "種類ごとの結果数"
 
-msgid "How many windows and how many settings show at most"
-msgstr "ウィンドウと設定をそれぞれ最大何件表示するか"
+msgid "How many windows, settings and files show at most, each"
+msgstr "ウィンドウ、設定、ファイルをそれぞれ最大何件表示するか"
+
+msgctxt "launcher result"
+msgid "Folder"
+msgstr "フォルダー"
+
+msgctxt "launcher result"
+msgid "File"
+msgstr "ファイル"
 
 msgctxt "launcher result"
 msgid "Copy"
@@ -5695,8 +5715,8 @@ msgctxt "launcher result"
 msgid "Window"
 msgstr "ウィンドウ"
 
-msgid "Open windows, settings and sums show under the matching apps, without a prefix"
-msgstr "プレフィックスなしで、開いているウィンドウ、設定、計算を一致したアプリの下に表示します"
+msgid "Open windows, settings, sums and files show under the matching apps, without a prefix"
+msgstr "プレフィックスなしで、開いているウィンドウ、設定、計算、ファイルを一致したアプリの下に表示します"
 
 msgid "Where local .lrc lyrics files are looked for"
 msgstr "ローカルの.lrc歌詞ファイルを探す場所"

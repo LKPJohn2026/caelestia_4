@@ -43,7 +43,7 @@ StyledListView {
     }
 
     // caelestia4: the mixed list (services/unified.js, search.unified): a text without any prefix finds apps, open
-    // windows, settings and sums at once. Off: apps, and end-4's rows when none matches
+    // windows, settings, files and sums at once. Off: apps, and end-4's rows when none matches
     readonly property var unified: E4C.Config.options.search.unified
 
     function isPlain(text: string): bool {
@@ -124,6 +124,7 @@ StyledListView {
                 apps: plainApps,
                 windows: plainWindows,
                 settings: NexusSettings.plainRows,
+                files: Files.rows,
                 fallback: () => fallbackRows(text)
             }, text, unified.perKind);
         }
@@ -149,6 +150,12 @@ StyledListView {
         target: Maths
         property: "text"
         value: root.plainText
+    }
+
+    property Binding filesBinding: Binding {
+        target: Files
+        property: "text"
+        value: root.unified.files ? root.plainText : ""
     }
 
     property Binding plainSettingsBinding: Binding {
@@ -181,7 +188,7 @@ StyledListView {
     readonly property var liveResults: root.resultsForText(root.displayText)
     property var shownResults: []
 
-    // The row that is selected stays so when other rows come or go around it (a window opens while the list is shown);
+    // The row that is selected stays so when other rows come or go around it (the files' answer, a window that opens);
     // the first one is when that row is gone, or has no key (the rows of the prefixes)
     function showResults(): void {
         const key = shownResults[currentIndex]?.key;
@@ -239,7 +246,8 @@ StyledListView {
     // caelestia4: the launcher closed on an end-4 prefix (the clipboard view: ";") leaves that query in LauncherSearch,
     // since a Binding destroyed while active restores nothing. Its results would then be built again, for the whole
     // clipboard history, at every copy, with nothing showing them
-    // caelestia4: as much for the mixed list's sources: a sum, and the settings' index at every change of a setting
+    // caelestia4: as much for the mixed list's sources: a sum, the settings' index at every change of a setting, and the
+    // process that lists the files
     // caelestia4: not when another screen's launcher is typed in by now: this one is destroyed only after its closing
     // animation, and the sources are one for all screens
     Component.onDestruction: {
@@ -249,6 +257,7 @@ StyledListView {
         E4.LauncherSearch.query = "";
         Maths.text = "";
         NexusSettings.plainText = "";
+        Files.close();
     }
 
     states: [

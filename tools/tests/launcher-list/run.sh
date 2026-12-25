@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
 # caelestia4: the launcher's list, run for real in Quickshell without a desktop: the real launcher/Content.qml with its
 # search field, AppList.qml, its rows and its sources (shell.qml), over made-up .desktop files, windows and settings. A
-# text without a prefix keeps one state and shows apps, windows, settings and sums at once; Enter does what the first or
-# the selected row says; what changes while the list is shown (a window, the installed apps) moves no selection; every
-# prefix goes the way it went; with the mixed list off it is the list of apps it was. No qalc process for a plain text.
+# text without a prefix keeps one state and shows apps, windows, settings, files and sums at once; Enter does what the
+# first or the selected row says; what changes while the list is shown (a window, the installed apps, the files' late
+# answer) moves no selection; the process that lists files ends with the launcher; every prefix goes the way it went; with
+# the mixed list off it is the list of apps it was. No qalc process for a plain text.
 # Isolation: a temporary copy of the shell, the offscreen Qt platform (no compositor), env -i, a made-up HOME and runtime
 # directory, a private D-Bus, stub services (stubs/) and stub commands first on PATH.
 # Run by tools/ci-qml.sh (QMLRUN) and CI's QML job: it needs this fork's Quickshell and the Caelestia plugin
@@ -56,6 +57,8 @@ mkdir -p "$home/.local/share/qalculate"
 printf '%s\n' '<?xml version="1.0" encoding="UTF-8"?>' "<Cube><Cube time='2020-01-02'>" "<Cube currency='USD' rate='2.0'/>" '</Cube></Cube>' \
   > "$home/.local/share/qalculate/eurofxref-daily.xml"
 touch -d 2020-01-02 "$home/.local/share/qalculate/eurofxref-daily.xml"
+mkdir -p "$home/Documents/fire" "$home/Documents/deep/er"
+touch "$home/Documents/Fire plan.pdf" "$home/Documents/deep/er/campfire.mp3" "$home/fire-outside.txt"
 # Commands that must not reach the system; each call is noted
 for name in qalc nmcli hyprctl notify-send wl-copy uwsm-app cliphist systemctl; do
   printf '#!/bin/sh\necho "%s $*" >> "%s/commands"\n' "$name" "$T" > "$T/bin/$name"; chmod +x "$T/bin/$name"

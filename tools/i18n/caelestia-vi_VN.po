@@ -6684,11 +6684,31 @@ msgstr "Cửa sổ đang mở"
 msgid "Find a window by its title or app and go to it"
 msgstr "Tìm cửa sổ theo tiêu đề hoặc ứng dụng rồi chuyển đến đó"
 
+msgid "Files and folders"
+msgstr "Tệp và thư mục"
+
+msgid "Search file names in your own folders, from three letters. Only on this PC, and only while the launcher is open"
+msgstr "Tìm tên tệp trong các thư mục của bạn, từ ba chữ cái trở lên. Chỉ trên máy này và chỉ khi trình khởi chạy đang mở"
+
+msgid "Folders to search"
+msgstr "Thư mục để tìm"
+
+msgid "Empty: Desktop, Documents, Downloads, Music, Pictures and Videos"
+msgstr "Để trống: Màn hình chính, Tài liệu, Tải xuống, Âm nhạc, Ảnh và Video"
+
 msgid "Results of each kind"
 msgstr "Số kết quả mỗi loại"
 
-msgid "How many windows and how many settings show at most"
-msgstr "Số cửa sổ và số cài đặt hiện nhiều nhất"
+msgid "How many windows, settings and files show at most, each"
+msgstr "Số cửa sổ, cài đặt và tệp hiện nhiều nhất, tính riêng từng loại"
+
+msgctxt "launcher result"
+msgid "Folder"
+msgstr "Thư mục"
+
+msgctxt "launcher result"
+msgid "File"
+msgstr "Tệp"
 
 msgctxt "launcher result"
 msgid "Copy"
@@ -6714,8 +6734,8 @@ msgctxt "launcher result"
 msgid "Window"
 msgstr "Cửa sổ"
 
-msgid "Open windows, settings and sums show under the matching apps, without a prefix"
-msgstr "Cửa sổ đang mở, cài đặt và phép tính hiện bên dưới các ứng dụng khớp, không cần tiền tố"
+msgid "Open windows, settings, sums and files show under the matching apps, without a prefix"
+msgstr "Cửa sổ đang mở, cài đặt, phép tính và tệp hiện bên dưới các ứng dụng khớp, không cần tiền tố"
 
 msgid "Where local .lrc lyrics files are looked for"
 msgstr "Nơi tìm tệp lời bài hát .lrc trên máy"

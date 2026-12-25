@@ -141,6 +141,14 @@ PageBase {
             setting: "e4:search.unified.settings"
         }
 
+        ToggleRow {
+            setting: "e4:search.unified.files"
+        }
+
+        KeyValueListRow {
+            setting: "e4:search.unified.folders"
+        }
+
         TextFieldRow {
             setting: "e4:search.engineBaseUrl"
         }

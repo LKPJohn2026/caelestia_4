@@ -53,6 +53,9 @@ ShellRoot {
     function selected(): string {
         return root.list.shownResults[root.list.currentIndex]?.key ?? "";
     }
+    function shownResultIndex(key: string): int {
+        return root.list.shownResults.findIndex(r => r.key === key);
+    }
     function type(text: string): void {
         root.search.text = text;
     }
@@ -267,9 +270,77 @@ ShellRoot {
             check(root.list.count > 3, ">settings still lists more, by every match: " + root.list.count);
             root.type("");
         } },
+        // Files: the real script over a folder of the made-up home. It answers late, below what is there
+        { name: "files", wait: () => root.list.displayState === "apps" && root.search.text === "", run: () => {
+            check(Files.lister === null && !Files.gone, "nothing was started to list files, as they were off until now");
+            E4C.Config.options.search.unified.files = true;
+            root.type("fi");
+            root.mark = { short: Files.lister };
+            root.type("fire");
+            root.list.currentIndex = 1;
+            root.mark.first = root.keys();
+            root.mark.key = root.selected();
+        } },
+        { name: "files answered", wait: () => root.keys().includes("file:"), run: () => {
+            const home = Quickshell.env("HOME") + "/Documents";
+            check(root.mark.short === null, "two letters start nothing");
+            check(root.selected() === root.mark.key && root.mark.key.startsWith("app:"), "a late answer moves no selection: " + root.selected());
+            check(root.keys().startsWith(root.mark.first.split(" ")[0] + " ") && root.keys().includes(`win:0xb2 file:${home}/fire file:${home}/Fire plan.pdf file:`)
+                && root.keys().endsWith("app:filer"), "the files are below the windows and above the apps with only the letters: " + root.keys());
+            const [folder, pdf] = root.list.shownResults.filter(r => r.kind === "file").map(r => r.result);
+            check(folder.type === "Folder" && folder.iconName === "folder" && pdf.type === "File" && pdf.iconName === "picture_as_pdf" && pdf.comment === "~/Documents",
+                "their rows: " + JSON.stringify([folder, pdf]));
+            root.mark.item = root.shownResultIndex(`file:${home}/Fire plan.pdf`);
+            root.list.currentIndex = root.mark.item;
+        } },
+        { name: "file row", wait: () => root.list.currentIndex === root.mark.item && root.list.currentItem?.modelData.kind === "file", run: () => {
+            const home = Quickshell.env("HOME") + "/Documents";
+            const button = root.find(root.list.currentItem, i => i.icon === "folder_open");
+            check(button !== null && button.parent.visible, "the selected file has a button for its folder");
+            button.clicked();
+            check(E4.AppLauncher.calls.join("|") === `xdg-open ${home}` && !drawers.launcher, "it opens the folder: " + E4.AppLauncher.calls);
+            root.open();
+            root.type("fire");
+        } },
+        { name: "files again", wait: () => root.keys().includes("file:"), run: () => {
+            const home = Quickshell.env("HOME") + "/Documents";
+            root.type("fire p");
+            check(root.shownResultIndex(`file:${home}/Fire plan.pdf`) >= 0 && root.shownResultIndex(`file:${home}/fire`) < 0,
+                "typing on keeps the files that still match, until the next answer: " + root.keys());
+            root.list.currentIndex = root.shownResultIndex(`file:${home}/Fire plan.pdf`);
+            root.search.accepted();
+            check(E4.AppLauncher.calls.join("|") === `xdg-open ${Quickshell.env("HOME")}/Documents/Fire plan.pdf`, "Enter opens it: " + E4.AppLauncher.calls);
+            root.open();
+            // The lister dies: this opening goes on without files, and doesn't start it again
+            root.mark.pid = Files.lister.processId;
+            Files.lister.signal(9);
+        } },
+        { name: "lister gone", wait: () => Files.gone, run: () => {
+            root.type("fire");
+            check(root.keys().startsWith("app:"), "without it the rest is as before: " + root.keys());
+            root.type("fire pl");
+            check(Files.lister === null, "it is not started again");
+            root.type("");
+            // Closed and opened again: it is
+            loader.active = false;
+            loader.active = true;
+        } },
+        { name: "opened anew", wait: () => root.list && root.list.count > 0, run: () => root.type("fire") },
+        { name: "started anew", wait: () => root.keys().includes("file:"), run: () => {
+            root.mark.pid = Files.lister.processId;
+            loader.active = false;
+            check(Files.lister === null && Files.rows.length === 0 && Files.text === "", "the launcher closed: nothing is kept");
+            sh.ended = false;
+            sh.exec(["bash", "-c", 'while kill -0 "$1" 2>/dev/null; do sleep 0.05; done; echo gone', "bash", String(root.mark.pid)]);
+        } },
+        { name: "lister ended", wait: () => sh.ended, run: () => {
+            check(root.mark.pid > 0 && sh.out === "gone\n", "and the process has ended");
+            loader.active = true;
+        } },
         // One source off, then the mixed list off: the list it was
-        { name: "sources off", wait: () => root.list.displayState === "apps", run: () => {
+        { name: "sources off", wait: () => root.list?.displayState === "apps" && root.list.count > 0, run: () => {
             const u = E4C.Config.options.search.unified;
+            u.files = false;
             u.windows = false;
             root.type("fire");
             check(!root.keys().includes("win:") && root.keys().startsWith("app:"), "windows off: " + root.keys());
@@ -295,9 +366,10 @@ ShellRoot {
             drawers.launcher = false;
             root.search.text = "";
             loader.active = false;
-            check(Maths.text === "" && NexusSettings.plainText === "" && E4.LauncherSearch.query === "", "closed: nothing is searched for any more");
+            check(Maths.text === "" && NexusSettings.plainText === "" && E4.LauncherSearch.query === "" && Files.text === "", "closed: nothing is searched for any more");
             // Two screens: the launcher of one is still closing when the other's is typed in
             E4C.Config.options.search.unified.enable = true;
+            E4C.Config.options.search.unified.files = true;
             drawers.launcher = true;
             loader.active = true;
         } },
@@ -309,9 +381,9 @@ ShellRoot {
         { name: "second screen", wait: () => other.item && root.find(other.item, i => i.objectName === "launcherAppList"), run: () => {
             root.find(other.item, i => i.objectName === "launcherSearch").text = "12+31";
             loader.active = false;
-            check(Maths.text === "12+31" && NexusSettings.plainText === "12+31", "the first one ends: the second one's text is still searched for: " + Maths.text);
+            check(Maths.text === "12+31" && NexusSettings.plainText === "12+31" && Files.text === "12+31", "the first one ends: the second one's text is still searched for: " + Maths.text);
             other.active = false;
-            check(Maths.text === "" && NexusSettings.plainText === "" && TypedList.list === null, "the second one ends: nothing is");
+            check(Maths.text === "" && NexusSettings.plainText === "" && Files.text === "" && TypedList.list === null, "the second one ends: nothing is");
         } }
     ]
 
@@ -404,5 +476,8 @@ ShellRoot {
     Component.onCompleted: {
         Windows.dispatch = request => root.dispatched = root.dispatched.concat([request]);
         Windows.focusDelay = 0;
+        Files.delay = 0;
+        // Off until their own steps, so the others see the same rows at any speed
+        E4C.Config.options.search.unified.files = false;
     }
 }

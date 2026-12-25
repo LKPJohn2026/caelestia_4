@@ -32,6 +32,18 @@ function strong(name, query) {
     return q.length >= (CJK.test(q) ? 2 : 3) && n.includes(q);
 }
 
+// Whether every typed word is somewhere in a file's name, as launcher-files.py looks for it
+function holds(name, query) {
+    const n = fold(name);
+    return fold(query).split(/\s+/).every(word => n.includes(word));
+}
+
+// File names are searched from three letters on, or two in Japanese, Chinese and Korean, where that is a word
+function longEnough(query) {
+    const q = String(query ?? "").trim();
+    return q.length >= (CJK.test(q) ? 2 : 3);
+}
+
 // ---- maths
 
 const FUNCTIONS = /\b(sqrt|sin|cos|tan|ln|log|abs)(?=\s*\()/g;
