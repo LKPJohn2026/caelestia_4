@@ -659,6 +659,7 @@ var defaults = {
     "sounds.battery": false,
     "sounds.pomodoro": false,
     "sounds.theme": "freedesktop",
+    "systemCheck.ignored": [],
     "time.dateFormat": "ddd, dd/MM",
     "time.dateWithYearFormat": "dd/MM/yyyy",
     "time.format": "hh:mm",

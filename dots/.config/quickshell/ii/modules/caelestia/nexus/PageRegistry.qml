@@ -117,6 +117,14 @@ QtObject {
             description: Tr.tr("Shell components, Qt, rebuilds"),
             category: "system"
         },
+        // caelestia4: what is wrong with this installation, if anything (scripts/caelestia4/system-check.py)
+        {
+            id: "health",
+            label: Tr.tr("System check"),
+            icon: "health_and_safety",
+            description: Tr.tr("Finds known problems and says what to do"),
+            category: "system"
+        },
         // caelestia4: Hyprland options (windows, input, cursor, rendering)
         {
             id: "hyprland",

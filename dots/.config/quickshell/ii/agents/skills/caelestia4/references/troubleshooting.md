@@ -5,11 +5,14 @@ Look first, change last. Most problems are answered by the facts of the machine 
 ## Collect
 
 ```bash
+~/.config/quickshell/ii/scripts/caelestia4/system-check.py --text
 ~/.config/quickshell/ii/scripts/caelestia4/machine-map.py
 systemctl --user status caelestia4-shell.service
 journalctl --user -u caelestia4-shell.service -b --no-pager | tail -n 100
 ~/.config/quickshell/ii/scripts/caelestia4/settings.py list --changed
 ```
+
+`system-check.py` looks for the known problems (Nexus > System check shows the same) and only reads.
 
 For a bug report, this writes one text file with versions, the changed settings and the last log lines, with
 secrets replaced and the home folder shown as `~`. It only reads. It prints the path it wrote:

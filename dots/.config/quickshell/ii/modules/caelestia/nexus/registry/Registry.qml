@@ -22,6 +22,7 @@ QtObject {
         RegLock {},
         RegUpdates {},
         RegPlugins {},
+        RegHealth {},
         RegHyprland {},
         RegPanels {},
         RegPanelsB {},

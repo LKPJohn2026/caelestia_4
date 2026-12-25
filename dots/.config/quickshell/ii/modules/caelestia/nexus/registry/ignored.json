@@ -87,6 +87,7 @@
     "e4:overview.centerIcons": "No reader. modules/caelestia/overview/Overview.qml reads only opts.rows/columns/scale/enable/orderBottomUp/orderRightLeft",
     "e4:panelFamily": "Written by presets only: preset-import writes \"ii\" when the applied preset carries an end-4 bar the shell can draw, else \"caelestia\" (always \"caelestia\" on --disable). End4PcState.wanted reads it together with Use presets and the bar's items, so exactly one bar is on screen. Nexus shows the result read-only (Panels > Bar in use), and profiles and Export leave it out. Not a user setting",
     "e4:search.prefix.app": "Has no effect: modules/caelestia/launcher/AppList.qml:34 skips end-4's app prefix (it clashes with c:launcher.actionPrefix), and Caelestia's own app search handles apps",
+    "e4:systemCheck.ignored": "No row of its own: Ignore and Show again on the System check page (SystemCheckPage.qml) write it",
     "e4:sidebar.booru.allowNsfw": "Config key has no reader. The Anime tab uses Persistent.states.booru.allowNsfw (assistant/Anime.qml:103/143), which it writes itself",
     "e4:sidebar.booru.defaultProvider": "No reader. Booru.qml:363 uses Persistent.states.booru.provider (the last provider picked in the Anime tab)",
     "e4:sidebar.cornerOpen.*": "Read only by end-4's sidebar screen-corner hot zones (modules/ii sidebars, removed). No reader in caelestia4; Caelestia drawers open on hover via c:sidebar.showOnHover etc.",

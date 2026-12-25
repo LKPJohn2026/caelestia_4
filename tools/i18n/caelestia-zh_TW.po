@@ -13843,3 +13843,248 @@ msgstr "復原"
 
 msgid "backup"
 msgstr "備份"
+
+msgid "System check"
+msgstr "系統檢查"
+
+msgid "Finds known problems and says what to do"
+msgstr "找出已知問題並說明如何處理"
+
+msgid "Looks for failed services, missing packages, little disk space and other known problems"
+msgstr "找出失敗的服務、缺少的套件、磁碟空間不足和其他已知問題"
+
+msgid "problem"
+msgstr "問題"
+
+msgid "error"
+msgstr "錯誤"
+
+msgid "health"
+msgstr "健康"
+
+msgid "diagnose"
+msgstr "診斷"
+
+msgid "repair"
+msgstr "修復"
+
+msgid "Your background services"
+msgstr "你的背景服務"
+
+msgid "A background service of yours failed"
+msgstr "你的一個背景服務失敗了"
+
+msgid "What it does may be missing until it runs again"
+msgstr "在它重新執行之前，它提供的功能可能無法使用"
+
+msgid "System services"
+msgstr "系統服務"
+
+msgid "A system service failed"
+msgstr "一個系統服務失敗了"
+
+msgid "It isn't one of the shell's. The system's log says why"
+msgstr "它不屬於 Shell。原因可在系統記錄中查看"
+
+msgid "The shell's parts and Qt"
+msgstr "Shell 元件與 Qt"
+
+msgid "The shell's parts were built for another Qt version"
+msgstr "Shell 元件是為其他 Qt 版本建置的"
+
+msgid "The shell may not start next time. Rebuild them under Plugins"
+msgstr "Shell 下次可能無法啟動。請在「外掛程式」中重新建置"
+
+msgid "The shell's services"
+msgstr "Shell 的服務"
+
+msgid "A service of the shell is missing, off or out of date"
+msgstr "Shell 的某個服務缺少、已關閉或版本過舊"
+
+msgid "Running the installer again puts this right"
+msgstr "重新執行安裝程式即可解決"
+
+msgid "Copies of the shell"
+msgstr "Shell 重複執行"
+
+msgid "A second copy of the shell is running"
+msgstr "有第二個 Shell 正在執行"
+
+msgid "The two get in each other's way: shortcuts can act twice, and notifications can go missing"
+msgstr "兩者會互相干擾：快速鍵可能觸發兩次，通知可能遺失"
+
+msgid "Packages"
+msgstr "套件"
+
+msgid "A package the shell needs isn't installed"
+msgstr "Shell 需要的某個套件未安裝"
+
+msgid "Running the installer again installs it"
+msgstr "重新執行安裝程式即可安裝"
+
+msgid "Disk space"
+msgstr "磁碟空間"
+
+msgid "Little free disk space"
+msgstr "磁碟可用空間不足"
+
+msgid "With a full disk, updates fail and settings can't be saved"
+msgstr "磁碟已滿時，更新會失敗，設定也無法儲存"
+
+msgid "Disk errors"
+msgstr "磁碟錯誤"
+
+msgid "The disk reported errors"
+msgstr "磁碟回報了錯誤"
+
+msgid "Back up your files, then look into the disk"
+msgstr "請先備份檔案，再檢查磁碟"
+
+msgid "A new kernel is installed"
+msgstr "已安裝新核心"
+
+msgid "Restart when you can: until then, a newly connected device may not work"
+msgstr "請在方便時重新啟動：在此之前，新連接的裝置可能無法使用"
+
+msgid "Settings files from updates"
+msgstr "更新帶來的設定檔"
+
+msgid "Settings files from updates wait to be merged"
+msgstr "更新帶來的設定檔等待合併"
+
+msgid "An update brought new versions of files that had been changed here, and kept the ones you have"
+msgstr "更新帶來了這台電腦上已修改檔案的新版本，並保留了你現有的檔案"
+
+msgid "Password-free helpers"
+msgstr "免密碼輔助程式"
+
+msgid "A password-free helper is from an older version"
+msgstr "某個免密碼輔助程式來自舊版本"
+
+msgid "Update it under Updates"
+msgstr "請在「更新」中更新它"
+
+msgid "The shell's settings files"
+msgstr "Shell 的設定檔案"
+
+msgid "A settings file can't be read"
+msgstr "某個設定檔案無法讀取"
+
+msgid "Until the mistake in it is corrected, the shell can't use or save what is in it"
+msgstr "在改正其中的錯誤之前，Shell 無法使用或儲存其中的內容"
+
+msgid "Hyprland's settings"
+msgstr "Hyprland 的設定"
+
+msgid "Hyprland's settings have errors"
+msgstr "Hyprland 的設定有錯誤"
+
+msgid "What it can't read has no effect"
+msgstr "它無法讀取的部分不會生效"
+
+msgid "Keyring and file dialogs"
+msgstr "鑰匙圈和檔案對話方塊"
+
+msgid "The keyring or a file dialog service isn't set up right"
+msgstr "鑰匙圈或檔案對話方塊服務未正確設定"
+
+msgid "Apps may forget that you signed in, or can't open a file"
+msgstr "應用程式可能會忘記登入狀態，或無法開啟檔案"
+
+msgid "Fonts of the shell are missing"
+msgstr "缺少 Shell 的字型"
+
+msgid "Other fonts stand in for them"
+msgstr "目前由其他字型代替"
+
+msgid "The shell went back to its last good version"
+msgstr "Shell 已還原到上一個正常版本"
+
+msgid "A newer one failed to start three times. The next update may bring one that works"
+msgstr "較新的版本三次啟動失敗。下次更新可能會帶來可用的版本"
+
+msgid "Crashes"
+msgstr "當機"
+
+msgid "The shell crashed in the last 7 days"
+msgstr "Shell 在過去 7 天內當機過"
+
+msgid "If it happens again and again, Save diagnostics under About makes a file for a bug report"
+msgstr "如果反覆發生，可用「關於」中的「儲存診斷資訊」產生供回報錯誤使用的檔案"
+
+msgid "not installed"
+msgstr "未安裝"
+
+msgid "turned off"
+msgstr "已關閉"
+
+msgid "from an older version"
+msgstr "來自舊版本"
+
+msgid "needs a rebuild"
+msgstr "需要重新建置"
+
+msgid "nothing installed answers it"
+msgstr "沒有已安裝的程式可處理"
+
+msgid "failed"
+msgstr "失敗"
+
+msgid "%1 GiB free on %2"
+msgstr "%2 剩餘 %1 GiB"
+
+msgid "Process %1"
+msgstr "處理程序 %1"
+
+msgid "line %1"
+msgstr "第 %1 行"
+
+msgctxt "a name, then what is wrong with it"
+msgid "%1: %2"
+msgstr "%1：%2"
+
+msgid "and %n more"
+msgid_plural "and %n more"
+msgstr[0] "另有 %n 項"
+
+msgid "%n time, the last one %1"
+msgid_plural "%n times, the last one %1"
+msgstr[0] "%n 次，最近一次：%1"
+
+msgid "%n thing needs a look"
+msgid_plural "%n things need a look"
+msgstr[0] "%n 項需要查看"
+
+msgid "%n check found nothing"
+msgid_plural "%n checks found nothing"
+msgstr[0] "%n 項檢查未發現問題"
+
+msgid "The check didn't run"
+msgstr "檢查無法執行"
+
+msgid "Everything looks fine"
+msgstr "一切正常"
+
+msgid "In a terminal: %1"
+msgstr "在終端機中執行：%1"
+
+msgid "Last check: %1"
+msgstr "上次檢查：%1"
+
+msgid "Only looks: nothing is changed"
+msgstr "僅查看，不會變更任何內容"
+
+msgid "Needs a look"
+msgstr "需要查看"
+
+msgid "Ignore"
+msgstr "忽略"
+
+msgid "Fine"
+msgstr "正常"
+
+msgid "Ignored"
+msgstr "已忽略"
+
+msgid "Show again"
+msgstr "重新顯示"

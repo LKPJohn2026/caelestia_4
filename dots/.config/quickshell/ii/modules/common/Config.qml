@@ -1089,6 +1089,11 @@ Singleton {
                 property bool returnToLastGood: true
             }
             
+            // caelestia4: Nexus > System check: the checks whose findings are not to be shown again (their ids)
+            property JsonObject systemCheck: JsonObject {
+                property list<string> ignored: []
+            }
+
             property JsonObject wallpaperSelector: JsonObject {
                 property bool useSystemFileDialog: false
             }

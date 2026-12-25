@@ -15077,3 +15077,248 @@ msgstr "phục hồi"
 
 msgid "backup"
 msgstr "sao lưu"
+
+msgid "System check"
+msgstr "Kiểm tra hệ thống"
+
+msgid "Finds known problems and says what to do"
+msgstr "Tìm các sự cố đã biết và cho biết cách xử lý"
+
+msgid "Looks for failed services, missing packages, little disk space and other known problems"
+msgstr "Tìm dịch vụ bị lỗi, gói còn thiếu, ổ đĩa sắp đầy và các sự cố đã biết khác"
+
+msgid "problem"
+msgstr "sự cố"
+
+msgid "error"
+msgstr "lỗi"
+
+msgid "health"
+msgstr "tình trạng"
+
+msgid "diagnose"
+msgstr "chẩn đoán"
+
+msgid "repair"
+msgstr "sửa chữa"
+
+msgid "Your background services"
+msgstr "Dịch vụ nền của bạn"
+
+msgid "A background service of yours failed"
+msgstr "Một dịch vụ nền của bạn đã lỗi"
+
+msgid "What it does may be missing until it runs again"
+msgstr "Chức năng của nó có thể không dùng được cho đến khi nó chạy lại"
+
+msgid "System services"
+msgstr "Dịch vụ hệ thống"
+
+msgid "A system service failed"
+msgstr "Một dịch vụ hệ thống đã lỗi"
+
+msgid "It isn't one of the shell's. The system's log says why"
+msgstr "Đây không phải dịch vụ của shell. Nhật ký hệ thống cho biết lý do"
+
+msgid "The shell's parts and Qt"
+msgstr "Các phần của shell và Qt"
+
+msgid "The shell's parts were built for another Qt version"
+msgstr "Các phần của shell được build cho phiên bản Qt khác"
+
+msgid "The shell may not start next time. Rebuild them under Plugins"
+msgstr "Lần sau shell có thể không khởi động được. Hãy build lại ở trang Plugin"
+
+msgid "The shell's services"
+msgstr "Dịch vụ của shell"
+
+msgid "A service of the shell is missing, off or out of date"
+msgstr "Một dịch vụ của shell bị thiếu, đang tắt hoặc đã cũ"
+
+msgid "Running the installer again puts this right"
+msgstr "Chạy lại trình cài đặt sẽ khắc phục việc này"
+
+msgid "Copies of the shell"
+msgstr "Số bản shell đang chạy"
+
+msgid "A second copy of the shell is running"
+msgstr "Có bản shell thứ hai đang chạy"
+
+msgid "The two get in each other's way: shortcuts can act twice, and notifications can go missing"
+msgstr "Hai bản cản trở nhau: phím tắt có thể chạy hai lần và thông báo có thể bị mất"
+
+msgid "Packages"
+msgstr "Các gói"
+
+msgid "A package the shell needs isn't installed"
+msgstr "Một gói mà shell cần chưa được cài"
+
+msgid "Running the installer again installs it"
+msgstr "Chạy lại trình cài đặt sẽ cài gói đó"
+
+msgid "Disk space"
+msgstr "Dung lượng ổ đĩa"
+
+msgid "Little free disk space"
+msgstr "Ổ đĩa sắp đầy"
+
+msgid "With a full disk, updates fail and settings can't be saved"
+msgstr "Khi ổ đĩa đầy, cập nhật sẽ lỗi và cài đặt không lưu được"
+
+msgid "Disk errors"
+msgstr "Lỗi ổ đĩa"
+
+msgid "The disk reported errors"
+msgstr "Ổ đĩa báo lỗi"
+
+msgid "Back up your files, then look into the disk"
+msgstr "Hãy sao lưu tệp của bạn, rồi kiểm tra ổ đĩa"
+
+msgid "A new kernel is installed"
+msgstr "Đã cài kernel mới"
+
+msgid "Restart when you can: until then, a newly connected device may not work"
+msgstr "Hãy khởi động lại khi tiện: cho đến lúc đó, thiết bị mới cắm có thể không hoạt động"
+
+msgid "Settings files from updates"
+msgstr "Tệp cấu hình từ bản cập nhật"
+
+msgid "Settings files from updates wait to be merged"
+msgstr "Có tệp cấu hình từ bản cập nhật chờ hợp nhất"
+
+msgid "An update brought new versions of files that had been changed here, and kept the ones you have"
+msgstr "Bản cập nhật có phiên bản mới của các tệp đã được sửa trên máy này, và đã giữ lại tệp bạn đang dùng"
+
+msgid "Password-free helpers"
+msgstr "Trình trợ giúp không cần mật khẩu"
+
+msgid "A password-free helper is from an older version"
+msgstr "Một trình trợ giúp không cần mật khẩu thuộc phiên bản cũ"
+
+msgid "Update it under Updates"
+msgstr "Hãy cập nhật nó ở trang Cập nhật"
+
+msgid "The shell's settings files"
+msgstr "Tệp cài đặt của shell"
+
+msgid "A settings file can't be read"
+msgstr "Không đọc được một tệp cài đặt"
+
+msgid "Until the mistake in it is corrected, the shell can't use or save what is in it"
+msgstr "Cho đến khi lỗi trong tệp được sửa, shell không thể dùng hay lưu nội dung của nó"
+
+msgid "Hyprland's settings"
+msgstr "Cài đặt của Hyprland"
+
+msgid "Hyprland's settings have errors"
+msgstr "Cài đặt của Hyprland có lỗi"
+
+msgid "What it can't read has no effect"
+msgstr "Phần nào nó không đọc được sẽ không có tác dụng"
+
+msgid "Keyring and file dialogs"
+msgstr "Chùm khóa và hộp thoại tệp"
+
+msgid "The keyring or a file dialog service isn't set up right"
+msgstr "Chùm khóa hoặc dịch vụ hộp thoại tệp chưa được thiết lập đúng"
+
+msgid "Apps may forget that you signed in, or can't open a file"
+msgstr "Ứng dụng có thể quên phiên đăng nhập của bạn hoặc không mở được tệp"
+
+msgid "Fonts of the shell are missing"
+msgstr "Thiếu phông chữ của shell"
+
+msgid "Other fonts stand in for them"
+msgstr "Các phông chữ khác đang được dùng thay"
+
+msgid "The shell went back to its last good version"
+msgstr "Shell đã quay lại phiên bản tốt gần nhất"
+
+msgid "A newer one failed to start three times. The next update may bring one that works"
+msgstr "Phiên bản mới hơn đã khởi động lỗi ba lần. Bản cập nhật tới có thể chạy được"
+
+msgid "Crashes"
+msgstr "Sự cố dừng đột ngột"
+
+msgid "The shell crashed in the last 7 days"
+msgstr "Shell đã bị lỗi trong 7 ngày qua"
+
+msgid "If it happens again and again, Save diagnostics under About makes a file for a bug report"
+msgstr "Nếu cứ lặp lại, mục Lưu thông tin chẩn đoán trong Giới thiệu sẽ tạo một tệp để báo lỗi"
+
+msgid "not installed"
+msgstr "chưa được cài"
+
+msgid "turned off"
+msgstr "đang tắt"
+
+msgid "from an older version"
+msgstr "thuộc phiên bản cũ"
+
+msgid "needs a rebuild"
+msgstr "cần build lại"
+
+msgid "nothing installed answers it"
+msgstr "không có gì đã cài xử lý được"
+
+msgid "failed"
+msgstr "bị lỗi"
+
+msgid "%1 GiB free on %2"
+msgstr "Còn trống %1 GiB trên %2"
+
+msgid "Process %1"
+msgstr "Tiến trình %1"
+
+msgid "line %1"
+msgstr "dòng %1"
+
+msgctxt "a name, then what is wrong with it"
+msgid "%1: %2"
+msgstr "%1: %2"
+
+msgid "and %n more"
+msgid_plural "and %n more"
+msgstr[0] "và %n mục khác"
+
+msgid "%n time, the last one %1"
+msgid_plural "%n times, the last one %1"
+msgstr[0] "%n lần, lần gần nhất: %1"
+
+msgid "%n thing needs a look"
+msgid_plural "%n things need a look"
+msgstr[0] "%n mục cần xem"
+
+msgid "%n check found nothing"
+msgid_plural "%n checks found nothing"
+msgstr[0] "%n mục kiểm tra không thấy vấn đề"
+
+msgid "The check didn't run"
+msgstr "Không chạy được kiểm tra"
+
+msgid "Everything looks fine"
+msgstr "Mọi thứ đều ổn"
+
+msgid "In a terminal: %1"
+msgstr "Trong cửa sổ dòng lệnh: %1"
+
+msgid "Last check: %1"
+msgstr "Kiểm tra lần cuối: %1"
+
+msgid "Only looks: nothing is changed"
+msgstr "Chỉ xem: không thay đổi gì"
+
+msgid "Needs a look"
+msgstr "Cần xem"
+
+msgid "Ignore"
+msgstr "Bỏ qua"
+
+msgid "Fine"
+msgstr "Ổn"
+
+msgid "Ignored"
+msgstr "Đã bỏ qua"
+
+msgid "Show again"
+msgstr "Hiện lại"

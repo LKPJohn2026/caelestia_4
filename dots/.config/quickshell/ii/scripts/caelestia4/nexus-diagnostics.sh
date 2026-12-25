@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 # caelestia4: Nexus > About > Copy diagnostics. Writes a text for a bug report: versions (caelestia4's git describe,
 # Quickshell, Hyprland from `hyprctl version -j`, the Caelestia plugin build, Qt, the system), the changed settings
-# (nexus-export.sh, secrets removed) and the last 100 lines of the shell's log (qs log, else the journal of
-# caelestia4-shell.service). Everything is read-only; secret-looking text in the log is replaced and $HOME reads "~".
+# (nexus-export.sh, secrets removed), what the system check finds (system-check.py --text) and the last 100 lines of the
+# shell's log (qs log, else the journal of caelestia4-shell.service). Everything is read-only; secret-looking text in the
+# log is replaced and $HOME reads "~".
 # Usage: nexus-diagnostics.sh [FILE]   default: /tmp/caelestia4-diagnostics-<date-time>.txt. Prints the path written.
 set -uo pipefail
 umask 077
@@ -91,6 +92,9 @@ redact() {
     # (Not "secrets removed": the redaction below would read "removed" as a secret and replace it)
     echo "== Changed settings (without secrets)"
     "$here/nexus-export.sh" --stdout 2>&1 || echo "(could not export)"
+    echo
+    echo "== System check"
+    python3 -I "$here/system-check.py" --text 2> /dev/null || echo "(could not check)"
     echo
     echo "== Shell log, last 100 lines"
     shell_log

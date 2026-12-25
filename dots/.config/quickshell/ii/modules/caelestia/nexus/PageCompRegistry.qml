@@ -201,6 +201,14 @@ QtObject {
             }
         },
         Component {
+            // System check (caelestia4)
+            StackPage {
+                Component {
+                    SystemCheckPage {}
+                }
+            }
+        },
+        Component {
             // Hyprland (caelestia4)
             StackPage {
                 Component {

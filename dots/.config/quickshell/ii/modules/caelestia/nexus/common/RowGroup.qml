@@ -76,9 +76,10 @@ ColumnLayout {
         for (const c of root._watched) {
             if (!c)
                 continue;
-            c.visibleChanged.disconnect(root._queue);
+            // (a row that is on its way out with the group has no signals any more)
+            c.visibleChanged?.disconnect(root._queue);
             if (!("first" in c))
-                c.implicitHeightChanged.disconnect(root._queue);
+                c.implicitHeightChanged?.disconnect(root._queue);
         }
     }
 }

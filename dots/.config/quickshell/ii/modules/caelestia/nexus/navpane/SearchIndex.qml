@@ -78,6 +78,7 @@ QtObject {
             power: Tr.mark("Power & idle"),
             updates: Tr.mark("Updates"),
             plugins: Tr.mark("Plugins"),
+            health: Tr.mark("System check"),
             hyprland: Tr.mark("Hyprland"),
             panels: Tr.mark("Panels"),
             apps: Tr.mark("Apps"),

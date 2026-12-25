@@ -438,6 +438,23 @@ emails, messages, tags, file names and added lines. It covers this clone only, s
 changes only when the script is run again: do that after reading a change to the hook. Never point `core.hooksPath` at
 a folder in the tree.
 
+## Something is wrong
+
+Nexus > System check looks for the known ways this desktop goes wrong: services that failed or are off, a second copy of
+the shell, parts built for another Qt version, missing packages and fonts, little disk space, disk errors (btrfs), a
+kernel that waits for a restart, `.pacnew` files, settings files with a mistake in them, errors in Hyprland's config, the
+keyring and the portals, and crashes of the last 7 days. It says what each finding means. It runs when you open the page
+(if the last check is older than 10 minutes) or press *Check now*, never by itself, and only looks. What you don't want to
+see again goes away with *Ignore*, and comes back under *Ignored*.
+
+When there is no shell to open Nexus in, the same from a terminal or a text console, in English:
+
+```bash
+~/.config/quickshell/ii/scripts/caelestia4/system-check.py --text
+```
+
+For a bug report, Nexus > About > *Save diagnostics* puts this in its file too.
+
 ## Who owns which file
 
 What `tools/install-main.sh` (and `tools/uwsm-setup.sh`, which it runs) does to your home folder on every install and
