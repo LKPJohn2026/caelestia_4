@@ -26,6 +26,8 @@ ColumnLayout {
     readonly property int modifiedCount: _modifiedCount
     // PageBase.land() opens any closed item with this flag around the row it lands on
     readonly property bool nexusAdvancedSection: true
+    // Its name in the page's outline (PageBase.registerSection)
+    readonly property string outlineText: title
     readonly property alias group: body
 
     default property alias content: body.data
@@ -81,8 +83,10 @@ ColumnLayout {
             root.reveal();
     }
 
+    Component.onDestruction: root._page?.unregisterSection(root)
     Component.onCompleted: {
         root._page = root._findPage();
+        root._page?.registerSection(root);
         Qt.callLater(() => {
             if (!root)
                 return;

@@ -12,6 +12,7 @@ import qs.modules.caelestia.components.controls
 import qs.modules.caelestia.adapters
 import qs.modules.caelestia.nexus
 import qs.modules.caelestia.nexus.registry
+import "outline.js" as Outline
 
 ColumnLayout {
     id: root
@@ -58,8 +59,11 @@ ColumnLayout {
             return false;
         // caelestia4: a row inside a closed AdvancedSection: open it, then scroll once the page has laid it out
         if (root._reveal(row)) {
-            root._revealSid = sid;
-            revealTimer.restart();
+            root._onceLaidOut(() => {
+                const revealed = root._rows[sid];
+                if (revealed)
+                    root._scrollTo(revealed);
+            });
             return true;
         }
         return root._scrollTo(link);
@@ -77,30 +81,141 @@ ColumnLayout {
         return opened;
     }
 
-    property string _revealSid
+    property var _revealed: null
+
+    function _onceLaidOut(fn: var): void {
+        root._revealed = fn;
+        revealTimer.restart();
+    }
 
     Timer {
         id: revealTimer
 
         interval: 50
-        onTriggered: {
-            const link = root._rows[root._revealSid];
-            if (link)
-                root._scrollTo(link);
-        }
+        onTriggered: root._revealed?.()
     }
 
     function _scrollTo(link: var): bool {
         const row = link.row;
-        const y = row.mapToItem(flickable.contentItem, 0, 0).y;
-        const top = flickable.originY ?? 0;
-        const max = top + Math.max(0, flickable.contentHeight + flickable.topMargin + flickable.bottomMargin - flickable.height) - flickable.topMargin;
-        const target = Math.max(top - flickable.topMargin, Math.min(y - flickable.height / 3, max));
-        scrollAnim.stop();
-        scrollAnim.to = target;
-        scrollAnim.start();
+        root._heldSection = null;
+        root._scrollY(row.mapToItem(flickable.contentItem, 0, 0).y - flickable.height / 3);
         link.pulse();
         return true;
+    }
+
+    function _scrollY(y: real): void {
+        const top = flickable.originY ?? 0;
+        const max = top + Math.max(0, flickable.contentHeight + flickable.topMargin + flickable.bottomMargin - flickable.height) - flickable.topMargin;
+        scrollAnim.stop();
+        scrollAnim.to = Math.max(top - flickable.topMargin, Math.min(y, max));
+        scrollAnim.start();
+    }
+
+    // caelestia4: the outline ("On this page"): the page's headings in order, [{item, text, depth}]. SectionHeader,
+    // AdvancedSection and CollapsibleGroup register themselves; one that is hidden, e.g. in a closed section, is left
+    // out until it shows. navpane/PageOutline.qml and OutlineButton.qml show it. Nothing on the page itself may depend
+    // on it: it follows the page's layout
+    property var outline: []
+    property int outlineIndex: -1
+    readonly property bool outlineShown: isCurrent && Outline.worthShowing(outline.length, flickable.contentHeight, flickable.height)
+
+    property var _sections: []
+    property bool _outlineQueued
+    // The section last jumped to. It stays marked until the page is scrolled by hand: near the page's end a heading
+    // can't come up to where it would be the current one, and on the way there the mark would run through the others
+    property Item _heldSection
+
+    function registerSection(item: Item): void {
+        item.visibleChanged.connect(root._queueOutline);
+        item.outlineTextChanged.connect(root._queueOutline);
+        root._sections = [...root._sections, item];
+        root._queueOutline();
+    }
+
+    function unregisterSection(item: Item): void {
+        item.visibleChanged.disconnect(root._queueOutline);
+        item.outlineTextChanged.disconnect(root._queueOutline);
+        root._sections = root._sections.filter(s => s && s !== item);
+        root._queueOutline();
+    }
+
+    // As RowGroup._queue: the signals can still fire while the page is torn down, and it can be gone before this runs
+    function _queueOutline(): void {
+        if (!root || root._outlineQueued)
+            return;
+        root._outlineQueued = true;
+        Qt.callLater(() => {
+            if (!root)
+                return;
+            root._outlineQueued = false;
+            root._buildOutline?.(); // (half gone: its functions go before it does)
+        });
+    }
+
+    function _buildOutline(): void {
+        const entries = root._sections.filter(s => s).map(item => {
+            const path = [];
+            let depth = 0;
+            for (let c = item; c.parent && c !== flickable.contentItem; c = c.parent) {
+                const siblings = c.parent.children;
+                let n = 0;
+                while (n < siblings.length && siblings[n] !== c)
+                    n++;
+                path.unshift(n);
+                if (c !== item && c.nexusAdvancedSection)
+                    depth = 1;
+            }
+            return {
+                item,
+                path,
+                depth,
+                text: item.outlineText,
+                visible: item.visible
+            };
+        });
+        const next = Outline.order(entries).map(e => ({
+                    item: e.item,
+                    text: e.text,
+                    depth: e.depth
+                }));
+        if (!Outline.same(root.outline, next))
+            root.outline = next;
+        root._markOutline();
+    }
+
+    function _markOutline(): void {
+        if (!root.outlineShown)
+            return;
+        const held = root._heldSection ? root.outline.findIndex(e => e.item === root._heldSection) : -1;
+        if (held >= 0) {
+            root.outlineIndex = held;
+            return;
+        }
+        const ys = root.outline.map(e => e.item?.mapToItem(flickable.contentItem, 0, 0).y ?? 0);
+        // A little under where a jump puts a heading, so that one jumped to is the current one
+        const inset = flickable.height * flickable.fadeAmount + Tokens.padding.large;
+        root.outlineIndex = Outline.currentIndex(ys, flickable.contentY - (flickable.originY ?? 0), flickable.height, flickable.contentHeight, inset);
+    }
+
+    onOutlineShownChanged: _markOutline()
+
+    // Scrolls to the outline's entry `i`; a closed section opens. The heading lands just under the view's faded edge
+    function jumpToSection(i: int): void {
+        const item = root.outline[i]?.item;
+        if (!item)
+            return;
+        const go = () => {
+            if (root._sections.indexOf(item) >= 0)
+                root._scrollY(item.mapToItem(flickable.contentItem, 0, 0).y - flickable.height * flickable.fadeAmount);
+        };
+        root._heldSection = item;
+        root._markOutline();
+        if (item.nexusAdvancedSection && !item.expanded) {
+            item.reveal();
+            root._onceLaidOut(go);
+        } else {
+            go();
+        }
     }
 
     // Resets every modified setting on this page's route, as one undo step, with Undo in the snackbar
@@ -150,7 +265,22 @@ ColumnLayout {
         root._modifiedCount = n;
     }
 
-    onIsCurrentChanged: _landSoon()
+    // caelestia4: the page in front, for the outline beside it (a page left behind in the stack isn't it)
+    function _becomeActive(): void {
+        if (root.isCurrent && root.nState)
+            root.nState.activePage = root;
+    }
+
+    Component.onCompleted: _becomeActive()
+    Component.onDestruction: {
+        if (root.nState?.activePage === root)
+            root.nState.activePage = null;
+    }
+
+    onIsCurrentChanged: {
+        _becomeActive();
+        _landSoon();
+    }
 
     Connections {
         function onFocusKeyChanged(): void {
@@ -224,6 +354,12 @@ ColumnLayout {
                 elide: Text.ElideRight
             }
 
+            // caelestia4: the outline where the sidebar has no room for it
+            OutlineButton {
+                visible: root.outlineShown && (root.nState?.layoutMode === "rail" || root.nState?.layoutMode === "single")
+                page: root
+            }
+
             // caelestia4: "Reset page": shown while a setting on this page differs from its default
             IconButton {
                 id: resetPageBtn
@@ -258,6 +394,16 @@ ColumnLayout {
 
         contentHeight: root.contentChild?.implicitHeight ?? 0
         contentItem.children: [root.contentChild]
+
+        onContentYChanged: {
+            if (!scrollAnim.running)
+                root._heldSection = null;
+            root._markOutline();
+        }
+        onContentHeightChanged: root._markOutline()
+        onHeightChanged: root._markOutline()
+        // caelestia4: the wheel or a drag wins over a jump that is still on its way
+        onMovementStarted: scrollAnim.stop()
 
         TapHandler {
             onTapped: flickable.focus = true

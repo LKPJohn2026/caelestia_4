@@ -13918,9 +13918,6 @@ msgstr[0] "%n tệp"
 msgid "Send window already open"
 msgstr "Cửa sổ gửi đã mở"
 
-
-
-
 msgid "%1 of %2 sent, %3 failed, %4 cancelled"
 msgstr "Đã gửi %1 trên %2, %3 thất bại, %4 đã hủy"
 
@@ -14975,3 +14972,6 @@ msgstr "dễ đọc"
 
 msgid "legible"
 msgstr "rõ chữ"
+
+msgid "On this page"
+msgstr "Trên trang này"

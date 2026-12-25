@@ -13738,3 +13738,6 @@ msgstr "읽기 쉬운"
 
 msgid "legible"
 msgstr "가독성"
+
+msgid "On this page"
+msgstr "이 페이지의 내용"

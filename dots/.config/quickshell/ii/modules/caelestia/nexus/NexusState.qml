@@ -30,6 +30,10 @@ QtObject {
     property string initialRoute
     // The setting a route's "#key" asked for: the page holding it scrolls to it and highlights it, then clears this
     property string focusKey
+    // The page in front (a PageBase, also a sub-page), for its outline; null while one is made. Set by the page
+    property Item activePage
+    // Nexus.qml's layout: "full", "medium", "rail" or "single"
+    property string layoutMode: "full"
 
     property string selectedWallpaperCategory
     // caelestia4: the category that isn't a folder: the favourites (no folder's name has this character)
@@ -127,6 +131,7 @@ QtObject {
     }
 
     onCurrentPageIdxChanged: {
+        activePage = null; // the old page is still there while it fades out
         subPageIdxStack.length = 0;
         navShown = false;
     }

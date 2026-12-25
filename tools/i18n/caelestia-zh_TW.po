@@ -13738,3 +13738,6 @@ msgstr "易讀"
 
 msgid "legible"
 msgstr "清晰"
+
+msgid "On this page"
+msgstr "本頁內容"

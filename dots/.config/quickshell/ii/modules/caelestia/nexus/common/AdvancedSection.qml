@@ -22,6 +22,8 @@ ColumnLayout {
     // How many rows inside differ from their default, shown in the header while closed (rows with a setting)
     readonly property int modifiedCount: _modifiedCount
     readonly property bool nexusAdvancedSection: true
+    // Its name in the page's outline (PageBase.registerSection)
+    readonly property string outlineText: title
     readonly property alias group: body
 
     default property alias content: body.data
@@ -76,8 +78,10 @@ ColumnLayout {
             root.reveal();
     }
 
+    Component.onDestruction: root._page?.unregisterSection(root)
     Component.onCompleted: {
         root._page = root._findPage();
+        root._page?.registerSection(root);
         Qt.callLater(() => {
             if (!root)
                 return;
@@ -140,9 +144,8 @@ ColumnLayout {
             StyledText {
                 Layout.fillWidth: true
                 text: root.title
-                color: Colours.palette.m3onSurfaceVariant
-                font: Tokens.font.label.medium
-                elide: Text.ElideRight
+                font: Tokens.font.title.small
+                wrapMode: Text.WordWrap
             }
 
             StyledText {

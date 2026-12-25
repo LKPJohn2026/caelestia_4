@@ -18,6 +18,7 @@ Item {
     readonly property NexusState nState: NexusState {
         id: nState
 
+        layoutMode: root.layoutMode
         onClose: root.close()
     }
     property color blobColour: Colours.tPalette.m3surfaceContainerLow
