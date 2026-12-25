@@ -14438,3 +14438,82 @@ msgstr "节假日和提醒"
 
 msgid "Marks public holidays in the dashboard's calendar, the desktop calendar and the bar's clock card. Worked out on this computer; extra days off announced each year are not included"
 msgstr "在仪表盘的日历、桌面日历和状态栏的时钟卡片中标出法定节假日。由这台电脑计算；不包括每年另行公布的额外假日"
+
+msgid "Depth"
+msgstr "景深"
+
+msgid "Clock behind the subject"
+msgstr "时钟在主体后面"
+
+msgid "The person or object in the wallpaper stands in front of the clock. Worked out on this computer. Still pictures only"
+msgstr "壁纸中的人物或物体挡在时钟前面。由这台电脑计算。仅限静态图片"
+
+msgid "Download the model?"
+msgstr "下载模型？"
+
+msgid "This needs a small model (4.6 MB) from GitHub. It is downloaded once and checked. Your pictures stay on this computer."
+msgstr "这需要 GitHub 上的一个小模型（4.6 MB）。只下载一次并会校验。你的图片留在这台电脑上。"
+
+msgid "A small model (4.6 MB) from GitHub, downloaded once"
+msgstr "GitHub 上的小模型（4.6 MB），只下载一次"
+
+msgid "Downloading the model…"
+msgstr "正在下载模型…"
+
+msgid "The model could not be downloaded"
+msgstr "无法下载模型"
+
+msgid "The downloaded file is not the expected one, so it was deleted"
+msgstr "下载的文件与预期不符，已删除"
+
+msgid "The model isn't downloaded yet"
+msgstr "尚未下载模型"
+
+msgid "Finding the subject…"
+msgstr "正在查找主体…"
+
+msgid "The subject is in front of the clock"
+msgstr "主体在时钟前面"
+
+msgid "The subject would hide the clock, so the clock stays in front"
+msgstr "主体会挡住时钟，因此时钟保持在前面"
+
+msgid "The subject and the clock don't touch"
+msgstr "主体与时钟没有重叠"
+
+msgid "This wallpaper has a clear subject"
+msgstr "这张壁纸有清晰的主体"
+
+msgid "No clear subject in this wallpaper"
+msgstr "这张壁纸没有清晰的主体"
+
+msgid "Not available with a video wallpaper"
+msgstr "使用视频壁纸时不可用"
+
+msgid "This wallpaper could not be read"
+msgstr "无法读取这张壁纸"
+
+msgid "This wallpaper is left out"
+msgstr "这张壁纸已排除"
+
+msgid "Leave this wallpaper out"
+msgstr "排除这张壁纸"
+
+msgid "Delete the model"
+msgstr "删除模型"
+
+msgid "Also deletes the saved cut-outs and turns this off"
+msgstr "同时删除已保存的抠图并关闭此功能"
+
+msgid "subject"
+msgstr "主体"
+
+msgid "behind"
+msgstr "后面"
+
+msgid "cut out"
+msgstr "抠图"
+
+msgctxt "button"
+msgid "Download"
+msgstr "下载"

@@ -9,7 +9,7 @@ const II = path.join(__dirname, "../../../dots/.config/quickshell/ii");
 const src = fs.readFileSync(path.join(II, "services/wallpaperTone.js"), "utf8");
 assert.ok(src.startsWith(".pragma library\n"), "wallpaperTone.js is a .pragma library");
 const Tone = new Function(src.replace(/^\.pragma library\s*/, "")
-    + "\nreturn { TARGET, luminance, hslLuminance, contrast, patch, over, sideFor, ink, keepOrInk };")();
+    + "\nreturn { TARGET, luminance, hslLuminance, contrast, patch, hides, hidesOne, over, sideFor, ink, keepOrInk };")();
 const ok = name => console.log("ok: " + name);
 const near = (a, b, by) => assert.ok(Math.abs(a - b) <= (by ?? 1e-9), `${a} is not ${b}`);
 
@@ -142,3 +142,40 @@ near(Tone.over({ mean: 0.5, low: 0, high: 1, typical: 0.2 }, 0.02, 1).high, 0.02
 // white behind a black card of 70 %: the screen shows the grey 0.3
 near(Tone.over(even(1), 0, 0.7).mean, Tone.luminance(0.3, 0.3, 0.3), 1e-6);
 ok("a see-through card in front of the picture");
+
+// ---- Something in front of the text (the clock behind the wallpaper's subject, services/SubjectCut.qml): on the left
+// 0.4 of the picture, in cells of another size than the map's
+const cover = (width, height, f) => ({ width, height, cols: 32, rows: 32, cells: map(width, height, 32, 32, f).mean });
+const left = cover(1600, 900, x => x < 0.4 ? 100 : 0);
+near(Tone.hides(left, 160, 90, 0, 0, 160, 90), 0.4, 0.02);
+near(Tone.hides(left, 160, 90, 32, 20, 64, 40), 0.5, 0.03);
+near(Tone.hides(left, 160, 90, 100, 20, 60, 40), 0);
+near(Tone.hides(left, 100, 100, 0, 0, 50, 100), (0.4 - 0.21875) / (0.5 - 0.21875), 0.05); // the picture's sides cut off
+near(Tone.hides(null, 160, 90, 0, 0, 160, 90), 0);
+ok("the share of a clock that the subject would hide");
+
+const dusk = map(1600, 900, 64, 36, x => x < 0.4 ? 0.002 : 0.9);
+p = Tone.patch(dusk, 160, 90, 32, 20, 64, 40);
+assert.ok(Tone.ink(0.6, 0.8, START, p, Tone.TARGET, "").halo, "both parts seen: too mixed");
+p = Tone.patch(dusk, 160, 90, 32, 20, 64, 40, left);
+isEven(p, 0.9);
+ink = Tone.ink(0.6, 0.8, START, p, Tone.TARGET, "");
+assert.ok(ink.side === "dark" && !ink.halo, JSON.stringify(ink));
+ok("what is hidden doesn't count for the ink");
+// a cell it only touches holds the brightness of both
+isEven(Tone.patch(map(1600, 900, 64, 36, x => x < 0.45 ? 0.002 : 0.9), 160, 90, 32, 20, 64, 40, cover(1600, 900, x => x < 0.4 ? 100 : x < 0.46 ? 20 : 0)), 0.9);
+// hidden as good as whole: all of it counts, as without
+assert.deepStrictEqual(Tone.patch(dusk, 160, 90, 32, 20, 64, 40, cover(1600, 900, () => 100)), Tone.patch(dusk, 160, 90, 32, 20, 64, 40));
+ok("a cell it touches doesn't either, unless nothing would be left");
+
+// ---- What a cover can hide of one digit of a time
+near(Tone.hidesOne(left, 160, 90, 24, 20, 80, 40, 5), 1, 0.001); // the first two of five, though it is half of them all
+near(Tone.hidesOne(left, 160, 90, 60, 20, 80, 40, 5), 0.3125); // the start of the first, to the end of the cells it covers
+near(Tone.hidesOne(left, 160, 90, 80, 20, 60, 40, 5), 0);
+near(Tone.hidesOne(cover(1600, 900, (x, y) => y > 0.5 ? 100 : 0), 160, 90, 40, 20, 80, 40, 5), 0.375, 0.02); // from below
+// a digit much smaller than a cell of the grid can be gone altogether where a third of the cell is covered
+near(Tone.hidesOne(cover(1600, 900, () => 33), 160, 90, 41, 21, 1, 1, 1), 1);
+near(Tone.hidesOne(cover(1600, 900, () => 0), 160, 90, 41, 21, 1, 1, 1), 0);
+near(Tone.hidesOne(left, 160, 90, -50, 20, 40, 40, 2), 0); // beside the screen
+near(Tone.hidesOne(null, 160, 90, 0, 0, 160, 90, 5), 0);
+ok("the most the subject can hide of one digit");

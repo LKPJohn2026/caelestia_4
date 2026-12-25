@@ -19,6 +19,7 @@ Column {
     property color color: Appearance.colors.colOnSecondaryContainer
 
     property bool hourMarksEnabled: Config.options.background.widgets.clock.cookie.hourMarks
+    readonly property var times: [...children].filter(c => c.text !== undefined) // caelestia4: ClockBehindSubject
     spacing: -16
 
     Repeater {

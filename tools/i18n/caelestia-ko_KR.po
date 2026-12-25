@@ -14438,3 +14438,82 @@ msgstr "공휴일과 미리 알림"
 
 msgid "Marks public holidays in the dashboard's calendar, the desktop calendar and the bar's clock card. Worked out on this computer; extra days off announced each year are not included"
 msgstr "대시보드 캘린더, 바탕화면 캘린더, 바의 시계 카드에 공휴일을 표시합니다. 이 컴퓨터에서 계산하며, 해마다 발표되는 추가 휴일은 포함되지 않습니다"
+
+msgid "Depth"
+msgstr "깊이"
+
+msgid "Clock behind the subject"
+msgstr "피사체 뒤에 시계"
+
+msgid "The person or object in the wallpaper stands in front of the clock. Worked out on this computer. Still pictures only"
+msgstr "배경 화면 속 인물이나 사물이 시계 앞에 놓입니다. 이 컴퓨터에서 계산합니다. 정지 이미지만 됩니다"
+
+msgid "Download the model?"
+msgstr "모델을 다운로드할까요?"
+
+msgid "This needs a small model (4.6 MB) from GitHub. It is downloaded once and checked. Your pictures stay on this computer."
+msgstr "GitHub에 있는 작은 모델(4.6 MB)이 필요합니다. 한 번만 다운로드하고 검사합니다. 사진은 이 컴퓨터에 남습니다."
+
+msgid "A small model (4.6 MB) from GitHub, downloaded once"
+msgstr "GitHub의 작은 모델(4.6 MB), 한 번만 다운로드"
+
+msgid "Downloading the model…"
+msgstr "모델 다운로드 중…"
+
+msgid "The model could not be downloaded"
+msgstr "모델을 다운로드하지 못했습니다"
+
+msgid "The downloaded file is not the expected one, so it was deleted"
+msgstr "다운로드한 파일이 예상과 달라 삭제했습니다"
+
+msgid "The model isn't downloaded yet"
+msgstr "아직 모델을 다운로드하지 않았습니다"
+
+msgid "Finding the subject…"
+msgstr "피사체를 찾는 중…"
+
+msgid "The subject is in front of the clock"
+msgstr "피사체가 시계 앞에 있습니다"
+
+msgid "The subject would hide the clock, so the clock stays in front"
+msgstr "피사체가 시계를 가리게 되어 시계를 앞에 둡니다"
+
+msgid "The subject and the clock don't touch"
+msgstr "피사체와 시계가 겹치지 않습니다"
+
+msgid "This wallpaper has a clear subject"
+msgstr "이 배경 화면에는 뚜렷한 피사체가 있습니다"
+
+msgid "No clear subject in this wallpaper"
+msgstr "이 배경 화면에는 뚜렷한 피사체가 없습니다"
+
+msgid "Not available with a video wallpaper"
+msgstr "동영상 배경 화면에서는 사용할 수 없습니다"
+
+msgid "This wallpaper could not be read"
+msgstr "이 배경 화면을 읽을 수 없습니다"
+
+msgid "This wallpaper is left out"
+msgstr "이 배경 화면은 제외되었습니다"
+
+msgid "Leave this wallpaper out"
+msgstr "이 배경 화면 제외"
+
+msgid "Delete the model"
+msgstr "모델 삭제"
+
+msgid "Also deletes the saved cut-outs and turns this off"
+msgstr "저장된 오려낸 이미지도 삭제하고 이 기능을 끕니다"
+
+msgid "subject"
+msgstr "피사체"
+
+msgid "behind"
+msgstr "뒤"
+
+msgid "cut out"
+msgstr "오려내기"
+
+msgctxt "button"
+msgid "Download"
+msgstr "다운로드"

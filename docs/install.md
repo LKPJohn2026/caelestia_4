@@ -707,6 +707,12 @@ creates when missing, or sets a few keys in, aren't copied there.
   the one-line install. With `XDG_STATE_HOME` elsewhere, `~/.local/state/quickshell` and `~/.local/state/caelestia`
   become links to it. Undo: delete them (the icon only if you had none before: it isn't replaced).
 
+- **Only if you ask for it**: Nexus > Wallpaper & style > Desktop > Clock > Clock behind the subject needs a model to
+  find the person or object in a wallpaper. The switch asks before it downloads it (4.6 MB, from the rembg project's
+  release on GitHub, checked against a known hash) to `~/.local/share/caelestia4/models/u2netp.onnx`. The masks it makes
+  are in `~/.cache/caelestia4/subject`, for the 40 wallpapers shown last. The pictures never leave the computer. Undo:
+  "Delete the model" on that page removes all of it.
+
 ### Shared with your other desktops
 
 - **Which key store each browser and Electron app uses** (`tools/install-main.sh`, `tools/keyring-switch.py`, at every

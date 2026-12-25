@@ -109,6 +109,8 @@ var defaults = {
     "audio.protection.enable": false,
     "audio.protection.maxAllowed": 99,
     "audio.protection.maxAllowedIncrease": 10,
+    "background.depth.enable": false,
+    "background.depth.skip": [],
     "background.hideWhenFullscreen": true,
     "background.lockWall": "",
     "background.parallax.autoVertical": false,

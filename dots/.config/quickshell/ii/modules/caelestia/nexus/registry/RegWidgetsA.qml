@@ -813,6 +813,14 @@ QtObject {
                 keywords: [Tr.mark("quote"), Tr.mark("font"), Tr.mark("clock"), Tr.mark("text"), Tr.mark("date"), Tr.mark("follow")],
                 type: "bool"
             },
+            "e4:background.depth.enable": {
+                route: "appearance/desktop/widget.clock",
+                section: Tr.mark("Depth"),
+                title: Tr.mark("Clock behind the subject"),
+                desc: Tr.mark("The person or object in the wallpaper stands in front of the clock. Worked out on this computer. Still pictures only"),
+                keywords: [Tr.mark("clock"), Tr.mark("depth"), Tr.mark("subject"), Tr.mark("behind"), Tr.mark("cut out"), Tr.mark("foreground"), Tr.mark("wallpaper")],
+                type: "bool"
+            },
 
             // Desktop > Calendar (CalendarWidgetPage.qml)
             "e4:background.widgets.calendar.enable": {

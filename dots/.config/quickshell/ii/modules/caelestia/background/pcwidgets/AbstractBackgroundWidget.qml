@@ -151,6 +151,7 @@ AbstractWidget {
     property var toneInk: null // {side, lightness, halo}
     property string tonePath: "" // the picture last asked for
     property bool toneShown: false // colText has had one
+    property var toneCover: null // what stands in front of the widget (the clock's ClockBehindSubject): the ink is for the rest
     // The picture is too mixed for any one colour, or it moves: the text gets a soft edge of the opposite brightness
     readonly property bool textHalo: root.toneInk !== null && (root.toneInk.halo || (root.wallpaperItem?.moving ?? false))
     readonly property color haloColor: root.toneInk?.side === "dark" ? "white" : "black"
@@ -159,7 +160,8 @@ AbstractWidget {
     // The parallax slides the widgets by another amount than the wallpaper: looked up again when that has come to rest
     readonly property var toneInputs: root.wantsTone ? [root.usesTone, root.x, root.y, root.drawnWidth, root.drawnHeight,
         root.scaledScreenWidth, root.scaledScreenHeight, root.wallpaperItem.width, root.wallpaperItem.height,
-        root.wallpaperItem.sliding ?? false, root.shownPath, WallpaperTone.revision, Appearance.colors.colPrimary, root.dragging, root.groupDragActive] : null
+        root.wallpaperItem.sliding ?? false, root.shownPath, WallpaperTone.revision, Appearance.colors.colPrimary, root.dragging, root.groupDragActive,
+        root.toneCover] : null
     onToneInputsChanged: Qt.callLater(root.updateTone)
     function updateTone() {
         // asked for when it comes on, also when it is known or couldn't be read (its file may have been rewritten since),
@@ -177,7 +179,7 @@ AbstractWidget {
         }
         if (!known) return;
         const at = root.mapToItem(root.wallpaperItem, 0, 0);
-        const patch = WallpaperTone.patch(root.shownPath, root.wallpaperItem.width, root.wallpaperItem.height, at.x, at.y, root.drawnWidth, root.drawnHeight);
+        const patch = WallpaperTone.patch(root.shownPath, root.wallpaperItem.width, root.wallpaperItem.height, at.x, at.y, root.drawnWidth, root.drawnHeight, root.toneCover);
         if (!patch) return;
         root.tonePatch = patch;
         // the side it has counts only in the user's hand: at rest the ink comes from the place alone, so the lock

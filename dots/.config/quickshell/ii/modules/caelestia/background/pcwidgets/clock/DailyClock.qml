@@ -38,6 +38,8 @@ Item {
     readonly property string batteryLine: Battery.available ? Translation.tr("Battery %1% left").arg(Math.round(Battery.percentage * 100)) : ""
     readonly property string weatherIcon: Icons.getWeatherIcon(Weather.data.wCode) ?? "cloud"
 
+    readonly property var times: [loader.item?.time] // caelestia4: ClockBehindSubject
+
     implicitWidth: loader.item?.implicitWidth ?? 0
     implicitHeight: loader.item?.implicitHeight ?? 0
 
@@ -69,6 +71,7 @@ Item {
     }
 
     component TimePill: Rectangle {
+        readonly property alias label: timeLabel
         implicitWidth: timeLabel.implicitWidth + 56
         implicitHeight: 52
         radius: height / 2
@@ -95,6 +98,7 @@ Item {
     Component {
         id: badge
         ColumnLayout {
+            readonly property Item time: pill.label
             spacing: 14
             Badge {
                 Layout.preferredWidth: 130
@@ -161,7 +165,9 @@ Item {
                     implicitWidth: 52
                     implicitHeight: 52
                 }
-                TimePill {}
+                TimePill {
+                    id: pill
+                }
             }
         }
     }
@@ -169,6 +175,7 @@ Item {
     Component {
         id: morning
         ColumnLayout {
+            readonly property Item time: morningTime
             spacing: 10
             Txt {
                 text: root.greeting
@@ -215,6 +222,7 @@ Item {
                     implicitHeight: 28
                 }
                 Txt {
+                    id: morningTime
                     // caelestia4: a marker such as 午後 stays in one piece
                     text: DateTime.time.toUpperCase().split("").join(" ").replace(/([\u3040-\u9fff\uac00-\ud7af]) (?=[\u3040-\u9fff\uac00-\ud7af])/g, "$1")
                     font {
@@ -230,6 +238,7 @@ Item {
     Component {
         id: script
         ColumnLayout {
+            readonly property Item time: scriptTime
             spacing: 12
             RowLayout {
                 spacing: 10
@@ -245,6 +254,7 @@ Item {
                     implicitHeight: 40
                 }
                 Txt {
+                    id: scriptTime
                     text: DateTime.time
                     font {
                         pixelSize: 28
@@ -288,6 +298,7 @@ Item {
     Component {
         id: bold
         Rectangle {
+            readonly property Item time: boldTime
             implicitWidth: 300
             implicitHeight: boldColumn.implicitHeight + 48
             radius: Appearance.rounding.verylarge
@@ -342,6 +353,7 @@ Item {
                 RowLayout {
                     spacing: 12
                     StyledText {
+                        id: boldTime
                         text: DateTime.time
                         color: Appearance.colors.colOnPrimary
                         opacity: 0.8

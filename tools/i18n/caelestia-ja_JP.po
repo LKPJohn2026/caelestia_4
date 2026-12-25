@@ -14438,3 +14438,82 @@ msgstr "祝日とリマインダー"
 
 msgid "Marks public holidays in the dashboard's calendar, the desktop calendar and the bar's clock card. Worked out on this computer; extra days off announced each year are not included"
 msgstr "ダッシュボードのカレンダー、デスクトップのカレンダー、バーの時計カードに祝日を表示します。このPCで計算されます。毎年発表される追加の休日は含まれません"
+
+msgid "Depth"
+msgstr "奥行き"
+
+msgid "Clock behind the subject"
+msgstr "被写体の後ろに時計"
+
+msgid "The person or object in the wallpaper stands in front of the clock. Worked out on this computer. Still pictures only"
+msgstr "壁紙の人物や物が時計の手前に来ます。このPCで計算されます。静止画のみ"
+
+msgid "Download the model?"
+msgstr "モデルをダウンロードしますか？"
+
+msgid "This needs a small model (4.6 MB) from GitHub. It is downloaded once and checked. Your pictures stay on this computer."
+msgstr "GitHubにある小さなモデル（4.6 MB）が必要です。ダウンロードは一度だけで、内容が確認されます。画像はこのPCに残ります。"
+
+msgid "A small model (4.6 MB) from GitHub, downloaded once"
+msgstr "GitHubの小さなモデル（4.6 MB）。ダウンロードは一度だけ"
+
+msgid "Downloading the model…"
+msgstr "モデルをダウンロード中…"
+
+msgid "The model could not be downloaded"
+msgstr "モデルをダウンロードできませんでした"
+
+msgid "The downloaded file is not the expected one, so it was deleted"
+msgstr "ダウンロードしたファイルが想定と異なるため、削除しました"
+
+msgid "The model isn't downloaded yet"
+msgstr "モデルはまだダウンロードされていません"
+
+msgid "Finding the subject…"
+msgstr "被写体を探しています…"
+
+msgid "The subject is in front of the clock"
+msgstr "被写体が時計の手前にあります"
+
+msgid "The subject would hide the clock, so the clock stays in front"
+msgstr "被写体が時計を隠してしまうため、時計は手前のままです"
+
+msgid "The subject and the clock don't touch"
+msgstr "被写体と時計は重なっていません"
+
+msgid "This wallpaper has a clear subject"
+msgstr "この壁紙にははっきりした被写体があります"
+
+msgid "No clear subject in this wallpaper"
+msgstr "この壁紙にははっきりした被写体がありません"
+
+msgid "Not available with a video wallpaper"
+msgstr "動画の壁紙では使えません"
+
+msgid "This wallpaper could not be read"
+msgstr "この壁紙を読み込めませんでした"
+
+msgid "This wallpaper is left out"
+msgstr "この壁紙は除外されています"
+
+msgid "Leave this wallpaper out"
+msgstr "この壁紙を除外"
+
+msgid "Delete the model"
+msgstr "モデルを削除"
+
+msgid "Also deletes the saved cut-outs and turns this off"
+msgstr "保存した切り抜きも削除し、この機能をオフにします"
+
+msgid "subject"
+msgstr "被写体"
+
+msgid "behind"
+msgstr "後ろ"
+
+msgid "cut out"
+msgstr "切り抜き"
+
+msgctxt "button"
+msgid "Download"
+msgstr "ダウンロード"

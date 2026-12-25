@@ -127,12 +127,25 @@ Variants {
                     readonly property bool moving: win.videoShowing
                     readonly property bool sliding: wallLayer.slideX !== wallLayer.endX || wallLayer.slideY !== wallLayer.endY
 
+                    // where its subject is, for the clock to stand behind (pcwidgets/ClockBehindSubject.qml)
+                    readonly property Item subjectMask: mask
+
                     asynchronous: true
 
                     anchors.fill: parent
                     active: Config.background.wallpaperEnabled && !win.videoShowing
 
                     sourceComponent: Wallpaper {}
+                }
+
+                // caelestia4: never drawn itself
+                SubjectMask {
+                    id: mask
+
+                    anchors.fill: parent
+                    wallpaperPath: wallpaper.wallpaperPath
+                    settled: (wallpaper.item as Wallpaper)?.settled ?? false
+                    screenName: win.modelData.name
                 }
             }
 

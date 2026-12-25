@@ -58,9 +58,10 @@ Singleton {
         return root.grids[path] === null;
     }
 
-    // The part of the picture under a rectangle of the box it fills: {mean, low, high, typical}, or null while it isn't known
-    function patch(path: string, boxWidth: real, boxHeight: real, x: real, y: real, width: real, height: real): var {
-        return Tone.patch(root.grids[path], boxWidth, boxHeight, x, y, width, height);
+    // The part of the picture under a rectangle of the box it fills: {mean, low, high, typical}, or null while it isn't known.
+    // cover: what stands in front of the text there (ClockBehindSubject.qml's), or null
+    function patch(path: string, boxWidth: real, boxHeight: real, x: real, y: real, width: real, height: real, cover: var): var {
+        return Tone.patch(root.grids[path], boxWidth, boxHeight, x, y, width, height, cover ?? null);
     }
 
     // That part seen through a card

@@ -20,6 +20,8 @@ Item {
     implicitWidth: isVertical ? 276 : 420
     implicitHeight: isVertical ? 252 + 12 : 150
 
+    readonly property var times: [tileAFace.children[0], tileBFace.children[0], tileCFace.children[0], tileDPlain] // caelestia4: ClockBehindSubject
+
     readonly property string glyphTopLeft: DateTime.digitH0
     readonly property string glyphTopRight: DateTime.digitH1
     readonly property string glyphBottomLeft: DateTime.digitM0

@@ -19,6 +19,8 @@ ColumnLayout {
     // its height and the date below moves down, so they don't overlap
     readonly property bool cjkTime: /[\u3040-\u9fff\uac00-\ud7af]/.test(timeTextTop.text)
 
+    readonly property var times: [timeTextTop, timeBottomLoader.item] // caelestia4: ClockBehindSubject
+
     // Time
     ClockText {
         id: timeTextTop
@@ -42,6 +44,7 @@ ColumnLayout {
     }
 
     Loader {
+        id: timeBottomLoader
         Layout.topMargin: -40
         Layout.fillWidth: true
         active: clockColumn.isVertical

@@ -7,7 +7,7 @@ import Caelestia.I18n
 import qs.modules.caelestia.adapters
 import qs.modules.caelestia.nexus.common
 import qs.modules.common as E4C // caelestia4: keep (end-4's desktop clock)
-import qs.services as E4 // caelestia4: keep (PresetLayout: widget on or off, saved to the preset)
+import qs.services as E4 // caelestia4: keep (PresetLayout: widget on or off, saved to the preset; SubjectCut)
 
 // caelestia4: Wallpaper & style > Desktop > Clock (route appearance/desktop/widget.clock). One clock on the desktop:
 // Caelestia's (background.desktopClock) or end4-pC's widget (background.widgets.clock) in one of its styles. Show
@@ -160,7 +160,49 @@ PageBase {
         target: root.nState
     }
 
-    Component.onCompleted: landOnShown()
+    Component.onCompleted: {
+        landOnShown();
+        E4.SubjectCut.checkModel();
+    }
+
+    // caelestia4: a failed download was read by now; one that fails while the page is closed is said when it opens again
+    Component.onDestruction: E4.SubjectCut.downloadError = ""
+
+    // caelestia4: Depth: the wallpaper's subject in front of the clock (services/SubjectCut.qml), for every style. What
+    // this screen shows, and what came of it
+    readonly property string shownWall: nState?.screen ? Wallpapers.displayPath(Wallpapers.actualForScreen(nState.screen)) : ""
+    readonly property string depthState: E4.SubjectCut.stateOf(shownWall)
+    readonly property string depthText: {
+        if (E4.SubjectCut.downloading)
+            return Tr.tr("Downloading the model…");
+        if (E4.SubjectCut.downloadError)
+            return E4.SubjectCut.downloadError === "wrong" ? Tr.tr("The downloaded file is not the expected one, so it was deleted") : Tr.tr("The model could not be downloaded");
+        switch (depthState) {
+        case "no-model":
+            return Tr.tr("The model isn't downloaded yet");
+        case "working":
+            return Tr.tr("Finding the subject…");
+        case "refused":
+            return Tr.tr("No clear subject in this wallpaper");
+        case "video":
+            return Tr.tr("Not available with a video wallpaper");
+        case "failed":
+            return Tr.tr("This wallpaper could not be read");
+        case "left-out":
+            return Tr.tr("This wallpaper is left out");
+        case "ready":
+            switch (E4.SubjectCut.verdicts[root.nState?.screen?.name]?.verdict) {
+            case "behind":
+                return Tr.tr("The subject is in front of the clock");
+            case "front":
+                return Tr.tr("The subject would hide the clock, so the clock stays in front");
+            case "apart":
+                return Tr.tr("The subject and the clock don't touch");
+            }
+            return Tr.tr("This wallpaper has a clear subject");
+        }
+        return "";
+    }
 
     RowGroup {
         anchors.horizontalCenter: parent.horizontalCenter
@@ -400,6 +442,63 @@ PageBase {
             visible: root.shown("quote")
             setting: "e4:background.widgets.clock.quote.text"
             placeholderText: Tr.tr("Your quote")
+        }
+
+        SectionHeader {
+            text: Tr.tr("Depth")
+        }
+
+        // caelestia4: turned on without the model it asks first and stays off until that is there. Turned on in any other
+        // way (the config file, the assistant, a profile, undo) nothing is downloaded; the rows below say so then
+        ToggleRow {
+            id: depthRow
+
+            setting: "e4:background.depth.enable"
+            disabled: E4.SubjectCut.downloading
+            onToggled: {
+                if (!checked || E4.SubjectCut.model !== "none")
+                    return;
+                link.s.set(false);
+                NexusActions.steps = NexusActions.steps.slice(0, -1); // the row's step for what didn't happen
+                depthAsk.open();
+            }
+        }
+
+        InfoRow {
+            visible: !!root.depthText
+            label: root.depthText
+        }
+
+        RowButton {
+            visible: !E4.SubjectCut.downloading && E4.SubjectCut.model === "none" && (root.depthState === "no-model" || !!E4.SubjectCut.downloadError)
+            icon: "download"
+            text: Tr.trCtx("Download", "button")
+            subtext: Tr.tr("A small model (4.6 MB) from GitHub, downloaded once")
+            onClicked: depthAsk.open()
+        }
+
+        ToggleRow {
+            visible: root.depthState === "ready" || root.depthState === "left-out"
+            text: Tr.tr("Leave this wallpaper out")
+            value: root.depthState === "left-out"
+            onToggled: E4.SubjectCut.leaveOut(root.shownWall, checked)
+        }
+
+        RowButton {
+            visible: E4.SubjectCut.model === "there"
+            icon: "delete"
+            text: Tr.tr("Delete the model")
+            subtext: Tr.tr("Also deletes the saved cut-outs and turns this off")
+            onClicked: E4.SubjectCut.removeModel()
+        }
+
+        ConfirmDialog {
+            id: depthAsk
+
+            title: Tr.tr("Download the model?")
+            text: Tr.tr("This needs a small model (4.6 MB) from GitHub. It is downloaded once and checked. Your pictures stay on this computer.")
+            confirmText: Tr.trCtx("Download", "button")
+            onAccepted: E4.SubjectCut.getModel()
         }
 
         // The chosen clock's details only (Caelestia's: card and shadow; end-4's: shape, font axes, fonts)

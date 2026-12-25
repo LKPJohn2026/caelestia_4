@@ -15672,3 +15672,82 @@ msgstr "Ngày lễ và nhắc nhở"
 
 msgid "Marks public holidays in the dashboard's calendar, the desktop calendar and the bar's clock card. Worked out on this computer; extra days off announced each year are not included"
 msgstr "Đánh dấu ngày lễ trong lịch của bảng điều khiển, lịch trên màn hình nền và thẻ đồng hồ của thanh. Được tính ngay trên máy này; không gồm các ngày nghỉ thêm được công bố hằng năm"
+
+msgid "Depth"
+msgstr "Chiều sâu"
+
+msgid "Clock behind the subject"
+msgstr "Đồng hồ đứng sau chủ thể"
+
+msgid "The person or object in the wallpaper stands in front of the clock. Worked out on this computer. Still pictures only"
+msgstr "Người hoặc vật trong hình nền đứng trước đồng hồ. Được tính ngay trên máy này. Chỉ với ảnh tĩnh"
+
+msgid "Download the model?"
+msgstr "Tải mô hình xuống?"
+
+msgid "This needs a small model (4.6 MB) from GitHub. It is downloaded once and checked. Your pictures stay on this computer."
+msgstr "Tính năng này cần một mô hình nhỏ (4,6 MB) từ GitHub. Mô hình chỉ được tải một lần và được kiểm tra. Ảnh của bạn vẫn ở trên máy này."
+
+msgid "A small model (4.6 MB) from GitHub, downloaded once"
+msgstr "Một mô hình nhỏ (4,6 MB) từ GitHub, chỉ tải một lần"
+
+msgid "Downloading the model…"
+msgstr "Đang tải mô hình…"
+
+msgid "The model could not be downloaded"
+msgstr "Không tải được mô hình"
+
+msgid "The downloaded file is not the expected one, so it was deleted"
+msgstr "Tệp tải về không đúng tệp mong đợi nên đã bị xóa"
+
+msgid "The model isn't downloaded yet"
+msgstr "Chưa tải mô hình"
+
+msgid "Finding the subject…"
+msgstr "Đang tìm chủ thể…"
+
+msgid "The subject is in front of the clock"
+msgstr "Chủ thể đang ở trước đồng hồ"
+
+msgid "The subject would hide the clock, so the clock stays in front"
+msgstr "Chủ thể sẽ che mất đồng hồ, nên đồng hồ vẫn ở phía trước"
+
+msgid "The subject and the clock don't touch"
+msgstr "Chủ thể và đồng hồ không chạm nhau"
+
+msgid "This wallpaper has a clear subject"
+msgstr "Hình nền này có chủ thể rõ ràng"
+
+msgid "No clear subject in this wallpaper"
+msgstr "Hình nền này không có chủ thể rõ ràng"
+
+msgid "Not available with a video wallpaper"
+msgstr "Không dùng được với hình nền video"
+
+msgid "This wallpaper could not be read"
+msgstr "Không đọc được hình nền này"
+
+msgid "This wallpaper is left out"
+msgstr "Hình nền này được bỏ qua"
+
+msgid "Leave this wallpaper out"
+msgstr "Bỏ qua hình nền này"
+
+msgid "Delete the model"
+msgstr "Xóa mô hình"
+
+msgid "Also deletes the saved cut-outs and turns this off"
+msgstr "Cũng xóa các phần cắt đã lưu và tắt tính năng này"
+
+msgid "subject"
+msgstr "chủ thể"
+
+msgid "behind"
+msgstr "phía sau"
+
+msgid "cut out"
+msgstr "cắt ra"
+
+msgctxt "button"
+msgid "Download"
+msgstr "Tải xuống"

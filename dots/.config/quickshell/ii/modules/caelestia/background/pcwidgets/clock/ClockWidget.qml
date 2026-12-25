@@ -27,6 +27,11 @@ AbstractBackgroundWidget {
     }
     property bool wallpaperSafetyTriggered: false
     needsColText: clockStyle === "digital" || clockStyle === "daily"
+    toneCover: depth.cover
+    // caelestia4: a soft edge (textHalo is only for the styles without a card). Not with a colour picked by hand, nor for
+    // the daily clock's bold variant, which has a card
+    readonly property bool clockHalo: textHalo && customClockColorKey === ""
+        && !(clockStyle === "daily" && Config.options.background.widgets.clock.daily.variant === "bold")
     x: snapToDevice(forceCenter ? ((root.screenWidth - root.drawnWidth) / 2) : targetX) // caelestia4: snapped
     y: snapToDevice(forceCenter ? ((root.screenHeight - root.drawnHeight) / 2) : targetY)
     visibleWhenLocked: true
@@ -51,59 +56,74 @@ AbstractBackgroundWidget {
         anchors.centerIn: parent
         spacing: 10
 
-        // caelestia4: around the clock and "Locked" (textHalo is only for the styles without a card). Not with a colour
-        // picked by hand, nor for the daily clock's bold variant, which has a card
-        layer.enabled: root.textHalo && root.customClockColorKey === ""
-            && !(root.clockStyle === "daily" && Config.options.background.widgets.clock.daily.variant === "bold")
-        layer.textureSize: Qt.size(width * root.renderScale, height * root.renderScale)
-        layer.effect: TextHalo {
-            halo: root.haloColor
-        }
+        // caelestia4: behind the wallpaper's subject (background.depth). The clock alone: the cookie and pixel clocks'
+        // quote under it and "Locked" stay in front. The digital clock's quote is a line of its text and goes with it
+        ClockBehindSubject {
+            id: depth
 
-        FadeLoader {
-            id: cookieClockLoader
             anchors.horizontalCenter: parent.horizontalCenter
-            shown: root.clockStyle === "cookie" && (root.shouldShow)
-            fade: false
-            sourceComponent: CookieClock {
-                anchors.horizontalCenter: parent.horizontalCenter
-                wallpaperItem: root.wallpaperItem
-                originX: root.x
-                originY: root.y
-            }
-        }
+            visible: root.shouldShow
+            implicitWidth: clocks.implicitWidth
+            implicitHeight: clocks.implicitHeight
+            picture: root.wallpaperItem
+            held: root.dragging || root.groupDragActive
+            times: ({ cookie: cookieClockLoader, digital: digitalClockLoader, daily: dailyClockLoader, pixel: pixelClockLoader })[root.clockStyle]?.item?.times ?? []
 
-        FadeLoader {
-            id: digitalClockLoader
-            anchors.horizontalCenter: parent.horizontalCenter
-            shown: root.clockStyle === "digital" && (root.shouldShow)
-            fade: false
-            sourceComponent: DigitalClock {
-                colText: root.resolvedClockColor
-                textHorizontalAlignment: root.textHorizontalAlignment
-            }
-        }
+            Column {
+                id: clocks
 
-        FadeLoader {
-            id: dailyClockLoader
-            anchors.horizontalCenter: parent.horizontalCenter
-            shown: root.clockStyle === "daily" && (root.shouldShow)
-            fade: false
-            sourceComponent: DailyClock {
-                colText: root.resolvedClockColor
-                colAccent: root.readable(Appearance.colors.colPrimary)
-            }
-        }
+                layer.enabled: root.clockHalo
+                layer.textureSize: Qt.size(width * root.renderScale, height * root.renderScale)
+                layer.effect: TextHalo {
+                    halo: root.haloColor
+                }
 
-        FadeLoader {
-            id: pixelClockLoader
-            anchors.horizontalCenter: parent.horizontalCenter
-            shown: root.clockStyle === "pixel" && (root.shouldShow)
-            fade: false
-            sourceComponent: PixelClock {
-                wallpaperItem: root.wallpaperItem
-                originX: root.x
-                originY: root.y
+                FadeLoader {
+                    id: cookieClockLoader
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    shown: root.clockStyle === "cookie" && (root.shouldShow)
+                    fade: false
+                    sourceComponent: CookieClock {
+                        anchors.horizontalCenter: parent.horizontalCenter
+                        wallpaperItem: root.wallpaperItem
+                        originX: root.x
+                        originY: root.y
+                    }
+                }
+
+                FadeLoader {
+                    id: digitalClockLoader
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    shown: root.clockStyle === "digital" && (root.shouldShow)
+                    fade: false
+                    sourceComponent: DigitalClock {
+                        colText: root.resolvedClockColor
+                        textHorizontalAlignment: root.textHorizontalAlignment
+                    }
+                }
+
+                FadeLoader {
+                    id: dailyClockLoader
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    shown: root.clockStyle === "daily" && (root.shouldShow)
+                    fade: false
+                    sourceComponent: DailyClock {
+                        colText: root.resolvedClockColor
+                        colAccent: root.readable(Appearance.colors.colPrimary)
+                    }
+                }
+
+                FadeLoader {
+                    id: pixelClockLoader
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    shown: root.clockStyle === "pixel" && (root.shouldShow)
+                    fade: false
+                    sourceComponent: PixelClock {
+                        wallpaperItem: root.wallpaperItem
+                        originX: root.x
+                        originY: root.y
+                    }
+                }
             }
         }
 
@@ -116,6 +136,11 @@ AbstractBackgroundWidget {
 
         StatusRow {
             anchors.horizontalCenter: parent.horizontalCenter
+            layer.enabled: root.clockHalo && saysSomething
+            layer.textureSize: Qt.size(width * root.renderScale, height * root.renderScale)
+            layer.effect: TextHalo {
+                halo: root.haloColor
+            }
         }
     }
 
@@ -123,6 +148,7 @@ AbstractBackgroundWidget {
         id: statusText
         implicitHeight: statusTextBg.implicitHeight
         implicitWidth: statusTextBg.implicitWidth
+        readonly property bool saysSomething: statusTextBg.visible // caelestia4
         StyledRectangularShadow {
             target: statusTextBg
             visible: statusTextBg.visible && root.clockStyle === "cookie"

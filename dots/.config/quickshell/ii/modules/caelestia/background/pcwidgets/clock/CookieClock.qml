@@ -38,8 +38,19 @@ Item {
     readonly property int clockMinute: DateTime.clock.minutes
     readonly property int clockSecond: DateTime.clock.seconds
 
+    // caelestia4: for ClockBehindSubject: the middle of the dial, where both hands begin (which way they point can be seen
+    // there; their ends move, and the clock would change with them), and the digits
+    readonly property var times: [dialMiddle].concat(timeColumnLoader.item?.times ?? [])
+
     implicitWidth: implicitSize
     implicitHeight: implicitSize
+
+    Item {
+        id: dialMiddle
+        anchors.centerIn: parent
+        width: root.implicitSize / 2
+        height: width
+    }
 
     function applyStyle(sides, dialStyle, hourHandStyle, minuteHandStyle, secondHandStyle, dateStyle) {
         Config.options.background.widgets.clock.cookie.sides = sides

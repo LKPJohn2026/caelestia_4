@@ -14,6 +14,7 @@ Item {
     id: root
 
     property bool completed
+    readonly property bool settled: impl.settled // caelestia4: no transition is on its way (SubjectMask.qml)
 
     Component.onCompleted: completed = true
 

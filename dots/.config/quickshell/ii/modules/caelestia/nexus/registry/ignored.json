@@ -23,6 +23,7 @@
     "e4:apps.terminal": "No reader. caelestia4 uses ~/.config/xdg-terminals.list and c:general.apps.terminal (pages/AppsPage.qml:57)",
     "e4:apps.update": "No reader. Updates run through modules/caelestia/adapters/SystemUpdates.qml and scripts/caelestia4/system-update.sh, not this command",
     "e4:apps.volumeMixer": "No reader. Only end-4's sidebar launched it. caelestia4 has the Caelestia audio popout and Nexus > Audio > App volumes",
+    "e4:background.depth.skip": "Wallpapers left out of the clock's place behind the subject: written by \"Leave this wallpaper out\" on the clock's page, for the wallpaper that is on",
     "e4:background.hideWhenFullscreen": "Read only by end-4's own background (modules/ii/background in upstream); caelestia4's modules/caelestia/background/Background.qml and PcWidgetsLoader.qml never read it, nothing under dots/ or scripts/ does",
     "e4:background.lockWall": "Lock screen wallpaper of the applied preset: written by preset import",
     "e4:background.parallax.autoVertical": "Nothing in caelestia4 reads it: modules/caelestia/background/Background.qml:65 reads only parallax.vertical, enableWorkspace, workspaceZoom, widgetsFactor",
