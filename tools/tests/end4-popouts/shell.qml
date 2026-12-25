@@ -531,7 +531,9 @@ ShellRoot {
         wait("the popout opens", () => root.isOpen());
         step("top geometry", () => {
             const x = root.keepAlong(root.centreOf(gIcons, "audio").x - root.insetLeft - p.nonAnimWidth / 2, panels.width, p.nonAnimWidth);
-            check(root.seen.mid > 0 && root.seen.bad === "", "top bar, in the middle of opening: the visible part grows down from the bar's edge, never over the bar"
+            // (No picture from the middle is fine here: the first opening loads the whole content, which can take a slow
+            // machine longer than the animation. The top edge is watched again below, with the content there)
+            check(root.seen.bad === "", "top bar, in the middle of opening: the visible part grows down from the bar's edge, never over the bar"
                 + (root.seen.bad ? ": " + root.seen.bad : ` (${root.seen.mid} frames)`));
             check(root.near(clip.x, x) && clip.y === 2 && clip.width === p.nonAnimWidth && clip.height === p.nonAnimHeight && root.near(p.x, 0) && root.near(p.y, 0),
                 `top bar, open: under the icon, 2 px past the reserved edge (${clip.x}, ${clip.y}; ${clip.width} x ${clip.height})`);
@@ -734,7 +736,7 @@ ShellRoot {
         });
 
         // ================= the other edges straight at the driver: they open at the edge and, above all, close
-        for (const edge of ["bottom", "left", "right"]) {
+        for (const edge of ["top", "bottom", "left", "right"]) {
             step(edge + ": open", () => {
                 root.setEdge(edge);
                 root.seen = {
@@ -747,7 +749,9 @@ ShellRoot {
                     root.seen.mid += 1;
                     const s = clip.offsetScale;
                     let bad = false;
-                    if (edge === "bottom")
+                    if (edge === "top")
+                        bad = clip.y !== 46 - root.insetTop || !root.near(clip.height, p.implicitHeight * (1 - s)) || !root.near(p.y, (-p.implicitHeight - 5) * s) || p.x !== 0;
+                    else if (edge === "bottom")
                         bad = !root.near(clip.y + clip.height, panels.height + root.insetBottom - 46) || !root.near(clip.height, p.implicitHeight * (1 - s))
                             || !root.near(p.y, 5 * s) || p.x !== 0;
                     else if (edge === "left")
@@ -766,7 +770,8 @@ ShellRoot {
                     + (root.seen.bad ? ": " + root.seen.bad : ` (${root.seen.mid} frames)`));
                 const w = p.nonAnimWidth;
                 const h = p.nonAnimHeight;
-                const want = edge === "bottom" ? [root.keepAlong(400 - root.insetLeft - w / 2, panels.width, w), panels.height + root.insetBottom - 46 - h]
+                const want = edge === "top" ? [root.keepAlong(400 - root.insetLeft - w / 2, panels.width, w), 46 - root.insetTop]
+                    : edge === "bottom" ? [root.keepAlong(400 - root.insetLeft - w / 2, panels.width, w), panels.height + root.insetBottom - 46 - h]
                     : edge === "left" ? [46 - root.insetLeft, root.keepAlong(400 - root.insetTop - h / 2, panels.height, h)]
                     : [panels.width + root.insetRight - 46 - w, root.keepAlong(400 - root.insetTop - h / 2, panels.height, h)];
                 check(root.near(clip.x, want[0]) && root.near(clip.y, want[1]) && clip.width === w && clip.height === h && root.near(p.x, 0) && root.near(p.y, 0),
