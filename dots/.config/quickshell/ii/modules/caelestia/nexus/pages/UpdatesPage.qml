@@ -159,6 +159,7 @@ PageBase {
         SystemUpdates.checkAurService();
         SystemUpdates.checkShutdownService();
         PasswordlessSudo.checkSetup();
+        E4.ShellGuard.refresh();
     }
     // (the clone's folder, where tools/aur-update-service.sh is, comes with the first check)
     onC4Changed: {
@@ -419,6 +420,19 @@ PageBase {
                 if (root.c4.path && !SystemUpdates.terminalOpen)
                     SystemUpdates.setShutdownService(true);
             }
+        }
+
+        // caelestia4: a new version of the shell that doesn't start (scripts/caelestia4/shell-guard.sh). Going back by hand
+        // is for when there is no shell to press a button in: docs/install.md has the command
+        ToggleRow {
+            setting: "e4:updates.returnToLastGood"
+        }
+
+        InfoRow {
+            icon: "history"
+            label: Tr.tr("Last good version")
+            value: E4.ShellGuard.lastGood ? root.shortWhen(E4.ShellGuard.lastGood) : ""
+            subtext: E4.ShellGuard.lastGood ? "" : Tr.tr("None yet: it is saved 45 seconds after the shell starts")
         }
 
         // caelestia4: Passwordless sudo for a while (PasswordlessSudo; the button is in the utilities panel's quick toggles):

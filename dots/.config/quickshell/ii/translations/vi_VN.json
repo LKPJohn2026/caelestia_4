@@ -2013,5 +2013,12 @@
   "Select the whole code with a little space around it": "Hãy chọn trọn mã, chừa một chút khoảng trống xung quanh",
   "Couldn't read the QR code": "Không đọc được mã QR",
   "Install the package %1": "Hãy cài gói %1",
-  "Open link": "Mở liên kết"
+  "Open link": "Mở liên kết",
+  "The shell doesn't start, though this version worked before. Log: %1": "Shell không khởi động được, dù phiên bản này trước đây vẫn chạy. Nhật ký: %1",
+  "The shell doesn't start. Log: %1": "Shell không khởi động được. Nhật ký: %1",
+  "The shell doesn't start, and there is no good version to return to. Log: %1": "Shell không khởi động được và không có phiên bản tốt nào để quay lại. Nhật ký: %1",
+  "The shell doesn't start, and the last good version couldn't be put back. Log: %1": "Shell không khởi động được và không khôi phục được phiên bản tốt gần nhất. Nhật ký: %1",
+  "The shell doesn't start since the Qt update. Open a terminal and run: %1": "Shell không khởi động được từ khi cập nhật Qt. Hãy mở cửa sổ dòng lệnh và chạy: %1",
+  "The new version of the shell didn't start": "Phiên bản shell mới không khởi động được",
+  "The last good version is back. The new one was kept in %1": "Đã quay lại phiên bản tốt gần nhất. Phiên bản mới được giữ trong %1"
 }

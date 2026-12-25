@@ -3,6 +3,8 @@
 # Idempotent; run again after pulling. Needs: sudo pacman -S --needed uwsm  (provides uwsm + uwsm-app).
 #
 #  - env:   dots/.config/uwsm/env-hyprland -> ~/.config/uwsm/ (and dots-extra/uwsm/env-hyprland.d/* if missing)
+#  - guard: shell-guard.sh -> ~/.local/lib/caelestia4/ (a copy outside the shell's folder; caelestia4-shell runs it to
+#           bring the last good version back when a new one doesn't start)
 #  - units: dots/.config/systemd/user/caelestia4-* -> ~/.config/systemd/user/, WantedBy=graphical-session.target
 #           with ConditionEnvironment=CAELESTIA4_UWSM=1 (set only by the uwsm Hyprland env, so Plasma skips them).
 #           Not wanted by wayland-session@hyprland.desktop.target: a target is ordered after what it wants, uwsm
@@ -35,6 +37,10 @@ done
 
 # default terminal for uwsm -T (xdg-terminal-exec spec); a user choice, so only if missing
 [[ -e "$CFG/xdg-terminals.list" ]] && say "kept $CFG/xdg-terminals.list" || { install -m644 "$REPO/dots/.config/xdg-terminals.list" "$CFG/xdg-terminals.list"; say "installed $CFG/xdg-terminals.list"; }
+
+# what the shell's unit runs before a start and after an end: first, so the unit never names a file that isn't there
+install -Dm755 "$REPO/dots/.config/quickshell/ii/scripts/caelestia4/shell-guard.sh" "$HOME/.local/lib/caelestia4/shell-guard.sh"
+say "installed ~/.local/lib/caelestia4/shell-guard.sh"
 
 # units
 mkdir -p "$CFG/systemd/user"

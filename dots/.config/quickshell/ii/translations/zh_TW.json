@@ -1204,5 +1204,12 @@
   "Select the whole code with a little space around it": "請選取整個 QR 碼，並在四周留一點空白",
   "Couldn't read the QR code": "無法讀取 QR 碼",
   "Install the package %1": "請安裝套件 %1",
-  "Open link": "開啟連結"
+  "Open link": "開啟連結",
+  "The shell doesn't start, though this version worked before. Log: %1": "Shell 無法啟動，但這個版本先前可以正常執行。記錄：%1",
+  "The shell doesn't start. Log: %1": "Shell 無法啟動。記錄：%1",
+  "The shell doesn't start, and there is no good version to return to. Log: %1": "Shell 無法啟動，也沒有可還原的正常版本。記錄：%1",
+  "The shell doesn't start, and the last good version couldn't be put back. Log: %1": "Shell 無法啟動，也無法還原上一個正常版本。記錄：%1",
+  "The shell doesn't start since the Qt update. Open a terminal and run: %1": "Qt 更新後 Shell 無法啟動。請開啟終端機並執行：%1",
+  "The new version of the shell didn't start": "新版本的 Shell 無法啟動",
+  "The last good version is back. The new one was kept in %1": "已還原上一個正常版本。新版本保留在 %1"
 }

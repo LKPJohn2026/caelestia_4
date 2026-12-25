@@ -16,7 +16,7 @@ Then log out and pick **Hyprland (uwsm-managed)**.
 | | plain Hyprland | uwsm |
 |---|---|---|
 | Environment | `hypr/hyprland/env.lua`, `hypr/custom/env.lua` (`hl.env`) | `~/.config/uwsm/env-hyprland` (repo: `dots/.config/uwsm/`) + `env-hyprland.d/caelestia4-local.sh` (repo: `dots-extra/uwsm/`), exported to systemd/D-Bus |
-| Shell | child of Hyprland | `caelestia4-shell.service` (Restart=on-failure, journald, session-graphical.slice); Ctrl+Super+R restarts the unit |
+| Shell | child of Hyprland | `caelestia4-shell.service` (Restart=on-failure, journald, session-graphical.slice); Ctrl+Super+R restarts the unit. Three failed starts of a new version bring the last good one back (`shell-guard.sh`, install.md > Updating) |
 | Clipboard history, GeoClue agent | exec in `execs.lua` | `caelestia4-cliphist@{text,image}`, `caelestia4-geoclue-agent` |
 | Copied text after its app closes | gone | stays: `caelestia4-clip-persist` (if `wl-clip-persist` is installed), see below |
 | EasyEffects | exec in `execs.lua` (if installed) | `caelestia4-easyeffects` (if installed), background-graphical.slice |

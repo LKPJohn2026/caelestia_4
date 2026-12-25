@@ -1204,5 +1204,12 @@
   "Select the whole code with a little space around it": "コード全体を、周りに少し余白を入れて選択してください",
   "Couldn't read the QR code": "QRコードを読み取れませんでした",
   "Install the package %1": "パッケージ%1をインストールしてください",
-  "Open link": "リンクを開く"
+  "Open link": "リンクを開く",
+  "The shell doesn't start, though this version worked before. Log: %1": "シェルが起動しません。このバージョンは以前は動作していました。ログ: %1",
+  "The shell doesn't start. Log: %1": "シェルが起動しません。ログ: %1",
+  "The shell doesn't start, and there is no good version to return to. Log: %1": "シェルが起動せず、戻せる正常なバージョンもありません。ログ: %1",
+  "The shell doesn't start, and the last good version couldn't be put back. Log: %1": "シェルが起動せず、最後に正常だったバージョンにも戻せませんでした。ログ: %1",
+  "The shell doesn't start since the Qt update. Open a terminal and run: %1": "Qtの更新後、シェルが起動しません。ターミナルを開いて実行してください: %1",
+  "The new version of the shell didn't start": "新しいバージョンのシェルが起動しませんでした",
+  "The last good version is back. The new one was kept in %1": "最後に正常だったバージョンに戻しました。新しいバージョンは%1に残してあります"
 }

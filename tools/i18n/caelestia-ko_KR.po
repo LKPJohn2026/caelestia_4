@@ -13822,3 +13822,24 @@ msgstr "%1(%2)"
 msgctxt "how much of an AI plan can be used"
 msgid "Limit"
 msgstr "한도"
+
+msgid "Return to the last good version"
+msgstr "마지막 정상 버전으로 되돌리기"
+
+msgid "If a new version of the shell fails to start three times, the version that worked before comes back by itself. The new one is kept"
+msgstr "새 버전의 셸이 세 번 시작에 실패하면 전에 작동하던 버전으로 자동으로 되돌아갑니다. 새 버전은 보관됩니다"
+
+msgid "Last good version"
+msgstr "마지막 정상 버전"
+
+msgid "None yet: it is saved 45 seconds after the shell starts"
+msgstr "아직 없음: 셸이 시작되고 45초 후에 저장됩니다"
+
+msgid "rollback"
+msgstr "롤백"
+
+msgid "recovery"
+msgstr "복구"
+
+msgid "backup"
+msgstr "백업"

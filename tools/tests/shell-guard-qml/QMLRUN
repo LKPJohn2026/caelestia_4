@@ -1,0 +1,3 @@
+Needs this fork's Quickshell (qs); runs offscreen with a made-up home, a stub notify-send on PATH and a stub
+shell-guard.sh, no desktop and no notification server. tools/ci-qml.sh runs it (run.sh, passing on its SMOKE OK line):
+tools/tests/shell-guard-qml/run.sh

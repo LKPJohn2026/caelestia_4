@@ -1204,5 +1204,12 @@
   "Select the whole code with a little space around it": "请选中整个二维码，并在四周留一点空白",
   "Couldn't read the QR code": "无法读取二维码",
   "Install the package %1": "请安装软件包 %1",
-  "Open link": "打开链接"
+  "Open link": "打开链接",
+  "The shell doesn't start, though this version worked before. Log: %1": "Shell 无法启动，但此版本以前可以正常运行。日志：%1",
+  "The shell doesn't start. Log: %1": "Shell 无法启动。日志：%1",
+  "The shell doesn't start, and there is no good version to return to. Log: %1": "Shell 无法启动，也没有可恢复的正常版本。日志：%1",
+  "The shell doesn't start, and the last good version couldn't be put back. Log: %1": "Shell 无法启动，也未能恢复上一个正常版本。日志：%1",
+  "The shell doesn't start since the Qt update. Open a terminal and run: %1": "Qt 更新后 Shell 无法启动。请打开终端并运行：%1",
+  "The new version of the shell didn't start": "新版本的 Shell 未能启动",
+  "The last good version is back. The new one was kept in %1": "已恢复上一个正常版本。新版本保留在 %1"
 }

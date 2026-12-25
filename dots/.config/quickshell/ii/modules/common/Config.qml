@@ -1084,6 +1084,9 @@ Singleton {
                 // caelestia4: the shell's Shutdown and Restart install what needs no password first
                 // (modules/caelestia/adapters/SessionCommands.qml; off by default)
                 property bool updateBeforePowerOff: false
+                // caelestia4: a new version of the shell that fails to start three times is replaced by the last one that
+                // ran (scripts/caelestia4/shell-guard.sh reads it here; a file it can't read counts as on)
+                property bool returnToLastGood: true
             }
             
             property JsonObject wallpaperSelector: JsonObject {

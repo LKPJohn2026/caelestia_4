@@ -678,6 +678,7 @@ var defaults = {
     "updates.adviseUpdateThreshold": 75,
     "updates.checkInterval": 120,
     "updates.enableCheck": true,
+    "updates.returnToLastGood": true,
     "updates.stronglyAdviseUpdateThreshold": 200,
     "updates.updateBeforePowerOff": false,
     "waffles.actionCenter.toggles": [

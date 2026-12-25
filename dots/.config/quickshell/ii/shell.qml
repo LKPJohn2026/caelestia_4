@@ -53,6 +53,7 @@ ShellRoot {
         Wallpapers.load()
         WorkspacePresets.load()
         WallpaperShuffle.load() // caelestia4: the wallpaper that changes by itself (background.wallpaperShuffle)
+        ShellGuard.load() // caelestia4: marks this version as one that runs, and tells about a return to it
         CrashWatch.load() // caelestia4: the crash hand-off's watch (ai.handoff.crashes)
     }
 

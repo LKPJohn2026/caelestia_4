@@ -37,6 +37,15 @@ QtObject {
                 keywords: [Tr.mark("updates"), Tr.mark("shutdown"), Tr.mark("restart"), Tr.mark("reboot"), Tr.mark("power off"), Tr.mark("poweroff"), Tr.mark("automatic"), Tr.mark("pacman"), Tr.mark("aur")],
                 type: "bool"
             },
+            // caelestia4: end-4's config.json key, read by scripts/caelestia4/shell-guard.sh when the shell's unit has ended
+            "e4:updates.returnToLastGood": {
+                route: "updates",
+                section: Tr.mark("System"),
+                title: Tr.mark("Return to the last good version"),
+                desc: Tr.mark("If a new version of the shell fails to start three times, the version that worked before comes back by itself. The new one is kept"),
+                keywords: [Tr.mark("updates"), Tr.mark("rollback"), Tr.mark("restore"), Tr.mark("recovery"), Tr.mark("backup"), Tr.mark("crash")],
+                type: "bool"
+            },
             // caelestia4: Passwordless sudo for a while: not a setting (it ends by itself), so a title and search words only;
             // the page's row is found through ActionMark
             "x:updates.passwordlessSudo": {

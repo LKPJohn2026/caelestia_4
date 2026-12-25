@@ -43,6 +43,8 @@ failure a copy is kept at `~/.local/state/caelestia4/hyprland-lockfail.log`. The
 
 **The bar and panels are gone.** The shell is not running or hangs.
 Check `systemctl --user status caelestia4-shell.service` and its journal. The unit restarts itself after a crash.
+A new version that fails to start three times is replaced by the last good one. This shows what happened, in one line:
+`~/.local/lib/caelestia4/shell-guard.sh status`. Its `restore` command replaces the shell's files: only the user runs it.
 If it is stopped, follow the restart rules in [shell.md](shell.md) and ask first.
 
 **A setting did not apply.**

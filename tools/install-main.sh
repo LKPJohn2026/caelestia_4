@@ -433,4 +433,7 @@ if command -v uwsm >/dev/null && command -v uwsm-app >/dev/null; then
 else
   warn "uwsm is not installed: sudo pacman -S --needed uwsm, then tools/uwsm-setup.sh"
 fi
+if [[ -r "$STATE/caelestia4/shell-guard/good/fingerprint" ]]; then
+  say "if the new version of the shell fails to start three times, the one that worked before comes back by itself"
+fi
 say "done. Log out and pick 'Hyprland (uwsm-managed)' on the login screen."

@@ -13822,3 +13822,24 @@ msgstr "%1（%2）"
 msgctxt "how much of an AI plan can be used"
 msgid "Limit"
 msgstr "上限"
+
+msgid "Return to the last good version"
+msgstr "最後に正常だったバージョンに戻す"
+
+msgid "If a new version of the shell fails to start three times, the version that worked before comes back by itself. The new one is kept"
+msgstr "新しいバージョンのシェルが3回起動に失敗すると、以前動作していたバージョンに自動で戻ります。新しいバージョンは残ります"
+
+msgid "Last good version"
+msgstr "最後に正常だったバージョン"
+
+msgid "None yet: it is saved 45 seconds after the shell starts"
+msgstr "まだありません: シェルの起動から45秒後に保存されます"
+
+msgid "rollback"
+msgstr "ロールバック"
+
+msgid "recovery"
+msgstr "復旧"
+
+msgid "backup"
+msgstr "バックアップ"

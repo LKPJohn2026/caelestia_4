@@ -379,6 +379,26 @@ those). With the AUR update service on, it says when the service was installed f
 `sudo tools/aur-update-service.sh enable` then. XDG autostart was masked for this session by earlier versions, and stays so until you run
 `systemctl --user unmask wayland-session-xdg-autostart@hyprland.desktop.target`.
 
+**When a new version of the shell doesn't start,** the last one that worked comes back by itself, so you aren't left
+without a bar or a settings window. Once a version has run for 45 seconds the shell keeps a copy of it (its QML and the
+two plugins it was built with); if a version that never got that far then ends with an error three times, the copy is put
+back, the shell starts from it and a notification says where the new version was kept
+(`~/.local/state/caelestia4/shell-guard/failed-<time>`). Settings, packages and the rest of an update stay as they are.
+Nexus > Updates > *Return to the last good version* turns this off, and shows when the last good copy was made.
+
+By hand, also from a text console (Ctrl+Alt+F3), for a version that starts but doesn't work right:
+
+```bash
+~/.local/lib/caelestia4/shell-guard.sh restore            # the last good version
+~/.local/lib/caelestia4/shell-guard.sh restore previous   # the good one before that
+systemctl --user restart caelestia4-shell
+```
+
+If the last good version doesn't start either, a line of text on the screen says so and names the log. It can't help when
+the copy was built for another Qt minor version than the one installed now: then that line says to run the update, which
+rebuilds the shell. And it doesn't notice a shell that hangs without ending, one that starts but looks wrong, or one that
+crashes later than 10 seconds after its start, which Quickshell starts again by itself. A `~/.config/quickshell/ii` that is a link (to your clone, say) is neither copied nor replaced.
+
 If `git pull` says the histories diverged, one of two things happened:
 
 - You have commits of your own and the repo moved on: `git pull --rebase` as usual.
@@ -640,13 +660,15 @@ creates when missing, or sets a few keys in, aren't copied there.
     `caelestia4-clip-persist` (`wl-clip-persist`), `caelestia4-fcitx5`, `caelestia4-easyeffects`, `caelestia4-kdeconnectd`, `caelestia4-kdeconnect-indicator`; enabled
     for `graphical-session.target` but started only in this session (`ConditionEnvironment=CAELESTIA4_UWSM=1`); and
     the drop-in `app-graphical.slice.d/caelestia4-oomd.conf`;
+  - `~/.local/lib/caelestia4/shell-guard.sh`, which `caelestia4-shell` runs before each start and after each end (the
+    return to the last good version, see Updating);
   - `~/.local/share/wayland-sessions/hyprland.desktop`, the entry `uwsm start hyprland.desktop` reads;
   - `~/.config/xdg-terminals.list`, when missing;
   - copies of the fcitx5, KDE Connect and GeoClue autostart entries in `~/.config/autostart/` with
     `NotShowIn=Hyprland`, when that unit is enabled and you had no copy.
 
   Undo: `systemctl --user disable caelestia4-shell caelestia4-sni-watcher caelestia4-cliphist@text caelestia4-cliphist@image caelestia4-geoclue-agent caelestia4-clip-persist caelestia4-fcitx5 caelestia4-easyeffects caelestia4-kdeconnectd caelestia4-kdeconnect-indicator`,
-  delete `env-hyprland`, the units and the drop-in, then `systemctl --user daemon-reload`. `caelestia4-local.sh`,
+  delete `env-hyprland`, the units, the drop-in and `~/.local/lib/caelestia4`, then `systemctl --user daemon-reload`. `caelestia4-local.sh`,
   `hyprland.desktop`, `xdg-terminals.list` and the autostart copies are only written when missing: delete them only if
   you had none before.
 - **Built or fetched for you**: the Caelestia QML plugin in `~/.local/lib/qt6/qml/Caelestia`
@@ -654,7 +676,8 @@ creates when missing, or sets a few keys in, aren't copied there.
   Python 3.12 into `~/.local/share/uv`); the PGP keys the AUR sources are signed with, in your gpg keyring (step 5 names
   each one). Undo: delete the folders, `gpg --delete-keys KEYID`.
 - **State and logs**: `~/.config/caelestia4/` (`repo`: the clone's path; `push-denylist` if you made one),
-  `~/.local/state/caelestia4/` (install and update logs, backups), `~/.local/state/caelestia`, `~/.cache/caelestia`,
+  `~/.local/state/caelestia4/` (install and update logs, backups; in `shell-guard`, at most two good versions of the
+  shell and two that failed, about 45 MB each, which take next to nothing extra on btrfs), `~/.local/state/caelestia`, `~/.cache/caelestia`,
   `~/.local/share/icons/illogical-impulse.svg`; the clone itself in `~/.local/share/caelestia_4` (or `$C4_DIR`) after
   the one-line install. With `XDG_STATE_HOME` elsewhere, `~/.local/state/quickshell` and `~/.local/state/caelestia`
   become links to it. Undo: delete them (the icon only if you had none before: it isn't replaced).

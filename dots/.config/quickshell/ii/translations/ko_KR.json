@@ -1204,5 +1204,12 @@
   "Select the whole code with a little space around it": "코드 전체를 주변 여백이 조금 있도록 선택하세요",
   "Couldn't read the QR code": "QR 코드를 읽지 못했습니다",
   "Install the package %1": "%1 패키지를 설치하세요",
-  "Open link": "링크 열기"
+  "Open link": "링크 열기",
+  "The shell doesn't start, though this version worked before. Log: %1": "셸이 시작되지 않습니다. 이 버전은 전에는 작동했습니다. 로그: %1",
+  "The shell doesn't start. Log: %1": "셸이 시작되지 않습니다. 로그: %1",
+  "The shell doesn't start, and there is no good version to return to. Log: %1": "셸이 시작되지 않으며 되돌릴 정상 버전도 없습니다. 로그: %1",
+  "The shell doesn't start, and the last good version couldn't be put back. Log: %1": "셸이 시작되지 않으며 마지막 정상 버전으로 되돌리지도 못했습니다. 로그: %1",
+  "The shell doesn't start since the Qt update. Open a terminal and run: %1": "Qt 업데이트 이후 셸이 시작되지 않습니다. 터미널을 열고 실행하세요: %1",
+  "The new version of the shell didn't start": "새 버전의 셸이 시작되지 않았습니다",
+  "The last good version is back. The new one was kept in %1": "마지막 정상 버전으로 되돌렸습니다. 새 버전은 %1에 보관했습니다"
 }
