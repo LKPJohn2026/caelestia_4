@@ -1,58 +1,67 @@
-# tools/ci-lint.sh on every push to main and every pull request (the QML checks: .github/workflows/qml.yml). It only
-# reads the files: the job has read-only access and no secrets, so pull requests from forks run it the same way.
+# tools/ci-lint.sh on every push to main, every pull request, once a week and by hand (the QML checks:
+# .github/workflows/qml.yml), as a normal user in the same Arch container the QML job uses: Arch is what the shell runs
+# on, and tools/ci/local.sh lint makes the same container on your computer. It only reads the files: the job has
+# read-only access and no secrets, so pull requests from forks run it the same way (no pull_request_target).
+# Nothing is cached. The weekly run is there because Arch rolls: a new shellcheck, Python or Lua that finds something
+# turns main red instead of someone's first pull request.
 name: Lint
 
 on:
   push:
     branches: [main]
   pull_request:
+  schedule:
+    - cron: "11 5 * * 1"
+  workflow_dispatch:
 
 permissions:
   contents: read
 
-# Only a pull request's newer push cancels its older run: pushes to main each keep their result
+# One group per event: the weekly and manual runs (on main) never cancel a push's run or are cancelled by one. Only a
+# pull request's newer push cancels its older run; on main a run waits for the one before it
 concurrency:
   group: lint-${{ github.event_name }}-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+defaults:
+  run:
+    shell: bash
 
 jobs:
   lint:
     runs-on: ubuntu-latest
     timeout-minutes: 25
+    # The rolling tag on purpose, not a digest: the first step upgrades the whole system (pacman -Syu) anyway
+    container: archlinux:base-devel
+    env:
+      CI: "true"
+      # The steps run as root and as builder on a checkout neither owns: git may read it anyway
+      GIT_CONFIG_COUNT: "1"
+      GIT_CONFIG_KEY_0: safe.directory
+      GIT_CONFIG_VALUE_0: "*"
     steps:
+      - name: pacman keys and git
+        # Before the checkout: without git, actions/checkout downloads a tarball, and ci-lint.sh asks git which files
+        # there are. So it can't be a script of the repo: qml.yml has the same step (change both).
+        # 3 tries 30 s apart; pacman's download sandbox is turned off only if the container can't give it Landlock
+        run: |
+          pacman-key --init
+          pacman-key --populate archlinux
+          ns=()
+          for attempt in 1 2 3; do
+            pacman -Syu --noconfirm --needed "${ns[@]}" git 2>&1 | tee /tmp/pacman.log && exit 0
+            if [ "${#ns[@]}" -eq 0 ] && grep -qiE 'landlock|sandbox' /tmp/pacman.log; then ns=(--disable-sandbox); continue; fi
+            echo "::warning::pacman failed (attempt $attempt of 3)"
+            [ "$attempt" -lt 3 ] && sleep 30
+          done
+          exit 1
+
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: Tools
-        # What ci-lint.sh and its tests (tools/tests/*/run.*) need, and only what the runner image lacks (it usually
-        # has python3, node, jq, shellcheck, visudo and PyGObject, not luac or lua: tools/tests/agent-binds runs
-        # nexus-keybinds.py, which needs lua; msgfmt checks the translations). Ubuntu's mirrors fail now and then (DNS,
-        # a mirror down): apt retries each download, each apt-get is cut off after 3 minutes, and the step is tried 3
-        # times a minute apart before the job fails. ci-lint.sh and the tests fail on anything still missing (CI=true)
-        run: |
-          has_gi() { python3 -I -c "import gi; gi.require_version('Gio', '2.0')" 2>/dev/null; }
-          need=()
-          command -v python3 >/dev/null || need+=(python3)
-          command -v node >/dev/null || need+=(nodejs)
-          { command -v luac5.4 >/dev/null || command -v luac >/dev/null; } &&
-            { command -v lua5.4 >/dev/null || command -v lua >/dev/null; } || need+=(lua5.4)
-          command -v jq >/dev/null || need+=(jq)
-          command -v shellcheck >/dev/null || need+=(shellcheck)
-          command -v msgfmt >/dev/null || need+=(gettext)
-          PATH="$PATH:/usr/sbin:/sbin" command -v visudo >/dev/null || need+=(sudo)
-          has_gi || need+=(python3-gi gir1.2-glib-2.0)
-          [ "${#need[@]}" -eq 0 ] && { echo "all tools there"; exit 0; }
-          echo "installing: ${need[*]}"
-          for attempt in 1 2 3; do
-            timeout 180 sudo apt-get -o Acquire::Retries=5 update -qq &&
-              timeout 180 sudo apt-get -o Acquire::Retries=5 install -y -qq "${need[@]}" && exit 0
-            echo "::warning::apt-get failed (attempt $attempt of 3)"
-            [ "$attempt" -lt 3 ] && sleep 60
-          done
-          exit 1
-      - name: tools/ci-lint.sh
-        env:
-          CI: "true"
-        # exec: GitHub signals only the step's own process when the job is cancelled or out of time, and a bash waiting for
-        # the script would keep it to itself. This way the log says which tests were still running
-        run: exec tools/ci-lint.sh
+
+      - name: Packages
+        run: tools/ci/arch-deps.sh lint
+
+      - name: tools/ci-lint.sh (as builder)
+        run: runuser -u builder -- env HOME=/home/builder tools/ci-lint.sh

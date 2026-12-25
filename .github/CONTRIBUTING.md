@@ -22,6 +22,11 @@ first: it says what the fork covers and when to ask before writing code.
 - **Anything outside `$HOME`** (sudo, `/etc`, PAM, system services) must be opt-in, print what it will do before
   doing it, and have a way back.
 - **Test it on your machine**, and say in the pull request what you tested and what you couldn't. For shell changes:
+  - `tools/ci/local.sh`: both of CI's jobs, side by side, in the same Arch container and set up by the same scripts, so
+    it doesn't depend on what your computer has. It checks the files as they are, uncommitted ones too, and needs
+    `podman`, without root. The first run (and one a week) downloads and builds for about 5 minutes, later ones take
+    about one. `tools/ci/local.sh lint` or `qml` runs one of them, `--clean` removes what it keeps; the top of the
+    script says the rest. It runs the two scripts below, which you can also start by themselves:
   - Both scripts below run in a sandbox (`tools/ci/sandbox.sh`): no test can reach your session, your files or the
     network, or power the computer off. A new test that names a tool that could needs the sandbox's line too:
     `ci-lint.sh` says so.
@@ -40,8 +45,8 @@ first: it says what the fork covers and when to ask before writing code.
     `systemctl --user restart caelestia4-shell.service`, then
     `journalctl --user -u caelestia4-shell.service -b`. No new warnings.
 - **CI** runs both on every pull request, forks included, with read-only access and no secrets:
-  - `.github/workflows/lint.yml` runs `tools/ci-lint.sh` on Ubuntu in about a minute.
-  - `.github/workflows/qml.yml` runs `tools/ci-qml.sh` in an Arch container. It first builds this fork's Quickshell
+  - `.github/workflows/lint.yml` runs `tools/ci-lint.sh` in an Arch container, in about a minute.
+  - `.github/workflows/qml.yml` runs `tools/ci-qml.sh` in the same one. It first builds this fork's Quickshell
     from `packaging/caelestia4-quickshell`, the Caelestia plugin, and libcava and M3Shapes from pinned upstream
     sources (`tools/ci/`). These builds are cached, but pull requests only read the cache, so a pull request that
     changes the Quickshell package, the plugin or a `.po` file builds them again. That takes a few minutes, for the

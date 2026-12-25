@@ -3,6 +3,8 @@
 # container, then plugin-smoke, acp-loop (the agent backend against the stub agent), the native module's own tests
 # (native-hypr, native-colour) and compile-check run as a normal user, compile-check in a private headless sway. The
 # job has read-only access and no secrets, so pull requests from forks run it the same way (no pull_request_target).
+# tools/ci/local.sh qml does the same on your computer, in the same container and with the same scripts: a build added
+# here is added there too.
 # Caches: the built Quickshell package, the installed plugin, the installed native module and the pinned libcava and
 # M3Shapes builds, each keyed on its sources (the build scripts and the CMake around the plugin too), on the Qt versions
 # (the plugin uses Qt's private API), on the versions of the other libraries it links (a soname bump there breaks a
@@ -55,7 +57,8 @@ jobs:
       FRESH: ${{ github.event_name == 'schedule' }}
     steps:
       - name: pacman keys and git
-        # Before the checkout: without git, actions/checkout downloads a tarball and can't fetch the submodule.
+        # Before the checkout: without git, actions/checkout downloads a tarball and can't fetch the submodule. So it
+        # can't be a script of the repo: lint.yml has the same step (change both).
         # 3 tries 30 s apart; pacman's download sandbox is turned off only if the container can't give it Landlock
         run: |
           pacman-key --init
@@ -75,7 +78,7 @@ jobs:
           persist-credentials: false
 
       - name: Packages
-        run: tools/ci/arch-deps.sh
+        run: tools/ci/arch-deps.sh qml
 
       - name: Cache keys
         id: keys
