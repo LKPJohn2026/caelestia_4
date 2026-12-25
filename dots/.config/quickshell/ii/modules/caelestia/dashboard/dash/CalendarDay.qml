@@ -16,15 +16,9 @@ Item {
     id: root
 
     required property string day
-    property var deleted: []
 
     readonly property var holidays: E4.CalendarEvents.holidaysOn(day)
     readonly property string lunar: E4.CalendarEvents.country === "VN" ? E4.CalendarEvents.lunarText(day) : ""
-    readonly property var rows: {
-        const gone = deleted.map(e => e.id);
-        const all = [...E4.CalendarEvents.eventsOn(day).filter(e => !gone.includes(e.id)), ...deleted];
-        return all.sort((a, b) => a.time < b.time ? -1 : a.time > b.time ? 1 : 0);
-    }
 
     signal closed
     signal stepped(days: int)
@@ -38,13 +32,18 @@ Item {
     }
 
     onDayChanged: {
-        deleted = [];
         input.isError = false;
         input.text = E4.CalendarEvents.drafts[day] ?? "";
     }
     Component.onCompleted: {
         input.text = E4.CalendarEvents.drafts[day] ?? "";
         input.forceActiveFocus();
+    }
+
+    E4.CalendarDayRows {
+        id: list
+
+        day: root.day
     }
 
     // (in the line, Escape clears it first)
@@ -124,11 +123,11 @@ Item {
             Layout.fillWidth: true
             Layout.fillHeight: true
             clip: true
-            model: root.rows
+            model: list.rows
 
             StyledText {
                 anchors.centerIn: parent
-                visible: root.rows.length === 0
+                visible: list.rows.length === 0
                 text: E4.Translation.tr("No events")
                 color: Colours.palette.m3outline
             }
@@ -137,7 +136,7 @@ Item {
                 id: row
 
                 required property var modelData
-                readonly property bool gone: root.deleted.some(e => e.id === modelData.id)
+                readonly property bool gone: modelData.gone
 
                 width: ListView.view.width
                 spacing: Tokens.spacing.small
@@ -145,7 +144,7 @@ Item {
                 StyledText {
                     Layout.leftMargin: Tokens.padding.small
                     visible: !row.gone
-                    text: E4.CalendarEvents.timeText(row.modelData)
+                    text: E4.CalendarEvents.timeText(row.modelData.event)
                     color: Colours.palette.m3primary
                     font: Tokens.font.label.medium
                 }
@@ -153,7 +152,7 @@ Item {
                 StyledText {
                     Layout.fillWidth: true
                     Layout.leftMargin: row.gone ? Tokens.padding.small : 0
-                    text: row.gone ? E4.Translation.tr("Event deleted") : row.modelData.title
+                    text: row.gone ? E4.Translation.tr("Event deleted") : row.modelData.event.title
                     color: row.gone ? Colours.palette.m3outline : Colours.palette.m3onSurface
                     elide: Text.ElideRight
                 }
@@ -164,16 +163,7 @@ Item {
                     font: Tokens.font.icon.small
                     padding: Tokens.padding.extraSmall
                     Accessible.name: row.gone ? E4.Translation.tr("Undo") : E4.Translation.tr("Delete")
-                    onClicked: {
-                        const event = row.modelData;
-                        if (row.gone) {
-                            root.deleted = root.deleted.filter(e => e.id !== event.id);
-                            E4.CalendarEvents.restore(event);
-                        } else {
-                            root.deleted = [...root.deleted, event];
-                            E4.CalendarEvents.remove(event.id);
-                        }
-                    }
+                    onClicked: list.toggle(row.modelData)
                 }
             }
         }

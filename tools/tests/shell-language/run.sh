@@ -57,7 +57,7 @@ cp -R "$II" "$shell" || exit 2
 # shellcheck source=tools/lib-fill-submodules.sh
 source tools/lib-fill-submodules.sh
 fill_submodules "$shell" || exit 2
-keep=(AppLauncher AppSearch Audio Battery BluetoothStatus DateTime GlobalFocusGrab HyprlandData HyprlandXkb
+keep=(AppLauncher AppSearch Audio Battery BluetoothStatus CalendarEvents DateTime GlobalFocusGrab HyprlandData HyprlandXkb
   MprisController Network ResourceUsage SystemInfo TimerService Todo TrayService Translation)
 args=()
 for k in "${keep[@]}"; do args+=(! -name "$k.qml"); done

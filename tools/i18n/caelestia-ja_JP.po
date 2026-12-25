@@ -14158,9 +14158,6 @@ msgstr "時刻のある予定の何分前に知らせるか。時刻のない予
 msgid "Lunar dates"
 msgstr "旧暦の日付"
 
-msgid "Marks public holidays in the dashboard's calendar. Worked out on this computer; extra days off announced each year are not included"
-msgstr "ダッシュボードのカレンダーに祝日を表示します。このPCで計算されます。毎年発表される追加の休日は含まれません"
-
 msgid "Remind me"
 msgstr "通知のタイミング"
 
@@ -14208,3 +14205,12 @@ msgstr "ベトナム"
 
 msgid "week"
 msgstr "週"
+
+msgid "For every calendar of the shell, under Language & region"
+msgstr "シェルのすべてのカレンダー共通。「言語と地域」にあります"
+
+msgid "Holidays and reminders"
+msgstr "祝日とリマインダー"
+
+msgid "Marks public holidays in the dashboard's calendar, the desktop calendar and the bar's clock card. Worked out on this computer; extra days off announced each year are not included"
+msgstr "ダッシュボードのカレンダー、デスクトップのカレンダー、バーの時計カードに祝日を表示します。このPCで計算されます。毎年発表される追加の休日は含まれません"

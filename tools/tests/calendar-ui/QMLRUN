@@ -1,0 +1,3 @@
+Needs this fork's Quickshell (qs), the Caelestia plugin and QtTest (Qt's own, in qt6-declarative); runs offscreen with a
+made-up home, no desktop. tools/ci-qml.sh runs it (run.sh, passing on its SMOKE OK line):
+tools/tests/calendar-ui/run.sh

@@ -63,6 +63,13 @@ PageBase {
             setting: "e4:background.widgets.calendar.placementStrategy"
         }
 
-        // caelestia4: no Advanced section: the calendar has no other options (it follows the app language)
+        // caelestia4: no Advanced section: the holidays and the reminders are the same for every calendar, and are set
+        // once (the names of the days follow the app language)
+        NavRow {
+            icon: "event"
+            text: Tr.tr("Holidays and reminders")
+            subtext: Tr.tr("For every calendar of the shell, under Language & region")
+            onClicked: root.nState.navigate("language#e4:calendar.holidays")
+        }
     }
 }

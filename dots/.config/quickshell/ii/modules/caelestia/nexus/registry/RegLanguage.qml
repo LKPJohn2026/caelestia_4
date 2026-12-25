@@ -52,7 +52,7 @@ QtObject {
                 route: "language",
                 section: Tr.mark("Calendar"),
                 title: Tr.mark("Holidays"),
-                desc: Tr.mark("Marks public holidays in the dashboard's calendar. Worked out on this computer; extra days off announced each year are not included"),
+                desc: Tr.mark("Marks public holidays in the dashboard's calendar, the desktop calendar and the bar's clock card. Worked out on this computer; extra days off announced each year are not included"),
                 keywords: [Tr.mark("calendar"), Tr.mark("holiday"), Tr.mark("public holiday"), Tr.mark("day off"), Tr.mark("tet"), Tr.mark("vietnam")],
                 type: "enum",
                 options: [

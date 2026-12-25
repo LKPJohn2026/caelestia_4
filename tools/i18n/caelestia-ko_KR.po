@@ -14158,9 +14158,6 @@ msgstr "시간이 있는 일정을 얼마나 전에 알릴지 정합니다. 시�
 msgid "Lunar dates"
 msgstr "음력 날짜"
 
-msgid "Marks public holidays in the dashboard's calendar. Worked out on this computer; extra days off announced each year are not included"
-msgstr "대시보드 캘린더에 공휴일을 표시합니다. 이 컴퓨터에서 계산하며, 해마다 발표되는 추가 휴일은 포함되지 않습니다"
-
 msgid "Remind me"
 msgstr "알림 시점"
 
@@ -14208,3 +14205,12 @@ msgstr "베트남"
 
 msgid "week"
 msgstr "주"
+
+msgid "For every calendar of the shell, under Language & region"
+msgstr "셸의 모든 캘린더에 적용되며 “언어 및 지역”에 있습니다"
+
+msgid "Holidays and reminders"
+msgstr "공휴일과 미리 알림"
+
+msgid "Marks public holidays in the dashboard's calendar, the desktop calendar and the bar's clock card. Worked out on this computer; extra days off announced each year are not included"
+msgstr "대시보드 캘린더, 바탕화면 캘린더, 바의 시계 카드에 공휴일을 표시합니다. 이 컴퓨터에서 계산하며, 해마다 발표되는 추가 휴일은 포함되지 않습니다"

@@ -15392,9 +15392,6 @@ msgstr "Nhắc trước bao lâu với sự kiện có giờ. Sự kiện không
 msgid "Lunar dates"
 msgstr "Ngày âm lịch"
 
-msgid "Marks public holidays in the dashboard's calendar. Worked out on this computer; extra days off announced each year are not included"
-msgstr "Đánh dấu ngày lễ trong lịch của bảng điều khiển. Được tính ngay trên máy này; không gồm các ngày nghỉ thêm được công bố hằng năm"
-
 msgid "Remind me"
 msgstr "Nhắc tôi"
 
@@ -15442,3 +15439,12 @@ msgstr "việt nam"
 
 msgid "week"
 msgstr "tuần"
+
+msgid "For every calendar of the shell, under Language & region"
+msgstr "Cho mọi lịch của shell, trong Ngôn ngữ & khu vực"
+
+msgid "Holidays and reminders"
+msgstr "Ngày lễ và nhắc nhở"
+
+msgid "Marks public holidays in the dashboard's calendar, the desktop calendar and the bar's clock card. Worked out on this computer; extra days off announced each year are not included"
+msgstr "Đánh dấu ngày lễ trong lịch của bảng điều khiển, lịch trên màn hình nền và thẻ đồng hồ của thanh. Được tính ngay trên máy này; không gồm các ngày nghỉ thêm được công bố hằng năm"
