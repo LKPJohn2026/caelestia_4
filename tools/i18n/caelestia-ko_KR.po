@@ -74,6 +74,12 @@ msgstr "창 1개"
 msgid "7-day forecast"
 msgstr "7일 예보"
 
+msgid "Hourly forecast"
+msgstr "시간별 예보"
+
+msgid "The percentage is the chance of rain in that hour"
+msgstr "퍼센트는 해당 시간의 강수 확률입니다"
+
 msgid "A medium chroma palette. The primary palette's hue is different from the seed colour, for variety."
 msgstr "채도가 중간인 팔레트입니다. 다양성을 위해 주요 팔레트의 색조가 기준 색상과 다릅니다."
 
@@ -1309,6 +1315,10 @@ msgstr ", "
 msgctxt "forecast column"
 msgid "Today"
 msgstr "오늘"
+
+msgctxt "forecast column"
+msgid "Now"
+msgstr "지금"
 
 msgctxt "idle inhibitor"
 msgid "Keep awake"

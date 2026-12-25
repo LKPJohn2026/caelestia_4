@@ -231,7 +231,9 @@ Item {
             Component {
                 id: weatherComponent
 
-                WeatherTab {}
+                WeatherTab {
+                    chromeHeight: tabs.implicitHeight + tabs.anchors.topMargin + viewWrapper.anchors.margins * 2 // caelestia4: what nonAnimHeight adds
+                }
             }
 
             // caelestia4: Todo / Timer tabs (end-4's Todo and TimerService, Caelestia UI)

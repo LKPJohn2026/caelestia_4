@@ -77,6 +77,12 @@ msgstr "1 cửa sổ"
 msgid "7-day forecast"
 msgstr "Dự báo 7 ngày"
 
+msgid "Hourly forecast"
+msgstr "Dự báo theo giờ"
+
+msgid "The percentage is the chance of rain in that hour"
+msgstr "Phần trăm là khả năng có mưa trong giờ đó"
+
 msgid "A medium chroma palette. The primary palette's hue is different from the seed colour, for variety."
 msgstr "Bảng màu độ bão hòa vừa. Sắc độ chính khác với màu gốc để tạo sự đa dạng."
 
@@ -1330,6 +1336,10 @@ msgstr ", "
 msgctxt "forecast column"
 msgid "Today"
 msgstr "Hôm nay"
+
+msgctxt "forecast column"
+msgid "Now"
+msgstr "Bây giờ"
 
 msgctxt "idle inhibitor"
 msgid "Keep awake"

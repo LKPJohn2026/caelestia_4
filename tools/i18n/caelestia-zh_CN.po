@@ -74,6 +74,12 @@ msgstr "1 个窗口"
 msgid "7-day forecast"
 msgstr "7 天预报"
 
+msgid "Hourly forecast"
+msgstr "逐小时预报"
+
+msgid "The percentage is the chance of rain in that hour"
+msgstr "百分比是该小时的降雨概率"
+
 msgid "A medium chroma palette. The primary palette's hue is different from the seed colour, for variety."
 msgstr "中等彩度的调色板。主色调色板的色相与种子颜色不同，更富变化。"
 
@@ -1309,6 +1315,10 @@ msgstr ", "
 msgctxt "forecast column"
 msgid "Today"
 msgstr "今天"
+
+msgctxt "forecast column"
+msgid "Now"
+msgstr "现在"
 
 msgctxt "idle inhibitor"
 msgid "Keep awake"

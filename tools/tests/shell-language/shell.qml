@@ -40,7 +40,12 @@ ShellRoot {
         const T = Svc.Translation;
         const name = T.locale.name;
         for (const [kind, want] of Object.entries(wanted))
-            same(kind === "default" ? T.formatPattern(when, "ddd, dd/MM") : kind === "short" ? T.formatPattern(when, "dd/MM") : kind === "time" ? T.formatTime(when) : T.formatDate(when, kind), want, `${name} ${kind}`);
+            same(kind === "default" ? T.formatPattern(when, "ddd, dd/MM") : kind === "short" ? T.formatPattern(when, "dd/MM") : kind === "time" ? T.formatTime(when) : kind === "hours" ? hours() : T.formatDate(when, kind), want, `${name} ${kind}`);
+    }
+
+    // Hours alone: midnight, 9:00, noon and 14:00
+    function hours(): string {
+        return [0, 9, 12, 14].map(h => Svc.Translation.formatHour(new Date(2026, 11, 24, h))).join(", ");
     }
 
     ServiceLoader {}
@@ -64,6 +69,9 @@ ShellRoot {
     readonly property var steps: Quickshell.env("MIXED") ? mixedSteps : [
         () => {
             both("ja_JP", "ja_JP", "a language picked for end-4's parts alone becomes the shell's");
+            dates({
+                hours: "00:00, 09:00, 12:00, 14:00"
+            });
             CC.GlobalConfig.services.clockFormat = CC.ClockFormat.TwelveHour;
         },
         () => {
@@ -75,7 +83,8 @@ ShellRoot {
                 weekdayNarrow: "木",
                 default: "12月24日(木)",
                 short: "12/24",
-                time: "午後3:04"
+                time: "午後3:04",
+                hours: "午前12時, 午前9時, 午後12時, 午後2時"
             });
             check(Svc.Translation.timeParts(when).markerFirst, "ja_JP: the marker comes first");
             const T = Svc.Translation;
@@ -89,7 +98,8 @@ ShellRoot {
                 monthYear: "2026년 12월",
                 full: "2026년 12월 24일 목요일",
                 default: "12월 24일 (목)",
-                time: "오후 3:04"
+                time: "오후 3:04",
+                hours: "오전 12시, 오전 9시, 오후 12시, 오후 2시"
             });
             language.ui = "nonsense";
         },
@@ -103,7 +113,15 @@ ShellRoot {
                 weekdayMonthDay: "12月24日星期四",
                 weekdayNarrow: "四",
                 default: "12月24日 周四",
-                time: "下午3:04"
+                time: "下午3:04",
+                hours: "上午12时, 上午9时, 下午12时, 下午2时"
+            });
+            general.language = "zh_TW";
+        },
+        () => {
+            both("zh_TW", "zh_TW", "the other Chinese");
+            dates({
+                hours: "上午12時, 上午9時, 下午12時, 下午2時"
             });
             language.ui = "fr_FR";
         },
@@ -122,7 +140,8 @@ ShellRoot {
                 weekdayMonthDay: "Thứ Năm, 24 tháng 12",
                 weekdayNarrow: "T5",
                 default: "Thứ 5, 24/12",
-                time: "3:04 CH"
+                time: "3:04 CH",
+                hours: "12 SA, 9 SA, 12 CH, 2 CH"
             });
             language.ui = "ja_JP";
             general.language = "en_US";
@@ -136,7 +155,8 @@ ShellRoot {
                 weekdayMonthDay: "Thursday, December 24",
                 weekdayNarrow: "Th",
                 default: "Thu, 12/24",
-                time: "3:04 PM"
+                time: "3:04 PM",
+                hours: "12 AM, 9 AM, 12 PM, 2 PM"
             });
             const T = Svc.Translation;
             same([T.duration(0), T.duration(93784), T.duration(93784, 3), T.duration(86700, 3), T.duration(90)].join(", "),

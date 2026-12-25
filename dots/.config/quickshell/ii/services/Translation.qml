@@ -227,6 +227,21 @@ Singleton {
         return root.locale.name.startsWith("ko") ? `${parts.marker} ${parts.time}` : parts.marker + parts.time;
     }
 
+    // An hour alone, for a row of them: "14:00" with the 24-hour clock, else "2 PM", 午後2時, 오후 2시
+    function formatHour(date) {
+        const parts = root.timeParts(date);
+        if (!parts.marker)
+            return root.locale.toString(date, "hh:00");
+        const hour = date.getHours() % 12 || 12;
+        if (!parts.markerFirst)
+            return `${hour} ${parts.marker}`;
+        const lang = root.locale.name;
+        if (lang.startsWith("ko"))
+            return `${parts.marker} ${hour}시`;
+        // Japanese and traditional Chinese write 時, simplified Chinese 时
+        return parts.marker + hour + (lang.startsWith("ja") || /Hant|TW|HK|MO/.test(lang) ? "時" : "时");
+    }
+
     // A length of time, its `parts` largest units (2 when left out, at most 3), without the ones that are zero:
     // "2 d 3 h", "2日3時間". Whole patterns, so a language can leave out the spaces between them
     function duration(seconds, parts) {

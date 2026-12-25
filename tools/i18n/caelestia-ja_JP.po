@@ -74,6 +74,12 @@ msgstr "ウィンドウ1個"
 msgid "7-day forecast"
 msgstr "7日間の予報"
 
+msgid "Hourly forecast"
+msgstr "1時間ごとの予報"
+
+msgid "The percentage is the chance of rain in that hour"
+msgstr "パーセントはその1時間の降水確率です"
+
 msgid "A medium chroma palette. The primary palette's hue is different from the seed colour, for variety."
 msgstr "中程度の彩度のパレットです。変化をつけるため、プライマリパレットの色相はシードカラーと異なります。"
 
@@ -1309,6 +1315,10 @@ msgstr ", "
 msgctxt "forecast column"
 msgid "Today"
 msgstr "今日"
+
+msgctxt "forecast column"
+msgid "Now"
+msgstr "現在"
 
 msgctxt "idle inhibitor"
 msgid "Keep awake"

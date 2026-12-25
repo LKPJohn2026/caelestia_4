@@ -8,6 +8,7 @@ import Caelestia.Config
 import Caelestia.I18n
 import qs.modules.caelestia.utils
 import qs.services as E4 // caelestia4: keep (Translation: times in the chosen language)
+import "../utils/hourly.js" as Hourly // caelestia4: the hours of the forecast, in the location's own time
 
 Singleton {
     id: root
@@ -283,24 +284,11 @@ Singleton {
                 });
             forecast = forecastList;
 
-            const hourlyList = [];
-            const now = new Date();
-            for (let i = 0; i < json.hourly.time.length; i++) {
-                const time = new Date(json.hourly.time[i].replace("T", " "));
-
-                if (time < now)
-                    continue;
-
-                hourlyList.push({
-                    timestamp: json.hourly.time[i],
-                    hour: time.getHours(),
-                    tempC: Math.round(json.hourly.temperature_2m[i]),
-                    precipChance: json.hourly.precipitation_probability[i],
-                    weatherCode: json.hourly.weather_code[i],
-                    icon: Icons.getWeatherIcon(json.hourly.weather_code[i])
-                });
-            }
-            hourlyForecast = hourlyList;
+            // caelestia4: all 7 days are kept, and what shows them finds the hour it is (hourly.js): the list is only made
+            // anew when an answer comes, and a PC can sleep for days between two of them
+            hourlyForecast = Hourly.parse(json, 7 * 24).map(e => Object.assign(e, {
+                    icon: Hourly.iconAt(Icons.getWeatherIcon(e.weatherCode), e.night)
+                }));
         });
     }
 
@@ -310,7 +298,7 @@ Singleton {
 
         const [lat, lon] = loc.split(",").map(s => s.trim());
         const baseUrl = "https://api.open-meteo.com/v1/forecast";
-        const params = ["latitude=" + lat, "longitude=" + lon, "hourly=weather_code,temperature_2m,precipitation_probability", "daily=weather_code,temperature_2m_max,temperature_2m_min,sunrise,sunset", "current=temperature_2m,relative_humidity_2m,apparent_temperature,is_day,weather_code,wind_speed_10m", "timezone=auto", "forecast_days=7"];
+        const params = ["latitude=" + lat, "longitude=" + lon, "hourly=weather_code,temperature_2m,precipitation_probability,is_day", "daily=weather_code,temperature_2m_max,temperature_2m_min,sunrise,sunset", "current=temperature_2m,relative_humidity_2m,apparent_temperature,is_day,weather_code,wind_speed_10m", "timezone=auto", "forecast_days=7"];
 
         return baseUrl + "?" + params.join("&");
     }
