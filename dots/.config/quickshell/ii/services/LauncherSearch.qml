@@ -166,6 +166,80 @@ Singleton {
         }
     }
 
+    // caelestia4: the rows for a text that nothing else matches, also for the launcher's mixed list (AppList.qml),
+    // which leaves `query` empty: that starts a qalc process at each key. Made of the text alone
+    function appResults(text: string): var {
+        return AppSearch.fuzzyQuery(StringUtils.cleanPrefix(text, Config.options.search.prefix.app)).map(entry => {
+            return resultComp.createObject(null, {
+                type: Translation.tr("App"),
+                id: entry.id,
+                name: entry.name,
+                iconName: entry.icon,
+                iconType: LauncherSearchResult.IconType.System,
+                verb: Translation.tr("Open"),
+                execute: () => {
+                    // caelestia4: through AppLauncher (uwsm: own unit; Terminal=true apps open in the default terminal)
+                    AppLauncher.launch(entry);
+                },
+                comment: entry.comment,
+                runInTerminal: entry.runInTerminal,
+                genericName: entry.genericName,
+                keywords: entry.keywords,
+                actions: entry.actions.map(action => {
+                    return resultComp.createObject(null, {
+                        name: action.name,
+                        iconName: action.icon,
+                        iconType: LauncherSearchResult.IconType.System,
+                        execute: () => {
+                            AppLauncher.launchAction(entry, action); // caelestia4: uwsm handles Terminal=true
+                        }
+                    });
+                })
+            });
+        });
+    }
+
+    function commandResult(text: string): var {
+        return resultComp.createObject(null, {
+            name: StringUtils.cleanPrefix(text, Config.options.search.prefix.shellCommand).replace("file://", ""),
+            verb: Translation.tr("Run"),
+            type: Translation.tr("Command"),
+            fontType: LauncherSearchResult.FontType.Monospace,
+            iconName: 'terminal',
+            iconType: LauncherSearchResult.IconType.Material,
+            execute: () => {
+                let cleanedCommand = text.replace("file://", "");
+                cleanedCommand = StringUtils.cleanPrefix(cleanedCommand, Config.options.search.prefix.shellCommand);
+                if (cleanedCommand.startsWith(Config.options.search.prefix.shellCommand)) {
+                    cleanedCommand = cleanedCommand.slice(Config.options.search.prefix.shellCommand.length);
+                }
+                // caelestia4: sudo commands in the default terminal (uwsm -T), others as their own unit
+                if (text.startsWith('sudo'))
+                    AppLauncher.execInTerminal(["fish", "-C", cleanedCommand]);
+                else
+                    AppLauncher.exec(["bash", "-c", cleanedCommand]);
+            }
+        });
+    }
+
+    function webResult(text: string): var {
+        return resultComp.createObject(null, {
+            name: StringUtils.cleanPrefix(text, Config.options.search.prefix.webSearch),
+            verb: Translation.tr("Search"),
+            type: Translation.tr("Web search"),
+            iconName: 'travel_explore',
+            iconType: LauncherSearchResult.IconType.Material,
+            execute: () => {
+                let query = StringUtils.cleanPrefix(text, Config.options.search.prefix.webSearch);
+                let url = Config.options.search.engineBaseUrl + query;
+                for (let site of Config.options.search.excludedSites) {
+                    url += ` -site:${site}`;
+                }
+                Qt.openUrlExternally(url);
+            }
+        });
+    }
+
     property list<var> results: {
         // Search results are handled here
         ////////////////// Skip? //////////////////
@@ -255,69 +329,9 @@ Singleton {
                 Quickshell.clipboardText = root.mathResult;
             }
         });
-        const appResultObjects = AppSearch.fuzzyQuery(StringUtils.cleanPrefix(root.query, Config.options.search.prefix.app)).map(entry => {
-            return resultComp.createObject(null, {
-                type: Translation.tr("App"),
-                id: entry.id,
-                name: entry.name,
-                iconName: entry.icon,
-                iconType: LauncherSearchResult.IconType.System,
-                verb: Translation.tr("Open"),
-                execute: () => {
-                    // caelestia4: through AppLauncher (uwsm: own unit; Terminal=true apps open in the default terminal)
-                    AppLauncher.launch(entry);
-                },
-                comment: entry.comment,
-                runInTerminal: entry.runInTerminal,
-                genericName: entry.genericName,
-                keywords: entry.keywords,
-                actions: entry.actions.map(action => {
-                    return resultComp.createObject(null, {
-                        name: action.name,
-                        iconName: action.icon,
-                        iconType: LauncherSearchResult.IconType.System,
-                        execute: () => {
-                            AppLauncher.launchAction(entry, action); // caelestia4: uwsm handles Terminal=true
-                        }
-                    });
-                })
-            });
-        });
-        const commandResultObject = resultComp.createObject(null, {
-            name: StringUtils.cleanPrefix(root.query, Config.options.search.prefix.shellCommand).replace("file://", ""),
-            verb: Translation.tr("Run"),
-            type: Translation.tr("Command"),
-            fontType: LauncherSearchResult.FontType.Monospace,
-            iconName: 'terminal',
-            iconType: LauncherSearchResult.IconType.Material,
-            execute: () => {
-                let cleanedCommand = root.query.replace("file://", "");
-                cleanedCommand = StringUtils.cleanPrefix(cleanedCommand, Config.options.search.prefix.shellCommand);
-                if (cleanedCommand.startsWith(Config.options.search.prefix.shellCommand)) {
-                    cleanedCommand = cleanedCommand.slice(Config.options.search.prefix.shellCommand.length);
-                }
-                // caelestia4: sudo commands in the default terminal (uwsm -T), others as their own unit
-                if (root.query.startsWith('sudo'))
-                    AppLauncher.execInTerminal(["fish", "-C", cleanedCommand]);
-                else
-                    AppLauncher.exec(["bash", "-c", cleanedCommand]);
-            }
-        });
-        const webSearchResultObject = resultComp.createObject(null, {
-            name: StringUtils.cleanPrefix(root.query, Config.options.search.prefix.webSearch),
-            verb: Translation.tr("Search"),
-            type: Translation.tr("Web search"),
-            iconName: 'travel_explore',
-            iconType: LauncherSearchResult.IconType.Material,
-            execute: () => {
-                let query = StringUtils.cleanPrefix(root.query, Config.options.search.prefix.webSearch);
-                let url = Config.options.search.engineBaseUrl + query;
-                for (let site of Config.options.search.excludedSites) {
-                    url += ` -site:${site}`;
-                }
-                Qt.openUrlExternally(url);
-            }
-        });
+        const appResultObjects = root.appResults(root.query);
+        const commandResultObject = root.commandResult(root.query);
+        const webSearchResultObject = root.webResult(root.query);
         const launcherActionObjects = root.allActions.map(action => {
             const actionString = `${Config.options.search.prefix.action}${action.action}`;
             if (actionString.startsWith(root.query) || root.query.startsWith(actionString)) {

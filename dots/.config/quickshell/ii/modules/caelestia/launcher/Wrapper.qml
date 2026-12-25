@@ -6,6 +6,7 @@ import Caelestia.Config
 import qs.modules.end4pc as E4PC // caelestia4: keep (the end-4 bar switch: the frame is hidden while it is up)
 import qs.modules.caelestia.components
 import qs.modules.caelestia.launcher.services
+import qs.modules.common as E4C // caelestia4: keep
 
 Item {
     id: root
@@ -34,6 +35,13 @@ Item {
             implicitHeight = Qt.binding(() => content.implicitHeight);
         else
             implicitHeight = implicitHeight; // Break binding during close anim
+    }
+
+    // caelestia4: the settings' index, for the mixed list, once the launcher has slid in: it takes a moment to make
+    onOffsetScaleChanged: {
+        const unified = E4C.Config.options.search.unified;
+        if (offsetScale === 0 && shouldBeActive && unified.enable && unified.settings)
+            Qt.callLater(NexusSettings.prepare);
     }
 
     visible: offsetScale < 1

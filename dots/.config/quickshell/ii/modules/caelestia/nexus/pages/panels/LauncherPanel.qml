@@ -124,9 +124,21 @@ PageBase {
             setting: "c:launcher.enableDangerousActions"
         }
 
-        // caelestia4: end-4's search (LauncherSearch, merged into this launcher)
+        // caelestia4: the mixed list, and end-4's search (LauncherSearch, merged into this launcher)
         SectionHeader {
             text: Tr.tr("Search")
+        }
+
+        ToggleRow {
+            setting: "e4:search.unified.enable"
+        }
+
+        ToggleRow {
+            setting: "e4:search.unified.windows"
+        }
+
+        ToggleRow {
+            setting: "e4:search.unified.settings"
         }
 
         TextFieldRow {
@@ -274,6 +286,10 @@ PageBase {
 
             SectionHeader {
                 text: Tr.tr("Search tuning")
+            }
+
+            StepperRow {
+                setting: "e4:search.unified.perKind"
             }
 
             ToggleRow {

@@ -13,6 +13,7 @@ import qs.modules.caelestia.launcher.services
 import qs.services as E4 // caelestia4: keep
 import qs.modules.common as E4C // caelestia4: keep
 import qs.modules.common.models as E4M // caelestia4: keep
+import "services/unified.js" as Unified
 
 StyledListView {
     id: root
@@ -41,6 +42,15 @@ StyledListView {
         return false;
     }
 
+    // caelestia4: the mixed list (services/unified.js, search.unified): a text without any prefix finds apps, open
+    // windows, settings and sums at once. Off: apps, and end-4's rows when none matches
+    readonly property var unified: E4C.Config.options.search.unified
+
+    function isPlain(text: string): bool {
+        const special = GlobalConfig.launcher.specialPrefix;
+        return unified.enable && text.trim() !== "" && !isE4Text(text) && !text.startsWith(GlobalConfig.launcher.actionPrefix) && !(special && text.startsWith(special));
+    }
+
     function stateForText(text: string): string {
         const prefix = GlobalConfig.launcher.actionPrefix;
         if (isE4Text(text))
@@ -54,8 +64,9 @@ StyledListView {
             return "actions";
         }
 
-        // caelestia4: no app matches -> end-4 fallbacks (math result, run command, web search, actions)
-        if (text.trim() !== "" && Apps.search(text).length === 0)
+        // caelestia4: no app matches -> end-4 fallbacks (math result, run command, web search, actions). The mixed
+        // list has its own, in the same state: typing on never fades the list out and in again
+        if (!isPlain(text) && text.trim() !== "" && Apps.search(text).length === 0)
             return "e4";
 
         return "apps";
@@ -105,8 +116,45 @@ StyledListView {
         case "e4":
             return E4.LauncherSearch.results;
         default:
-            return Apps.search(text);
+            // Rows as unified.js makes them, which MixedItem shows
+            if (!isPlain(text))
+                return Apps.search(text).map(Unified.appRow);
+            return Unified.merge({
+                maths: Maths.row,
+                apps: plainApps,
+                windows: plainWindows,
+                settings: NexusSettings.plainRows,
+                fallback: () => fallbackRows(text)
+            }, text, unified.perKind);
         }
+    }
+
+    // caelestia4: each source of the mixed list on its own, so a change in one doesn't search the others again
+    readonly property string plainText: isPlain(displayText) ? displayText : ""
+    readonly property var plainApps: plainText === "" ? [] : Apps.search(plainText)
+    readonly property var plainWindows: plainText === "" || !unified.windows ? [] : Windows.search(plainText, unified.perKind)
+
+    // What end-4's search offers when no app matches, in its order: the answer first when the text begins with a digit
+    function fallbackRows(text: string): var {
+        const rows = E4.LauncherSearch.appResults(text);
+        if (E4C.Config.options.search.prefix.showDefaultActionsWithoutPrefix)
+            rows.push(E4.LauncherSearch.commandResult(text), E4.LauncherSearch.webResult(text));
+        return (Maths.maybeRow ? [Maths.maybeRow] : []).concat(rows.map((result, i) => ({
+                        key: `fb:${i}`,
+                        result: result
+                    })));
+    }
+
+    property Binding mathsBinding: Binding {
+        target: Maths
+        property: "text"
+        value: root.plainText
+    }
+
+    property Binding plainSettingsBinding: Binding {
+        target: NexusSettings
+        property: "plainText"
+        value: root.unified.settings ? root.plainText : ""
     }
 
     // caelestia4: feed the typed text to end-4's search while in the "e4" state
@@ -133,20 +181,27 @@ StyledListView {
     readonly property var liveResults: root.resultsForText(root.displayText)
     property var shownResults: []
 
+    // The row that is selected stays so when other rows come or go around it (a window opens while the list is shown);
+    // the first one is when that row is gone, or has no key (the rows of the prefixes)
     function showResults(): void {
+        const key = shownResults[currentIndex]?.key;
         shownResults = liveResults;
+        currentIndex = key === undefined ? 0 : Math.max(0, shownResults.findIndex(r => r.key === key));
     }
 
     function showText(text: string): void {
+        if (text !== "")
+            TypedList.list = root;
         displayText = text; // liveResults follows this before the next line
-        showResults();
+        shownResults = liveResults;
+        currentIndex = 0;
     }
 
     onLiveResultsChanged: Qt.callLater(root.showResults)
 
     model: ScriptModel {
         values: root.shownResults
-        onValuesChanged: root.currentIndex = 0
+        objectProp: "key" // a row that is the same thing keeps its item; rows without a key are compared as they are
     }
 
     spacing: Tokens.spacing.small
@@ -184,7 +239,17 @@ StyledListView {
     // caelestia4: the launcher closed on an end-4 prefix (the clipboard view: ";") leaves that query in LauncherSearch,
     // since a Binding destroyed while active restores nothing. Its results would then be built again, for the whole
     // clipboard history, at every copy, with nothing showing them
-    Component.onDestruction: E4.LauncherSearch.query = ""
+    // caelestia4: as much for the mixed list's sources: a sum, and the settings' index at every change of a setting
+    // caelestia4: not when another screen's launcher is typed in by now: this one is destroyed only after its closing
+    // animation, and the sources are one for all screens
+    Component.onDestruction: {
+        if (TypedList.list && TypedList.list !== root)
+            return;
+        TypedList.list = null;
+        E4.LauncherSearch.query = "";
+        Maths.text = "";
+        NexusSettings.plainText = "";
+    }
 
     states: [
         State {
@@ -367,7 +432,7 @@ StyledListView {
     Component {
         id: appItem
 
-        AppItem {
+        MixedItem {
             screenState: root.screenState
         }
     }

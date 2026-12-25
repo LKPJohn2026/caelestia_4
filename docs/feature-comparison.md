@@ -72,6 +72,7 @@ Status legend:
 | Feature | Status | Notes |
 |---|---|---|
 | App search with frequency ranking | ✅ C | apps launched as their own uwsm units |
+| Everything at once, without a prefix: apps, open windows, settings, sums | ✅ added 2026-12-25 | see below; Nexus > Panels > Launcher > Search |
 | Actions (`>`): wallpaper, random, settings, variant… | ✅ C | `>scheme` lists the preset schemes (utils/scripts/scheme.py instead of the CLI) |
 | Calculator (`=`), emoji (`:`), clipboard (`;`) | ✅ C | clipboard from end-4's cliphist, with favourites (end-4 PR #3716) |
 | Run commands (`$`) in a terminal | ✅ C | via uwsm -T |
@@ -79,6 +80,16 @@ Status legend:
 | Wallpaper picker with live preview | ✅ C | folders (upstream PR #2135); image and colour preview: utils/scripts/wallpreview.sh (matugen dry run, end-4's colour style incl. auto) fills Colours.preview; picking keeps it until end-4's colours arrive. Not for video wallpapers |
 | Colour scheme picker (preset schemes: catppuccin, gruvbox, nord, rosepine, tokyonight… 14 schemes) | ✅ C | Nexus > Wallpaper & style > Colours and launcher `>scheme`; 29 presets from the CLI repo, applied through end-4's matugen templates + terminal colours; "Follow the wallpaper" keeps end-4's colour styles |
 | Variant picker (tonal spot, fruit salad…) | ✅ E→C | mapped to end-4's palette type |
+
+What a text without a prefix shows, best first. A sum (`12*30`, `sqrt(16)`) or a conversion (`5 km to mi`, `100 usd to
+eur`, with the exchange rates that are on this PC) has its answer, and Enter copies it. Then the apps whose name has the
+typed words, so Enter still starts the first of them; open windows by title or app, the one used last first, and Enter
+goes there; Nexus's settings by their titles; then apps that only have the letters. When nothing matches, Enter runs the
+text as a command, as before, and the next row searches the web; a text that begins with a digit (`5!`, `2 m + 30 cm`)
+has its answer above them. The clipboard history is not in it, since it can hold passwords: it stays behind `;`, and all
+the other prefixes work as before. **Search everything at once** turns the list back into the apps alone; windows and
+settings have switches of their own, and **Results of each kind** (Advanced) says how many of each. The order is in
+`launcher/services/unified.js`, tested by `tools/tests/launcher-search` and `launcher-list`.
 
 ### Utilities drawer (bottom right)
 | Feature | Status | Notes |

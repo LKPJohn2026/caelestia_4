@@ -1,0 +1,3 @@
+Needs this fork's Quickshell (qs) and the Caelestia plugin; runs the launcher's real content offscreen with a made-up home,
+made-up apps and stub services (no desktop, no Hyprland). tools/ci-qml.sh runs it (run.sh, passing on its SMOKE OK line):
+tools/tests/launcher-list/run.sh
