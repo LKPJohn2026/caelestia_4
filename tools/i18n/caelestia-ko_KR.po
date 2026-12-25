@@ -10405,8 +10405,8 @@ msgstr "화면 크기에 대한 각 작업 공간 미리 보기의 비율"
 msgid "The title reads from bottom to top"
 msgstr "제목을 아래에서 위로 읽습니다"
 
-msgid "A window class, or a pattern such as steam_app_.* (Steam and Proton games)"
-msgstr "창 클래스 또는 steam_app_.* 같은 패턴(Steam 및 Proton 게임)"
+msgid "A window class, or a pattern such as steam_app_.* (Steam and Proton games). Native Steam games and Minecraft count too. Windows programs under Wine (.exe) only count if this matches them"
+msgstr "창 클래스 또는 steam_app_.* 같은 패턴(Steam 및 Proton 게임). 리눅스 네이티브 Steam 게임과 Minecraft도 포함됩니다. Wine으로 실행한 Windows 프로그램(.exe)은 이 패턴과 일치할 때만 포함됩니다"
 
 msgid "How far a list moves for a swipe as long as one wheel notch"
 msgstr "휠 한 칸만큼 밀었을 때 목록이 움직이는 거리"

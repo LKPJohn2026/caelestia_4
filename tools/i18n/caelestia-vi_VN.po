@@ -11602,8 +11602,8 @@ msgstr "Ứng dụng có id trong danh sách này được xếp đầu. Một m
 msgid "Apps whose id is in this list are left out. A pattern starts with ^ and ends with $, such as ^steam_app_.*$. Apps > app info hides one app"
 msgstr "Ứng dụng có id trong danh sách này bị bỏ qua. Một mẫu bắt đầu bằng ^ và kết thúc bằng $, như ^steam_app_.*$. Ứng dụng > thông tin ứng dụng ẩn từng ứng dụng"
 
-msgid "A window class, or a pattern such as steam_app_.* (Steam and Proton games)"
-msgstr "Một lớp cửa sổ, hoặc một mẫu như steam_app_.* (trò chơi Steam và Proton)"
+msgid "A window class, or a pattern such as steam_app_.* (Steam and Proton games). Native Steam games and Minecraft count too. Windows programs under Wine (.exe) only count if this matches them"
+msgstr "Một lớp cửa sổ, hoặc một mẫu như steam_app_.* (trò chơi Steam và Proton). Trò chơi Steam gốc cho Linux và Minecraft cũng được tính. Chương trình Windows chạy bằng Wine (.exe) chỉ được tính nếu khớp với mẫu này"
 
 msgid "How far a list moves for a swipe as long as one wheel notch"
 msgstr "Danh sách cuộn bao xa khi vuốt một đoạn bằng một nấc con lăn"

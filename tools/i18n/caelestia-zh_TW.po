@@ -10405,8 +10405,8 @@ msgstr "每個工作區預覽的大小，以螢幕大小的比例表示"
 msgid "The title reads from bottom to top"
 msgstr "標題由下往上讀"
 
-msgid "A window class, or a pattern such as steam_app_.* (Steam and Proton games)"
-msgstr "視窗類別，或像 steam_app_.* 這樣的模式（Steam 與 Proton 遊戲）"
+msgid "A window class, or a pattern such as steam_app_.* (Steam and Proton games). Native Steam games and Minecraft count too. Windows programs under Wine (.exe) only count if this matches them"
+msgstr "視窗類別，或像 steam_app_.* 這樣的模式（Steam 與 Proton 遊戲）。Steam 的 Linux 原生遊戲和 Minecraft 也算在內。透過 Wine 執行的 Windows 程式（.exe）只有與此相符時才算"
 
 msgid "How far a list moves for a swipe as long as one wheel notch"
 msgstr "滑動相當於滾輪一格的距離時，清單移動多遠"

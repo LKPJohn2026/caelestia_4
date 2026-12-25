@@ -11,6 +11,20 @@
 GAMING = {
     warp_pointer = true, -- put the pointer back into a game when it becomes the active window (the hook below)
     warp_delay = 60,     -- ms to wait after the switch before that
+    steam_native = true, -- a window of any program Steam started is a game too (native Linux games; tagSteamGame below)
+    -- What isn't a game although Steam started it: Lua patterns for the window class. These never get the tag from
+    -- steam_native
+    not_games = {
+        -- programs Steam sells
+        "^[Bb]lender", "^krita", "^org%.kde%.krita", "^[Gg]odot", "^obs$", "^com%.obsproject",
+        -- browsers, chat and music: a game's link opens the browser below the game's own process when none runs yet, and
+        -- people add these to Steam themselves
+        "^firefox", "^org%.mozilla%.", "^[Ll]ibre[Ww]olf", "^io%.gitlab%.librewolf", "^zen$", "^zen%-", "^app%.zen_browser",
+        "^[Cc]hromium$", "^chromium%-browser", "^org%.chromium%.", "^google%-chrome", "^com%.google%.[Cc]hrome",
+        "^brave%-", "^com%.brave%.", "^vivaldi%-", "^com%.vivaldi%.", "^microsoft%-edge", "^com%.microsoft%.[Ee]dge", "^[Oo]pera$",
+        "^discord", "^com%.discordapp%.", "^vesktop$", "^dev%.vencord%.", "^[Ss]lack$", "^[Ss]ignal$", "^org%.telegram%.",
+        "^[Ss]potify$",
+    },
     -- What every game gets (the rule on the tag below); set one to false to turn it off:
     effects = {
         immediate = true,            -- tearing allowed (lowest input lag)
@@ -98,6 +112,64 @@ local function hasTag(w, tag)
     end
     return false
 end
+
+-- Native Linux games from Steam. Each has a window class of its own, so no rule above can know them; what they share is
+-- who started them: Steam runs every game as "reaper SteamLaunch AppId=<id> -- ...", and reaper adopts the processes a
+-- game leaves behind, so the game's window always belongs to a process below it. A window that opens is looked up in
+-- /proc, from its process upwards. No command is started, and nothing is remembered, because process ids are reused.
+-- The tag added here is as good as a rule's for everything keyed on it (game-effects, the pointer hook, the shell's
+-- "Mute games while in the background"). Only content = "game" can't be added to a window that is already open (a static
+-- effect), so the screen isn't told that such a window is a game: misc.vrr = 3 passes it by, the default 2 doesn't.
+
+-- The name and the parent of process `pid`, or nil. In "pid (name) state parent ..." the name can hold spaces and
+-- brackets itself, so it ends at the last bracket
+local function process(pid)
+    local f = io.open("/proc/" .. pid .. "/stat", "rb")
+    if not f then return nil end
+    local stat = f:read("*a") or ""
+    f:close()
+    local name, parent = stat:match("^%d+ %((.*)%) %S+ (%d+)")
+    return name, tonumber(parent)
+end
+
+local function fromSteam(pid)
+    for _ = 1, 32 do -- far more than a game has above it; it only ends a loop that shouldn't be there
+        if not pid or pid <= 1 then return false end
+        local name, parent = process(pid)
+        if not name or parent == pid then return false end
+        if name == "reaper" then
+            local f = io.open("/proc/" .. pid .. "/cmdline", "rb")
+            local args = f and f:read("*a") or ""
+            if f then f:close() end
+            if ("\0" .. args):find("\0SteamLaunch\0", 1, true) then return true end
+        end
+        pid = parent
+    end
+    return false
+end
+
+local function notGame(class)
+    if type(class) ~= "string" then return false end
+    for _, pattern in ipairs(GAMING.not_games or {}) do
+        if class:find(pattern) then return true end
+    end
+    return false
+end
+
+local function tagSteamGame(w)
+    if not (GAMING.steam_native and w) or hasTag(w, "game") then return end
+    local pid = w.pid
+    if type(pid) ~= "number" or pid <= 1 or notGame(w.class) or notGame(w.initial_class) then return end
+    if fromSteam(math.floor(pid)) then hl.dispatch(hl.dsp.window.tag({ tag = "+game", window = w })) end
+end
+
+-- pcall: this runs in the compositor for every window, and a process that ends meanwhile, or a wrong pattern in
+-- custom/gaming.lua, must not put an error on the screen each time
+hl.on("window.open", function(w) pcall(tagSteamGame, w) end)
+-- The windows that are open already when this file loads (a config reload, or the update that brought it)
+hl.timer(function()
+    for _, w in ipairs(hl.get_windows() or {}) do pcall(tagSteamGame, w) end
+end, { timeout = 1, type = "oneshot" })
 
 -- x, y of a Hyprland vector ({x =, y =} or {x, y}), or nil
 local function xy(v)

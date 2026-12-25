@@ -687,7 +687,7 @@ QtObject {
                 route: "hyprland/rendering",
                 section: Tr.mark("Advanced"),
                 title: Tr.mark("Which windows are games"),
-                desc: Tr.mark("A window class, or a pattern such as steam_app_.* (Steam and Proton games)"),
+                desc: Tr.mark("A window class, or a pattern such as steam_app_.* (Steam and Proton games). Native Steam games and Minecraft count too. Windows programs under Wine (.exe) only count if this matches them"),
                 keywords: [Tr.mark("games"), Tr.mark("window class"), Tr.mark("regex"), Tr.mark("steam"), Tr.mark("proton"), Tr.mark("mute")],
                 type: "string",
                 advanced: true,

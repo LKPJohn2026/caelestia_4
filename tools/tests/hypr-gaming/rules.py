@@ -56,5 +56,14 @@ keys = ("immediate", "render_unfocused", "no_shortcuts_inhibit")
 check(effects and all(f"{k} = e.{k} ~= false" in effects.group(1) for k in keys)
       and defaults and all(f"{k} = true" in defaults.group(1) for k in keys),
       "one effect rule on the tag: immediate, render_unfocused, no_shortcuts_inhibit (GAMING.effects, all on)")
+# not_games: Lua patterns; the few signs these use mean the same in Python's re with % as \
+not_games = [p.replace("%", "\\") for p in re.findall(r'"([^"]*)"', re.search(r"not_games = \{([^}]*)\}", src).group(1))]
+for c in ["blender", "Blender", "krita", "org.kde.krita", "Godot", "obs", "com.obsproject.Studio",
+          "firefox", "firefox-developer-edition", "org.mozilla.firefox", "librewolf", "LibreWolf", "zen", "zen-browser",
+          "chromium", "Chromium", "google-chrome", "brave-browser", "vivaldi-stable", "microsoft-edge", "Opera",
+          "discord", "vesktop", "Slack", "signal", "org.telegram.desktop", "Spotify"]:
+    check(any(re.search(p, c) for p in not_games), f"not_games: {c}")
+for c in ["dota2", "Celeste", "observer", "hl2_linux", "com.example.krita", "zenith", "chromium-bsu", "Operation", "Signalis", "bravery"]:
+    check(not any(re.search(p, c) for p in not_games), f"not_games: not {c}")
 check(len(re.findall(r"\bimmediate = true", src)) == 1, "immediate is set only by the rule on the tag")
 sys.exit(1 if fails else 0)

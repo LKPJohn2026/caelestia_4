@@ -31,6 +31,8 @@ local TEMPLATES = {
    ["gaming.lua"] = [[
 -- caelestia4: your games, over ~/.config/hypr/hyprland/gaming.lua. Examples (remove the -- to use one):
 --   add a game:            hl.window_rule({ match = { class = "^(MyGame)$" }, tag = "+game", content = "game" })
+--   a program from Steam that isn't a game:  table.insert(GAMING.not_games, "^myprogram$")   (a Lua pattern)
+--   only the games the rules know, not every program Steam starts:  GAMING.steam_native = false
 --   no pointer move:       GAMING.warp_pointer = false
 --   wait longer for it:    GAMING.warp_delay = 120
 --   turn a rule off:       GAMING_RULES.wine:set_enabled(false)   (steam, wine, minecraft, minecraft_title)

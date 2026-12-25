@@ -233,7 +233,7 @@ Status legend:
 | Hyprsunset night light + gamma, anti-flashbang shader | ✅ | |
 | EasyEffects integration | ✅ | |
 | Tray: pin items | ✅ E→C | end-4's tray.pinnedItems / invertPinnedItems (TrayService): pinned icons stay on the bar, the rest behind the expand arrow; middle-click an icon or use "Ghim lên thanh" at the top of its menu |
-| Background-mute games | ✅ | caelestia4 addition |
+| Background-mute games | ✅ | caelestia4 addition: Steam, Proton and native Steam games, Minecraft (the windows with Hyprland's `game` tag); other Windows programs under Wine only when the pattern in Nexus names them |
 | Panel family switch (Ctrl+Super+P) | 🚫 Dropped | ii family removed 2026-10-12; Ctrl+Super+P now applies the next preset, which may bring end-4's bar (see the Bar row above) |
 
 ## 4. end-4 Waffle family (Windows 11 style)

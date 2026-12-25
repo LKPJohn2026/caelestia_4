@@ -10405,8 +10405,8 @@ msgstr "各ワークスペースのプレビュー（画面サイズに対する
 msgid "The title reads from bottom to top"
 msgstr "タイトルを下から上へ読む向きにします"
 
-msgid "A window class, or a pattern such as steam_app_.* (Steam and Proton games)"
-msgstr "ウィンドウクラス、またはsteam_app_.*のようなパターン（SteamとProtonのゲーム）"
+msgid "A window class, or a pattern such as steam_app_.* (Steam and Proton games). Native Steam games and Minecraft count too. Windows programs under Wine (.exe) only count if this matches them"
+msgstr "ウィンドウクラス、またはsteam_app_.*のようなパターン（SteamとProtonのゲーム）。Linuxネイティブ版のSteamゲームとMinecraftも対象です。Wineで動くWindowsプログラム（.exe）は、このパターンに一致する場合だけ対象になります"
 
 msgid "How far a list moves for a swipe as long as one wheel notch"
 msgstr "ホイール1目盛り分の長さのスワイプでリストが動く量"

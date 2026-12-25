@@ -1,5 +1,6 @@
 -- caelestia4: runs hyprland/gaming.lua (arg[1]) with a stand-in `hl` and checks its pointer hook (hyprwm/Hyprland#5992):
--- when it moves the cursor, where to, and when it does nothing. Prints "ok: ..." / "FAIL: ..." lines.
+-- when it moves the cursor, where to, and when it does nothing; and which windows it tags as native Steam games, against
+-- a made-up /proc. Prints "ok: ..." / "FAIL: ..." lines.
 local handlers, timers, moves, rules = {}, {}, {}, {}
 local state = { cursor = { x = 10.7, y = 20.2 }, ws = { id = 3 }, hyprlock = false, pgrep = 0 }
 local function proxy(p)
@@ -14,6 +15,7 @@ hl = setmetatable({
     get_active_window = function() return state.win end,
     get_active_workspace = function() return state.ws end,
     get_cursor_pos = function() return state.cursor end,
+    get_windows = function() return state.windows end,
     dispatch = function(d) moves[#moves + 1] = d end,
 }, { __index = function(_, k) return proxy(k) end })
 -- the hook's only command: pgrep for a running hyprlock, read from its output. os.execute behaves as inside Hyprland,
@@ -25,7 +27,19 @@ io.popen = function(cmd)
     local out = state.hyprlock and "4242\n" or ""
     return { read = function() return out end, close = function() return nil end }
 end
+-- /proc: proc[path] is a file's text; reading any other file fails. opened: what was asked for, in order
+local proc, opened = {}, {}
+local realOpen = io.open
+io.open = function(path)
+    if path:sub(1, 6) ~= "/proc/" then return realOpen(path) end
+    opened[#opened + 1] = path
+    local text = proc[path]
+    return text and { read = function() return text end, close = function() end } or nil, "No such file"
+end
 local mod = dofile(arg[1])
+-- the look at the windows that were open when the file loaded waits in a timer; it is run by hand further down
+local atLoad = timers
+timers = {}
 
 local fails = 0
 local function check(cond, what)
@@ -116,5 +130,84 @@ state.pgrep = 0
 game.tags = { "other" }
 fire("workspace.active")
 check(state.pgrep == 0, "pgrep only runs for a game")
+
+-- native Steam games: a window whose process is below Steam's "reaper SteamLaunch AppId=..."
+local function process(pid, name, parent, cmdline)
+    proc["/proc/" .. pid .. "/stat"] = pid .. " (" .. name .. ") S " .. parent .. " 1 1 0 -1"
+    if cmdline then proc["/proc/" .. pid .. "/cmdline"] = table.concat(cmdline, "\0") .. "\0" end
+end
+-- opens a window, and gives the windows that were tagged for it
+local function open(w)
+    opened = {}
+    local tagged = {}
+    for _, d in ipairs(fire("window.open", w)) do
+        check(d.dsp == "dsp.window.tag" and d.args.tag == "+game", "the only thing done to a window that opens is +game")
+        tagged[#tagged + 1] = d.args.window
+    end
+    return tagged
+end
+local function window(pid, class, tags) return { pid = pid, class = class, initial_class = class, tags = tags or {} } end
+
+process(100, "steam", 1)
+process(101, "reaper", 100, { "/home/me/.steam/reaper", "SteamLaunch", "AppId=1", "--", "/games/game.sh" })
+process(102, "game.sh", 101)
+process(103, "odd) R 7 (name", 102)
+local w = window(103, "Dota 2")
+local tagged = open(w)
+check(#tagged == 1 and tagged[1] == w, "a native Steam game is tagged once, through a name with spaces and brackets")
+check(table.concat(opened, " ") == "/proc/103/stat /proc/102/stat /proc/101/stat /proc/101/cmdline",
+    "only the processes up to reaper are read, and only reaper's command line")
+check(#open(window(102, "wrapper")) == 1, "a game reaper started without anything in between")
+
+process(110, "reaper", 1, { "reaper", "--SteamLaunch", "SteamLauncher" })
+process(111, "other", 110)
+check(#open(window(111, "Other")) == 0, "a reaper that isn't Steam's (SteamLaunch must be a whole argument)")
+process(120, "editor", 1, { "editor", "SteamLaunch" })
+check(#open(window(120, "editor")) == 0 and #opened == 1, "a program that has nothing to do with Steam")
+check(#open(window(100, "steam")) == 0, "Steam's own window")
+
+for _, c in ipairs({
+    { "a window that is tagged already", window(103, "steam_app_1", { "game*" }) },
+    { "the same with the tags as a string", window(103, "steam_app_1", "game*") },
+    { "Blender from Steam", window(103, "Blender") },
+    { "OBS from Steam", window(103, "com.obsproject.Studio") },
+    { "a browser a game opened a link in", window(103, "firefox") },
+    { "a window whose first class is in not_games", { pid = 103, class = "x", initial_class = "krita", tags = {} } },
+    { "process 0", window(0, "x") },
+    { "process 1", window(1, "x") },
+    { "a window without a process", window(nil, "x") },
+}) do
+    check(#open(c[2]) == 0 and #opened == 0, c[1] .. ": not tagged, and nothing is read")
+end
+GAMING.steam_native = false
+check(#open(w) == 0 and #opened == 0, "steam_native = false: not tagged, and nothing is read")
+GAMING.steam_native = true
+table.insert(GAMING.not_games, "^Dota")
+check(#open(w) == 0, "a class added to not_games")
+GAMING.not_games = { "[" }
+check(pcall(open, w) and #open(w) == 0, "a wrong pattern in not_games raises no error")
+GAMING.not_games = nil
+check(#open(w) == 1, "no not_games at all")
+
+process(130, "a", 131)
+process(131, "b", 130)
+check(#open(window(130, "loop")) == 0 and #opened == 32, "a loop of parents ends after 32 steps")
+process(132, "self", 132)
+check(#open(window(132, "self")) == 0 and #opened == 1, "a process that is its own parent")
+check(#open(window(999, "gone")) == 0 and #opened == 1, "a process that has ended")
+proc["/proc/133/stat"] = "nonsense"
+check(#open(window(133, "nonsense")) == 0, "a file that can't be understood")
+process(140, "reaper", 1)
+process(141, "game", 140)
+check(#open(window(141, "game")) == 0, "a reaper whose command line can't be read")
+
+-- the windows that were open before
+check(#atLoad == 1 and atLoad[1].o.type == "oneshot", "one look at the open windows after loading")
+state.windows = { window(103, "Native"), window(120, "editor"), window(103, "steam_app_1", { "game*" }) }
+atLoad[1].fn()
+check(#moves == 1 and moves[1].args.window == state.windows[1], "a native game that was open already is tagged, nothing else")
+moves = {}
+state.windows = nil
+check(pcall(atLoad[1].fn) and #moves == 0, "no window open at that time")
 
 if fails > 0 then os.exit(1) end

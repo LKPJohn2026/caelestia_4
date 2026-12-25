@@ -10405,8 +10405,8 @@ msgstr "每个工作区预览相对于屏幕大小的比例"
 msgid "The title reads from bottom to top"
 msgstr "标题从下往上排列"
 
-msgid "A window class, or a pattern such as steam_app_.* (Steam and Proton games)"
-msgstr "窗口类名，或 steam_app_.* 这样的匹配模式（Steam 和 Proton 游戏）"
+msgid "A window class, or a pattern such as steam_app_.* (Steam and Proton games). Native Steam games and Minecraft count too. Windows programs under Wine (.exe) only count if this matches them"
+msgstr "窗口类名，或 steam_app_.* 这样的匹配模式（Steam 和 Proton 游戏）。Steam 的 Linux 原生游戏和 Minecraft 也算在内。通过 Wine 运行的 Windows 程序（.exe）只有与此匹配时才算"
 
 msgid "How far a list moves for a swipe as long as one wheel notch"
 msgstr "滑动距离相当于滚轮一格时，列表移动的距离"
