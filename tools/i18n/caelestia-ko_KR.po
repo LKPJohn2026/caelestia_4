@@ -5665,11 +5665,31 @@ msgstr "열린 창"
 msgid "Find a window by its title or app and go to it"
 msgstr "제목이나 앱 이름으로 창을 찾아 이동합니다"
 
+msgid "Files and folders"
+msgstr "파일 및 폴더"
+
+msgid "Search file names in your own folders, from three letters. Only on this PC, and only while the launcher is open"
+msgstr "내 폴더의 파일 이름을 세 글자부터 검색합니다. 이 PC에서만, 런처가 열려 있는 동안에만 작동합니다"
+
+msgid "Folders to search"
+msgstr "검색할 폴더"
+
+msgid "Empty: Desktop, Documents, Downloads, Music, Pictures and Videos"
+msgstr "비워 두면 바탕 화면, 문서, 다운로드, 음악, 사진, 동영상"
+
 msgid "Results of each kind"
 msgstr "종류별 결과 수"
 
-msgid "How many windows and how many settings show at most"
-msgstr "창과 설정을 각각 최대 몇 개까지 표시할지 정합니다"
+msgid "How many windows, settings and files show at most, each"
+msgstr "창, 설정, 파일을 각각 최대 몇 개까지 표시할지 정합니다"
+
+msgctxt "launcher result"
+msgid "Folder"
+msgstr "폴더"
+
+msgctxt "launcher result"
+msgid "File"
+msgstr "파일"
 
 msgctxt "launcher result"
 msgid "Copy"
@@ -5695,8 +5715,8 @@ msgctxt "launcher result"
 msgid "Window"
 msgstr "창"
 
-msgid "Open windows, settings and sums show under the matching apps, without a prefix"
-msgstr "접두사 없이 열린 창, 설정, 계산 결과를 일치하는 앱 아래에 표시합니다"
+msgid "Open windows, settings, sums and files show under the matching apps, without a prefix"
+msgstr "접두사 없이 열린 창, 설정, 계산 결과, 파일을 일치하는 앱 아래에 표시합니다"
 
 msgid "Where local .lrc lyrics files are looked for"
 msgstr "로컬 .lrc 가사 파일을 찾을 위치"

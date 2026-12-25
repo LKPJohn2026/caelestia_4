@@ -980,12 +980,14 @@ Singleton {
                 property string engineBaseUrl: "https://www.google.com/search?q="
                 property list<string> excludedSites: ["quora.com", "facebook.com"]
                 property bool sloppy: false // Uses levenshtein distance based scoring instead of fuzzy sort. Very weird.
-                // caelestia4: the launcher's list for text without a prefix: apps, open windows, settings and sums at
-                // once (modules/caelestia/launcher/services/unified.js). Off: apps only
+                // caelestia4: the launcher's list for text without a prefix: apps, open windows, settings, files and
+                // sums at once (modules/caelestia/launcher/services/unified.js). Off: apps only
                 property JsonObject unified: JsonObject {
                     property bool enable: true
                     property bool windows: true
                     property bool settings: true
+                    property bool files: true // file names in `folders`, listed only while the launcher is open
+                    property list<string> folders: [] // empty: Desktop, Documents, Downloads, Music, Pictures, Videos
                     property int perKind: 3 // rows of each kind besides apps (1..8)
                 }
                 property JsonObject prefix: JsonObject {

@@ -193,7 +193,7 @@ QtObject {
                 route: "panels/launcher",
                 section: Tr.mark("Search"),
                 title: Tr.mark("Search everything at once"),
-                desc: Tr.mark("Open windows, settings and sums show under the matching apps, without a prefix"),
+                desc: Tr.mark("Open windows, settings, sums and files show under the matching apps, without a prefix"),
                 keywords: [Tr.mark("launcher"), Tr.mark("search"), Tr.mark("apps"), Tr.mark("windows"), Tr.mark("settings"), Tr.mark("math")],
                 type: "bool"
             },
@@ -221,11 +221,35 @@ QtObject {
                     value: true
                 }
             },
+            "e4:search.unified.files": {
+                route: "panels/launcher",
+                section: Tr.mark("Search"),
+                title: Tr.mark("Files and folders"),
+                desc: Tr.mark("Search file names in your own folders, from three letters. Only on this PC, and only while the launcher is open"),
+                keywords: [Tr.mark("launcher"), Tr.mark("search"), Tr.mark("files"), Tr.mark("folders")],
+                type: "bool",
+                requires: {
+                    id: "e4:search.unified.enable",
+                    value: true
+                }
+            },
+            "e4:search.unified.folders": {
+                route: "panels/launcher",
+                section: Tr.mark("Search"),
+                title: Tr.mark("Folders to search"),
+                desc: Tr.mark("Empty: Desktop, Documents, Downloads, Music, Pictures and Videos"),
+                keywords: [Tr.mark("launcher"), Tr.mark("search"), Tr.mark("files"), Tr.mark("folders")],
+                type: "list",
+                requires: {
+                    id: "e4:search.unified.files",
+                    value: true
+                }
+            },
             "e4:search.unified.perKind": {
                 route: "panels/launcher",
                 section: Tr.mark("Search tuning"),
                 title: Tr.mark("Results of each kind"),
-                desc: Tr.mark("How many windows and how many settings show at most"),
+                desc: Tr.mark("How many windows, settings and files show at most, each"),
                 keywords: [Tr.mark("launcher"), Tr.mark("search"), Tr.mark("results"), Tr.mark("limit")],
                 type: "int",
                 min: 1,

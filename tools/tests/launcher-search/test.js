@@ -8,7 +8,7 @@ const assert = require("assert");
 
 const file = path.join(__dirname, "../../../dots/.config/quickshell/ii/modules/caelestia/launcher/services/unified.js");
 const src = fs.readFileSync(file, "utf8");
-const U = new Function(src.replace(/^\.pragma library\s*/, "") + "\nreturn { fold, strong, maths, maybeMaths, merge, appRow };")();
+const U = new Function(src.replace(/^\.pragma library\s*/, "") + "\nreturn { fold, strong, holds, longEnough, maths, maybeMaths, merge, appRow };")();
 let n = 0;
 const ok = name => { n++; console.log("ok: " + name); };
 
@@ -30,6 +30,14 @@ const ok = name => { n++; console.log("ok: " + name); };
     for (const [name, q] of yes) assert.strictEqual(U.strong(name, q), true, `"${q}" is in "${name}"`);
     for (const [name, q] of no) assert.strictEqual(U.strong(name, q), false, `"${q}" is not a word of "${name}"`);
     ok("strong: a word's start or the whole text, without accents and case, in every script");
+}
+
+// ---- files: which of the last rows still match, and from how many letters on they are searched
+{
+    assert.ok(U.holds("Annual Report 2026.pdf", "2026 rep") && U.holds("Độ trong suốt.txt", "trong DO") && !U.holds("report.pdf", "report x"));
+    for (const [q, want] of [["", false], ["ab", false], [" ab ", false], ["abc", true], ["設", false], ["設定", true], ["화면", true], [undefined, false]])
+        assert.strictEqual(U.longEnough(q), want, String(q));
+    ok("files: every word somewhere in the name, from three letters (two in scripts without spaces)");
 }
 
 // ---- maths

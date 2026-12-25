@@ -610,6 +610,8 @@ var defaults = {
     "search.prefix.webSearch": "?",
     "search.sloppy": false,
     "search.unified.enable": true,
+    "search.unified.files": true,
+    "search.unified.folders": [],
     "search.unified.perKind": 3,
     "search.unified.settings": true,
     "search.unified.windows": true,

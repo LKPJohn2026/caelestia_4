@@ -5665,11 +5665,31 @@ msgstr "打开的窗口"
 msgid "Find a window by its title or app and go to it"
 msgstr "按标题或应用查找窗口并切换过去"
 
+msgid "Files and folders"
+msgstr "文件和文件夹"
+
+msgid "Search file names in your own folders, from three letters. Only on this PC, and only while the launcher is open"
+msgstr "在你自己的文件夹中搜索文件名，至少输入三个字母。仅在本机进行，且仅在启动器打开时"
+
+msgid "Folders to search"
+msgstr "要搜索的文件夹"
+
+msgid "Empty: Desktop, Documents, Downloads, Music, Pictures and Videos"
+msgstr "留空：桌面、文档、下载、音乐、图片和视频"
+
 msgid "Results of each kind"
 msgstr "每类结果数量"
 
-msgid "How many windows and how many settings show at most"
-msgstr "窗口和设置各自最多显示的数量"
+msgid "How many windows, settings and files show at most, each"
+msgstr "窗口、设置和文件各自最多显示的数量"
+
+msgctxt "launcher result"
+msgid "Folder"
+msgstr "文件夹"
+
+msgctxt "launcher result"
+msgid "File"
+msgstr "文件"
 
 msgctxt "launcher result"
 msgid "Copy"
@@ -5695,8 +5715,8 @@ msgctxt "launcher result"
 msgid "Window"
 msgstr "窗口"
 
-msgid "Open windows, settings and sums show under the matching apps, without a prefix"
-msgstr "无需前缀，打开的窗口、设置和算式会显示在匹配的应用下方"
+msgid "Open windows, settings, sums and files show under the matching apps, without a prefix"
+msgstr "无需前缀，打开的窗口、设置、算式和文件会显示在匹配的应用下方"
 
 msgid "Where local .lrc lyrics files are looked for"
 msgstr "查找本地 .lrc 歌词文件的位置"

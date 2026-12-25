@@ -5665,11 +5665,31 @@ msgstr "開啟的視窗"
 msgid "Find a window by its title or app and go to it"
 msgstr "依標題或應用程式尋找視窗並切換過去"
 
+msgid "Files and folders"
+msgstr "檔案與資料夾"
+
+msgid "Search file names in your own folders, from three letters. Only on this PC, and only while the launcher is open"
+msgstr "在你自己的資料夾中搜尋檔名，至少輸入三個字母。只在這台電腦上，且只在啟動器開啟時進行"
+
+msgid "Folders to search"
+msgstr "要搜尋的資料夾"
+
+msgid "Empty: Desktop, Documents, Downloads, Music, Pictures and Videos"
+msgstr "留空：桌面、文件、下載、音樂、圖片和影片"
+
 msgid "Results of each kind"
 msgstr "每類結果數量"
 
-msgid "How many windows and how many settings show at most"
-msgstr "視窗和設定各自最多顯示的數量"
+msgid "How many windows, settings and files show at most, each"
+msgstr "視窗、設定和檔案各自最多顯示的數量"
+
+msgctxt "launcher result"
+msgid "Folder"
+msgstr "資料夾"
+
+msgctxt "launcher result"
+msgid "File"
+msgstr "檔案"
 
 msgctxt "launcher result"
 msgid "Copy"
@@ -5695,8 +5715,8 @@ msgctxt "launcher result"
 msgid "Window"
 msgstr "視窗"
 
-msgid "Open windows, settings and sums show under the matching apps, without a prefix"
-msgstr "不需前綴，開啟的視窗、設定和算式會顯示在相符的應用程式下方"
+msgid "Open windows, settings, sums and files show under the matching apps, without a prefix"
+msgstr "不需前綴，開啟的視窗、設定、算式和檔案會顯示在相符的應用程式下方"
 
 msgid "Where local .lrc lyrics files are looked for"
 msgstr "尋找本機 .lrc 歌詞檔案的位置"
