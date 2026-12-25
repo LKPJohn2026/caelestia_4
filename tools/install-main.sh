@@ -170,6 +170,7 @@ mkdir -p "$CFG/hypr"
 rsync -a --delete --exclude 'custom/' --exclude 'monitors.lua' --exclude 'workspaces.lua' --exclude 'hyprland/shellOverrides/main.lua' --exclude 'hypridle-timeouts.conf' \
       --exclude 'xdph.conf' --exclude 'hyprland/colors.lua' --exclude 'hyprlock/colors.conf' --exclude 'hyprlock/lockwall.conf' --exclude 'hyprlock/strings.conf' --exclude 'hyprlock/layout.conf' "$DOTS/hypr/" "$CFG/hypr/"
 "$CFG/quickshell/ii/scripts/caelestia4/hyprlock-strings.sh" # hyprlock's text in the shell's language
+"$CFG/quickshell/ii/scripts/caelestia4/atlas-actions.sh" || warn "couldn't write Atlas' \"Set as wallpaper\" menu entry"
 "$CFG/quickshell/ii/scripts/caelestia4/hyprlock-layout.sh" || true # the layouts for these screens (hyprlock.conf sources the result)
 [[ -f "$CFG/hypr/hyprlock/layout.conf" ]] || cp "$CFG/hypr/hyprlock/layout-full.conf" "$CFG/hypr/hyprlock/layout.conf"
 [[ -f "$CFG/hypr/hyprland/colors.lua" ]] || cp "$DOTS/hypr/hyprland/colors.lua" "$CFG/hypr/hyprland/colors.lua"

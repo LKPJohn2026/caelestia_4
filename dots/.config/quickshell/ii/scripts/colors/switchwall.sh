@@ -109,6 +109,7 @@ video_opts_for() { # video_opts_for <monitor>
 
 is_video() {
     local extension="${1##*.}"
+    extension="${extension,,}" # caelestia4: a camera's CLIP.MP4 is a video too, as everywhere else in the shell
     [[ "$extension" == "mp4" || "$extension" == "webm" || "$extension" == "mkv" || "$extension" == "avi" || "$extension" == "mov" ]] && return 0 || return 1
 }
 

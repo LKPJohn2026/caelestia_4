@@ -12,4 +12,21 @@
 	<startup-notify/>
 	<directories/>
 </action>
+<action>
+	<icon>preferences-desktop-wallpaper</icon>
+	<name>Set as wallpaper</name>
+	<name xml:lang="vi">Đặt làm hình nền</name>
+	<name xml:lang="ja">壁紙に設定</name>
+	<name xml:lang="ko">배경 화면으로 설정</name>
+	<name xml:lang="zh_CN">设为壁纸</name>
+	<name xml:lang="zh_TW">設為桌布</name>
+	<submenu></submenu>
+	<unique-id>1798182000000000-1</unique-id>
+	<command>~/.config/quickshell/ii/scripts/caelestia4/set-wallpaper.sh %f</command>
+	<description></description>
+	<range></range>
+	<patterns>*</patterns>
+	<image-files/>
+	<video-files/>
+</action>
 </actions>

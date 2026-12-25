@@ -6,6 +6,9 @@ import Qt.labs.folderlistmodel
 import Quickshell
 import Quickshell.Io
 import Caelestia.Config as CC // caelestia4: one wallpaper folder (Caelestia's paths.wallpaperDir)
+import qs.modules.caelestia.adapters as CA // caelestia4: keep (the wallpapers in all the folders)
+import qs.modules.caelestia.utils as CU // caelestia4: keep
+import "../modules/caelestia/adapters/wallpaperlib.js" as WallpaperLib // caelestia4: keep
 pragma Singleton
 pragma ComponentBehavior: Bound
 
@@ -64,10 +67,17 @@ Singleton {
         selectProc.select(filePath, darkMode);
     }
 
+    // caelestia4: a picture, never one of the folders (drawing one only opened it, and the wallpaper stayed): from the
+    // folder shown and the ones in it, see randomPool()
     function randomFromCurrentFolder(darkMode = Appearance.m3colors.darkmode) {
-        if (folderModel.count === 0) return;
-        const randomIndex = Math.floor(Math.random() * folderModel.count);
-        const filePath = folderModel.get(randomIndex, "filePath");
+        const shown = [];
+        for (let i = 0; i < folderModel.count; i++) {
+            if (!folderModel.get(i, "fileIsDir"))
+                shown.push(folderModel.get(i, "filePath"));
+        }
+        const pool = WallpaperLib.randomPool(CU.Paths.toLocalFile(folderModel.folder), CU.Paths.wallsdir, CA.Wallpapers.list.map(w => w.path), shown, root.searchQuery.trim() !== "");
+        const filePath = WallpaperLib.pick(pool, Config.options.background.wallpaperPath, Math.random());
+        if (!filePath) return;
         print("Randomly selected wallpaper:", filePath);
         root.select(filePath, darkMode);
     }

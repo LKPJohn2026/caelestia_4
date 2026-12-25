@@ -2,6 +2,7 @@ import QtQuick
 import Quickshell
 import Caelestia.Config
 import Caelestia.I18n
+import qs.services as E4 // caelestia4: keep (the language of the scripts' texts)
 import qs.modules.common as E4C // caelestia4: keep (end-4 keys that follow Caelestia's, see end4Wanted)
 import qs.modules.caelestia.adapters
 import qs.modules.caelestia.utils
@@ -96,6 +97,16 @@ Scope {
             if (node)
                 node[leaf] = want;
         }
+    }
+
+    // caelestia4: the label of "Set as wallpaper" in Atlas' menu follows the language (it writes only when it differs)
+    Connections {
+        function onLanguageCodeChanged(): void {
+            if (E4C.Config.ready)
+                Quickshell.execDetached([Quickshell.shellPath("scripts/caelestia4/atlas-actions.sh"), E4.Translation.languageCode]);
+        }
+
+        target: E4.Translation
     }
 
     onEnd4WantedChanged: Qt.callLater(syncEnd4)

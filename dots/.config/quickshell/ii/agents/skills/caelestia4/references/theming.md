@@ -47,6 +47,8 @@ qs -c ii ipc call wallpaper list
 qs -c ii ipc call wallpaper set PATH
 ```
 
+The user can also right-click a picture or a video in Atlas and choose **Set as wallpaper**.
+
 Light or dark:
 
 ```bash

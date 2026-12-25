@@ -624,6 +624,13 @@ creates when missing, or sets a few keys in, aren't copied there.
   `systemctl --user restart xdg-desktop-portal-hyprland`.
 - **File associations**: `~/.config/hyprland-mimeapps.list` gets folders opening in Atlas (then Thunar), merged with
   your entries. Only a Hyprland session reads it. Undo: delete that line.
+- **"Set as wallpaper" in the file manager**: `~/.local/share/atlas/actions/caelestia4-wallpaper.desktop` adds it to
+  Atlas' right-click menu on pictures and videos, in the shell's language (`scripts/caelestia4/atlas-actions.sh`; the
+  shell writes the file again when the language changes). Atlas' Preferences > Context Menu > Secondary Code Editor
+  hides it together with the other added entries. Undo: empty the file; one that's deleted comes back at the next install.
+  Thunar gets the same action only with a new `uca.xml`: a file you already have stays as it is, so add it there
+  yourself (Edit > Configure custom actions; the command is
+  `~/.config/quickshell/ii/scripts/caelestia4/set-wallpaper.sh %f`).
 - **The uwsm session** (`tools/uwsm-setup.sh`):
   - `~/.config/uwsm/env-hyprland` (replaced each run) and `~/.config/uwsm/env-hyprland.d/caelestia4-local.sh` (kept
     once there);
