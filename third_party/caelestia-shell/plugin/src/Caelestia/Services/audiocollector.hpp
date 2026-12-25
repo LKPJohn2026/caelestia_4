@@ -46,15 +46,24 @@ class AudioCollector;
 
 class PipeWireWorker {
 public:
-    explicit PipeWireWorker(std::stop_token token, AudioCollector* collector);
+    // caelestia4: quiet: don't log again that PipeWire can't be reached (the attempt before this one did)
+    explicit PipeWireWorker(std::stop_token token, AudioCollector* collector, bool quiet = false);
 
     void run();
+
+    // caelestia4: whether PipeWire had taken the stream before this worker ended
+    [[nodiscard]] bool wasConnected() const { return m_wasConnected; }
+
+    // caelestia4: whether it ended with an error for this stream, while PipeWire itself may be fine
+    [[nodiscard]] bool wasRefused() const { return m_refused; }
 
 private:
     pw_main_loop* m_loop;
     pw_stream* m_stream;
     spa_source* m_timer;
     bool m_idle;
+    bool m_wasConnected;
+    bool m_refused;
 
     std::stop_token m_token;
     AudioCollector* m_collector;

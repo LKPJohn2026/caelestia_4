@@ -5,6 +5,8 @@
 #include <pipewire/pipewire.h>
 
 #include <algorithm>
+#include <chrono>
+#include <condition_variable>
 #include <mutex>
 #include <span>
 #include <stop_token>
@@ -21,11 +23,13 @@ Q_LOGGING_CATEGORY(lcAcWorker, "caelestia.services.ac.worker", QtInfoMsg)
 
 namespace caelestia::shell::services {
 
-PipeWireWorker::PipeWireWorker(std::stop_token token, AudioCollector* collector)
+PipeWireWorker::PipeWireWorker(std::stop_token token, AudioCollector* collector, bool quiet)
     : m_loop(nullptr)
     , m_stream(nullptr)
     , m_timer(nullptr)
     , m_idle(true)
+    , m_wasConnected(false)
+    , m_refused(false)
     , m_token(std::move(token))
     , m_collector(collector) {
     pw_init(nullptr, nullptr);
@@ -54,6 +58,9 @@ PipeWireWorker::PipeWireWorker(std::stop_token token, AudioCollector* collector)
     pw_properties_set(props, PW_KEY_NODE_VIRTUAL, "true");
     pw_properties_set(props, PW_KEY_STREAM_DONT_REMIX, "false");
     pw_properties_set(props, "channelmix.upmix", "true");
+    // caelestia4: without any output to listen to, WirePlumber ends a stream with an error. With this it waits instead,
+    // and is connected as soon as there is one
+    pw_properties_set(props, "node.linger", "true");
 
     std::vector<uint8_t> buffer(ac::k_chunkSize);
     spa_pod_builder b;
@@ -91,7 +98,8 @@ PipeWireWorker::PipeWireWorker(std::stop_token token, AudioCollector* collector)
                                                     static_cast<quint32>(PW_STREAM_FLAG_RT_PROCESS));
     const int success = pw_stream_connect(m_stream, PW_DIRECTION_INPUT, PW_ID_ANY, flags, params, 1);
     if (success < 0) {
-        qCWarning(lcAcWorker) << "init: failed to connect stream";
+        if (!quiet)
+            qCWarning(lcAcWorker) << "init: failed to connect stream";
         pw_stream_destroy(m_stream);
         pw_main_loop_destroy(m_loop);
         pw_deinit();
@@ -128,14 +136,20 @@ void PipeWireWorker::streamStateChanged(pw_stream_state state) {
     m_idle = false;
     switch (state) {
     case PW_STREAM_STATE_PAUSED: {
+        m_wasConnected = true;
         timespec timeout = { .tv_sec = 0, .tv_nsec = 10 * SPA_NSEC_PER_MSEC };
         pw_loop_update_timer(pw_main_loop_get_loop(m_loop), m_timer, &timeout, &timeout, false);
         break;
     }
     case PW_STREAM_STATE_STREAMING:
+        m_wasConnected = true;
         pw_loop_update_timer(pw_main_loop_get_loop(m_loop), m_timer, nullptr, nullptr, false);
         break;
     case PW_STREAM_STATE_ERROR:
+        m_refused = true;
+        pw_main_loop_quit(m_loop);
+        break;
+    case PW_STREAM_STATE_UNCONNECTED: // caelestia4: how a stream hears that PipeWire went away: no error, just this
         pw_main_loop_quit(m_loop);
         break;
     default:
@@ -239,8 +253,42 @@ void AudioCollector::start() {
 
     clearBuffer();
 
-    m_thread = std::jthread([this](std::stop_token token) {
-        const PipeWireWorker worker(std::move(token), this);
+    // caelestia4: a worker ends when PipeWire goes away (a restart, an update, a crash). start() isn't called again
+    // while something still shows the sound, so the visualisers stayed empty: the thread starts the next worker itself.
+    // The first try comes after a second, the next ones after twice as long each time, up to ten seconds; stop() ends
+    // the wait at once. The same when PipeWire is there but ends the stream with an error: that isn't a lost PipeWire,
+    // so the wait goes on growing. While the stream is there, or nothing shows the sound, nothing is tried.
+    m_thread = std::jthread([this](const std::stop_token& token) {
+        using namespace std::chrono_literals;
+
+        std::mutex mutex;
+        std::condition_variable_any stopped;
+        auto delay = 1s;
+        bool quiet = false;
+
+        while (!token.stop_requested()) {
+            const PipeWireWorker worker(token, this, quiet);
+            if (token.stop_requested()) {
+                return;
+            }
+
+            // Else the last sound before it went away would stay on the screen
+            clearBuffer();
+            if (worker.wasRefused()) {
+                if (!quiet)
+                    qCWarning(lcAcWorker) << "PipeWire ended the stream with an error, trying again";
+            } else if (worker.wasConnected()) {
+                qCInfo(lcAcWorker) << "lost PipeWire, trying again";
+                delay = 1s;
+            }
+            quiet = true;
+
+            std::unique_lock lock(mutex);
+            stopped.wait_for(lock, token, delay, [] {
+                return false; // only a stop ends the wait early
+            });
+            delay = std::min(delay * 2, 10s);
+        }
     });
 }
 
