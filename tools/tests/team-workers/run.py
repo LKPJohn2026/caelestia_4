@@ -48,6 +48,9 @@ if Path(sys.argv[0]).name == "systemd-run":
     while (root / "submit").exists(): time.sleep(.01)
     os.execv(cmd[0], cmd)
 if (root/"stall").exists(): time.sleep(12)
+if (root/"slow").exists() and int((root/"slow").read_text()):
+    (root/"slow").write_text(str(int((root/"slow").read_text())-1))
+    time.sleep(2)
 if (root/"offline").exists(): sys.exit(1)
 if "show" in args:
     print("ActiveState=active")
@@ -252,6 +255,16 @@ def stopping():
     assert {r["end"] for r in result["rows"]} == {"stopped","interrupted"}
     assert not state()["runs"] and not any(map(alive, members()))
     print("PASS 7,9,12 offline pidfds, survivor block, verified retry, stop one and crash")
+    # The manager is busy for a while (a PC that has just woken, a full disk queue): five answers come too late to
+    # count, then it says that nothing is left. That is a clean stop, not one that nobody could confirm. (The supervisor
+    # is gone first: it asks the manager too, and would use up some of the five)
+    p = ready(launch(1))
+    p.kill()
+    p.wait()
+    (root/"slow").write_text("5")
+    panic()
+    assert (root/"slow").read_text() == "0" and not state()["blocked"] and not state()["runs"]
+    print("PASS a manager that is slow for a few seconds doesn't make a clean stop unconfirmed")
     single.kill()
     single.wait()
 

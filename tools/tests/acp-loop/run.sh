@@ -138,6 +138,8 @@ report() {
 
 # ---- What each run has of its own
 part shell
+# While the file $STUB_LOG.slow-mv is there (shell.qml makes it), a file takes a moment to get to its place
+printf '#!/bin/sh\n[ ! -e "$STUB_LOG.slow-mv" ] || sleep 0.7\nexec /usr/bin/mv "$@"\n' > "$T/shell/bin/mv" && chmod 755 "$T/shell/bin/mv" || exit 2
 part guards
 
 # The stops: the idle stop shortened in this copy only

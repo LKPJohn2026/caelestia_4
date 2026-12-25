@@ -556,12 +556,17 @@ def cleanup(runs, whole, until, graceful):
                 return True
         except Exception:
             pass
-    while now() < until-.1:
+    answered = now()
+    while now() < until-.3:  # the caller still has to write down how it ended
         try:
             if not outstanding(until, names, whole):
                 return True
+            answered = now()
         except Exception:
-            return False
+            # A busy PC answers late now and then, and one late answer must not
+            # leave a clean stop unconfirmed. Only silence for 3 s ends this.
+            if now()-answered > 3:
+                return False
         # A collected unit may already be unloaded. Only the independent
         # job, unit and cgroup checks above can confirm the remaining stop.
         with contextlib.suppress(Exception):

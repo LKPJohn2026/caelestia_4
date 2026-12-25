@@ -1999,12 +1999,20 @@ Singleton {
         printErrors: false
     }
 
+    property bool sessionsLoaded: false
     function readSessions() {
+        // The file is still on its way to the disk (a restart right after a save): what is there now is older than what
+        // is in memory, and the next save would make the loss of the difference final
+        if (!root.sessionsLoaded || !root.saving()) root.sessionsData = root.sessionsOnDisk();
+        root.sessionsLoaded = true;
+        root.refreshSaved();
+    }
+
+    function sessionsOnDisk() {
         const f = root.readFileComponent.createObject(root, { "path": root.sessionsPath });
         const text = f.text();
         f.destroy();
-        root.sessionsData = Present.readSessions(text);
-        root.refreshSaved();
+        return Present.readSessions(text);
     }
 
     function refreshSaved() {
@@ -2013,6 +2021,11 @@ Singleton {
     }
 
     function saveSessions() {
+        // A new chat asked for before the agent's first start: nothing was read yet, and the list on disk stays
+        if (!root.sessionsLoaded) {
+            root.sessionsData.sessions = root.sessionsOnDisk().sessions;
+            root.sessionsLoaded = true;
+        }
         root.writePrivate(root.sessionsPath, Present.sessionsText(root.sessionsData), "");
         root.refreshSaved();
     }
@@ -2040,6 +2053,8 @@ Singleton {
     // an approval's held answer ({ sess, conn, key, at, path, tool }), sent once the file is on disk only while that
     // very request is still held, in the same connection and session; else it is never sent and the file is removed
     property var writeQueue: []
+    // (not a property: as a binding it was worked out once more while the client went away, with half of it gone)
+    function saving(): bool { return privateWriter.running || root.writeQueue.length > 0; }
     function writePrivate(path: string, text: string, thenLine: string, release) {
         const argv = Present.privateWriteArgv(path, text);
         if (argv === null) {

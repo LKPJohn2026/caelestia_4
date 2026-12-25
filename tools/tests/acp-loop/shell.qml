@@ -405,7 +405,9 @@ ShellRoot {
             check(counts()[0] === 1 && counts()[1] === 2, "session/resume sent, no new session: " + shellCmd.out.trim());
             AcpClient.stopAgent();
             root.setStub("");
-            // A stored id the agent does not know
+        } },
+        // A stored id the agent does not know (written once the client's own writes are over: they would undo it)
+        { name: "unknown id edit", wait: () => !AcpClient.procAlive && !AcpClient.saving(), run: () => {
             sh(["python3", "-I", "-c", "import json, sys\np = sys.argv[1]\nd = json.load(open(p))\nd['current']['sessionId'] = '00000000-0000-4000-8000-000000000000'\njson.dump(d, open(p, 'w'))", root.sessionsJson]);
         } },
         { name: "unknown id", wait: () => shellCmd.ended && AcpClient.status === "off" && Date.now() - root.since > 500, run: () => AcpClient.setAgent("Stub") },
@@ -419,7 +421,7 @@ ShellRoot {
         } },
         // /load of saved sessions (review R5): one from another folder loads in that folder, one whose folder is gone
         // is refused and kept, an error that may pass keeps the entry, and only "not found" forgets it
-        { name: "index edit", wait: () => AcpClient.status === "off" && Date.now() - root.since > 500, run: () => {
+        { name: "index edit", wait: () => AcpClient.status === "off" && !AcpClient.procAlive && !AcpClient.saving() && Date.now() - root.since > 500, run: () => {
             root.mark.projA = root.home + "/projA";
             root.mark.workDir = AcpClient.workDir;
             const entries = [
@@ -460,11 +462,20 @@ ShellRoot {
             check(AcpClient.savedSessions.find(e => e.sessionId === root.mark.sid)?.cwd === root.mark.projA,
                 "stored again with its own folder: " + AcpClient.savedSessions.find(e => e.sessionId === root.mark.sid)?.cwd);
             AcpClient.stopAgent();
+            sh(["touch", root.log + ".slow-mv"]); // (run.sh's mv: from now on a file is 0.7 s on its way to the disk)
         } },
-        // The agent stopped and started again (as the idle stop does): the current session opens in its own folder
-        { name: "other folder restart", wait: () => AcpClient.status === "off" && Date.now() - root.since > 500, run: () => AcpClient.ensureStarted() },
+        // The agent stopped and started again (as the idle stop does): the current session opens in its own folder. And
+        // what was saved just before is still in the list, though the file on disk doesn't have it yet
+        { name: "other folder restart", wait: () => AcpClient.status === "off" && !AcpClient.saving() && shellCmd.ended && Date.now() - root.since > 500, run: () => {
+            AcpClient.sessionsData.sessions = [{ "agent": "Stub", "sessionId": "1a7e1a7e-0000-4000-8000-000000000000", "cwd": AcpClient.workDir, "title": "late" }]
+                .concat(AcpClient.sessionsData.sessions);
+            AcpClient.saveSessions();
+            AcpClient.ensureStarted();
+        } },
         { name: "other folder again", wait: () => AcpClient.ready && !AcpClient.busy, run: () => {
             check(AcpClient.sess?.id === root.mark.sid, "after a restart the session of the other folder is loaded again: " + AcpClient.sess?.id);
+            check(AcpClient.savedSessions.some(e => e.sessionId === "1a7e1a7e-0000-4000-8000-000000000000"), "a session saved right before the restart isn't lost");
+            sh(["rm", "-f", root.log + ".slow-mv"]);
             sh(["python3", "-I", "-c", "import json, sys\ncwd = ''\nfor l in open(sys.argv[1]):\n    try: m = json.loads(l)\n    except ValueError: continue\n    if m.get('method') == 'session/load' and m['params'].get('sessionId') == sys.argv[2]: cwd = m['params'].get('cwd')\nprint(cwd)",
                 root.log, root.mark.sid]);
         } },
@@ -545,7 +556,18 @@ ShellRoot {
             check(counts()[0] === 10, "session/load by each new client: " + counts()[0]);
             root.host.stopAgent();
         } },
-        { name: "host 2 stop", wait: () => root.host.status === "off" && Date.now() - root.since > 300, run: () => {} },
+        // A client that hasn't started its agent yet: a new chat asked for then keeps the list of saved ones
+        { name: "host 2 stop", wait: () => root.host.status === "off" && !root.host.procAlive && !root.host.saving() && Date.now() - root.since > 300, run: () => {
+            root.host.destroy();
+            root.host = hostComponent.createObject(root);
+            root.host.startNewSession();
+        } },
+        { name: "new before the first start", wait: () => !root.host.saving(), run: () => {
+            sh(["python3", "-I", "-c", "import json, sys\nd = json.load(open(sys.argv[1]))\nprint(d['current'], len(d['sessions']) > 2)", root.sessionsJson]);
+        } },
+        { name: "new before the first start log", wait: () => shellCmd.ended, run: () => {
+            check(shellCmd.out.trim() === "None True", "a new chat before the first start keeps the saved sessions: " + shellCmd.out.trim());
+        } },
     ]
 
     Process {
