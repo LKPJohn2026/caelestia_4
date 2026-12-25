@@ -40,6 +40,13 @@ public:
     // {valid, background: "#rrggbb", text: "#rrggbb"}. ok=false when the image cannot be read.
     Q_INVOKABLE void sample(const QString& path, const QVariantList& rects, const QJSValue& callback);
 
+    // How bright a wallpaper is, place by place (services/WallpaperTone.qml): a grid of at most 64 cells along the
+    // picture's long side, each with the WCAG relative luminance (0 to 1) of its pixels: their mean, and the 10th and
+    // 90th percentile. callback(ok, {width, height, cols, rows, mean, low, high}): width and height are the picture's
+    // size the right way up, the lists go row by row. ok=false, and an empty object, when it cannot be read. Unlike
+    // sample() this reads the picture as the wallpaper is drawn: turned as its EXIF says, transparency on black.
+    Q_INVOKABLE void toneGrid(const QString& path, const QJSValue& callback);
+
 private:
     QJSEngine* m_engine;
     // Shared with the workers, so a sample still running when this object goes away stops at the next row

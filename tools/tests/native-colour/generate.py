@@ -8,9 +8,13 @@ expected.json holds what the pipeline ScreenTextOverlay.qml ran before ColourSam
 
 CI has no cv2, so the file is committed and run.sh only checks the native side against it.
 
+Its "tones" are what toneGrid() should give for some cells of a picture's brightness map, worked out here with numpy
+and Pillow from the rule in coloursampler.hpp.
+
 Needs: the shell's Python venv (numpy, opencv, Pillow; the one $ILLOGICAL_IMPULSE_VIRTUAL_ENV names) and magick.
 Run it with that venv's python, isolated:
     "$(eval echo "$ILLOGICAL_IMPULSE_VIRTUAL_ENV")/bin/python" -I tools/tests/native-colour/generate.py
+    ... generate.py --tones                                     # only the pictures and values of toneGrid()
     ... generate.py --big OUT.png OUT-rects.json WIDTH HEIGHT   # a large synthetic image and 30 rects, timing only
 """
 
@@ -211,6 +215,67 @@ def make_expected():
     (HERE / "expected.json").write_text(json.dumps(doc, indent=1) + "\n")
 
 
+def make_tone_fixtures():
+    # t1: larger than toneGrid reads it (so it is scaled first): dark, with a white block a quarter of the size
+    img = Image.new("RGB", (1280, 720), (16, 20, 38))
+    ImageDraw.Draw(img).rectangle((800, 90, 1119, 449), fill=(255, 255, 255))
+    img.save(FIXTURES / "t1-block.png", optimize=True)
+
+    # t2: stored lying down with an EXIF note to turn it a quarter clockwise. Each quarter its own grey
+    img = Image.new("L", (96, 64), 20)
+    d = ImageDraw.Draw(img)
+    d.rectangle((48, 0, 95, 31), fill=90)
+    d.rectangle((0, 32, 47, 63), fill=160)
+    d.rectangle((48, 32, 95, 63), fill=235)
+    exif = Image.Exif()
+    exif[0x0112] = 6
+    img.save(FIXTURES / "t2-turned.jpg", quality=95, exif=exif)
+
+
+# Per picture: the cells to compare, as shares of the grid's columns and rows
+TONE_FIXTURES = ["f1-gradient.png", "f2-solid.png", "f4-alpha.png", "f6-grey.png", "f8-deep16.png", "t1-block.png",
+                 "t2-turned.jpg"]
+TONE_CELLS = [(x, y) for y in (0.02, 0.3, 0.55, 0.98) for x in (0.02, 0.27, 0.66, 0.75, 0.98)]
+
+
+def upright_pixels(path):
+    """The picture as 8-bit values the way the wallpaper is drawn: turned, and transparency on black."""
+    if path.name == "f8-deep16.png":  # Pillow drops the low bytes, Qt rounds
+        return np.rint(cv2.imread(str(path), cv2.IMREAD_UNCHANGED)[:, :, ::-1] / 257.0)
+    img = Image.open(path)
+    turned = img.getexif().get(0x0112) == 6
+    a = np.asarray(img.convert("RGBA"), float)
+    a = np.rint(a[:, :, :3] * a[:, :, 3:] / 255.0)
+    return np.rot90(a, -1) if turned else a
+
+
+def tones(path):
+    a = upright_pixels(path)
+    height, width = a.shape[:2]
+    if max(width, height) > 512:
+        size = tuple(round(side * 512 / max(width, height)) for side in (width, height))
+        a = np.asarray(Image.fromarray(a.astype(np.uint8)).resize(size, Image.Resampling.BOX), float)
+    h, w = a.shape[:2]
+    v = a / 255.0
+    light = np.where(v <= 0.04045, v / 12.92, ((v + 0.055) / 1.055) ** 2.4) @ np.array([0.2126, 0.7152, 0.0722])
+    cells = min(64, max(w, h))
+    cols, rows = (max(1, math.floor(cells * side / max(w, h) + 0.5)) for side in (w, h))
+    out = []
+    for fx, fy in TONE_CELLS:
+        col, row = int(fx * cols), int(fy * rows)
+        cell = np.sort(light[row * h // rows : (row + 1) * h // rows, col * w // cols : (col + 1) * w // cols], axis=None)
+        low, high = (cell[math.floor(p * (cell.size - 1) + 0.5)] for p in (0.1, 0.9))
+        out.append({"col": col, "row": row, "mean": round(float(cell.mean()), 4), "low": round(float(low), 4),
+                    "high": round(float(high), 4)})
+    return {"file": path.name, "width": width, "height": height, "cols": cols, "rows": rows, "cells": out}
+
+
+def make_tones():
+    doc = json.loads((HERE / "expected.json").read_text())
+    doc["tones"] = [tones(FIXTURES / name) for name in TONE_FIXTURES]
+    (HERE / "expected.json").write_text(json.dumps(doc, indent=1) + "\n")
+
+
 def make_big(out_png, out_rects, w, h):
     # A large synthetic page with 30 text lines in a 3x10 grid, for timing only (never committed). The size comes
     # from the command line; it needs room for the grid (about 2500x1400 or more).
@@ -232,10 +297,16 @@ def main():
     if len(sys.argv) == 6 and sys.argv[1] == "--big":
         make_big(sys.argv[2], sys.argv[3], int(sys.argv[4]), int(sys.argv[5]))
         return
+    if sys.argv[1:] == ["--tones"]:
+        make_tone_fixtures()
+        make_tones()
+        return
     if not os.environ.get("ILLOGICAL_IMPULSE_VIRTUAL_ENV"):
         sys.exit("ILLOGICAL_IMPULSE_VIRTUAL_ENV is not set (text-color-venv.sh needs it)")
     make_fixtures()
+    make_tone_fixtures()
     make_expected()
+    make_tones()
     for f in sorted(FIXTURES.iterdir()):
         print(f"{f.name}: {f.stat().st_size} bytes")
 

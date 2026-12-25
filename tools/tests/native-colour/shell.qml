@@ -1,11 +1,13 @@
 // Throwaway shell for tools/tests/native-colour/run.sh: drives ColourSampler and prints one line per check.
 // NATIVE_COLOUR_DIR is this test's directory (expected.json, fixtures/); NATIVE_COLOUR_TMP holds the copies run.sh
-// made: conc.png (a copy of f1 for the concurrency case), rw.png (a copy of f1 that gets overwritten with f2).
+// made: conc.png (a copy of f1 for the concurrency case), rw.png (a copy of f1 that gets overwritten with f2) and
+// tone.png (the same, for toneGrid). services/ beside this file has WallpaperTone.qml, the user of toneGrid.
 // Lines: "PASS <name>", "FAIL <name>: <why>", and finally "RESULT PASS" or "RESULT FAIL".
 import QtQuick
 import Quickshell
 import Quickshell.Io
 import Caelestia4.Native
+import qs.services
 
 ShellRoot {
     id: root
@@ -151,7 +153,123 @@ ShellRoot {
             check("malformed rects are invalid", good, "ok=" + ok + " results=" + JSON.stringify(results));
         });
 
+        // 6. the brightness maps
+        for (const t of expected.tones) {
+            const e = t;
+            toneChecked("tones " + e.file, dir + "/fixtures/" + e.file, function (ok, grid) {
+                const d = toneDiff(e, ok, grid);
+                check("tones " + e.file + " (" + e.cells.length + " cells)", d === "", d);
+            });
+        }
+        toneChecked("tones missing", tmp + "/missing.png", function (ok, grid) {
+            check("tones of a missing file", ok === false && JSON.stringify(grid) === "{}", "ok=" + ok + " grid=" + JSON.stringify(grid));
+        });
+        // asked for twice, one after the other (run.sh: read once), then rewritten in place
+        const tone1 = expected.tones.find(t => t.file === "f1-gradient.png");
+        toneChecked("tones first", tmp + "/tone.png", function (ok, grid) {
+            toneChecked("tones again", tmp + "/tone.png", function (ok, grid) {
+                const d = toneDiff(tone1, ok, grid);
+                check("tones: the same file again", d === "", d);
+                begin();
+                overwriteTone.running = true;
+            });
+        });
+
+        service();
         end();
+    }
+
+    // toneGrid() and check that the callback came later
+    function toneChecked(name, path, cb) {
+        begin();
+        let returned = false;
+        ColourSampler.toneGrid(path, function (ok, grid) {
+            check(name + " async", returned, "callback ran inside toneGrid()");
+            cb(ok, grid);
+            end();
+        });
+        returned = true;
+    }
+
+    // Image decoders differ a little, so not to the last digit
+    function toneDiff(e, ok, grid) {
+        if (ok !== true)
+            return "ok=" + ok;
+        for (const k of ["width", "height", "cols", "rows"])
+            if (grid[k] !== e[k])
+                return k + "=" + grid[k] + " want " + e[k];
+        for (const k of ["mean", "low", "high"])
+            if (grid[k].length !== e.cols * e.rows)
+                return k + " has " + grid[k].length + " values";
+        const errs = [];
+        for (const c of e.cells)
+            for (const k of ["mean", "low", "high"]) {
+                const got = grid[k][c.row * e.cols + c.col];
+                if (!(Math.abs(got - c[k]) <= 0.01))
+                    errs.push(k + " of cell " + c.col + "," + c.row + " is " + got + " want " + c[k]);
+            }
+        return errs.slice(0, 5).join("; ");
+    }
+
+    // 7. WallpaperTone.qml with the real module: the map of a picture by its path, once it has answered
+    property var serviceStep: null
+    function service() {
+        begin();
+        const block = dir + "/fixtures/t1-block.png";
+        check("service available", WallpaperTone.available === true, "available=" + WallpaperTone.available);
+        check("service: nothing before asking", !WallpaperTone.known(block) && WallpaperTone.patch(block, 1280, 720, 0, 0, 10, 10) === null, "known");
+        // the second one while the first is on its way: one answer
+        WallpaperTone.ask(block);
+        WallpaperTone.ask(block);
+        serviceStep = function () {
+            const at = (x, y) => WallpaperTone.patch(block, 640, 360, x, y, 60, 60);
+            check("service: the part under a widget", at(450, 100)?.low > 0.99 && at(100, 100)?.high < 0.01,
+                  JSON.stringify([at(450, 100), at(100, 100)]));
+            const onBlock = WallpaperTone.ink("#8080ff", { light: 0.8, dark: 0.12 }, at(450, 100), "");
+            const beside = WallpaperTone.ink("#8080ff", { light: 0.8, dark: 0.12 }, at(100, 100), "");
+            check("service: dark ink on the block, light ink beside it", onBlock.side === "dark" && beside.side === "light" && !onBlock.halo && !beside.halo,
+                  JSON.stringify([onBlock, beside]));
+            const kept = WallpaperTone.keepOrInk("#c0c0ff", at(100, 100));
+            const changed = WallpaperTone.keepOrInk("#c0c0ff", WallpaperTone.over(at(100, 100), "#ffffff", 0.9));
+            check("service: a colour that reads is kept, not on a white card", kept.keep === true && changed.keep === false && changed.side === "dark",
+                  JSON.stringify([kept, changed]));
+            serviceStep = function () {
+                check("service: a picture that can't be read", WallpaperTone.known(tmp + "/missing.png") && WallpaperTone.unreadable(tmp + "/missing.png"), "not unreadable");
+                // eight more push the first ones out
+                let left = 8;
+                serviceStep = function () {
+                    if (--left > 0)
+                        return;
+                    serviceStep = null;
+                    check("service: keeps the last 8", Object.keys(WallpaperTone.grids).length === 8 && !WallpaperTone.known(block), Object.keys(WallpaperTone.grids).join(" "));
+                    end();
+                };
+                for (let i = 0; i < 8; i++)
+                    WallpaperTone.ask(tmp + "/none" + i + ".png");
+            };
+            WallpaperTone.ask(tmp + "/missing.png");
+        };
+    }
+
+    Connections {
+        target: WallpaperTone
+        function onRevisionChanged() {
+            if (root.serviceStep)
+                root.serviceStep();
+        }
+    }
+
+    Process {
+        id: overwriteTone
+        command: ["cp", root.dir + "/fixtures/f2-solid.png", root.tmp + "/tone.png"]
+        onExited: (code, status) => {
+            root.check("tones rewrite: cp", code === 0, "exit " + code);
+            root.toneChecked("tones rewritten", root.tmp + "/tone.png", function (ok, grid) {
+                const d = root.toneDiff(root.expected.tones.find(t => t.file === "f2-solid.png"), ok, grid);
+                root.check("tones: rewritten in place", d === "", d);
+            });
+            root.end();
+        }
     }
 
     Process {

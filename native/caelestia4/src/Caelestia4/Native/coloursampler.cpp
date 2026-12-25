@@ -12,6 +12,7 @@
 #include <qmutex.h>
 #include <qqmlengine.h>
 #include <qrect.h>
+#include <qsize.h>
 #include <qtconcurrentrun.h>
 #include <qtimer.h>
 #include <qwaitcondition.h>
@@ -31,6 +32,9 @@ namespace {
 
 constexpr int k_cacheSize = 2;
 constexpr qint64 k_idleMs = 30000;
+constexpr int k_toneCells = 64;
+constexpr int k_toneSide = 512; // pixels the long side is read at: 8 for each cell
+constexpr size_t k_toneCacheSize = 8;
 // Keeps x + width inside int for QRect; far beyond any image QImageReader would decode
 constexpr double k_coordLimit = 1073741824.0; // 2^30
 
@@ -48,6 +52,16 @@ struct RectColours {
 struct SampleResult {
     bool ok = false;
     std::vector<RectColours> rects;
+};
+
+struct ToneGrid {
+    bool ok = false;
+    QSize size; // of the whole picture, the right way up
+    int cols = 0;
+    int rows = 0;
+    std::vector<double> mean;
+    std::vector<double> low;
+    std::vector<double> high;
 };
 
 struct CacheKey {
@@ -320,6 +334,151 @@ SampleResult run(
     return result;
 }
 
+// The picture as the wallpaper is drawn, small: turned as EXIF says (sample() leaves that out on purpose) and with
+// transparent pixels on black, which is what premultiplied colours are. fullSize: its own size, the right way up.
+QImage decodeForTone(const QString& path, QSize& fullSize) {
+    QImageReader reader(path);
+    reader.setAutoTransform(true);
+
+    // The reader scales before it turns the picture, so this is the size as stored; not every format tells it
+    const QSize stored = reader.size();
+    const bool turned = reader.transformation().testFlag(QImageIOHandler::TransformationRotate90);
+    const auto small = [](const QSize& size) {
+        return size.scaled(k_toneSide, k_toneSide, Qt::KeepAspectRatio).expandedTo(QSize(1, 1));
+    };
+    if (stored.isValid() && std::max(stored.width(), stored.height()) > k_toneSide)
+        reader.setScaledSize(small(stored));
+
+    QImage image = reader.read();
+    if (image.isNull()) {
+        qCDebug(lcColourSampler) << "cannot decode for its tones" << path << reader.errorString();
+        return {};
+    }
+    qCDebug(lcColourSampler) << "decoded for its tones" << path << stored << image.size();
+
+    if (stored.isValid()) {
+        fullSize = turned ? stored.transposed() : stored;
+    } else {
+        fullSize = image.size();
+        if (std::max(image.width(), image.height()) > k_toneSide)
+            image = image.scaled(small(fullSize), Qt::IgnoreAspectRatio, Qt::SmoothTransformation);
+    }
+    return image.convertToFormat(QImage::Format_ARGB32_Premultiplied);
+}
+
+// sRGB's transfer curve (WCAG 2's relative luminance), for each 8-bit value
+const std::array<double, 256>& linearValues() {
+    static const std::array<double, 256> s_values = [] {
+        std::array<double, 256> values{};
+        for (size_t i = 0; i < values.size(); ++i) {
+            const double v = static_cast<double>(i) / 255.0;
+            values[i] = v <= 0.04045 ? v / 12.92 : std::pow((v + 0.055) / 1.055, 2.4);
+        }
+        return values;
+    }();
+    return s_values;
+}
+
+ToneGrid readToneGrid(const QString& path, const std::atomic_bool& cancelled) {
+    ToneGrid grid;
+    const QImage image = decodeForTone(path, grid.size);
+    if (image.isNull())
+        return grid;
+
+    const int w = image.width();
+    const int h = image.height();
+    const int longSide = std::max(w, h);
+    const int cells = std::min(k_toneCells, longSide);
+    const auto cellsFor = [cells, longSide](int side) {
+        return std::max(1, static_cast<int>(std::lround(static_cast<double>(cells) * side / longSide)));
+    };
+    grid.cols = cellsFor(w);
+    grid.rows = cellsFor(h);
+
+    const auto& linear = linearValues();
+    const auto value = [&linear](int channel) {
+        return linear[static_cast<size_t>(channel)];
+    };
+    std::vector<double> pixels;
+    for (int row = 0; row < grid.rows; ++row) {
+        if (cancelled.load(std::memory_order_relaxed))
+            return grid;
+        const int top = row * h / grid.rows;
+        const int bottom = (row + 1) * h / grid.rows;
+        for (int col = 0; col < grid.cols; ++col) {
+            const int left = col * w / grid.cols;
+            const int right = (col + 1) * w / grid.cols;
+            pixels.clear();
+            double sum = 0;
+            for (int y = top; y < bottom; ++y) {
+                const auto* line = reinterpret_cast<const QRgb*>(image.constScanLine(y));
+                for (int x = left; x < right; ++x) {
+                    const QRgb p = line[x];
+                    pixels.push_back(0.2126 * value(qRed(p)) + 0.7152 * value(qGreen(p)) + 0.0722 * value(qBlue(p)));
+                    sum += pixels.back();
+                }
+            }
+            std::ranges::sort(pixels);
+            const auto percentile = [&pixels](double p) {
+                return pixels[static_cast<size_t>(std::lround(p * static_cast<double>(pixels.size() - 1)))];
+            };
+            grid.mean.push_back(sum / static_cast<double>(pixels.size()));
+            grid.low.push_back(percentile(0.1));
+            grid.high.push_back(percentile(0.9));
+        }
+    }
+    grid.ok = true;
+    return grid;
+}
+
+// The last few grids (a few tens of KB each), process-wide and by {path, mtime, size} like the images above: a wallpaper
+// asked for again, at every lock say, costs a look at its file, and one rewritten in place is read again. Two workers
+// that miss the same file both read it, which only wastes the second read: WallpaperTone.qml doesn't ask twice.
+class ToneCache {
+public:
+    static ToneCache& instance() {
+        static ToneCache s_cache;
+        return s_cache;
+    }
+
+    ToneGrid acquire(const QString& path, const std::atomic_bool& cancelled) {
+        const CacheKey key = keyFor(path);
+        if (key.path.isEmpty())
+            return {};
+        {
+            const QMutexLocker lock(&m_mutex);
+            const auto it = std::ranges::find(m_entries, key, &Entry::key);
+            if (it != m_entries.end()) {
+                std::rotate(m_entries.begin(), it, it + 1); // most recent first
+                return m_entries.front().grid;
+            }
+        }
+
+        ToneGrid grid = readToneGrid(path, cancelled);
+        // Rewritten while it was being read: not under a key that no longer describes the file
+        if (!grid.ok || keyFor(path) != key)
+            return grid;
+        const QMutexLocker lock(&m_mutex);
+        m_entries.insert(m_entries.begin(), Entry{ .key = key, .grid = grid });
+        if (m_entries.size() > k_toneCacheSize)
+            m_entries.resize(k_toneCacheSize);
+        return grid;
+    }
+
+private:
+    struct Entry {
+        CacheKey key;
+        ToneGrid grid;
+    };
+
+    QMutex m_mutex;
+    std::vector<Entry> m_entries;
+};
+
+ToneGrid runTone(const QString& path, const std::shared_ptr<std::atomic_bool>& cancelled) {
+    return cancelled->load() ? ToneGrid{} : ToneCache::instance().acquire(path, *cancelled);
+}
+
 // One rect from QML. magick's geometry parsing is the reference: x and y truncate toward zero, width and height
 // round half up. Non-finite values or a size that rounds to <= 0 are invalid; magick would read a 0 width as
 // "the full width" and reject a negative one.
@@ -425,6 +584,39 @@ void ColourSampler::sample(const QString& path, const QVariantList& rects, const
             qCWarning(lcColourSampler) << "callback threw:" << ret.toString();
     });
     watcher->setFuture(QtConcurrent::run(&run, path, std::move(parsed), m_cancelled));
+}
+
+void ColourSampler::toneGrid(const QString& path, const QJSValue& callback) {
+    auto* watcher = new QFutureWatcher<ToneGrid>(this);
+    m_watchers.append(watcher);
+    connect(watcher, &QFutureWatcherBase::finished, this, [this, watcher, callback] {
+        m_watchers.removeOne(watcher);
+        watcher->deleteLater();
+        const ToneGrid grid = watcher->result();
+        if (!m_engine || !callback.isCallable())
+            return;
+
+        QJSValue obj = m_engine->newObject();
+        if (grid.ok) {
+            const auto list = [this](const std::vector<double>& values) {
+                QJSValue array = m_engine->newArray(static_cast<uint>(values.size()));
+                for (size_t i = 0; i < values.size(); ++i)
+                    array.setProperty(static_cast<quint32>(i), values[i]);
+                return array;
+            };
+            obj.setProperty(QStringLiteral("width"), grid.size.width());
+            obj.setProperty(QStringLiteral("height"), grid.size.height());
+            obj.setProperty(QStringLiteral("cols"), grid.cols);
+            obj.setProperty(QStringLiteral("rows"), grid.rows);
+            obj.setProperty(QStringLiteral("mean"), list(grid.mean));
+            obj.setProperty(QStringLiteral("low"), list(grid.low));
+            obj.setProperty(QStringLiteral("high"), list(grid.high));
+        }
+        const auto ret = callback.call({ QJSValue(grid.ok), obj });
+        if (ret.isError())
+            qCWarning(lcColourSampler) << "callback threw:" << ret.toString();
+    });
+    watcher->setFuture(QtConcurrent::run(&runTone, path, m_cancelled));
 }
 
 } // namespace caelestia4::native
