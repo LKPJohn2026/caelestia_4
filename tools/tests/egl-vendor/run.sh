@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # caelestia4: the shell's start script (dots/.config/quickshell/ii/scripts/caelestia4/shell-start.sh) lists only NVIDIA's
 # EGL vendor when the compositor renders on NVIDIA (every card NVIDIA's, or the first device of AQ_DRM_DEVICES) and
-# the loaded module matches the installed libEGL_nvidia and egl-wayland's platform file is there; otherwise glvnd's default list stays. Runs it on made-up
+# the loaded module matches the installed libEGL_nvidia and egl-wayland's platform file is there; otherwise glvnd's
+# default list stays. Also the variables it sets for NVIDIA alone (FFmpeg's decoders, __GL_CPMM). Runs it on made-up
 # /sys, vendor, lib and platform dirs (its test hooks) with env -i and CAELESTIA4_SHELL_START_DRYRUN=1: nothing is started.
 # Usage: tools/tests/egl-vendor/run.sh
 set -euo pipefail
@@ -75,10 +76,21 @@ echo 1.2.3 >"$t/nv/module/nvidia/version"
 out=$(run nv)
 if grep -qx 'QT_FFMPEG_DECODING_HW_DEVICE_TYPES=cuda' <<<"$out" && grep -qx 'QT_FFMPEG_ENCODING_HW_DEVICE_TYPES=cuda' <<<"$out"
 then ok "(i) FFmpeg: cuda with the nvidia module"; else bad "(i) FFmpeg: cuda with the nvidia module"; fi
+
+cpmm() { # name expected-line-or-empty sys [VAR=value...]
+  local name=$1 want=$2 got; shift 2
+  got=$(run "$@" | grep '^__GL_CPMM=' || true)
+  if [[ "$got" == "$want" ]]; then ok "$name"; else bad "$name: got '$got', want '$want'"; fi
+}
+cpmm "(j) NVIDIA: the driver's trim thread is off" "__GL_CPMM=0" nv
+cpmm "(j2) AMD + NVIDIA: off too" "__GL_CPMM=0" hy
+cpmm "(j3) a value the user set is kept" "__GL_CPMM=1" nv __GL_CPMM=1
+
 rm -r "$t/nv/module"
 out=$(run nv)
 if grep -qx 'QT_FFMPEG_DECODING_HW_DEVICE_TYPES=vaapi' <<<"$out" && grep -qx 'QT_FFMPEG_ENCODING_HW_DEVICE_TYPES=vaapi' <<<"$out"
 then ok "(i2) FFmpeg: vaapi without it"; else bad "(i2) FFmpeg: vaapi without it"; fi
+cpmm "(j4) without the nvidia module: not set" "" nv
 
 # the unit's ExecStart (systemd's $$ is a $) runs the script it is given when that is readable
 unit="$repo/dots/.config/systemd/user/caelestia4-shell.service"

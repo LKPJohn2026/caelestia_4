@@ -66,10 +66,19 @@ if _egl_nvidia_only; then
         done
     done
 fi
+
+# NVIDIA's OpenGL driver starts a thread in the shell (CPMMListener) that moves textures the shell still needs from
+# graphics memory into its RAM, first about 10 minutes after the start: 360 MiB became 824 on a large screen, for good.
+# 0 keeps the thread from starting; the textures then stay in graphics memory (about 400 MiB there; the bigger the
+# screen, the more). NVIDIA doesn't document the setting (its own profiles file sets it to 3 for Firefox; seen in
+# 620.85), so a driver update may drop it, and then it does nothing. Other drivers ignore it. A value the user set wins:
+# __GL_CPMM=1 in ~/.config/uwsm/env-hyprland.d gives the thread back, e.g. for a card with little memory. Programs the
+# shell starts itself inherit it, as above.
+[ -d "$_sys/module/nvidia" ] && export __GL_CPMM="${__GL_CPMM:-0}"
 unset _sys _ver _l _p _first _any _c _d _j
 
 if [ -n "${CAELESTIA4_SHELL_START_DRYRUN:-}" ]; then
-    env | grep -E '^(__EGL_VENDOR_LIBRARY_FILENAMES|QT_FFMPEG_(DE|EN)CODING_HW_DEVICE_TYPES)=' | sort
+    env | grep -E '^(__EGL_VENDOR_LIBRARY_FILENAMES|__GL_CPMM|QT_FFMPEG_(DE|EN)CODING_HW_DEVICE_TYPES)=' | sort
     exit 0
 fi
 exec /usr/bin/qs -c ii
