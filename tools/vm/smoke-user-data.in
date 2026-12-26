@@ -1,0 +1,19 @@
+#cloud-config
+# caelestia4: the first boot of the smoke test's VM (tools/vm/smoke.sh): one account set up as an installer of Arch
+# leaves it, in wheel with a password, whose sudo asks for that password. Nothing about this account is made easier
+# for the test: no sudo rule without a password, no ssh key, no lingering systemd manager. Those hide bugs.
+# The test's own work goes in as root over ssh, with a key made for this VM; ssh takes keys only.
+users:
+  - name: arch
+    groups: [wheel, users]
+    shell: /bin/bash
+    sudo: "ALL=(ALL:ALL) ALL"
+    lock_passwd: false
+    plain_text_passwd: arch
+ssh_pwauth: false
+disable_root: false
+growpart: {mode: auto, devices: ["/"]}
+resize_rootfs: true
+runcmd:
+  - [install, -d, -m, "0700", /root/.ssh]
+  - [sh, -c, "echo '@SSH_PUBKEY@' >/root/.ssh/authorized_keys && chmod 0600 /root/.ssh/authorized_keys"]

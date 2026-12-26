@@ -37,6 +37,8 @@ first: it says what the fork covers and when to ask before writing code.
     sandbox with a private headless `sway`, without running it (`tools/compile-check.sh`). It needs this fork's
     Quickshell, the plugin (`tools/build-caelestia-plugin.sh`), `sway`, `dbus-run-session`, `rsync` and `python3`. Without `sway` it skips the compile step and exits 2, so it never uses
     your running session.
+  - `tools/vm/vm.sh`: the whole install and the session in a virtual machine, and its memory test
+    ([docs/vm.md](../docs/vm.md)). Not part of CI.
   - Both run their tests side by side (`tools/ci/run-tests.py`), each in full, every time, and end with the number run
     and the slowest ones. `C4_TEST_JOBS=1` runs them one after another, for a failure that is hard to read. A new
     folder in `tools/tests/` needs a run file, or a `MANUAL` or `HELPER` file saying why it has none; without either

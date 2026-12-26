@@ -6,6 +6,8 @@ illogical-impulse. It doesn't need KDE Plasma: it brings its own login screen, k
 
 **Arch-based systems with systemd only** (Arch, CachyOS, EndeavourOS…, x86_64). Other distros aren't supported.
 
+To try it first without changing your system: [in a virtual machine](vm.md) (`tools/vm/vm.sh try`).
+
 > [!WARNING]
 > Read the scripts before running them. Take a snapshot first if your system supports it (`snapper`, Timeshift…).
 

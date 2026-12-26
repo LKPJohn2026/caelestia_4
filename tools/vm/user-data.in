@@ -1,0 +1,19 @@
+#cloud-config
+# caelestia4: the VM's first boot (tools/vm/vm.sh): one account, reached with the key made for this VM. Its password
+# is for the lock screen and polkit inside the VM only: ssh takes the key alone, on the host's 127.0.0.1.
+# sudo without a password: ./install.sh runs with no terminal to type one in.
+users:
+  - name: arch
+    groups: [wheel, users]
+    shell: /bin/bash
+    sudo: "ALL=(ALL) NOPASSWD:ALL"
+    lock_passwd: false
+    plain_text_passwd: arch
+    ssh_authorized_keys: ["@SSH_PUBKEY@"]
+ssh_pwauth: false
+disable_root: true
+growpart: {mode: auto, devices: ["/"]}
+resize_rootfs: true
+runcmd:
+  # the account's systemd manager stays up without a login: the install runs as one of its units
+  - [loginctl, enable-linger, arch]

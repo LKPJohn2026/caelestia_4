@@ -1,0 +1,37 @@
+# caelestia4: lines of the shell's journal that tools/vm/smoke.sh doesn't count as findings: one extended regular
+# expression a line, each with its reason above it. Only for what a virtual machine or the test itself causes, or what
+# is known and harmless; a line nobody has looked at doesn't belong here, it is what the test is for.
+
+# --- the first login: files the shell makes itself, read before there is anything in them. Exact names: the same
+# message for another file is a finding
+Read of /home/arch/\.local/state/quickshell/(states|user/generated/colors|user/todo)\.json failed: File does not exist
+Read of /home/arch/\.local/state/caelestia/scheme\.json failed: File does not exist
+\[KeyringStorage\] Entry not found, initializing
+# The account has no picture of its own
+Cannot open: file:///home/arch/\.face
+
+# --- the virtual machine
+# No Bluetooth adapter, so bluetoothd doesn't start
+objectmanager: Failed to create DBusObjectManagerInterface for "org\.bluez"
+# No GPU with a render node: the shell's previews of windows go through ordinary memory
+buffer\.dmabuf: Failed to find render device
+Render format initialization failed\. All buffers will fall back to SHM
+\[bo\] Couldn't create a drm buffer
+\[sc\] Failed to create a wayland buffer for the screencopy frame
+# The CPU draws, so a moving picture (the assistant's or the media card's) counts as many redraws
+\[RedrawWatch\]
+
+# --- known and harmless
+# power-profiles-daemon is optional (nothing here installs it)
+org\.freedesktop\.UPower\.PowerProfiles: QDBusError
+Could not start PowerProfilesDaemon
+# Qt registers its app name with the portal a second time; the first one stands
+Failed to register with host portal .*already associated with an application ID
+# hyprlock's own, from a label that is updated while its last picture is still being made
+Trying to update label, but a resource is still pending
+# Quickshell: a file is written while its first read is still going on (the to-do list's, made when it is first shown)
+got operation finished from dropped operation qs::io::FileViewOperation
+# hyprlock again: the blurred background isn't ready in 2 s when the CPU draws it, so it starts on its plain colour
+Gathering resources timed out after 2000 milliseconds
+# hyprlock and the wrong password that the test types
+ERR \]: auth: Authentication failed for hyprlock

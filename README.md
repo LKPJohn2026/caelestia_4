@@ -55,6 +55,9 @@ offers greetd + ReGreet. Then reboot and pick **Hyprland (uwsm-managed)**. `./in
 first, `--list-deps` the packages. Details, the steps by hand, updating and undoing:
 **[docs/install.md](docs/install.md)**.
 
+To try it first without changing your system, in a virtual machine: `tools/vm/vm.sh try`
+([docs/vm.md](docs/vm.md)).
+
 What it changes outside the clone, each with its undo:
 [docs/install.md, Undo](docs/install.md#undo-everything-it-changes). In short: packages (the system is upgraded,
 PulseAudio and other conflicting builds are replaced after asking, a pacman hook comes with Quickshell), NetworkManager
