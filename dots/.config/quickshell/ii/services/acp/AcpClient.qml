@@ -403,7 +403,7 @@ Singleton {
         }
         const needsQueue = root.status !== "ready" || root.setupPending || root.sess === null;
         if (root.heldDraft !== null && (needsQueue || root.sessionSig !== root.startSigNow())) {
-            root.say(Translation.tr("Restore the held draft before queuing another message"));
+            root.say(Translation.tr("Restore or discard the held draft before queuing another message"));
             return false;
         }
         if (needsQueue) {

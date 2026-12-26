@@ -281,6 +281,12 @@ ShellRoot {
             Config.options.ai.acp.agent = "Missing";
             check(AcpClient.heldDraft?.text === "held-marker" && AcpClient.heldDraft.reasons.includes("clipboard")
                 && !AcpClient.queuedText && AcpClient.agentName === "Stub", "default change holds text and reasons");
+            // A second default change must not retarget the draft while the same launch is pending.
+            const held = AcpClient.heldDraft;
+            Config.options.ai.acp.agent = "Stub";
+            check(AcpClient.heldDraft === held && held?.agent === "Stub" && !AcpClient.queuedText,
+                "returning to the original default leaves the draft held for the same recipient");
+            Config.options.ai.acp.agent = "Missing";
         } },
         { name: "draft ready", wait: () => root.idle(), run: () => root.readLog("session/prompt") },
         { name: "draft log", wait: () => shellCmd.ended, run: () => {
