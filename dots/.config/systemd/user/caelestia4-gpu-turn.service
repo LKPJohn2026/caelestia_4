@@ -1,0 +1,27 @@
+# caelestia4: one heavy app at a time on the graphics card, the part that watches (scripts/caelestia4/gpu-turn-watch.py says
+# what it does). No [Install]: the shell starts it when Nexus > Power & idle > One heavy app at a time is on, and stops it
+# when that goes off. Logs: journalctl --user -u caelestia4-gpu-turn
+[Unit]
+Description=One heavy app at a time on the graphics card
+PartOf=graphical-session.target
+ConditionEnvironment=CAELESTIA4_UWSM=1
+# The unit and the shell's folder can come from different installs: without the script there is nothing to start again
+# and again
+ConditionPathExists=%h/.config/quickshell/ii/scripts/caelestia4/gpu-turn-watch.py
+After=graphical-session.target
+
+[Service]
+Type=notify
+ExecStart=/usr/bin/python3 -I %h/.config/quickshell/ii/scripts/caelestia4/gpu-turn-watch.py
+# Runs after every end, a kill too: the one thing that wouldn't undo itself is a paused Ollama. (The turn is a lock and the
+# fans are a connection; both end with the process)
+ExecStopPost=-/usr/bin/python3 -I %h/.config/quickshell/ii/scripts/caelestia4/gpu-turn-watch.py --thaw
+# It gives a sign after every look (3 s); each request it makes has a limit of 2 s
+WatchdogSec=30
+TimeoutStopSec=20
+# Only the watcher is asked to end: it then closes its notices. notify-send, asked by systemd at the same time, would end
+# first and leave a notice whose button does nothing
+KillMode=mixed
+Restart=on-failure
+RestartSec=5
+Slice=session-graphical.slice

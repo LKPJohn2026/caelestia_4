@@ -1259,5 +1259,19 @@
   "The selected text is too long to send": "선택한 텍스트가 너무 길어 보낼 수 없습니다",
   "The selected text could not be read": "선택한 텍스트를 읽지 못했습니다",
   "Couldn't pin the picture": "이미지를 고정하지 못했습니다",
-  "Couldn't copy the screenshot": "스크린샷을 복사하지 못했습니다"
+  "Couldn't copy the screenshot": "스크린샷을 복사하지 못했습니다",
+  "%1 is waiting": "%1 대기 중",
+  "%1 is using the graphics card. The game starts by itself when that ends.": "%1이(가) 그래픽 카드를 사용 중입니다. 끝나면 게임이 저절로 시작됩니다.",
+  "Free the model": "모델 내리기",
+  "Start now": "지금 시작",
+  "Don't start": "시작 안 함",
+  "Couldn't free the model. The game keeps waiting.": "모델을 내리지 못했습니다. 게임은 계속 기다립니다.",
+  "Ollama is waiting": "Ollama 대기 중",
+  "%1 is using the graphics card. Ollama answers when that ends.": "%1이(가) 그래픽 카드를 사용 중입니다. 끝나면 Ollama가 응답합니다.",
+  "Let Ollama run": "Ollama 실행 허용",
+  "Two heavy apps at once": "무거운 앱 두 개가 동시에 실행 중",
+  "%1 and %2 share the graphics card. Close one if it gets slow.": "%1와(과) %2이(가) 그래픽 카드를 함께 쓰고 있습니다. 느려지면 하나를 닫으세요.",
+  "Waiting: %1 is using the graphics card.": "대기 중: %1이(가) 그래픽 카드를 사용 중입니다.",
+  "Not started: %1 is using the graphics card.": "시작하지 않음: %1이(가) 그래픽 카드를 사용 중입니다.",
+  "Turn-taking doesn't work right now: starting anyway.": "지금은 순서 대기가 작동하지 않습니다: 그대로 시작합니다."
 }

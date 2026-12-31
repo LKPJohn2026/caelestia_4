@@ -439,6 +439,9 @@ with tempfile.TemporaryDirectory() as tmp:
           and "`tools/passwordless-sudo-setup.sh enable` or `disable`" in safety_md and "Never turn it on" in safety_md
           and "`/usr/local/lib/caelestia4/passwordless-sudo`" in safety_md,
           "the map and safety.md forbid passwordless sudo: its setup tool, turning it on, its helper")
+    check("fans-full-setup.sh enable/try/disable" in map_out and "`tools/fans-full-setup.sh enable`, `try` or `disable`" in safety_md
+          and all("gpu-turn free`" in x and "/run/caelestia4-fans.sock" in x for x in (map_out, safety_md)),
+          "the map and safety.md forbid the fans' setup tool and socket, and taking the graphics card's turn")
     for tool in ("update-sudo-rule.sh", "keyring-switch.sh"):
         check(f"`tools/{tool} status`" in map_out and f"`tools/{tool} status` only reads" in safety_md,
               f"the map and safety.md both allow tools/{tool} status")

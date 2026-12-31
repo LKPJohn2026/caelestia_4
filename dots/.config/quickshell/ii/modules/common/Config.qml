@@ -265,6 +265,10 @@ Singleton {
                 }
                 property JsonObject games: JsonObject {
                     property bool keepAwake: false // no lock, screen off or sleep while a game is fullscreen (GamesAwake.qml)
+                    // One game or local AI job at a time on the graphics card (OneHeavyApp.qml starts the watcher,
+                    // scripts/caelestia4/gpu-turn-watch.py; the gpu-turn command reads this file itself)
+                    property bool oneHeavyApp: false
+                    property bool fansFull: false // all fans at full speed while one works; needs oneHeavyApp
                 }
             }
 

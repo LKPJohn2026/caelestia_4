@@ -1,0 +1,4 @@
+Needs this fork's Quickshell (qs) and the Caelestia plugin; runs offscreen with a made-up home, a private D-Bus and no
+desktop. systemctl, uwsm and uwsm-app are stand-ins that only write down what they were asked, the watcher's state file
+is written by the test, and no graphics card, game, model or fan is ever looked at. tools/ci-qml.sh runs it:
+tools/tests/gpu-turn-ui/run.sh

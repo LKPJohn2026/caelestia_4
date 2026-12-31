@@ -24,6 +24,10 @@ shouldn't. For example:
   `tools/passwordless-sudo/passwordless-sudo.sh`, the helper that runs as root: turning passwordless sudo on without the
   account's password, for an account that couldn't use sudo before, or it staying on past its end (not: a program that
   already runs as root through it making it last longer, which anything with root can do),
+  `tools/fans-full-setup.sh` (and the `caelestia4-fans` socket and service it installs) with
+  `tools/fans-full/fans-full.py`, the helper that runs as root: another account opening the socket, a caller getting
+  anything but full speed or normal out of it, a fan left lower than normal (not: a program of the same account making
+  the fans loud, which is what the socket is for),
   `tools/greetd-setup.sh`, `tools/fonts-install.sh` and the update script (`scripts/caelestia4/system-update.sh`,
   with `scripts/caelestia4/update-sudo-state.sh`, which names the rule's commands);
   and the installers that change your session (`tools/install-main.sh`, `tools/uwsm-setup.sh`,

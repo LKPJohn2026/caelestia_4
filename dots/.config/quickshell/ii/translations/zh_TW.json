@@ -1259,5 +1259,19 @@
   "The selected text is too long to send": "選取的文字太長，無法傳送",
   "The selected text could not be read": "無法讀取選取的文字",
   "Couldn't pin the picture": "無法釘住圖片",
-  "Couldn't copy the screenshot": "無法複製螢幕截圖"
+  "Couldn't copy the screenshot": "無法複製螢幕截圖",
+  "%1 is waiting": "%1 正在等待",
+  "%1 is using the graphics card. The game starts by itself when that ends.": "%1 正在使用顯示卡。結束後遊戲會自動啟動。",
+  "Free the model": "釋放模型",
+  "Start now": "立即啟動",
+  "Don't start": "不啟動",
+  "Couldn't free the model. The game keeps waiting.": "無法釋放模型。遊戲繼續等待。",
+  "Ollama is waiting": "Ollama 正在等待",
+  "%1 is using the graphics card. Ollama answers when that ends.": "%1 正在使用顯示卡。結束後 Ollama 會回應。",
+  "Let Ollama run": "讓 Ollama 執行",
+  "Two heavy apps at once": "兩個重型應用程式同時執行",
+  "%1 and %2 share the graphics card. Close one if it gets slow.": "%1 和 %2 正在共用顯示卡。如果變慢，請關閉其中一個。",
+  "Waiting: %1 is using the graphics card.": "正在等待：%1 正在使用顯示卡。",
+  "Not started: %1 is using the graphics card.": "未啟動：%1 正在使用顯示卡。",
+  "Turn-taking doesn't work right now: starting anyway.": "目前無法排隊：仍然啟動。"
 }

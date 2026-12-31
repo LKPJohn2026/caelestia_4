@@ -1,0 +1,113 @@
+{
+ "about": "What the watcher sees, as decide() gets it; memory in MiB. idle is a desktop with nothing heavy (names of apps changed, long command lines cut, titles left out). The others are added to it.",
+ "idle": {
+  "windows": [
+   {"class": "phone-app", "pid": 3151, "tags": [], "fullscreen": 0},
+   {"class": "browser", "pid": 3179, "tags": [], "fullscreen": 0},
+   {"class": "browser-app", "pid": 3179, "tags": [], "fullscreen": 0},
+   {"class": "chat", "pid": 3121, "tags": [], "fullscreen": 0},
+   {"class": "editor", "pid": 4269, "tags": [], "fullscreen": 0},
+   {"class": "files", "pid": 3140, "tags": [], "fullscreen": 0},
+   {"class": "notes", "pid": 295545, "tags": [], "fullscreen": 0},
+   {"class": "assistant", "pid": 338490, "tags": [], "fullscreen": 0},
+   {"class": "agent", "pid": 3139, "tags": [], "fullscreen": 0}
+  ],
+  "processes": {
+   "295612": {"ppid": 295558, "start": 3424369, "exe": "/usr/lib/electron43/electron", "args": ["/usr/lib/electron43/electron --type=gpu-process --ozone-platform=wayla"], "cgroup": "/user.slice/user-1234.slice/user@1234.service/app.slice/notes.service"},
+   "295558": {"ppid": 295545, "start": 3424356, "exe": "/usr/lib/electron43/electron", "args": ["/usr/lib/electron43/electron --type=zygote --no-zygote-sandbox"], "cgroup": "/user.slice/user-1234.slice/user@1234.service/app.slice/notes.service"},
+   "295545": {"ppid": 1500, "start": 3424345, "exe": "/usr/lib/electron43/electron", "args": ["/usr/lib/electron43/electron --enable-wayland-ime --password-store=gno"], "cgroup": "/user.slice/user-1234.slice/user@1234.service/app.slice/app-notes.slice/app-notes-295545.scope"},
+   "1500": {"ppid": 1, "start": 2539, "exe": "/usr/lib/systemd/systemd", "args": ["/usr/lib/systemd/systemd", "--user"], "cgroup": "/user.slice/user-1234.slice/user@1234.service/init.scope"},
+   "1827": {"ppid": 1500, "start": 3113, "exe": "/usr/lib/voxtype/voxtype-avx512", "args": ["/usr/bin/voxtype", "-q", "daemon"], "cgroup": "/user.slice/user-1234.slice/user@1234.service/app.slice/voxtype.service"},
+   "3558": {"ppid": 3223, "start": 4046, "exe": "/opt/chat/chat", "args": ["/opt/chat/chat --type=gpu-process --gpu-recent-crash-count=0 --o"], "cgroup": "/user.slice/user-1234.slice/user@1234.service/app.slice/app-graphical.slice/app-Hyprland-gtk\\x2dlaunch-5275bc6d.scope"},
+   "3223": {"ppid": 3121, "start": 4029, "exe": "/opt/chat/chat", "args": ["/opt/chat/chat --type=zygote --no-zygote-sandbox"], "cgroup": "/user.slice/user-1234.slice/user@1234.service/app.slice/app-graphical.slice/app-Hyprland-gtk\\x2dlaunch-5275bc6d.scope"},
+   "3121": {"ppid": 1500, "start": 4025, "exe": "/opt/chat/chat", "args": ["/opt/chat/chat --password-store=gnome-libsecret --enable-wayland"], "cgroup": "/user.slice/user-1234.slice/user@1234.service/app.slice/app-chat.slice/app-chat-3121.scope"},
+   "1677": {"ppid": 1669, "start": 2995, "exe": "/usr/bin/Hyprland", "args": ["Hyprland", "--watchdog-fd", "4"], "cgroup": "/user.slice/user-1234.slice/user@1234.service/session.slice/wayland-wm@hyprland.desktop.service"},
+   "1669": {"ppid": 1500, "start": 2984, "exe": "/usr/bin/start-hyprland", "args": ["/usr/bin/start-hyprland", "--", "--locked-cmd"], "cgroup": "/user.slice/user-1234.slice/user@1234.service/session.slice/wayland-wm@hyprland.desktop.service"},
+   "3151": {"ppid": 1500, "start": 4025, "exe": "/usr/bin/phone-app", "args": ["/usr/bin/phone-app"], "cgroup": "/user.slice/user-1234.slice/user@1234.service/app.slice/app-graphical.slice/app-Hyprland-gtk\\x2dlaunch-c904a009.scope"},
+   "338544": {"ppid": 338507, "start": 3720604, "exe": "/usr/lib/assistant/assistant", "args": ["/usr/lib/assistant/assistant --type=gpu-process --gpu-recent-crash-count=0"], "cgroup": "/user.slice/user-1234.slice/user@1234.service/app.slice/app-assistant.slice/app-assistant-338490.scope"},
+   "338507": {"ppid": 338490, "start": 3720588, "exe": "/usr/lib/assistant/assistant", "args": ["/usr/lib/assistant/assistant --type=zygote --no-zygote-sandbox --crashpad-"], "cgroup": "/user.slice/user-1234.slice/user@1234.service/app.slice/app-assistant.slice/app-assistant-338490.scope"},
+   "338490": {"ppid": 1500, "start": 3720573, "exe": "/usr/lib/assistant/assistant", "args": ["/usr/lib/assistant/assistant --password-store=gnome-libsecret"], "cgroup": "/user.slice/user-1234.slice/user@1234.service/app.slice/app-assistant.slice/app-assistant-338490.scope"},
+   "1842": {"ppid": 1677, "start": 3115, "exe": "/usr/bin/Xwayland", "args": ["Xwayland", ":0", "-rootless"], "cgroup": "/user.slice/user-1234.slice/user@1234.service/session.slice/wayland-wm@hyprland.desktop.service"},
+   "4408": {"ppid": 3422, "start": 4056, "exe": "/opt/browser/browser", "args": ["/opt/browser/browser --type=gpu-process --gpu-recent-crash-coun"], "cgroup": "/user.slice/user-1234.slice/user@1234.service/app.slice/app-browser.slice/app-browser-3179.scope"},
+   "3422": {"ppid": 3179, "start": 4044, "exe": "/opt/browser/browser", "args": ["/opt/browser/browser --type=zygote --no-zygote-sandbox --crashp"], "cgroup": "/user.slice/user-1234.slice/user@1234.service/app.slice/app-browser.slice/app-browser-3179.scope"},
+   "3179": {"ppid": 3144, "start": 4025, "exe": "/opt/browser/browser", "args": ["/opt/browser/browser --password-store=gnome-libsecret --enable-"], "cgroup": "/user.slice/user-1234.slice/user@1234.service/app.slice/app-browser.slice/app-browser-3179.scope"},
+   "3144": {"ppid": 1500, "start": 4025, "exe": "/usr/bin/bash", "args": ["/bin/bash", "/opt/browser/browser-start", "--password-store=gnome-libsecret"], "cgroup": "/user.slice/user-1234.slice/user@1234.service/app.slice/app-graphical.slice/app-Hyprland-gtk\\x2dlaunch-cd512cc5.scope"},
+   "2010": {"ppid": 1500, "start": 3127, "exe": "/usr/bin/quickshell", "args": ["/usr/bin/qs", "-c", "ii"], "cgroup": "/user.slice/user-1234.slice/user@1234.service/session.slice/session-graphical.slice/caelestia4-shell.service"},
+   "6108": {"ppid": 4060, "start": 4111, "exe": "/usr/lib/agent/agent", "args": ["/usr/lib/agent/agent --type=gpu-process --gpu-recent-crash-c"], "cgroup": "/user.slice/user-1234.slice/user@1234.service/app.slice/app-agent.slice/app-agent-3139.scope"},
+   "4060": {"ppid": 3139, "start": 4051, "exe": "/usr/lib/agent/agent", "args": ["/usr/lib/agent/agent --type=zygote --no-zygote-sandbox"], "cgroup": "/user.slice/user-1234.slice/user@1234.service/app.slice/app-agent.slice/app-agent-3139.scope"},
+   "3139": {"ppid": 1500, "start": 4025, "exe": "/usr/lib/agent/agent", "args": ["/usr/lib/agent/agent --enable-blink-features=WebBluetooth --"], "cgroup": "/user.slice/user-1234.slice/user@1234.service/app.slice/app-agent.slice/app-agent-3139.scope"},
+   "6013": {"ppid": 4356, "start": 4092, "exe": "/usr/lib/electron40/electron", "args": ["/usr/lib/electron40/electron", "--type=zygote", "--no-zygote-sandbox"], "cgroup": "/user.slice/user-1234.slice/user@1234.service/app.slice/app-graphical.slice/app-Hyprland-gtk\\x2dlaunch-debcf4b8.scope"},
+   "4356": {"ppid": 4269, "start": 4055, "exe": "/usr/lib/electron40/electron", "args": ["/usr/lib/electron40/electron", "--type=zygote", "--no-zygote-sandbox"], "cgroup": "/user.slice/user-1234.slice/user@1234.service/app.slice/app-graphical.slice/app-Hyprland-gtk\\x2dlaunch-debcf4b8.scope"},
+   "4269": {"ppid": 1500, "start": 4053, "exe": "/usr/lib/electron40/electron", "args": ["/usr/lib/electron40/electron", "/usr/share/editor/resources/app/editor.mjs"], "cgroup": "/user.slice/user-1234.slice/user@1234.service/app.slice/app-browser.slice/app-browser-4269.scope"}
+  },
+  "compute": {"1827": 732, "4408": 618},
+  "graphics": {"1677": 633, "1842": 8, "1827": 732, "2010": 1283, "3558": 129, "3151": 248, "4408": 618, "6013": 400, "6108": 412, "295612": 275, "338544": 673},
+  "load": {"1677": 1}
+ },
+ "steam": {
+  "windows": [
+   {"class": "steam_app_12345", "title": "A Game: Part 2", "pid": 9105, "tags": ["game*"], "fullscreen": 0}
+  ],
+  "processes": {
+   "9000": {"ppid": 1, "start": 100000, "exe": "/home/someone/.local/share/Steam/ubuntu12_32/steam", "args": ["steam"], "cgroup": "/user.slice/user-1234.slice/user@1234.service/app.slice/app-steam-9000.scope"},
+   "9100": {"ppid": 9000, "start": 100000, "exe": "/home/someone/.local/share/Steam/ubuntu12_32/reaper", "args": ["/home/someone/.local/share/Steam/ubuntu12_32/reaper", "SteamLaunch", "AppId=12345", "--", "/home/someone/.local/share/Steam/steamapps/common/SteamLinuxRuntime_sniper/_v2-entry-point", "--", "/home/someone/.local/share/Steam/steamapps/common/Proton 9.0 (Beta)/proton", "waitforexitandrun", "/home/someone/.local/share/Steam/steamapps/common/A Game/bin/game.exe"], "cgroup": "/user.slice/user-1234.slice/user@1234.service/app.slice/app-steam-9000.scope"},
+   "9105": {"ppid": 9100, "start": 100000, "exe": "/home/someone/.local/share/Steam/steamapps/common/Proton 9.0 (Beta)/files/bin/wine64-preloader", "args": ["Z:\\games\\bin\\game.exe"], "cgroup": "/user.slice/user-1234.slice/user@1234.service/app.slice/app-steam-9000.scope"},
+   "9106": {"ppid": 9100, "start": 100000, "exe": "/home/someone/.local/share/Steam/steamapps/common/Proton 9.0 (Beta)/files/bin/wineserver", "args": ["wineserver"], "cgroup": "/user.slice/user-1234.slice/user@1234.service/app.slice/app-steam-9000.scope"},
+   "9107": {"ppid": 9100, "start": 100000, "exe": "/home/someone/.local/share/Steam/steamapps/common/Proton 9.0 (Beta)/files/bin/wine64-preloader", "args": ["C:\\crashhandler.exe"], "cgroup": "/user.slice/user-1234.slice/user@1234.service/app.slice/app-steam-9000.scope"},
+   "9008": {"ppid": 9000, "start": 100000, "exe": "/home/someone/.local/share/Steam/ubuntu12_64/steamwebhelper", "args": ["steamwebhelper --type=gpu-process --gpu-recent-crash-count=0"], "cgroup": "/user.slice/user-1234.slice/user@1234.service/app.slice/app-steam-9000.scope"}
+  },
+  "compute": {"9105": 2600},
+  "graphics": {"9105": 6100, "9107": 90, "9008": 180},
+  "load": {"9105": 88}
+ },
+ "wine": {
+  "windows": [
+   {"class": "player.exe", "title": "Songs", "pid": 9200, "tags": ["game*"], "fullscreen": 0}
+  ],
+  "processes": {
+   "9200": {"ppid": 1, "start": 100000, "exe": "/usr/bin/wine64-preloader", "args": ["C:\\player.exe"], "cgroup": "/user.slice/user-1234.slice/user@1234.service/app.slice/app-wine-9200.scope"}
+  },
+  "compute": {},
+  "graphics": {"9200": 120},
+  "load": {"9200": 3}
+ },
+ "comfy": {
+  "windows": [],
+  "processes": {
+   "9300": {"ppid": 1, "start": 100000, "exe": "/usr/bin/kitty", "args": ["kitty"], "cgroup": "/user.slice/user-1234.slice/user@1234.service/app.slice/app-kitty-9300.scope"},
+   "9301": {"ppid": 9300, "start": 100000, "exe": "/usr/bin/python3.14", "args": ["python", "main.py", "--listen"], "cwd": "/home/someone/ComfyUI", "cgroup": "/user.slice/user-1234.slice/user@1234.service/app.slice/app-kitty-9300.scope"}
+  },
+  "compute": {"9301": 3072},
+  "graphics": {},
+  "load": {"9301": 95}
+ },
+ "train": {
+  "windows": [],
+  "processes": {
+   "9400": {"ppid": 1, "start": 100000, "exe": "/usr/bin/python3.14", "args": ["python", "-u", "/home/someone/work/train.py"], "cgroup": "/user.slice/user-1234.slice/user@1234.service/app.slice/app-kitty-9400.scope"},
+   "9401": {"ppid": 9400, "start": 100000, "exe": "/usr/bin/python3.14", "args": ["python", "-u", "/home/someone/work/train.py"], "cgroup": "/user.slice/user-1234.slice/user@1234.service/app.slice/app-kitty-9400.scope"}
+  },
+  "compute": {"9400": 1200, "9401": 1100},
+  "graphics": {},
+  "load": {"9400": 12, "9401": 12}
+ },
+ "ollama": {
+  "windows": [],
+  "processes": {
+   "9500": {"ppid": 1, "start": 100000, "exe": "/usr/bin/ollama", "args": ["/usr/bin/ollama", "serve"], "cgroup": "/user.slice/user-1234.slice/user@1234.service/app.slice/ollama.service"},
+   "9501": {"ppid": 9500, "start": 100000, "exe": "/usr/bin/ollama", "args": ["/usr/bin/ollama", "runner", "--model", "/home/someone/.ollama/models/blobs/sha256-1", "--port", "40001"], "cgroup": "/user.slice/user-1234.slice/user@1234.service/app.slice/ollama.service"}
+  },
+  "compute": {"9501": 5200},
+  "graphics": {},
+  "load": {"9501": 60}
+ },
+ "lmstudio": {
+  "windows": [],
+  "processes": {
+   "9600": {"ppid": 1, "start": 100000, "exe": "/home/someone/.lmstudio/.internal/utils/node", "args": ["/home/someone/.lmstudio/.internal/utils/node", "llmworker.js"], "cgroup": "/user.slice/user-1234.slice/user@1234.service/app.slice/app-lmstudio-9600.scope"}
+  },
+  "compute": {"9600": 4000},
+  "graphics": {},
+  "load": {}
+ }
+}

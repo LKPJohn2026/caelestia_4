@@ -119,6 +119,28 @@ QtObject {
                     value: false
                 }
             },
+            // caelestia4: read by the watcher and the gpu-turn command (scripts/caelestia4/gpu-turn*.py) from config.json;
+            // the shell only starts and stops the watcher (OneHeavyApp.qml)
+            "e4:caelestia.games.oneHeavyApp": {
+                route: "power",
+                section: Tr.mark("When idle"),
+                title: Tr.mark("One heavy app at a time"),
+                desc: Tr.mark("A game or a local AI model waits while another one uses the graphics card. Nothing that is running is closed"),
+                keywords: [Tr.mark("games"), Tr.mark("AI"), Tr.mark("model"), Tr.mark("graphics card"), Tr.mark("GPU"), Tr.mark("Ollama"), Tr.mark("Steam"), Tr.mark("wait")],
+                type: "bool"
+            },
+            "e4:caelestia.games.fansFull": {
+                route: "power",
+                section: Tr.mark("When idle"),
+                title: Tr.mark("Fans at full speed meanwhile"),
+                desc: Tr.mark("The fans go up after 20 seconds of heavy work and return to normal a minute after it ends"),
+                keywords: [Tr.mark("fans"), Tr.mark("cooling"), Tr.mark("graphics card"), Tr.mark("GPU"), Tr.mark("games"), Tr.mark("AI"), Tr.mark("noise")],
+                type: "bool",
+                requires: {
+                    id: "e4:caelestia.games.oneHeavyApp",
+                    value: true
+                }
+            },
 
             // Power & idle > Battery. Caelestia's warnings (BatteryMonitor.qml: a toast per level) and hibernate
             "c:general.battery.warnLevels": {

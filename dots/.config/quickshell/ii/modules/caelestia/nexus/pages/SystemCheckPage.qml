@@ -85,6 +85,11 @@ PageBase {
                 title: Tr.tr("A settings file can't be read"),
                 hint: Tr.tr("Until the mistake in it is corrected, the shell can't use or save what is in it")
             },
+            "heavy-app": {
+                name: Tr.tr("One heavy app at a time"),
+                title: Tr.tr("A part of One heavy app at a time isn't working"),
+                hint: Tr.tr("Without the watcher nothing is held back and the fans stay as they are. Turning the switch off and on under Power & idle starts it")
+            },
             "hyprland": {
                 name: Tr.tr("Hyprland's settings"),
                 title: Tr.tr("Hyprland's settings have errors"),
@@ -116,6 +121,13 @@ PageBase {
         return Tr.trCtx("%1 %2", "a date, then a time").arg(E4.Translation.formatDate(d, "weekdayMonthDayShort")).arg(E4.Translation.formatTime(d));
     }
 
+    function hint(result: var): string {
+        // The fans alone: the watcher runs then, so what its absence means and what starts it again is no help
+        if (result.id === "heavy-app" && !result.items.some(i => i.key === "watcher"))
+            return Tr.tr("Taking turns works without it. The command below sets up what the fans need");
+        return root.texts[result.id]?.hint ?? "";
+    }
+
     // One thing a check found, in words. Names of units, packages and files stay as they are
     function itemText(id: string, item: var): string {
         const known = {
@@ -123,7 +135,8 @@ PageBase {
             "Caelestia4 native": Tr.tr("Caelestia4 native module"),
             "aur": Tr.tr("AUR updates without a password"),
             "shutdown": Tr.tr("Update before shutting down"),
-            "sudo": Tr.tr("Passwordless sudo")
+            "sudo": Tr.tr("Passwordless sudo"),
+            "watcher": Tr.tr("The watcher")
         };
         const why = {
             "missing": Tr.tr("not installed"),
@@ -132,7 +145,8 @@ PageBase {
             "old": Tr.tr("from an older version"),
             "rebuild": Tr.tr("needs a rebuild"),
             "backend": Tr.tr("nothing installed answers it"),
-            "failed": Tr.tr("failed")
+            "failed": Tr.tr("failed"),
+            "stopped": Tr.tr("not running")
         };
         if (id === "disk")
             return Tr.tr("%1 GiB free on %2").arg(item.detail).arg(item.key);
@@ -140,6 +154,9 @@ PageBase {
             return root.shortWhen(new Date(item.key));
         if (id === "shell-copies")
             return Tr.tr("Process %1").arg(item.key);
+        // (with the command that sets them up, as Power & idle shows it: nothing here can run it, as it needs sudo)
+        if (id === "heavy-app" && item.key === "fans")
+            return (item.detail === "old" ? Tr.tr("Fans: set up by another version. Run again: %1") : Tr.tr("Fans: not set up. Run once: %1")).arg(GpuTurn.setupCommand);
         const name = known[item.key] ?? item.key;
         if (!item.detail)
             return name;
@@ -186,6 +203,8 @@ PageBase {
             return each("upgrade", keys, k => k === "aur" ? Tr.tr("Update the AUR service") : k === "shutdown" ? Tr.tr("Update the shutdown service") : Tr.tr("Update passwordless sudo"), terminal);
         case "settings-files":
             return each("edit", keys, k => Tr.tr("Open %1").arg(k));
+        case "heavy-app":
+            return each("power_settings_new", keys.slice(0, 1), () => Tr.tr("Open Power & idle"));
         case "fonts":
             return each("download", keys.slice(0, 1), () => Tr.tr("Install the fonts"), terminal);
         }
@@ -196,7 +215,7 @@ PageBase {
     readonly property bool hasClone: !!SystemUpdates.caelestia4.path
 
     function canRun(action: string): bool {
-        if (action === "rebuild" || action === "settings-files")
+        if (action === "rebuild" || action === "settings-files" || action === "heavy-app")
             return true;
         if (SystemCheck.busy)
             return false;
@@ -213,6 +232,8 @@ PageBase {
             return SystemCheck.repair(action, key);
         case "rebuild":
             return nState.navigate("plugins");
+        case "heavy-app":
+            return nState.navigate("power");
         case "pacnew":
             return SystemCheck.mergeFiles();
         case "helpers":
@@ -289,7 +310,7 @@ PageBase {
                     icon: finding.modelData.state === "problem" ? "error" : "info"
                     iconColour: finding.modelData.state === "problem" ? Colours.palette.m3error : Colours.palette.m3onSurfaceVariant
                     label: finding.text?.title ?? finding.modelData.id
-                    subtext: finding.text?.hint ?? ""
+                    subtext: root.hint(finding.modelData)
                 }
 
                 InfoRow {

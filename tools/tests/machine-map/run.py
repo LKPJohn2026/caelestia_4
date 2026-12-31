@@ -289,6 +289,9 @@ def main():
             check(any("passwordless-sudo-setup.sh enable/disable" in x for x in data["do_not"])
                   and any("Do not turn on passwordless sudo" in x and "/passwordless-sudo)" in x for x in data["do_not"]),
                   "json: the do-not list forbids passwordless sudo's setup tool, turning it on and its helper")
+            check(any("fans-full-setup.sh enable/try/disable" in x for x in data["do_not"])
+                  and any("gpu-turn free" in x and "/run/caelestia4-fans.sock" in x for x in data["do_not"]),
+                  "json: the do-not list forbids the fans' setup tool and socket, and taking the graphics card's turn")
             states = {p["path"]: p["state"] for r in subs for p in r["paths"]}
             check(states.get("~/.config/caelestia/shell.json") == "exists"
                   and states.get("~/.config/illogical-impulse/config.json") == "missing"

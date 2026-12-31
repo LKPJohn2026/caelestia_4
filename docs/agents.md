@@ -43,12 +43,12 @@ A refusal is exit 1 and one line. `set` and `reset` refuse these with a line tha
 - protected options: the same keys the shell's own assistant may not set (`configKeyProblem` in
   `services/ai/safety.js`). For `config.json` that is everything under `apps`, `ai`, `policies`, `search`,
   `networking`, `overlay.floatingImage`, `lock` (the whole lock screen section), `caelestia.idle` (the idle timers
-  and lock before sleep), `caelestia.games` (staying awake during fullscreen games), `caelestia.session` (holding to
-  confirm a power-off), `battery.automaticSuspend`, `battery.suspend`, `audio.protection`, `profile`,
-  `language.translator`, `caelestia.randomWallpaper` and `caelestia.backgroundMute`, the three wallpaper paths under
-  `background`, plus any key whose last part is a path, a URL or a command. For `shell.json` it is that last rule
-  and `session.commands`, `general.apps`, `launcher.actions`, `launcher.enableDangerousActions`, `paths`,
-  `utilities.vpn`, `lock` and `general.idle`;
+  and lock before sleep), `caelestia.games` (staying awake during fullscreen games, one heavy app at a time and its
+  fans), `caelestia.session` (holding to confirm a power-off), `battery.automaticSuspend`, `battery.suspend`,
+  `audio.protection`, `profile`, `language.translator`, `caelestia.randomWallpaper` and `caelestia.backgroundMute`,
+  the three wallpaper paths under `background`, plus any key whose last part is a path, a URL or a command. For
+  `shell.json` it is that last rule and `session.commands`, `general.apps`, `launcher.actions`,
+  `launcher.enableDangerousActions`, `paths`, `utilities.vpn`, `lock` and `general.idle`;
 - a read-only type (`its type (font) can only be edited in Nexus`), and `h:` and `x:` ids;
 - an option that another Nexus row edits, for example `c:services.maxVolume`, which Nexus shows as a percentage:
   that row applies limits the command does not know. `describe` shows it as `shown by`;
@@ -105,6 +105,25 @@ agent-setup.py status|enable|disable [--dry-run] [--only agents,claude,codex]
 ```
 
 Described in the next section.
+
+### `gpu-turn`: heavy jobs on the graphics card
+
+With Nexus > Power & idle > *One heavy app at a time* on, only one game or local AI job uses the graphics card at a
+time ([install.md](install.md#one-heavy-app-at-a-time)). An agent that starts a heavy job (a local model, a training
+or rendering script, ComfyUI) starts it through the command, so that it doesn't land on top of a game:
+
+```bash
+gpu-turn run --no-wait -- CMD...   # exit 75 and one line when the card is taken: do other work, try again later
+gpu-turn run -- CMD...             # waits its turn, then runs CMD; the exit code is CMD's
+gpu-turn status --json             # who has the card
+```
+
+A model that Ollama or LM Studio still holds from an earlier request (Ollama: for 5 minutes) doesn't stop such a job,
+which may be what asks for it: it starts beside the model, one job at a time. A game that waits goes first.
+
+With the switch off the command starts CMD at once, so it can always be used. Two things are the user's alone, and an
+agent never uses them: *Start now* in the notice of a waiting game, and `gpu-turn free`, which unloads the model that
+has the card. The two switches can't be set by an agent either (`caelestia.games`, above).
 
 ## Turning it on
 
