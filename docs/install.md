@@ -211,6 +211,114 @@ hyprctl --instance 0 dispatch 'hl.dsp.exec_cmd("hyprlock")'
 Keep awake (utilities drawer) stops the automatic lock, screen off and suspend, not a manual lock or suspend. It is
 turned off again in each new Hyprland session.
 
+## One heavy app at a time
+
+Nexus > Power & idle has two switches for a computer whose graphics card is too small for a game and a local AI model
+at once, both off by default:
+
+- **One heavy app at a time**: the first game or local AI job keeps the graphics card, and the next one waits until it
+  is free. Nothing is ever closed or stopped by this, a model is unloaded only when you press *Free the model*, and no
+  program is frozen while it works. The one that is ever paused is an idle Ollama without a model, during a game (below).
+- **Fans at full speed meanwhile** (needs the first): the fans go to full speed after 20 seconds of heavy work and
+  back to normal 60 seconds after it ends. A model that is loaded but idle doesn't keep them up.
+
+The row below them says what uses the card, what waits and what the fans do.
+
+**What waits.** Only what is started through the `gpu-turn` command can be held back before it has loaded anything:
+
+```bash
+gpu-turn run -- CMD...                 # an AI job, a script, ComfyUI, Blender: waits, with one line in the terminal
+gpu-turn run --no-wait -- CMD...       # doesn't wait: says who has the card and exits 75
+gpu-turn run --kind game --name "Some game" -- CMD...
+gpu-turn status                        # exit 0: free, 1: taken, 2: unknown (--json for a program)
+```
+
+A game that waits shows a notice that names what is running, with *Start now*, *Don't start* and, when Ollama or LM
+Studio has the card, *Free the model*. Left alone, the game starts by itself when the card is free. While a game has the
+card, an Ollama that has no model loaded and nobody connected to it is paused: requests wait and are answered after the
+game (*Let Ollama run* in its notice lets it go on at once). Only an Ollama that runs as your own user service
+`ollama.service` (`systemctl --user`) is paused. The system service that Arch's package brings is never paused, and
+neither is `ollama serve` in a terminal: their requests go through beside the game, with the notice below. A download
+(`ollama pull`) that runs when the game starts goes on, and Ollama is paused once it is done; one that you start during
+the game waits like any request. A program that keeps a connection to Ollama open all the time keeps it from being
+paused. Ollama may listen on any address and port, but *Free the model* only asks the usual one, `127.0.0.1:11434`: with
+another (`OLLAMA_HOST`), the notice says that it couldn't.
+
+An AI job doesn't wait for a model that Ollama or LM Studio has loaded, since it may be what asks for it. It does wait
+for another AI job, for a game, and behind a game that waits.
+
+While the game fills the screen, the notice about Ollama and *Two heavy apps at once* wait, so that they don't cover it.
+They come when it leaves full screen, or when you go to another workspace.
+
+With Do not disturb on, while a sidebar is open, or while a window fills the screen and Nexus > Services > Notifications
+> *Show over fullscreen apps* is off, the shell shows no popup for these notices: the game waits all the same, its
+notice with the buttons is in the notification list, and the row in Nexus names what waits.
+
+Launchers don't start their games through a command of yours unless you tell them to. These are your settings to make,
+with the full path of the command (`/home/YOU` is your home folder):
+
+| Launcher | Where | What to enter |
+|---|---|---|
+| Steam | each game: Properties > General > Launch options | `/home/YOU/.local/bin/gpu-turn run -- %command%` |
+| Steam, a game that already has options such as `SteamOS=1 %command%` | the same | `SteamOS=1 /home/YOU/.local/bin/gpu-turn run -- %command%` |
+| Lutris | Preferences > Global options > Command prefix (shown with Advanced on) | `/home/YOU/.local/bin/gpu-turn run --kind game --` |
+| Heroic | Settings > Game defaults > Wrapper command, which has two fields | Wrapper: `/home/YOU/.local/bin/gpu-turn`, Arguments: `run --kind game --` |
+
+Steam has no such setting for all games, so it is one per game: the few demanding ones are enough. Heroic takes all of
+its Wrapper field as the name of a program, so with the whole command in that one field no game starts at all.
+
+> [!IMPORTANT]
+> `~/.local/bin/gpu-turn` must stay where it is for as long as a launch option names it, also with both switches off:
+> without the file, Steam can't start that game. `tools/uwsm-setup.sh` installs it and never removes it. With the
+> switch off, or when anything of its own fails, it starts the program at once.
+
+**What it cannot hold back.** These start beside what is running, and you get one notice, *Two heavy apps at once*:
+
+- a Steam game without the launch option, and LM Studio's own app;
+- a script, ComfyUI or Blender started without `gpu-turn`;
+- an Ollama request while another AI job runs (Ollama is only paused for games: an agent's job may itself need it).
+
+There is no notice for a model that Ollama or LM Studio loads beside an AI job started with `gpu-turn`, since the job may
+be what asks for it.
+
+Not noticed at all: a model inside a browser tab, work on a second graphics chip that isn't NVIDIA's, and an AI job
+started without `gpu-turn` that uses less than 2 GiB of the card's memory. Such a small job neither keeps the card nor
+gets a notice, and several of them can still fill the card. A program that gives up quickly while Ollama is paused
+shows its own error instead of waiting.
+
+**How it works.** A lock in `$XDG_RUNTIME_DIR/caelestia4/gpu-turn` decides whose turn it is. The watcher
+(`caelestia4-gpu-turn.service`, a user unit that the shell starts while the first switch is on and stops when it is off)
+looks every 3 seconds at the windows with Hyprland's `game` tag, at what was started with `--kind game` and at what the
+NVIDIA driver says about each process, takes the turn for a heavy app that was started without `gpu-turn`, and writes
+what it sees to `state.json` there, which the shell reads. The folder is in memory: nothing of it outlives a restart. If
+the watcher dies, Ollama goes on and the fans return to normal; `journalctl --user -u caelestia4-gpu-turn` has what it
+said.
+
+**The fans** need a small part that runs as root, set up once from the clone:
+
+```bash
+sudo tools/fans-full-setup.sh enable     # says what it will do, then installs
+sudo tools/fans-full-setup.sh try        # full speed for 15 seconds, each fan before, during and after
+tools/fans-full-setup.sh status          # on, outdated or off; needs no root
+sudo tools/fans-full-setup.sh disable    # puts the fans back, then removes it
+```
+
+Until then the row in Nexus says *Fans: not set up*, and the turns work without it. The root part can do two things:
+set fans to full speed and give them back. It has no lower speed in its code and takes no number, path or command from
+its caller: an open connection on `/run/caelestia4-fans.sock` (which only your account may open) means full speed, a
+closed one means normal, so a crash on either side ends with the fans back to normal. The worst another program of
+yours can do with it is noise.
+
+- The graphics card's fans are set through the NVIDIA driver, and only those the card controls by itself.
+- The case and processor fans are only touched through a fan driver that knows the board and has its own safety timer
+  (`nct6687d` with a board map other than `default`, and a `fan_control_watchdog` file). Without one they are left
+  alone and the row says *Fans: only the graphics card's*. Don't steer those fans from CoolerControl at the same time:
+  `enable` refuses while CoolerControl gives a fan a profile of its own.
+
+**Coding agents** start heavy jobs with `gpu-turn run --no-wait --`, do other work when it says the card is taken, and
+never use *Start now* or `gpu-turn free`: those are yours ([agents.md](agents.md)). Neither switch can be changed by an
+agent or by `settings.py`.
+
 ## Updating
 
 **Packages:** Nexus > Updates > *Update everything* (or the bar's updates popout) runs
@@ -443,7 +551,9 @@ a folder in the tree.
 Nexus > System check looks for the known ways this desktop goes wrong: services that failed or are off, a second copy of
 the shell, parts built for another Qt version, missing packages and fonts, little disk space, disk errors (btrfs), a
 kernel that waits for a restart, `.pacnew` files, settings files with a mistake in them, errors in Hyprland's config, the
-keyring and the portals, and crashes of the last 7 days. It says what each finding means. It runs when you open the page
+keyring and the portals, and crashes of the last 7 days. With [One heavy app at a time](#one-heavy-app-at-a-time) on
+it also says when its watcher isn't running, and with the fans' switch on, when their root part isn't set up or is from
+another version of the repo. It says what each finding means. It runs when you open the page
 (if the last check is older than 10 minutes) or press *Check now*, never by itself, and only looks. What you don't want to
 see again goes away with *Ignore*, and comes back under *Ignored*.
 
@@ -451,7 +561,7 @@ Where something can be done from there, the finding has a button for it, and a n
 helped. With no password: restart one of the shell's own services or the portals, end a second copy of the shell, install
 and turn on the shell's units again (`tools/uwsm-setup.sh`). In a terminal that asks for it: update a helper, install the
 fonts, go through the `.pacnew` files (`pacdiff -s`). A settings file with a mistake opens in its editor, and *Open
-Plugins* leads to the rebuild. For a missing package, run `./install.sh` again.
+Plugins* leads to the rebuild, *Open Power & idle* to the two switches. For a missing package, run `./install.sh` again.
 
 When there is no shell to open Nexus in, the same from a terminal or a text console, in English:
 
@@ -685,13 +795,17 @@ creates when missing, or sets a few keys in, aren't copied there.
     the drop-in `app-graphical.slice.d/caelestia4-oomd.conf`;
   - `~/.local/lib/caelestia4/shell-guard.sh`, which `caelestia4-shell` runs before each start and after each end (the
     return to the last good version, see Updating);
+  - `~/.local/bin/gpu-turn` and the unit `caelestia4-gpu-turn` (copied, not enabled: the shell starts it while
+    [One heavy app at a time](#one-heavy-app-at-a-time) is on). A `gpu-turn` of another program is left as it is;
   - `~/.local/share/wayland-sessions/hyprland.desktop`, the entry `uwsm start hyprland.desktop` reads;
   - `~/.config/xdg-terminals.list`, when missing;
   - copies of the fcitx5, KDE Connect and GeoClue autostart entries in `~/.config/autostart/` with
     `NotShowIn=Hyprland`, when that unit is enabled and you had no copy.
 
   Undo: `systemctl --user disable caelestia4-shell caelestia4-sni-watcher caelestia4-cliphist@text caelestia4-cliphist@image caelestia4-geoclue-agent caelestia4-clip-persist caelestia4-fcitx5 caelestia4-easyeffects caelestia4-kdeconnectd caelestia4-kdeconnect-indicator`,
-  delete `env-hyprland`, the units, the drop-in and `~/.local/lib/caelestia4`, then `systemctl --user daemon-reload`. `caelestia4-local.sh`,
+  delete `env-hyprland`, the units, the drop-in and `~/.local/lib/caelestia4`, then `systemctl --user daemon-reload`.
+  Delete `~/.local/bin/gpu-turn` only after taking it out of every Steam launch option and out of Lutris' and Heroic's
+  settings: a game whose launch option names a missing file doesn't start. `caelestia4-local.sh`,
   `hyprland.desktop`, `xdg-terminals.list` and the autostart copies are only written when missing: delete them only if
   you had none before.
 - **Built or fetched for you**: the Caelestia QML plugin in `~/.local/lib/qt6/qml/Caelestia`
@@ -777,6 +891,11 @@ creates when missing, or sets a few keys in, aren't copied there.
   `sudo tools/passwordless-sudo-setup.sh disable`, or *Remove passwordless sudo* in Nexus > Updates, which ends it if it
   is on and removes all of them. Without the clone: remove `/etc/sudoers.d/zz-caelestia4-passwordless` first, then the
   other files above and `/run/caelestia4-sudo`. What programs changed with sudo while it was on is not undone by this.
+- `sudo tools/fans-full-setup.sh enable` ([One heavy app at a time](#one-heavy-app-at-a-time)):
+  `/usr/local/lib/caelestia4/fans-full` and `fans-full.stamp` there, and the units
+  `/etc/systemd/system/caelestia4-fans.socket` (enabled; it makes `/run/caelestia4-fans.sock`) and
+  `caelestia4-fans.service` (runs only while the fans are up). Undo: `sudo tools/fans-full-setup.sh disable`, which
+  puts the fans back to normal first and removes all of them.
 - `~/.config/quickshell/ii/scripts/caelestia4/agent-setup.py enable` ([agents.md](agents.md)), for coding agents: the
   links `~/.agents/skills/caelestia4` and, when `~/.claude` exists, `~/.claude/skills/caelestia4` to the skill in
   `~/.config/quickshell/ii/agents/skills/caelestia4`, and a block between `<!-- caelestia4:begin … -->` and

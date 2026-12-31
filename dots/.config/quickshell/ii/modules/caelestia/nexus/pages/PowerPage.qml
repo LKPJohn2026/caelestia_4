@@ -7,6 +7,7 @@ import Quickshell.Services.UPower
 import Caelestia.Config
 import Caelestia.I18n
 import qs.modules.caelestia.components
+import qs.modules.caelestia.adapters
 import qs.modules.caelestia.components.controls
 import qs.modules.caelestia.nexus.common
 import qs.modules.common as E4C
@@ -87,6 +88,34 @@ PageBase {
             icon: "coffee"
             label: Tr.tr("Keep awake")
             subtext: Tr.tr("The Keep awake card in the utilities drawer pauses all of the above while it is on")
+        }
+
+        // caelestia4: one game or local AI job at a time on the graphics card. Below the Keep awake note, which speaks
+        // of "all of the above": it doesn't pause these two. The switches only write the options; the watcher and the
+        // gpu-turn command read them, and OneHeavyApp.qml starts and stops the watcher
+        ToggleRow {
+            setting: "e4:caelestia.games.oneHeavyApp"
+        }
+
+        ToggleRow {
+            setting: "e4:caelestia.games.fansFull"
+        }
+
+        // What the watcher last wrote (adapters/GpuTurn.qml), read only while this row is there. In the watcher's first
+        // seconds there is nothing to say yet, and nothing wrong either
+        InfoRow {
+            id: gpuTurnRow
+
+            readonly property string fansText: GpuTurn.fansText
+
+            visible: GpuTurn.wanted
+            icon: "developer_board"
+            iconColour: GpuTurn.running || GpuTurn.starting ? Colours.palette.m3onSurfaceVariant : Colours.palette.m3error
+            label: Tr.tr("Graphics card")
+            subtext: fansText && GpuTurn.usingText ? `${GpuTurn.usingText}\n${fansText}` : fansText || GpuTurn.usingText
+
+            Component.onCompleted: GpuTurn.shown += 1
+            Component.onDestruction: GpuTurn.shown -= 1
         }
 
         SectionHeader {

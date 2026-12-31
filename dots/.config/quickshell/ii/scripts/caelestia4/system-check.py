@@ -62,6 +62,10 @@ OPTIONAL_UNITS = {"wl-clip-persist": ("caelestia4-clip-persist.service",), "fcit
                   "easyeffects": ("caelestia4-easyeffects.service",),
                   "kdeconnectd": ("caelestia4-kdeconnectd.service", "caelestia4-kdeconnect-indicator.service")}
 FONTS = ("google-sans-flex", "caveat", "pacifico")  # tools/fonts-install.sh
+# One heavy app at a time (Nexus > Power & idle): the unit the shell starts while its switch is on, and what
+# tools/fans-full-setup.sh leaves when the fans' root part is set up
+WATCHER = "caelestia4-gpu-turn.service"
+FANS_STAMP = "/usr/local/lib/caelestia4/fans-full.stamp"
 HELPERS = {"aur": "aur-update-service.sh", "shutdown": "update-at-shutdown-service.sh", "sudo": "passwordless-sudo-setup.sh"}
 
 
@@ -321,6 +325,41 @@ def settings_files():
     return found(items, "problem")
 
 
+def heavy_app():
+    """One heavy app at a time: with its switch on, the watcher runs; with the fans' switch on too, their root part is set
+    up and of this version. The switches are read as the watcher reads them: a file that can't be read means off"""
+    try:
+        with open(os.path.join(CONFIG, SETTINGS["config.json"]), encoding="utf-8") as f:
+            games = json.load(f)["caelestia"]["games"]
+        one, fans = games.get("oneHeavyApp") is True, games.get("fansFull") is True
+    except (OSError, ValueError, KeyError, TypeError, AttributeError, RecursionError):
+        one = fans = False
+    if not one:
+        return "skipped", [], {}
+    items, state = [], "notice"
+    # (a unit that systemd doesn't know, as in an older install, is "inactive" too)
+    lines = output("systemctl", "--user", "show", "-p", "ActiveState,SubState", WATCHER).splitlines()
+    said = dict(line.split("=", 1) for line in lines if "=" in line)
+    unit, sub = said.get("ActiveState"), said.get("SubState", "")
+    # A watcher that ends by an error at every start never gets to "failed": its unit waits 5 s between two starts, which
+    # is too slow for systemd's limit. It is "activating" for good then, in the substate that waits for the next try
+    if unit in ("inactive", "failed", "deactivating") or sub.startswith("auto-restart"):
+        # Only gpu-turn's own runs take turns then: nothing else is noticed, and the fans stay as they are
+        items.append(item("watcher", "stopped"))
+        state = "problem"
+    elif unit not in ("active", "activating", "reloading", "refreshing"):
+        raise Unknown
+    if fans:
+        repo = clone()
+        script = os.path.join(repo, "tools/fans-full-setup.sh")
+        if not os.path.isfile(ROOT + FANS_STAMP):
+            items.append(item("fans", "missing"))
+        # (only the clone knows its own version; without it the stamp is all there is to see)
+        elif repo and os.path.isfile(script) and output("bash", script, "status", codes=None).strip() == "outdated":
+            items.append(item("fans", "old"))
+    return found(items, state)
+
+
 def hyprland():
     if not os.environ.get("HYPRLAND_INSTANCE_SIGNATURE") or not have("hyprctl"):
         return "skipped", [], {}
@@ -401,6 +440,7 @@ CHECKS = {
     "pacnew": (pacnew, "Settings files from updates that wait to be merged"),
     "helpers": (helpers, "The password-free helpers are of this version"),
     "settings-files": (settings_files, "The shell's settings files can be read"),
+    "heavy-app": (heavy_app, "One heavy app at a time: its watcher runs, and the fans are set up"),
     "hyprland": (hyprland, "Hyprland's settings have no errors"),
     "portals": (portals, "The keyring and the file dialogs"),
     "fonts": (fonts, "The shell's fonts"),

@@ -15,6 +15,8 @@ from a table. Nothing of the real system is read or asked. Checked:
    starts but ends again isn't called repaired, nor is anything the next check can't tell.
 6. The page has a sentence for every check and every reason the script can give, and no other. The lists of packages and
    units are the installer's, and the page offers the script's repairs, each for its check.
+7. One heavy app at a time (Nexus > Power & idle): nothing is said with its switch off or a settings file that can't be
+   read, the watcher that doesn't run with the switch on, and the fans' root part only with the fans' switch on too.
 """
 import json
 import os
@@ -70,6 +72,8 @@ UNITS = re.search(r"^enable=\((.*)\)$", SETUP, re.M)[1].split()
 OPTIONAL = {m[1]: m[2].split() for m in re.finditer(r"^command -v (\S+) .*enable\+=\((.*)\)$", SETUP, re.M)}
 ALL_UNITS = UNITS + [u for units in OPTIONAL.values() for u in units]
 MAIN = 4242
+WATCHER = "caelestia4-gpu-turn.service"
+ASK_WATCHER = ["--user", "show", "-p", "ActiveState,SubState", WATCHER]
 
 
 class Case:
@@ -93,11 +97,15 @@ class Case:
         self.write(self.bin / "quickshell", "x\0" + "6.10.0\0x").chmod(0o755)
         self.write(self.config / "quickshell/ii/shell.qml", "")
         self.write(self.config / "caelestia/shell.json", "{}")
-        self.write(self.config / "illogical-impulse/config.json", "{}")
+        # (both switches of One heavy app at a time are on, so that its check has something to look at)
+        self.heavy(True, True)
         self.write(self.config / "caelestia4/repo", f"{self.clone}\n")
         self.write(self.clone / "tools/uwsm-setup.sh", "")
         for name in ("aur-update-service.sh", "update-at-shutdown-service.sh", "passwordless-sudo-setup.sh"):
             self.write(self.clone / "tools" / name, 'echo "$SC_HELPER"\n')
+        self.write(self.clone / "tools/fans-full-setup.sh", 'echo "$SC_FANS"\n')
+        self.stamp = self.write(self.root / "usr/local/lib/caelestia4/fans-full.stamp", "x\n")
+        self.env["SC_FANS"] = "on"
         for unit in ALL_UNITS:
             name = re.sub("@.*[.]", "@.", unit)
             for folder in (self.clone / "dots/.config/systemd/user", self.config / "systemd/user"):
@@ -123,7 +131,8 @@ class Case:
                 [["--user", "list-units", "--state=failed"], 0, "[]"], [["list-units", "--state=failed"], 0, "[]"],
                 [["--user", "is-enabled", "gnome-keyring-daemon.socket"], 0, "enabled\n"],
                 [["--user", "is-enabled"], 0, "enabled\n" * len(ALL_UNITS)],
-                [["--user", "show", "-p", "MainPID"], 0, f"{MAIN}\n"], [["--user", "is-failed"], 1, "active\n"]],
+                [["--user", "show", "-p", "MainPID"], 0, f"{MAIN}\n"], [["--user", "is-failed"], 1, "active\n"],
+                [ASK_WATCHER, 0, "ActiveState=active\nSubState=running\n"]],
             "qs": [[["--version"], 0, "Quickshell 0.3 (revision abcdef)"], [["list"], 0, self.instances(MAIN)]],
             "pacman": [[["-Q", "qt6-base"], 0, "qt6-base 6.10.2-1\n"], [["-Qqo"], 0, "caelestia4-quickshell\n"],
                        [["-Q"], 0, "".join(f"{p} 1-1\n" for p in PACKAGES)]],
@@ -139,6 +148,11 @@ class Case:
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(text)
         return path
+
+    def heavy(self, one, fans, **more):
+        """The two switches of Nexus > Power & idle > One heavy app at a time, as the shell writes them"""
+        games = {"oneHeavyApp": one, "fansFull": fans}
+        self.write(self.config / "illogical-impulse/config.json", json.dumps({"caelestia": {"games": games}, **more}))
 
     def stub(self, name):
         self.write(self.bin / name, STUB.format(py=sys.executable)).chmod(0o755)
@@ -181,6 +195,7 @@ def failed(*units):
 # What a plain run may ask: each command's first arguments
 LOOKS = [["systemctl", "--user", "list-units", "--state=failed"], ["systemctl", "list-units", "--state=failed"],
          ["systemctl", "--user", "is-enabled"], ["systemctl", "--user", "is-failed"],
+         ["systemctl", *ASK_WATCHER],
          ["systemctl", "--user", "show", "-p", "MainPID", "--value"], ["qs", "--version"], ["qs", "list", "--all", "--json"],
          ["pacman", "-Q"], ["pacman", "-Qqo"], ["hyprctl", "-j", "configerrors"], ["df", "-B1", "--output=avail", "--"],
          ["uname", "-r"], ["pacdiff", "-o", "--nocolor"], ["coredumpctl", "list"], ["journalctl", "--user", "-u"],
@@ -206,8 +221,9 @@ try:
     ids = set(r)
 
     # ---- one thing broken at a time
-    def broken(what, name, state, items, change, env=None):
-        """change breaks a case; then check `name` says `state` with these items ("key" or "key:detail"), and all else ok"""
+    def broken(what, name, state, items, change, env=None, skips=()):
+        """change breaks a case; then check `name` says `state` with these items ("key" or "key:detail"), and all else ok
+        (or skipped, for the checks in `skips`)"""
         case = Case(tmp)
         case.env.update(env or {})
         change(case)
@@ -215,7 +231,8 @@ try:
         got = [i["key"] + (f":{i['detail']}" if i["detail"] else "") for i in res[name]["items"]]
         details.update(i["detail"] for i in res[name]["items"] if name not in ("disk", "disk-errors", "settings-files"))
         others = {i: x["state"] for i, x in res.items() if i != name and x["state"] != "ok"}
-        check((res[name]["state"], got) == (state, items) and not others, f"{name}: {what}", (res[name], others))
+        check((res[name]["state"], got) == (state, items) and others == {i: "skipped" for i in skips},
+              f"{name}: {what}", (res[name], others))
         return res[name]
 
     def gone(path):
@@ -270,7 +287,8 @@ try:
            lambda x: x.answer("pacdiff", ["-o"], 0, "/etc/pacman.conf.pacnew\n/etc/pacman.d/a-mirrorlist.pacnew\n"))
     broken("from another version", "helpers", "notice", ["aur", "shutdown", "sudo"], lambda x: None, {"SC_HELPER": "outdated"})
     broken("a mistake in line 2, and no object", "settings-files", "problem", ["shell.json:2", "config.json"], lambda x: (
-        (x.config / "caelestia/shell.json").write_text('{\n"a": ,}'), (x.config / "illogical-impulse/config.json").write_text("[]")))
+        (x.config / "caelestia/shell.json").write_text('{\n"a": ,}'), (x.config / "illogical-impulse/config.json").write_text("[]")),
+        skips=["heavy-app"])  # (its switches are in config.json: one that can't be read means off)
     secret = "sk-" + "test0123456789"
     broken("errors, without the secret in them", "hyprland", "problem", ["line 3: api_key=<removed>"],
            lambda x: x.answer("hyprctl", ["-j", "configerrors"], 0, json.dumps([f"line 3: api_key={secret}", ""])))
@@ -300,6 +318,51 @@ try:
     res = broken("two", "crashes", "notice", [], crashed)
     check(res["values"] == {"count": 2, "last": crashed.at, "total": 0}, "crashes: how many, and when the last one was", res["values"])
 
+    # One heavy app at a time. The watcher: what systemd says of its unit. The fans' root part: its stamp, and what the
+    # clone's setup tool says of it
+    def watcher(state, sub):
+        return lambda x: x.answer("systemctl", ASK_WATCHER, 0, f"ActiveState={state}\nSubState={sub}\n")
+    # (one that ends by an error at every start never becomes "failed": the unit's 5 s between two starts are too slow for
+    # systemd's limit, so it stays in the last two for good)
+    for state, sub in (("inactive", "dead"), ("failed", "failed"), ("deactivating", "stop-post"), ("activating", "auto-restart"),
+                       ("activating", "auto-restart-queued")):
+        broken(f"the watcher is {state} ({sub})", "heavy-app", "problem", ["watcher:stopped"], watcher(state, sub))
+    for state, sub in (("activating", "start"), ("reloading", "reload")):
+        c = Case(tmp)
+        watcher(state, sub)(c)
+        check(c.run()["heavy-app"]["state"] == "ok", f"heavy-app: a watcher that is {state} ({sub}) is fine")
+    broken("the fans' root part isn't set up", "heavy-app", "notice", ["fans:missing"], lambda x: x.stamp.unlink(), {"SC_FANS": "off"})
+    broken("the fans' root part is of another version", "heavy-app", "notice", ["fans:old"], lambda x: None, {"SC_FANS": "outdated"})
+    broken("neither is as it should be", "heavy-app", "problem", ["watcher:stopped", "fans:missing"],
+           lambda x: (watcher("inactive", "dead")(x), x.stamp.unlink()), {"SC_FANS": "off"})
+
+    def fans_off(x):
+        x.heavy(True, False)
+        x.stamp.unlink()
+    c = Case(tmp)
+    fans_off(c)
+    c.env["SC_FANS"] = "off"
+    check(c.run()["heavy-app"]["state"] == "ok" and not any("fans-full-setup.sh" in " ".join(l) for l in c.log()),
+          "heavy-app: with the fans' switch off, their root part isn't looked for")
+    c = Case(tmp)
+    shutil.rmtree(c.clone)
+    r = c.run()
+    check(r["heavy-app"]["state"] == "ok", "heavy-app: without the clone the stamp says that the fans are set up", r["heavy-app"])
+    c.stamp.unlink()
+    check(c.run()["heavy-app"]["items"] == [{"key": "fans", "detail": "missing"}], "heavy-app: and no stamp, that they aren't")
+    # Off, in every way the switch can be off: nothing is asked, also not with the fans' switch left on
+    for what, change in (("its switch is off", lambda x: x.heavy(False, True)),
+                         ("the switch isn't in the file", lambda x: x.write(x.config / "illogical-impulse/config.json", "{}")),
+                         ("the switch isn't yes or no", lambda x: x.heavy("true", True)),
+                         ("there is no settings file", lambda x: (x.config / "illogical-impulse/config.json").unlink())):
+        c = Case(tmp)
+        change(c)
+        watcher("inactive", "dead")(c)
+        c.stamp.unlink()
+        got = {i: x["state"] for i, x in c.run().items() if x["state"] != "ok"}
+        asked = [l for l in c.log() if WATCHER in l or "fans-full-setup.sh" in " ".join(l)]
+        check(got == {"heavy-app": "skipped"} and not asked, f"heavy-app: {what}: nothing is said, and nothing asked", (got, asked))
+
     # ---- commands that are missing, fail or never answer
     def without(what, change, want):
         case = Case(tmp)
@@ -313,15 +376,16 @@ try:
         x.answer("systemctl", ["list-units"], "hang")
     without("two that never answer", hangs, {"system-units": "unknown", "rebuild": "unknown", "packages": "unknown"})
     without("no systemctl", gone(lambda x: x.bin / "systemctl"), {i: "unknown" for i in
-            ("user-units", "system-units", "shell-units", "shell-copies", "portals")})
+            ("user-units", "system-units", "shell-units", "shell-copies", "portals", "heavy-app")})
     without("no pacdiff, btrfs, clone, guard", lambda x: (
         (x.bin / "pacdiff").unlink(), shutil.rmtree(x.root / "sys"), shutil.rmtree(x.clone), x.guard.unlink()),
         {i: "skipped" for i in ("disk-errors", "pacnew", "helpers", "last-good")})
     without("outside Hyprland", lambda x: x.env.pop("HYPRLAND_INSTANCE_SIGNATURE"), {"hyprland": "skipped"})
     without("answers in another form", lambda x: (
         x.answer("hyprctl", ["-j", "configerrors"], 0, "no errors"), x.answer("qs", ["list"], 0, '[{"pid": 1}]'),
-        x.answer("df", [], 0, "x"), x.answer("systemctl", ["--user", "is-enabled", ALL_UNITS[0]], 1, "enabled\n")),
-        {i: "unknown" for i in ("hyprland", "shell-copies", "disk", "shell-units")})
+        x.answer("df", [], 0, "x"), x.answer("systemctl", ["--user", "is-enabled", ALL_UNITS[0]], 1, "enabled\n"),
+        x.answer("systemctl", ASK_WATCHER, 0, "")),
+        {i: "unknown" for i in ("hyprland", "shell-copies", "disk", "shell-units", "heavy-app")})
 
     # ---- repairs
     def repaired(what, name, key, change, want, commands=None):
@@ -423,6 +487,15 @@ try:
     offered = set(re.findall(r'case "([\w-]+)":', re.search(r"function run\(.*?SystemCheck\.repair\(", page, re.S)[0]))
     check(offered == set(re.findall(r'"([\w-]+)": \w+', re.search(r"^REPAIRS = \{(.*)\}$", script, re.M)[1])),
           "the page offers the script's own repairs, and no other as such", offered)
+    names = set(re.findall(r'^ +"([\w ]+)": Tr', re.search(r"const known = \{\n(.*?)\n        \};", page, re.S)[1], re.M))
+    check({"watcher"} <= names and re.search(r'id === "heavy-app" && item\.key === "fans"', page),
+          "the page has words for the watcher and for the fans' root part", names)
+    # What the watcher's absence means, and what starts it again, is no help when only the fans aren't set up
+    hint = re.search(r"function hint\(.*?\n    \}\n", page, re.S)
+    check(hint and re.search(r'id === "heavy-app" && !\w+\.items\.some\(\w+ => \w+\.key === "watcher"\)', hint[0]) and "Tr.tr(" in hint[0]
+          and "subtext: root.hint(finding.modelData)" in page, "a finding about the fans alone has a hint of its own")
+    check(re.search(r'case "heavy-app":\n +return nState\.navigate\("power"\);', page) and '"power"' in (
+        II / "modules/caelestia/nexus/PageRegistry.qml").read_text(), "and leads to Power & idle, where the two switches are")
     check(re.search(r"\^\((caelestia4-\|xdg-desktop-portal)\)", page) and re.search(r'r"\((caelestia4-\|xdg-desktop-portal)\)', script),
           "and for the same units")
 finally:

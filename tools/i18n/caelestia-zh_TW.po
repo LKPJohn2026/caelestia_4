@@ -3416,6 +3416,72 @@ msgstr "手把"
 msgid "gamepad"
 msgstr "遊戲手把"
 
+msgid "One heavy app at a time"
+msgstr "一次只執行一個重型應用程式"
+
+msgid "A game or a local AI model waits while another one uses the graphics card. Nothing that is running is closed"
+msgstr "其他遊戲或本機 AI 模型正在使用顯示卡時，新啟動的會等待。執行中的不會被關閉"
+
+msgid "Fans at full speed meanwhile"
+msgstr "期間風扇全速運轉"
+
+msgid "The fans go up after 20 seconds of heavy work and return to normal a minute after it ends"
+msgstr "高負載持續 20 秒後風扇升至全速，結束一分鐘後恢復正常"
+
+msgid "Graphics card"
+msgstr "顯示卡"
+
+msgid "Nothing heavy is running"
+msgstr "沒有重型應用程式在執行"
+
+msgid "%1 is using it"
+msgstr "%1 正在使用"
+
+msgid "%1 is using it, %2 is waiting"
+msgstr "%1 正在使用，%2 正在等待"
+
+msgid "The watcher isn't running: nothing is held back"
+msgstr "監視程式未執行：不會讓任何應用程式等待"
+
+msgid "Fans: full speed"
+msgstr "風扇：全速"
+
+msgid "Fans: normal"
+msgstr "風扇：正常"
+
+msgid "Fans: only the graphics card's. The fan driver doesn't know this board yet"
+msgstr "風扇：僅顯示卡風扇。風扇驅動程式尚不支援這塊主機板"
+
+msgid "Fans: not set up. Run once: %1"
+msgstr "風扇：尚未設定。執行一次：%1"
+
+msgid "Fans: couldn't be set"
+msgstr "風扇：無法設定"
+
+msgid "AI"
+msgstr "AI"
+
+msgid "Ollama"
+msgstr "Ollama"
+
+msgid "Steam"
+msgstr "Steam"
+
+msgid "graphics card"
+msgstr "顯示卡"
+
+msgid "wait"
+msgstr "等待"
+
+msgid "fans"
+msgstr "風扇"
+
+msgid "cooling"
+msgstr "散熱"
+
+msgid "noise"
+msgstr "噪音"
+
 msgid "The Keep awake card in the utilities drawer pauses all of the above while it is on"
 msgstr "實用工具面板中的「保持喚醒」卡片開啟時，會暫停以上所有項目"
 
@@ -14330,6 +14396,28 @@ msgstr "開啟 %1"
 
 msgid "Open Plugins"
 msgstr "開啟「外掛程式」"
+
+# caelestia4: Nexus > System check > One heavy app at a time (2026-12-31)
+msgid "A part of One heavy app at a time isn't working"
+msgstr "「一次只執行一個重型應用程式」有一部分未在運作"
+
+msgid "Without the watcher nothing is held back and the fans stay as they are. Turning the switch off and on under Power & idle starts it"
+msgstr "沒有監視程式時，不會讓任何應用程式等待，風扇也維持原樣。在「電源與閒置」中關閉再開啟開關即可啟動它"
+
+msgid "Taking turns works without it. The command below sets up what the fans need"
+msgstr "沒有它，輪流使用仍然有效。下方的指令會設定風扇所需的部分"
+
+msgid "The watcher"
+msgstr "監視程式"
+
+msgid "not running"
+msgstr "未執行"
+
+msgid "Fans: set up by another version. Run again: %1"
+msgstr "風扇：由其他版本設定。請再執行一次：%1"
+
+msgid "Open Power & idle"
+msgstr "開啟「電源與閒置」"
 
 msgid "Repair"
 msgstr "修復"

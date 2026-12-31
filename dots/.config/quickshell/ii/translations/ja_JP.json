@@ -1259,5 +1259,19 @@
   "The selected text is too long to send": "選択したテキストが長すぎて送信できません",
   "The selected text could not be read": "選択したテキストを読み取れませんでした",
   "Couldn't pin the picture": "画像をピン留めできませんでした",
-  "Couldn't copy the screenshot": "スクリーンショットをコピーできませんでした"
+  "Couldn't copy the screenshot": "スクリーンショットをコピーできませんでした",
+  "%1 is waiting": "%1 が待機中",
+  "%1 is using the graphics card. The game starts by itself when that ends.": "%1 がグラフィックカードを使用中です。終わるとゲームは自動で起動します。",
+  "Free the model": "モデルを解放",
+  "Start now": "今すぐ起動",
+  "Don't start": "起動しない",
+  "Couldn't free the model. The game keeps waiting.": "モデルを解放できませんでした。ゲームは待機を続けます。",
+  "Ollama is waiting": "Ollama が待機中",
+  "%1 is using the graphics card. Ollama answers when that ends.": "%1 がグラフィックカードを使用中です。終わると Ollama が応答します。",
+  "Let Ollama run": "Ollama を動かす",
+  "Two heavy apps at once": "重いアプリが2つ同時に実行中",
+  "%1 and %2 share the graphics card. Close one if it gets slow.": "%1 と %2 がグラフィックカードを共有しています。遅くなったらどちらかを閉じてください。",
+  "Waiting: %1 is using the graphics card.": "待機中: %1 がグラフィックカードを使用中です。",
+  "Not started: %1 is using the graphics card.": "起動していません: %1 がグラフィックカードを使用中です。",
+  "Turn-taking doesn't work right now: starting anyway.": "現在は順番待ちが機能していません: そのまま起動します。"
 }

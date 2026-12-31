@@ -256,6 +256,9 @@ rsync -a --delete "$DOTS/matugen/" "$CFG/matugen/"
 # caelestia4: the same for passwordless sudo's helper (tools/passwordless-sudo-setup.sh)
 [[ $("$REPO/tools/passwordless-sudo-setup.sh" status 2>/dev/null) == outdated ]] &&
     warn "passwordless sudo was set up from an older version: sudo tools/passwordless-sudo-setup.sh enable"
+# caelestia4: and for the fans' root part (tools/fans-full-setup.sh)
+[[ $("$REPO/tools/fans-full-setup.sh" status 2>/dev/null) == outdated ]] &&
+    warn "the fans' root part was set up from an older version: sudo tools/fans-full-setup.sh enable"
 # caelestia4: and for the shutdown service (tools/update-at-shutdown-service.sh)
 [[ $("$REPO/tools/update-at-shutdown-service.sh" status 2>/dev/null) == outdated ]] &&
     warn "the shutdown service was installed from an older version: sudo tools/update-at-shutdown-service.sh enable"

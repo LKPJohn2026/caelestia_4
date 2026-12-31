@@ -2067,5 +2067,19 @@
   "The selected text is too long to send": "Văn bản đã chọn quá dài để gửi",
   "The selected text could not be read": "Không đọc được văn bản đã chọn",
   "Couldn't pin the picture": "Không ghim được ảnh",
-  "Couldn't copy the screenshot": "Không sao chép được ảnh chụp"
+  "Couldn't copy the screenshot": "Không sao chép được ảnh chụp",
+  "%1 is waiting": "%1 đang chờ",
+  "%1 is using the graphics card. The game starts by itself when that ends.": "%1 đang dùng card đồ họa. Trò chơi sẽ tự khởi động khi xong.",
+  "Free the model": "Gỡ mô hình",
+  "Start now": "Chạy ngay",
+  "Don't start": "Không chạy",
+  "Couldn't free the model. The game keeps waiting.": "Không gỡ được mô hình. Trò chơi vẫn đang chờ.",
+  "Ollama is waiting": "Ollama đang chờ",
+  "%1 is using the graphics card. Ollama answers when that ends.": "%1 đang dùng card đồ họa. Ollama sẽ trả lời khi xong.",
+  "Let Ollama run": "Cho Ollama chạy",
+  "Two heavy apps at once": "Hai ứng dụng nặng cùng lúc",
+  "%1 and %2 share the graphics card. Close one if it gets slow.": "%1 và %2 đang dùng chung card đồ họa. Hãy đóng một ứng dụng nếu máy chậm.",
+  "Waiting: %1 is using the graphics card.": "Đang chờ: %1 đang dùng card đồ họa.",
+  "Not started: %1 is using the graphics card.": "Chưa chạy: %1 đang dùng card đồ họa.",
+  "Turn-taking doesn't work right now: starting anyway.": "Hiện không xếp lượt được: vẫn chạy."
 }

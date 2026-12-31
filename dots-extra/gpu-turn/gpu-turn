@@ -1,0 +1,35 @@
+#!/bin/sh
+# caelestia4: ~/.local/bin/gpu-turn, the command that Steam's launch options, Lutris, Heroic and agents start heavy
+# programs through (docs/install.md). All of the work is in the shell's scripts/caelestia4/gpu-turn.py, which says what
+# it does. This file only makes sure that the program starts when that one can't: while the shell isn't installed, half
+# copied by an update, or Python is broken, a game with the launch option must still start. So it asks the script for a
+# sign of life first (its last line has to run for that) and otherwise starts the program itself, without a turn.
+# It stays installed when the switch is off: a launch option that names a missing file starts nothing.
+script=${HOME:-}/.config/quickshell/ii/scripts/caelestia4/gpu-turn.py
+python=/usr/bin/python3
+
+if [ "$("$python" -I "$script" ready </dev/null 2>/dev/null)" = ready ]; then
+  exec "$python" -I "$script" "$@"
+fi
+
+if [ "${1:-}" != run ]; then
+  echo "gpu-turn: $script doesn't run" >&2
+  exit 2
+fi
+shift
+# The options of `run`, as gpu-turn.py reads them
+while [ $# -gt 0 ]; do
+  case $1 in
+    --) shift; break ;;
+    --name | --kind) shift; [ $# -eq 0 ] || shift ;;
+    -*) shift ;;
+    *) break ;;
+  esac
+done
+if [ $# -eq 0 ]; then
+  echo "Usage: gpu-turn run [--name N] [--kind game|ai] [--no-wait] -- CMD..." >&2
+  exit 2
+fi
+# (In English only: the translations are where the missing script is)
+echo "Turn-taking doesn't work right now: starting anyway." >&2
+exec "$@"

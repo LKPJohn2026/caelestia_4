@@ -121,7 +121,8 @@ Every refusal is exit 1 and one line. `get`, `describe` and `list` still show an
     `audio.protection`, `profile`, `language.translator`, `caelestia.randomWallpaper`, `caelestia.backgroundMute`,
     `background.wallpaperPath`, `background.thumbnailPath`, `background.lockWall`.
   - So the lock screen (`e4:lock.*`), the idle timers and lock before sleep (`e4:caelestia.idle.*`), staying awake
-    during fullscreen games (`e4:caelestia.games.*`), holding to confirm a power-off (`e4:caelestia.session.*`),
+    during fullscreen games, one heavy app at a time on the graphics card and its fans (`e4:caelestia.games.*`),
+    holding to confirm a power-off (`e4:caelestia.session.*`),
     suspend on low battery (`e4:battery.automaticSuspend`, `e4:battery.suspend`) and volume protection
     (`e4:audio.protection.*`) are refused. They are the user's to change in Nexus. Do not offer to change them
     another way.

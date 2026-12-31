@@ -3416,6 +3416,72 @@ msgstr "コントローラー"
 msgid "gamepad"
 msgstr "ゲームパッド"
 
+msgid "One heavy app at a time"
+msgstr "重いアプリは一度に1つ"
+
+msgid "A game or a local AI model waits while another one uses the graphics card. Nothing that is running is closed"
+msgstr "ほかのゲームやローカルAIモデルがグラフィックカードを使っている間、新しく起動するものは待機します。実行中のものが閉じられることはありません"
+
+msgid "Fans at full speed meanwhile"
+msgstr "その間はファンを最大回転"
+
+msgid "The fans go up after 20 seconds of heavy work and return to normal a minute after it ends"
+msgstr "重い処理が20秒続くとファンが最大になり、終わって1分後に通常へ戻ります"
+
+msgid "Graphics card"
+msgstr "グラフィックカード"
+
+msgid "Nothing heavy is running"
+msgstr "重いアプリは実行されていません"
+
+msgid "%1 is using it"
+msgstr "%1 が使用中"
+
+msgid "%1 is using it, %2 is waiting"
+msgstr "%1 が使用中、%2 が待機中"
+
+msgid "The watcher isn't running: nothing is held back"
+msgstr "監視プログラムが動いていません: 何も待機させられません"
+
+msgid "Fans: full speed"
+msgstr "ファン: 最大"
+
+msgid "Fans: normal"
+msgstr "ファン: 通常"
+
+msgid "Fans: only the graphics card's. The fan driver doesn't know this board yet"
+msgstr "ファン: グラフィックカードのみ。ファンのドライバーがこのマザーボードにまだ対応していません"
+
+msgid "Fans: not set up. Run once: %1"
+msgstr "ファン: 未設定。一度だけ実行: %1"
+
+msgid "Fans: couldn't be set"
+msgstr "ファン: 設定できませんでした"
+
+msgid "AI"
+msgstr "AI"
+
+msgid "Ollama"
+msgstr "Ollama"
+
+msgid "Steam"
+msgstr "Steam"
+
+msgid "graphics card"
+msgstr "グラフィックカード"
+
+msgid "wait"
+msgstr "待機"
+
+msgid "fans"
+msgstr "ファン"
+
+msgid "cooling"
+msgstr "冷却"
+
+msgid "noise"
+msgstr "騒音"
+
 msgid "The Keep awake card in the utilities drawer pauses all of the above while it is on"
 msgstr "ユーティリティドロワーのスリープ防止カードがオンの間は、上記のすべてが一時停止されます"
 
@@ -14330,6 +14396,28 @@ msgstr "%1を開く"
 
 msgid "Open Plugins"
 msgstr "「プラグイン」を開く"
+
+# caelestia4: Nexus > System check > One heavy app at a time (2026-12-31)
+msgid "A part of One heavy app at a time isn't working"
+msgstr "「重いアプリは一度に1つ」の一部が動いていません"
+
+msgid "Without the watcher nothing is held back and the fans stay as they are. Turning the switch off and on under Power & idle starts it"
+msgstr "監視プログラムが動いていないと、何も待機させられず、ファンもそのままです。「電源とアイドル」でスイッチを一度オフにしてからオンにすると起動します"
+
+msgid "Taking turns works without it. The command below sets up what the fans need"
+msgstr "これがなくても順番待ちは機能します。下のコマンドで、ファンに必要な部分を設定できます"
+
+msgid "The watcher"
+msgstr "監視プログラム"
+
+msgid "not running"
+msgstr "動いていません"
+
+msgid "Fans: set up by another version. Run again: %1"
+msgstr "ファン: 別のバージョンで設定されています。もう一度実行: %1"
+
+msgid "Open Power & idle"
+msgstr "「電源とアイドル」を開く"
 
 msgid "Repair"
 msgstr "修復"

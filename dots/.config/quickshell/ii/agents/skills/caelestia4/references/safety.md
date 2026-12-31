@@ -9,9 +9,14 @@ page. Do not look for a way around it.
   `tools/fonts-install.sh` and `./setup` in the clone. They replace large parts of `~/.config`, install packages
   and change the login screen. The user runs them.
 - **The sudo tools.** `tools/update-sudo-rule.sh enable` or `disable`, `tools/aur-update-service.sh enable` or
-  `disable`, `tools/passwordless-sudo-setup.sh enable` or `disable`, and anything else with `sudo`. They change
-  sudoers, system units and system accounts. `tools/update-sudo-rule.sh status` only reads and needs no sudo: it says
-  whether updates need no password. `tools/passwordless-sudo-setup.sh status` only reads too.
+  `disable`, `tools/passwordless-sudo-setup.sh enable` or `disable`, `tools/fans-full-setup.sh enable`, `try` or
+  `disable`, and anything else with `sudo`. They change sudoers, system units, system accounts and the fans.
+  `tools/update-sudo-rule.sh status` only reads and needs no sudo: it says whether updates need no password.
+  `tools/passwordless-sudo-setup.sh status` and `tools/fans-full-setup.sh status` only read too.
+- **`gpu-turn free`**, and the buttons in the notice of a game that waits for the graphics card. They unload a model that
+  may be in use, or put two heavy programs on the card at once: the user's choice. A heavy job of your own starts with
+  `gpu-turn run --no-wait -- CMD`; exit 75 means that the card is taken, so do something else. Never open
+  `/run/caelestia4-fans.sock`: an open connection turns every fan to full speed.
 - **Passwordless sudo.** Never turn it on, never ask the user to turn it on for you, and never start its helper
   (`/usr/local/lib/caelestia4/passwordless-sudo`), with `pkexec` or in any other way. Only the user turns it on, in the
   shell's quick toggles or in Nexus > Updates, for a while or until restart. While it is on, `sudo` runs with no

@@ -5,11 +5,16 @@
 #  - env:   dots/.config/uwsm/env-hyprland -> ~/.config/uwsm/ (and dots-extra/uwsm/env-hyprland.d/* if missing)
 #  - guard: shell-guard.sh -> ~/.local/lib/caelestia4/ (a copy outside the shell's folder; caelestia4-shell runs it to
 #           bring the last good version back when a new one doesn't start)
+#  - gpu-turn: dots-extra/gpu-turn/gpu-turn -> ~/.local/bin/gpu-turn, the command that lets one game or local AI job at
+#           a time use the graphics card (Nexus > Power & idle). Installed whether or not that switch is on, and never
+#           removed here: a Steam launch option that names it would otherwise keep the game from starting
 #  - units: dots/.config/systemd/user/caelestia4-* -> ~/.config/systemd/user/, WantedBy=graphical-session.target
 #           with ConditionEnvironment=CAELESTIA4_UWSM=1 (set only by the uwsm Hyprland env, so Plasma skips them).
 #           Not wanted by wayland-session@hyprland.desktop.target: a target is ordered after what it wants, uwsm
 #           orders graphical-session.target after that target, and the units are After=graphical-session.target,
 #           so systemd found an ordering cycle and dropped every start job (shell, hypridle, …) at login.
+#           caelestia4-gpu-turn.service (the graphics card's watcher) is only copied: the shell starts it while its
+#           switch is on. One that runs is started again here, so that it runs the new version
 #  - app-graphical.slice drop-in: systemd-oomd kills the single app scope under sustained memory pressure
 #  - packaged units (hypridle, ydotool) are started by hypr/hyprland/execs.lua under uwsm; they can't take the
 #    condition
@@ -42,6 +47,22 @@ done
 install -Dm755 "$REPO/dots/.config/quickshell/ii/scripts/caelestia4/shell-guard.sh" "$HOME/.local/lib/caelestia4/shell-guard.sh"
 say "installed ~/.local/lib/caelestia4/shell-guard.sh"
 
+# gpu-turn. Another program's file of that name stays as it is (ours names this shell's folder, caelestia4). Put in place
+# by rename where mv is there: a game may start through it at this very moment, and must find the old one or the new one
+turn_src="$REPO/dots-extra/gpu-turn/gpu-turn" turn_dst="$HOME/.local/bin/gpu-turn"
+if [[ ! -f $turn_src ]]; then
+  say "no gpu-turn in this clone: skipped"
+elif [[ -e $turn_dst || -L $turn_dst ]] && ! grep -qs caelestia4 "$turn_dst"; then
+  say "kept $turn_dst (another program's: not overwritten). One heavy app at a time needs this clone's dots-extra/gpu-turn/gpu-turn under that name"
+elif command -v mv >/dev/null; then
+  install -Dm755 "$turn_src" "$turn_dst.new.$$"
+  mv -f "$turn_dst.new.$$" "$turn_dst"
+  say "installed $turn_dst"
+else
+  install -Dm755 "$turn_src" "$turn_dst"
+  say "installed $turn_dst"
+fi
+
 # units
 mkdir -p "$CFG/systemd/user"
 units=()
@@ -72,6 +93,10 @@ for u in hypridle.service plasma-kwallet-pam.service ydotool.service; do
 done
 rmdir "$CFG/systemd/user/$TARGET.wants" 2>/dev/null || true
 systemctl --user daemon-reload
+# The graphics card's watcher: never enabled (the shell starts it while Nexus > Power & idle > One heavy app at a time is
+# on). try-restart only restarts one that runs. Its end gives the turn, the fans and Ollama back; the new one takes the
+# turn within two looks and turns the fans up after 20 seconds of work, as at any start
+systemctl --user try-restart caelestia4-gpu-turn.service 2>/dev/null || true
 
 # Private copy of hyprland.desktop for uwsm ("uwsm start … hyprland.desktop" looks in ~/.local/share first). The login
 # screen (ReGreet, as the greeter user) lists every file in /usr/share/wayland-sessions, so hiding the plain

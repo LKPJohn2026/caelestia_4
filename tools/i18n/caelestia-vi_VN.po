@@ -3808,6 +3808,72 @@ msgstr "tay cầm chơi game"
 msgid "gamepad"
 msgstr "tay cầm"
 
+msgid "One heavy app at a time"
+msgstr "Mỗi lúc chỉ một ứng dụng nặng"
+
+msgid "A game or a local AI model waits while another one uses the graphics card. Nothing that is running is closed"
+msgstr "Trò chơi hoặc mô hình AI trên máy sẽ chờ khi ứng dụng khác đang dùng card đồ họa. Không có gì đang chạy bị đóng"
+
+msgid "Fans at full speed meanwhile"
+msgstr "Quạt chạy tối đa trong lúc đó"
+
+msgid "The fans go up after 20 seconds of heavy work and return to normal a minute after it ends"
+msgstr "Quạt chạy tối đa sau 20 giây làm việc nặng và trở lại bình thường một phút sau khi xong"
+
+msgid "Graphics card"
+msgstr "Card đồ họa"
+
+msgid "Nothing heavy is running"
+msgstr "Không có ứng dụng nặng nào đang chạy"
+
+msgid "%1 is using it"
+msgstr "%1 đang dùng"
+
+msgid "%1 is using it, %2 is waiting"
+msgstr "%1 đang dùng, %2 đang chờ"
+
+msgid "The watcher isn't running: nothing is held back"
+msgstr "Trình theo dõi không chạy: không có gì bị giữ lại"
+
+msgid "Fans: full speed"
+msgstr "Quạt: tối đa"
+
+msgid "Fans: normal"
+msgstr "Quạt: bình thường"
+
+msgid "Fans: only the graphics card's. The fan driver doesn't know this board yet"
+msgstr "Quạt: chỉ của card đồ họa. Trình điều khiển quạt chưa nhận ra bo mạch này"
+
+msgid "Fans: not set up. Run once: %1"
+msgstr "Quạt: chưa thiết lập. Chạy một lần: %1"
+
+msgid "Fans: couldn't be set"
+msgstr "Quạt: không điều chỉnh được"
+
+msgid "AI"
+msgstr "AI"
+
+msgid "Ollama"
+msgstr "Ollama"
+
+msgid "Steam"
+msgstr "Steam"
+
+msgid "graphics card"
+msgstr "card đồ họa"
+
+msgid "wait"
+msgstr "chờ"
+
+msgid "fans"
+msgstr "quạt"
+
+msgid "cooling"
+msgstr "làm mát"
+
+msgid "noise"
+msgstr "tiếng ồn"
+
 msgid "The Keep awake card in the utilities drawer pauses all of the above while it is on"
 msgstr "Thẻ Giữ máy thức trong ngăn tiện ích tạm dừng tất cả các mục trên khi được bật"
 
@@ -15564,6 +15630,28 @@ msgstr "Mở %1"
 
 msgid "Open Plugins"
 msgstr "Mở trang Plugin"
+
+# caelestia4: Nexus > System check > One heavy app at a time (2026-12-31)
+msgid "A part of One heavy app at a time isn't working"
+msgstr "Một phần của “Mỗi lúc chỉ một ứng dụng nặng” không hoạt động"
+
+msgid "Without the watcher nothing is held back and the fans stay as they are. Turning the switch off and on under Power & idle starts it"
+msgstr "Không có trình theo dõi thì không có gì bị giữ lại và quạt vẫn như cũ. Tắt rồi bật lại công tắc ở trang Nguồn & chờ để khởi động nó"
+
+msgid "Taking turns works without it. The command below sets up what the fans need"
+msgstr "Việc xếp lượt vẫn hoạt động khi thiếu phần này. Lệnh bên dưới thiết lập phần mà quạt cần"
+
+msgid "The watcher"
+msgstr "Trình theo dõi"
+
+msgid "not running"
+msgstr "không chạy"
+
+msgid "Fans: set up by another version. Run again: %1"
+msgstr "Quạt: được thiết lập bởi phiên bản khác. Chạy lại: %1"
+
+msgid "Open Power & idle"
+msgstr "Mở trang Nguồn & chờ"
 
 msgid "Repair"
 msgstr "Sửa"

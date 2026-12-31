@@ -57,6 +57,7 @@ COST = {
     "lint": {"team-room": (35, 1), "team-workers": (32, 0.3), "passwordless-sudo": (23, 0.1), "settings-cli": (21, 1),
              "system-update": (20, 0.5), "ai-safety": (36, 2), "update-at-shutdown": (19, 0.1), "ci-runner": (28, 0.1),
              "machine-map": (11, 1), "update-before-power-off": (11, 0.1), "agent-panic": (8, 0.2),
+             "gpu-turn": (25, 0.4), "gpu-turn-watch": (20, 1), "gpu-turn-together": (30, 0.5), "fans-full": (9, 0.3),
              "acp-relay": (8, 0.1), "preset-import": (7, 1), "image-search": (7, 0.1), "agent-setup": (6, 0.7),
              "agent-skill": (4, 1), "ai-limits": (12, 0.3), "crash-report": (4, 0.4), "end4pc-static": (4, 1), "i18n-missing": (3, 1),
              "shellcheck (this fork's scripts)": (6, 2)},
@@ -65,7 +66,7 @@ COST = {
             "bt-send": (28, 0.3), "compile-check": (30, 0.2), "crash-watch": (27, 0.1), "review-send": (19, 0.6),
             "end4pc-load": (17, 0.3), "review-list": (15, 0.3), "shell-language": (15, 0.1), "bt-receive": (14, 0.5),
             "team-http-loop": (18, 0.4), "bt-prompt": (10, 0.2), "font-fallback": (9, 0.7), "recorder-sign": (8, 0.1),
-            "bt-service": (8, 0.1), "clock-depth": (20, 1)},
+            "bt-service": (8, 0.1), "clock-depth": (20, 1), "gpu-turn-ui": (20, 0.3)},
 }
 PR_SET_PDEATHSIG, PR_SET_CHILD_SUBREAPER = 1, 36
 prctl = ctypes.CDLL(None, use_errno=True).prctl

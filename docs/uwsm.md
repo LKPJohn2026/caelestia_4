@@ -24,12 +24,14 @@ Then log out and pick **Hyprland (uwsm-managed)**.
 | Settings app, task manager, mixer, Bluetooth/network apps, recordings, `$` run commands | children of the shell | own unit each via `AppLauncher.exec` (survive a shell restart) |
 | fcitx5, KDE Connect (+ indicator) | `custom/execs.lua` | `caelestia4-fcitx5`, `caelestia4-kdeconnectd`, `caelestia4-kdeconnect-indicator` |
 | hypridle, ydotoold | exec | packaged `hypridle`, `ydotool` units, started by `execs.lua` |
+| One heavy app at a time on the graphics card (install.md) | not there | `caelestia4-gpu-turn`, only while its switch in Nexus > Power & idle is on: the shell starts and stops it, session-graphical.slice |
 | Apps (keybinds via `launch_first_available.sh`, launcher, session restore) | children of Hyprland / the shell | own unit each (`uwsm-app --`), app-graphical.slice |
 | XDG autostart | not run | runs, except the entries of what's a unit here (`tools/uwsm-setup.sh` hides them in `~/.config/autostart`) |
 | Logout | logind Terminate | same (Caelestia session menu uses logind; uwsm-compatible). Don't use Hyprland's `exit`. |
 
 All caelestia4 units are `WantedBy=graphical-session.target` with `ConditionEnvironment=CAELESTIA4_UWSM=1`, so another
-session that activates graphical-session.target (Plasma did, while it was installed) skips them. They must **not** be wanted
+session that activates graphical-session.target (Plasma did, while it was installed) skips them. (`caelestia4-gpu-turn` has
+the condition but no `[Install]` part: nothing but the shell starts it.) They must **not** be wanted
 by uwsm's `wayland-session@hyprland.desktop.target` (the first version did this): a target is implicitly ordered after
 what it wants, uwsm orders graphical-session.target after that target, and the units are `After=graphical-session.target`,
 so systemd found an ordering cycle at login and deleted the start jobs (no shell, hypridle, fcitx5, clipboard…).
