@@ -105,13 +105,33 @@ QtObject {
                 // failed (no-secrets): the shell is no secret agent) asks for the password, and the caller hears of a
                 // failure, instead of nothing at all (the bar's spinner went on for hours)
                 Nmcli.connectToNetwork(network.ssid, "", network.bssid, result => {
-                    // caelestia4: only a WPA-PSK profile can be re-made from a password; WirelessPassword would delete
-                    // an EAP/SAE one (or one whose type isn't loaded yet), so those only hear of the failure
+                    // caelestia4: only a WPA-PSK profile can be re-made from a password; for an EAP/SAE one (or one
+                    // whose type isn't loaded yet) a second, WPA-PSK profile would be made, so those only hear of the
+                    // failure
                     if (result && !result.success && result.needsPassword
                             && Nmcli.savedSecurityFor(network.ssid) === Nmcli.keyMgmtWpaPsk)
                         askPassword();
                     if (onResult)
                         onResult(result);
+                });
+            } else if ((network.security ?? "").includes("WPA")) {
+                // caelestia4: a WPA network without a saved profile needs a password: ask at once. The trial connect
+                // below leaves a profile without one behind, which then counted as saved. The list is read first: a
+                // profile made elsewhere since (nmtui, the editor) connects without asking
+                Nmcli.loadSavedConnections(() => {
+                    if (Nmcli.hasSavedProfile(network.ssid)) {
+                        root.connectToNetwork(network, session, onPasswordNeeded, onResult);
+                        return;
+                    }
+                    askPassword();
+                    if (onResult)
+                        onResult({
+                            success: false,
+                            needsPassword: true,
+                            output: "",
+                            error: "",
+                            exitCode: -1
+                        });
                 });
             } else {
                 // Use password check with callback

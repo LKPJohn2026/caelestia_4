@@ -37,8 +37,10 @@ PageBase {
                 sid: "x:network.savedNetworks"
             }
 
+            // caelestia4: a row per saved profile, not per network name: the row opens that very profile
             model: ScriptModel {
-                values: [...Nmcli.savedConnectionSsids].sort((a, b) => a.localeCompare(b))
+                objectProp: "uuid"
+                values: [...Nmcli.savedProfiles].sort((a, b) => a.ssid.localeCompare(b.ssid) || a.name.localeCompare(b.name))
             }
 
             delegate: StateLayer {
@@ -46,8 +48,8 @@ PageBase {
 
                 required property int index
                 required property var modelData
-                readonly property var ap: Nmcli.findNetwork(modelData)
-                readonly property bool isActive: !!Nmcli.active && Nmcli.active.ssid === modelData
+                readonly property var ap: Nmcli.findNetwork(modelData.ssid)
+                readonly property bool isActive: Nmcli.activeProfileUuid === modelData.uuid
 
                 anchors.left: savedList.list.contentItem.left
                 anchors.right: savedList.list.contentItem.right
@@ -60,7 +62,8 @@ PageBase {
                 anchors.fill: undefined
 
                 onClicked: {
-                    root.nState.selectedNetworkSsid = saved.modelData;
+                    root.nState.selectedNetworkSsid = saved.modelData.ssid;
+                    root.nState.selectedNetworkUuid = saved.modelData.uuid;
                     root.nState.networkDetailsFromSaved = true;
                     root.nState.openSubPage("detail");
                 }
@@ -75,7 +78,7 @@ PageBase {
                     spacing: Tokens.spacing.medium
 
                     MaterialIcon {
-                        text: saved.ap ? Icons.getNetworkIcon(saved.ap.strength, !["", "none"].includes(Nmcli.savedSecurityFor(saved.modelData))) : "signal_wifi_off"
+                        text: saved.ap ? Icons.getNetworkIcon(saved.ap.strength, !["", "none"].includes(saved.modelData.keyMgmt)) : "signal_wifi_off"
                         color: saved.isActive ? Colours.palette.m3primary : Colours.palette.m3onSurfaceVariant
                         fontStyle: Tokens.font.icon.medium
                     }
@@ -86,7 +89,8 @@ PageBase {
 
                         StyledText {
                             Layout.fillWidth: true
-                            text: saved.modelData
+                            // (the profile's name too when it isn't the network's, to tell two rows apart)
+                            text: saved.modelData.name === saved.modelData.ssid ? saved.modelData.ssid : `${saved.modelData.ssid} (${saved.modelData.name})`
                             font: Tokens.font.body.small
                             elide: Text.ElideRight
                         }
@@ -98,7 +102,7 @@ PageBase {
                                 if (saved.ap)
                                     security = saved.ap.security || Tr.trCtx("Open", "wifi security type");
                                 else
-                                    security = Nmcli.securityLabel(Nmcli.savedSecurityFor(saved.modelData)) || Tr.trCtx("Unknown", "unknown wifi security");
+                                    security = Nmcli.securityLabel(saved.modelData.keyMgmt) || Tr.trCtx("Unknown", "unknown wifi security");
                                 if (saved.isActive)
                                     // TRANSLATORS: %1 = security type
                                     return Tr.trCtx("Connected • %1", "network connected with security").arg(security);

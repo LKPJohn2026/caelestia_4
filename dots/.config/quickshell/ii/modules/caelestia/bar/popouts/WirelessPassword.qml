@@ -16,6 +16,9 @@ ColumnLayout {
     required property PopoutState popouts
     property var network: null
     property bool isClosing: false
+    // caelestia4: nothing here deletes a profile. Each failure used to forget whatever had the network's name: the saved
+    // profile after one mistyped password, and a connection that only took longer than this popout waits. The attempt
+    // removes what it made itself, by UUID (Nmcli.tryProfile)
 
     readonly property bool shouldBeVisible: root.popouts.currentName === "wirelesspassword"
 
@@ -44,10 +47,6 @@ ColumnLayout {
                 connectButton.enabled = true;
                 connectButton.text = Tr.tr("Connect");
                 passwordContainer.passwordBuffer = "";
-                // Delete the failed connection
-                if (root.network && root.network.ssid) {
-                    Nmcli.forgetNetwork(root.network.ssid);
-                }
             }
         }
     }
@@ -529,10 +528,6 @@ ColumnLayout {
                                 enabled = true;
                                 text = Tr.tr("Connect");
                                 passwordContainer.passwordBuffer = "";
-                                // Delete the failed connection
-                                if (root.network && root.network.ssid) {
-                                    Nmcli.forgetNetwork(root.network.ssid);
-                                }
                             } else {
                                 // Connection failed immediately - show error
                                 connectionMonitor.stop();
@@ -541,10 +536,6 @@ ColumnLayout {
                                 enabled = true;
                                 text = Tr.tr("Connect");
                                 passwordContainer.passwordBuffer = "";
-                                // Delete the failed connection
-                                if (root.network && root.network.ssid) {
-                                    Nmcli.forgetNetwork(root.network.ssid);
-                                }
                             }
                         });
 
@@ -614,8 +605,6 @@ ColumnLayout {
                 connectButton.enabled = true;
                 connectButton.text = Tr.tr("Connect");
                 passwordContainer.passwordBuffer = "";
-                // Delete the failed connection
-                Nmcli.forgetNetwork(ssid);
             }
         }
 

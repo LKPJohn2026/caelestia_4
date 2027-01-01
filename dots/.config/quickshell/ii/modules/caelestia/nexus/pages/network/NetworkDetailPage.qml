@@ -17,9 +17,15 @@ PageBase {
     id: root
 
     readonly property string ssid: nState.selectedNetworkSsid
+    // caelestia4: the saved profile this page reads, changes and forgets, by its UUID. From "Saved networks" it is the
+    // row's. From the connected network's row it is the connected profile, once that is known to be this network's
+    // (findProfile); until then there is nothing to forget or to change. The network's name was used for the profile
+    // before, which is another profile, or none, when the profile is named otherwise. When the profile goes while the
+    // page is open (a password typed in the bar replaces it by a copy), the page takes the network's profile of then
+    property string uuid
     readonly property var ap: Nmcli.findNetwork(root.ssid)
     readonly property var details: Nmcli.wirelessDeviceDetails
-    readonly property bool isActive: !!Nmcli.active && Nmcli.active.ssid === root.ssid
+    readonly property bool isActive: root.uuid ? Nmcli.activeProfileUuid === root.uuid : !!Nmcli.active && Nmcli.active.ssid === root.ssid
 
     // Locally-edited IPv4 form state.
     property string ipMethod: "auto" // "auto" | "auto-dns" | "manual"
@@ -37,10 +43,20 @@ PageBase {
     readonly property bool hasChanges: root.ipLoaded && (root.ipMethod !== root.origMethod || (root.ipMethod === "manual" && (addressField.text.trim() !== root.origAddress || gatewayField.text.trim() !== root.origGateway)) || ((root.ipMethod === "manual" || root.ipMethod === "auto-dns") && dnsField.text.trim() !== root.origDns))
     readonly property bool showDnsSettings: root.ipMethod === "manual" || root.ipMethod === "auto-dns"
 
+    function findProfile(): void {
+        const was = root.uuid;
+        if (!was)
+            root.uuid = nState.networkDetailsFromSaved ? nState.selectedNetworkUuid : Nmcli.activeProfileFor(root.ssid);
+        else if (!Nmcli.savedProfiles.some(p => p.uuid === was))
+            root.uuid = Nmcli.profileFor(root.ssid)?.uuid ?? "";
+        if (root.uuid && root.uuid !== was)
+            loadIpConfig();
+    }
+
     function loadIpConfig(): void {
-        if (!root.ssid)
+        if (!root.uuid)
             return;
-        Nmcli.getIpv4Config(root.ssid, cfg => {
+        Nmcli.getIpv4Config(root.uuid, cfg => {
             if (!cfg)
                 return;
             root.ipMethod = cfg.method; // "auto" | "auto-dns" | "manual"
@@ -58,10 +74,10 @@ PageBase {
     }
 
     function saveIpConfig(): void {
-        if (!root.ssid)
+        if (!root.uuid)
             return;
         root.savingIp = true;
-        Nmcli.setIpv4Config(root.ssid, {
+        Nmcli.setIpv4Config(root.uuid, {
             method: root.ipMethod,
             address: addressField.text.trim(),
             gateway: gatewayField.text.trim(),
@@ -94,7 +110,12 @@ PageBase {
 
     Component.onCompleted: {
         Nmcli.getWirelessDeviceDetails("", () => {});
-        loadIpConfig();
+        findProfile();
+        if (!root.uuid) {
+            // Not known yet which profile is connected: both lists once more (findProfile again when they change)
+            Nmcli.getWirelessInterfaces(() => {});
+            Nmcli.loadSavedConnections(() => {});
+        }
     }
 
     ColumnLayout {
@@ -102,6 +123,18 @@ PageBase {
         anchors.top: parent.top
         width: root.cappedWidth
         spacing: Tokens.spacing.extraSmall / 2
+
+        Connections {
+            function onSavedProfilesChanged(): void {
+                root.findProfile();
+            }
+
+            function onActiveProfileUuidChanged(): void {
+                root.findProfile();
+            }
+
+            target: Nmcli
+        }
 
         // ---- Action buttons --------------------------------------------------
         ButtonRow {
@@ -116,6 +149,7 @@ PageBase {
                 fillWidth: true
                 shapeMorph: root.isActive
                 isRound: true
+                visible: root.uuid !== ""
                 inactiveColour: Colours.palette.m3errorContainer
                 inactiveOnColour: Colours.palette.m3onErrorContainer
 
@@ -123,7 +157,7 @@ PageBase {
                 implicitHeight: forgetLayout.implicitHeight + Tokens.padding.medium * 2
 
                 onClicked: {
-                    Nmcli.forgetNetwork(root.ssid);
+                    Nmcli.forgetProfile(root.uuid);
                     root.nState.closeSubPage();
                 }
 
@@ -256,7 +290,7 @@ PageBase {
             enabled: root.ipLoaded
             onToggled: {
                 root.autoconnect = checked;
-                Nmcli.setAutoconnect(root.ssid, checked, () => {});
+                Nmcli.setAutoconnect(root.uuid, checked, () => {});
             }
         }
 

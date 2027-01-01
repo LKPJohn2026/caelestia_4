@@ -18,9 +18,16 @@ PageBase {
     readonly property bool secured: securitySelect.active !== noneItem
     property bool connecting: false
     property bool failed: false
-    property bool success: false
+    // caelestia4: the attempt that is running (Nmcli.tryProfile). What it made is its to remove, by UUID; this page
+    // deletes nothing itself. It used to forget whatever had the typed name: when Connect failed, and when the page was
+    // left with a name in the field, pressed or not
+    property var attempt: null
 
     function submit(): void {
+        // (Enter in a field comes here too, and a second one while the first attempt runs would start another, which
+        // this page then knows nothing of when it is left)
+        if (root.connecting)
+            return;
         const ssid = ssidField.text.trim();
         if (ssid.length === 0) {
             ssidField.isError = true;
@@ -36,17 +43,17 @@ PageBase {
         root.failed = false;
         root.connecting = true;
 
-        Nmcli.addHiddenNetwork(ssid, root.secured ? passwordField.text : "", root.secured ? "wpa" : "none", hiddenToggle.checked, result => {
+        root.attempt = Nmcli.addHiddenNetwork(ssid, root.secured ? passwordField.text : "", root.secured ? "wpa" : "none", hiddenToggle.checked, result => {
+            if (!root) // the page may be gone by the time nmcli answers
+                return;
             root.connecting = false;
+            root.attempt = null;
             if (result && result.success) {
-                root.success = true;
                 root.nState.closeSubPage();
             } else {
                 root.failed = true;
                 if (root.secured)
                     passwordField.isError = true;
-                // Clean up the half-created profile so a retry starts fresh.
-                Nmcli.forgetNetwork(ssid);
             }
         });
     }
@@ -62,12 +69,8 @@ PageBase {
 
         Connections {
             function onSubPageClosed(): void {
-                if (root.success)
-                    return;
-
-                const ssid = ssidField.text.trim();
-                if (ssid)
-                    Nmcli.forgetNetwork(ssid);
+                Nmcli.cancelAttempt(root.attempt);
+                root.attempt = null;
             }
 
             target: root.nState

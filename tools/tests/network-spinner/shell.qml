@@ -179,14 +179,16 @@ ShellRoot {
             Nmcli.active = null;
         } },
 
-        // A network without a saved profile: need-auth asks for the password, as before, and ends the spinner
+        // A WPA network without a saved profile: the password is asked for at once, and nothing is tried without it (the
+        // trial connect left a profile without a password behind). That ends the spinner
         { name: "fresh", wait: () => true, run: () => {
             root.reset();
+            const calls = Nmcli.calls.length;
             popout.connectTo(root.fresh);
-            root.check(lastCall().kind === "check", "a secured network without a profile checks for a password first");
-            root.answer(root.failure(true));
+            root.check(Nmcli.calls.length === calls, "a WPA network without a profile is not tried without a password");
             root.check(popout.connectingToSsid === "" && popState.currentName === "wirelesspassword"
                 && popout.passwordNetwork?.ssid === "NewNet", "it asks for the password and ends the connecting state");
+            root.check(root.mark.asks === 1, "once (asked " + root.mark.asks + ")");
         } },
 
         // NM still connecting keeps the spinner after our own flag ended (nmcli's 4 s check timed out); NM ending

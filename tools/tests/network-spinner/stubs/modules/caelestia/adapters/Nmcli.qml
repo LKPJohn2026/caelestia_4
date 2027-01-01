@@ -15,7 +15,7 @@ Singleton {
     property var ethernetDevices: []
     property var wirelessInterfaces: []
     property list<string> savedSsids: []
-    // key-mgmt of each saved profile by SSID, as the real savedConnectionSecurity (lower-case keys there)
+    // key-mgmt of each saved profile by SSID (the real one keeps a list of profiles, savedProfiles)
     property var savedSecurity: ({})
     readonly property string keyMgmtWpaPsk: "wpa-psk"
     property var pendingConnection: null

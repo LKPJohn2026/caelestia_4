@@ -1,0 +1,367 @@
+#!/usr/bin/env python3
+"""caelestia4: a stand-in for nmcli that keeps its profiles in a file ($C4_NM/world.json), for run.sh. It never reaches
+NetworkManager. What it copies from the real one (nmcli 1.58: its manual, and its source where that is silent):
+  - a profile is found by UUID or name, in that order here, never by SSID; `id` and `uuid` before it narrow that
+  - terse tables escape ":" and "\\" with a "\\"; terse output of one profile (one property per line) escapes nothing
+  - `add` and `clone` print the new UUID, and take a name that is taken
+  - `up` takes the device from what it was on, and fails with "Secrets were required" on a wrong or missing password,
+    and for a profile bound to another access point (802-11-wireless.bssid) or adapter (connection.interface-name)
+  - `device wifi connect SSID password X` writes X into a saved profile before it tries it, and keeps what it made
+world.json: profiles (property: value), aps, active (device: UUID), trying (UUID), slow (seconds an `up` takes). Each
+command is a line in $C4_NM/log: its arguments, its exit code and the UUIDs there are after it. An unknown command or
+option says UNKNOWN in the log, and the test fails on that: the stand-in must not be taken for a real answer."""
+import fcntl, json, os, sys, time, uuid
+
+HOME = os.environ["C4_NM"]
+WORLD, LOG = HOME + "/world.json", HOME + "/log"
+WIFI, SEC = "802-11-wireless", "802-11-wireless-security"
+SHORT = {"wifi": WIFI, "ethernet": "802-3-ethernet", "wifi-sec": SEC}
+ALIAS = {"con-name": "connection.id", "autoconnect": "connection.autoconnect", "ifname": "connection.interface-name",
+         "ssid": WIFI + ".ssid", "type": "connection.type"}
+DEVICES = {"wl0": "wifi", "en0": "ethernet", "tun0": "tun"}
+DEVICE_OF = {WIFI: "wl0", "802-3-ethernet": "en0", "vpn": "tun0"}
+DEFAULTS = {"connection.autoconnect": "yes", "ipv4.method": "auto", "ipv4.addresses": "", "ipv4.gateway": "",
+            "ipv4.dns": "", "ipv4.ignore-auto-dns": "no", WIFI + ".hidden": "no", WIFI + ".bssid": "",
+            SEC + ".key-mgmt": "", SEC + ".psk": "", SEC + ".psk-flags": "0"}
+argv = sys.argv[1:]
+
+
+class World:
+    """The file, held alone while it is read and written"""
+    def __enter__(self):
+        self.lock = open(HOME + "/lock", "w")
+        fcntl.flock(self.lock, fcntl.LOCK_EX)
+        self.w = json.load(open(WORLD))
+        self.was = json.dumps(self.w)
+        return self.w
+
+    def __exit__(self, *_):
+        if json.dumps(self.w) != self.was:
+            with open(WORLD + ".new", "w") as f:
+                json.dump(self.w, f)
+            os.rename(WORLD + ".new", WORLD)
+        self.lock.close()
+
+
+def done(code=0, out="", err=""):
+    with World() as w:
+        uuids = [p["connection.uuid"] for p in w["profiles"]]
+        with open(LOG, "a") as f:
+            f.write(json.dumps({"args": argv, "rc": code, "uuids": uuids}) + "\n")
+    if out:
+        print(out)
+    if err:
+        print(err, file=sys.stderr)
+    sys.exit(code)
+
+
+def unknown(what):
+    with open(LOG, "a") as f:
+        f.write(json.dumps({"args": argv, "rc": 2, "uuids": [], "UNKNOWN": what}) + "\n")
+    print(f"Error: the stand-in nmcli doesn't know {what}", file=sys.stderr)
+    sys.exit(2)
+
+
+def prop(name):
+    if name in ALIAS:
+        return ALIAS[name]
+    head, _, tail = name.partition(".")
+    if not tail:
+        unknown(f"the property '{name}'")
+    return SHORT.get(head, head) + "." + tail
+
+
+def get(p, key):
+    return p.get(key, DEFAULTS.get(key, ""))
+
+
+def select(w, args):
+    """Takes [id|uuid|path] ID off args: the profiles it means"""
+    how = args.pop(0) if args and args[0] in ("id", "uuid", "path") else ""
+    if not args:
+        done(2, err="Error: No connection specified.")
+    what = args.pop(0)
+    hits = [] if how == "id" else [p for p in w["profiles"] if p["connection.uuid"] == what]
+    if not hits and how != "uuid":
+        hits = [p for p in w["profiles"] if p["connection.id"] == what]
+    return what, hits
+
+
+def edit(p, args):
+    """PROPERTY VALUE pairs and `remove SETTING` onto p; what is wrong with it after, if anything"""
+    while args:
+        key = args.pop(0)
+        if not args:
+            return 2, f"Error: value for '{key}' is missing."
+        value = args.pop(0)
+        if key == "remove":
+            head = SHORT.get(value, value) + "."
+            for k in [k for k in p if k.startswith(head)]:
+                del p[k]
+            continue
+        key = prop(key)
+        if key == "connection.type":
+            value = SHORT.get(value, value)
+        if key == "connection.interface-name" and value == "*":
+            continue
+        if key == SEC + ".psk" and value and not 8 <= len(value) <= 64:
+            return 2, f"Error: failed to modify {key}: '{value}' is not a valid PSK."
+        p[key] = value
+    if any(k.startswith(SEC + ".") for k in p) and not get(p, SEC + ".key-mgmt"):
+        return 1, f"Error: Failed to modify connection '{p['connection.id']}': {SEC}.key-mgmt: property is missing"
+    return 0, ""
+
+
+def table(fields, rows):
+    esc = lambda s: str(s).replace("\\", "\\\\").replace(":", "\\:")
+    return "\n".join(":".join(esc(r[f]) for f in fields) for r in rows)
+
+
+def up(ident):
+    """Activates a profile: (exit code, error)"""
+    with World() as w:
+        p = next((p for p in w["profiles"] if p["connection.uuid"] == ident), None)
+        dev = DEVICE_OF[p["connection.type"]]
+        if dev != "wl0":
+            w["active"][dev] = ident
+            return 0, ""
+        w["active"]["wl0"], w["trying"] = "", ident
+        slow = w.get("slow", 0)
+    end = time.time() + slow
+    while time.time() < end:
+        time.sleep(0.05)
+        with World() as w:
+            if w["trying"] != ident:
+                return 4, "Error: Connection activation failed: The device was taken by another connection."
+            if not any(p["connection.uuid"] == ident for p in w["profiles"]):
+                w["trying"] = ""
+                return 4, "Error: Connection activation failed: The connection was deleted."
+    with World() as w:
+        p = next((p for p in w["profiles"] if p["connection.uuid"] == ident), None)
+        if w["trying"] == ident:
+            w["trying"] = ""
+        if not p:
+            return 4, "Error: Connection activation failed: The connection was deleted."
+        if get(p, "connection.interface-name") not in ("", "wl0"):
+            return 4, "Error: Connection activation failed: No suitable device found for this connection."
+        ap = next((a for a in w["aps"] if a["ssid"] == get(p, WIFI + ".ssid")), None)
+        pin = get(p, WIFI + ".bssid").upper()
+        if not ap or (pin and pin != ap["bssid"].upper()):
+            return 4, "Error: Connection activation failed: The Wi-Fi network could not be found."
+        if get(p, SEC + ".psk") != ap["psk"] or bool(ap["psk"]) != bool(get(p, SEC + ".key-mgmt")):
+            return 4, "Error: Connection activation failed: Secrets were required, but not provided."
+        w["active"]["wl0"] = ident
+    return 0, ""
+
+
+def device_rows(w):
+    by = {p["connection.uuid"]: p for p in w["profiles"]}
+    for dev, kind in DEVICES.items():
+        ident, state = w["active"].get(dev, ""), "connected"
+        if dev == "wl0" and w.get("trying"):
+            ident, state = w["trying"], "connecting (configuring)"
+        if ident not in by:
+            ident, state = "", "disconnected"
+        yield {"DEVICE": dev, "TYPE": kind, "STATE": state, "CONNECTION": by[ident]["connection.id"] if ident else "",
+               "CON-UUID": ident}
+
+
+def connection(args, opt):
+    verb = args.pop(0) if args else "show"
+    if verb == "show":
+        with World() as w:
+            if opt["active"] or not args:
+                rows = []
+                for p in w["profiles"]:
+                    dev = next((d for d, u in w["active"].items() if u == p["connection.uuid"]), "")
+                    if opt["active"] and not dev:
+                        continue
+                    rows.append({"NAME": p["connection.id"], "UUID": p["connection.uuid"], "TYPE": p["connection.type"],
+                                 "AUTOCONNECT": get(p, "connection.autoconnect"), "ACTIVE": "yes" if dev else "no",
+                                 "DEVICE": dev, "TIMESTAMP": "0", "STATE": "activated" if dev else ""})
+                fields = (opt["fields"] or "NAME,UUID,TYPE,DEVICE").split(",")
+                if rows and any(f not in rows[0] for f in fields):
+                    unknown(f"the fields {fields}")
+                out = table(fields, rows)
+            else:
+                blocks = []
+                while args:
+                    what, hits = select(w, args)
+                    if not hits:
+                        out = None
+                        break
+                    for p in hits:
+                        lines = []
+                        for f in (opt["fields"] or ",".join(sorted({**DEFAULTS, **p}))).split(","):
+                            key = prop(f)
+                            value = get(p, key)
+                            if key == SEC + ".psk" and value and not opt["secrets"]:
+                                value = "<hidden>"
+                            lines.append(f"{key}:{value}" if not opt["values"] else value)
+                        blocks.append("\n".join(lines))
+                else:
+                    out = "\n\n".join(blocks)
+        if out is None:
+            done(10, err=f"Error: {what} - no such connection profile.")
+        done(0, out)
+    if verb == "add":
+        p = {"connection.uuid": str(uuid.uuid4())}
+        code, err = edit(p, args)
+        if code:
+            done(code, err=err)
+        p.setdefault("connection.id", p.get(WIFI + ".ssid", "connection"))
+        with World() as w:
+            w["profiles"].append(p)
+        done(0, f"Connection '{p['connection.id']}' ({p['connection.uuid']}) successfully added.")
+    temporary = bool(args) and args[0] == "--temporary" and bool(args.pop(0))
+    if verb == "clone":
+        with World() as w:
+            what, hits = select(w, args)
+            if hits:
+                p = dict(hits[0], **{"connection.id": args[0], "connection.uuid": str(uuid.uuid4())})
+                w["profiles"].append(p)
+        if not hits:
+            done(10, err=f"Error: Unknown connection: {what}.")
+        done(0, f"{hits[0]['connection.id']} ({hits[0]['connection.uuid']}) cloned as {p['connection.id']} ({p['connection.uuid']}).")
+    if verb == "modify":
+        with World() as w:
+            what, hits = select(w, args)
+            if hits:
+                p = dict(hits[0])
+                code, err = edit(p, args)
+                if not code:
+                    w["profiles"][w["profiles"].index(hits[0])] = p
+        if not hits:
+            done(10, err=f"Error: Unknown connection '{what}'.")
+        done(code, err=err)
+    if verb == "delete":
+        gone = []
+        with World() as w:
+            while args:
+                what, hits = select(w, args)
+                if not hits:
+                    break
+                gone += hits
+            w["profiles"] = [p for p in w["profiles"] if p not in gone]
+            left = {p["connection.uuid"] for p in w["profiles"]}
+            w["active"] = {d: u if u in left else "" for d, u in w["active"].items()}
+        if not gone:
+            done(10, err=f"Error: unknown connection '{what}'.\nError: cannot delete unknown connection(s): '{what}'.")
+        done(0, "\n".join(f"Connection '{p['connection.id']}' ({p['connection.uuid']}) successfully deleted." for p in gone))
+    if verb in ("up", "down"):
+        with World() as w:
+            what, hits = select(w, args)
+            ident = hits[0]["connection.uuid"] if hits else ""
+            if verb == "down":
+                ident = next((p["connection.uuid"] for p in hits if p["connection.uuid"] in w["active"].values()), "")
+                w["active"] = {d: "" if u == ident else u for d, u in w["active"].items()}
+        if args and args[0] not in ("ifname", "ap"):
+            unknown(f"'{args[0]}' after {verb}")
+        if not hits:
+            done(10, err=f"Error: unknown connection '{what}'.")
+        if verb == "down":
+            done(0 if ident else 10, f"Connection '{what}' successfully deactivated" if ident else "",
+                 "" if ident else f"Error: '{what}' is not an active connection.\nError: no active connection provided.")
+        code, err = up(ident)
+        done(code, "" if code else "Connection successfully activated", err)
+    unknown(f"connection {verb}")
+
+
+def device(args, opt):
+    verb = args.pop(0) if args else "status"
+    if verb == "status":
+        with World() as w:
+            rows = list(device_rows(w))
+        fields = (opt["fields"] or "DEVICE,TYPE,STATE,CONNECTION").split(",")
+        if any(f not in rows[0] for f in fields):
+            unknown(f"the fields {fields}")
+        if opt["terse"]:
+            done(0, table(fields, rows))
+        done(0, "\n".join("  ".join(r[f] or "--" for f in fields) for r in rows))
+    if verb == "show":
+        done(0, "GENERAL.HWADDR:                         02:00:00:00:00:01\nIP4.ADDRESS[1]:                         192.0.2.7/24")
+    if verb == "disconnect":
+        with World() as w:
+            known = bool(args) and args[0] in DEVICES and bool(w["active"].get(args[0]))
+            if known:
+                w["active"][args[0]] = ""
+        done(0 if known else 10, err="" if known else "Error: no such device, or not active.")
+    if verb not in ("wifi", "w"):
+        unknown(f"device {verb}")
+    verb = args.pop(0) if args else "list"
+    if verb == "rescan":
+        done()
+    if verb == "list":
+        with World() as w:
+            on = next((p for p in w["profiles"] if p["connection.uuid"] == w["active"].get("wl0")), {})
+            rows = [{"ACTIVE": "yes" if a["ssid"] == get(on, WIFI + ".ssid") else "no", "SIGNAL": "70", "FREQ": "2412 MHz",
+                     "SSID": a["ssid"], "BSSID": a["bssid"], "SECURITY": "WPA2" if a["psk"] else ""}
+                    for a in w["aps"] if not a.get("hidden")]
+        done(0, table((opt["fields"] or "SSID").split(","), rows))
+    if verb != "connect":
+        unknown(f"device wifi {verb}")
+    ssid, more = args[0], dict(zip(args[1::2], args[2::2]))
+    if set(more) - {"password", "ifname", "bssid", "hidden", "name"}:
+        unknown(f"device wifi connect with {sorted(more)}")
+    with World() as w:
+        ap = next((a for a in w["aps"] if a["ssid"] == ssid), None)
+        if ap:
+            p = next((p for p in w["profiles"] if p["connection.type"] == WIFI and get(p, WIFI + ".ssid") == ssid), None)
+            if not p:
+                p = {"connection.uuid": str(uuid.uuid4()), "connection.id": more.get("name", ssid), "connection.type": WIFI,
+                     WIFI + ".ssid": ssid}
+                if ap["psk"]:
+                    p[SEC + ".key-mgmt"] = "wpa-psk"
+                w["profiles"].append(p)
+            if more.get("password") and ap["psk"]:
+                p[SEC + ".psk"] = more["password"]
+    if not ap:
+        done(10, err=f"Error: No network with SSID '{ssid}' found.")
+    code, err = up(p["connection.uuid"])
+    done(code, "" if code else f"Device 'wl0' successfully activated with '{p['connection.uuid']}'.", err)
+
+
+def monitor():
+    last = None
+    while True:
+        with World() as w:
+            now = json.dumps([w["active"], w.get("trying"), w["profiles"]])
+        if last is not None and now != last:
+            print("wl0: something changed", flush=True)
+        last = now
+        time.sleep(0.05)
+
+
+def main():
+    args, opt = list(argv), dict.fromkeys(("terse", "values", "secrets", "active", "fields"), None)
+    while args and args[0].startswith("-"):
+        a = args.pop(0)
+        if a in ("-t", "--terse"):
+            opt["terse"] = True
+        elif a in ("-f", "--fields"):
+            opt["fields"] = args.pop(0)
+        elif a in ("-g", "--get-values"):
+            opt["terse"] = opt["values"] = True
+            opt["fields"] = args.pop(0)
+        elif a in ("-s", "--show-secrets"):
+            opt["secrets"] = True
+        elif a in ("-w", "--wait"):
+            args.pop(0)
+        else:
+            unknown(f"the option {a}")
+    what = args.pop(0) if args else ""
+    if what in ("connection", "con", "c"):
+        for a in [a for a in args if a in ("--active", "--show-secrets")] if args[:1] == ["show"] else []:
+            opt["active" if a == "--active" else "secrets"] = True
+            args.remove(a)
+        connection(args, opt)
+    if what in ("device", "dev", "d"):
+        device(args, opt)
+    if what == "radio":
+        done(0, "enabled" if len(args) < 2 else "")
+    if what == "monitor":
+        monitor()
+    unknown(f"'{what}'")
+
+
+main()

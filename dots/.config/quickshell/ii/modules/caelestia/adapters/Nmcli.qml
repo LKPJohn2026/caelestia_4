@@ -23,13 +23,15 @@ Singleton {
     readonly property bool scanning: rescanProc.running
     readonly property list<AccessPoint> networks: []
     readonly property AccessPoint active: networks.find(n => n.active) ?? null
-    property list<string> savedConnections: []
-    property list<string> savedConnectionSsids: []
-    // Map of saved Wi-Fi SSID (lowercased) -> security type
-    property var savedConnectionSecurity: ({})
-
-    property var wifiConnectionQueue: []
-    property int currentSsidQueryIndex: 0
+    // caelestia4: the saved Wi-Fi profiles, [{uuid, name, ssid, keyMgmt, ifname}]. A network's name (SSID) is not a profile: a
+    // profile can have another name, two can be for one network, and a VPN or a wired profile can be named as a network
+    // is. So every change to a profile names it by its UUID. Set in one go at the end of a load (loadSavedConnections),
+    // without the profiles of an attempt that is still running (tryProfile)
+    property var savedProfiles: []
+    property int savedLoads: 0
+    property var attempts: []
+    // The profile the Wi-Fi device is connected with, as of the last `device status`
+    readonly property string activeProfileUuid: wirelessInterfaces.find(i => isConnectedState(i.state))?.uuid ?? ""
     property var pendingConnection: null
     property var wirelessDeviceDetails: null
     property var ethernetDeviceDetails: null
@@ -55,13 +57,15 @@ Singleton {
     readonly property string nmcliCommandConnection: "connection"
     readonly property string nmcliCommandWifi: "wifi"
     readonly property string nmcliCommandRadio: "radio"
-    readonly property string deviceStatusFields: "DEVICE,TYPE,STATE,CONNECTION"
-    readonly property string connectionListFields: "NAME,TYPE"
+    readonly property string deviceStatusFields: "DEVICE,TYPE,STATE,CONNECTION,CON-UUID"
+    readonly property string connectionListFields: "UUID,TYPE,NAME"
     readonly property string wirelessSsidField: "802-11-wireless.ssid"
+    readonly property string interfaceNameField: "connection.interface-name"
     readonly property string networkListFields: "SSID,SIGNAL,SECURITY"
     readonly property string networkDetailFields: "ACTIVE,SIGNAL,FREQ,SSID,BSSID,SECURITY"
     readonly property string securityKeyMgmt: "802-11-wireless-security.key-mgmt"
     readonly property string securityPsk: "802-11-wireless-security.psk"
+    readonly property string securityPskFlags: "802-11-wireless-security.psk-flags"
     readonly property string keyMgmtWpaPsk: "wpa-psk"
     readonly property string connectionParamType: "type"
     readonly property string connectionParamConName: "con-name"
@@ -81,23 +85,36 @@ Singleton {
         return (error.includes("Secrets were required") || error.includes("Secrets were required, but not provided") || error.includes("No secrets provided") || error.includes("802-11-wireless-security.psk") || error.includes("password for") || (error.includes("password") && !error.includes("Connection activated") && !error.includes("successfully")) || (error.includes("Secrets") && !error.includes("Connection activated") && !error.includes("successfully")) || (error.includes("802.11") && !error.includes("Connection activated") && !error.includes("successfully"))) && !error.includes("Connection activated") && !error.includes("successfully");
     }
 
+    // caelestia4: one row of a terse table (-t or -g with several fields in a row). nmcli writes "\:" for a colon and "\\"
+    // for a backslash inside a field; a plain split cut a name with a colon in two and left the backslashes doubled. Not
+    // for the output of one profile (`connection show PROFILE`: a field per line, nothing escaped)
+    function splitTerse(line: string): var {
+        const fields = [""];
+        for (let i = 0; i < line.length; i++) {
+            if (line[i] === "\\" && i + 1 < line.length)
+                fields[fields.length - 1] += line[++i];
+            else if (line[i] === ":")
+                fields.push("");
+            else
+                fields[fields.length - 1] += line[i];
+        }
+        return fields;
+    }
+
     function parseNetworkOutput(output: string): list<var> {
         if (!output || output.length === 0) {
             return [];
         }
 
-        const PLACEHOLDER = "STRINGWHICHHOPEFULLYWONTBEUSED";
-        const rep = new RegExp("\\\\:", "g");
-        const rep2 = new RegExp(PLACEHOLDER, "g");
-
         const allNetworks = output.trim().split("\n").filter(line => line && line.length > 0).map(n => {
-            const net = n.replace(rep, PLACEHOLDER).split(":");
+            const net = splitTerse(n);
             return {
                 active: net[0] === "yes",
                 strength: parseInt(net[1] || "0", 10) || 0,
                 frequency: parseInt(net[2] || "0", 10) || 0,
-                ssid: (net[3]?.replace(rep2, ":") ?? "").trim(),
-                bssid: (net[4]?.replace(rep2, ":") ?? "").trim(),
+                // (as it is, not trimmed: a saved profile is found by this very name)
+                ssid: net[3] ?? "",
+                bssid: (net[4] ?? "").trim(),
                 security: (net[5] ?? "").trim()
             };
         }).filter(n => n.ssid && n.ssid.length > 0);
@@ -129,12 +146,15 @@ Singleton {
         return Array.from(networkMap.values());
     }
 
-    function isConnectionCommand(command: list<string>): bool {
-        if (!command || command.length === 0) {
+    // caelestia4: only a command that connects, `connection up` and `device wifi connect`. Every command with "connection"
+    // or "wifi" in it counted before, so a `connection show` that found nothing was taken for the failure of the connect
+    // that was pending, and the password popout said that the password was wrong
+    function startsConnection(command: list<string>): bool {
+        if (!command || command.length < 3) {
             return false;
         }
 
-        return command.includes(root.nmcliCommandWifi) || command.includes(root.nmcliCommandConnection);
+        return (command[1] === root.nmcliCommandConnection && command[2] === "up") || (command[1] === root.nmcliCommandDevice && command[2] === root.nmcliCommandWifi && command[3] === "connect");
     }
 
     function parseDeviceStatusOutput(output: string, filterType: string): list<var> {
@@ -146,7 +166,7 @@ Singleton {
         const lines = output.trim().split("\n");
 
         for (const line of lines) {
-            const parts = line.split(":");
+            const parts = splitTerse(line);
             if (parts.length >= 2) {
                 const deviceType = parts[1];
                 let shouldInclude = false;
@@ -164,7 +184,8 @@ Singleton {
                         device: parts[0] || "",
                         type: parts[1] || "",
                         state: parts[2] || "",
-                        connection: parts[3] || ""
+                        connection: parts[3] || "",
+                        uuid: parts[4] || ""
                     });
                 }
             }
@@ -449,16 +470,15 @@ Singleton {
             immediateCheckTimer.start();
         }
 
-        if (password && password.length > 0 && hasBssid) {
-            const bssidUpper = bssid.toUpperCase();
-            createConnectionWithPassword(ssid, bssidUpper, password, callback);
+        // caelestia4: a typed password is tried in a profile of its own (tryProfile), with or without the access point's
+        // address. `device wifi connect SSID password X` wrote X into the saved profile before trying it, and the
+        // profile made for an address replaced its namesake first: a mistyped password cost the working one
+        if (password && password.length > 0) {
+            tryProfile(ssid, password, hasBssid ? [root.connectionParamBssid, bssid.toUpperCase()] : [], callback);
             return;
         }
 
         let cmd = [root.nmcliCommandDevice, root.nmcliCommandWifi, "connect", ssid];
-        if (password && password.length > 0) {
-            cmd.push(root.connectionParamPassword, password);
-        }
         executeCommand(cmd, result => {
             if (result.needsPassword && callback) {
                 if (callback)
@@ -478,153 +498,166 @@ Singleton {
         });
     }
 
-    function createConnectionWithPassword(ssid: string, bssidUpper: string, password: string, callback: var): void {
-        checkAndDeleteConnection(ssid, () => {
-            const cmd = [root.nmcliCommandConnection, "add", root.connectionParamType, root.deviceTypeWifi, root.connectionParamConName, ssid, root.connectionParamIfname, "*", root.connectionParamSsid, ssid, root.connectionParamBssid, bssidUpper, root.securityKeyMgmt, root.keyMgmtWpaPsk, root.securityPsk, password];
+    // caelestia4: one attempt to connect with what was typed (a password in the bar, Add network). The attempt is a
+    // profile of its own, known by the UUID nmcli prints for it, so that a complete working profile exists at every
+    // moment:
+    //   - a saved profile for the same network with the same kind of security is copied (its address, DNS and the rest
+    //     are kept) and the copy gets what was typed; without one, a new profile is added. One with another kind of
+    //     security (enterprise, WPA3 only) is never copied or replaced: the new profile stays beside it
+    //   - the copy is not bound to what the old one was bound to and isn't there: the access point's address, unless
+    //     one came with `settings` (a profile made for one router failed for ever after the router was replaced, with
+    //     the right password), and an adapter that is gone
+    //   - the copy connects: the profile it was copied from is deleted, by its UUID
+    //   - it fails, or the attempt was cancelled: the copy is deleted, by its UUID, and nothing else
+    // Nothing is deleted by name, and nothing before the new profile has connected (that cost the working profile after
+    // one mistyped password, and a VPN or wired profile that had the network's name). If the shell ends half way, one
+    // profile too many is left, never one too few.
+    // `settings` are further nmcli properties for the profile. Returns the attempt, for cancelAttempt
+    function tryProfile(ssid: string, password: string, settings: var, callback: var): var {
+        const attempt = {
+            uuid: "",
+            cancelled: false,
+            over: false,
+            callback: callback
+        };
+        const con = root.nmcliCommandConnection;
+        const keyMgmt = password ? root.keyMgmtWpaPsk : "";
+        // (psk-flags 0: the password is saved. An older version set 2, "ask each time", with auto-connect off)
+        const typed = password ? [...settings, root.securityKeyMgmt, keyMgmt, root.securityPsk, password, root.securityPskFlags, "0"] : [...settings];
+        const refused = result => Object.assign({}, result, {
+                success: false
+            });
 
-            executeCommand(cmd, result => {
-                if (result.success) {
-                    loadSavedConnections(() => {});
-                    activateConnection(ssid, callback);
-                } else {
-                    const hasDuplicateWarning = result.error && (result.error.includes("another connection with the name") || result.error.includes("Reference the connection by its uuid"));
-
-                    if (hasDuplicateWarning || (result.exitCode > 0 && result.exitCode < 10)) {
-                        loadSavedConnections(() => {});
-                        activateConnection(ssid, callback);
-                    } else {
-                        console.warn(lc, "Connection profile creation failed, trying fallback...");
-                        let fallbackCmd = [root.nmcliCommandDevice, root.nmcliCommandWifi, "connect", ssid, root.connectionParamPassword, password];
-                        executeCommand(fallbackCmd, fallbackResult => {
-                            if (callback)
-                                callback(fallbackResult);
-                        });
+        // The answer first, then the one profile that has to go (if any). The attempt counts as running until that is
+        // done, so that no list in between shows its profile as a saved one
+        const end = (result, dropUuid) => {
+            attempt.over = true;
+            // The wait for this attempt's connection (connectWireless) ends with it. An attempt that never got as far as
+            // connecting (a password NetworkManager refuses at once) left it running: it answered a second time 4 s
+            // later, and for the next attempt in its place
+            if (callback && root.pendingConnection && root.pendingConnection.callback === callback) {
+                connectionCheckTimer.stop();
+                immediateCheckTimer.stop();
+                immediateCheckTimer.checkCount = 0;
+                root.pendingConnection = null;
+            }
+            try {
+                if (attempt.callback)
+                    attempt.callback(result);
+            } catch (e) {
+                // (its page may be gone by now; what follows has to be done all the same)
+                console.warn(lc, "The caller of a connection attempt threw:", e);
+            }
+            const listAgain = () => {
+                root.attempts = root.attempts.filter(a => a !== attempt);
+                loadSavedConnections(() => {});
+            };
+            if (dropUuid)
+                executeCommand([con, "delete", "uuid", dropUuid], listAgain);
+            else
+                listAgain();
+        };
+        const activate = replacedUuid => executeCommand([con, "up", "uuid", attempt.uuid], result => {
+                if (result.success && !attempt.cancelled)
+                    end(result, replacedUuid);
+                else
+                    end(refused(result), attempt.uuid);
+            });
+        // nmcli's answer to `add` and to `clone` ends with the new profile's UUID in brackets
+        const made = (result, next) => {
+            const uuid = /\(([0-9a-f-]{36})\)[^()]*$/.exec((result.output || "").trim());
+            attempt.uuid = result.success && uuid ? uuid[1] : "";
+            if (result.success && !uuid)
+                console.warn(lc, "No UUID in nmcli's answer; the profile it made is left as it is");
+            if (attempt.uuid && !attempt.cancelled)
+                next();
+            else
+                end(refused(result), attempt.uuid);
+        };
+        const start = secondTry => loadSavedConnections(profiles => {
+                if (attempt.cancelled) {
+                    end({
+                        success: false,
+                        output: "",
+                        error: "Cancelled",
+                        exitCode: -1
+                    }, "");
+                    return;
+                }
+                const same = profiles.filter(p => p.ssid === ssid && p.keyMgmt === keyMgmt);
+                const old = same.find(p => p.uuid === root.activeProfileUuid) ?? same.find(p => p.name === ssid) ?? same[0];
+                if (!old) {
+                    executeCommand([con, "add", root.connectionParamType, root.deviceTypeWifi, root.connectionParamConName, ssid, root.connectionParamIfname, "*", root.connectionParamSsid, ssid, ...typed], result => made(result, () => activate("")));
+                    return;
+                }
+                const unbound = settings.includes(root.connectionParamBssid) ? [] : [root.connectionParamBssid, ""];
+                if (old.ifname && root.wirelessInterfaces.length > 0 && !root.wirelessInterfaces.some(i => i.device === old.ifname))
+                    unbound.push(root.interfaceNameField, "");
+                executeCommand([con, "clone", "uuid", old.uuid, old.name], result => {
+                    // The profile went since the list was read (another attempt replaced it): once more, from the list
+                    if (!result.success && !secondTry && !attempt.cancelled) {
+                        start(true);
+                        return;
                     }
-                }
-            });
-        });
-    }
-
-    function checkAndDeleteConnection(ssid: string, callback: var): void {
-        executeCommand([root.nmcliCommandConnection, "show", ssid], result => {
-            if (result.success) {
-                executeCommand([root.nmcliCommandConnection, "delete", ssid], deleteResult => {
-                    Qt.callLater(() => {
-                        if (callback)
-                            callback();
-                    }, 300);
+                    made(result, () => executeCommand([con, "modify", "uuid", attempt.uuid, ...unbound, ...typed], modified => {
+                            if (modified.success && !attempt.cancelled)
+                                activate(old.uuid);
+                            else
+                                end(refused(modified), attempt.uuid);
+                        }));
                 });
-            } else {
-                if (callback)
-                    callback();
-            }
-        });
-    }
-
-    function activateConnection(connectionName: string, callback: var): void {
-        executeCommand([root.nmcliCommandConnection, "up", connectionName], result => {
-            if (callback)
-                callback(result);
-        });
-    }
-
-    function loadSavedConnections(callback: var): void {
-        executeCommand(["-t", "-f", root.connectionListFields, root.nmcliCommandConnection, "show"], result => {
-            if (!result.success) {
-                root.savedConnections = [];
-                root.savedConnectionSsids = [];
-                root.savedConnectionSecurity = {};
-                if (callback)
-                    callback([]);
-                return;
-            }
-
-            parseConnectionList(result.output, callback);
-        });
-    }
-
-    function parseConnectionList(output: string, callback: var): void {
-        const lines = output.trim().split("\n").filter(line => line.length > 0);
-        const wifiConnections = [];
-        const connections = [];
-
-        for (const line of lines) {
-            const parts = line.split(":");
-            if (parts.length >= 2) {
-                const name = parts[0];
-                const type = parts[1];
-                connections.push(name);
-
-                if (type === root.connectionTypeWireless) {
-                    wifiConnections.push(name);
-                }
-            }
-        }
-
-        root.savedConnections = connections;
-
-        root.savedConnectionSecurity = {};
-
-        if (wifiConnections.length > 0) {
-            root.wifiConnectionQueue = wifiConnections;
-            root.currentSsidQueryIndex = 0;
-            root.savedConnectionSsids = [];
-            queryNextSsid(callback);
-        } else {
-            root.savedConnectionSsids = [];
-            root.wifiConnectionQueue = [];
-            if (callback)
-                callback(root.savedConnectionSsids);
-        }
-    }
-
-    function queryNextSsid(callback: var): void {
-        if (root.currentSsidQueryIndex < root.wifiConnectionQueue.length) {
-            const connectionName = root.wifiConnectionQueue[root.currentSsidQueryIndex];
-            root.currentSsidQueryIndex++;
-
-            executeCommand(["-t", "-f", `${root.wirelessSsidField},${root.securityKeyMgmt}`, root.nmcliCommandConnection, "show", connectionName], result => {
-                if (result.success) {
-                    processSsidOutput(result.output);
-                }
-                queryNextSsid(callback);
             });
-        } else {
-            root.wifiConnectionQueue = [];
-            root.currentSsidQueryIndex = 0;
-            if (callback)
-                callback(root.savedConnectionSsids);
-        }
+
+        root.attempts = [...root.attempts, attempt];
+        start(false);
+        return attempt;
     }
 
-    function processSsidOutput(output: string): void {
-        const ssidPrefix = "802-11-wireless.ssid:";
-        const keyMgmtPrefix = `${root.securityKeyMgmt}:`;
-
-        let ssid = "";
-        let keyMgmt = "";
-        for (const line of output.trim().split("\n")) {
-            if (line.startsWith(ssidPrefix))
-                ssid = line.substring(ssidPrefix.length).trim();
-            else if (line.startsWith(keyMgmtPrefix))
-                keyMgmt = line.substring(keyMgmtPrefix.length).trim();
-        }
-
-        if (!ssid || ssid.length === 0)
+    // caelestia4: gives an attempt up (the page it was started on is left). Its own profile goes, and a connection on
+    // its way ends with it; the caller hears nothing more
+    function cancelAttempt(attempt: var): void {
+        if (!attempt || attempt.over || attempt.cancelled)
             return;
+        attempt.cancelled = true;
+        attempt.callback = null;
+        if (attempt.uuid)
+            executeCommand([root.nmcliCommandConnection, "delete", "uuid", attempt.uuid], () => {});
+    }
 
-        const ssidLower = ssid.toLowerCase();
-
-        const exists = root.savedConnectionSsids.some(s => s && s.toLowerCase() === ssidLower);
-        if (!exists) {
-            const newList = root.savedConnectionSsids.slice();
-            newList.push(ssid);
-            root.savedConnectionSsids = newList;
-        }
-
-        const security = Object.assign({}, root.savedConnectionSecurity);
-        security[ssidLower] = keyMgmt;
-        root.savedConnectionSecurity = security;
+    // caelestia4: reads the saved Wi-Fi profiles into savedProfiles. Each load collects into a list of its own and sets
+    // the property once, at its end (two loads at a time shared one queue and one half-filled list before), and only
+    // the load that was started last sets it
+    function loadSavedConnections(callback: var): void {
+        const load = ++root.savedLoads;
+        executeCommand(["-t", "-f", root.connectionListFields, root.nmcliCommandConnection, "show"], result => {
+            const wifi = (result.success ? result.output : "").split("\n").filter(line => line.length > 0).map(line => splitTerse(line)).filter(fields => fields[1] === root.connectionTypeWireless);
+            const found = [];
+            const next = i => {
+                if (i >= wifi.length) {
+                    const saved = found.filter(p => !root.attempts.some(a => a.uuid === p.uuid));
+                    if (load === root.savedLoads)
+                        root.savedProfiles = saved;
+                    if (callback)
+                        callback(saved);
+                    return;
+                }
+                executeCommand(["-t", "-f", `${root.wirelessSsidField},${root.securityKeyMgmt},${root.interfaceNameField}`, root.nmcliCommandConnection, "show", "uuid", wifi[i][0]], shown => {
+                    // (a field per line, "name:value", the value as it is)
+                    const value = key => (shown.output.split("\n").find(line => line.startsWith(key + ":")) ?? "").slice(key.length + 1);
+                    const ssid = shown.success ? value(root.wirelessSsidField) : "";
+                    if (ssid)
+                        found.push({
+                            uuid: wifi[i][0],
+                            name: wifi[i][2] ?? "",
+                            ssid: ssid,
+                            keyMgmt: value(root.securityKeyMgmt).trim(),
+                            ifname: value(root.interfaceNameField).trim()
+                        });
+                    next(i + 1);
+                });
+            };
+            next(0);
+        });
     }
 
     function securityLabel(keyMgmt: string): string {
@@ -648,41 +681,40 @@ Singleton {
         }
     }
 
-    // Cached security label for a saved SSID, or "" if unknown (e.g. not loaded).
-    function savedSecurityFor(ssid: string): string {
+    // caelestia4: the saved profile for a network: the connected one, else the one named as the network, else the first.
+    // The name is compared as it is: "Home" is not "home", and a profile that is only named so is not for it
+    function profileFor(ssid: string): var {
         if (!ssid || ssid.length === 0)
-            return "";
-        return root.savedConnectionSecurity[ssid.toLowerCase().trim()] || "";
+            return null;
+        const same = root.savedProfiles.filter(p => p.ssid === ssid);
+        return same.find(p => p.uuid === root.activeProfileUuid) ?? same.find(p => p.name === ssid) ?? same[0] ?? null;
+    }
+
+    // caelestia4: the UUID of the connected profile if it is for this network, else "". The list of networks can be
+    // newer than `device status` for a moment after a switch: then the connected profile is still the last network's,
+    // and must not be taken for this one's
+    function activeProfileFor(ssid: string): string {
+        const connected = root.savedProfiles.find(p => p.uuid === root.activeProfileUuid);
+        return connected && connected.ssid === ssid ? connected.uuid : "";
+    }
+
+    // key-mgmt of the saved profile for a network, or "" if there is none (or none loaded yet)
+    function savedSecurityFor(ssid: string): string {
+        return profileFor(ssid)?.keyMgmt ?? "";
     }
 
     function hasSavedProfile(ssid: string): bool {
         if (!ssid || ssid.length === 0) {
             return false;
         }
-        const ssidLower = ssid.toLowerCase().trim();
 
-        if (root.active && root.active.ssid) {
-            const activeSsidLower = root.active.ssid.toLowerCase().trim();
-            if (activeSsidLower === ssidLower) {
-                return true;
-            }
-        }
-
-        const hasSsid = root.savedConnectionSsids.some(savedSsid => savedSsid && savedSsid.toLowerCase().trim() === ssidLower);
-
-        if (hasSsid) {
-            return true;
-        }
-
-        const hasConnectionName = root.savedConnections.some(connName => connName && connName.toLowerCase().trim() === ssidLower);
-
-        return hasConnectionName;
+        return root.active?.ssid === ssid || profileFor(ssid) !== null;
     }
 
     // Adds and connects to an SSID by name. When hidden is true the profile is
     // created with 802-11-wireless.hidden=yes so NetworkManager actively probes
-    // for it.
-    function addHiddenNetwork(ssid: string, password: string, security: string, hidden: bool, callback: var): void {
+    // for it. caelestia4: as an attempt of its own (tryProfile), which is returned
+    function addHiddenNetwork(ssid: string, password: string, security: string, hidden: bool, callback: var): var {
         if (!ssid || ssid.length === 0) {
             if (callback)
                 callback({
@@ -691,35 +723,17 @@ Singleton {
                     error: "No SSID specified",
                     exitCode: -1
                 });
-            return;
+            return null;
         }
 
         const isSecure = security && security !== "none";
+        return tryProfile(ssid, isSecure ? password : "", [root.connectionParamHidden, hidden ? "yes" : "no"], callback);
+    }
 
-        // Remove any stale profile with the same name first so we don't collide.
-        checkAndDeleteConnection(ssid, () => {
-            let cmd = [root.nmcliCommandConnection, "add", root.connectionParamType, root.deviceTypeWifi, root.connectionParamConName, ssid, root.connectionParamIfname, "*", root.connectionParamSsid, ssid, root.connectionParamHidden, hidden ? "yes" : "no"];
-
-            if (isSecure) {
-                cmd.push(root.securityKeyMgmt, root.keyMgmtWpaPsk, root.securityPsk, password);
-            }
-
-            executeCommand(cmd, result => {
-                if (result.success) {
-                    loadSavedConnections(() => {});
-                    activateConnection(ssid, callback);
-                } else {
-                    const hasDuplicateWarning = result.error && (result.error.includes("another connection with the name") || result.error.includes("Reference the connection by its uuid"));
-
-                    if (hasDuplicateWarning) {
-                        loadSavedConnections(() => {});
-                        activateConnection(ssid, callback);
-                    } else if (callback) {
-                        callback(result);
-                    }
-                }
-            });
-        });
+    // caelestia4: how nmcli is told which profile is meant: by its UUID (the Wi-Fi pages) or, for a text that is none, by
+    // its name (the wired pages). Never the bare text, which nmcli takes for a UUID, a path or a name, whichever fits
+    function profileRef(profile: string): var {
+        return [/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(profile) ? "uuid" : "id", profile];
     }
 
     // Reads whether a saved connection auto-connects.
@@ -729,7 +743,7 @@ Singleton {
                 callback(true);
             return;
         }
-        executeCommand(["-t", "-f", "connection.autoconnect", root.nmcliCommandConnection, "show", connectionName], result => {
+        executeCommand(["-t", "-f", "connection.autoconnect", root.nmcliCommandConnection, "show", ...profileRef(connectionName)], result => {
             let auto = true;
             if (result.success) {
                 const line = result.output.trim();
@@ -742,10 +756,8 @@ Singleton {
         });
     }
 
-    // Toggles auto-connect for a saved connection. When turned OFF, also makes
-    // NetworkManager ask for the password on the next manual connect instead of
-    // silently reusing the stored one (psk-flags 2 = "not saved, always ask");
-    // turning it back ON restores psk-flags 0 so the next password is saved.
+    // Toggles auto-connect for a saved profile (a UUID, or a name). caelestia4: that and nothing else. Off used to empty
+    // the saved password as well (psk "" with psk-flags 2, "ask each time"), which nothing gave back
     function setAutoconnect(connectionName: string, enabled: bool, callback: var): void {
         if (!connectionName || connectionName.length === 0) {
             if (callback)
@@ -758,50 +770,29 @@ Singleton {
             return;
         }
 
-        let cmd = [root.nmcliCommandConnection, "modify", connectionName, "connection.autoconnect", enabled ? "yes" : "no"];
-
-        if (enabled) {
-            cmd.push("802-11-wireless-security.psk-flags", "0");
-        } else {
-            cmd.push("802-11-wireless-security.psk-flags", "2");
-            cmd.push("802-11-wireless-security.psk", "");
-        }
-
-        executeCommand(cmd, result => {
-            // For open networks the security fields don't exist; nmcli then
-            // errors. Retry with just the autoconnect change so it still works.
-            if (!result.success && result.error && (result.error.includes("802-11-wireless-security") || result.error.includes("is not a valid property") || result.error.includes("Error: invalid"))) {
-                executeCommand([root.nmcliCommandConnection, "modify", connectionName, "connection.autoconnect", enabled ? "yes" : "no"], retryResult => {
-                    if (callback)
-                        callback(retryResult);
-                });
-                return;
-            }
+        executeCommand([root.nmcliCommandConnection, "modify", ...profileRef(connectionName), "connection.autoconnect", enabled ? "yes" : "no"], result => {
             if (callback)
                 callback(result);
         });
     }
 
-    function forgetNetwork(ssid: string, callback: var): void {
-        if (!ssid || ssid.length === 0) {
+    // caelestia4: deletes one saved profile, by its UUID. There is no forgetting by a network's name any more: that
+    // deleted whatever had the name, whatever its letters' case, a VPN or a wired profile too, and left the network's
+    // own profile when it was named otherwise
+    function forgetProfile(uuid: string, callback: var): void {
+        if (!uuid || uuid.length === 0) {
             if (callback)
                 callback({
                     success: false,
                     output: "",
-                    error: "No SSID specified",
+                    error: "No profile specified",
                     exitCode: -1
                 });
             return;
         }
 
-        const connectionName = root.savedConnections.find(conn => conn && conn.toLowerCase().trim() === ssid.toLowerCase().trim()) || ssid;
-
-        executeCommand([root.nmcliCommandConnection, "delete", connectionName], result => {
-            if (result.success) {
-                Qt.callLater(() => {
-                    loadSavedConnections(() => {});
-                }, 500);
-            }
+        executeCommand([root.nmcliCommandConnection, "delete", "uuid", uuid], result => {
+            loadSavedConnections(() => {});
             if (callback)
                 callback(result);
         });
@@ -822,8 +813,9 @@ Singleton {
     }
 
     function disconnectFromNetwork(): void {
-        if (active && active.ssid) {
-            executeCommand([root.nmcliCommandConnection, "down", active.ssid], result => {
+        // caelestia4: the connected profile by its UUID. By the network's name it could end a VPN named so, or nothing
+        if (root.activeProfileUuid) {
+            executeCommand([root.nmcliCommandConnection, "down", "uuid", root.activeProfileUuid], result => {
                 if (result.success) {
                     getNetworks(() => {});
                 }
@@ -852,7 +844,7 @@ Singleton {
             let activeConn = "";
 
             for (const line of lines) {
-                const parts = line.split(":");
+                const parts = splitTerse(line);
                 if (parts.length >= 4) {
                     const state = parts[2] || "";
                     if (isConnectedState(state)) {
@@ -1034,7 +1026,7 @@ Singleton {
                 if (!line || line.length === 0)
                     continue;
 
-                const parts = line.split(":");
+                const parts = splitTerse(line);
                 if (parts.length >= 1) {
                     const ssid = parts[0].trim();
                     if (ssid && ssid.length > 0 && !seenSSIDs.has(ssid)) {
@@ -1066,7 +1058,7 @@ Singleton {
             return false;
         }
 
-        if (!isConnectionCommand(proc.cmdArgs) || !root.pendingConnection || !root.pendingConnection.callback) {
+        if (!startsConnection(proc.cmdArgs) || !root.pendingConnection || !root.pendingConnection.callback) {
             return false;
         }
 
@@ -1169,7 +1161,7 @@ Singleton {
     }
 
     // Reads the IPv4 configuration (method, address, gateway, DNS, autoconnect)
-    // of a connection profile for the ethernet detail page.
+    // of a connection profile (a UUID, or a name: profileRef) for the detail pages.
     function getIpv4Config(connectionName: string, callback: var): void {
         if (!connectionName || connectionName.length === 0) {
             if (callback)
@@ -1177,7 +1169,7 @@ Singleton {
             return;
         }
 
-        executeCommand(["-t", "-f", "ipv4.method,ipv4.addresses,ipv4.gateway,ipv4.dns,ipv4.ignore-auto-dns,connection.autoconnect", root.nmcliCommandConnection, "show", connectionName], result => {
+        executeCommand(["-t", "-f", "ipv4.method,ipv4.addresses,ipv4.gateway,ipv4.dns,ipv4.ignore-auto-dns,connection.autoconnect", root.nmcliCommandConnection, "show", ...profileRef(connectionName)], result => {
             if (!result.success) {
                 if (callback)
                     callback(null);
@@ -1243,7 +1235,7 @@ Singleton {
         }
 
         const dnsList = (config.dns ?? "").split(",").map(d => d.trim()).filter(d => d.length > 0).join(" ");
-        let cmd = [root.nmcliCommandConnection, "modify", connectionName];
+        let cmd = [root.nmcliCommandConnection, "modify", ...profileRef(connectionName)];
 
         if (config.method === "manual") {
             cmd.push("ipv4.method", "manual");
@@ -1274,7 +1266,7 @@ Singleton {
                 return;
             }
             // Reactivate so changes take effect immediately.
-            executeCommand([root.nmcliCommandConnection, "up", connectionName], upResult => {
+            executeCommand([root.nmcliCommandConnection, "up", ...profileRef(connectionName)], upResult => {
                 Qt.callLater(() => {
                     refreshOnConnectionChange();
                 });
@@ -1416,6 +1408,7 @@ Singleton {
     Component.onCompleted: {
         getWifiStatus(() => {});
         getNetworks(() => {});
+        getWirelessInterfaces(() => {}); // caelestia4: activeProfileUuid, before the first change nmcli reports
         loadSavedConnections(() => {});
         getEthernetInterfaces(() => {});
 
@@ -1536,7 +1529,7 @@ Singleton {
                         if (proc && proc.stderr && proc.stderr.text) {
                             const error = proc.stderr.text.trim();
                             if (error && error.length > 0) {
-                                if (root.isConnectionCommand(proc.cmdArgs)) {
+                                if (root.startsConnection(proc.cmdArgs)) {
                                     const needsPassword = root.detectPasswordRequired(error);
 
                                     if (needsPassword && !proc.callbackCalled && root.pendingConnection) {
@@ -1623,7 +1616,7 @@ Singleton {
                         if (proc && proc.stderr && proc.stderr.text) {
                             const error = proc.stderr.text.trim();
                             if (error && error.length > 0) {
-                                if (root.isConnectionCommand(proc.cmdArgs)) {
+                                if (root.startsConnection(proc.cmdArgs)) {
                                     const needsPassword = root.detectPasswordRequired(error);
 
                                     if (needsPassword && !proc.callbackCalled && root.pendingConnection && root.pendingConnection.callback) {
@@ -1818,7 +1811,7 @@ Singleton {
                 const output = (stdoutCollector && stdoutCollector.text) ? stdoutCollector.text : "";
                 const error = (stderrCollector && stderrCollector.text) ? stderrCollector.text : "";
                 const success = exitCode === 0;
-                const cmdIsConnection = isConnectionCommand(proc.cmdArgs);
+                const cmdIsConnection = startsConnection(proc.cmdArgs);
 
                 if (root.handlePasswordRequired(proc, error, output, exitCode))
                     return;

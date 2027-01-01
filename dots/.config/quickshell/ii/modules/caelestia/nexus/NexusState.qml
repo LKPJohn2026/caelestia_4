@@ -42,6 +42,9 @@ QtObject {
     property DesktopEntry selectedApp
     property int editingVpnIndex: -1
     property string selectedNetworkSsid
+    // caelestia4: the saved profile picked in "Saved networks" (two can be for one network, and a profile's name need
+    // not be its network's)
+    property string selectedNetworkUuid
     property string selectedEthernetInterface
     property bool networkDetailsFromSaved
 
