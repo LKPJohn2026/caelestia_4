@@ -181,6 +181,12 @@ AI, the apps the shell opens (terminal, browser and the like) and Hyprland optio
 yours. A preset's own list of screens for the bar and its dock's list of apps to ignore are never used, and the bar's
 distro button always shows your system's distro icon, never a preset's icon.
 
+**Undo the last preset** (Nexus → Wallpaper & style → Presets, or `tools/preset-import.py --undo`) puts back what
+the last preset you applied changed, out of wallpaper, widgets, colours, lock screen wallpaper, avatar and bar, as it was
+before that preset, also where you changed it again after it (the widgets go back together). Everything else stays as it
+is now: a wallpaper you picked after a preset that brought none, say. Press it again to go one more preset back. Light or
+dark stays as it is. A backup made by an older version doesn't say what its preset changed: all of these go back then.
+
 **Dock pins** are kept per preset. Pin or unpin an app on the dock (right-click it) and that preset keeps your pins
 the next time it is applied, instead of its own. **Reset dock pins** (Panels → Preset bar, or the pin button on an
 installed preset's card) brings back the preset's own pins, at once for the preset in use. Uninstalling a preset drops

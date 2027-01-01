@@ -53,7 +53,8 @@ preset file, the same preview.png, or the same name with a picture in common) is
   tools/preset-import.py --next | --previous the installed preset after (before) the one applied last, in --list's
                                              order, round the end (Ctrl+Super+P / Ctrl+Super+Shift+P); a press while
                                              one is still being applied is dropped
-  tools/preset-import.py --undo              put back the settings from before the last import
+  tools/preset-import.py --undo              what the last preset changed put back as it was before it, also where you
+                                             changed it again since (as --disable does); everything else stays
   tools/preset-import.py --workspace WS      the preset workspace WS was given, applied (the shell runs it on a switch
                                              to WS, with background.workspacePresets on): no backup, nothing said,
                                              and nothing done while another apply runs (exit 75: asked again)
@@ -124,6 +125,7 @@ FACE = Path(os.environ.get("PRESET_IMPORT_FACE") or HOME / ".face")  # PRESET_IM
 # as a path relative to wherever this runs
 STATE_HOME = Path(os.environ.get("XDG_STATE_HOME") or HOME / ".local/state")
 STATE = STATE_HOME / "caelestia4/preset-backups"
+CHANGED = "preset-changed.json"  # in each backup: which of the things presets change its preset did change, for --undo
 CURRENT = STATE.parent / "preset-current"  # the name of the preset applied last (kept in each backup, for --undo)
 # the same name again when that preset came from the library, missing when it came from a folder given by path (whose
 # name can be an installed preset's too): the dock keeps pins changed by hand only for a library preset (DockPins.qml)
@@ -1797,7 +1799,7 @@ def list_presets(as_json):
         })
     if as_json:
         current = CURRENT.read_text().strip() if CURRENT.is_file() else ""
-        undo = STATE.is_dir() and any(STATE.iterdir())
+        undo = bool(usable_backups())
         print(json.dumps({"presets": presets, "current": current, "canUndo": undo, "library": str(LIBRARY),
                           "workspaces": workspaces(), "enabled": presets_on()}, ensure_ascii=False))
         return
@@ -1855,54 +1857,111 @@ def save_layout():
         print(f"{name}: saved {', '.join(changed)}")
 
 
-def backup():
+def backup(changed):
+    """The desktop as it is, kept for undo, with what the preset about to go on changes (preset_changes())"""
     # to the microsecond: two presets in a second (Ctrl+Super+P) each keep theirs; still in order by name
     dest = STATE / datetime.datetime.now().strftime("%Y%m%d-%H%M%S-%f")
-    dest.mkdir(parents=True)
+    # filled under another name: one cut off halfway (a full disk) is never taken for a backup, since an undo would take
+    # a file it lacks, ~/.face say, for one that wasn't there and delete it. Under the lock: no other apply's is removed
+    for cut in STATE.glob("*.part"):
+        shutil.rmtree(cut)
+    part = dest.with_name(dest.name + ".part")
+    part.mkdir(parents=True)
     for src in (II_CONFIG, SHELL_CONFIG, LOCKWALL, FACE, CURRENT, CURRENT_LIBRARY, CURRENT_WALLPAPER):
         if src.is_file():
-            shutil.copy2(src, dest / src.name)
+            shutil.copy2(src, part / src.name)
     # always, empty or not: the workspaces' presets before this one is given to one (an undo takes that back too)
-    save(dest / WORKSPACES.name, workspaces())
+    save(part / WORKSPACES.name, workspaces())
+    save(part / CHANGED, sorted(changed))
+    part.rename(dest)
     return dest
 
 
+def usable_backups():
+    """The preset backups, oldest first. One still named .part, or without a config.json (an older version's), was cut
+    off before its preset went on: nothing of that preset to take back"""
+    return [b for b in sorted(STATE.glob("*")) if b.suffix != ".part" and (b / II_CONFIG.name).is_file()] \
+        if STATE.is_dir() else []
+
+
+def preset_changes(ii, shell, wallpaper, avatar):
+    """Which of the things presets change this one does (the keys of OWN_II and OWN_SHELL, and "face"): `ii` and `shell`
+    are the settings about to be written, over the files as they are; switchwall.sh writes the wallpaper later"""
+    was = own_settings(load(II_CONFIG), load(SHELL_CONFIG) if SHELL_CONFIG.is_file() else {})
+    to = own_settings(ii, shell)
+    if wallpaper:
+        to["ii"]["background.wallpaperPath"] = str(wallpaper)
+    changed = {key for part in to for key, value in to[part].items()
+               if was[part].get(key, OWN_DEFAULTS.get(key)) != value}
+    return changed | ({"face"} if avatar else set())
+
+
+def changed_since(b):
+    """What the preset after backup `b` changed; None: not known (an older version's backup)"""
+    try:
+        changed = load(b / CHANGED)
+        return {k for k in changed if isinstance(k, str)} if isinstance(changed, list) else None
+    except (OSError, ValueError):
+        return None
+
+
 def undo():
-    backups = sorted(STATE.glob("*")) if STATE.is_dir() else []
+    """What the last preset changed back as it was before it, out of the table presets off goes by (OWN_II, OWN_SHELL).
+    Something of it changed again since goes back too, as presets off does: the widgets lie on the preset's canvas, and
+    switchwall.sh changes the accent colour by itself. Everything else stays as it is now"""
+    backups = usable_backups()
     if not backups:
         sys.exit("no preset backup to restore")
     last = backups[-1]
-    # a setting changed since isn't taken back with the preset: the switches below the Undo button stay as they are
-    bg = load(II_CONFIG).get("background", {})
-    kept = {k: bg[k] for k in ("workspacePresets", "presetsEnabled") if k in bg}
-    for dst in (II_CONFIG, SHELL_CONFIG, LOCKWALL, FACE, CURRENT, CURRENT_LIBRARY, CURRENT_WALLPAPER):
+
+    def settings(path):
+        try:
+            doc = load(path)
+        except (OSError, ValueError, RecursionError) as e:
+            sys.exit(f"{path}: can't read it ({type(e).__name__}), nothing changed")
+        if not isinstance(doc, dict):
+            sys.exit(f"{path}: not a settings file, nothing changed")
+        return doc
+
+    # all read before the first write: a damaged backup must not leave half of it on
+    ii, shell = settings(II_CONFIG), settings(SHELL_CONFIG) if SHELL_CONFIG.is_file() else {}
+    old_shell = last / SHELL_CONFIG.name
+    before = own_settings(settings(last / II_CONFIG.name), settings(old_shell) if old_shell.is_file() else {})
+    # the widgets' size, blur and shadow lie next to them in the file, but no preset sets those: as they are now
+    now, was = ({} if not isinstance(w, dict) else w for w in
+                (dig(ii, ("background", "widgets")), before["ii"].get("background.widgets")))
+    preset_keys = {"canvas", *WIDGETS}
+    before["ii"]["background.widgets"] = {**{k: v for k, v in now.items() if k not in preset_keys},
+                                          **{k: v for k, v in was.items() if k in preset_keys}}
+    changed = changed_since(last)
+    if changed is None:  # an older version's backup: all a preset can change
+        changed = {".".join(path) for path in (*OWN_II, *OWN_SHELL)} | {"face"}
+    if "background.wallpaperPath" in changed and not dig(ii, ("appearance", "palette", "accentColor")):
+        # switchwall.sh clears the accent colour for every new wallpaper: back with the one it belongs to
+        changed.add("appearance.palette.accentColor")
+    put_back(ii, shell, before, changed)
+    if "background.wallpaperPath" in changed and not before["ii"].get("background.wallpaperPath"):
+        put(ii, ("background", "wallpaperPath"), "")  # none picked before the preset: the shell's own picture again
+    save(II_CONFIG, ii)
+    save(SHELL_CONFIG, shell)
+    for dst in (LOCKWALL, FACE, CURRENT, CURRENT_LIBRARY, CURRENT_WALLPAPER):
         src = last / dst.name
+        if dst == FACE and "face" not in changed:
+            continue  # the preset brought none: this one is yours, picked since or before
         if dst == FACE and src.is_file():
             put_face(src)
         elif src.is_file():
             shutil.copy2(src, dst)
-        elif dst == FACE:
-            dst.unlink(missing_ok=True)  # there was none: not the preset's left on
         elif dst == LOCKWALL:
             dst.write_text(LOCKWALL_DEFAULT)
-        elif dst in (CURRENT, CURRENT_LIBRARY, CURRENT_WALLPAPER):  # (a backup from before CURRENT_LIBRARY: pins stay in memory only)
+        else:  # there was none: not the preset's left on (a backup from before CURRENT_LIBRARY: pins stay in memory only)
             dst.unlink(missing_ok=True)
-    ii = load(II_CONFIG)
-    bg = ii.setdefault("background", {})
-    # a backup from before presets set the bar has no panelFamily or end4pc: written out as the Caelestia bar and the
-    # defaults, since the running shell would keep (and write back) the preset's for a key gone from the file
-    bar_missing = [path for path in PRESET_BAR if dig(ii, path) is MISSING]
-    for path in bar_missing:
-        put(ii, path, copy.deepcopy(PRESET_BAR[path]))
-    if any(bg.get(k, MISSING) != v for k, v in kept.items()) or bar_missing:
-        bg.update(kept)
-        save(II_CONFIG, ii)
     if (last / WORKSPACES.name).is_file():  # a backup from before presets per workspace has none: left as it is
         shutil.copy2(last / WORKSPACES.name, WORKSPACES)
     palette = ii.get("appearance", {}).get("palette", {})
     set_wallpaper(ii.get("background", {}).get("wallpaperPath"), accent=palette.get("accentColor", ""))
     shutil.rmtree(last)
-    print(f"restored the settings from {last.name}")
+    print(f"what the last preset changed is back as it was (from {last.name})")
 
 
 # --- presets on / off --------------------------------------------------------------------------------------------------
@@ -1945,12 +2004,16 @@ def current_mode():
         return ""
 
 
+def own_settings(ii, shell):
+    """What presets change, out of the two settings files: {"ii": {dotted key: value}, "shell": {...}}"""
+    return {"ii": {".".join(p): v for p in OWN_II if (v := dig(ii, p)) is not MISSING},
+            "shell": {".".join(p): v for p in OWN_SHELL if (v := dig(shell, p)) is not MISSING}}
+
+
 def take_own(ii, shell, lockwall, face, mode, origin, widgets_off=False):
     """What presets change, as it is in these files, kept as your own desktop (preset-own.json + preset-own.face)"""
     own = {"origin": origin, "taken": datetime.datetime.now().isoformat(timespec="seconds"),
-           "ii": {".".join(p): v for p in OWN_II if (v := dig(ii, p)) is not MISSING},
-           "shell": {".".join(p): v for p in OWN_SHELL if (v := dig(shell, p)) is not MISSING},
-           "lockwall": lockwall, "face": bool(face and face.is_file()), "mode": mode or ""}
+           **own_settings(ii, shell), "lockwall": lockwall, "face": bool(face and face.is_file()), "mode": mode or ""}
     if widgets_off and isinstance(own["ii"].get("background.widgets"), dict):
         # the desktop as it is, but the preset's widgets aren't yours: all off, each kept where it was
         for key, entry in own["ii"]["background.widgets"].items():
@@ -1968,7 +2031,7 @@ def take_own(ii, shell, lockwall, face, mode, origin, widgets_off=False):
 def first_own():
     """Your own desktop the first time presets go off: the oldest preset backup's (from before presets were used),
     else the desktop now without the preset's widgets"""
-    backups = [b for b in sorted(STATE.glob("*")) if (b / II_CONFIG.name).is_file()] if STATE.is_dir() else []
+    backups = usable_backups()
     if backups:
         b = backups[0]
         shell = load(b / SHELL_CONFIG.name) if (b / SHELL_CONFIG.name).is_file() else {}
@@ -1997,6 +2060,31 @@ def own_widgets(now, own):
     return out
 
 
+def put_back(ii, shell, own, keys=None):
+    """What presets change as it is in `own` (own_settings()) into the two settings, for presets off and for undo (only
+    `keys` of it then); nothing else in them is touched"""
+    for path in OWN_II:
+        key = ".".join(path)
+        if keys is not None and key not in keys:
+            continue
+        if path == ("background", "widgets"):
+            put(ii, path, own_widgets(dig(ii, path), own["ii"].get(key)))
+        elif key == "background.wallpaperPath":
+            # none of yours, the one on stays (undo() then takes it off)
+            wp = own["ii"].get(key)
+            if wp and Path(wp).is_file():
+                put(ii, path, wp)
+            elif wp:
+                print(f"your wallpaper {wp} is gone: the one on stays, pick one of yours", file=sys.stderr)
+        else:
+            put(ii, path, copy.deepcopy(own["ii"].get(key, OWN_DEFAULTS[key])))
+    for path in OWN_SHELL:
+        key = ".".join(path)
+        if keys is not None and key not in keys:
+            continue
+        put(shell, path, own["shell"].get(key, OWN_DEFAULTS[key]))
+
+
 def disable():
     """Presets off: your own desktop back, and presets refused until --enable (the one on is remembered for it)"""
     ii = load(II_CONFIG)
@@ -2009,27 +2097,11 @@ def disable():
             raise ValueError
     except (OSError, ValueError, AttributeError):
         own = first_own()
-    for path in OWN_II:
-        key = ".".join(path)
-        if path == ("background", "widgets"):
-            put(ii, path, own_widgets(dig(ii, path), own["ii"].get(key)))
-        elif path in PRESET_BAR:
-            # always the Caelestia bar and the defaults: only presets set these, so a kept value can only be a preset's
-            put(ii, path, copy.deepcopy(PRESET_BAR[path]))
-        elif key == "background.wallpaperPath":
-            wp = own["ii"].get(key)
-            if wp and Path(wp).is_file():
-                put(ii, path, wp)
-            elif wp:
-                print(f"your wallpaper {wp} is gone: the one on stays, pick one of yours", file=sys.stderr)
-        elif key in own["ii"] or key in OWN_DEFAULTS:
-            put(ii, path, own["ii"].get(key, OWN_DEFAULTS.get(key)))
-        # wallpaperPath: none of yours, the one on stays (an empty one would leave the desktop bare)
-    ii.setdefault("background", {})["presetsEnabled"] = False
     shell = load(SHELL_CONFIG) if SHELL_CONFIG.is_file() else {}
-    for path in OWN_SHELL:
-        key = ".".join(path)
-        put(shell, path, own.get("shell", {}).get(key, OWN_DEFAULTS[key]))
+    # always the Caelestia bar and the defaults: only presets set these, so a kept value can only be a preset's
+    bar = {".".join(path) for path in PRESET_BAR}
+    put_back(ii, shell, {"ii": {k: v for k, v in own["ii"].items() if k not in bar}, "shell": own.get("shell", {})})
+    ii.setdefault("background", {})["presetsEnabled"] = False
     current = CURRENT.read_text().strip() if CURRENT.is_file() else ""
     if current:
         LAST.write_text(current + "\n")
@@ -2272,8 +2344,12 @@ def apply(preset_arg, args):
     if args.step:  # said before the colour pass, the slow part
         notify(name)
 
+    changed = preset_changes(ii, shell, wallpaper, avatar)
     if not args.workspace:  # a switch isn't something to undo: Undo stays for the presets picked
-        print(f"backup: {backup()}  (undo: tools/preset-import.py --undo)")
+        print(f"backup: {backup(changed)}  (undo: tools/preset-import.py --undo)")
+    elif (last := usable_backups()) and (before := changed_since(last[-1])) is not None and changed - before:
+        # but undoing the one picked goes back to before both, so what the switch changes counts as changed since then
+        save(last[-1] / CHANGED, sorted(before | changed))
     save(II_CONFIG, ii)
     save(SHELL_CONFIG, shell)
     # always: a preset without one goes back to the desktop wallpaper, not the last preset's

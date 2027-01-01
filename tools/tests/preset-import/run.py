@@ -29,7 +29,15 @@
    id with its own file. The dynamic island: a preset of the island alone gets end-4's bar ("ii"); the island anywhere
    but a horizontal bar's middle layout (left, right, a vertical bar) is left out and said, and MIDDLE_ONLY_ITEMS is
    pinned to BarControl.middleOnlyItems, which both bar contents filter through.
-5. Each GALLERY_DIR given (a folder of preset folders: the library, ~/.local/share/caelestia4/presets, or a clone of
+5. --undo takes back what the preset changed and nothing else (out of the table presets off goes by: OWN_II, PRESET_BAR,
+   OWN_SHELL; each backup's preset-changed.json says which): a setting changed after the preset stays, in both settings
+   files, over several undo steps and with a backup made by an older version (all of the table goes back then); so do a
+   colour, banner, wallpaper or avatar the preset didn't change. The preset's own things go back (widgets, colours, bar,
+   banner, lock wallpaper, avatar, wallpaper, the workspaces' presets), also one changed again after the preset, as
+   presets off does, and what a workspace switch's preset changed since; a widget turned on since is turned off and
+   kept; a wallpaper that is gone isn't put back, and none before is none again; a settings file that can't be read
+   changes nothing, and a backup cut off halfway is none.
+6. Each GALLERY_DIR given (a folder of preset folders: the library, ~/.local/share/caelestia4/presets, or a clone of
    pctrade/end4-pCpresets/presets, read only) is checked: a real preset must lose no value, only fields this shell
    hasn't got (and no number brought into its range), nor any bar or dock value but the known losses (KNOWN_LOSSES).
 
@@ -40,6 +48,7 @@ import json
 import math
 import os
 import re
+import resource
 import shutil
 import subprocess
 import sys
@@ -326,6 +335,354 @@ def test_apply():
             check(f"{said} (not a value this shell takes)" in out, f"malicious: {said} said to be left out")
         check("command" not in out and "exec (" not in out, "malicious: unknown fields left out without a word")
         check(not any(root.rglob("PWNED")) and not Path("PWNED").exists(), "malicious: nothing ran")
+    finally:
+        shutil.rmtree(root, ignore_errors=True)
+
+
+def test_undo(mod):
+    print("== --undo: what the preset changed goes back, every other setting stays")
+    root, home, env, log = sandbox()
+    config = home / ".config/illogical-impulse/config.json"
+    shell_config = home / ".config/caelestia/shell.json"
+    lockwall = home / ".config/hypr/hyprlock/lockwall.conf"
+    face = home / ".face"
+    state = home / ".local/state/caelestia4"
+    backups = state / "preset-backups"
+    own_wall = home / "Pictures/own wall.png"
+    presets = root / "presets"
+    shutil.copytree(HERE / "fixtures", presets)
+    for pic in ("benign/wall.png", "benign/lock.jpg", "benign/avatar.png", "benign/cat.png"):
+        (presets / pic).write_bytes(PNG + pic.encode())
+    # the desktop before any preset: what a preset changes (the wallpaper, widgets, colours, banner; Caelestia's
+    # visualiser and desktop clock) next to settings no preset touches, some of them in the same objects
+    own_ii = {
+        "apps": {"terminal": "kitty"},
+        "time": {"format": "hh:mm"},
+        "background": {"wallpaperPath": str(own_wall), "lockWall": "", "parallax": {"enableWorkspace": True},
+                       "widgets": {"clock": {"enable": True, "x": 5, "y": 6}, "weather": {"enable": True, "x": 7, "y": 8},
+                                   "scale": 1.5, "shadow": True}},
+        "sidebar": {"bannerImage": "/own/banner.png", "keepRightSidebarLoaded": True},
+        "appearance": {"palette": {"type": "scheme-fidelity", "accentColor": "#112233"}, "fakeScreenRounding": 2},
+    }
+    own_shell = {"background": {"enabled": True, "visualiser": {"enabled": True}, "desktopClock": {"enabled": True}},
+                 "bar": {"persistent": True}}
+    own_lockwall = "# my own\n$background_image = /own/lock.png\n"
+
+    def fresh():
+        """The desktop before any preset again, and no backup"""
+        shutil.rmtree(state, ignore_errors=True)
+        shutil.rmtree(home / "Pictures", ignore_errors=True)
+        own_wall.parent.mkdir(parents=True)
+        own_wall.write_bytes(PNG + b"own wall")
+        config.write_text(json.dumps(own_ii))
+        shell_config.parent.mkdir(parents=True, exist_ok=True)
+        shell_config.write_text(json.dumps(own_shell))
+        lockwall.parent.mkdir(parents=True, exist_ok=True)
+        lockwall.write_text(own_lockwall)
+        face.write_bytes(PNG + b"own face")
+
+    def read(path):
+        return json.loads(path.read_text())
+
+    def edit(path, change):
+        doc = read(path)
+        change(doc)
+        path.write_text(json.dumps(doc))
+
+    def apply(name):
+        """The preset applied, and the wallpaper it brought named in the config, as switchwall.sh does (there is none
+        in the fake HOME: the stub qs only logs)"""
+        r = run(env, str(presets / name))
+        brought = (state / "preset-wallpaper").read_text().strip() if (state / "preset-wallpaper").is_file() else ""
+        if brought:
+            edit(config, lambda d: d["background"].update(wallpaperPath=brought))
+        return r
+
+    def on(widgets):
+        return {k for k, v in widgets.items() if isinstance(v, dict) and v.get("enable")}
+
+    def own_look(ii, sh):
+        """What the preset changed is as it was before it"""
+        w = ii["background"]["widgets"]
+        return (on(w) == {"clock", "weather"} and w["clock"] == own_ii["background"]["widgets"]["clock"]
+                and w["weather"] == own_ii["background"]["widgets"]["weather"]
+                and w.get("canvas") == {"width": 0, "height": 0}
+                and ii["background"]["wallpaperPath"] == str(own_wall) and ii["background"]["lockWall"] == ""
+                and ii["sidebar"]["bannerImage"] == "/own/banner.png"
+                and ii["appearance"]["palette"] == own_ii["appearance"]["palette"]
+                and ii["panelFamily"] == "caelestia" and ii["end4pc"] == mod.END4PC_DEFAULTS
+                and sh["background"]["visualiser"] == {"enabled": True}
+                and sh["background"]["desktopClock"] == {"enabled": True})
+
+    # settings changed after a preset, none of them a preset's: in objects a preset writes into too (background, its
+    # widgets (their size and shadow, in the file before or not), sidebar, appearance), in ones it never touches, and
+    # one that wasn't in the file before
+    def change_ii(d):
+        d["apps"]["terminal"] = "foot"
+        d["time"]["format"] = "h:mm ap"
+        d["background"]["parallax"]["enableWorkspace"] = False
+        d["background"]["widgets"].update(scale=2, shadow=False, blurWidgets=True)
+        d["sidebar"]["keepRightSidebarLoaded"] = False
+        d["appearance"]["fakeScreenRounding"] = 0
+        d["calendar"] = {"showWeekNumbers": True}
+
+    def changed_ii(ii):
+        w = ii["background"]["widgets"]
+        return ((w.get("scale"), w.get("shadow"), w.get("blurWidgets")) == (2, False, True)
+                and ii.get("apps") == {"terminal": "foot"} and ii.get("time") == {"format": "h:mm ap"}
+                and ii["background"].get("parallax") == {"enableWorkspace": False}
+                and ii["sidebar"].get("keepRightSidebarLoaded") is False
+                and ii["appearance"].get("fakeScreenRounding") == 0 and ii.get("calendar") == {"showWeekNumbers": True})
+
+    def change_shell(d):
+        d["bar"]["persistent"] = False
+        d["background"]["enabled"] = False
+        d["launcher"] = {"maxShown": 5}
+
+    def changed_shell(sh):
+        return (sh.get("bar") == {"persistent": False} and sh["background"].get("enabled") is False
+                and sh.get("launcher") == {"maxShown": 5})
+
+    try:
+        # one preset, settings changed after it, undo
+        fresh()
+        r = apply("benign")
+        ii, sh = read(config), read(shell_config)
+        check(r.returncode == 0 and ii["panelFamily"] == "ii" and ii["appearance"]["palette"]["accentColor"] == "#7aa2f7"
+              and ii["sidebar"]["bannerImage"] == "" and "worldClock" in on(ii["background"]["widgets"])
+              and sh["background"]["visualiser"]["enabled"] is False and face.read_bytes().endswith(b"benign/avatar.png")
+              and "lock.jpg" in lockwall.read_text() and len(list(backups.iterdir())) == 1,
+              "undo: the preset is on first (its bar, colours, widgets, avatar and lock wallpaper), with one backup")
+        edit(config, change_ii)
+        edit(shell_config, change_shell)
+        # and two things a preset does set, changed again after it: the accent colour, and a widget turned on
+        edit(config, lambda d: d["appearance"]["palette"].update(accentColor="#abcdef"))
+        edit(config, lambda d: d["background"]["widgets"].update(notes={"enable": True, "x": 40, "y": 50}))
+        (state / "preset-workspaces.json").write_text('{"2": "benign"}\n')
+        log.unlink(missing_ok=True)
+        r = run(env, "--undo")
+        ii, sh = read(config), read(shell_config)
+        check(r.returncode == 0 and not any(backups.iterdir()),
+              f"undo: done, its backup used up (exit {r.returncode}){': ' + r.stderr.strip() if r.returncode else ''}")
+        check(changed_ii(ii), "undo: the settings changed after the preset stay as they were set (config.json)")
+        check(changed_shell(sh), "undo: the settings changed after the preset stay as they were set (shell.json)")
+        check(own_look(ii, sh), "undo: what the preset changed is back: widgets, wallpaper, colours, banner, bar, "
+              "Caelestia's visualiser and clock (the accent colour changed again after it too, as presets off does)")
+        check(ii["background"]["widgets"].get("notes") == {"enable": False, "x": 40, "y": 50},
+              "undo: a widget turned on after the preset is turned off and kept where it is, as presets off does "
+              "(the running shell keeps a key that is gone from the file)")
+        commands = log.read_bytes() if log.is_file() else b""
+        check(lockwall.read_text() == own_lockwall and face.read_bytes() == PNG + b"own face"
+              and not (state / "preset-current").exists() and not (state / "preset-wallpaper").exists()
+              and read(state / "preset-workspaces.json") == {} and str(own_wall).encode() in commands,
+              "undo: the lock wallpaper, avatar, preset-current, preset-wallpaper and the workspaces' presets from "
+              "before it, and the wallpaper put on again")
+
+        # two presets, a setting changed after each, two undo steps in a row
+        fresh()
+        apply("benign")
+        edit(config, lambda d: d["time"].update(format="first"))
+        apply("nobar")
+        edit(config, lambda d: d["apps"].update(terminal="second"))
+        edit(shell_config, lambda d: d["bar"].update(persistent="second"))
+        r = run(env, "--undo")
+        ii, sh = read(config), read(shell_config)
+        check(r.returncode == 0 and ii["panelFamily"] == "ii" and ii["background"]["widgets"]["clock"]["x"] == 120.5
+              and "worldClock" in on(ii["background"]["widgets"]) and ii["appearance"]["palette"]["accentColor"] == "#7aa2f7"
+              and (state / "preset-current").read_text() == "benign\n" and len(list(backups.iterdir())) == 1,
+              "two undo steps, the first: the preset before the last one is on again")
+        check(ii["time"] == {"format": "first"} and ii["apps"] == {"terminal": "second"}
+              and sh["bar"] == {"persistent": "second"},
+              "two undo steps, the first: the settings changed after each preset stay")
+        edit(config, lambda d: d.update(calendar={"showWeekNumbers": True}))
+        r = run(env, "--undo")
+        ii, sh = read(config), read(shell_config)
+        check(r.returncode == 0 and own_look(ii, sh) and not (state / "preset-current").exists()
+              and not any(backups.iterdir()), "two undo steps, the second: the desktop from before both presets")
+        check(ii["time"] == {"format": "first"} and ii["apps"] == {"terminal": "second"}
+              and ii.get("calendar") == {"showWeekNumbers": True} and sh["bar"] == {"persistent": "second"},
+              "two undo steps, the second: every setting changed since the first preset stays")
+
+        # a preset changes little here: its colours, banner, visualiser and clock are the desktop's already, and it brings
+        # no wallpaper and no avatar. All of those picked after it are not the preset's to take back
+        def plain(ii_change=None):
+            fresh()
+            edit(config, lambda d: (d["appearance"]["palette"].update(type="auto", accentColor=""),
+                                    d["sidebar"].update(bannerImage="")))
+            edit(shell_config, lambda d: d["background"].update(visualiser={"enabled": False},
+                                                                desktopClock={"enabled": False}))
+            if ii_change:
+                edit(config, ii_change)
+
+        new_wall = home / "Pictures/new wall.png"
+
+        def pick_own():
+            new_wall.write_bytes(PNG + b"new wall")
+            face.write_bytes(PNG + b"new face")
+            edit(config, lambda d: (d["background"].update(wallpaperPath=str(new_wall)),
+                                    d["sidebar"].update(bannerImage="/new/banner.png"),
+                                    d["appearance"]["palette"].update(type="scheme-rainbow", accentColor="#abcdef")))
+            edit(shell_config, lambda d: d["background"].update(visualiser={"enabled": True},
+                                                                desktopClock={"enabled": True}))
+
+        plain()
+        r = apply("nobar")
+        clock_on = read(config)["background"]["widgets"]["clock"]["x"] == 200
+        pick_own()
+        r2 = run(env, "--undo")
+        ii, sh = read(config), read(shell_config)
+        check(r.returncode == r2.returncode == 0 and clock_on
+              and ii["background"]["widgets"]["clock"] == own_ii["background"]["widgets"]["clock"],
+              "a preset that changes little: what it did change (the widgets) is back")
+        check(ii["appearance"]["palette"] == {"type": "scheme-rainbow", "accentColor": "#abcdef"}
+              and ii["sidebar"]["bannerImage"] == "/new/banner.png" and sh["background"]["visualiser"] == {"enabled": True}
+              and sh["background"]["desktopClock"] == {"enabled": True},
+              "a preset that changes little: colours, banner, visualiser and clock, left as they were by it, stay as "
+              "picked after it")
+        check(ii["background"]["wallpaperPath"] == str(new_wall) and face.read_bytes() == PNG + b"new face",
+              "a preset without a wallpaper or an avatar: the ones picked after it stay")
+
+        # the preset's accent colour is the one there already. A wallpaper picked after it clears the accent
+        # (switchwall.sh): back with the wallpaper it belongs to; one picked after it stays
+        for after, wanted, what in (("", "#7aa2f7", "cleared by a new wallpaper: back with the old one"),
+                                    ("#abcdef", "#abcdef", "picked after it: stays")):
+            plain(lambda d: d["appearance"]["palette"].update(accentColor="#7aa2f7"))
+            apply("benign")
+            edit(config, lambda d: d["appearance"]["palette"].update(accentColor=after))
+            r = run(env, "--undo")
+            ii = read(config)
+            check(r.returncode == 0 and ii["appearance"]["palette"] == {"type": "auto", "accentColor": wanted}
+                  and ii["background"]["wallpaperPath"] == str(own_wall),
+                  f"an accent colour the preset left as it was, {what}")
+
+        # a preset picked, then a workspace switch puts another one on, which makes no backup of its own: Undo
+        # goes back to before the picked one, so what the switch changed goes back too
+        library = home / ".local/share/caelestia4/presets"
+        shutil.copytree(presets, library)
+        plain()
+        apply("nobar")
+        (state / "preset-workspaces.json").write_text('{"2": "benign"}\n')
+        r = run(env, "--workspace", "2")
+        ii = read(config)
+        switched = ii["appearance"]["palette"]["accentColor"] == "#7aa2f7" and ii["panelFamily"] == "ii"
+        edit(config, lambda d: d["background"].update(wallpaperPath=(state / "preset-wallpaper").read_text().strip()))
+        r2 = run(env, "--undo")
+        ii = read(config)
+        check(r.returncode == r2.returncode == 0 and switched and not any(backups.iterdir())
+              and ii["appearance"]["palette"] == {"type": "auto", "accentColor": ""} and ii["panelFamily"] == "caelestia"
+              and ii["background"]["wallpaperPath"] == str(own_wall) and face.read_bytes() == PNG + b"own face",
+              "a workspace switch after the preset: what its preset changed goes back with the undo too")
+
+        # no wallpaper picked before the preset (the shell then shows its own picture): none again after the undo
+        for what, change in (("empty", lambda d: d["background"].update(wallpaperPath="")),
+                             ("not in the file", lambda d: d["background"].pop("wallpaperPath"))):
+            plain(change)
+            apply("benign")
+            brought = read(config)["background"]["wallpaperPath"]
+            r = run(env, "--undo")
+            check(r.returncode == 0 and brought and read(config)["background"].get("wallpaperPath") == "",
+                  f"no wallpaper before the preset (its path {what}): the preset's doesn't stay on")
+
+        # a backup as older versions made it: a folder named to the second, with no preset-workspaces.json and no
+        # preset-wallpaper (and no panelFamily or end4pc in its config.json: the desktop before presets has none)
+        fresh()
+        apply("benign")
+        made = next(backups.iterdir())
+        for name in ("preset-workspaces.json", "preset-wallpaper", "preset-current-library", "preset-changed.json"):
+            (made / name).unlink(missing_ok=True)
+        old = read(made / "config.json")
+        made.rename(backups / "20250101-000000")
+        (state / "preset-workspaces.json").write_text('{"3": "benign"}\n')
+        edit(config, change_ii)
+        edit(shell_config, change_shell)
+        r = run(env, "--undo")
+        ii, sh = read(config), read(shell_config)
+        check(r.returncode == 0 and "panelFamily" not in old and "end4pc" not in old and own_look(ii, sh)
+              and read(state / "preset-workspaces.json") == {"3": "benign"} and not any(backups.iterdir()),
+              "an older version's backup: what the preset changed is back, the bar written out as Caelestia's with the "
+              "defaults, the workspaces' presets left")
+        check(changed_ii(ii) and changed_shell(sh), "an older version's backup: the settings changed after the preset stay")
+
+        # the wallpaper from before the preset is gone from the disk: not named again, the one on stays (presets off
+        # does the same: a wallpaper that isn't there would leave the desktop bare)
+        fresh()
+        apply("benign")
+        brought = read(config)["background"]["wallpaperPath"]
+        own_wall.unlink()
+        r = run(env, "--undo")
+        ii = read(config)
+        check(r.returncode == 0 and brought != str(own_wall) and ii["background"]["wallpaperPath"] == brought,
+              "a wallpaper that is gone isn't put back: the one on stays")
+
+        # a settings file that can't be read, of the backup or the one in use: nothing reaches the settings, and the
+        # backup is still there to look at
+        for which, name, text in (("the backup's config.json", "config.json", "{ not json"),
+                                  ("the backup's shell.json", "shell.json", "nope"),
+                                  ("config.json", config, "{ not json"), ("shell.json", shell_config, "[]")):
+            fresh()
+            apply("benign")
+            edit(config, change_ii)
+            made = next(backups.iterdir())
+            (made / name).write_text(text)  # (a whole path stays itself)
+            before = {f: f.read_bytes() for f in (config, shell_config, lockwall, face)}
+            r = run(env, "--undo")
+            check(r.returncode != 0 and "nothing changed" in r.stderr and made.is_dir()
+                  and all(f.read_bytes() == was for f, was in before.items()),
+                  f"{which} can't be read: --undo refuses, the settings, lock wallpaper and avatar are as they were, "
+                  "the backup kept")
+
+        # a backup that fails halfway (a full disk; here a limit on a file's size), at the avatar or at config.json: its
+        # preset doesn't go on, it is no backup, and the next undo takes the one before it
+        def small_files():
+            resource.setrlimit(resource.RLIMIT_FSIZE, (100_000, 100_000))
+
+        for what in ("avatar", "config.json"):
+            fresh()
+            big_face = PNG + b"own face" + b"x" * 200_000
+            if what == "avatar":
+                face.write_bytes(big_face)
+            else:
+                edit(config, lambda d: d.update(pad="x" * 200_000))
+            was, was_face = config.read_bytes(), face.read_bytes()
+            r = subprocess.run([sys.executable, "-I", str(SCRIPT), str(presets / "benign")], env=env, capture_output=True,
+                               text=True, timeout=60, stdin=subprocess.DEVNULL, preexec_fn=small_files)
+            listed = json.loads(run(env, "--list", "--json").stdout)
+            r2 = run(env, "--undo")
+            check(r.returncode != 0 and r2.returncode != 0 and listed["canUndo"] is False
+                  and config.read_bytes() == was and face.is_file() and face.read_bytes() == was_face,
+                  f"a backup cut off at the {what}: nothing to undo, the avatar and settings untouched")
+            apply("benign")
+            r = run(env, "--undo")
+            check(r.returncode == 0 and own_look(read(config), read(shell_config)) and face.read_bytes() == was_face
+                  and not any(backups.iterdir()),
+                  f"a backup cut off at the {what}: the next preset's backup works, and nothing is left of the cut one")
+
+        # an older version's backup cut off before its config.json (its preset never went on): no desktop to go back to, so the one
+        # before it is used, and alone it is none at all
+        fresh()
+        apply("benign")
+        (backups / "99990101-000000-000000").mkdir()
+        r = run(env, "--undo")
+        check(r.returncode == 0 and own_look(read(config), read(shell_config)) and face.read_bytes() == PNG + b"own face",
+              "a backup without a config.json is passed over: the one before it is put back")
+        before = {f: f.read_bytes() for f in (config, shell_config, lockwall, face)}
+        listed = json.loads(run(env, "--list", "--json").stdout)
+        r = run(env, "--undo")
+        check(listed["canUndo"] is False and r.returncode != 0
+              and all(f.is_file() and f.read_bytes() == was for f, was in before.items()),
+              "only a backup without a config.json: nothing to undo (Nexus's button is off too), nothing changed")
+
+        # presets off shares undo's rules but for the bar: always Caelestia's, whatever was kept as your own
+        fresh()
+        apply("benign")
+        made = next(backups.iterdir())
+        edit(made / "config.json", lambda d: d.update(panelFamily="ii", end4pc=read(config)["end4pc"]))
+        edit(config, change_ii)
+        r = run(env, "--disable")
+        ii = read(config)
+        check(r.returncode == 0 and "from backup" in r.stdout and ii["panelFamily"] == "caelestia"
+              and ii["end4pc"] == mod.END4PC_DEFAULTS and ii["apps"] == {"terminal": "foot"},
+              "--disable with an end-4 bar kept as your own: Caelestia's bar and the defaults all the same")
     finally:
         shutil.rmtree(root, ignore_errors=True)
 
@@ -1147,6 +1504,7 @@ def main():
         shutil.rmtree(root, ignore_errors=True)
     test_apply()
     test_end4pc_apply(mod)
+    test_undo(mod)
     test_sync()
     test_gallery(mod, sys.argv[1:])
     test_end4pc_gallery(mod, sys.argv[1:])
