@@ -1176,9 +1176,9 @@ class FanServer:
         with contextlib.suppress(OSError):
             while True:
                 self.client, _ = self.listener.accept()
-                self.met, self.open = self.met + 1, True
                 with contextlib.suppress(OSError):
                     self.client.sendall(self.line)
+                    self.met, self.open = self.met + 1, True  # (after its line: who waits for this may send the rest)
                     while data := self.client.recv(100):
                         self.bytes += data
                 self.client.close()

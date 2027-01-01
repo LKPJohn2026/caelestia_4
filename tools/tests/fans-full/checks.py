@@ -41,13 +41,27 @@ def load():
 
 def write(path, text):
     os.makedirs(os.path.dirname(path), exist_ok=True)
-    with open(path, "w") as f:
-        f.write(f"{text}\n")
+    whole(path, f"{text}\n")
+
+
+def whole(path, text):
+    """All at once, as a real /sys does it: the helper may read the file at this very moment."""
+    new = os.path.join(os.path.dirname(path), f".{os.path.basename(path)}.test")
+    with open(new, "w") as f:
+        f.write(text)
+    os.replace(new, path)
 
 
 def read(path):
-    with open(path) as f:
-        return f.read().strip()
+    """(A file of a real /sys is never empty. The helper's write empties the made-up one first and fills it then, so an
+    empty one is read again.)"""
+    end = time.monotonic() + 1
+    while True:
+        with open(path) as f:
+            text = f.read().strip()
+        if text or time.monotonic() > end:
+            return text
+        time.sleep(0.001)
 
 
 class Tree:
@@ -102,14 +116,12 @@ class Tree:
         card_fails: the card's set call fails; card_half: it fails after it switched the fan to manual; card_stuck:
         the card's "default" call fails; no_nvml: no library; linger: seconds a served helper stays without a
         client."""
-        with open(os.path.join(self.root, "how.json"), "w") as f:
-            json.dump(how, f)
+        whole(os.path.join(self.root, "how.json"), json.dumps(how))
 
     def nvml(self, state=None):
         path = os.path.join(self.root, "nvml.json")
         if state is not None:
-            with open(path, "w") as f:
-                json.dump(state, f)
+            whole(path, json.dumps(state))
         with open(path) as f:
             return json.load(f)
 
