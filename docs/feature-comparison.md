@@ -123,7 +123,7 @@ and folders** turns this off.
 | Feature | Status | Notes |
 |---|---|---|
 | OSD for volume, brightness, mic | ✅ C | + gamma slider (end-4) |
-| Session menu: logout, shutdown, reboot, hibernate | ✅ C | + lock, sleep, firmware reboot, task manager, warnings (end-4) |
+| Session menu: logout, shutdown, reboot, hibernate | ✅ C | + lock, sleep, firmware reboot (only where the computer can), task manager, warnings (end-4); a refused shutdown or restart closes no app and says why |
 | Window info (Super+Alt+… / active window popout): preview, details, actions | ✅ C | |
 | Battery monitor (low / critical warnings, auto-hibernate) | ✅ C | |
 | Desktop clock + background visualiser | ✅ C | + weather beside the clock (end-4); a colour that can't be read on the part of the wallpaper under the clock turns lighter or darker (Nexus > Wallpaper & style > Desktop > Keep text readable on the wallpaper); behind the wallpaper's subject, see the background widgets |
@@ -304,8 +304,8 @@ Still open (review 2026-10-22):
    wallpapers), 679af94 (Hyprland socket replies decoded after joining chunks: multi-byte titles split across chunks
    failed), the Discord theme's logo. Video wallpapers (#183) stay unused here (thumbnails are passed).
 4. ✅ 2026-10-22, **settings unified**: transparency is one switch (Nexus and Settings write both halves; on); the
-   end-4 desktop weather widget reads Caelestia's weather (Settings > Apps > Weather); Nexus > Apps > Terminal sets
-   ~/.config/xdg-terminals.list like Settings; Nexus > Services > Smart colour scheme works (on: a new wallpaper picks
+   end-4 desktop weather widget reads Caelestia's weather (Settings > Apps > Weather); Nexus > Apps > Terminal puts
+   the chosen one first in ~/.config/xdg-terminals.list and keeps its other lines; Nexus > Services > Smart colour scheme works (on: a new wallpaper picks
    light/dark and the variant; the light/dark switch and colour style still override). Workspaces shown stays
    Caelestia's 5 (end-4's 10 is only read by an unused model and unlisted settings pages); `nexus.networkRescanInterval`
    was live all along (the Nexus network pages' rescan timers).

@@ -451,6 +451,10 @@ builds get an hour, then the service is stopped (while a build runs, never while
 itself is refused without a password (another account is logged in), the shell asks for it as it did before. The
 log is the same `~/.local/state/caelestia4/update.log`.
 
+With that switch on or off, the shell asks logind first whether the Shutdown or Restart can be done. If it can't, no
+update starts, every app stays open and the shell says why. The same goes for a request that is refused later. The
+button for *Restart to firmware settings* is hidden on a computer that can't do that.
+
 A plain `systemctl poweroff` or `systemctl reboot` in a terminal (or the Hyprland key for it) doesn't go through the
 shell. For those, once:
 
@@ -610,6 +614,11 @@ flags files it edits and a `~/.config/uwsm/env-hyprland` that isn't a version of
   `~/.config/uwsm/env-hyprland.d/*`, `~/.local/share/wayland-sessions/hyprland.desktop`, copies in
   `~/.config/autostart` of the entries a `caelestia4-*` unit replaces (hidden in this session), the configs of the apps
   Caelestia themes (btop, cava, fastfetch, Thunar, nvim, Zen's `userChrome.css`).
+  Choosing a terminal in Nexus > Apps puts it first in `xdg-terminals.list` and keeps every other line. If you have a
+  `Hyprland-xdg-terminals.list` with a terminal in it, which is read before that one, the choice goes there. The list
+  as it was before is beside it, with `.caelestia4.bak` after its name; older copies end in `.~1~`, `.~2~` and so on.
+  A `wlogout` folder you already had keeps its `layout`. In an older one, log out, shutdown and reboot close every app first
+  (and log out ends every Hyprland of your account). To get the new one, copy `dots/.config/wlogout/layout` over it.
 - `~/.config/caelestia/shell.json` and `cli.json`, `~/.config/illogical-impulse/config.json`,
   `~/.local/share/icons/illogical-impulse.svg`.
 

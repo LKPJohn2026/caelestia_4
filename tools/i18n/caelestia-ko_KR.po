@@ -10752,6 +10752,27 @@ msgstr "로그아웃, 다시 시작, 시스템 종료는 원이 가득 찰 때�
 msgid "Keep the button or Enter pressed until the ring is full"
 msgstr "원이 가득 찰 때까지 버튼이나 Enter 키를 누르고 계세요"
 
+msgid "Couldn't restart into the firmware settings"
+msgstr "펌웨어 설정으로 다시 시작할 수 없습니다"
+
+msgid "Couldn't restart"
+msgstr "다시 시작할 수 없습니다"
+
+msgid "Couldn't shut down"
+msgstr "시스템을 종료할 수 없습니다"
+
+msgid "This computer doesn't support it"
+msgstr "이 컴퓨터에서는 지원되지 않습니다"
+
+msgid "This account isn't allowed to do it"
+msgstr "이 계정에는 허용되지 않습니다"
+
+msgid "Another program is blocking it. Try again once it's done"
+msgstr "다른 프로그램이 막고 있습니다. 끝난 뒤 다시 시도하세요"
+
+msgid "The system refused. Your apps are still open"
+msgstr "시스템이 거부했습니다. 앱은 그대로 열려 있습니다"
+
 msgid "confirm"
 msgstr "확인"
 

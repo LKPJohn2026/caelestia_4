@@ -37,3 +37,35 @@ function isPlain(command) {
     const cmd = toList(command);
     return kindOf(cmd) !== "" && (cmd.length === 1 || cmd.length === 2);
 }
+
+// The restart into the firmware setup, as Session.rebootToFirmware() gives it
+function isFirmware(command) {
+    return toList(command).indexOf("--firmware-setup") >= 0;
+}
+
+// What logind is asked before a power action: its Can... methods (org.freedesktop.login1.Manager)
+function questions(kind, command) {
+    const out = [kind === "poweroff" ? "CanPowerOff" : "CanReboot"];
+    if (isFirmware(command))
+        out.push("CanRebootToFirmwareSetup");
+    return out;
+}
+
+// What its answers (`s "yes"`, a line each, as busctl prints them) say: "na" (this computer can't), "no" (this account
+// may not), "blocked" (a program's inhibitor, which can't be overruled here), "inhibited" (an inhibitor that a password
+// may overrule: only the request tells) or "" (go on: yes, challenge, where polkit asks for the password, or no answer)
+function verdict(text) {
+    const found = [];
+    const lines = String(text ?? "").split("\n");
+    for (let i = 0; i < lines.length; i++) {
+        const m = /^s "([a-z-]+)"$/.exec(lines[i].trim());
+        if (m)
+            found.push(m[1]);
+    }
+    for (const word of ["na", "no"])
+        if (found.indexOf(word) >= 0)
+            return word;
+    if (found.indexOf("inhibitor-blocked") >= 0 || found.indexOf("challenge-inhibitor-blocked") >= 0)
+        return "blocked";
+    return found.indexOf("inhibited") >= 0 ? "inhibited" : "";
+}

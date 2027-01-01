@@ -181,12 +181,14 @@ Column {
         confirmHold: true
 
         KeyNavigation.up: hibernate
-        KeyNavigation.down: firmware
+        KeyNavigation.down: firmware.visible ? firmware : taskManager
     }
 
-    // caelestia4: end-4's reboot to firmware settings (UEFI) and task manager
+    // caelestia4: end-4's reboot to firmware settings (UEFI; not on a computer that can't) and task manager
     SessionButton {
         id: firmware
+
+        visible: SessionCommands.canRestartToFirmware
 
         icon: "settings_applications"
         action: () => E4F.Session.rebootToFirmware()
@@ -202,7 +204,7 @@ Column {
         icon: "browse_activity"
         action: () => E4F.Session.launchTaskManager()
 
-        KeyNavigation.up: firmware
+        KeyNavigation.up: firmware.visible ? firmware : reboot
     }
 
     component SessionButton: IconButton {

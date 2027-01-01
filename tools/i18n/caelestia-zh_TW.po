@@ -10752,6 +10752,27 @@ msgstr "按住按鈕或 Enter 鍵直到圓環填滿，才會執行登出、重�
 msgid "Keep the button or Enter pressed until the ring is full"
 msgstr "請按住按鈕或 Enter 鍵，直到圓環填滿"
 
+msgid "Couldn't restart into the firmware settings"
+msgstr "無法重新啟動至韌體設定"
+
+msgid "Couldn't restart"
+msgstr "無法重新啟動"
+
+msgid "Couldn't shut down"
+msgstr "無法關機"
+
+msgid "This computer doesn't support it"
+msgstr "此電腦不支援這項操作"
+
+msgid "This account isn't allowed to do it"
+msgstr "此帳號無權執行這項操作"
+
+msgid "Another program is blocking it. Try again once it's done"
+msgstr "另一個程式正在阻擋這項操作。請等它完成後再試"
+
+msgid "The system refused. Your apps are still open"
+msgstr "系統拒絕了要求。你的應用程式仍然開著"
+
 msgid "confirm"
 msgstr "確認"
 

@@ -11934,6 +11934,27 @@ msgstr "Đăng xuất, khởi động lại và tắt máy chỉ chạy sau khi 
 msgid "Keep the button or Enter pressed until the ring is full"
 msgstr "Giữ nút hoặc phím Enter đến khi vòng tròn đầy"
 
+msgid "Couldn't restart into the firmware settings"
+msgstr "Không khởi động lại vào cài đặt firmware được"
+
+msgid "Couldn't restart"
+msgstr "Không khởi động lại được"
+
+msgid "Couldn't shut down"
+msgstr "Không tắt máy được"
+
+msgid "This computer doesn't support it"
+msgstr "Máy tính này không hỗ trợ việc đó"
+
+msgid "This account isn't allowed to do it"
+msgstr "Tài khoản này không được phép làm việc đó"
+
+msgid "Another program is blocking it. Try again once it's done"
+msgstr "Một chương trình khác đang chặn. Hãy thử lại khi nó xong"
+
+msgid "The system refused. Your apps are still open"
+msgstr "Hệ thống đã từ chối. Các ứng dụng của bạn vẫn đang mở"
+
 msgid "confirm"
 msgstr "xác nhận"
 

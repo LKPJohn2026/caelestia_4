@@ -13,22 +13,102 @@ import qs.modules.caelestia.components.containers
 import qs.modules.caelestia.adapters
 import qs.modules.caelestia.utils
 import qs.modules.caelestia.nexus.common
+import "apps/terminallist.js" as TL
 
 PageBase {
     id: root
 
     title: Tr.tr("Apps")
 
-    // caelestia4: ~/.config/xdg-terminals.list, first entry = the default terminal (a property: PageBase's default
-    // property takes the page's one content item)
-    readonly property FileView terminalList: FileView {
-        property string current
+    // caelestia4: the default terminal is the first entry of the user's terminal lists, in the order uwsm -T reads them:
+    // <Desktop>-xdg-terminals.list for each name in XDG_CURRENT_DESKTOP, then xdg-terminals.list. (Properties:
+    // PageBase's default property takes the page's one content item)
+    readonly property var terminalListPaths: {
+        const dir = Quickshell.env("XDG_CONFIG_HOME") || Quickshell.env("HOME") + "/.config";
+        const desktops = (Quickshell.env("XDG_CURRENT_DESKTOP") || "").split(":").filter(d => d);
+        return [...desktops.map(d => `${dir}/${d}-xdg-terminals.list`), `${dir}/xdg-terminals.list`];
+    }
+    readonly property Variants terminalLists: Variants {
+        model: root.terminalListPaths
 
-        path: `${Quickshell.env("XDG_CONFIG_HOME") || Quickshell.env("HOME") + "/.config"}/xdg-terminals.list`
-        watchChanges: true
-        printErrors: false
-        onFileChanged: reload()
-        onLoaded: root.terminalList.current = text().split("\n").map(l => l.trim()).find(l => l && !l.startsWith("#")) ?? ""
+        FileView {
+            required property string modelData
+            property string entry
+            property bool missing
+            property bool known // read, or not there
+
+            function read(): void {
+                entry = TL.first(text());
+                missing = false;
+                known = true;
+            }
+
+            path: modelData
+            watchChanges: true
+            printErrors: false
+            onFileChanged: reload()
+            onLoaded: read()
+            // The page's own write too: when the watcher sees it before the writer is done, reload() reads nothing and
+            // only saved() follows
+            onSaved: read()
+            onLoadFailed: error => {
+                entry = "";
+                missing = error === FileViewError.FileNotFound;
+                known = missing;
+            }
+        }
+    }
+    // The list that decides: the first one with an entry, else the plain one. Shown, and where a choice is written, so
+    // the choice is the terminal that opens
+    readonly property FileView terminalList: {
+        const lists = root.terminalLists.instances;
+        let plain = null;
+        for (const path of root.terminalListPaths) {
+            for (let i = 0; i < lists.length; i++) {
+                if (lists[i].modelData !== path)
+                    continue;
+                if (lists[i].entry)
+                    return lists[i];
+                plain = lists[i];
+            }
+        }
+        return plain;
+    }
+    readonly property string terminalEntry: terminalList?.entry ?? ""
+
+    // The chosen terminal goes first in that list and every other line stays. The list as it was is copied beside it
+    // before the write; no copy, no write. Earlier copies are kept, as .~1~, .~2~...: the oldest is the person's own list
+    function setTerminal(app: DesktopEntry): void {
+        const list = root.terminalList;
+        if (!list?.known || terminalCopy.running) {
+            console.warn("[caelestia4] the terminal list can't be read: left as it is");
+            return;
+        }
+        const before = list.missing ? "" : list.text();
+        const after = TL.withFirst(before, `${app.id}.desktop`);
+        const save = () => {
+            if (after !== before)
+                list.setText(after);
+            GlobalConfig.general.apps.terminal = app.command;
+        };
+        if (list.missing || after === before) {
+            save();
+            return;
+        }
+        terminalCopy.save = save;
+        terminalCopy.command = ["cp", "-pT", "--backup=numbered", "--", list.modelData, `${list.modelData}.caelestia4.bak`];
+        terminalCopy.running = true;
+    }
+
+    readonly property Process terminalCopy: Process {
+        property var save
+
+        onExited: code => {
+            if (code === 0)
+                save();
+            else
+                console.warn("[caelestia4] no copy of the terminal list could be made: left as it is");
+        }
     }
 
     RowGroup {
@@ -46,16 +126,13 @@ PageBase {
         // option (x:apps.terminal), so it has no default to reset to and "Reset page" leaves it alone
         DefaultRow {
             setting: "x:apps.terminal"
-            link.s.customValue: root.terminalList.current
+            link.s.customValue: root.terminalEntry
             icon: "terminal"
             label: Tr.trCtx("Terminal", "default app category")
-            // caelestia4: the terminal the session uses is ~/.config/xdg-terminals.list (uwsm -T: Super+Return, terminal
-            // apps, $ commands), as in Settings > Apps; Caelestia's own setting is kept in step
-            status: DesktopEntries.applications.values.find(e => `${e.id}.desktop` === root.terminalList.current)?.name ?? (root.terminalList.current || GlobalConfig.general.apps.terminal.join(" "))
-            onSelected: app => {
-                root.terminalList.setText(`# caelestia4: default terminal (uwsm -T / xdg-terminal-exec). Settings > Apps > Terminal\n${app.id}.desktop\n`);
-                GlobalConfig.general.apps.terminal = app.command;
-            }
+            // caelestia4: the terminal the session uses is the one of the terminal lists (uwsm -T: Super+Return, terminal
+            // apps, $ commands); Caelestia's own setting is kept in step
+            status: DesktopEntries.applications.values.find(e => `${e.id}.desktop` === root.terminalEntry.split(":")[0])?.name ?? (root.terminalEntry || GlobalConfig.general.apps.terminal.join(" "))
+            onSelected: app => root.setTerminal(app)
         }
 
         // caelestia4: no Audio row: general.apps.audio is read by nothing (upstream too)

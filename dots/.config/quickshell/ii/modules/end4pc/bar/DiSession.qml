@@ -13,10 +13,9 @@ import qs.modules.end4pc.widgets
 // caelestia4: the fork's session strip: Lock, Sleep, Reboot and Shutdown as four cookie buttons, the hovered one
 // filled, a click runs it and closes the strip. Shown in the island's pill (Ctrl+Alt+Delete while the island is on
 // that screen, End4PcState.islandSessionOn) and in the island's expanded panel (IslandPanel.qml).
-// - The fork called Session.reboot() / poweroff(), which here (modules/common/functions/Session.qml) first close every
-//   window by PID and run through bash. Reboot and shutdown run what Caelestia's own session drawer runs instead
+// - The fork called Session.reboot() / poweroff(). Reboot and shutdown run what Caelestia's own session drawer runs instead
 //   (session.commands.reboot / shutdown, an argument list, through SessionCommands, as modules/caelestia/session/Content.qml
-//   does: an update first when Update before shutting down is on, then SessionManager or else Quickshell.execDetached),
+//   does: an update first when Update before shutting down is on, then the request to logind),
 //   so the owner's session settings in Nexus hold for these buttons too. Lock
 //   and sleep are end-4's Session.lock() / suspend(), as Caelestia's drawer uses for its own lock and sleep buttons.
 // - The fork took keyboard focus but had no key handler, so its strip was hover and click only; so is this one (no
