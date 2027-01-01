@@ -16,6 +16,7 @@ import ctypes
 import importlib.util
 import json
 import os
+import re
 import signal
 import socket
 import subprocess
@@ -738,8 +739,11 @@ class Place:
             p.wait()
         for s in self.holds:
             s.close()
-        # (a notify-send of a watcher that was killed is on its own)
-        subprocess.run(["pkill", "-KILL", "-f", f"{self.path}/bin/notify-send"], check=False)
+        # A stand-in program (notify-send, systemctl) of a watcher that was killed is on its own, and may still write its log
+        # into the folder while that is being removed: they end first
+        mine = ["-f", re.escape(self.path)]
+        subprocess.run(["pkill", "-KILL", *mine], check=False)
+        until(lambda: subprocess.run(["pgrep", *mine], stdout=subprocess.DEVNULL, check=False).returncode == 1)
         self.temp.cleanup()
 
 
