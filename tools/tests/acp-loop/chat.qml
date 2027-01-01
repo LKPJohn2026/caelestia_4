@@ -688,10 +688,41 @@ ShellRoot {
             root.input.text = "keep me";
             root.chat.restoreAgentDraft();
             check(root.input.text === "keep me" && AcpClient.heldDraft !== null, "restore never replaces a draft");
+            Config.options.ai.review.enabled = true;
+            const button = name => items(root.chat).find(i => i.objectName === name && shown(i));
+            const before = TeamController.recorded.length, singles = Ai.sent.length;
+            button("askBoth").clicked();
+            const oldSend = button("sendBoth");
+            const discard = root.chips("Discard draft").find(i => root.shown(i) && i.enabled);
+            check(!!discard && !!oldSend, "held draft can be discarded even with occupied input");
+            if (discard && oldSend) {
+                const oldDiscard = discard.downAction;
+                discard.click();
+                check(AcpClient.heldDraft === null && root.input.text === "keep me" && !AcpClient.queuedText,
+                    "discard clears only the held draft, without queuing it");
+                check(root.chat.pairPreview === null, "discard retires the outstanding composer preview");
+                root.input.text = "";
+                AcpClient.heldDraft = { text: "P10-MARK replacement", reasons: ["clipboard"], agent: "Stub" };
+                oldDiscard();
+                check(AcpClient.heldDraft?.text === "P10-MARK replacement", "stale discard cannot clear a new draft for Stub");
+                root.chat.restoreAgentDraft();
+                button("askBoth").clicked();
+                check(button("pairBrief")?.text.includes("P10-MARK replacement"), "replacement has a fresh preview");
+                oldSend.clicked();
+                check(TeamController.recorded.length === before && Ai.sent.length === singles && !AcpClient.queuedText,
+                    "stale Send cannot submit a replacement for the same recipient");
+                AcpClient.heldDraft = { text: "/new", reasons: ["clipboard"], agent: "Stub" };
+            }
+            root.chat.cancelPairPreview();
+            Config.options.ai.review.enabled = false;
             root.input.text = "";
             root.chat.restoreAgentDraft();
             check(root.input.text === "//new" && AcpClient.heldDraft === null && root.chat.handoffReasons.includes("clipboard"),
                 "restore preserves the agent slash and hand-off reason without sending");
+            root.countPrompts("P10-MARK replacement");
+        } },
+        { name: "discard log", wait: () => shellCmd.ended, run: () => {
+            check(shellCmd.out.trim() === "0", "the replacement never reached the stub agent");
             AcpClient.stopAgent();
         } },
         { name: "stopped", wait: () => !AcpClient.procAlive, run: () => {} },
