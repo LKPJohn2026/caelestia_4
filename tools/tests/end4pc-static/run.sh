@@ -591,9 +591,10 @@ if 'readonly property string edge: BarControl.barEdge\n' not in ctl \
         or "Math.max((win.popoutEdge ?? 0) + root.gap, win.popoutReach ?? 0)" not in ctl \
         or "return Math.max(root.barEnd(win), root.dockEnd > 0 ? root.dockEnd + root.gap : 0);" not in ctl or "BarControl.frameInset(root.edge) + (win.margins[root.edge] ?? 0)" not in ctl:
     bad.append("  PopoutControl.qml: the popout does not start past the bar as it is really shown (frame, margin, paint, input), or past a dock on its edge")
-# a press on either bar window ends a held popout, and nothing is taken from the press: a PointHandler (it only ever watches)
+# a press on either bar window ends a held popout, and nothing is taken from the press: a PointHandler (it only ever
+# watches), beside the focus grab and the Escape of what the tray or the app list has open
 watch = code("bar/BarPressWatch.qml")
-if re.findall(r"\b([A-Z]\w*) \{", watch) != ["Item", "PointHandler"] or "grabPermissions" in watch or "z: 1000\n" not in watch \
+if re.findall(r"\b([A-Z]\w*) \{", watch) != ["Item", "PointHandler", "HyprlandFocusGrab", "Shortcut"] or "grabPermissions" in watch or "z: 1000\n" not in watch \
         or not re.search(r"if \(press\.active\)\s*PopoutControl\.pressed\(root\.screen, root\.QsWindow\.window, press\.point\.scenePosition\);", watch) \
         or 'CA.ShellState.hideBarPopout(screen, "", "press");' not in ctl \
         or not re.search(r"if \(root\.openTray\)\s*root\.openTray\.barPressed\(win, at\.x, at\.y\);", ctl):
@@ -601,6 +602,15 @@ if re.findall(r"\b([A-Z]\w*) \{", watch) != ["Item", "PointHandler"] or "grabPer
 for f in ("bar/Bar.qml", "verticalBar/VerticalBar.qml"):
     if not re.search(r"id: hoverRegion\b.*?BarPressWatch \{\s*screen: barRoot\.screen\s*\}", code(f), re.S):
         bad.append(f"  {f}: a press on the bar does not end the Wi-Fi password step (the bar is inside the drawers' grab)")
+# that one grab: there as long as something is open on the bar, and until the press that closed it is over (the keyboard
+# goes with it, and a press in a window that loses the keyboard is dropped), with the bar's window in it, so that a press on
+# another button reaches it. Noted before the press closes anything
+if "readonly property bool grabbing: root.openItem !== null || root.held\n" not in watch \
+        or not re.search(r"root\.held = press\.active && root\.openItem !== null;\s*if \(press\.active\)\s*PopoutControl\.pressed\(", watch) \
+        or not re.search(r"HyprlandFocusGrab \{\s*active: root\.grabbing\s*windows: \[root\.win\]\.concat\(root\.openItem\?\.menuWindows \?\? \[\]\)\s*"
+                         r"onCleared: root\.openItem\?\.closeOpen\(\)\s*\}", watch) \
+        or not re.search(r'Shortcut \{\s*sequence: "Escape"\s*context: Qt\.ApplicationShortcut\s*enabled: root\.openItem !== null\s*onActivated: root\.openItem\?\.closeOpen\(\)\s*\}', watch):
+    bad.append("  BarPressWatch.qml: the grab of the bar's menus ends under a press, swallows a click on the bar, or Escape closes nothing")
 # the bar windows: where they end, and an auto-hiding one stays under its popout
 for f in ("bar/Bar.qml", "verticalBar/VerticalBar.qml"):
     src = code(f)
@@ -611,8 +621,12 @@ for f in ("bar/Bar.qml", "verticalBar/VerticalBar.qml"):
         bad.append(f"  {f}: the window does not say where the shown bar and its input end")
 # the mapped items' end-4 tooltips step aside only through the hook's hold
 popup = code("widgets/StyledPopup.qml")
-if "property bool caelestiaHeld: false\n" not in popup or not re.search(r"readonly property bool shouldShow: [^;]*?&& !root\.caelestiaHeld\n", popup, re.S):
+if "property bool caelestiaHeld: false\n" not in popup or not re.search(r"\n    property bool shouldShow: [^;]*?&& !root\.caelestiaHeld\n", popup, re.S):
     bad.append("  StyledPopup.qml: shouldShow ignores caelestiaHeld")
+# a popup's window that goes takes the keyboard from the bar's grab: it stays until the grab has ended, and takes no click
+if "active: root.shouldShow || root.closing || root.kept\n" not in popup or "item: root.shouldShow ? inputArea : null\n" not in popup \
+        or "if (!root.shouldShow && !root.closing && End4PcState.grabWindow === null) root.kept = false\n" not in popup:
+    bad.append("  StyledPopup.qml: a popup that closes takes the keyboard from an open menu of the bar, or its kept window takes clicks")
 for f, pop in (("bar/BatteryIndicator.qml", "BatteryPopup"), ("bar/Bluetooth.qml", "BluetoothPopup"), ("bar/NetworkSpeed.qml", "NetworkSpeedPopup")):
     src = code(f)
     if "property bool caelestiaPopoutHold: false\n" not in src or not re.search(rf"{pop} \{{[^}}]*?caelestiaHeld: root\.caelestiaPopoutHold\n", src, re.S):
@@ -629,15 +643,27 @@ if re.sub(r"\s+", " ", click.group(1) if click else "").strip() != (
         or item.count("activate()") != 1 or item.count("menu.open()") != 1 or "onPressed" in item or "onReleased" in item \
         or "acceptedButtons: Qt.LeftButton | Qt.RightButton\n" not in item or "readonly property bool menuShown: menu.active\n" not in item:
     bad.append("  SysTrayItem.qml: not the decided clicks (right: the menu; left: activate; no menu: activate; only a menu: the menu)")
-if "extraVisibleCondition: root.containsMouse && !root.quiet\n" not in item or tray.count("quiet: root.activeMenu !== null\n") != 2:
-    bad.append("  SysTrayItem.qml: no end-4 tooltip on hover, or one over the open menu")
-# the tray's grab: there as long as the popup or a menu is (a menu destroyed with its icon turns the property null), with
-# the bar's window in it, so that a press on another icon reaches that icon
+if "extraVisibleCondition: root.containsMouse && !root.quiet\n" not in item or tray.count("quiet: root.quiet\n") != 2 \
+        or "readonly property bool quiet: root.activeMenu !== null || (PopoutControl.openTray !== null && PopoutControl.openTray !== root)\n" not in tray:
+    bad.append("  SysTrayItem.qml: no end-4 tooltip on hover, or one over an open menu (the tray's own, or the app list's)")
+# what the tray has open, for the bar's grab: there as long as the popup or a menu is (a menu destroyed with its icon turns
+# the property null)
 if "property QtObject activeMenu: null\n" not in tray or "readonly property bool grabbing: root.trayOverflowOpen || root.activeMenu !== null\n" not in tray \
-        or not re.search(r"HyprlandFocusGrab \{\s*active: root\.grabbing\s*windows: \[root\.QsWindow\?\.window, trayOverflowLayout\.QsWindow\?\.window, root\.activeMenu\]\s*"
-                         r"onCleared: \{\s*root\.trayOverflowOpen = false\s*root\.closeMenu\(\)\s*\}\s*\}", tray) \
+        or "readonly property var menuWindows: [trayOverflowLayout.QsWindow?.window, root.activeMenu]\n" not in tray \
+        or not re.search(r"function closeOpen\(\) \{\s*root\.trayOverflowOpen = false\s*root\.closeMenu\(\)\s*\}", tray) or "FocusGrab" in tray \
         or tray.count("onMenuOpened: (qsWindow) => root.menuOpened(qsWindow)\n") != 2 or tray.count("onMenuClosed: (qsWindow) => root.menuClosed(qsWindow)\n") != 2:
-    bad.append("  SysTray.qml: the grab outlives the menu, ends with the popup still open, or swallows a click on the bar")
+    bad.append("  SysTray.qml: the grab outlives the menu, ends with the popup still open, or has a menu outside it")
+# the bar's app list: a right click is the dock's menu, for a pinned and for a running app, and only that menu pins. The
+# menu takes its side from the edge it is told (the dock's own when it isn't), and leaves the grab to the bar's window
+apps = code("bar/DocktoPanel.qml")
+menu = code("widgets/DockContextMenu.qml")
+if "togglePin" in apps or len(re.findall(r"altAction:\s*\(\) => \{\s*root\.toggleMenu\(", apps)) != 2:
+    bad.append("  DocktoPanel.qml: a right click on an app does not open its menu, or pins without it")
+if not re.search(r"DockContextMenu \{[^}]*?\bedge: BarControl\.barEdge\n[^}]*?\bownGrab: false\n", apps) \
+        or "property string edge: DockStyle.position\n" not in menu or menu.count("DockStyle.") != 1 \
+        or "readonly property var menuWindows: [menu.window]\n" not in apps or "function closeOpen() { menu.close() }\n" not in apps \
+        or not re.search(r"HyprlandFocusGrab \{\s*active: root\.ownGrab\s*windows: \[contextPopup\]\n", menu):
+    bad.append("  DocktoPanel.qml / DockContextMenu.qml: the menu opens by the dock's edge, or its grab swallows a click on the bar")
 # the island files know nothing of it
 for f in sorted(glob.glob(f"{d}/bar/Di[A-Z]*.qml") + glob.glob(f"{d}/bar/Island*.qml") + [f"{d}/bar/DynamicIsland.qml"]):
     if re.search(r"PopoutControl|CaelestiaPopoutHover|caelestiaPopout|BarPopout", open(f, encoding="utf-8").read()):

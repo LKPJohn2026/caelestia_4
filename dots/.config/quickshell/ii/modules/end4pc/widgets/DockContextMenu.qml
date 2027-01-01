@@ -1,4 +1,4 @@
-// Ported from pctrade/end4-pC fdbcc08 (GPL-3.0-or-later as upstream), modules/common/widgets/DockContextMenu.qml; caelestia4 changes: launches and actions only through TaskbarApps (AppLauncher, installed desktop entry), no fuzzy entry lookup, pins through DockPins (kept per preset), reads end4pc.bar and End4PcAppearance, PcRippleButton, plain-text labels
+// Ported from pctrade/end4-pC fdbcc08 (GPL-3.0-or-later as upstream), modules/common/widgets/DockContextMenu.qml; caelestia4 changes: launches and actions only through TaskbarApps (AppLauncher, installed desktop entry), no fuzzy entry lookup, pins through DockPins (kept per preset), reads end4pc.bar and End4PcAppearance, PcRippleButton, plain-text labels, the bar's app list uses it too (told its edge, and the focus grab left to the bar), one row for a new window
 import QtQuick
 import QtQuick.Layouts
 import Quickshell
@@ -13,7 +13,7 @@ import qs.modules.end4pc.dock
 import qs.modules.end4pc.services
 
 // caelestia4: the dock's right-click menu for one app: the desktop entry's actions, a new instance, move its windows
-// to a workspace, pin or unpin, close its windows.
+// to a workspace, pin or unpin, close its windows. The bar's app list (bar/DocktoPanel.qml) opens the same menu.
 // - Every start goes through TaskbarApps (AppLauncher with the installed desktop entry, uwsm-app); the fork ran the
 //   entry's and its actions' own run call, which ignores Terminal=true and lives in the shell's unit. The entry is
 //   matched by exact id or StartupWMClass (TaskbarApps.desktopEntryFor), never by a fuzzy name guess: an app with
@@ -22,11 +22,24 @@ import qs.modules.end4pc.services
 //   (preset-import --set-pins; a toast says when it can only change for now). An app with no installed entry cannot
 //   be pinned (its pin would be hidden); the item says so instead.
 // - Labels (entry and action names) are outside data, drawn as plain text.
+// - One row for a new window. "Open new instance" is left out for an app that has an action of its own for it: one
+//   with the id "new-window" (as Firefox and the Chromium family name it; GNOME Shell's app menu leaves its own row
+//   out by the same id), or one that runs the very command of the app itself under any name (Alacritty's "New
+//   Terminal", Thunar's "Home"): that row already starts what this one would. Other actions keep both rows.
 Item {
     id: root
 
     // Screen the dock lives on, used to pick the workspace group to offer.
     property var screen
+
+    // The screen edge the icons are on; the menu opens away from it. The dock's own unless told: a bar can be at the
+    // top too
+    property string edge: DockStyle.position
+    readonly property bool upright: root.edge === "left" || root.edge === "right"
+    // The menu takes the focus grab for itself, which ends with a press anywhere outside it. Not in the bar, where a press
+    // on another button has to reach that button: there the bar's window holds the grab, with `window` in it
+    property bool ownGrab: true
+    readonly property var window: menuLoader.item
 
     property string appId: ""
     property alias isOpen: menuLoader.active
@@ -52,6 +65,26 @@ Item {
         return root.appId !== "" ? TaskbarApps.desktopEntryFor(root.appId) : null;
     }
     readonly property bool hasDesktopActions: (desktopEntry?.actions.length ?? 0) > 0
+    readonly property bool hasOwnNewWindow: {
+        const actions = root.desktopEntry?.actions ?? [];
+        const own = root.desktopEntry?.command ?? [];
+        for (let i = 0; i < actions.length; i++) {
+            if (actions[i].id === "new-window" || root.sameCommand(actions[i].command, own))
+                return true;
+        }
+        return false;
+    }
+    // Two parsed commands (Qt sequences: plain loops), word for word. An empty one is the same as nothing
+    function sameCommand(a, b) {
+        const n = a?.length ?? 0;
+        if (n === 0 || n !== (b?.length ?? 0))
+            return false;
+        for (let i = 0; i < n; i++) {
+            if (a[i] !== b[i])
+                return false;
+        }
+        return true;
+    }
 
     function open(button, appId) {
         // The menu relies on HyprlandFocusGrab to close and on Hyprland window
@@ -89,8 +122,9 @@ Item {
             visible: true
 
             // Open away from the screen edge the dock is attached to.
-            readonly property int side: DockStyle.position === "left" ? Edges.Right
-                : DockStyle.position === "right" ? Edges.Left
+            readonly property int side: root.edge === "left" ? Edges.Right
+                : root.edge === "right" ? Edges.Left
+                : root.edge === "top" ? Edges.Bottom
                 : Edges.Top
 
             readonly property int workspacesShown: Math.max(1, Config.options.end4pc.bar.workspaces.shown)
@@ -104,11 +138,11 @@ Item {
                 rect: root.anchorRect
                 gravity: contextPopup.side
                 edges: contextPopup.side
-                adjustment: DockStyle.vertical ? PopupAdjustment.SlideY : PopupAdjustment.SlideX
+                adjustment: root.upright ? PopupAdjustment.SlideY : PopupAdjustment.SlideX
             }
 
             HyprlandFocusGrab {
-                active: true
+                active: root.ownGrab
                 windows: [contextPopup]
                 onCleared: root.close()
             }
@@ -152,9 +186,9 @@ Item {
                 transform: Scale {
                     id: menuScale
                     origin.x: contextPopup.side === Edges.Right ? 0 : contextPopup.side === Edges.Left ? menuBackground.width : menuBackground.width / 2
-                    origin.y: contextPopup.side === Edges.Top ? menuBackground.height : menuBackground.height / 2
-                    xScale: DockStyle.vertical ? 0.01 : 0.8
-                    yScale: DockStyle.vertical ? 0.8 : 0.01
+                    origin.y: contextPopup.side === Edges.Top ? menuBackground.height : contextPopup.side === Edges.Bottom ? 0 : menuBackground.height / 2
+                    xScale: root.upright ? 0.01 : 0.8
+                    yScale: root.upright ? 0.8 : 0.01
                 }
 
                 Component.onCompleted: openAnim.start()
@@ -163,7 +197,7 @@ Item {
                     id: openAnim
                     NumberAnimation {
                         target: menuScale
-                        property: DockStyle.vertical ? "xScale" : "yScale"
+                        property: root.upright ? "xScale" : "yScale"
                         to: 1
                         duration: 500
                         easing.type: Easing.BezierSpline
@@ -171,7 +205,7 @@ Item {
                     }
                     NumberAnimation {
                         target: menuScale
-                        property: DockStyle.vertical ? "yScale" : "xScale"
+                        property: root.upright ? "yScale" : "xScale"
                         to: 1
                         duration: Appearance.animationCurves.expressiveDefaultSpatialDuration
                         easing.type: Easing.BezierSpline
@@ -211,10 +245,11 @@ Item {
                     }
 
                     ContextMenuSeparator {
-                        visible: root.hasDesktopActions
+                        visible: root.hasDesktopActions && !root.hasOwnNewWindow
                     }
 
                     ContextMenuItem {
+                        visible: !root.hasOwnNewWindow
                         iconName: "open_in_new"
                         label: Translation.tr("Open new instance")
                         enabled: root.desktopEntry !== null

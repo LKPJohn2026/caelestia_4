@@ -1,4 +1,4 @@
-// Ported from pctrade/end4-pC fdbcc08 (GPL-3.0-or-later as upstream), modules/ii/bar/DocktoPanel.qml; caelestia4 changes: reads end4pc.bar and end4pc.dock and End4PcAppearance, launches only through TaskbarApps (AppLauncher, installed desktop entry), no fuzzy entry lookup, pins without an entry hidden, pin, unpin and reorder through DockPins (kept per preset), PcRippleButton, no style editor
+// Ported from pctrade/end4-pC fdbcc08 (GPL-3.0-or-later as upstream), modules/ii/bar/DocktoPanel.qml; caelestia4 changes: reads end4pc.bar and end4pc.dock and End4PcAppearance, launches only through TaskbarApps (AppLauncher, installed desktop entry), no fuzzy entry lookup, pins without an entry hidden, a right click opens the dock's menu (no pin or unpin at once), reorder through DockPins and pin and unpin through that menu (kept per preset), PcRippleButton, no style editor
 import qs
 import qs.services
 import qs.modules.common
@@ -21,9 +21,13 @@ import Quickshell.Widgets
 //   that app open); hidden ones stay in the list and keep their place when the shown ones are dragged. Starting an
 //   app is only TaskbarApps.launch (AppLauncher with the installed entry); a pin is never run as a command and no
 //   entry is guessed from its name (critique D1).
-// - Right click pins or unpins, drag reorders; both go through DockPins: shown at once and kept for the preset in use
-//   (preset-import --set-pins). When they can only change for now, or an app cannot be pinned (no installed entry:
-//   its pin would be hidden), DockPins' toast says why.
+// - Right click opens the dock's menu for that app (widgets/DockContextMenu.qml: new window, move to a workspace, pin
+//   or unpin, close), for a pinned and for a running app; pinning is only in that menu. Drag reorders. Pins and their
+//   order go through DockPins: shown at once and kept for the preset in use (preset-import --set-pins). When they can
+//   only change for now, or an app cannot be pinned (no installed entry: its pin would be hidden), DockPins' toast
+//   says why.
+// - The menu behaves as a tray icon's on this bar (SysTray.qml), by the same means: this item is
+//   PopoutControl.openTray while it is open, and hears of a press on the bar through barPressed.
 // - The fork's right-press-and-hold opened its bar style editor, which writes the config; not ported (plan D5).
 Item {
     id: root
@@ -139,6 +143,7 @@ Item {
     }
 
     function _startPinnedItemDrag(index) {
+        menu.close()
         _suppressTranslateAnim = true
         dragSourceIndex = index
         _dragTargetIndex = index
@@ -235,6 +240,62 @@ Item {
             }
         }
         DockPins.setPins(full)
+    }
+
+    // caelestia4: one menu for the whole list, as the dock has, and not one per icon: the running apps' icons are all
+    // made again when any window opens or closes, and a menu of an icon's own would go with it. It opens away from the
+    // bar's edge, and the bar's window is in its grab, so that a press on the bar reaches the button there
+    DockContextMenu {
+        id: menu
+        edge: BarControl.barEdge
+        ownGrab: false
+        screen: root.QsWindow.window?.screen ?? null
+        // Top to bottom and left to right keep this bar: the menu would hang on the wrong side of it
+        onEdgeChanged: menu.close()
+    }
+    // While it is open no popout of Caelestia's and no menu of the tray opens beside it, and an auto-hiding bar stays
+    // shown (PopoutControl.openTray, as the tray)
+    readonly property bool menuOpen: menu.isOpen
+    onMenuOpenChanged: {
+        if (root.menuOpen) PopoutControl.openTray = root
+        else if (PopoutControl.openTray === root) PopoutControl.openTray = null
+    }
+    // The app went (its last window closed, and it is not pinned): its menu goes too. Later, not here: closing clears
+    // what this was read from, which is a binding loop. By a timer of this item's own: a delayed call would still
+    // run after the bar took this item down in the same moment
+    readonly property bool menuAppGone: menu.isOpen && menu.appToplevel === null
+    onMenuAppGoneChanged: if (root.menuAppGone) menuAppGoneTimer.restart()
+    Timer {
+        id: menuAppGoneTimer
+        interval: 0
+        onTriggered: if (root.menuAppGone) menu.close()
+    }
+    // For the focus grab, which the bar's window holds (BarPressWatch.qml): what is in it besides that window, and what a
+    // press outside both and Escape do
+    readonly property var menuWindows: [menu.window]
+    function closeOpen() { menu.close() }
+    function isMenuOf(appId) {
+        return menu.isOpen && TaskbarApps.keyOf(menu.appId) === TaskbarApps.keyOf(appId)
+    }
+    // A right click on an icon (`button` is its place in the list): its menu, or away with it when it is open already.
+    // A window that names no app has none: there is no entry to start or pin, and no app to find its windows by
+    function toggleMenu(button, appId) {
+        if (!appId) return
+        if (root.isMenuOf(appId)) menu.close()
+        else menu.open(button, appId)
+    }
+    // The bar was pressed at that place of its window while the menu is open (PopoutControl.pressed, before the item
+    // there hears of it): the menu closes, as with a press outside. Not on the icon whose menu it is: that icon's own
+    // click decides (closed here, a right click would open it again)
+    function barPressed(window, x, y) {
+        if (window !== root.QsWindow?.window) return
+        for (const icons of [pinnedRepeater, activeRepeater]) {
+            for (let i = 0; i < icons.count; i++) {
+                const icon = icons.itemAt(i)
+                if (icon && root.isMenuOf(icon.appId) && icon.contains(icon.mapFromItem(null, x, y))) return
+            }
+        }
+        menu.close()
     }
 
     Rectangle {
@@ -371,6 +432,7 @@ Item {
 
                         onClicked: {
                             if (root.dragging) return
+                            menu.close()
                             const entry = slotItem.appEntry
                             if (!entry || entry.toplevels.length === 0) {
                                 TaskbarApps.launch(slotItem.appId)
@@ -380,8 +442,8 @@ Item {
                             slotItem._lastFocused = next
                             entry.toplevels[next].activate()
                         }
-                        middleClickAction: () => { TaskbarApps.launch(slotItem.appId) }
-                        altAction:         () => { DockPins.togglePin(slotItem.appId) }
+                        middleClickAction: () => { menu.close(); TaskbarApps.launch(slotItem.appId) }
+                        altAction:         () => { root.toggleMenu(slotItem, slotItem.appId) }
 
                         contentItem: Item {
                             anchors.centerIn: parent
@@ -462,6 +524,7 @@ Item {
                 delegate: Item {
                     id: activeSlot
                     required property var modelData
+                    readonly property string appId: modelData.appId
 
                     property bool appIsActive: modelData.toplevels.find(t => t.activated) !== undefined
                     property int  _lastFocused: -1
@@ -475,16 +538,18 @@ Item {
                         hoverEnabled: true
 
                         onClicked: {
+                            menu.close()
                             if (activeSlot.modelData.toplevels.length === 0) return
                             const next = (activeSlot._lastFocused + 1) % activeSlot.modelData.toplevels.length
                             activeSlot._lastFocused = next
                             activeSlot.modelData.toplevels[next].activate()
                         }
                         middleClickAction: () => {
+                            menu.close()
                             TaskbarApps.launch(activeSlot.modelData.appId)
                         }
                         altAction: () => {
-                            DockPins.togglePin(activeSlot.modelData.appId)
+                            root.toggleMenu(activeSlot, activeSlot.appId)
                         }
 
                         contentItem: Item {

@@ -1,4 +1,4 @@
-// Ported from pctrade/end4-pC fdbcc08 (GPL-3.0-or-later as upstream), modules/common/widgets/StyledPopup.qml; caelestia4 changes: reads end4pc.bar and End4PcAppearance, no style-editor check, no glass layer, opens on the hovered bar's screen, held back while Caelestia's popout stands in for it
+// Ported from pctrade/end4-pC fdbcc08 (GPL-3.0-or-later as upstream), modules/common/widgets/StyledPopup.qml; caelestia4 changes: reads end4pc.bar and End4PcAppearance, no style-editor check, no glass layer, opens on the hovered bar's screen, takes no click once it closes, its window stays while the bar has the focus grab, held back while Caelestia's popout stands in for it
 import qs.services
 import qs.modules.common
 import qs.modules.end4pc
@@ -22,12 +22,29 @@ LazyLoader {
     // caelestia4: an item whose hover opens Caelestia's popout sets this from its caelestiaPopoutHold (bar/
     // CaelestiaPopoutHover.qml): true while that popout stands in for this one, false otherwise and with the feature off
     property bool caelestiaHeld: false
-    readonly property bool shouldShow: root.hoverTarget && root.hoverTarget.containsMouse && Config.options.end4pc.bar.tooltips.enable
+    property bool shouldShow: root.hoverTarget && root.hoverTarget.containsMouse && Config.options.end4pc.bar.tooltips.enable
         && (!Config.options.end4pc.bar.tooltips.clickToShow || ((root.hoverTarget.pressedButtons ?? Qt.LeftButton) & Qt.LeftButton))
         && !root.caelestiaHeld
     property bool closing: false
-    active: root.shouldShow || root.closing
-    onShouldShowChanged: if (!root.shouldShow && root.item) root.closing = true
+    // caelestia4: while a menu of the bar has the focus grab (End4PcState.grabWindow) the window of a closed popup stays,
+    // with nothing of it to see or to click, and goes once the grab has ended. It is a layer surface, and when one of
+    // those goes Hyprland gives the keyboard to the window below, grab or not: Escape no longer closed the menu, and an
+    // icon that was being pressed lost its click
+    property bool kept: false
+    active: root.shouldShow || root.closing || root.kept
+    onShouldShowChanged: {
+        if (root.shouldShow) root.kept = true
+        else if (root.item) root.closing = true
+        root.letGo()
+    }
+    function letGo() {
+        if (!root.shouldShow && !root.closing && End4PcState.grabWindow === null) root.kept = false
+    }
+    onClosingChanged: root.letGo()
+    property Connections grabWatch: Connections {
+        target: End4PcState
+        function onGrabWindowChanged() { root.letGo() }
+    }
 
     readonly property bool barVertical: Config.options.end4pc.bar.vertical
     readonly property string barEdge: {
@@ -218,8 +235,9 @@ LazyLoader {
             when: root.morph && root.group !== null && root.shouldShow
         }
 
+        // (none once it closes: its window can outlast what is seen of it, see `kept`)
         mask: Region {
-            item: inputArea
+            item: root.shouldShow ? inputArea : null
         }
         exclusionMode: ExclusionMode.Ignore
         exclusiveZone: 0

@@ -1,8 +1,7 @@
-// Ported from pctrade/end4-pC fdbcc08 (GPL-3.0-or-later as upstream), modules/ii/bar/SysTray.qml; caelestia4 changes: reads end4pc.bar and End4PcAppearance, PcRippleButton and the fork's StyledPopup, no style editor, a click on the bar reaches it while a menu or the overflow popup is open, the grab ends with them, and the popup closes when an icon in it opens its app
+// Ported from pctrade/end4-pC fdbcc08 (GPL-3.0-or-later as upstream), modules/ii/bar/SysTray.qml; caelestia4 changes: reads end4pc.bar and End4PcAppearance, PcRippleButton and the fork's StyledPopup, no style editor, a click on the bar reaches it while a menu or the overflow popup is open, Escape closes them, the focus grab is the bar's (BarPressWatch), the popup closes when an icon in it opens its app, and no tooltip shows over the app list's menu
 import QtQuick
 import QtQuick.Layouts
 import Quickshell
-import Quickshell.Hyprland
 import Quickshell.Services.SystemTray
 import qs.services
 import qs.modules.common
@@ -40,6 +39,8 @@ Item {
     // the app ended) has said nothing, but activeMenu turns null with it, and that ends the grab, which takes the keyboard
     // too
     property QtObject activeMenu: null
+    // No tooltip of an icon over an open menu: the tray's own, or one of another item of the bar (the app list's)
+    readonly property bool quiet: root.activeMenu !== null || (PopoutControl.openTray !== null && PopoutControl.openTray !== root)
     readonly property bool grabbing: root.trayOverflowOpen || root.activeMenu !== null
     onGrabbingChanged: {
         if (root.grabbing) PopoutControl.openTray = root
@@ -60,16 +61,12 @@ Item {
     // The popup took the place of a pinned icon's menu, or it went, and the menu of an icon in it goes too
     onTrayOverflowOpenChanged: root.closeMenu()
 
-    // A press outside the bar, the overflow popup and the open menu closes both. The bar's window is in the grab because
-    // Hyprland gives a press outside one to the grab's own window and only then ends the grab: a click on another icon
-    // would never reach it, and only close the menu. So a press on the bar is for barPressed
-    HyprlandFocusGrab {
-        active: root.grabbing
-        windows: [root.QsWindow?.window, trayOverflowLayout.QsWindow?.window, root.activeMenu]
-        onCleared: {
-            root.trayOverflowOpen = false
-            root.closeMenu()
-        }
+    // For the focus grab, which the bar's window holds (BarPressWatch.qml): what is in it besides that window, and what a
+    // press outside all of them and Escape do
+    readonly property var menuWindows: [trayOverflowLayout.QsWindow?.window, root.activeMenu]
+    function closeOpen() {
+        root.trayOverflowOpen = false
+        root.closeMenu()
     }
 
     // The bar was pressed at that place of its window (PopoutControl.pressed, before the item there hears of it) while
@@ -143,7 +140,8 @@ Item {
             StyledPopup {
                 id: overflowPopup
                 hoverTarget: overflowAnchor
-                active: overflowAnchor.containsMouse || overflowPopup.closing
+                // (also with the hover popups turned off in the preset)
+                shouldShow: overflowAnchor.containsMouse
 
                 GridLayout {
                     id: trayOverflowLayout
@@ -159,7 +157,7 @@ Item {
                         delegate: SysTrayItem {
                             required property SystemTrayItem modelData
                             item: modelData
-                            quiet: root.activeMenu !== null
+                            quiet: root.quiet
                             // The app's window comes up: the popup would stay over it, and its grab keep the keyboard
                             onActivated: root.trayOverflowOpen = false
                             Layout.fillHeight: !root.vertical
@@ -178,7 +176,7 @@ Item {
             delegate: SysTrayItem {
                 required property SystemTrayItem modelData
                 item: modelData
-                quiet: root.activeMenu !== null
+                quiet: root.quiet
                 Layout.alignment: Qt.AlignVCenter | Qt.AlignHCenter
                 Layout.fillHeight: !root.vertical
                 Layout.fillWidth: root.vertical

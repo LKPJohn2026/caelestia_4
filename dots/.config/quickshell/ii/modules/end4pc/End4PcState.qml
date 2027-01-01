@@ -284,6 +284,8 @@ Singleton {
     readonly property bool startupLockPending: false
     // The fork's right-click bar style editor writes to config; it is not ported (plan D5), so it is never open.
     readonly property bool barStyleEditorOpen: false
+    // The bar window whose focus grab is up (bar/BarPressWatch.qml), else null. StyledPopup keeps its window meanwhile
+    property QtObject grabWindow: null
     // The fork's drop shelf and equalizer windows are not ported; their bar and dock entry points read these and stay
     // closed.
     property bool dropShelfOpen: false
