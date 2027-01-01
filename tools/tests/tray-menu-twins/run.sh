@@ -4,7 +4,7 @@
 # both with an empty title). Caelestia's tray menu popouts were named after the icon's id, so with two such apps one
 # name stood for two menus: hovering either icon made both active, one drawn over the other, on Caelestia's own bar and
 # on a preset's end-4 bar alike (owner's report, 2026-12-31). The end-4 bar opens none of them any more: a tray icon there
-# has one menu, end-4's, by a left click (the owner's choice of the same day).
+# has one menu, end-4's, by a right click (the owner's choice, 2027-01-01).
 # The icons here are real programs (end4-popouts' trayapps.cpp: a StatusNotifierItem with a com.canonical.dbusmenu menu,
 # built here) on the test's private D-Bus, and the Quickshell under test is their watcher. shell.qml builds Caelestia's
 # real popout wrapper (Content, TrayMenu), Caelestia's real bar and the end-4 bar's real tray.
@@ -16,7 +16,7 @@
 #   - one of three quits while another one's menu is open: that menu stays, alone;
 #   - one quits while its own menu is open: no other program's menu shows in its place;
 #   - a new one after that: it gets a name of its own, never that of one that left, and the one that stayed keeps its.
-# A preset's end-4 bar, for every icon: a hover opens no popout of Caelestia's (one asked for by name is seen), and a left
+# A preset's end-4 bar, for every icon: a hover opens no popout of Caelestia's (one asked for by name is seen), and a right
 # click opens exactly one menu, end-4's, with that icon's own entries; the same click closes it.
 #   - ids as above, two icons with one id, then three;
 #   - after pinning moved other icons off the bar, and the twins themselves behind the overflow button and back;

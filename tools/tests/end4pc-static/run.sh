@@ -62,7 +62,7 @@
 #      switch or without a bar that is really up, opening beside the island's panel (open or shrinking), under the lock
 #      or on a hidden bar, or not closing on the switch, the bar going, any edge change, the island (at once), Super+J
 #      and both locks (screenLocked and hyprlockAt); an end-4 tooltip of a mapped item not held back through
-#      caelestiaPopoutHold; a tray icon with any menu but end-4's, opened by anything but a left click (or any click, where
+#      caelestiaPopoutHold; a tray icon with any menu but end-4's, opened by anything but a right click (or any click, where
 #      it is only a menu), a popout beside an open tray menu, or a grab of the tray's that outlives its menu or swallows
 #      a click on another icon; an auto-hiding bar not kept shown under its popout, a press on the bar that a held popout never hears of, or a bar window that does not say where it ends; an island
 #      file knowing of any of this
@@ -620,15 +620,15 @@ for f, pop in (("bar/BatteryIndicator.qml", "BatteryPopup"), ("bar/Bluetooth.qml
 icons = code("bar/SystemIcons.qml")
 if "property bool caelestiaPopoutHold: false\n" not in icons or not re.search(r"StyledToolTip \{[^}]*?extraVisibleCondition: !root\.caelestiaPopoutHold\n", icons, re.S):
     bad.append("  SystemIcons.qml: a peripheral's tooltip shows beside Caelestia's battery popout")
-# a tray icon: a left click is its menu (any click, where it is only a menu), anything else activates, on the click alone,
+# a tray icon: a right click is its menu (any click, where it is only a menu), anything else activates, on the click alone,
 # and its tooltip is not there beside the menu
 click = re.search(r"onClicked: \(event\) => \{(.*?)\n    \}", item, re.S)
 if re.sub(r"\s+", " ", click.group(1) if click else "").strip() != (
-        "const wantsMenu = item.hasMenu && (event.button === Qt.LeftButton || item.onlyMenu); const wasShown = root.menuShown; "
-        "if (wasShown) menu.item.close(); if (!wantsMenu) item.activate(); else if (!wasShown) menu.open();") \
+        "const wantsMenu = item.hasMenu && (event.button === Qt.RightButton || item.onlyMenu); const wasShown = root.menuShown; "
+        "if (wasShown) menu.item.close(); if (!wantsMenu) { item.activate(); root.activated(); } else if (!wasShown) menu.open();") \
         or item.count("activate()") != 1 or item.count("menu.open()") != 1 or "onPressed" in item or "onReleased" in item \
         or "acceptedButtons: Qt.LeftButton | Qt.RightButton\n" not in item or "readonly property bool menuShown: menu.active\n" not in item:
-    bad.append("  SysTrayItem.qml: not the decided clicks (left: the menu; right: activate; no menu: activate; only a menu: the menu)")
+    bad.append("  SysTrayItem.qml: not the decided clicks (right: the menu; left: activate; no menu: activate; only a menu: the menu)")
 if "extraVisibleCondition: root.containsMouse && !root.quiet\n" not in item or tray.count("quiet: root.activeMenu !== null\n") != 2:
     bad.append("  SysTrayItem.qml: no end-4 tooltip on hover, or one over the open menu")
 # the tray's grab: there as long as the popup or a menu is (a menu destroyed with its icon turns the property null), with

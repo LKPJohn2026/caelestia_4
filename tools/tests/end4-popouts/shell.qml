@@ -1229,7 +1229,7 @@ ShellRoot {
         });
         wait("monitor: closed", () => root.isClosed());
 
-        // ================= the tray: every icon has one menu, end-4's, and a left click opens it
+        // ================= the tray: every icon has one menu, end-4's, and a right click opens it
         step("tray: the apps start", () => {
             Config.options.tray.invertPinnedItems = false;
             Config.options.tray.pinnedItems = ["e4-app", "e4-plain", "e4-only"];
@@ -1243,46 +1243,48 @@ ShellRoot {
             check(icon.containsMouse && root.trayTip("e4-app") === "e4-app" && !gTray.popoutHover.live && !p.hasCurrent && driver.owner === "",
                 `tray: a hover shows the end-4 tooltip with the app's name ("${root.trayTip("e4-app")}"), and opens no popout of Caelestia's`);
             check(root.trayMenus() === "", "tray: a hover opens no menu");
-            root.trayClick("e4-app", Qt.LeftButton);
-            check(root.trayMenus() === "app" && root.trayTip("e4-app") === "", `tray: a left click opens the icon's menu, in place of its tooltip (${root.trayMenus()})`);
+            root.trayClick("e4-app", Qt.RightButton);
+            check(root.trayMenus() === "app" && root.trayTip("e4-app") === "", `tray: a right click opens the icon's menu, in place of its tooltip (${root.trayMenus()})`);
         });
         wait("tray: the menu's window is up", () => !!gTray.loadedWidget.activeMenu?.backingWindowVisible);
         step("tray: the same icon again", () => {
-            check(root.trayIcon("e4-app").item.title === "", "tray: the left click did not activate the app");
+            check(root.trayIcon("e4-app").item.title === "", "tray: the right click did not activate the app");
             check(root.grabHas(barWin) && root.grabHas(gTray.loadedWidget.activeMenu),
                 "tray: the bar's window is in the menu's grab: a press on the bar reaches the icon under it, and does not end the grab first");
-            root.trayClick("e4-app", Qt.LeftButton);
-            check(root.trayMenus() === "", "tray: a left click on the icon whose menu is open closes it");
+            root.trayClick("e4-app", Qt.RightButton);
+            check(root.trayMenus() === "", "tray: a right click on the icon whose menu is open closes it");
         });
         step("tray: closed for good", () => {
             check(root.trayMenus() === "" && !gTray.loadedWidget.activeMenu, "tray: and it does not come back");
-            root.trayClick("e4-app", Qt.LeftButton);
+            root.trayClick("e4-app", Qt.RightButton);
+            root.trayClick("e4-only", Qt.RightButton);
+            check(root.trayMenus() === "only", `tray: a right click on another icon moves to that one's menu (${root.trayMenus()})`);
             root.trayClick("e4-only", Qt.LeftButton);
-            check(root.trayMenus() === "only", `tray: a left click on another icon moves to that one's menu (${root.trayMenus()})`);
-            root.trayClick("e4-only", Qt.RightButton);
-            check(root.trayMenus() === "", "tray: an item that is only a menu: a right click closes it too");
-            root.trayClick("e4-only", Qt.RightButton);
+            check(root.trayMenus() === "", "tray: an item that is only a menu: a left click closes it too");
+            root.trayClick("e4-only", Qt.LeftButton);
             check(root.trayMenus() === "only", "tray: and opens it");
-            root.trayClick("e4-only", Qt.LeftButton);
-            check(root.trayMenus() === "", "tray: and a left click closes that");
+            root.trayClick("e4-only", Qt.RightButton);
+            check(root.trayMenus() === "", "tray: and a right click closes that");
+            root.trayClick("e4-app", Qt.LeftButton);
+            root.trayClick("e4-plain", Qt.RightButton);
+            check(root.trayMenus() === "", "tray: a left click, or a right click on an item with no menu, opens none");
+        });
+        wait("tray: a left click opens the app's window", () => root.trayIcon("e4-app").item.title === "activated 1");
+        wait("tray: so does a right click with no menu", () => root.trayIcon("e4-plain").item.title === "activated 1");
+        step("tray: activating", () => {
+            check(root.trayIcon("e4-only").item.title === "", "tray: a left click activates the app, a right click one with no menu, and nothing activates an item that is only a menu");
             root.trayClick("e4-app", Qt.RightButton);
             root.trayClick("e4-plain", Qt.LeftButton);
-            check(root.trayMenus() === "", "tray: a right click, or a left click on an item with no menu, opens none");
-        });
-        wait("tray: a right click opens the app's window", () => root.trayIcon("e4-app").item.title === "activated 1");
-        wait("tray: so does a left click with no menu", () => root.trayIcon("e4-plain").item.title === "activated 1");
-        step("tray: activating", () => {
-            check(root.trayIcon("e4-only").item.title === "", "tray: a right click activates the app, a left click one with no menu, and nothing activates an item that is only a menu");
-            root.trayClick("e4-plain", Qt.RightButton);
-            root.trayClick("e4-app", Qt.LeftButton);
+            check(root.trayMenus() === "", "tray: a left click on another icon closes the open menu");
             root.trayClick("e4-app", Qt.RightButton);
-            check(root.trayMenus() === "", "tray: a right click on the icon whose menu is open closes the menu");
+            root.trayClick("e4-app", Qt.LeftButton);
+            check(root.trayMenus() === "", "tray: a left click on the icon whose menu is open closes the menu");
         });
         wait("tray: and activates", () => root.trayIcon("e4-app").item.title === "activated 2" && root.trayIcon("e4-plain").item.title === "activated 2");
 
         // ----- while a menu is open no icon of the tray shows its tooltip, which would be drawn over the menu
         step("tray: no tooltip beside a menu", () => {
-            root.trayClick("e4-app", Qt.LeftButton);
+            root.trayClick("e4-app", Qt.RightButton);
             const other = root.trayIcon("e4-only");
             root.moveTo(other, other.width / 2, other.height / 2);
             check(root.trayMenus() === "app" && other.containsMouse && root.trayTip("e4-only") === "",
@@ -1293,7 +1295,7 @@ ShellRoot {
         });
 
         // ----- an entry the app has turned off (each menu's second one) is grey and does nothing
-        step("tray: entries: a menu", () => root.trayClick("e4-only", Qt.LeftButton));
+        step("tray: entries: a menu", () => root.trayClick("e4-only", Qt.RightButton));
         wait("tray: entries: there", () => root.trayRows("e4-only").length === 2 && root.trayGrown("e4-only") && !!root.trayMenu("e4-only").backingWindowVisible);
         step("tray: entries", () => {
             const [on, off] = root.trayRows("e4-only");
@@ -1317,11 +1319,11 @@ ShellRoot {
             check(root.hover(gIcons, "audio") && p.hasCurrent, "tray: another item's popout is open");
             root.leave(gIcons);
             check(p.hasCurrent && driver.owner === hookIcons.owner, "tray: and still is in the hand-off after the pointer left it");
-            root.trayClick("e4-app", Qt.LeftButton);
+            root.trayClick("e4-app", Qt.RightButton);
             check(!p.hasCurrent && driver.owner === "" && root.trayMenus() === "app", "tray: a menu that opens closes it at once");
             check(P.openOn(root.screen0), "tray: an auto-hiding bar stays shown under the menu");
             check(!root.hover(gIcons, "audio") && !p.hasCurrent && hookIcons.retry.running, "tray: no popout opens beside an open menu");
-            root.trayClick("e4-app", Qt.LeftButton);
+            root.trayClick("e4-app", Qt.RightButton);
         });
         wait("tray: the popout the pointer rests on opens after the menu", () => p.hasCurrent && p.currentName === "audio" && hookIcons.owns);
         step("tray: the popout after the menu", () => {
@@ -1332,20 +1334,20 @@ ShellRoot {
 
         step("tray: a press elsewhere", () => {
             const before = root.pressed1;
-            root.trayClick("e4-app", Qt.LeftButton);
+            root.trayClick("e4-app", Qt.RightButton);
             root.click(button1);
             check(root.trayMenus() === "" && root.pressed1 === before + 1, "tray: a press elsewhere on the bar closes the menu, and the button still does its own thing");
-            root.trayClick("e4-app", Qt.LeftButton);
+            root.trayClick("e4-app", Qt.RightButton);
             mouse.mouseClick(barArea, 150, 50, Qt.LeftButton, Qt.NoModifier, -1);
             check(root.trayMenus() === "", "tray: so does a press on the empty bar");
-            root.trayClick("e4-app", Qt.LeftButton);
+            root.trayClick("e4-app", Qt.RightButton);
             root.trayGrab().cleared();
             check(root.trayMenus() === "" && !gTray.loadedWidget.activeMenu, "tray: and a press outside all of it");
         });
 
         // ----- the icons behind the overflow button
         step("tray: overflow", () => {
-            root.trayClick("e4-app", Qt.LeftButton);
+            root.trayClick("e4-app", Qt.RightButton);
             root.click(root.trayButton());
             check(gTray.loadedWidget.trayOverflowOpen && root.trayMenus() === "", "tray: the overflow button opens its popup, and a pinned icon's menu makes way");
         });
@@ -1353,18 +1355,18 @@ ShellRoot {
         step("tray: overflow menus", () => {
             const tray = gTray.loadedWidget;
             check(root.grabHas(root.trayPopup().item) && root.grabHas(barWin), "tray: the popup and the bar are in the grab");
-            root.trayClick("e4-over1", Qt.LeftButton);
+            root.trayClick("e4-over1", Qt.RightButton);
             check(root.trayMenus() === "over1" && root.grabHas(tray.activeMenu) && root.grabHas(root.trayPopup().item),
-                `tray: a left click on an icon in the popup opens its end-4 menu (${root.trayMenus()})`);
-            root.trayClick("e4-over2", Qt.LeftButton);
+                `tray: a right click on an icon in the popup opens its end-4 menu (${root.trayMenus()})`);
+            root.trayClick("e4-over2", Qt.RightButton);
             check(root.trayMenus() === "over2" && tray.trayOverflowOpen, `tray: on another one there, it moves to that one's (${root.trayMenus()})`);
-            root.trayClick("e4-over2", Qt.LeftButton);
+            root.trayClick("e4-over2", Qt.RightButton);
             check(root.trayMenus() === "" && tray.trayOverflowOpen && P.openTray === tray,
                 "tray: on the same one it closes, and the popup stays, still closing with a press outside it");
-            root.trayClick("e4-over1", Qt.LeftButton);
+            root.trayClick("e4-over1", Qt.RightButton);
             tray.activeMenu.close();
             check(root.trayMenus() === "" && tray.trayOverflowOpen && P.openTray === tray, "tray: the same after an entry of the menu was chosen");
-            root.trayClick("e4-over1", Qt.LeftButton);
+            root.trayClick("e4-over1", Qt.RightButton);
             root.trayGrab().cleared();
             check(!root.trayOpen() && !P.openTray, "tray: a press outside closes the popup and the menu of its icon");
         });
@@ -1372,11 +1374,11 @@ ShellRoot {
         wait("tray: overflow tooltips: it is up", () => !!root.trayPopup().item?.backingWindowVisible && !!root.trayIcon("e4-over2").QsWindow?.window);
         step("tray: overflow tooltips", () => {
             const other = root.trayIcon("e4-over2");
-            root.trayClick("e4-over1", Qt.LeftButton);
+            root.trayClick("e4-over1", Qt.RightButton);
             root.moveTo(other, other.width / 2, other.height / 2);
             check(root.trayMenus() === "over1" && other.containsMouse && root.trayTip("e4-over2") === "",
                 `tray: in the popup too, no tooltip on another icon while a menu is open ("${root.trayTip("e4-over2")}")`);
-            root.trayClick("e4-over1", Qt.LeftButton);
+            root.trayClick("e4-over1", Qt.RightButton);
             root.moveTo(other, other.width / 2, other.height / 2);
             check(root.trayMenus() === "" && gTray.loadedWidget.trayOverflowOpen && root.trayTip("e4-over2") === "e4-over2",
                 `tray: and it is there with the menu closed ("${root.trayTip("e4-over2")}")`);
@@ -1385,28 +1387,38 @@ ShellRoot {
         step("tray: overflow and the bar", () => {
             const tray = gTray.loadedWidget;
             root.click(root.trayButton());
-            root.trayClick("e4-over1", Qt.LeftButton);
-            root.trayClick("e4-app", Qt.LeftButton);
+            root.trayClick("e4-over1", Qt.RightButton);
+            root.trayClick("e4-app", Qt.RightButton);
             check(root.trayMenus() === "app" && !tray.trayOverflowOpen, `tray: a pinned icon's menu takes the place of the popup and its menu (${root.trayMenus()})`);
             root.click(root.trayButton());
-            root.trayClick("e4-over1", Qt.LeftButton);
+            root.trayClick("e4-over1", Qt.RightButton);
             root.click(root.trayButton());
             check(!root.trayOpen() && !P.openTray, "tray: the overflow button closes its popup, with the menu in it");
             root.click(root.trayButton());
             root.click(button1);
             check(!root.trayOpen(), "tray: a press elsewhere on the bar closes the popup");
         });
+        // ----- opening an app from the popup: it, a menu in it and the grab (the keyboard) make way for the app's window
+        step("tray: overflow: opening an app: the popup", () => root.click(root.trayButton()));
+        wait("tray: overflow: opening an app: it is up", () => !!root.trayPopup().item?.backingWindowVisible && !!root.trayIcon("e4-over2").QsWindow?.window);
+        step("tray: overflow: opening an app", () => {
+            root.trayClick("e4-over1", Qt.RightButton);
+            check(root.trayMenus() === "over1" && root.trayIcon("e4-over2").item.title === "", "tray: a menu is open in the popup, and no app there was opened yet");
+            root.trayClick("e4-over2", Qt.LeftButton);
+            check(!root.trayOpen() && !P.openTray, `tray: a left click on another icon there closes the menu and the popup (${root.trayMenus()})`);
+        });
+        wait("tray: overflow: the app is opened", () => SystemTray.items.values.find(i => i.id === "e4-over2")?.title === "activated 1");
 
         // ----- an icon that goes while its menu is open: nothing may keep the grab (and with it the keyboard)
         step("tray: unpinned", () => {
-            root.trayClick("e4-app", Qt.LeftButton);
+            root.trayClick("e4-app", Qt.RightButton);
             check(P.openTray === gTray.loadedWidget && root.trayMenus() === "app", "tray: a menu is open");
             Config.options.tray.pinnedItems = ["e4-plain", "e4-only"];
         });
         wait("tray: unpinned from its own menu, the grab is over", () => !P.openTray && !gTray.loadedWidget.activeMenu && root.trayMenus() === "");
         step("tray: the app goes", () => {
             gTray.loadedWidget.vertical = true;
-            root.trayClick("e4-only", Qt.LeftButton);
+            root.trayClick("e4-only", Qt.RightButton);
             check(P.openTray === gTray.loadedWidget && root.trayMenus() === "only", "tray: the same click in a vertical bar's tray");
             trayApps.running = false;
         });

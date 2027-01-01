@@ -1,4 +1,4 @@
-// Ported from pctrade/end4-pC fdbcc08 (GPL-3.0-or-later as upstream), modules/ii/bar/SysTrayItem.qml; caelestia4 changes: reads end4pc.bar for the menu and tooltip side, no style editor, the menu on a left click and activating on a right one, no tooltip while a menu of its tray is open
+// Ported from pctrade/end4-pC fdbcc08 (GPL-3.0-or-later as upstream), modules/ii/bar/SysTrayItem.qml; caelestia4 changes: reads end4pc.bar for the menu and tooltip side, no style editor, says when it activated, no tooltip while a menu of its tray is open
 pragma ComponentBehavior: Bound
 import QtQuick
 import Quickshell
@@ -11,9 +11,10 @@ import qs.modules.common.widgets
 import qs.modules.common.functions
 
 // caelestia4: one tray icon of the end-4 bar, in the bar or in the overflow popup. Its one menu (SysTrayMenu) opens on
-// the side away from the bar's edge, by a left click (the owner's choice, 2026-12-31; the fork's was the right one), and
-// the same click closes it again. A right click activates the item (opens the app's window). An item with no menu is
-// activated by both buttons, one that is only a menu opens it by both. The icon tint is the owner's tray.monochromeIcons.
+// the side away from the bar's edge, by a right click, and the same click closes it again. A left click activates the item
+// (opens the app's window), as in the fork and on Caelestia's own bar (the owner's choice, 2027-01-01). An item with no
+// menu is activated by both buttons, one that is only a menu opens it by both. The icon tint is the owner's
+// tray.monochromeIcons.
 MouseArea {
     id: root
     required property SystemTrayItem item
@@ -25,17 +26,20 @@ MouseArea {
 
     signal menuOpened(qsWindow: var)
     signal menuClosed(qsWindow: var)
+    signal activated()
 
     hoverEnabled: true
     acceptedButtons: Qt.LeftButton | Qt.RightButton
     implicitWidth: Appearance.scaled(20)
     implicitHeight: Appearance.scaled(20)
     onClicked: (event) => {
-        const wantsMenu = item.hasMenu && (event.button === Qt.LeftButton || item.onlyMenu);
+        const wantsMenu = item.hasMenu && (event.button === Qt.RightButton || item.onlyMenu);
         const wasShown = root.menuShown;
         if (wasShown) menu.item.close();
-        if (!wantsMenu) item.activate();
-        else if (!wasShown) menu.open();
+        if (!wantsMenu) {
+            item.activate();
+            root.activated();
+        } else if (!wasShown) menu.open();
     }
     onEntered: {
         tooltip.text = TrayService.getTooltipForItem(root.item);

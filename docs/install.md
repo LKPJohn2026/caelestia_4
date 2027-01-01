@@ -161,7 +161,7 @@ middle of the bar and, if the preset turns it on, end-4's dock. Each installed p
   icon and the network speed open the network list (with its password step); bluetooth, the battery (and a low mouse
   or keyboard battery), the keyboard layout, the updates counter, the AI limits and the window title (the window's
   details) open theirs. A click does what it did before: the status icons still open the sidebar. Tray icons are not
-  part of this: a left click on one opens end-4's menu, a right click opens the app, and hovering shows end-4's
+  part of this: a left click on one opens the app, a right click opens end-4's menu, and hovering shows end-4's
   tooltip (an icon with no menu opens its app on both clicks, one that is only a menu opens that). The popout takes
   the place of end-4's own tooltip for that button, and it never shows together with the island's panel. Nexus →
   Panels → Preset bar → **Caelestia popouts on hover** turns it off; end-4's tooltips are back then.

@@ -20,8 +20,8 @@
 #     switch going off while a popout is open, and every tooltip free again then;
 #   - the island and the lock also cut short a popout that is already closing;
 #   - the tray, with real icons of stand-in apps (trayapps.cpp): a hover shows the end-4 tooltip and no popout; one menu an
-#     icon, end-4's, by a left click, in the bar and behind the overflow button; a right click activates, as a left click
-#     does where there is no menu; an item that is only a menu opens it by both; the same icon again, another icon, the
+#     icon, end-4's, by a right click, in the bar and behind the overflow button; a left click activates, as a right click
+#     does where there is no menu, and closes the overflow popup; an item that is only a menu opens it by both; the same icon again, another icon, the
 #     overflow button, a press elsewhere on the bar or outside it, and the icon going all end it, and no popout of
 #     Caelestia's is open beside it, nor the tooltip of any icon; an entry the app has turned off is grey and does nothing;
 #   - the Caelestia bar coming back while a popout still closes, or is detached: its own popout opens on the left edge;

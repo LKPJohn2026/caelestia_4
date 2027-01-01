@@ -7,7 +7,7 @@
 //  - Caelestia's own bar (bar/Bar.qml, whole): the pointer comes onto an icon the way drawers/Interactions.qml says it,
 //    bar.checkPopout(y), with the y of the icon as painted, and Caelestia's menu opens;
 //  - the end-4 bar's real tray (end4pc/bar/SysTray.qml in its BarGroup) with its overflow popup: real mouse events
-//    (QtTest's TestEvent) on the icon as painted. A hover opens nothing there, a left click end-4's menu.
+//    (QtTest's TestEvent) on the icon as painted. A hover opens nothing there, a right click end-4's menu.
 // What is on screen is read from the two sides themselves: of Caelestia's, Content's tray popouts (the Loaders with a
 // tray item), which of them are active, and the entries' texts in what they loaded; of end-4's, the icons whose menu is
 // there and the entries' texts in those menus' windows. Each program's entries start with its own label.
@@ -401,10 +401,10 @@ ShellRoot {
         mouse.mouseMove(icon, icon.width / 2, icon.height / 2, -1, Qt.NoButton, Qt.NoModifier);
         return icon.containsMouse;
     }
-    function eClick(item: var): bool {
+    function eClick(item: var, button = Qt.LeftButton): bool {
         if (!item)
             return false;
-        mouse.mouseClick(item, item.width / 2, item.height / 2, Qt.LeftButton, Qt.NoModifier, -1);
+        mouse.mouseClick(item, item.width / 2, item.height / 2, button, Qt.NoModifier, -1);
         return true;
     }
     // The pointer off every icon, on the empty end of the bar
@@ -544,7 +544,7 @@ ShellRoot {
         };
 
         // The end-4 bar, one icon, in the bar or in the open overflow popup: the pointer comes onto it and stays longer
-        // than a popout needs to come up (hoverCase sees one in that time), and there is none, nor any menu. Then a left
+        // than a popout needs to come up (hoverCase sees one in that time), and there is none, nor any menu. Then a right
         // click: exactly one menu, end-4's, with that program's entries. The same click again closes it
         const clickCase = (who, when, desc) => {
             const label = () => typeof who === "function" ? who() : who;
@@ -555,16 +555,16 @@ ShellRoot {
             pause(what + ": the pointer rests", 700);
             step(what + ": hovered", () => {
                 check(root.closed() && driver.owner === "" && root.eNoMenu(), `${what}: a hover opens no popout of Caelestia's, and no menu (${root.say(root.look())}; ${root.eSay(root.eLook())})`);
-                root.eClick(root.eIcon(label()));
+                root.eClick(root.eIcon(label()), Qt.RightButton);
             });
             wait(what + ": a click opens a menu", () => root.eLook().up > 0 && root.eLook().entries.length > 0, () => root.eSay(root.eLook()));
             pause(what + ": settled", 300);
             step(what + ": clicked", () => {
                 const seen = root.eLook();
                 console.log(`SEEN ${what}: ${root.eSay(seen)}`);
-                check(root.eOwnOnly(seen, label()), `${what}: a left click opens exactly one end-4 menu, ${label()}'s own (${root.eSay(seen)})`);
+                check(root.eOwnOnly(seen, label()), `${what}: a right click opens exactly one end-4 menu, ${label()}'s own (${root.eSay(seen)})`);
                 check(root.closed() && driver.owner === "", `${what}: and no popout of Caelestia's beside it`);
-                root.eClick(root.eIcon(label()));
+                root.eClick(root.eIcon(label()), Qt.RightButton);
                 check(root.eNoMenu(), `${what}: the same click again closes it`);
                 root.eLeave();
             });
@@ -806,7 +806,7 @@ ShellRoot {
         const eOther = "end-4 bar, one of three quits, another's menu open";
         step(eOther + ": a click on the first icon", () => {
             ends(root.eOrder());
-            root.eClick(root.eIcon(first));
+            root.eClick(root.eIcon(first), Qt.RightButton);
         });
         wait(eOther + ": the menu comes up", () => root.eOwnOnly(root.eLook(), first), () => root.eSay(root.eLook()));
         step(eOther + ": the last one quits", () => root.endIcon(last));
@@ -816,7 +816,7 @@ ShellRoot {
             const seen = root.eLook();
             console.log(`SEEN ${last} quit while ${first}'s end-4 menu was open: ${root.eSay(seen)}`);
             check(root.eOwnOnly(seen, first) && root.closed(), `${eOther} (${last} quits, ${first}'s is open): that menu stays, alone (${root.eSay(seen)})`);
-            root.eClick(root.eIcon(first));
+            root.eClick(root.eIcon(first), Qt.RightButton);
             check(root.eNoMenu(), `${eOther}: a click on its icon still closes it`);
         });
         for (const which of ["first", "last"])
@@ -825,7 +825,7 @@ ShellRoot {
         const eOwn = "end-4 bar, one of two quits, its own menu open";
         step(eOwn + ": a click on the last icon", () => {
             ends(root.eOrder());
-            root.eClick(root.eIcon(last));
+            root.eClick(root.eIcon(last), Qt.RightButton);
         });
         wait(eOwn + ": the menu comes up", () => root.eOwnOnly(root.eLook(), last), () => root.eSay(root.eLook()));
         step(eOwn + ": it quits", () => {
@@ -853,7 +853,7 @@ ShellRoot {
         step(eBack + ": the popup", () => root.eClick(root.eButton()));
         wait(eBack + ": the popup is up", () => root.ePopupUp() && !!root.eIcon("Hotel").QsWindow?.window);
         pause(eBack + ": laid out", 300);
-        step(eBack + ": a click", () => root.eClick(root.eIcon("Hotel")));
+        step(eBack + ": a click", () => root.eClick(root.eIcon("Hotel"), Qt.RightButton));
         wait(eBack + ": the menu comes up", () => root.eOwnOnly(root.eLook(), "Hotel"), () => root.eSay(root.eLook()));
         step(eBack + ": the other quits", () => root.endIcon(first));
         wait(eBack + ": its icon is gone", () => SystemTray.items.values.length === 3 && !root.icon(first));

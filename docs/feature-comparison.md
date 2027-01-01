@@ -44,7 +44,7 @@ Status legend:
 | Active window title + window-info popout | ✅ C | the title can be hidden (upstream PR #2097) |
 | Status icons: audio, mic, keyboard layout, network, Bluetooth, battery, Caps/Num lock | ✅ C | Volume icon enabled by default here |
 | Privacy (mic / screen in use) and updates icons | ✅ E→C | end-4 features added to Caelestia's status icons |
-| Popouts: audio (devices + per-app mixer), network (+ Wi-Fi password), Bluetooth, battery, keyboard layout, lock status, tray menus | ✅ C | per-app mixer is end-4's, in the audio popout. On a preset's end-4 bar, hovering opens these too, except lock status and the tray menus: there a left click on a tray icon opens end-4's menu and a right click opens the app |
+| Popouts: audio (devices + per-app mixer), network (+ Wi-Fi password), Bluetooth, battery, keyboard layout, lock status, tray menus | ✅ C | per-app mixer is end-4's, in the audio popout. On a preset's end-4 bar, hovering opens these too, except lock status and the tray menus: there a left click on a tray icon opens the app and a right click opens end-4's menu |
 | System tray (compact mode, recolour, icon substitutions) | ✅ C | caelestia4-sni-watcher owns the tray watcher so icons survive shell restarts (was kded6's, Plasma) |
 | Scroll actions on the bar (workspaces, volume, brightness) | ✅ C | |
 | Hide / show bar (Super+J), persistent or edge-reveal | ✅ C | with a preset's end-4 bar up, Super+J hides and shows that bar on the focused screen instead |

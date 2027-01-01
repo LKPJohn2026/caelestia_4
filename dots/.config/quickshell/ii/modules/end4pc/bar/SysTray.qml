@@ -1,4 +1,4 @@
-// Ported from pctrade/end4-pC fdbcc08 (GPL-3.0-or-later as upstream), modules/ii/bar/SysTray.qml; caelestia4 changes: reads end4pc.bar and End4PcAppearance, PcRippleButton and the fork's StyledPopup, no style editor, a click on the bar reaches it while a menu or the overflow popup is open, and the grab ends with them
+// Ported from pctrade/end4-pC fdbcc08 (GPL-3.0-or-later as upstream), modules/ii/bar/SysTray.qml; caelestia4 changes: reads end4pc.bar and End4PcAppearance, PcRippleButton and the fork's StyledPopup, no style editor, a click on the bar reaches it while a menu or the overflow popup is open, the grab ends with them, and the popup closes when an icon in it opens its app
 import QtQuick
 import QtQuick.Layouts
 import Quickshell
@@ -160,6 +160,8 @@ Item {
                             required property SystemTrayItem modelData
                             item: modelData
                             quiet: root.activeMenu !== null
+                            // The app's window comes up: the popup would stay over it, and its grab keep the keyboard
+                            onActivated: root.trayOverflowOpen = false
                             Layout.fillHeight: !root.vertical
                             Layout.fillWidth: root.vertical
                             onMenuClosed: (qsWindow) => root.menuClosed(qsWindow)
