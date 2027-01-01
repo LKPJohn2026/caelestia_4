@@ -2,7 +2,8 @@
 # caelestia4: set up the uwsm-managed Hyprland session ("Hyprland (uwsm-managed)" at the login screen).
 # Idempotent; run again after pulling. Needs: sudo pacman -S --needed uwsm  (provides uwsm + uwsm-app).
 #
-#  - env:   dots/.config/uwsm/env-hyprland -> ~/.config/uwsm/ (and dots-extra/uwsm/env-hyprland.d/* if missing)
+#  - env:   dots/.config/uwsm/env-hyprland -> ~/.config/uwsm/ (and dots-extra/uwsm/env-hyprland.d/* if missing). One that
+#           isn't a version of ours goes to ~/.local/state/caelestia4/backup-<time>/ first
 #  - guard: shell-guard.sh -> ~/.local/lib/caelestia4/ (a copy outside the shell's folder; caelestia4-shell runs it to
 #           bring the last good version back when a new one doesn't start)
 #  - gpu-turn: dots-extra/gpu-turn/gpu-turn -> ~/.local/bin/gpu-turn, the command that lets one game or local AI job at
@@ -33,7 +34,21 @@ command -v uwsm >/dev/null && command -v uwsm-app >/dev/null || { echo "uwsm not
 
 # env
 mkdir -p "$CFG/uwsm/env-hyprland.d"
-install -m644 "$REPO/dots/.config/uwsm/env-hyprland" "$CFG/uwsm/env-hyprland"
+# uwsm reads this file with any setup of Hyprland, so it can be the person's own. Git knows every version we shipped; in a
+# clone without that history a file that differs counts as theirs: a backup too many, never one too few
+env_path=dots/.config/uwsm/env-hyprland env_dst="$CFG/uwsm/env-hyprland"
+shipped_once() { # shipped_once <file> <path in the clone>
+  local id; id=$(git -C "$REPO" hash-object --no-filters -- "$1" 2>/dev/null) || return 1
+  [[ -n "$(git -C "$REPO" log -1 --format=%h --find-object="$id" -- "$2" 2>/dev/null)" ]]
+}
+if [[ -e "$env_dst" && "$(<"$env_dst")" != "$(<"$REPO/$env_path")" ]] && ! shipped_once "$env_dst" "$env_path"; then
+  # (install-main.sh names its own backup folder, so that an install has one)
+  env_bk="${C4_BACKUP_DIR:-${XDG_STATE_HOME:-$HOME/.local/state}/caelestia4/backup-$(date +%Y%m%d-%H%M%S)}/.config/uwsm"
+  mkdir -p "$env_bk"
+  cp -L --preserve=mode,timestamps "$env_dst" "$env_bk/env-hyprland"
+  say "your own $env_dst is now $env_bk/env-hyprland: put what you still want of it in a .sh file in $CFG/uwsm/env-hyprland.d/, which every install keeps"
+fi
+install -m644 "$REPO/$env_path" "$env_dst"
 say "installed $CFG/uwsm/env-hyprland"
 for f in "$REPO"/dots-extra/uwsm/env-hyprland.d/*; do
   dst="$CFG/uwsm/env-hyprland.d/$(basename "$f")"

@@ -175,6 +175,7 @@ os_id=$(. /etc/os-release 2>/dev/null; echo "${ID:-} ${ID_LIKE:-}")
 command -v sudo >/dev/null || die "sudo is needed (pacman -S sudo, and add yourself to wheel)"
 # shellcheck source=tools/lib-require-dot-config.sh
 source "$REPO/tools/lib-require-dot-config.sh"
+refuse_linked_config "$REPO" || exit 1 # tools/install-main.sh would, after all the packages
 systemctl --user show-environment >/dev/null 2>&1 \
   || die "your user's systemd isn't reachable: run this from your own login (a TTY or a desktop), not su or sudo -u"
 free_gb=$(df -Pk "$REPO" | awk 'NR==2 {print int($4 / 1048576)}')

@@ -33,6 +33,7 @@ cmake -S "$SRC" -B "$BUILD" -G Ninja \
   -DINSTALL_QMLDIR="lib/qt6/qml"
 
 cmake --build "$BUILD"
+[[ "${1:-}" == --build-only ]] && exit 0 # install-main.sh builds everything before it installs any of it
 cmake --install "$BUILD"
 
 # What this build was made from, for Nexus > Plugins (a Qt minor update may need a rebuild)

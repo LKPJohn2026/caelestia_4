@@ -2,6 +2,7 @@
 # Install caelestia_4's configs for the CURRENT user (./install.sh runs it after the packages; on its own it needs them
 # installed already). No sudo. Never runs end-4's installer (it would overwrite kdeglobals, fish, app style, GTK, …).
 # - Backs up every path it replaces to ~/.local/state/caelestia4/backup-<time>/
+# - Stops before it changes anything when a folder it replaces is a link, or when a module the shell needs doesn't build
 # - Never overwrites existing user configs for fuzzel/kitty/foot/wlogout/portals (copies only if missing/empty)
 # - Keeps ~/.config/hypr/custom/, monitors.lua, workspaces.lua on re-runs
 # Re-run safely to update after a `git pull` (tools/stage-for-test.sh is only for test users).
@@ -21,6 +22,7 @@ warn() { printf '\033[33m!!\033[0m %s\n' "$*"; }
 for c in rsync jq git python3; do
   command -v "$c" >/dev/null || { echo "$c is missing (sudo pacman -S --needed $c), nothing was changed." >&2; exit 1; }
 done
+refuse_linked_config "$REPO" || exit 1
 for p in hyprland caelestia4-quickshell caelestia4-qtengine caelestia4-wormhole qt6-m3shapes-git illogical-impulse-kde illogical-impulse-widgets illogical-impulse-caelestia4; do
   pacman -Q "$p" >/dev/null 2>&1 || warn "package $p not installed (install it first; see docs/install.md)"
 done
@@ -48,7 +50,10 @@ fi
 
 backup() { # backup <path>
   local p="$1"; [[ -e "$p" ]] || return 0
-  local rel="${p#$HOME/}"; mkdir -p "$BK/$(dirname "$rel")"; cp -a "$p" "$BK/$rel"
+  # -H: of a path that is a link itself, what it leads to (a flags file is written through its link). Only a file or a
+  # folder: a link to /dev/null, which switches a file off, has no contents, and copying the device would fail
+  local how=-a; [[ -f "$p" || -d "$p" ]] && how=-aH
+  local rel="${p#$HOME/}"; mkdir -p "$BK/$(dirname "$rel")"; cp "$how" "$p" "$BK/$rel"
 }
 copy_file_if_missing() { # copy_file_if_missing <src> <dst>: one file, only if dst doesn't exist
   if [[ -e "$2" ]]; then say "kept existing $2"; else mkdir -p "$(dirname "$2")"; cp "$1" "$2"; say "installed $2"; fi
@@ -63,45 +68,39 @@ copy_if_missing() { # copy_if_missing <src> <dst>: only if dst missing or an emp
   fi
 }
 
-# ---- Caelestia plugin (user-local) ----
-# caelestia4: built again when its source changed (the QML that comes with a pull can need its new properties), when it
-# was built for another Qt minor release (it uses Qt's private API), or when ./install.sh --rebuild asks
-PLUGIN_STAMP="$HOME/.local/lib/qt6/qml/Caelestia/caelestia4-build.json"
-PLUGIN_FAILED=0
+# ---- the Caelestia plugin and our native module (user-local; native/caelestia4, import Caelestia4.Native) ----
+# caelestia4: the shell loads neither without the other (shell.qml imports both), so a build that fails ends this script
+# here, before anything is replaced: the modules, the shell and the configs of before stay together and keep working.
+# Each is built again when its source changed (the QML that comes with a pull can need its new properties), when it was
+# built for another Qt minor release (they use Qt's private API), or when ./install.sh --rebuild asks
+QML_DIR="$HOME/.local/lib/qt6/qml"
 qt_minor_of() { sed -nE 's/^([0-9]+\.[0-9]+).*/\1/p' <<<"$1"; }
-plugin_qt=$(qt_minor_of "$(jq -r '.qt // ""' "$PLUGIN_STAMP" 2>/dev/null)")
 qt_now=$(qt_minor_of "$(pacman -Q qt6-base 2>/dev/null | awk '{print $2}')")
-if [[ ! -d "$HOME/.local/lib/qt6/qml/Caelestia" ]]; then
-  "$REPO/tools/build-caelestia-plugin.sh"
-elif [[ "${C4_REBUILD_PLUGIN:-}" == 1 || ( -n "$plugin_qt" && -n "$qt_now" && "$plugin_qt" != "$qt_now" ) ]]; then
-  say "building the Caelestia plugin again (built for Qt ${plugin_qt:-?}, Qt ${qt_now:-?} here)"
-  "$REPO/tools/build-caelestia-plugin.sh" || { PLUGIN_FAILED=1; warn "the Caelestia plugin wasn't rebuilt: the shell won't load it until it is (tools/build-caelestia-plugin.sh), so it isn't restarted"; }
-elif [[ "$(jq -r '.source // ""' "$PLUGIN_STAMP" 2>/dev/null)" != "$("$REPO/tools/build-caelestia-plugin.sh" --source-id)" ]]; then
-  say "the Caelestia plugin's source changed: building it"
-  "$REPO/tools/build-caelestia-plugin.sh" || { PLUGIN_FAILED=1; warn "the Caelestia plugin wasn't rebuilt: the shell may miss what the new QML needs, so it isn't restarted"; }
-fi
-
-# ---- Caelestia4 native module (user-local, ours: native/caelestia4, import Caelestia4.Native) ----
-# caelestia4: built on the same three conditions as the plugin, before the QML is copied below. Only optional parts of
-# the shell import it, so a failed build never stops this script, the first one included; the shell isn't restarted
-# then either (PLUGIN_FAILED), as the new QML may expect it
-NATIVE_DIR="$HOME/.local/lib/qt6/qml/Caelestia4"
-NATIVE_STAMP="$NATIVE_DIR/caelestia4-build.json"
-native_qt=$(qt_minor_of "$(jq -r '.qt // ""' "$NATIVE_STAMP" 2>/dev/null)")
-native_build() { # native_build <reason for the warning>
-  "$REPO/tools/build-caelestia4-native.sh" ||
-    { PLUGIN_FAILED=1; warn "the Caelestia4 native module wasn't built: $1 (tools/build-caelestia4-native.sh), so the shell isn't restarted"; }
+needs_build() { # needs_build <what it is> <its folder> <its build script>: says why when it does
+  local stamp="$2/caelestia4-build.json" built_qt
+  built_qt=$(qt_minor_of "$(jq -r '.qt // ""' "$stamp" 2>/dev/null)")
+  if [[ ! -d "$2" ]]; then
+    say "building $1"
+  elif [[ "${C4_REBUILD_PLUGIN:-}" == 1 || ( -n "$built_qt" && -n "$qt_now" && "$built_qt" != "$qt_now" ) ]]; then
+    say "building $1 again (built for Qt ${built_qt:-?}, Qt ${qt_now:-?} here)"
+  elif [[ "$(jq -r '.source // ""' "$stamp" 2>/dev/null)" != "$("$3" --source-id)" ]]; then
+    say "the source of $1 changed: building it"
+  else
+    return 1
+  fi
 }
-if [[ ! -d "$NATIVE_DIR" ]]; then
-  say "building the Caelestia4 native module"
-  native_build "what uses it stays off until it is"
-elif [[ "${C4_REBUILD_PLUGIN:-}" == 1 || ( -n "$native_qt" && -n "$qt_now" && "$native_qt" != "$qt_now" ) ]]; then
-  say "building the Caelestia4 native module again (built for Qt ${native_qt:-?}, Qt ${qt_now:-?} here)"
-  native_build "the shell won't load it until it is"
-elif [[ "$(jq -r '.source // ""' "$NATIVE_STAMP" 2>/dev/null)" != "$("$REPO/tools/build-caelestia4-native.sh" --source-id)" ]]; then
-  say "the Caelestia4 native module's source changed: building it"
-  native_build "the shell may miss what the new QML needs"
-fi
+builds=()
+if needs_build "the Caelestia plugin" "$QML_DIR/Caelestia" "$REPO/tools/build-caelestia-plugin.sh"; then builds+=(build-caelestia-plugin.sh); fi
+if needs_build "the Caelestia4 native module" "$QML_DIR/Caelestia4" "$REPO/tools/build-caelestia4-native.sh"; then builds+=(build-caelestia4-native.sh); fi
+# All of them built before one is installed: a second that fails must not leave a new first one under the old shell
+for how in --build-only ""; do
+  for script in ${builds[@]+"${builds[@]}"}; do
+    "$REPO/tools/$script" ${how:+"$how"} || {
+      echo "tools/$script failed (see above), and the shell doesn't start without what it builds: stopped before any config or shell file was replaced. Run this again once tools/$script works." >&2
+      exit 1
+    }
+  done
+done
 
 # caelestia4: the shared-desktop marker (an account shared with Plasma) is gone with Plasma
 mkdir -p "$CFG/caelestia4"; rm -f "$CFG/caelestia4/shared-desktop"
@@ -133,8 +132,7 @@ rsync -a --delete --exclude '.git' "$DOTS/quickshell/ii/" "$CFG/quickshell/ii/"
 # caelestia4: the shell doesn't hot-reload (Quickshell.watchFiles = false, see shell.qml): restart it, if it's running
 # as a unit, once everything it reads (its files, config.json, shell.json, the units) is in place. On exit, so a step
 # failing below doesn't leave the running shell on the old code with the new files on disk.
-# Not when the plugin didn't build: a restart would load the new QML without it (the running shell still has the old one).
-restart_shell() { ((PLUGIN_FAILED)) || systemctl --user try-restart caelestia4-shell.service 2>/dev/null || true; }
+restart_shell() { systemctl --user try-restart caelestia4-shell.service 2>/dev/null || true; }
 trap restart_shell EXIT
 # caelestia4: Caelestia's app themes (btop / fastfetch / cava configs, Zen userChrome, the Caelestia extension in
 # Cursor / VS Code / VSCodium); never replaces a file it didn't create. Colours then follow every scheme change.
@@ -164,10 +162,15 @@ say "installed $CFG/quickshell/ii"
 
 # ---- Hyprland config (end-4 + caelestia4 patches); keep user files on re-runs ----
 backup "$CFG/hypr"
+# Lines are added to custom/env.lua and general.lua below, through a link too, and the copy above has only the link
+for f in custom custom/env.lua custom/general.lua; do
+  if [[ -L "$CFG/hypr/$f" && -e "$CFG/hypr/$f" ]]; then rm -f -- "$BK/${CFG#$HOME/}/hypr/$f"; backup "$CFG/hypr/$f"; fi
+done
 mkdir -p "$CFG/hypr"
 # caelestia4: hypridle-timeouts.conf is generated from the settings app (Power & idle); --delete removed it, and then
 # hypridle ran with no rules at all: never locked, never turned the screen off, never slept
-rsync -a --delete --exclude 'custom/' --exclude 'monitors.lua' --exclude 'workspaces.lua' --exclude 'hyprland/shellOverrides/main.lua' --exclude 'hypridle-timeouts.conf' \
+# (custom without a slash at the end: with one it names only a folder, and a custom that is a link was deleted)
+rsync -a --delete --exclude 'custom' --exclude 'monitors.lua' --exclude 'workspaces.lua' --exclude 'hyprland/shellOverrides/main.lua' --exclude 'hypridle-timeouts.conf' \
       --exclude 'xdph.conf' --exclude 'hyprland/colors.lua' --exclude 'hyprlock/colors.conf' --exclude 'hyprlock/lockwall.conf' --exclude 'hyprlock/strings.conf' --exclude 'hyprlock/layout.conf' "$DOTS/hypr/" "$CFG/hypr/"
 "$CFG/quickshell/ii/scripts/caelestia4/hyprlock-strings.sh" # hyprlock's text in the shell's language
 "$CFG/quickshell/ii/scripts/caelestia4/atlas-actions.sh" || warn "couldn't write Atlas' \"Set as wallpaper\" menu entry"
@@ -187,7 +190,8 @@ while IFS= read -r line; do
   grep -q "^[[:space:]]*${var}[[:space:]]*=" "$CFG/hypr/hyprlock/colors.conf" || append_line "$CFG/hypr/hyprlock/colors.conf" "$line"
 done < <(grep '^\$' "$DOTS/hypr/hyprlock/colors.conf")
 [[ -f "$CFG/hypr/hyprlock/lockwall.conf" ]] || cp "$DOTS/hypr/hyprlock/lockwall.conf" "$CFG/hypr/hyprlock/lockwall.conf"
-[[ -d "$CFG/hypr/custom" ]] || cp -a "$DOTS/hypr/custom" "$CFG/hypr/custom"
+# (one that is a file is in the backup; a link to nowhere stopped this script at its start)
+[[ -d "$CFG/hypr/custom" ]] || { rm -f -- "$CFG/hypr/custom"; cp -a "$DOTS/hypr/custom" "$CFG/hypr/custom"; }
 # caelestia4: the screen-share picker in the shell's style (modules/caelestia/sharePicker, through
 # scripts/caelestia4/share-picker.py; XDPH's own picker when the shell isn't running). XDPH wants an absolute path and
 # reads the file when it starts; a file the user already has is kept.
@@ -228,11 +232,9 @@ hl.config({ input = { kb_layout = \"$kb_layout\", kb_variant = \"$kb_variant\", 
 fi
 ENV="$CFG/hypr/custom/env.lua"
 if ! grep -q 'QML_IMPORT_PATH' "$ENV" 2>/dev/null; then
-  cat >> "$ENV" <<'LUA'
-
+  append_line "$ENV" '
 -- caelestia4: user-local Caelestia QML plugin, visible to Quickshell in this session only
-hl.env("QML_IMPORT_PATH", os.getenv("HOME") .. "/.local/lib/qt6/qml")
-LUA
+hl.env("QML_IMPORT_PATH", os.getenv("HOME") .. "/.local/lib/qt6/qml")'
 fi
 # caelestia4: the video wallpaper's restore script, run at each login, is only written anew with the next wallpaper. One
 # of an earlier version stopped every program with "mpvpaper" in its command line, the user's own player too: now only
@@ -406,16 +408,25 @@ PY
 # unencrypted "basic" store. The browsers' flags files get gnome-keyring when they name no store; then every installed
 # app with a key of its own and no store yet (tools/keyring-switch.py finds them from the desktop entries). An app set
 # to KWallet, or with a key already in one of the stores, is left as it is: tools/keyring-switch.sh moves those.
-# An account with a KWallet keeps its keys there until it's moved: the flag alone would lock its apps out of them
-if [[ -e "${XDG_DATA_HOME:-$HOME/.local/share}/kwalletd/kdewallet.kwl" && ! -e "$CFG/brave-flags.conf" && ! -e "$CFG/chrome-flags.conf" ]]; then
+# On an account with a KWallet, whatever the wallet is called, an app's key may be in it, and the flag alone would lock the
+# app out of it: no flags file is written here then, and only the look at each app below decides
+has_kwallet() {
+  local f
+  for f in "${XDG_DATA_HOME:-$HOME/.local/share}"/kwalletd/*.kwl "$HOME"/.local/share/kwalletd/*.kwl; do
+    [[ -e "$f" ]] && return 0
+  done
+  # One set to keep its entries in another keyring has no wallet file. Its own tool may have gone with Plasma
+  f=$(kreadconfig6 --file kwalletrc --group KSecretD --key Enabled 2>/dev/null) \
+    || f=$(sed -n '/^\[KSecretD\]/,/^\[/s/^Enabled=//p' "$CFG/kwalletrc" 2>/dev/null) || return 1
+  [[ "${f,,}" == false ]]
+}
+if has_kwallet; then
   warn "this account has a KWallet: tools/keyring-switch.sh status shows each app's store and moves its key"
 else
   for f in chrome code thorium; do copy_file_if_missing "$DOTS/$f-flags.conf" "$CFG/$f-flags.conf"; done
   for f in chrome code thorium chromium brave brave-origin; do
     flags="$CFG/$f-flags.conf"
     grep -qsE '^[[:space:]]*--?password-store' "$flags" && continue
-    # A file that's already there, on an account with a KWallet: only tools/keyring-switch.sh may change its store
-    [[ -e "$flags" && -e "${XDG_DATA_HOME:-$HOME/.local/share}/kwalletd/kdewallet.kwl" ]] && continue
     backup "$flags"
     append_line "$flags" "# caelestia4 (tools/keyring-switch.py): keys in gnome-keyring
 --password-store=gnome-libsecret"
@@ -433,13 +444,13 @@ pictures=$(xdg-user-dir PICTURES 2>/dev/null) || pictures=""
 mkdir -p "$pictures/Wallpapers" || warn "couldn't make $pictures/Wallpapers"
 mkdir -p "$STATE/caelestia" "${XDG_CACHE_HOME:-$HOME/.cache}/caelestia/imagecache/notifs"
 
-[[ -d "$BK" ]] && say "backups: $BK" || say "nothing needed backing up"
 # caelestia4: the session's env and user units come with the update too
 if command -v uwsm >/dev/null && command -v uwsm-app >/dev/null; then
-  "$REPO/tools/uwsm-setup.sh" || warn "tools/uwsm-setup.sh failed: the session's units may be old"
+  C4_BACKUP_DIR="$BK" "$REPO/tools/uwsm-setup.sh" || warn "tools/uwsm-setup.sh failed: the session's units may be old"
 else
   warn "uwsm is not installed: sudo pacman -S --needed uwsm, then tools/uwsm-setup.sh"
 fi
+[[ -d "$BK" ]] && say "backups: $BK" || say "nothing needed backing up"
 if [[ -r "$STATE/caelestia4/shell-guard/good/fingerprint" ]]; then
   say "if the new version of the shell fails to start three times, the one that worked before comes back by itself"
 fi

@@ -45,6 +45,7 @@ if [[ $job == lint ]]; then
   pkgs=(git python python-gobject jq nodejs lua shellcheck gettext sudo # sudo: visudo
         iproute2 util-linux procps-ng                                   # ip, unshare and setpriv, pgrep and pkill
         python-pillow                                                   # the pictures of tests/wallpaper-index
+        rsync                                                           # tests/install-safe runs the installer whole
         zbar imagemagick)                                               # scan-qr reads real QR codes
 else
   mapfile -t qs_deps < <(

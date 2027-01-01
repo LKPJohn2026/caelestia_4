@@ -44,7 +44,9 @@ What it does, in order, asking before anything you might not want:
 5. Turns on Bluetooth and NetworkManager. If another network service runs here (systemd-networkd, iwd alone, dhcpcd,
    connman), NetworkManager stays off and it tells you how to switch: Nexus and the bar show no networks without it.
 6. Installs the fonts no package has (`tools/fonts-install.sh`) and the configs (`tools/install-main.sh`, no sudo,
-   backs up what it replaces to `~/.local/state/caelestia4/backup-*`).
+   backs up what it replaces to `~/.local/state/caelestia4/backup-*`). When `~/.config/hypr`, `~/.config/quickshell/ii`
+   or `~/.config/matugen` is a link, into a dotfiles repository say, the install stops before it changes anything and
+   names it: see [Your account](#your-account-no-sudo).
 7. The login screen: if you have one (SDDM, GDM, LightDM…), it stays. With none, it asks to set up **greetd +
    ReGreet** (`tools/greetd-setup.sh`). It also asks whether to hide the plain "Hyprland" session, which starts without
    the shell (`tools/plain-session.sh`). `--no-login` skips this step.
@@ -489,7 +491,8 @@ git pull --recurse-submodules
 ./install.sh
 ```
 
-It rebuilds the Caelestia plugin when its source changed and updates the session's env and units (log out and in for
+It rebuilds the Caelestia plugin and the shell's native module when their source changed (when one doesn't build, it stops
+there, and the shell, its modules and the configs stay as they were) and updates the session's env and units (log out and in for
 those). With the AUR update service on, it says when the service was installed from an older version: run
 `sudo tools/aur-update-service.sh enable` then. XDG autostart was masked for this session by earlier versions, and stays so until you run
 `systemctl --user unmask wayland-session-xdg-autostart@hyprland.desktop.target`.
@@ -581,8 +584,9 @@ For a bug report, Nexus > About > *Save diagnostics* puts this in its file too.
 ## Who owns which file
 
 What `tools/install-main.sh` (and `tools/uwsm-setup.sh`, which it runs) does to your home folder on every install and
-update. It first copies `~/.config/quickshell/ii`, `~/.config/hypr`, `~/.config/matugen` and the browsers'
-flags files it edits to `~/.local/state/caelestia4/backup-*`; nothing else it changes is backed up.
+update. It first copies `~/.config/quickshell/ii`, `~/.config/hypr`, `~/.config/matugen`, the browsers'
+flags files it edits and a `~/.config/uwsm/env-hyprland` that isn't a version of ours to
+`~/.local/state/caelestia4/backup-*`; nothing else it changes is backed up.
 
 **Replaced every time** (edits there are lost, and files you add are deleted):
 
@@ -591,8 +595,9 @@ flags files it edits to `~/.local/state/caelestia4/backup-*`; nothing else it ch
   listed under "Created when missing" below.
 - `~/.config/matugen/`, with its GTK templates taken out.
 - `~/.config/uwsm/env-hyprland`, `~/.config/systemd/user/caelestia4-*` and the `*.slice.d` drop-ins next to them.
-- `~/.config/caelestia4/repo` (where your clone is), the Caelestia plugin in `~/.local/lib/qt6/qml/Caelestia` (when its
-  source or Qt changed) and end-4's Python venv in `~/.local/state/quickshell/.venv` (when its requirements changed).
+- `~/.config/caelestia4/repo` (where your clone is), the Caelestia plugin in `~/.local/lib/qt6/qml/Caelestia` and the
+  native module in `~/.local/lib/qt6/qml/Caelestia4` (when their source or Qt changed) and end-4's Python venv in
+  `~/.local/state/quickshell/.venv` (when its requirements changed).
 - `~/.config/hypr/hyprlock/strings.conf` and `layout.conf`, made again from the shell's language and your screens.
 
 **Created when missing, then yours:**
@@ -621,8 +626,9 @@ named here):
 - `~/.config/xdg-desktop-portal/hyprland-portals.conf` gets the portals it doesn't name; the old KDE defaults are moved
   to Wormhole / none. Its `RemoteDesktop` line is changed at every run, see below.
 - `~/.config/hyprland-mimeapps.list` (an old `inode/directory=thunar.desktop` is replaced), Zen's `user.js`.
-- The browsers' `*-flags.conf` get gnome-keyring when they name no key store. Then each other app with a key of its
-  own and no store yet (`tools/keyring-switch.py set gnome --all --unset-only`) gets it: a line in its flags file
+- The browsers' `*-flags.conf` get gnome-keyring when they name no key store, on an account without a KWallet. Then each
+  other app with a key of its own and no store yet (`tools/keyring-switch.py set gnome --all --unset-only`) gets it, unless
+  its key is or may be in a KWallet: a line in its flags file
   (`obsidian/user-flags.conf`…) or `argv.json` (VS Code family), or else a copy of its desktop entry in
   `~/.local/share/applications`; your own entries in `~/.local/share/applications` and `~/.config/autostart` that start
   the app get the flag too.
@@ -752,6 +758,14 @@ creates when missing, or sets a few keys in, aren't copied there.
 - **Configs replaced** (backed up): `~/.config/quickshell/ii`, `~/.config/hypr` (not `custom/`, `monitors.lua`,
   `workspaces.lua` or the files the shell writes there), `~/.config/matugen`. The keyboard layout from `localectl` and
   `QML_IMPORT_PATH` are added to `~/.config/hypr/custom/` once. Undo: restore the backup, or delete them.
+
+  When one of these three folders is a link (Stow, or an `ln -s` of your own), the install stops before it changes
+  anything: going on would delete the files behind the link. Take the link away (`rm ~/.config/hypr`, without a slash at
+  the end, or `stow -D hypr`): the files stay where they are, and the next run makes a real folder. `~/.config` or
+  `~/.config/quickshell` as a link is fine, and so are links inside `~/.config/hypr`: `custom` stays the link it is (the
+  lines added to its files are written through it, after a copy of them went to the backup), any other is replaced by
+  our file, and what it led to isn't touched. When `custom` or `~/.config/quickshell` leads to a folder that isn't there,
+  the install stops as well: bring the folder back, or take the link away to get a new one.
 - **Configs created when missing, a few keys set in existing ones**: `~/.config/illogical-impulse/config.json`,
   `~/.config/caelestia/shell.json` (session menu commands, the file manager, a monospace font) and `cli.json` (GTK and
   Qt theming on); the fuzzel, kitty, foot and wlogout configs. Undo: delete a file only if the install created it
@@ -796,7 +810,8 @@ creates when missing, or sets a few keys in, aren't copied there.
   yourself (Edit > Configure custom actions; the command is
   `~/.config/quickshell/ii/scripts/caelestia4/set-wallpaper.sh %f`).
 - **The uwsm session** (`tools/uwsm-setup.sh`):
-  - `~/.config/uwsm/env-hyprland` (replaced each run) and `~/.config/uwsm/env-hyprland.d/caelestia4-local.sh` (kept
+  - `~/.config/uwsm/env-hyprland` (replaced each run; one that isn't a version of ours is backed up first: put your own
+    lines in a `.sh` file in `env-hyprland.d/`, which is kept) and `~/.config/uwsm/env-hyprland.d/caelestia4-local.sh` (kept
     once there);
   - user units in `~/.config/systemd/user/`: `caelestia4-shell`, `caelestia4-sni-watcher`,
     `caelestia4-cliphist@text`, `caelestia4-cliphist@image`, `caelestia4-geoclue-agent`, and when the app is installed
@@ -819,7 +834,8 @@ creates when missing, or sets a few keys in, aren't copied there.
   `hyprland.desktop`, `xdg-terminals.list` and the autostart copies are only written when missing: delete them only if
   you had none before.
 - **Built or fetched for you**: the Caelestia QML plugin in `~/.local/lib/qt6/qml/Caelestia`
-  (`tools/build-caelestia-plugin.sh`); end-4's Python venv in `~/.local/state/quickshell/.venv` (uv may download
+  (`tools/build-caelestia-plugin.sh`) and our native module in `~/.local/lib/qt6/qml/Caelestia4`
+  (`tools/build-caelestia4-native.sh`); end-4's Python venv in `~/.local/state/quickshell/.venv` (uv may download
   Python 3.12 into `~/.local/share/uv`); the PGP keys the AUR sources are signed with, in your gpg keyring (step 5 names
   each one). Undo: delete the folders, `gpg --delete-keys KEYID`.
 - **State and logs**: `~/.config/caelestia4/` (`repo`: the clone's path; `push-denylist` if you made one),
@@ -841,20 +857,25 @@ creates when missing, or sets a few keys in, aren't copied there.
 
 - **Which key store each browser and Electron app uses** (`tools/install-main.sh`, `tools/keyring-switch.py`, at every
   install and update):
+  - On an account with a KWallet, whatever the wallet is called (`~/.local/share/kwalletd/*.kwl`), or with one that keeps
+    its entries in another keyring (`[KSecretD] Enabled=false` in `~/.config/kwalletrc`), the two steps for the flags
+    files below are skipped: none is created or changed.
   - `~/.config/chrome-flags.conf`, `code-flags.conf` and `thorium-flags.conf` are copied whole when missing. Besides
     `--password-store=gnome-libsecret` they carry flags that have nothing to do with the key store (Wayland, GTK 4,
     `--ignore-gpu-blocklist`, touchpad history and IME features) and no mark. Undo: delete the file if you had none
     before (a created one is the same as `dots/.config/<name>-flags.conf` in the clone).
   - `chromium-`, `brave-` and `brave-origin-flags.conf` get a `--password-store=gnome-libsecret` line, marked
     `caelestia4 (tools/keyring-switch.py)`, when they name no store; a missing one is created, even for a browser
-    that isn't installed. On an account with a KWallet, files that are already there are left alone, and when neither
-    `brave-` nor `chrome-flags.conf` exists no flags file is written or created.
-  - Then, also on an account with a KWallet, for each other app with a key and no store set, unless its key is in
-    KWallet (or KWallet is locked) and not in gnome-keyring: its `~/<data folder>/argv.json`, its
+    that isn't installed.
+  - Then, for each other app with a key and no store set: its `~/<data folder>/argv.json`, its
     launcher's flags file, or a copy of its desktop entry in `~/.local/share/applications`, or
     `~/.config/python_keyring/keyringrc.cfg`. Your own entries in `~/.local/share/applications` and
     `~/.config/autostart` that start such an app directly (web apps, autostart) get the flag in their Exec line,
-    edited in place and not backed up. These are marked the same way.
+    edited in place and not backed up. These are marked the same way. On an account with a KWallet, an app is left alone,
+    and named, when its key (or the one Electron apps share there) is in KWallet, and every app is when no wallet can be
+    asked or one is closed, as a closed one may not say what it holds. Apps that read the same file (VSCodium and Code -
+    OSS share an `argv.json`) are left alone together. Open the wallet and run the install again, or
+    decide for one app: `tools/keyring-switch.sh set gnome|kwallet APP`.
 
   Undo: `tools/keyring-switch.sh set kwallet --all` moves the apps to KWallet with their keys. Deleting a marked line
   alone puts the app on its desktop's default store, which may not have its key.
@@ -963,6 +984,7 @@ them the unencrypted "basic" store, so each app with a key is told its store. `t
 them (found from the desktop entries, on any install) with where that's set: `~/<data folder>/argv.json` for the
 VS Code family, the flags file the app's launcher reads, or else a copy of its desktop entry in
 `~/.local/share/applications`. `tools/keyring-switch.sh set gnome|kwallet APP...` (or `--all`) moves apps either way,
-their key with them, read back first; `install-main.sh` puts the apps with no store and no key yet on gnome-keyring.
+their key with them, read back first; `install-main.sh` puts the apps with no store set on
+gnome-keyring, unless their key is or may be in a KWallet.
 gh, Zed and the shell's API keys follow whoever serves `org.freedesktop.secrets` (gnome-keyring here). Before removing packages, check what pacman can't see: QML imports
 (org.kde.syntaxhighlighting is one), commands the scripts call, Qt image plugins.

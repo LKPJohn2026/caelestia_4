@@ -9,6 +9,11 @@ or wallet is ever reached, nothing outside a temporary directory is read or writ
   3. write_route: each file edited as expected, your own lines kept, the same result when run again, and back
   4. the commands with no session bus: a message and exit 1, no traceback, no file changed (with PyGObject when it's
      installed, and always with a stand-in gi module, so this runs on any machine)
+  5. the installer's pass (set gnome --all --unset-only) against in-memory stores: an app whose key is in KWallet, or
+     may be (a wallet on disk that can't be asked), gets no store, and neither does one that reads the same file; the
+     others get gnome-keyring
+  6. what the real Stores makes of KWallet, its D-Bus calls replaced: who holds its entries, whether all of it is open;
+     and python-keyring, which has no key of one name to look for
 
 Usage: python3 -I tools/tests/keyring-switch/run.py
 """
@@ -186,7 +191,13 @@ class FakeStores:
         return [(i, a, v) for i, (a, v) in enumerate(self.items.get(store, [])) if all(a.get(k) == x for k, x in attrs.items())]
 
     def search(self, store, attrs):
-        return [f"/{store}/{i}" for i, *_ in self._match(store, attrs)], []
+        if store in getattr(self, "failing", ()):
+            raise self.error("Timeout was reached")
+        found = [f"/{store}/{i}" for i, *_ in self._match(store, attrs)]
+        return ([], found) if store in getattr(self, "locked", ()) else (found, [])
+
+    def all_open(self, store):
+        return store not in getattr(self, "closed", ())
 
     def read(self, store, attrs):
         return [(f"/{store}/{i}", "label", a, v) for i, a, v in self._match(store, attrs)]
@@ -280,6 +291,151 @@ def test_discover_plan_write(ks, home):
     check(argv.read_text().count('"password-store"') == 1, "write: argv.json: one key", argv.read_text())
 
 
+def test_unset_only(root, gi_dir):
+    """The installer's pass, each case on a fake HOME of its own: which apps get a store named"""
+    notes_kw = {"server": "Notes Keys", "user": "Notes Safe Storage", "type": "plaintext"}
+    shared_kw = {"server": "Chromium Keys", "user": "Chromium Safe Storage", "type": "plaintext"}
+    every = ["fakebrowser", "fakecode", "notes"]
+    cases = []
+
+    def second_code(name, short):
+        """Another VS Code-style app that reads FakeCode's argv.json, as VSCodium and Code - OSS share one"""
+        def add(sysd):
+            program = sysd / f"opt/{name}/{name}"
+            elf(program, fuse=False)
+            appdir = program.parent / "resources/app"
+            (appdir / "out").mkdir(parents=True)
+            (appdir / "product.json").write_text(json.dumps({"dataFolderName": ".fakecode", "nameShort": short}))
+            (appdir / "out/main.js").write_text("const k = safeStorage.encryptString(x);\n")
+            entry(sysd / f"share/applications/{name}.desktop", f"{program} %F", short)
+        return add
+
+    def unknown_browser(sysd):
+        """A browser whose key name can only be guessed, and whose launcher reads Notes' flags file"""
+        program = sysd / "opt/unknown/unknown"
+        elf(program)
+        for f in ("icudtl.dat", "resources.pak"):
+            (program.parent / f).write_bytes(b"")
+        launcher = sysd / "bin/unknown"
+        launcher.write_text(f'#!/bin/sh\nflags=$(cat "$HOME/.config/notes-flags.conf")\nexec {program} $flags "$@"\n')
+        launcher.chmod(0o755)
+        entry(sysd / "share/applications/unknown.desktop", "unknown %U", "Unknown")
+
+    def case(label, want, items, available=("gnome", "kwallet"), locked=(), wallet=None, closed=(), failing=(),
+             more=None, kwalletrc=None, wallet_dir=".local/share/kwalletd", data_home=None):
+        cases.append(label)
+        env, _ = build(root / f"unset-{len(cases)}")
+        stopped = None
+        home = Path(env["HOME"])
+        if more:
+            more(root / f"unset-{len(cases)}/sys")
+        if kwalletrc:
+            (home / ".config/kwalletrc").write_text(kwalletrc)
+        if data_home:
+            env["XDG_DATA_HOME"] = str(home / data_home)
+        if wallet:
+            (home / wallet_dir).mkdir(parents=True)
+            (home / wallet_dir / wallet).write_bytes(b"")
+        saved = dict(os.environ)
+        os.environ.update(env)
+        try:
+            ks = load(gi_dir)
+            stores = FakeStores(items, available)
+            stores.locked, stores.closed, stores.failing = set(locked), set(closed), set(failing)
+            stores.error = ks.GLib.Error
+            ks.Stores = lambda dry=False: stores
+            args = types.SimpleNamespace(store="gnome", apps=[], all=True, dry_run=False, name=None, unset_only=True)
+            try:
+                with open(os.devnull, "w") as quiet:
+                    out, err, sys.stdout, sys.stderr = sys.stdout, sys.stderr, quiet, quiet
+                    try:
+                        ks.cmd_set(args)
+                    finally:
+                        sys.stdout, sys.stderr = out, err
+            except SystemExit as e:
+                stopped = str(e)
+            named = sorted(a.name for a in ks.discover() if a.kind != "python-keyring" and ks.store_set(a)[1])
+        finally:
+            os.environ.clear()
+            os.environ.update(saved)
+        check(stopped is None, f"installer's pass: {label}: it runs to its end", stopped)
+        check(named == want, f"installer's pass: {label}", f"a store was named for {named}, wanted {want}")
+
+    case("no key anywhere: every app gets gnome-keyring", every, {})
+    case("a key in KWallet: that app is left alone", ["fakebrowser", "fakecode"], {"kwallet": [(notes_kw, b"k")]})
+    case("a key in a locked KWallet: left alone", ["fakebrowser", "fakecode"], {"kwallet": [(notes_kw, b"k")]},
+         locked=("kwallet",))
+    case("a key in KWallet and another in gnome-keyring: left alone", ["fakebrowser", "fakecode"],
+         {"kwallet": [(notes_kw, b"k")], "gnome": [({"application": "Notes"}, b"g")]})
+    case("only the key Electron apps share in KWallet: the Electron apps are left alone", ["fakebrowser"],
+         {"kwallet": [(shared_kw, b"k")]})
+    case("a wallet on disk, under any name, that can't be asked: every app is left alone", [], {},
+         available=("gnome",), wallet="work.kwl")
+    case("a closed wallet that names no key (an older one doesn't know its entries): every app is left alone", [], {},
+         wallet="work.kwl", closed=("kwallet",))
+    case("an open wallet with one app's key: only that app is left alone", ["fakebrowser", "fakecode"],
+         {"kwallet": [(notes_kw, b"k")]}, wallet="work.kwl")
+    case("KWallet can't be asked and there is no wallet on disk: every app gets gnome-keyring", every, {},
+         available=("gnome",))
+    case("a wallet in the default folder with XDG_DATA_HOME elsewhere: every app is left alone", [], {},
+         available=("gnome",), wallet="work.kwl", data_home="data")
+    case("a wallet under XDG_DATA_HOME: every app is left alone", [], {},
+         available=("gnome",), wallet="work.kwl", wallet_dir="data/kwalletd", data_home="data")
+    # A search that fails (a timeout, a ksecretd that crashed) is no "no"
+    case("an open wallet whose searches fail: every app is left alone", [], {"kwallet": [(notes_kw, b"k")]},
+         wallet="work.kwl", failing=("kwallet",))
+    # [KSecretD] Enabled=false: the entries are in the other keyring, and there is no wallet file
+    off = "[KSecretD]\nEnabled=false\n"
+    case("KWallet's entries in another keyring, searches fail: every app is left alone", [], {}, kwalletrc=off,
+         failing=("kwallet",))
+    case("KWallet's entries in another keyring, one app's key there: that app is left alone",
+         ["fakebrowser", "fakecode"], {"kwallet": [(notes_kw, b"k")]}, kwalletrc=off)
+    # One file, two apps: naming a store for one names it for the other. Whichever comes first
+    code_kw = {"server": "FakeCode Keys", "user": "FakeCode Safe Storage", "type": "plaintext"}
+    for name in ("another", "zcode"):
+        case(f"a key in KWallet of one app of two that read the same file ({name}): both are left alone",
+             ["fakebrowser", "notes"], {"kwallet": [(code_kw, b"k")]}, wallet="work.kwl", more=second_code(name, "Second"))
+    case("two apps that read the same file, no key anywhere: both get gnome-keyring",
+         ["another", "fakebrowser", "fakecode", "notes"], {}, wallet="work.kwl", more=second_code("another", "Second"))
+    case("an app with a guessed key name reads the same file, and there is a wallet: both are left alone",
+         ["fakebrowser", "fakecode"], {}, wallet="work.kwl", more=unknown_browser)
+
+
+def test_real_stores(root, gi_dir):
+    """The real Stores, without its bus: which service holds KWallet's entries, and when all of it counts as open"""
+    env, _ = build(root / "real-stores")
+    env["PATH"] = str(root / "real-stores/sys/bin")  # no kreadconfig6, whatever this computer has
+    saved = dict(os.environ)
+    os.environ.update(env)
+    try:
+        ks = load(gi_dir)
+        st = ks.Stores.__new__(ks.Stores)
+        rc = Path(env["HOME"]) / ".config/kwalletrc"
+        check(st.service("kwallet") == "org.kde.secretservicecompat", "Stores: KWallet's entries are ksecretd's")
+        rc.write_text("[Wallet]\nEnabled=false\n[KSecretD]\nEnabled=true\n")
+        check(st.service("kwallet") == "org.kde.secretservicecompat", "Stores: another group's Enabled=false isn't ksecretd's")
+        rc.write_text("[Wallet]\nEnabled=true\n[KSecretD]\nEnabled=false\n")
+        check(st.service("kwallet") == "org.freedesktop.secrets",
+              "Stores: with ksecretd off they are the other keyring's, also without kreadconfig6")
+        for label, locked, want in (("every wallet open", [False, False], True), ("one of two closed", [False, True], False),
+                                    ("no wallet loaded", [], False), ("the service doesn't answer", None, False)):
+            def prop(name, path, iface, key, locked=locked):
+                if locked is None:
+                    raise ks.GLib.Error("Timeout was reached")
+                return [f"/c/{i}" for i in range(len(locked))] if key == "Collections" else locked[int(path[3:])]
+            st.prop = prop
+            check(st.all_open("kwallet") is want, f"Stores: {label}: all_open is {want}")
+        # python-keyring has no one key to look for: on an account with a wallet, open or not, its entries may be there
+        pykr = types.SimpleNamespace(kind="python-keyring", name_guessed=False)
+        check(ks.key_elsewhere(FakeStores({}), pykr, "kwallet", True, False) is not None,
+              "python-keyring: left alone on an account with a wallet")
+        check(ks.key_elsewhere(FakeStores({}), pykr, "kwallet", False, False) is None,
+              "python-keyring: and not on one without")
+    finally:
+        os.environ.clear()
+        os.environ.update(saved)
+
+
 def run_cli(env, args, gi_dir=None):
     """A script run as a command; with gi_dir, the stand-in gi on its path"""
     if gi_dir:
@@ -330,6 +486,8 @@ def main():
         finally:
             os.environ.clear()
             os.environ.update(saved)
+        test_unset_only(root, gi_dir)
+        test_real_stores(root, gi_dir)
     finally:
         shutil.rmtree(root, ignore_errors=True)
     if fails:

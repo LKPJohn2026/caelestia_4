@@ -8,7 +8,8 @@ encrypted (sign-ins, cookies, saved passwords) stays readable.
   tools/keyring-switch.py set gnome|kwallet --all      every app that keeps a key
       --dry-run   print the plan, change nothing
       --name LIB[,KW]  the app's key name (libsecret application=, KWallet "<KW> Keys"), when status can't tell
-      --unset-only  only the apps no file sets a store for, on a desktop that gives them none (what installs use)
+      --unset-only  only the apps no file sets a store for, on a desktop that gives them none, and not one whose key
+                    is in the other store or may be (what installs use)
 
 Apps are found from the desktop entries (yours first, then the system's), not from a list: Chromium-based browsers,
 Electron apps, and python-keyring. The store goes where that app reads it: ~/<data folder>/argv.json (VS Code family),
@@ -626,6 +627,17 @@ class StillLocked(Exception):
     """A dry run met a locked store: it doesn't unlock (no password dialog for a dry run)"""
 
 
+def ksecretd_off():
+    """Whether KWallet keeps its entries in whatever serves org.freedesktop.secrets ([KSecretD] Enabled=false in
+    kwalletrc). Read from the file when KDE's tool is gone: the entries stay there without Plasma"""
+    if shutil.which("kreadconfig6"):
+        value = subprocess.run(["kreadconfig6", "--file", "kwalletrc", "--group", "KSecretD", "--key", "Enabled"],
+                               capture_output=True, text=True).stdout
+    else:
+        value = read_entry(CFG / "kwalletrc").get("KSecretD", {}).get("Enabled", "")
+    return value.strip().lower() == "false"
+
+
 class Stores:
     def __init__(self, dry=False):
         self.dry = dry
@@ -662,15 +674,22 @@ class Stores:
         in whatever serves org.freedesktop.secrets (kwalletd6 is a shim over one of them)"""
         if store == "gnome":
             return "org.freedesktop.secrets"
-        r = subprocess.run(["kreadconfig6", "--file", "kwalletrc", "--group", "KSecretD", "--key", "Enabled"],
-                           capture_output=True, text=True) if shutil.which("kreadconfig6") else None
-        if r and r.stdout.strip().lower() == "false":
-            return "org.freedesktop.secrets"
-        return "org.kde.secretservicecompat"
+        return "org.freedesktop.secrets" if ksecretd_off() else "org.kde.secretservicecompat"
 
     def available(self, store):
         name = self.service(store)
         return self.owner(name) is not None or self.activatable(name)
+
+    def all_open(self, store):
+        """Whether the store has every keyring / wallet unlocked. A closed wallet answers a search from its attributes
+        file alone, which lacks the entries of an older KWallet until the wallet is opened once: its "no" proves nothing"""
+        name = self.service(store)
+        try:
+            paths = self.prop(name, "/org/freedesktop/secrets", "org.freedesktop.Secret.Service", "Collections")
+            return bool(paths) and not any(self.prop(name, p, "org.freedesktop.Secret.Collection", "Locked")
+                                           for p in paths)
+        except GLib.Error:
+            return False
 
     def session(self, name):
         if name not in self.sessions:
@@ -811,6 +830,23 @@ def presence(stores, store, attrs):
         return "yes" if unlocked else ("locked" if locked else "no")
     except GLib.Error:
         return "n/a"
+
+
+def wallet_on_disk():
+    """A KWallet of any name: KWallet keeps them all there (the default folder too, if XDG_DATA_HOME was set later)"""
+    return any(True for d in {DATA, HOME / ".local/share"} for _ in (d / "kwalletd").glob("*.kwl"))
+
+
+def key_elsewhere(stores, app, other, wallet, unread):
+    """Why the installer's pass must leave an app alone: its key is in the other store, or may be. None when it isn't.
+    wallet: this account has a KWallet, and it is the other store; unread: it can't be asked or is closed"""
+    found = [presence(stores, other, search) for _, search, _ in key_refs(app).get(other, [])]
+    if "yes" in found or "locked" in found:
+        return f"its key is in {SHOWN[other]}"
+    # python-keyring has no one key to look for, a guessed name may not be the app's, and a search that failed is no "no"
+    if unread or wallet and (not found or app.name_guessed or "n/a" in found):
+        return f"its key may be in {SHOWN[other]}"
+    return None
 
 
 # ---------------------------------------------------------------- writing an app's route
@@ -1110,17 +1146,22 @@ def cmd_set(args):
     chromium_browser = any(a.kind == "browser" and a.kwallet_name == "Chromium" and not a.name_guessed for a in apps)
     stamp = time.strftime("%Y-%m-%d %H:%M:%S")
     held_back = []
+    other = "kwallet" if dst == "gnome" else "gnome"
+    wallet = other == "kwallet" and (wallet_on_disk() or ksecretd_off())
+    unread = args.unset_only and wallet and not (stores.available(other) and stores.all_open(other))
     for app in chosen:
         src, named = store_set(app)
         if args.unset_only:
             # the installer's pass: only apps no file sets, already using dst by default, with no key elsewhere
             if named or src != dst or not app.keys or app.name_guessed:
                 continue
-            refs = key_refs(app)
-            other = "kwallet" if dst == "gnome" else "gnome"
-            if refs and presence(stores, dst, refs[dst][0][1]) == "no" and \
-                    presence(stores, other, refs[other][0][1]) in ("yes", "locked"):
-                warn(f"{app.name} has no store set but its key is in {SHOWN[other]}: left as it is "
+            # a store named in a file is named for every app that reads it
+            why = key_elsewhere(stores, app, other, wallet, unread) or next(
+                (f"{a.name} reads the same file ({a.route[1]}) and {theirs}" for a in apps
+                 if a is not app and a.keys and a.route[1] == app.route[1]
+                 and (theirs := key_elsewhere(stores, a, other, wallet, unread))), None)
+            if why:
+                warn(f"{app.name} has no store set but {why}: left as it is "
                      f"(tools/keyring-switch.sh set gnome|kwallet {app.name})")
                 continue
         say(f"{app.name}: {SHOWN[src]}{'' if named else ' (default)'} -> {SHOWN[dst]}")
@@ -1180,7 +1221,8 @@ def main():
     t.add_argument("--dry-run", action="store_true")
     t.add_argument("--name", help="the app's key name: LIBSECRET_APP or LIBSECRET_APP,KWALLET_NAME")
     t.add_argument("--unset-only", action="store_true",
-                   help="only apps whose store no file names and that have no key anywhere yet (the installer's)")
+                   help="only apps whose store no file names and whose key isn't, and can't be, in the other store (the "
+                        "installer's)")
     t.set_defaults(func=cmd_set)
     args = p.parse_args()
     if os.geteuid() == 0:
