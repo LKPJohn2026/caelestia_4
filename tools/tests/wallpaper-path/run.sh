@@ -28,7 +28,7 @@ done
 stub() { printf '#!/bin/sh\necho "%s $*" >>"%s"\n%s\n' "$1" "$log" "${2:-}" >"$bin/$1" && chmod +x "$bin/$1"; }
 stub notify-send
 stub matugen
-stub pkill
+stub pgrep # (scripts/caelestia4/own-pids.sh: how the players to stop are looked for)
 stub gsettings
 stub kitty
 stub uwsm-app
@@ -53,7 +53,7 @@ code=0; switchwall --image "$evil" || code=$?
 [[ $code -eq 1 ]] && ok "--image with a line break: exit 1" || bad "--image with a line break: exit $code"
 [[ "$(jq -r .background.wallpaperPath "$cfg")" == "$good" ]] && ok "the saved wallpaper is unchanged" || bad "the path was saved"
 grep -q '^notify-send ' "$log" && ok "a notification says why" || bad "no notification"
-grep -qE '^(matugen|pkill|uwsm-app) ' "$log" && bad "it went on: $(cat "$log")" || ok "no matugen, nothing killed or started"
+grep -qE '^(matugen|pgrep|uwsm-app) ' "$log" && bad "it went on: $(cat "$log")" || ok "no matugen, nothing killed or started"
 
 config "$evil"; : >"$log"
 code=0; switchwall --noswitch || code=$?

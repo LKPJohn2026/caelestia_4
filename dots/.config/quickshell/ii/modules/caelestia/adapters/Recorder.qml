@@ -11,11 +11,12 @@ pragma Singleton
 //   ["-sr"/"-rs"] region + sound       -> --sound
 // Pause: record.sh --pause (SIGUSR2 to gpu-screen-recorder); the paused state is a marker file the script keeps
 // in $XDG_RUNTIME_DIR, watched here with a FileView.
-// Polling (pgrep) only runs while someone can see or needs the state: the recorder card is open (refCount, from
-// its Ref), a recording is running (to count elapsed and notice the stop), or a start was asked for in the last
-// minute (slurp may take a while). There is no idle poll: the bar shows a recording however it was started (keybind,
-// overlay, region selector), so record.sh says when one starts (`qs ipc call recorder check`), and one that already
-// runs when the shell starts is looked for once. Its elapsed time is then taken from the process age (ps etimes).
+// Polling (scripts/caelestia4/own-pids.sh: only the recording record.sh started) only runs while someone can see or
+// needs the state: the recorder card is open (refCount, from its Ref), a recording is running (to count elapsed and
+// notice the stop), or a start was asked for in the last minute (slurp may take a while). There is no idle poll: the
+// bar shows a recording however it was started (keybind, overlay, region selector), so record.sh says when one starts
+// (`qs ipc call recorder check`), and one that already runs when the shell starts is looked for once. Its elapsed time
+// is then taken from the process age (ps etimes).
 
 import QtQuick
 import Quickshell
@@ -25,6 +26,7 @@ Singleton {
     id: root
 
     readonly property string script: Quickshell.shellPath("scripts/videos/record.sh")
+    readonly property string ownPids: Quickshell.shellPath("scripts/caelestia4/own-pids.sh")
     property int refCount: 0 // recorder cards open (components/misc/Ref)
     property bool running: false
     property bool paused: false
@@ -134,22 +136,23 @@ Singleton {
     Process {
         id: checkProc
 
-        command: ["pgrep", "-u", Quickshell.env("USER"), "-f", "^(\\S*/)?gpu-screen-recorder( |$)"] // not pgrep -x: names are cut to 15 characters
+        // Only the recording record.sh started: a recorder or instant replay the user runs beside it is none of the
+        // shell's to show, pause or stop
+        command: ["bash", root.ownPids, "recorder"]
         onExited: code => root.running = code === 0
     }
 
-    // Age in seconds of the oldest running recorder, once per recording found
+    // Age in seconds of that recording (the oldest, should there be two), once per recording found
     Process {
         id: ageProc
 
-        command: ["ps", "-u", Quickshell.env("USER"), "-o", "etimes=,args="]
+        command: ["sh", "-c", 'pids=$(bash "$1" recorder) && ps -o etimes= -p "$(echo "$pids" | paste -sd,)"', "sh", root.ownPids]
         stdout: StdioCollector {
             onStreamFinished: {
                 let age = -1;
                 for (const line of text.split("\n")) {
-                    const m = line.match(/^\s*(\d+)\s+(.*)$/);
-                    if (m && /^(\S*\/)?gpu-screen-recorder( |$)/.test(m[2]))
-                        age = Math.max(age, parseInt(m[1]));
+                    if (/^\s*\d+\s*$/.test(line))
+                        age = Math.max(age, parseInt(line));
                 }
                 if (age >= 0 && root.running)
                     root.elapsed = age;

@@ -10,13 +10,16 @@ II=$here/../../../dots/.config/quickshell/ii
 T=$(mktemp -d "${TMPDIR:-/tmp}/c4-recorder.XXXXXX")
 trap 'rm -rf -- "$T"' EXIT
 mkdir -p "$T"/{bin,home,shell/modules/caelestia/adapters}
+cp -R "$II/scripts" "$T/shell/"
 cp "$here/shell.qml" "$T/shell/"
 cp "$II/modules/caelestia/adapters/Recorder.qml" "$T/shell/modules/caelestia/adapters/"
 fails=0
 check() { if eval "$2"; then echo "ok: $1"; else echo "FAIL: $1"; fails=$((fails + 1)); fi; }
 stub() { printf '#!/usr/bin/env bash\n%s\n' "$2" > "$T/bin/$1"; chmod +x "$T/bin/$1"; }
 stub pgrep 'echo x >> "$XDG_RUNTIME_DIR/looked"; [[ -e $XDG_RUNTIME_DIR/recording ]] && echo 1'
-stub ps 'echo "   3725 /usr/bin/gpu-screen-recorder -w region"; echo "9999 bash gpu-screen-recorder"'
+# The age alone, or with the command lines, as it is asked (which recording is the shell's: tools/tests/own-programs-ui)
+stub ps 'case "$*" in *args*) echo "   3725 /usr/bin/gpu-screen-recorder -w region -f 60 -o /v/recording_2027-01-01_10.00.00.mp4"
+  echo "9999 bash gpu-screen-recorder" ;; *) echo "   3725" ;; esac'
 real_qs=$(command -v qs)
 
 run() { # run <case> <command...>: with that case's runtime folder

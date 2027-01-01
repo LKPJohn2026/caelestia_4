@@ -24,9 +24,9 @@ VIDEOS_DIR="${VIDEOS_DIR%/}"
 [[ -n "$VIDEOS_DIR" && "$VIDEOS_DIR" != "$HOME" ]] || VIDEOS_DIR="$HOME/Videos"
 RECORDING_DIR="${CUSTOM_PATH:-$VIDEOS_DIR}"
 
-# By command line, not pgrep -x / pkill -x: process names are cut to 15 characters ("gpu-screen-reco"), so -x never
-# matches. Only this user's: another session's recording isn't this one's to stop
-recorder_pids() { pgrep -u "$(id -u)" -f "^(\S*/)?$RECORDER( |\$)"; }
+# Only the recording this script started, also before an update or a restart of the shell (own-pids.sh tells it by its
+# command line): the user's own recorder or instant replay goes on, and isn't taken for a recording to stop
+recorder_pids() { bash "$(dirname "$(readlink -f "$0")")/../caelestia4/own-pids.sh" recorder; }
 running() { recorder_pids >/dev/null; }
 signal() { local pids; pids=$(recorder_pids) && kill "-$1" $pids; }
 
@@ -55,11 +55,14 @@ if [[ $PAUSE -eq 1 ]]; then
 fi
 
 # ---------------------------------------------------------------- stop
-if running; then
+if pid=$(recorder_pids | head -n 1) && [[ -n "$pid" ]]; then
+    # The file that recording writes, from its own command line (-o is last): the newest one in the folder may be of a
+    # recorder the user runs beside it
+    last=$(tr '\0' '\n' <"/proc/$pid/cmdline" 2>/dev/null | tail -n 1)
     signal INT # finish and close the file properly
     for _ in $(seq 1 100); do running || break; sleep 0.1; done
     rm -f -- "$PAUSED_FILE"
-    last=$(ls -t "$RECORDING_DIR"/recording_*.mp4 2>/dev/null | head -1)
+    [[ -f "$last" ]] || last=""
     # As `caelestia record -c`: the file on the clipboard (as a file, so it pastes into chats and file managers)
     if [[ -n "$last" ]]; then
         python3 -c 'import pathlib, sys; print(pathlib.Path(sys.argv[1]).resolve().as_uri())' "$last" | wl-copy --type text/uri-list

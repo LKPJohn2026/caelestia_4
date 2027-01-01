@@ -614,6 +614,9 @@ named here):
 - `~/.config/hypr/custom/env.lua` gets `QML_IMPORT_PATH`, and `custom/general.lua` your keyboard layout from
   `localectl` (only when it isn't plain US and the file sets no `kb_layout`). Lines an older version wrote to
   `env.lua` are taken out again. `custom/keybinds.lua` is never written after it was created.
+- `~/.config/hypr/custom/scripts/__restore_video_wallpaper.sh` (written by the wallpaper switcher, run at each login):
+  the line of an older version that stopped every program with "mpvpaper" in its command line is replaced by one that
+  stops only the shell's own players.
 - `hyprlock/colors.conf` gets the colour variables an older version lacks.
 - `~/.config/xdg-desktop-portal/hyprland-portals.conf` gets the portals it doesn't name; the old KDE defaults are moved
   to Wormhole / none. Its `RemoteDesktop` line is changed at every run, see below.

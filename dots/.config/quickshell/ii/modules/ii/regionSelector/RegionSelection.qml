@@ -201,7 +201,7 @@ PanelWindow {
     Process {
         id: checkRecordingProc
         running: isRecording
-        command: ["pgrep", "-u", Quickshell.env("USER"), "-f", "^(\\S*/)?gpu-screen-recorder( |$)"] // caelestia4: record.sh uses gpu-screen-recorder
+        command: ["bash", Quickshell.shellPath("scripts/caelestia4/own-pids.sh"), "recorder"] // caelestia4: record.sh uses gpu-screen-recorder; only the recording it started
         onExited: (exitCode, exitStatus) => {
             root.preparationDone = !screenshotProc.running
             root.recordingShouldStop = (exitCode === 0);

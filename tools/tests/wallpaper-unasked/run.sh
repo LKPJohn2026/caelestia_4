@@ -27,7 +27,7 @@ for t in bash sh jq sed cat mv mkdir chmod dirname readlink basename xargs tr da
   ln -s "$(type -P "$t")" "$bin/$t" # (echo is also a builtin)
 done
 stub() { printf '#!/bin/sh\necho "%s $*" >>"%s"\n%s\n' "${2##*/}" "$log" "${3:-}" >"$1/$2"; chmod +x "$1/$2"; }
-for t in notify-send matugen pkill gsettings kitty uwsm-app caelestia; do stub "$bin" "$t"; done
+for t in notify-send matugen gsettings kitty uwsm-app caelestia; do stub "$bin" "$t"; done
 stub "$bin" bc 'cat >/dev/null; echo 0'
 stub "$bin" identify 'echo 10'
 stub "$bin" hyprctl 'case "$1" in monitors) echo "[{\"focused\":true,\"scale\":1,\"x\":0,\"y\":0,\"width\":20,\"height\":20}]";; *) echo "{\"x\":0,\"y\":0}";; esac'

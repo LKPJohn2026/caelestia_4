@@ -181,7 +181,7 @@ and folders** turns this off.
 | `caelestia toggle <special workspace>`: communication (Discord…), music (Spotify…), sysmon (btop), todo (Todoist) | ✅ | hyprland/specialws.lua (upstream's Lua toggle): Ctrl+Shift+Esc sysmon (btop), Ctrl+Super+M music, Super+Alt+D communication, Super+R todo; apps start on first use, strays are gathered; apps from ~/.config/caelestia/cli.json `toggles` |
 | `caelestia scheme`: 14 preset schemes × flavours × light/dark × variants | ✅ | `scheme.py set NAME FLAVOUR` / `set dynamic`; a preset survives wallpaper changes; single-mode presets keep their mode |
 | `caelestia screenshot` (region, freeze) | 🔁 Equivalent | region selector |
-| `caelestia record` (region, sound, pause, path to clipboard) | ✅ | record.sh uses gpu-screen-recorder like Caelestia (NVENC, HEVC for screens wider than H.264's limit): pause/resume (SIGUSR2); region, sound, full screen; stopping copies the file to the clipboard (text/uri-list) |
+| `caelestia record` (region, sound, pause, path to clipboard) | ✅ | record.sh uses gpu-screen-recorder like Caelestia (NVENC, HEVC for screens wider than H.264's limit): pause/resume (SIGUSR2); region, sound, full screen; stopping copies the file to the clipboard (text/uri-list). Stop, pause and the bar's sign act only on the recording record.sh started: a gpu-screen-recorder or instant replay you run yourself goes on |
 | `caelestia clipboard` (pick / delete entries) | ✅ C | launcher `;` |
 | `caelestia emoji` (+ fetch glyph data) | ✅ C | launcher `:` |
 | `caelestia wallpaper` (set / random / size filter / preview) | 🔁 Equivalent | switchwall.sh, random wallpaper fetch with size + shape filters |
@@ -249,7 +249,7 @@ and folders** turns this off.
 | Ask the AI about selected text | ✅ rebuilt 2026-12-25 | Super+Ctrl+E puts the text selected in any window in the assistant's input, with Translate, Explain, Rewrite and Summarise ([agents.md](agents.md#selected-text)). End-4's summary on Super+Shift+Alt+right-click (a local ollama model) was removed 2026-12-09 |
 | Screen zoom in / out | ✅ | keybinds |
 | Light/dark switch, material colours from wallpaper (matugen), terminal / KDE / GTK colouring | ✅ | |
-| Video wallpapers (mpvpaper) | ✅ | |
+| Video wallpapers (mpvpaper) | ✅ | A new wallpaper and the login stop only the players this shell started; an mpvpaper you run yourself goes on |
 | Random wallpaper from Wallhaven / Konachan / yande.re | ✅ | + size and screen-shape filters |
 | Auto styling with Gemini (pick a palette from the wallpaper) | ✅ E | settings |
 | Translations: generate with Gemini | ✅ E | + full Vietnamese, Japanese, Korean, Simplified Chinese and Traditional Chinese (end-4 and Caelestia parts) |

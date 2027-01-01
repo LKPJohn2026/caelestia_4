@@ -1,0 +1,3 @@
+Needs this fork's Quickshell (qs); runs offscreen with a made-up home, no desktop and no D-Bus. The recorders and players
+are stand-ins it builds itself (cc), and the real pgrep and ps look at this test's own processes only. tools/ci-qml.sh
+runs it: tools/tests/own-programs-ui/run.sh

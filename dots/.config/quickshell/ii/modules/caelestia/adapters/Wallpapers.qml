@@ -153,7 +153,8 @@ Searcher {
     Process {
         id: mpvpaperCheck
 
-        command: ["pgrep", "-x", "mpvpaper"]
+        // This shell's players (not one that is still starting: it draws nothing yet), never one the user runs
+        command: ["bash", Quickshell.shellPath("scripts/caelestia4/own-pids.sh"), "players"]
         onExited: code => root.videoPlaying = root.isVideo && code === 0
     }
     // Set by the launcher when a previewed wallpaper is picked: keep showing the preview colours until end-4's
