@@ -41,7 +41,7 @@ Item {
     property bool requestDockShow: previewLoader.item?.show ?? false
     property var contextMenu: null
     signal orderChanged(var newOrder)
-    // The pins drawn: once each (case-insensitive, as TaskbarApps keys them), and only those TaskbarApps shows as
+    // The pins drawn: once each (TaskbarApps.keyOf: one app, whatever the pin calls it), and only those TaskbarApps shows as
     // pinned (installed entry, or a window open). Plain loops: pinnedApps is a Qt sequence.
     readonly property var shownPins: {
         const shown = new Set();
@@ -54,7 +54,7 @@ Item {
         const seen = new Set();
         const n = root.pinnedApps?.length ?? 0;
         for (let i = 0; i < n; i++) {
-            const key = String(root.pinnedApps[i]).toLowerCase();
+            const key = TaskbarApps.keyOf(root.pinnedApps[i]);
             if (shown.has(key) && !seen.has(key)) {
                 seen.add(key);
                 out.push(root.pinnedApps[i]);
@@ -110,13 +110,13 @@ Item {
             return
         const shownKeys = new Set()
         for (let i = 0; i < newOrder.length; i++)
-            shownKeys.add(String(newOrder[i]).toLowerCase())
+            shownKeys.add(TaskbarApps.keyOf(newOrder[i]))
         const full = []
         let next = 0
         const n = root.pinnedApps?.length ?? 0
         for (let i = 0; i < n; i++) {
             const pin = root.pinnedApps[i]
-            const key = String(pin).toLowerCase()
+            const key = TaskbarApps.keyOf(pin)
             if (!shownKeys.has(key)) {
                 full.push(pin)
             } else if (next < newOrder.length) {
@@ -138,7 +138,10 @@ Item {
             required property int index
 
             property string appId:     root._workOrder[index] ?? ""
-            property var    appEntry:  TaskbarApps.apps.find(a => a.appId === (appId ?? "").toLowerCase()) ?? null // TaskbarApps keys are lowercased; a pin keeps its case
+            property var    appEntry:  {
+                const key = TaskbarApps.keyOf(slotItem.appId)
+                return TaskbarApps.apps.find(a => a.appId === key) ?? null
+            }
             // Installed entry by exact id or StartupWMClass only; re-read when entries change
             readonly property var deskEntry: {
                 void DesktopEntries.applications.values

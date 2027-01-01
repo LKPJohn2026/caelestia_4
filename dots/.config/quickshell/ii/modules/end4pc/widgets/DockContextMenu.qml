@@ -36,10 +36,13 @@ Item {
     property rect anchorRect
 
     // Looked up live so the menu follows windows opening/closing while open.
-    // TaskbarApps keys entries by lowercased appId.
-    readonly property var appToplevel: root.appId !== ""
-        ? (TaskbarApps.apps.find(a => a.appId === root.appId.toLowerCase()) ?? null)
-        : null
+    // appId is the name of a pin or a TaskbarApps key; keyOf takes both.
+    readonly property var appToplevel: {
+        if (root.appId === "")
+            return null;
+        const key = TaskbarApps.keyOf(root.appId);
+        return TaskbarApps.apps.find(a => a.appId === key) ?? null;
+    }
     readonly property var toplevels: appToplevel?.toplevels ?? []
     readonly property bool hasWindows: toplevels.length > 0
 

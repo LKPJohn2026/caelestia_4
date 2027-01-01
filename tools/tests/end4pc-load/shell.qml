@@ -147,6 +147,62 @@ ShellRoot {
         check(D.DockMagnify.values !== undefined, "DockMagnify");
     }
 
+    // One app is one icon, also when its pin and its windows name it differently (run.sh installs the apps)
+    function oneIcon(): void {
+        const T = S.TaskbarApps;
+        const P = W.DockPins;
+        const dock = Config.options.end4pc.dock;
+        const before = P.current();
+        const look = names => Array.prototype.slice.call(T.appsWith(names.map(n => ({ appId: n, activated: false }))))
+            .map(a => a.appId === "SEPARATOR" ? "|" : `${a.pinned ? "pin:" : ""}${a.appId}:${a.toplevels.length}`).join(" ");
+
+        dock.pinnedApps = ["e4pc-notes"];
+        let seen = look(["org.e4pc.Notes", "other-e4pc", "org.e4pc.notes"]);
+        check(seen === "pin:e4pc-notes:2 | other-e4pc:1", `one icon: the pin and the windows of one app are one icon (${seen})`);
+        dock.pinnedApps = ["org.e4pc.Notes", "e4pc-notes"];
+        seen = look(["org.e4pc.Notes"]);
+        check(seen === "pin:e4pc-notes:1 |", `one icon: two pins that name one app are one icon (${seen})`);
+        const panel = bDocktoPanel.createObject(win.contentItem);
+        const drag = wDragApps.createObject(win.contentItem);
+        check(panel.shownPins.length === 1 && drag.shownPins.length === 1,
+            `one icon: in docktoPanel and in the dock (${panel.shownPins.length}, ${drag.shownPins.length})`);
+        panel.destroy();
+        drag.destroy();
+        check(P.isPinned("e4pc-notes") && P.isPinned("ORG.e4pc.notes"), "one icon: the app is pinned under each of its names");
+        P.togglePin("org.e4pc.notes");
+        check(P.current().length === 0, "one icon: unpinning takes every pin of the app (" + P.current().join(",") + ")");
+        seen = look(["org.e4pc.Notes", "org.e4pc.Notes"]);
+        check(seen === "e4pc-notes:2", `one icon: not pinned, its windows are together (${seen})`);
+        P.togglePin("org.e4pc.Notes");
+        check(P.current().join(",") === "e4pc-notes", "one icon: a new pin is the installed entry's id (" + P.current().join(",") + ")");
+        P.setPins(["e4pc-notes", "e4pc-edit-b", "org.e4pc.Notes"]);
+        check(P.current().join(",") === "e4pc-notes,e4pc-edit-b", "one icon: setPins leaves out an app's second pin (" + P.current().join(",") + ")");
+
+        // Two desktop files with one window class: the window is the pinned one's, whichever that is
+        for (const pin of ["e4pc-edit-a", "e4pc-edit-b"]) {
+            dock.pinnedApps = [pin];
+            seen = look(["E4pcEdit"]);
+            check(seen === `pin:${pin}:1 |`, `one icon: a window two entries could own goes to the pinned one (${seen})`);
+        }
+        dock.pinnedApps = ["e4pc-edit-a", "e4pc-edit-b"];
+        seen = look([]);
+        check(seen === "pin:e4pc-edit-a:0 pin:e4pc-edit-b:0 |", `one icon: two apps pinned side by side stay two (${seen})`);
+        dock.pinnedApps = [];
+        seen = look(["E4pcEdit"]);
+        check(seen === "e4pc-edit-a:1", `one icon: with none of them pinned it is always the same one's (${seen})`);
+        // A desktop file whose name cannot be a pin: pinned by its window's name, and still one icon
+        P.togglePin("e4pcgame");
+        seen = look(["e4pcgame"]);
+        check(P.current().join(",") === "e4pcgame" && seen === "pin:e4pc game:1 |", `one icon: an app whose file has a space in its name can be pinned (${P.current().join(",")}; ${seen})`);
+        P.togglePin("e4pc game");
+        check(P.current().length === 0, "one icon: and unpinned");
+        // No installed entry: the name itself, as before
+        dock.pinnedApps = ["No-Such-E4pc", "gone-e4pc"];
+        seen = look(["no-such-e4pc", "another-e4pc"]);
+        check(seen === "pin:no-such-e4pc:1 | another-e4pc:1", `one icon: apps without an entry go by their own name (${seen})`);
+        dock.pinnedApps = before;
+    }
+
     // The pin path (owner's rule: pins kept per preset through preset-import --set-pins, argv only; critique D1: a pin
     // is an app id with an installed desktop entry, never a command)
     function pins(): void {
@@ -1811,8 +1867,12 @@ ShellRoot {
         repeat: true
         onTriggered: {
             if (step === 0) {
+                // the installed apps are read after the start
+                if (pending(S.TaskbarApps.desktopEntryFor("e4pc-notes") !== null && S.TaskbarApps.desktopEntryFor("e4pc-edit-b") !== null))
+                    return;
                 root.singletons();
                 root.barControl();
+                root.oneIcon();
                 root.pins();
             } else if (step === 1) {
                 root.widgets();

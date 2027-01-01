@@ -72,28 +72,20 @@ Singleton {
         return out;
     }
 
-    function indexIn(list: var, appId: string): int {
-        const wanted = (appId ?? "").toLowerCase();
-        for (let i = 0; i < list.length; i++) {
-            if ((list[i] ?? "").toLowerCase() === wanted)
-                return i;
-        }
-        return -1;
-    }
-
     function isPinned(appId: string): bool {
-        return root.indexIn(root.current(), appId) !== -1;
+        return TaskbarApps.isPinned(appId);
     }
 
-    // Pin or unpin an app (the dock's context menu, docktoPanel). Case-insensitive like TaskbarApps.pinIndex: the app
-    // list keys are lowercased, the pins keep the case they were written with. Unpinning always works.
+    // Pin or unpin an app (the dock's context menu, docktoPanel), by whatever name the caller knows it (TaskbarApps.keyOf).
+    // A new pin is the installed entry's id, or the name given when preset-import would refuse that id (a game's desktop
+    // file with a space in its name). Unpinning always works, and takes every pin of that app.
     function togglePin(appId: string): void {
         if (!appId || appId === "SEPARATOR")
             return;
-        const pins = root.current();
-        const index = root.indexIn(pins, appId);
-        if (index !== -1) {
-            pins.splice(index, 1);
+        let pins = root.current();
+        if (root.isPinned(appId)) {
+            const key = TaskbarApps.keyOf(appId);
+            pins = pins.filter(p => TaskbarApps.keyOf(p) !== key);
         } else {
             if (!root.canPin(appId)) {
                 root.note(Translation.tr("This app cannot be pinned"),
@@ -105,20 +97,24 @@ Singleton {
                     Translation.tr("A dock holds at most %1 pinned apps.").arg(root.maxPins));
                 return;
             }
-            pins.push(appId);
+            const id = TaskbarApps.desktopEntryFor(appId).id;
+            pins.push(root.validAppId(id) ? id : appId);
         }
         root.setPins(pins);
     }
 
-    // A whole new list (DragApps and docktoPanel after a drag; togglePin). Entries that are not app ids, repeats and
-    // anything past the limit are left out, as preset-import would refuse them.
+    // A whole new list (DragApps and docktoPanel after a drag; togglePin). Entries that are not app ids, repeats (also an
+    // app's second pin under another name) and anything past the limit are left out, as preset-import would refuse them.
     function setPins(list: var): void {
         const next = [];
+        const keys = new Set();
         const n = list?.length ?? 0;
         for (let i = 0; i < n && next.length < root.maxPins; i++) {
             const pin = list[i];
-            if (root.validAppId(pin) && root.indexIn(next, pin) === -1)
-                next.push(pin);
+            if (!root.validAppId(pin) || keys.has(TaskbarApps.keyOf(pin)))
+                continue;
+            keys.add(TaskbarApps.keyOf(pin));
+            next.push(pin);
         }
         // 1. shown at once
         Config.options.end4pc.dock.pinnedApps = next;

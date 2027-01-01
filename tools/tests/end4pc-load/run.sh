@@ -80,6 +80,14 @@ echo e4pc-testpreset >"$home/.local/state/caelestia4/preset-current"
 # and applied from the library (preset-import writes the name here too then; a folder given by path leaves it out)
 echo e4pc-testpreset >"$home/.local/state/caelestia4/preset-current-library"
 
+# Installed apps whose windows go by another name than their desktop file: one app, two files of one program, and a game
+# whose file's name cannot be a pin
+mkdir -p "$home/.local/share/applications"
+for app in e4pc-notes:org.e4pc.Notes e4pc-edit-a:E4pcEdit e4pc-edit-b:E4pcEdit "E4pc Game:e4pcgame"; do
+  printf '[Desktop Entry]\nType=Application\nName=%s\nExec=true\nStartupWMClass=%s\n' "${app%%:*}" "${app#*:}" \
+    >"$home/.local/share/applications/${app%%:*}.desktop"
+done
+
 fail=0
 # Every file under modules/end4pc is built by shell.qml: a new one must be added there, or it would go untested
 # Only code counts: string literals and // comments are removed first, so a name that is merely mentioned in a check
