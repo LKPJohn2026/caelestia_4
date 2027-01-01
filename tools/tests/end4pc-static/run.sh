@@ -62,8 +62,9 @@
 #      switch or without a bar that is really up, opening beside the island's panel (open or shrinking), under the lock
 #      or on a hidden bar, or not closing on the switch, the bar going, any edge change, the island (at once), Super+J
 #      and both locks (screenLocked and hyprlockAt); an end-4 tooltip of a mapped item not held back through
-#      caelestiaPopoutHold, or a tray icon in the overflow popup held back (only pinned icons are mapped); an
-#      auto-hiding bar not kept shown under its popout, a press on the bar that a held popout never hears of, or a bar window that does not say where it ends; an island
+#      caelestiaPopoutHold; a tray icon with any menu but end-4's, opened by anything but a left click (or any click, where
+#      it is only a menu), a popout beside an open tray menu, or a grab of the tray's that outlives its menu or swallows
+#      a click on another icon; an auto-hiding bar not kept shown under its popout, a press on the bar that a held popout never hears of, or a bar window that does not say where it ends; an island
 #      file knowing of any of this
 # Usage: tools/tests/end4pc-static/run.sh        Exit: 0 passed, 1 failed
 set -uo pipefail
@@ -525,7 +526,7 @@ m = re.search(r"readonly property list<string> partItems: \[([^\]]*)\]", ctl)
 parts = re.findall(r'"(\w+)"', m.group(1)) if m else []
 m = re.search(r"readonly property var itemFiles: \(\{(.*?)\}\)", code("bar/BarControl.qml"), re.S)
 files = dict(re.findall(r'"(\w+)": "(\w+\.qml)"', m.group(1))) if m else {}
-if not names or not item_map or sorted(parts) != ["sysTray", "systemIcons", "utilButtons"]:
+if not names or not item_map or sorted(parts) != ["systemIcons", "utilButtons"]:
     bad.append(f"  PopoutControl.qml: no map to read (names {len(names)}, items {len(item_map)}, parts {parts})")
 for wid, name in sorted(item_map.items()):
     if name not in names:
@@ -550,7 +551,7 @@ for f in ("bar/BarContent.qml", "verticalBar/VerticalBarContent.qml"):
     if src.count("AiLimits.") != 1 or not re.search(r"id: limitsSign\b.*?\n\s*active: Config\.options\.ai\.limits\.bar && Config\.options\.policies\.ai === 1 "
                      r"&& CA\.AiLimits\.percent >= 0\n.*?widgetName: \"aiLimits\"\n.*?AiLimitsSign \{", src, re.S):
         bad.append(f"  {f}: no sign of the AI limits, or their adapter is made with the setting off")
-answers = {"systemIcons": {"audio", "kblayout", "network", "bluetooth", "battery"}, "utilButtons": {"audio"}, "sysTray": set()}
+answers = {"systemIcons": {"audio", "kblayout", "network", "bluetooth", "battery"}, "utilButtons": {"audio"}}
 for wid in parts:
     src = code("bar/" + files.get(wid, "missing.qml")) if wid in files else ""
     m = re.search(r"function caelestiaPopoutAt\(x: real, y: real\): var \{(.*?)\n    \}", src, re.S)
@@ -560,10 +561,11 @@ for wid in parts:
     said = set(re.findall(r'"([a-z]+)"', m.group(1)))
     if said != answers[wid] or not said <= names:
         bad.append(f"  {files.get(wid)}: caelestiaPopoutAt names {sorted(said)}, wanted {sorted(answers[wid])} (all Caelestia popouts)")
+# the tray maps to no popout: its one menu is end-4's (the owner's choice, 2026-12-31)
 tray = code("bar/SysTray.qml")
-if "PopoutControl.trayMapped(icon.item) && !icon.menuShown ? {" not in tray or "name: PopoutControl.trayName(icon.item)," not in tray \
-        or "return root.active && CP.PopoutNames.trayEligible(trayItem);" not in ctl or "return CP.PopoutNames.trayName(trayItem);" not in ctl:
-    bad.append("  SysTray.qml / PopoutControl.qml: a pinned icon's menu popout is not Caelestia's own rule and name, or opens beside its end-4 menu")
+item = code("bar/SysTrayItem.qml")
+if "sysTray" in item_map or re.search(r"traymenu|trayName|trayEligible", ctl + tray + item) or re.search(r"caelestiaPopout|popoutHold", tray + item):
+    bad.append("  SysTray.qml / SysTrayItem.qml / PopoutControl.qml: a tray icon opens Caelestia's menu popout again, beside its end-4 menu")
 # when it is live, what it refuses, what closes it
 if "readonly property bool wanted: Config.options.caelestia.presetBarPopouts\n" not in ctl \
         or "readonly property bool active: root.wanted && End4PcState.barActive && !End4PcState.orientationHeld\n" not in ctl:
@@ -572,11 +574,13 @@ m = re.search(r"function show\(owner: string, name: string, anchor: Item\): bool
 body = m.group(1) if m else ""
 for need, what in (("if (!root.active || !owner || !anchor)\n            return false;", "not active"),
                    ("GlobalStates.screenLocked || End4PcState.isBarHidden(screenName)", "the lock or a hidden bar"),
-                   ("End4PcState.islandExpandedOn(screenName) || End4PcState.islandClosingOn(screenName)", "the island's panel open or shrinking")):
+                   ("End4PcState.islandExpandedOn(screenName) || End4PcState.islandClosingOn(screenName)", "the island's panel open or shrinking"),
+                   ("if (root.openTray?.QsWindow?.window === win)\n            return false;", "an open menu of the tray")):
     if need not in body or body.index(need) > body.index("CA.ShellState.showBarPopout("):
         bad.append(f"  PopoutControl.show: opens in spite of {what}")
 for need, what in ((r"onActiveChanged: \{\s*if \(!root\.active\)\s*root\.closeAll\(\"now\"\);", "the switch going off or the bar going"),
                    (r"onEdgeChanged: root\.closeAll\(\"now\"\)", "an edge change"),
+                   (r"onOpenTrayChanged: \{\s*if \(root\.openTray\)\s*root\.closeOn\(root\.openTray\.QsWindow\?\.window\?\.screen \?\? null\);", "a menu of the tray opening"),
                    (r"function onIslandExpandedScreensChanged\(\) \{\s*root\.closeWhere\(name => End4PcState\.islandExpandedOn\(name\), \"snap\"\);", "the island opening (at once)"),
                    (r"function onBarHiddenScreensChanged\(\) \{\s*root\.closeWhere\(name => End4PcState\.isBarHidden\(name\), \"now\"\);", "Super+J"),
                    (r"function onScreenLockedChanged\(\) \{\s*if \(GlobalStates\.screenLocked\)\s*root\.closeAll\(\"snap\"\);", "the shell's lock"),
@@ -590,9 +594,10 @@ if 'readonly property string edge: BarControl.barEdge\n' not in ctl \
 # a press on either bar window ends a held popout, and nothing is taken from the press: a PointHandler (it only ever watches)
 watch = code("bar/BarPressWatch.qml")
 if re.findall(r"\b([A-Z]\w*) \{", watch) != ["Item", "PointHandler"] or "grabPermissions" in watch or "z: 1000\n" not in watch \
-        or not re.search(r"if \(press\.active\)\s*PopoutControl\.pressed\(root\.screen\);", watch) \
-        or 'CA.ShellState.hideBarPopout(screen, "", "press");' not in ctl:
-    bad.append("  BarPressWatch.qml: a press on the bar does not reach a held popout, or could be taken from the button")
+        or not re.search(r"if \(press\.active\)\s*PopoutControl\.pressed\(root\.screen, root\.QsWindow\.window, press\.point\.scenePosition\);", watch) \
+        or 'CA.ShellState.hideBarPopout(screen, "", "press");' not in ctl \
+        or not re.search(r"if \(root\.openTray\)\s*root\.openTray\.barPressed\(win, at\.x, at\.y\);", ctl):
+    bad.append("  BarPressWatch.qml: a press on the bar does not reach a held popout or the tray's open menu, or could be taken from the button")
 for f in ("bar/Bar.qml", "verticalBar/VerticalBar.qml"):
     if not re.search(r"id: hoverRegion\b.*?BarPressWatch \{\s*screen: barRoot\.screen\s*\}", code(f), re.S):
         bad.append(f"  {f}: a press on the bar does not end the Wi-Fi password step (the bar is inside the drawers' grab)")
@@ -615,14 +620,24 @@ for f, pop in (("bar/BatteryIndicator.qml", "BatteryPopup"), ("bar/Bluetooth.qml
 icons = code("bar/SystemIcons.qml")
 if "property bool caelestiaPopoutHold: false\n" not in icons or not re.search(r"StyledToolTip \{[^}]*?extraVisibleCondition: !root\.caelestiaPopoutHold\n", icons, re.S):
     bad.append("  SystemIcons.qml: a peripheral's tooltip shows beside Caelestia's battery popout")
-item = code("bar/SysTrayItem.qml")
-if "property bool popoutHold: false\n" not in item or "extraVisibleCondition: root.containsMouse && !root.popoutHold\n" not in item \
-        or tray.count("popoutHold:") != 1 or not re.search(r"id: pinnedIcons\s*model: ScriptModel \{ values: root\.pinnedItems \}\s*delegate: SysTrayItem \{[^}]*?"
-                                                           r"popoutHold: root\.caelestiaPopoutHold && PopoutControl\.trayMapped\(modelData\)\n", tray, re.S) \
-        or "property bool caelestiaPopoutHold: false\n" not in tray:
-    bad.append("  SysTray.qml / SysTrayItem.qml: only a pinned, mapped icon's tooltip is held back (the overflow popup's icons never)")
-if not re.search(r"PopoutControl\.closeOn\(root\.QsWindow\.window\?\.screen \?\? null\);\s*menu\.open\(\);", item):
-    bad.append("  SysTrayItem.qml: a right click opens the end-4 menu beside Caelestia's")
+# a tray icon: a left click is its menu (any click, where it is only a menu), anything else activates, on the click alone,
+# and its tooltip is not there beside the menu
+click = re.search(r"onClicked: \(event\) => \{(.*?)\n    \}", item, re.S)
+if re.sub(r"\s+", " ", click.group(1) if click else "").strip() != (
+        "const wantsMenu = item.hasMenu && (event.button === Qt.LeftButton || item.onlyMenu); const wasShown = root.menuShown; "
+        "if (wasShown) menu.item.close(); if (!wantsMenu) item.activate(); else if (!wasShown) menu.open();") \
+        or item.count("activate()") != 1 or item.count("menu.open()") != 1 or "onPressed" in item or "onReleased" in item \
+        or "acceptedButtons: Qt.LeftButton | Qt.RightButton\n" not in item or "readonly property bool menuShown: menu.active\n" not in item:
+    bad.append("  SysTrayItem.qml: not the decided clicks (left: the menu; right: activate; no menu: activate; only a menu: the menu)")
+if "extraVisibleCondition: root.containsMouse && !root.quiet\n" not in item or tray.count("quiet: root.activeMenu !== null\n") != 2:
+    bad.append("  SysTrayItem.qml: no end-4 tooltip on hover, or one over the open menu")
+# the tray's grab: there as long as the popup or a menu is (a menu destroyed with its icon turns the property null), with
+# the bar's window in it, so that a press on another icon reaches that icon
+if "property QtObject activeMenu: null\n" not in tray or "readonly property bool grabbing: root.trayOverflowOpen || root.activeMenu !== null\n" not in tray \
+        or not re.search(r"HyprlandFocusGrab \{\s*active: root\.grabbing\s*windows: \[root\.QsWindow\?\.window, trayOverflowLayout\.QsWindow\?\.window, root\.activeMenu\]\s*"
+                         r"onCleared: \{\s*root\.trayOverflowOpen = false\s*root\.closeMenu\(\)\s*\}\s*\}", tray) \
+        or tray.count("onMenuOpened: (qsWindow) => root.menuOpened(qsWindow)\n") != 2 or tray.count("onMenuClosed: (qsWindow) => root.menuClosed(qsWindow)\n") != 2:
+    bad.append("  SysTray.qml: the grab outlives the menu, ends with the popup still open, or swallows a click on the bar")
 # the island files know nothing of it
 for f in sorted(glob.glob(f"{d}/bar/Di[A-Z]*.qml") + glob.glob(f"{d}/bar/Island*.qml") + [f"{d}/bar/DynamicIsland.qml"]):
     if re.search(r"PopoutControl|CaelestiaPopoutHover|caelestiaPopout|BarPopout", open(f, encoding="utf-8").read()):

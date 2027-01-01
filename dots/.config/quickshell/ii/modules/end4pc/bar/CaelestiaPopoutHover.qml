@@ -38,11 +38,11 @@ HoverHandler {
     property bool settled: false
     // For the item's own end-4 tooltip (its caelestiaPopoutHold): held back from the moment the pointer arrives, and
     // let through only once the popout was asked for and is not this hook's (refused: the island is open, a password is
-    // being typed, a drawer is open) or not for the part under the pointer (another icon of the same item). So the
+    // being typed, a drawer is open) or not for the part under the pointer (another part of the same item). So the
     // tooltip is hidden only while the Caelestia popout really is this button's, and never flashes before it (asking
     // comes with the pointer's arrival, in the same event). Off (the owner's switch, the Caelestia bar): never held
     readonly property bool tipHold: root.live && (!root.settled || (root.owns && root.wantName === root.heldName && root.wantAnchor === root.heldAnchor))
-    // What this hook opened can still be there (a tray icon can go, or lose its menu, under a resting pointer)
+    // What this hook opened can still be there (a part can go under a resting pointer)
     readonly property bool stands: PopoutControl.stands(root.wantName, root.wantAnchor)
 
     enabled: root.live
@@ -60,7 +60,7 @@ HoverHandler {
         }
         const hit = PopoutControl.resolve(root.widgetName, root.widget, root.parent, root.at.x, root.at.y, root.anchorItem);
         if (!hit) {
-            // A part with no popout (the notification bell, a tray icon without a menu): what this hook opened
+            // A part with no popout (the notification bell): what this hook opened
             // starts to close
             const had = root.holding;
             root.holding = false;
@@ -126,7 +126,7 @@ HoverHandler {
         root.owner = PopoutControl.newOwner();
         root.findHoldTarget();
     }
-    // The item was rebuilt (a preset applied, the tray filled) or went with its bar or monitor: its popout goes too
+    // The item was rebuilt (a preset applied) or went with its bar or monitor: its popout goes too
     Component.onDestruction: PopoutControl.drop(root.owner, root.heldScreen)
 
     // A refused opening is asked again while the pointer rests on the item: the reason may pass with no pointer move

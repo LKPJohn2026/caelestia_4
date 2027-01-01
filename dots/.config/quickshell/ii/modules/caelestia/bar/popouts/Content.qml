@@ -157,7 +157,7 @@ Item {
 
                 required property SystemTrayItem modelData
 
-                name: `traymenu-${modelData.id}` // caelestia4: by id, the bar's order changes with pinning
+                name: Pop.PopoutNames.trayName(modelData) // caelestia4: the icon's own, not its place (pinning changes the order) or its id (two apps can share one)
                 sourceComponent: trayMenuComp
 
                 Connections {

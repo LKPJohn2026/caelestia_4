@@ -1836,13 +1836,14 @@ QtObject {
                 type: "bool"
             },
             // caelestia4: the owner's key (not the preset's): modules/end4pc/bar/PopoutControl.qml opens Caelestia's bar
-            // popouts from the end-4 bar's buttons only while it is on
+            // popouts from the end-4 bar's buttons only while it is on. Not the tray: its icons keep end-4's own menu
+            // and tooltip either way
             "e4:caelestia.presetBarPopouts": {
                 route: "panels/presetBar",
                 section: Tr.mark("Your settings"),
                 title: Tr.mark("Caelestia popouts on hover"),
-                desc: Tr.mark("Hovering a button of a preset's end-4 bar opens Caelestia's popout for it: volume, network, bluetooth, battery, keyboard layout, updates, tray menus and the window title. Off: the end-4 bar's own tooltips"),
-                keywords: [Tr.mark("bar"), Tr.mark("popout"), Tr.mark("hover"), Tr.mark("tooltip"), Tr.mark("end-4"), Tr.mark("preset"), Tr.mark("volume"), Tr.mark("network"), Tr.mark("bluetooth"), Tr.mark("battery"), Tr.mark("tray")],
+                desc: Tr.mark("Hovering a button of a preset's end-4 bar opens Caelestia's popout for it: volume, network, bluetooth, battery, keyboard layout, updates and the window title. Off: the end-4 bar's own tooltips"),
+                keywords: [Tr.mark("bar"), Tr.mark("popout"), Tr.mark("hover"), Tr.mark("tooltip"), Tr.mark("end-4"), Tr.mark("preset"), Tr.mark("volume"), Tr.mark("network"), Tr.mark("bluetooth"), Tr.mark("battery")],
                 type: "bool"
             }
         })

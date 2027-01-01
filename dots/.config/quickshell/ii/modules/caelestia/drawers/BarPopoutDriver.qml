@@ -1,7 +1,6 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
-import QtQuick.Controls
 import qs.modules.caelestia.bar.popouts as BarPopouts
 
 // caelestia4: Caelestia's bar popouts, opened by hovering the buttons of a preset's end-4 bar. That bar is another
@@ -14,13 +13,13 @@ import qs.modules.caelestia.bar.popouts as BarPopouts
 //  - Letting go is not closing: between the bar's window and the popout the pointer crosses a strip that belongs to
 //    neither, and the bar's "left" comes before the drawers' "entered". So a soft hide only starts `handOff` ms, and
 //    the popout closes then unless the pointer is on the popout or back on its button.
-//  - Held: the Wi-Fi password step, and an open tray submenu. No timer closes either. The password step is not replaced
-//    by another button's hover either, from the moment it shows; a submenu is, as on the Caelestia bar. What does end
-//    them is asked for by name ("now" / "snap": the sidebar and the other drawers, fullscreen, the lock, the island, a
-//    preset change), Escape, or a click outside. ContentWindow's focus grab sees that click everywhere but on the end-4
-//    bar, which is part of the grab so that its buttons keep working: a press there arrives as "press".
-//  - A popout whose thing is gone (the tray icon it is the menu of left, or lost its menu) closes: Content has nothing
-//    to show for it any more, and its holder would keep an auto-hiding bar out over nothing.
+//  - Held: the Wi-Fi password step. No timer closes it, and another button's hover does not replace it, from the moment
+//    it shows. What does end it is asked for by name ("now" / "snap": the sidebar and the other drawers, fullscreen,
+//    the lock, the island, a preset change), Escape, or a click outside. ContentWindow's focus grab sees that click
+//    everywhere but on the end-4 bar, which is part of the grab so that its buttons keep working: a press there arrives
+//    as "press". (A tray icon of the end-4 bar has end-4's menu, never a popout: modules/end4pc/bar/SysTray.qml.)
+//  - A popout whose thing is gone closes: Content has nothing to show for it any more, and its holder would keep an
+//    auto-hiding bar out over nothing.
 //  - Nothing of the Caelestia bar's popouts changes: everything here needs `active` (End4PcState.caelestiaHidden, as
 //    Interactions has it), and `owner` is only ever set here.
 // What decides that a button is hovered, which popout it maps to, where the bar ends, and the end-4 side's own reasons
@@ -43,7 +42,6 @@ QtObject {
     // The holder's button is still under the pointer (a soft hide clears it, even one that closes nothing)
     property bool ownerHovered: false
     readonly property bool typing: owner !== "" && popouts.hasCurrent && popouts.currentName === "wirelesspassword"
-    readonly property bool held: typing || (owner !== "" && popouts.currentName.startsWith("traymenu") && ((popouts.current as StackView)?.depth ?? 0) > 1)
     property int handOff: 200
     // More time for a popout that starts further off (past a dock on the bar's edge): the holder's request says how much
     property int handOffExtra: 0
@@ -74,8 +72,8 @@ QtObject {
     }
 
     // who: the holder letting go, or "" for whoever holds it. how: "soft" (the pointer left the button: close after the
-    // hand-off unless it turns up on the popout), "press" (the bar was pressed: close a held one, which no hover and no
-    // timer would; the press itself goes on to what it was for), "now" (close, also a held one) or "snap" (the same,
+    // hand-off unless it turns up on the popout), "press" (the bar was pressed: close the password step, which no hover and no
+    // timer would; the press itself goes on to what it was for), "now" (close, also that step) or "snap" (the same,
     // without the closing animation, and for one that is already closing too: it has no holder any more, but the island
     // or the lock must not come up beside what is left of it)
     function hide(who: string, how: string): void {
@@ -85,7 +83,7 @@ QtObject {
         }
         if (root.owner === "" || (who !== "" && who !== root.owner))
             return;
-        if (how === "press" && !root.held)
+        if (how === "press" && !root.typing)
             return;
         if (how === "soft") {
             root.ownerHovered = false;
@@ -100,7 +98,7 @@ QtObject {
     }
 
     function leaveSoon(): void {
-        if (root.owner !== "" && !root.ownerHovered && !root.pointerInside && !root.held)
+        if (root.owner !== "" && !root.ownerHovered && !root.pointerInside && !root.typing)
             root.closeTimer.restart();
     }
 
@@ -116,8 +114,8 @@ QtObject {
         else
             root.leaveSoon();
     }
-    // Escape went back from the password step to the network list, or the submenu closed: an ordinary popout again
-    onHeldChanged: root.leaveSoon()
+    // Escape went back from the password step to the network list: an ordinary popout again
+    onTypingChanged: root.leaveSoon()
     // The Caelestia bar is back this very moment, and opens its popouts itself: nothing of this geometry may be left
     onActiveChanged: {
         if (!root.active) {
@@ -141,7 +139,7 @@ QtObject {
     readonly property Timer closeTimer: Timer {
         interval: root.handOff + root.handOffExtra
         onTriggered: {
-            if (root.owner !== "" && !root.ownerHovered && !root.pointerInside && !root.held)
+            if (root.owner !== "" && !root.ownerHovered && !root.pointerInside && !root.typing)
                 root.popouts.hasCurrent = false;
         }
     }

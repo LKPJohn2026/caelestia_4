@@ -12795,8 +12795,8 @@ msgstr "許可"
 msgid "Caelestia popouts on hover"
 msgstr "ホバーでCaelestiaのポップアウト"
 
-msgid "Hovering a button of a preset's end-4 bar opens Caelestia's popout for it: volume, network, bluetooth, battery, keyboard layout, updates, tray menus and the window title. Off: the end-4 bar's own tooltips"
-msgstr "プリセットのend-4バーのボタンにマウスを重ねると、対応するCaelestiaのポップアウトを開きます: 音量、ネットワーク、Bluetooth、バッテリー、キーボードレイアウト、更新、トレイメニュー、ウィンドウタイトル。オフ: end-4バー独自のツールチップ"
+msgid "Hovering a button of a preset's end-4 bar opens Caelestia's popout for it: volume, network, bluetooth, battery, keyboard layout, updates and the window title. Off: the end-4 bar's own tooltips"
+msgstr "プリセットのend-4バーのボタンにマウスを重ねると、対応するCaelestiaのポップアウトを開きます: 音量、ネットワーク、Bluetooth、バッテリー、キーボードレイアウト、更新、ウィンドウタイトル。オフ: end-4バー独自のツールチップ"
 
 msgid "Bluetooth file transfer is unavailable. Check bluez-obex."
 msgstr "Bluetoothファイル転送は利用できません。bluez-obexを確認してください。"

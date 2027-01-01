@@ -522,12 +522,12 @@ check(len(re.findall(r"root\.owner = ", drv)) == 2 and 'root.owner = "";' in drv
 m = re.search(r"function hide\(who: string, how: string\): void \{(.*?)\n    \}", drv, re.S)
 check(m and re.match(r'if \(how === "snap" && who === "" && root\.popouts\.barDriven && !root\.popouts\.isDetached\) \{\s*root\.clip\.snapShut\(\);\s*return;\s*\}\s*'
                      r'if \(root\.owner === "" \|\| \(who !== "" && who !== root\.owner\)\)\s*return;\s*'
-                     r'if \(how === "press" && !root\.held\)\s*return;', m.group(1).lstrip()),
+                     r'if \(how === "press" && !root\.typing\)\s*return;', m.group(1).lstrip()),
       "BarPopoutDriver.hide: only the holder lets go (a late exit of another button does nothing), never the Caelestia bar's popout")
 check('readonly property bool typing: owner !== "" && popouts.hasCurrent && popouts.currentName === "wirelesspassword"\n' in drv
-      and re.search(r"readonly property bool held: typing \|\|", drv)
-      and re.search(r"onTriggered: \{\s*if \(root\.owner !== \"\" && !root\.ownerHovered && !root\.pointerInside && !root\.held\)", drv),
-      "BarPopoutDriver: the password step is held from the moment it shows, and the timer never closes a held popout")
+      and "onTypingChanged: root.leaveSoon()\n" in drv
+      and re.search(r"onTriggered: \{\s*if \(root\.owner !== \"\" && !root\.ownerHovered && !root\.pointerInside && !root\.typing\)", drv),
+      "BarPopoutDriver: the password step is held from the moment it shows, and the timer never closes it")
 m = re.search(r"readonly property BarPopoutDriver barPopout: BarPopoutDriver \{(.*?)\n    \}", it, re.S)
 check(m and "active: root.end4BarActive\n" in m.group(1) and "pointerInside: root.containsMouse && root.inBarPopout(root.mouseX, root.mouseY)" in m.group(1)
       and it.count("BarPopoutDriver {") == 1 and "readonly property string barPopoutOwner: barPopout.owner\n" in it,
@@ -570,10 +570,15 @@ m = re.search(r"readonly property list<string> names: \[([^\]]*)\]", names)
 listed = re.findall(r'"(\w+)"', m.group(1)) if m else []
 check(fixed and sorted(fixed) == sorted(listed) and len(set(listed)) == len(listed),
       f"PopoutNames.names is Content.qml's fixed popouts ({len(fixed)}), so a name can be checked before Content exists")
-check("values: SystemTray.items.values.filter(i => Pop.PopoutNames.trayEligible(i))" in content and "name: `traymenu-${modelData.id}`" in content
-      and "return `traymenu-${item.id}`;" in names
+# A name is one icon's own (two apps can share an id: tools/tests/tray-menu-twins), so nobody but PopoutNames makes one
+bar = code(read(C + "bar/Bar.qml"))
+makers = [p for p in qml if re.search(r"[`\"']traymenu\d*[-$]", code(read(p)))]
+check("values: SystemTray.items.values.filter(i => Pop.PopoutNames.trayEligible(i))" in content and "name: Pop.PopoutNames.trayName(modelData)" in content
+      and "popouts.currentName = BarPopouts.PopoutNames.trayName((trayItem as TrayItem).modelData);" in bar
+      and "let name = root.trayNames.get(item);" in names and "root.trayNames.set(item, name);" in names
+      and makers == [P + "PopoutNames.qml"]
       and "return !!item && item.hasMenu && item.status !== Status.Passive && !GlobalConfig.bar.tray.hiddenIcons.includes(item.id);" in names,
-      "Content.qml's tray menus and PopoutNames share one eligibility rule and one name")
+      "Content.qml's tray menus, Caelestia's bar and PopoutNames share one eligibility rule and one name, an icon's own")
 
 print("end4pc-switch: " + ("FAILED" if fail else "passed"))
 sys.exit(fail)

@@ -13,7 +13,7 @@ import qs.modules.caelestia.bar.popouts as CP
 // caelestia4: Caelestia's bar popouts on the end-4 bar (the owner's request, 2026-12-21). While a preset's end-4 bar is
 // up, hovering one of its buttons opens the popout Caelestia's own bar has for that thing, in Caelestia's shape and
 // with its animation, growing out of the end-4 bar's edge. A click keeps doing what it did. The parts:
-//  - BarPressWatch.qml: tells this file that a bar window was pressed; it takes nothing from the press.
+//  - BarPressWatch.qml: tells this file that a bar window was pressed, and where; it takes nothing from the press.
 //  - CaelestiaPopoutHover.qml: one hover hook per bar item (BarGroup, and the island's two side widgets). It takes no
 //    press, asks here which popout the pointer is over, and opens or lets go of it.
 //  - this file: which item maps to which popout, where the bar really ends on the screen, and the end-4 side's own
@@ -23,7 +23,9 @@ import qs.modules.caelestia.bar.popouts as CP
 //    per screen, it draws the popout and keeps the hover rules (who holds it, the hand-off between the two windows,
 //    the Wi-Fi password step). The Caelestia side reads nothing of the end-4 bar: everything it needs is in the request.
 // The island and a popout are never open on one screen together: no popout opens while the island's panel is open or
-// still shrinking, and an opening island shuts the popout at once.
+// still shrinking, and an opening island shuts the popout at once. The tray's menus are end-4's alone (the owner's choice,
+// 2026-12-31: one menu an icon, by a click), so the tray maps to no popout, and a popout and a tray menu exclude each
+// other the same way (openTray).
 Singleton {
     id: root
 
@@ -48,7 +50,7 @@ Singleton {
             "passwordlessSudo": "passwordlesssudo",
             "updatesCount": "updates"
         })
-    readonly property list<string> partItems: ["systemIcons", "sysTray", "utilButtons"]
+    readonly property list<string> partItems: ["systemIcons", "utilButtons"]
 
     function maps(widgetName: string): bool {
         return Object.prototype.hasOwnProperty.call(root.itemPopouts, widgetName) || End4PcState.listHas(root.partItems, widgetName);
@@ -85,12 +87,12 @@ Singleton {
         return name !== "activewindow" || root.hasWindow;
     }
 
-    // A pinned tray icon that Caelestia has a menu popout for (its own rule, shared)
-    function trayMapped(trayItem: var): bool {
-        return root.active && CP.PopoutNames.trayEligible(trayItem);
-    }
-    function trayName(trayItem: var): string {
-        return CP.PopoutNames.trayName(trayItem);
+    // ---- the tray (SysTray.qml) that has an icon's menu or its overflow popup open, else null; it says so itself. A
+    // popout of another item makes way for it, and none opens beside it (show)
+    property Item openTray: null
+    onOpenTrayChanged: {
+        if (root.openTray)
+            root.closeOn(root.openTray.QsWindow?.window?.screen ?? null);
     }
 
     // ---- the hooks' names: each makes one up for itself, and Caelestia's driver lets only the holder let go
@@ -102,9 +104,10 @@ Singleton {
     function ownerOn(screen: var): string {
         return screen ? CA.ShellState.barPopoutOwner(screen) : "";
     }
-    // For an auto-hiding bar: it stays shown while a popout it opened is up (the pointer is on the popout, off the bar)
+    // For an auto-hiding bar: it stays shown while a popout it opened, or a menu of its tray, is up (the pointer is on
+    // that then, off the bar)
     function openOn(screen: var): bool {
-        return root.ownerOn(screen) !== "";
+        return root.ownerOn(screen) !== "" || (!!screen && root.openTray?.QsWindow?.window?.screen === screen);
     }
 
     // ---- where the popout starts
@@ -164,6 +167,8 @@ Singleton {
             return false;
         if (End4PcState.islandExpandedOn(screenName) || End4PcState.islandClosingOn(screenName))
             return false;
+        if (root.openTray?.QsWindow?.window === win)
+            return false;
         const from = root.windowOrigin(win, screen.width, screen.height);
         const at = anchor.mapToItem(null, anchor.width / 2, anchor.height / 2);
         return CA.ShellState.showBarPopout(screen, {
@@ -187,17 +192,20 @@ Singleton {
             CA.ShellState.hideBarPopout(screen, owner, "now");
     }
     // The bar was pressed, on a button or beside one (BarPressWatch): the click outside that ends a popout no hover and
-    // no timer closes (the Wi-Fi password step, a tray submenu). An ordinary one stays: the hover decides
-    function pressed(screen: var): void {
+    // no timer closes (the Wi-Fi password step). An ordinary one stays: the hover decides. And the one that ends what
+    // the tray has open: `at` is where, in the bar's window
+    function pressed(screen: var, win: var, at: point): void {
         if (screen)
             CA.ShellState.hideBarPopout(screen, "", "press");
+        if (root.openTray)
+            root.openTray.barPressed(win, at.x, at.y);
     }
-    // Whether what a hook opened can still be there: its bar item (gone with a tray icon, or no longer shown) and the
-    // popout of that name (gone with the icon's menu, or empty with the last window). Read in a binding, so a change under a resting pointer is seen
+    // Whether what a hook opened can still be there: its bar item (gone, or no longer shown) and the
+    // popout of that name (empty with the last window). Read in a binding, so a change under a resting pointer is seen
     function stands(name: string, anchor: Item): bool {
         return !!anchor && anchor.visible && root.filled(name) && CP.PopoutNames.has(name);
     }
-    // Whoever holds it: a click that opens something else of the item's own (a tray icon's end-4 menu)
+    // Whoever holds it: a click opened something else on the bar (a tray menu, the tray's overflow popup)
     function closeOn(screen: var): void {
         if (screen)
             CA.ShellState.hideBarPopout(screen, "", "now");

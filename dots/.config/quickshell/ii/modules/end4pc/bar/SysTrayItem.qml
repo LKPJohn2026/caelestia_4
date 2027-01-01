@@ -1,4 +1,4 @@
-// Ported from pctrade/end4-pC fdbcc08 (GPL-3.0-or-later as upstream), modules/ii/bar/SysTrayItem.qml; caelestia4 changes: reads end4pc.bar for the menu and tooltip side, no style editor, its tooltip held back and its menu opened over Caelestia's tray popout
+// Ported from pctrade/end4-pC fdbcc08 (GPL-3.0-or-later as upstream), modules/ii/bar/SysTrayItem.qml; caelestia4 changes: reads end4pc.bar for the menu and tooltip side, no style editor, the menu on a left click and activating on a right one, no tooltip while a menu of its tray is open
 pragma ComponentBehavior: Bound
 import QtQuick
 import Quickshell
@@ -10,43 +10,32 @@ import qs.modules.common
 import qs.modules.common.widgets
 import qs.modules.common.functions
 
-// caelestia4: one tray icon of the end-4 bar. Left click activates the item, right click opens its menu (SysTrayMenu)
-// on the side away from the bar's edge. The icon tint is the owner's tray.monochromeIcons.
+// caelestia4: one tray icon of the end-4 bar, in the bar or in the overflow popup. Its one menu (SysTrayMenu) opens on
+// the side away from the bar's edge, by a left click (the owner's choice, 2026-12-31; the fork's was the right one), and
+// the same click closes it again. A right click activates the item (opens the app's window). An item with no menu is
+// activated by both buttons, one that is only a menu opens it by both. The icon tint is the owner's tray.monochromeIcons.
 MouseArea {
     id: root
     required property SystemTrayItem item
     property bool targetMenuOpen: false
     readonly property var barConfig: Config.options.end4pc.bar
-    // caelestia4: Caelestia's tray menu popout stands in for this icon's tooltip (SysTray sets it, for pinned icons
-    // only: this file is also the icon in the overflow popup, another window, where hover opens nothing of Caelestia's)
-    property bool popoutHold: false
-    // The icon's own end-4 menu (a right click) is open: no Caelestia menu beside it
     readonly property bool menuShown: menu.active
+    // A menu of this tray is open, this icon's or another's: no tooltip, which would be drawn over it
+    property bool quiet: false
 
     signal menuOpened(qsWindow: var)
-    signal menuClosed()
+    signal menuClosed(qsWindow: var)
 
     hoverEnabled: true
     acceptedButtons: Qt.LeftButton | Qt.RightButton
     implicitWidth: Appearance.scaled(20)
     implicitHeight: Appearance.scaled(20)
-    onPressed: (event) => {
-        switch (event.button) {
-        case Qt.LeftButton:
-            item.activate();
-            break;
-        }
-        event.accepted = true;
-    }
     onClicked: (event) => {
-        if (event.button !== Qt.RightButton || !item.hasMenu) return;
-        if (menu.active && menu.item && typeof menu.item.close === "function")
-            menu.item.close();
-        else {
-            // caelestia4: the menu Caelestia's popout showed on hover makes way for this one
-            PopoutControl.closeOn(root.QsWindow.window?.screen ?? null);
-            menu.open();
-        }
+        const wantsMenu = item.hasMenu && (event.button === Qt.LeftButton || item.onlyMenu);
+        const wasShown = root.menuShown;
+        if (wasShown) menu.item.close();
+        if (!wantsMenu) item.activate();
+        else if (!wasShown) menu.open();
     }
     onEntered: {
         tooltip.text = TrayService.getTooltipForItem(root.item);
@@ -74,7 +63,7 @@ MouseArea {
             }
             onMenuOpened: (window) => root.menuOpened(window);
             onMenuClosed: {
-                root.menuClosed();
+                root.menuClosed(menu.item);
                 menu.active = false;
             }
         }
@@ -111,7 +100,7 @@ MouseArea {
     PopupToolTip {
         id: tooltip
         textFormat: Text.PlainText
-        extraVisibleCondition: root.containsMouse && !root.popoutHold
+        extraVisibleCondition: root.containsMouse && !root.quiet
         alternativeVisibleCondition: extraVisibleCondition
         anchorEdges: (!root.barConfig.bottom && !root.barConfig.vertical) ? Edges.Bottom : Edges.Top
     }

@@ -1,4 +1,4 @@
-// Ported from pctrade/end4-pC fdbcc08 (GPL-3.0-or-later as upstream), modules/ii/bar/SysTrayMenuEntry.qml; caelestia4 changes: based on PcRippleButton, the entry label shown as plain text
+// Ported from pctrade/end4-pC fdbcc08 (GPL-3.0-or-later as upstream), modules/ii/bar/SysTrayMenuEntry.qml; caelestia4 changes: based on PcRippleButton, the entry label shown as plain text, an entry the app has turned off is grey and does nothing
 pragma ComponentBehavior: Bound
 
 import qs.modules.common
@@ -25,7 +25,7 @@ PcRippleButton {
     signal openSubmenu(handle: QsMenuHandle)
 
     colBackground: menuEntry.isSeparator ? Appearance.m3colors.m3outlineVariant : ColorUtils.transparentize(Appearance.colors.colLayer0)
-    enabled: !menuEntry.isSeparator
+    enabled: !menuEntry.isSeparator && menuEntry.enabled
     opacity: 1
 
     horizontalPadding: 12
@@ -64,6 +64,7 @@ PcRippleButton {
         }
         spacing: 8
         visible: !root.menuEntry.isSeparator
+        opacity: root.enabled ? 1 : 0.4
 
         // Interaction: checkbox or radio button
         Item {

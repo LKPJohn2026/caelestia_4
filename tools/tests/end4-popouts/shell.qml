@@ -15,6 +15,7 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import QtTest
 import Quickshell
+import Quickshell.Io
 import Quickshell.Services.SystemTray
 import qs
 import qs.modules.common
@@ -229,7 +230,114 @@ ShellRoot {
     function click(item: Item): void {
         mouse.mouseClick(item, item.width / 2, item.height / 2, Qt.LeftButton, Qt.NoModifier, -1);
     }
-    // An item with two parts of its own (as the status icons and the tray), either of which can go
+    // Apps' tray icons (trayapps.cpp): three pinned in the bar, two behind the overflow button
+    Process {
+        id: trayApps
+        command: [Quickshell.env("TRAYAPPS"), "e4-app", "e4-plain:nomenu", "e4-only:onlymenu", "e4-over1", "e4-over2"]
+    }
+    // The first item in there, itself included, that `test` is true of (or null)
+    function findItem(from: Item, test: var): Item {
+        const places = [from];
+        while (places.length > 0) {
+            const at = places.shift();
+            if (test(at))
+                return at;
+            for (let i = 0; i < at.children.length; i++)
+                places.push(at.children[i]);
+        }
+        return null;
+    }
+    // The tray's overflow button and its popup (a StyledPopup: it has its icons before it is ever open)
+    function trayButton(): Item {
+        return root.findItem(gTray.loadedWidget, at => at.downAction !== undefined);
+    }
+    function trayPopup(): var {
+        const all = root.trayButton().data;
+        for (let i = 0; i < all.length; i++) {
+            if (all[i].hoverTarget !== undefined)
+                return all[i];
+        }
+        return null;
+    }
+    // The tray's icon of that app, in the bar or in the overflow popup
+    function trayIcon(id: string): Item {
+        const test = at => at.menuShown !== undefined && at.item?.id === id;
+        return root.findItem(gTray.loadedWidget, test) ?? root.findItem(root.trayPopup().contentItem, test);
+    }
+    // Which apps' menus are open, in the order of the icons
+    function trayMenus(): string {
+        const open = [];
+        for (const id of ["e4-app", "e4-plain", "e4-only", "e4-over1", "e4-over2"]) {
+            if (root.trayIcon(id)?.menuShown)
+                open.push(id.slice(3));
+        }
+        return open.join(",");
+    }
+    function trayClick(id: string, button: int): void {
+        const icon = root.trayIcon(id);
+        mouse.mouseClick(icon, icon.width / 2, icon.height / 2, button, Qt.NoModifier, -1);
+    }
+    // The end-4 tooltip of a tray icon: its text while it shows, else ""
+    function trayTip(id: string): string {
+        const kids = root.trayIcon(id).children;
+        for (let i = 0; i < kids.length; i++) {
+            if (kids[i].internalVisibleCondition !== undefined)
+                return kids[i].internalVisibleCondition ? kids[i].text : "";
+        }
+        return "no tooltip";
+    }
+    // The rows of a tray icon's open menu that stand for the app's entries, in the app's order
+    function trayRows(id: string): var {
+        const win = root.trayMenu(id);
+        const rows = [];
+        const places = win ? [win.contentItem] : [];
+        while (places.length > 0) {
+            const at = places.shift();
+            if (at.menuEntry !== undefined)
+                rows.push(at);
+            for (let i = 0; i < at.children.length; i++)
+                places.push(at.children[i]);
+        }
+        return rows;
+    }
+    // The menu has grown over all of its rows: until then it cuts them off, and a click there reaches none
+    function trayGrown(id: string): bool {
+        const rows = root.trayRows(id);
+        let box = rows.length > 0 ? rows[0] : null;
+        while (box && !box.clip)
+            box = box.parent;
+        return !!box && rows.every(r => r.width > 0 && r.height > 0 && box.contains(r.mapToItem(box, r.width / 2, r.height)));
+    }
+    function trayMenu(id: string): var {
+        const kids = root.trayIcon(id).children;
+        for (let i = 0; i < kids.length; i++) {
+            if (kids[i].item?.trayItemMenuHandle !== undefined)
+                return kids[i].item;
+        }
+        return null;
+    }
+    // The tray's focus grab, which ends with a press anywhere outside its windows (Hyprland then says `cleared`)
+    function trayGrab(): var {
+        const all = gTray.loadedWidget.data;
+        for (let i = 0; i < all.length; i++) {
+            if (all[i].cleared !== undefined && all[i].windows !== undefined)
+                return all[i];
+        }
+        return null;
+    }
+    function grabHas(win: var): bool {
+        const windows = root.trayGrab().windows;
+        for (let i = 0; i < windows.length; i++) {
+            if (windows[i] === win)
+                return true;
+        }
+        return false;
+    }
+    // The overflow popup is open, or a menu: what the grab is there for
+    function trayOpen(): bool {
+        return gTray.loadedWidget.trayOverflowOpen || root.trayMenus() !== "";
+    }
+    // An item with two parts of its own (as the status icons), either of which can go
     Component {
         id: partsComp
         B.BarGroup {
@@ -452,10 +560,11 @@ ShellRoot {
             check(N.trayEligible({ hasMenu: true, status: Status.Active, id: "e4pc-a" }) && !N.trayEligible({ hasMenu: false, status: Status.Active, id: "e4pc-a" })
                 && !N.trayEligible({ hasMenu: true, status: Status.Passive, id: "e4pc-a" }) && !N.trayEligible(null),
                 "PopoutNames.trayEligible: an icon with a menu that is not passive");
-            check(P.maps("systemIcons") && P.maps("sysTray") && P.maps("utilButtons") && P.maps("networkSpeed") && P.maps("activeWindow")
+            check(P.maps("systemIcons") && P.maps("utilButtons") && P.maps("networkSpeed") && P.maps("activeWindow")
                 && P.maps("batteryIndicator") && P.maps("bluetooth") && P.maps("hyprlandXkbIndicator") && P.maps("updatesCount")
-                && !P.maps("clockWidget") && !P.maps("dynamicIsland") && !P.maps("workspaces") && !P.maps("toString"),
-                "PopoutControl.maps: the nine mapped items, no other id");
+                && !P.maps("clockWidget") && !P.maps("dynamicIsland") && !P.maps("workspaces") && !P.maps("toString")
+                && !P.maps("sysTray"),
+                "PopoutControl.maps: the eight mapped items, no other id");
             let ok = true;
             for (const id in P.itemPopouts)
                 ok = ok && N.has(P.itemPopouts[id]);
@@ -494,7 +603,6 @@ ShellRoot {
             check(gKb.loadedWidget.visible && gKb.loadedWidget.height === 0 && gKb.loadedWidget.width > 0,
                 "(the layout item of its own has a width but no height in a horizontal bar: its group's hover still opens its popout)");
             check(!root.findPart(gBattery, "battery") && !gBattery.loadedWidget.visible, "an item that takes no room (no battery here) opens nothing");
-            check(!root.findPart(gTray, "traymenu-x") && gTray.loadedWidget.caelestiaPopoutAt(5, 5) === null, "the tray with no icons opens nothing");
             check(hookIcons.tipHold && hookNet.tipHold && gNet.loadedWidget.caelestiaPopoutHold === true,
                 "a mapped item's tooltip is held back until its popout was asked for");
             // The first hover after start: Content is in a Loader that was never active, and the popout must open
@@ -605,7 +713,7 @@ ShellRoot {
             check(root.hover(g, "network") && driver.owner === g.popoutHover.owner, "a part's popout is open");
             g.partA.visible = false;
             check(!g.popoutHover.holding && !driver.ownerHovered && driver.closeTimer.running && g.popoutHover.retry.running,
-                "the part goes (a tray icon that left) with no pointer event: it is let go");
+                "the part goes (an icon that left) with no pointer event: it is let go");
         });
         wait("a part goes: what is there now opens", () => root.pop.hasCurrent && root.pop.currentName === "kblayout" && driver.owner === root.seen.group.popoutHover.owner);
         step("a part goes: destroyed", () => {
@@ -797,7 +905,7 @@ ShellRoot {
                 check(root.hover(gIcons, "network"), label + ": the network popout from the status icon");
                 // what picking a secured network in that popout does
                 p.currentName = "wirelesspassword";
-                check(driver.typing && driver.held && driver.owner === hookIcons.owner, label + ": the password step is held, by the same button");
+                check(driver.typing && driver.owner === hookIcons.owner, label + ": the password step is held, by the same button");
             });
         };
         toPassword("password");
@@ -819,7 +927,7 @@ ShellRoot {
             check(p.hasCurrent && p.currentName === "wirelesspassword", "password: still there long after, with the pointer nowhere near");
             // Escape in the password field goes back to the network list (WirelessPassword.closeDialog)
             p.currentName = "network";
-            check(!driver.held && driver.closeTimer.running, "Escape: back to the network list, an ordinary popout again, which the pointer has left");
+            check(!driver.typing && driver.closeTimer.running, "Escape: back to the network list, an ordinary popout again, which the pointer has left");
         });
         wait("Escape: it closes", () => root.isClosed());
         // the bar is inside the drawers' focus grab, so a press there never clears it: real presses on the stand-in bar
@@ -1121,6 +1229,193 @@ ShellRoot {
         });
         wait("monitor: closed", () => root.isClosed());
 
+        // ================= the tray: every icon has one menu, end-4's, and a left click opens it
+        step("tray: the apps start", () => {
+            Config.options.tray.invertPinnedItems = false;
+            Config.options.tray.pinnedItems = ["e4-app", "e4-plain", "e4-only"];
+            trayApps.running = true;
+        });
+        wait("tray: the icons are there", () => SystemTray.items.values.length === 5 && !!root.trayIcon("e4-app")?.width && !!root.trayIcon("e4-only")?.width
+            && !!root.trayIcon("e4-over2")?.item.hasMenu && root.trayIcon("e4-only").item.onlyMenu && !root.trayIcon("e4-plain").item.hasMenu && root.still);
+        step("tray: hover", () => {
+            const icon = root.trayIcon("e4-app");
+            root.moveTo(icon, icon.width / 2, icon.height / 2);
+            check(icon.containsMouse && root.trayTip("e4-app") === "e4-app" && !gTray.popoutHover.live && !p.hasCurrent && driver.owner === "",
+                `tray: a hover shows the end-4 tooltip with the app's name ("${root.trayTip("e4-app")}"), and opens no popout of Caelestia's`);
+            check(root.trayMenus() === "", "tray: a hover opens no menu");
+            root.trayClick("e4-app", Qt.LeftButton);
+            check(root.trayMenus() === "app" && root.trayTip("e4-app") === "", `tray: a left click opens the icon's menu, in place of its tooltip (${root.trayMenus()})`);
+        });
+        wait("tray: the menu's window is up", () => !!gTray.loadedWidget.activeMenu?.backingWindowVisible);
+        step("tray: the same icon again", () => {
+            check(root.trayIcon("e4-app").item.title === "", "tray: the left click did not activate the app");
+            check(root.grabHas(barWin) && root.grabHas(gTray.loadedWidget.activeMenu),
+                "tray: the bar's window is in the menu's grab: a press on the bar reaches the icon under it, and does not end the grab first");
+            root.trayClick("e4-app", Qt.LeftButton);
+            check(root.trayMenus() === "", "tray: a left click on the icon whose menu is open closes it");
+        });
+        step("tray: closed for good", () => {
+            check(root.trayMenus() === "" && !gTray.loadedWidget.activeMenu, "tray: and it does not come back");
+            root.trayClick("e4-app", Qt.LeftButton);
+            root.trayClick("e4-only", Qt.LeftButton);
+            check(root.trayMenus() === "only", `tray: a left click on another icon moves to that one's menu (${root.trayMenus()})`);
+            root.trayClick("e4-only", Qt.RightButton);
+            check(root.trayMenus() === "", "tray: an item that is only a menu: a right click closes it too");
+            root.trayClick("e4-only", Qt.RightButton);
+            check(root.trayMenus() === "only", "tray: and opens it");
+            root.trayClick("e4-only", Qt.LeftButton);
+            check(root.trayMenus() === "", "tray: and a left click closes that");
+            root.trayClick("e4-app", Qt.RightButton);
+            root.trayClick("e4-plain", Qt.LeftButton);
+            check(root.trayMenus() === "", "tray: a right click, or a left click on an item with no menu, opens none");
+        });
+        wait("tray: a right click opens the app's window", () => root.trayIcon("e4-app").item.title === "activated 1");
+        wait("tray: so does a left click with no menu", () => root.trayIcon("e4-plain").item.title === "activated 1");
+        step("tray: activating", () => {
+            check(root.trayIcon("e4-only").item.title === "", "tray: a right click activates the app, a left click one with no menu, and nothing activates an item that is only a menu");
+            root.trayClick("e4-plain", Qt.RightButton);
+            root.trayClick("e4-app", Qt.LeftButton);
+            root.trayClick("e4-app", Qt.RightButton);
+            check(root.trayMenus() === "", "tray: a right click on the icon whose menu is open closes the menu");
+        });
+        wait("tray: and activates", () => root.trayIcon("e4-app").item.title === "activated 2" && root.trayIcon("e4-plain").item.title === "activated 2");
+
+        // ----- while a menu is open no icon of the tray shows its tooltip, which would be drawn over the menu
+        step("tray: no tooltip beside a menu", () => {
+            root.trayClick("e4-app", Qt.LeftButton);
+            const other = root.trayIcon("e4-only");
+            root.moveTo(other, other.width / 2, other.height / 2);
+            check(root.trayMenus() === "app" && other.containsMouse && root.trayTip("e4-only") === "",
+                `tray: the pointer on another icon while a menu is open: no tooltip ("${root.trayTip("e4-only")}")`);
+            root.trayGrab().cleared();
+            check(root.trayMenus() === "" && other.containsMouse && root.trayTip("e4-only") === "e4-only",
+                `tray: it is there once the menu is closed ("${root.trayTip("e4-only")}")`);
+        });
+
+        // ----- an entry the app has turned off (each menu's second one) is grey and does nothing
+        step("tray: entries: a menu", () => root.trayClick("e4-only", Qt.LeftButton));
+        wait("tray: entries: there", () => root.trayRows("e4-only").length === 2 && root.trayGrown("e4-only") && !!root.trayMenu("e4-only").backingWindowVisible);
+        step("tray: entries", () => {
+            const [on, off] = root.trayRows("e4-only");
+            check(on.menuEntry.text === "e4-only entry 1" && on.menuEntry.enabled && off.menuEntry.text === "e4-only entry 2" && !off.menuEntry.enabled,
+                "tray: the app's two entries, the second turned off");
+            check(on.contentItem.opacity === 1 && off.contentItem.opacity > 0 && off.contentItem.opacity < 0.6,
+                `tray: the one turned off is grey (opacity ${off.contentItem.opacity}, the other's ${on.contentItem.opacity})`);
+            root.click(off);
+            check(root.trayMenus() === "only", "tray: a click on it leaves the menu open");
+            if (root.trayMenus() === "only")
+                root.click(on);
+            check(root.trayMenus() === "", "tray: a click on the other one closes it");
+        });
+        // (the app hears of clicks in their order, so one on the entry that is off would be in there too)
+        wait("tray: entries: the app was told", () => root.trayIcon("e4-only").item.title.startsWith("chose "));
+        step("tray: entries: what the app was told", () => {
+            check(root.trayIcon("e4-only").item.title === "chose 1", `tray: the app heard of the first entry alone ("${root.trayIcon("e4-only").item.title}")`);
+        });
+
+        step("tray: a popout makes way", () => {
+            check(root.hover(gIcons, "audio") && p.hasCurrent, "tray: another item's popout is open");
+            root.leave(gIcons);
+            check(p.hasCurrent && driver.owner === hookIcons.owner, "tray: and still is in the hand-off after the pointer left it");
+            root.trayClick("e4-app", Qt.LeftButton);
+            check(!p.hasCurrent && driver.owner === "" && root.trayMenus() === "app", "tray: a menu that opens closes it at once");
+            check(P.openOn(root.screen0), "tray: an auto-hiding bar stays shown under the menu");
+            check(!root.hover(gIcons, "audio") && !p.hasCurrent && hookIcons.retry.running, "tray: no popout opens beside an open menu");
+            root.trayClick("e4-app", Qt.LeftButton);
+        });
+        wait("tray: the popout the pointer rests on opens after the menu", () => p.hasCurrent && p.currentName === "audio" && hookIcons.owns);
+        step("tray: the popout after the menu", () => {
+            check(root.trayMenus() === "", "tray: with the menu closed, hovering opens popouts again");
+            root.leave(gIcons);
+        });
+        wait("tray: no popout", () => root.isClosed() && !P.openOn(root.screen0));
+
+        step("tray: a press elsewhere", () => {
+            const before = root.pressed1;
+            root.trayClick("e4-app", Qt.LeftButton);
+            root.click(button1);
+            check(root.trayMenus() === "" && root.pressed1 === before + 1, "tray: a press elsewhere on the bar closes the menu, and the button still does its own thing");
+            root.trayClick("e4-app", Qt.LeftButton);
+            mouse.mouseClick(barArea, 150, 50, Qt.LeftButton, Qt.NoModifier, -1);
+            check(root.trayMenus() === "", "tray: so does a press on the empty bar");
+            root.trayClick("e4-app", Qt.LeftButton);
+            root.trayGrab().cleared();
+            check(root.trayMenus() === "" && !gTray.loadedWidget.activeMenu, "tray: and a press outside all of it");
+        });
+
+        // ----- the icons behind the overflow button
+        step("tray: overflow", () => {
+            root.trayClick("e4-app", Qt.LeftButton);
+            root.click(root.trayButton());
+            check(gTray.loadedWidget.trayOverflowOpen && root.trayMenus() === "", "tray: the overflow button opens its popup, and a pinned icon's menu makes way");
+        });
+        wait("tray: the overflow popup is up", () => !!root.trayPopup().item?.backingWindowVisible && root.trayIcon("e4-over1").width > 0 && !!root.trayIcon("e4-over1").QsWindow?.window);
+        step("tray: overflow menus", () => {
+            const tray = gTray.loadedWidget;
+            check(root.grabHas(root.trayPopup().item) && root.grabHas(barWin), "tray: the popup and the bar are in the grab");
+            root.trayClick("e4-over1", Qt.LeftButton);
+            check(root.trayMenus() === "over1" && root.grabHas(tray.activeMenu) && root.grabHas(root.trayPopup().item),
+                `tray: a left click on an icon in the popup opens its end-4 menu (${root.trayMenus()})`);
+            root.trayClick("e4-over2", Qt.LeftButton);
+            check(root.trayMenus() === "over2" && tray.trayOverflowOpen, `tray: on another one there, it moves to that one's (${root.trayMenus()})`);
+            root.trayClick("e4-over2", Qt.LeftButton);
+            check(root.trayMenus() === "" && tray.trayOverflowOpen && P.openTray === tray,
+                "tray: on the same one it closes, and the popup stays, still closing with a press outside it");
+            root.trayClick("e4-over1", Qt.LeftButton);
+            tray.activeMenu.close();
+            check(root.trayMenus() === "" && tray.trayOverflowOpen && P.openTray === tray, "tray: the same after an entry of the menu was chosen");
+            root.trayClick("e4-over1", Qt.LeftButton);
+            root.trayGrab().cleared();
+            check(!root.trayOpen() && !P.openTray, "tray: a press outside closes the popup and the menu of its icon");
+        });
+        step("tray: overflow tooltips: the popup", () => root.click(root.trayButton()));
+        wait("tray: overflow tooltips: it is up", () => !!root.trayPopup().item?.backingWindowVisible && !!root.trayIcon("e4-over2").QsWindow?.window);
+        step("tray: overflow tooltips", () => {
+            const other = root.trayIcon("e4-over2");
+            root.trayClick("e4-over1", Qt.LeftButton);
+            root.moveTo(other, other.width / 2, other.height / 2);
+            check(root.trayMenus() === "over1" && other.containsMouse && root.trayTip("e4-over2") === "",
+                `tray: in the popup too, no tooltip on another icon while a menu is open ("${root.trayTip("e4-over2")}")`);
+            root.trayClick("e4-over1", Qt.LeftButton);
+            root.moveTo(other, other.width / 2, other.height / 2);
+            check(root.trayMenus() === "" && gTray.loadedWidget.trayOverflowOpen && root.trayTip("e4-over2") === "e4-over2",
+                `tray: and it is there with the menu closed ("${root.trayTip("e4-over2")}")`);
+            root.click(root.trayButton());
+        });
+        step("tray: overflow and the bar", () => {
+            const tray = gTray.loadedWidget;
+            root.click(root.trayButton());
+            root.trayClick("e4-over1", Qt.LeftButton);
+            root.trayClick("e4-app", Qt.LeftButton);
+            check(root.trayMenus() === "app" && !tray.trayOverflowOpen, `tray: a pinned icon's menu takes the place of the popup and its menu (${root.trayMenus()})`);
+            root.click(root.trayButton());
+            root.trayClick("e4-over1", Qt.LeftButton);
+            root.click(root.trayButton());
+            check(!root.trayOpen() && !P.openTray, "tray: the overflow button closes its popup, with the menu in it");
+            root.click(root.trayButton());
+            root.click(button1);
+            check(!root.trayOpen(), "tray: a press elsewhere on the bar closes the popup");
+        });
+
+        // ----- an icon that goes while its menu is open: nothing may keep the grab (and with it the keyboard)
+        step("tray: unpinned", () => {
+            root.trayClick("e4-app", Qt.LeftButton);
+            check(P.openTray === gTray.loadedWidget && root.trayMenus() === "app", "tray: a menu is open");
+            Config.options.tray.pinnedItems = ["e4-plain", "e4-only"];
+        });
+        wait("tray: unpinned from its own menu, the grab is over", () => !P.openTray && !gTray.loadedWidget.activeMenu && root.trayMenus() === "");
+        step("tray: the app goes", () => {
+            gTray.loadedWidget.vertical = true;
+            root.trayClick("e4-only", Qt.LeftButton);
+            check(P.openTray === gTray.loadedWidget && root.trayMenus() === "only", "tray: the same click in a vertical bar's tray");
+            trayApps.running = false;
+        });
+        wait("tray: the app went with its menu open, the grab is over", () => SystemTray.items.values.length === 0 && !P.openTray && !gTray.loadedWidget.activeMenu);
+        step("tray: done", () => {
+            gTray.loadedWidget.vertical = false;
+            check(root.isClosed(), "tray: the apps are gone, nothing is open");
+        });
+
         // ================= the preset is turned off from the panel a popout became (Nexus)
         step("preset off, detached: a popout", () => {
             check(root.hover(gIcons, "audio"), "preset off, detached: a popout is open");
@@ -1218,7 +1513,7 @@ ShellRoot {
                 + (root.seen.bad ? ": " + root.seen.bad : ` (${root.seen.mid} frames)`));
             check(!clip.barGeom && clip.x === 0 && clip.y === y && clip.width === p.nonAnimWidth && clip.height === p.nonAnimHeight && root.near(p.x, 0) && root.near(p.y, 0),
                 `the Caelestia bar's popout, open: upstream's place (${clip.x}, ${clip.y}; ${clip.width} x ${clip.height})`);
-            check(driver.owner === "" && !driver.typing && !driver.held, "the Caelestia bar's popout has no holder in the end-4 driver");
+            check(driver.owner === "" && !driver.typing, "the Caelestia bar's popout has no holder in the end-4 driver");
             p.hasCurrent = false;
         });
         wait("the Caelestia bar's popout closes", () => clip.offsetScale === 1 && !clip.visible);

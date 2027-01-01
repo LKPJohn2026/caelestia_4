@@ -12795,8 +12795,8 @@ msgstr "接受"
 msgid "Caelestia popouts on hover"
 msgstr "悬停时显示 Caelestia 弹出面板"
 
-msgid "Hovering a button of a preset's end-4 bar opens Caelestia's popout for it: volume, network, bluetooth, battery, keyboard layout, updates, tray menus and the window title. Off: the end-4 bar's own tooltips"
-msgstr "悬停在预设的 end-4 状态栏按钮上时，打开 Caelestia 对应的弹出面板：音量、网络、蓝牙、电池、键盘布局、更新、托盘菜单和窗口标题。关闭时：使用 end-4 状态栏自己的工具提示"
+msgid "Hovering a button of a preset's end-4 bar opens Caelestia's popout for it: volume, network, bluetooth, battery, keyboard layout, updates and the window title. Off: the end-4 bar's own tooltips"
+msgstr "悬停在预设的 end-4 状态栏按钮上时，打开 Caelestia 对应的弹出面板：音量、网络、蓝牙、电池、键盘布局、更新和窗口标题。关闭时：使用 end-4 状态栏自己的工具提示"
 
 msgid "Bluetooth file transfer is unavailable. Check bluez-obex."
 msgstr "蓝牙文件传输不可用。请检查 bluez-obex。"

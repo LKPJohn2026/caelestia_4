@@ -1,0 +1,3 @@
+Needs this fork's Quickshell (qs), the Caelestia plugin, and g++ with Qt's D-Bus headers (it builds its tray icon
+program); runs offscreen with a made-up home, a private D-Bus and no desktop. tools/ci-qml.sh runs it (run.sh, passing
+on its SMOKE OK line): tools/tests/tray-menu-twins/run.sh

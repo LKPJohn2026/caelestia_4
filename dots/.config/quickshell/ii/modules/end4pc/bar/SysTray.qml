@@ -1,4 +1,4 @@
-// Ported from pctrade/end4-pC fdbcc08 (GPL-3.0-or-later as upstream), modules/ii/bar/SysTray.qml; caelestia4 changes: reads end4pc.bar and End4PcAppearance, PcRippleButton and the fork's StyledPopup, no style editor, says which pinned icon opens Caelestia's tray menu popout on hover
+// Ported from pctrade/end4-pC fdbcc08 (GPL-3.0-or-later as upstream), modules/ii/bar/SysTray.qml; caelestia4 changes: reads end4pc.bar and End4PcAppearance, PcRippleButton and the fork's StyledPopup, no style editor, a click on the bar reaches it while a menu or the overflow popup is open, and the grab ends with them
 import QtQuick
 import QtQuick.Layouts
 import Quickshell
@@ -21,7 +21,6 @@ Item {
     property bool trayOverflowOpen: false
     property bool showSeparator: true
     property bool showOverflowMenu: true
-    property var activeMenu: null
     readonly property var barConfig: Config.options.end4pc.bar
     readonly property bool isOnLeft: End4PcState.listHas(root.barConfig.layouts.leftLayout, "sysTray")
     readonly property bool isMaterial: root.barConfig.cornerStyle === 3 || root.barConfig.cornerStyle === 4
@@ -31,60 +30,62 @@ Item {
     implicitHeight: vertical ? gridLayout.implicitHeight + Appearance.scaled(6) : End4PcAppearance.barHeight
 
     property list<var> pinnedItems: TrayService.pinnedItems
-
-    // caelestia4: Caelestia's tray menu popout for the pinned icon under (x, y), for the group's hover hook
-    // (CaelestiaPopoutHover): only an icon Caelestia has a menu for (PopoutControl.trayMapped, Caelestia's own rule), and
-    // not while its end-4 menu is open. The overflow button and the icons behind it open nothing on hover.
-    property bool caelestiaPopoutHold: false
-    function caelestiaPopoutAt(x: real, y: real): var {
-        for (let i = 0; i < pinnedIcons.count; i++) {
-            const icon = pinnedIcons.itemAt(i);
-            if (!icon || !icon.visible)
-                continue;
-            const at = root.mapToItem(icon, x, y);
-            if (!icon.contains(at))
-                continue;
-            return PopoutControl.trayMapped(icon.item) && !icon.menuShown ? {
-                name: PopoutControl.trayName(icon.item),
-                anchor: icon
-            } : null;
-        }
-        return null;
-    }
     property list<var> unpinnedItems: TrayService.unpinnedItems
     onUnpinnedItemsChanged: {
-        if (unpinnedItems.length == 0) root.closeOverflowMenu()
+        if (unpinnedItems.length == 0) root.trayOverflowOpen = false
     }
 
-    function grabFocus() { focusGrab.active = true }
-    function setExtraWindowAndGrabFocus(window) {
-        if (root.activeMenu && root.activeMenu !== window) {
-            if (typeof root.activeMenu.close === "function")
-                root.activeMenu.close()
-            root.activeMenu = null
-        }
+    // caelestia4: one thing is open at a time: a pinned icon's menu, or the overflow popup with at most one menu of the
+    // icons in it. The grab is there just as long. A menu whose icon went away with it (unpinned from that very menu, or
+    // the app ended) has said nothing, but activeMenu turns null with it, and that ends the grab, which takes the keyboard
+    // too
+    property QtObject activeMenu: null
+    readonly property bool grabbing: root.trayOverflowOpen || root.activeMenu !== null
+    onGrabbingChanged: {
+        if (root.grabbing) PopoutControl.openTray = root
+        else if (PopoutControl.openTray === root) PopoutControl.openTray = null
+    }
+    function menuOpened(window) {
+        const last = root.activeMenu
         root.activeMenu = window
-        root.grabFocus()
+        if (last && last !== window) last.close()
     }
-    function releaseFocus() { focusGrab.active = false }
-    function closeOverflowMenu() { focusGrab.active = false }
-
-    onTrayOverflowOpenChanged: {
-        if (root.trayOverflowOpen) root.grabFocus()
+    function menuClosed(window) {
+        if (root.activeMenu === window) root.activeMenu = null
+    }
+    function closeMenu() {
+        if (root.activeMenu) root.activeMenu.close()
     }
 
-    // A click outside the overflow popup and the open menu closes both
+    // The popup took the place of a pinned icon's menu, or it went, and the menu of an icon in it goes too
+    onTrayOverflowOpenChanged: root.closeMenu()
+
+    // A press outside the bar, the overflow popup and the open menu closes both. The bar's window is in the grab because
+    // Hyprland gives a press outside one to the grab's own window and only then ends the grab: a click on another icon
+    // would never reach it, and only close the menu. So a press on the bar is for barPressed
     HyprlandFocusGrab {
-        id: focusGrab
-        active: false
-        windows: [trayOverflowLayout.QsWindow?.window, root.activeMenu]
+        active: root.grabbing
+        windows: [root.QsWindow?.window, trayOverflowLayout.QsWindow?.window, root.activeMenu]
         onCleared: {
             root.trayOverflowOpen = false
-            if (root.activeMenu) {
-                root.activeMenu.close()
-                root.activeMenu = null
-            }
+            root.closeMenu()
         }
+    }
+
+    // The bar was pressed at that place of its window (PopoutControl.pressed, before the item there hears of it) while
+    // something of the tray is open. What is open closes, as with a press outside, but the overflow button and the icon
+    // whose menu it is close their own: closed here, their click would open it again
+    function barPressed(window, x, y) {
+        if (window !== root.QsWindow?.window || root.isAt(trayOverflowButton, x, y)) return
+        root.trayOverflowOpen = false
+        for (let i = 0; i < pinnedIcons.count; i++) {
+            const icon = pinnedIcons.itemAt(i)
+            if (icon?.menuShown && root.isAt(icon, x, y)) return
+        }
+        root.closeMenu()
+    }
+    function isAt(item, x, y) {
+        return item.visible && item.contains(item.mapFromItem(null, x, y))
     }
 
     Rectangle {
@@ -152,14 +153,17 @@ Item {
                     rowSpacing: Appearance.scaled(6)
 
                     Repeater {
-                        model: root.unpinnedItems
+                        // (kept icon by icon: a plain list makes all of them again when one app comes or goes, and the
+                        // open menu went with its icon)
+                        model: ScriptModel { values: root.unpinnedItems }
                         delegate: SysTrayItem {
                             required property SystemTrayItem modelData
                             item: modelData
+                            quiet: root.activeMenu !== null
                             Layout.fillHeight: !root.vertical
                             Layout.fillWidth: root.vertical
-                            onMenuClosed: root.releaseFocus()
-                            onMenuOpened: (qsWindow) => root.setExtraWindowAndGrabFocus(qsWindow)
+                            onMenuClosed: (qsWindow) => root.menuClosed(qsWindow)
+                            onMenuOpened: (qsWindow) => root.menuOpened(qsWindow)
                         }
                     }
                 }
@@ -172,14 +176,14 @@ Item {
             delegate: SysTrayItem {
                 required property SystemTrayItem modelData
                 item: modelData
-                popoutHold: root.caelestiaPopoutHold && PopoutControl.trayMapped(modelData)
+                quiet: root.activeMenu !== null
                 Layout.alignment: Qt.AlignVCenter | Qt.AlignHCenter
                 Layout.fillHeight: !root.vertical
                 Layout.fillWidth: root.vertical
                 Layout.leftMargin:  Appearance.scaled(6)
                 Layout.rightMargin: Appearance.scaled(6)
-                onMenuClosed: root.releaseFocus()
-                onMenuOpened: (qsWindow) => root.setExtraWindowAndGrabFocus(qsWindow)
+                onMenuClosed: (qsWindow) => root.menuClosed(qsWindow)
+                onMenuOpened: (qsWindow) => root.menuOpened(qsWindow)
             }
         }
     }

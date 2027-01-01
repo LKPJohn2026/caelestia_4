@@ -19,6 +19,11 @@
 #   - the island and a popout never together; both locks; Super+J; a monitor's drawers window going; the owner's
 #     switch going off while a popout is open, and every tooltip free again then;
 #   - the island and the lock also cut short a popout that is already closing;
+#   - the tray, with real icons of stand-in apps (trayapps.cpp): a hover shows the end-4 tooltip and no popout; one menu an
+#     icon, end-4's, by a left click, in the bar and behind the overflow button; a right click activates, as a left click
+#     does where there is no menu; an item that is only a menu opens it by both; the same icon again, another icon, the
+#     overflow button, a press elsewhere on the bar or outside it, and the icon going all end it, and no popout of
+#     Caelestia's is open beside it, nor the tooltip of any icon; an entry the app has turned off is grey and does nothing;
 #   - the Caelestia bar coming back while a popout still closes, or is detached: its own popout opens on the left edge;
 #   - the Caelestia bar's own geometry (not opened by the end-4 bar) is upstream's, number for number.
 # Fails on a FAIL line, a run that does not finish, or a warning that names one of the files under test.
@@ -35,7 +40,7 @@ set -uo pipefail
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 cd "$here/../../.." || exit 2
 II=dots/.config/quickshell/ii
-for tool in qs dbus-run-session timeout; do
+for tool in qs dbus-run-session timeout g++ pkg-config; do
   command -v "$tool" >/dev/null || { echo "end4-popouts: $tool is not installed"; exit 2; }
 done
 plugin="${QML_IMPORT_PATH:-$HOME/.local/lib/qt6/qml}"
@@ -69,6 +74,10 @@ popup="$shell/modules/end4pc/widgets/StyledPopup.qml"
 [[ $(grep -c 'component: PanelWindow {' "$popup") -eq 1 ]] ||
   { echo "FAIL: StyledPopup.qml no longer has exactly one 'component: PanelWindow {' (update run.sh)"; exit 1; }
 sed -i 's/component: PanelWindow {/component: TestPanelWindow {/' "$popup"
+# ... and without its two layer-shell lines, which fail the whole popup there (the tray's overflow popup is opened here)
+[[ $(grep -cE '^ +WlrLayershell\.(namespace|layer): ' "$popup") -eq 2 ]] ||
+  { echo "FAIL: StyledPopup.qml no longer has exactly two WlrLayershell lines (update run.sh)"; exit 1; }
+sed -i -E '/^ +WlrLayershell\.(namespace|layer): /d' "$popup"
 # The network popout and the updates item start nmcli and the update check: here they find commands that do nothing,
 # so the host's NetworkManager and package databases are never asked
 mkdir -p "$T/bin"
@@ -76,9 +85,13 @@ for cmd in nmcli checkupdates pacman yay paru bluetoothctl notify-send; do
   printf '#!/bin/sh\nexit 0\n' >"$T/bin/$cmd"; chmod +x "$T/bin/$cmd"
 done
 
+# The apps whose tray icons the shell shows here (started by shell.qml, on the private D-Bus)
+read -ra flags <<<"$(pkg-config --cflags --libs Qt6Core Qt6DBus)"
+g++ -std=c++20 -fPIC "$here/trayapps.cpp" "${flags[@]}" -o "$T/trayapps" || { echo "end4-popouts: trayapps.cpp didn't build"; exit 2; }
+
 out=$(env -i PATH="$T/bin:$PATH" LANG=C.UTF-8 HOME="$home" XDG_CONFIG_HOME="$home/.config" \
   XDG_STATE_HOME="$home/.local/state" XDG_CACHE_HOME="$home/.cache" XDG_DATA_HOME="$home/.local/share" \
-  XDG_RUNTIME_DIR="$T/run" QT_QPA_PLATFORM=offscreen QML_IMPORT_PATH="$plugin" QS_DISABLE_CRASH_HANDLER=1 \
+  XDG_RUNTIME_DIR="$T/run" QT_QPA_PLATFORM=offscreen QML_IMPORT_PATH="$plugin" QS_DISABLE_CRASH_HANDLER=1 TRAYAPPS="$T/trayapps" \
   dbus-run-session -- timeout 150 qs -p "$shell" --no-color 2>&1); status=$?
 [[ -n ${END4_POPOUTS_DEBUG:-} ]] && printf "%s\n" "$out" | sed "s#$T#T#g"
 fail=0

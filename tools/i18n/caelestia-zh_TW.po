@@ -12795,8 +12795,8 @@ msgstr "接受"
 msgid "Caelestia popouts on hover"
 msgstr "滑鼠停留時顯示 Caelestia 彈出面板"
 
-msgid "Hovering a button of a preset's end-4 bar opens Caelestia's popout for it: volume, network, bluetooth, battery, keyboard layout, updates, tray menus and the window title. Off: the end-4 bar's own tooltips"
-msgstr "滑鼠停留在預設集的 end-4 工作列按鈕上時，開啟 Caelestia 對應的彈出面板：音量、網路、藍牙、電池、鍵盤配置、更新、系統匣選單和視窗標題。關：使用 end-4 工作列自己的工具提示"
+msgid "Hovering a button of a preset's end-4 bar opens Caelestia's popout for it: volume, network, bluetooth, battery, keyboard layout, updates and the window title. Off: the end-4 bar's own tooltips"
+msgstr "滑鼠停留在預設集的 end-4 工作列按鈕上時，開啟 Caelestia 對應的彈出面板：音量、網路、藍牙、電池、鍵盤配置、更新和視窗標題。關：使用 end-4 工作列自己的工具提示"
 
 msgid "Bluetooth file transfer is unavailable. Check bluez-obex."
 msgstr "無法使用藍牙檔案傳輸。請檢查 bluez-obex。"

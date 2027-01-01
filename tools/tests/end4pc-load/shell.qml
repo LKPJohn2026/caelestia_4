@@ -268,7 +268,7 @@ ShellRoot {
         // Caelestia's popouts from the bar's buttons (tools/tests/end4-popouts runs them with the drawers' side): with no
         // preset bar nothing is live, and nothing is asked of a screen that is not there
         check(B.PopoutControl.wanted === true && B.PopoutControl.active === false && B.PopoutControl.maps("systemIcons")
-            && !B.PopoutControl.maps("clockWidget") && B.PopoutControl.ownerOn(null) === "" && !B.PopoutControl.openOn(null)
+            && !B.PopoutControl.maps("clockWidget") && !B.PopoutControl.maps("sysTray") && B.PopoutControl.openTray === null && B.PopoutControl.ownerOn(null) === "" && !B.PopoutControl.openOn(null)
             && B.PopoutControl.show("e4pc-test", "audio", null) === false,
             "PopoutControl: wanted by default, not active with no preset bar, no popout without a bar item");
     }
