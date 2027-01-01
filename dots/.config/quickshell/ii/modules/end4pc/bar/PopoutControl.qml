@@ -25,7 +25,8 @@ import qs.modules.caelestia.bar.popouts as CP
 // The island and a popout are never open on one screen together: no popout opens while the island's panel is open or
 // still shrinking, and an opening island shuts the popout at once. The tray's menus are end-4's alone (the owner's choice,
 // 2026-12-31: one menu an icon, by a click), so the tray maps to no popout, and a popout and a tray menu exclude each
-// other the same way (openTray).
+// other the same way (openTray). The app list's menu (DocktoPanel.qml, the dock's menu) is end-4's too and goes by the
+// same rule.
 Singleton {
     id: root
 
@@ -87,8 +88,10 @@ Singleton {
         return name !== "activewindow" || root.hasWindow;
     }
 
-    // ---- the tray (SysTray.qml) that has an icon's menu or its overflow popup open, else null; it says so itself. A
-    // popout of another item makes way for it, and none opens beside it (show)
+    // ---- the bar item that has a menu of its own open, else null; it says so itself: the tray (SysTray.qml) with an
+    // icon's menu or its overflow popup, or the app list (DocktoPanel.qml) with an app's menu. A popout of another item
+    // makes way for it, and none opens beside it (show). It has barPressed(window, x, y). (The name is from when only
+    // the tray did this.)
     property Item openTray: null
     onOpenTrayChanged: {
         if (root.openTray)
@@ -104,8 +107,8 @@ Singleton {
     function ownerOn(screen: var): string {
         return screen ? CA.ShellState.barPopoutOwner(screen) : "";
     }
-    // For an auto-hiding bar: it stays shown while a popout it opened, or a menu of its tray, is up (the pointer is on
-    // that then, off the bar)
+    // For an auto-hiding bar: it stays shown while a popout it opened, or a menu of its tray or its app list, is up
+    // (the pointer is on that then, off the bar)
     function openOn(screen: var): bool {
         return root.ownerOn(screen) !== "" || (!!screen && root.openTray?.QsWindow?.window?.screen === screen);
     }
@@ -193,7 +196,7 @@ Singleton {
     }
     // The bar was pressed, on a button or beside one (BarPressWatch): the click outside that ends a popout no hover and
     // no timer closes (the Wi-Fi password step). An ordinary one stays: the hover decides. And the one that ends what
-    // the tray has open: `at` is where, in the bar's window
+    // the tray or the app list has open: `at` is where, in the bar's window
     function pressed(screen: var, win: var, at: point): void {
         if (screen)
             CA.ShellState.hideBarPopout(screen, "", "press");
@@ -205,7 +208,7 @@ Singleton {
     function stands(name: string, anchor: Item): bool {
         return !!anchor && anchor.visible && root.filled(name) && CP.PopoutNames.has(name);
     }
-    // Whoever holds it: a click opened something else on the bar (a tray menu, the tray's overflow popup)
+    // Whoever holds it: a click opened something else on the bar (a tray menu, the tray's overflow popup, an app's menu)
     function closeOn(screen: var): void {
         if (screen)
             CA.ShellState.hideBarPopout(screen, "", "now");

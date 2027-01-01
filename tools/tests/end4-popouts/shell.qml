@@ -22,6 +22,8 @@ import qs.modules.common
 import qs.services
 import qs.modules.end4pc as E
 import qs.modules.end4pc.bar as B
+import qs.modules.end4pc.dock as D
+import qs.modules.end4pc.services as ES
 import qs.modules.end4pc.widgets as W
 import qs.modules.caelestia.adapters as CA
 import qs.modules.caelestia.drawers as Drawers
@@ -123,7 +125,8 @@ ShellRoot {
     FloatingWindow {
         id: barWin
         implicitWidth: root.areaW
-        implicitHeight: 60
+        // (the bar is 40 of it; the rest is for the app list when it is laid out for a vertical bar, one icon under the other)
+        implicitHeight: 300
         visible: true
         property Edges anchors: Edges {
             top: true
@@ -142,6 +145,10 @@ ShellRoot {
             hoverEnabled: true
             B.BarPressWatch {
                 screen: root.screen0
+            }
+            // Keys into the bar's window
+            TestEvent {
+                id: barKeys
             }
         }
         Row {
@@ -198,6 +205,14 @@ ShellRoot {
                 widgetName: "clockWidget"
                 Loader {
                     source: B.BarControl.getWidgetUrl("clockWidget")
+                }
+            }
+            // (last, so that it moves none of the others when its icons come)
+            B.BarGroup {
+                id: gApps
+                widgetName: "docktoPanel"
+                Loader {
+                    source: B.BarControl.getWidgetUrl("docktoPanel")
                 }
             }
         }
@@ -336,6 +351,126 @@ ShellRoot {
     // The overflow popup is open, or a menu: what the grab is there for
     function trayOpen(): bool {
         return gTray.loadedWidget.trayOverflowOpen || root.trayMenus() !== "";
+    }
+    // ---- the bar's app list (DocktoPanel), with windows that are made up here: run.sh installed the apps
+    component AppWindow: QtObject {
+        property string appId
+        property bool activated: false
+        property int activations: 0
+        property int closes: 0
+        function activate(): void {
+            activations += 1;
+        }
+        function close(): void {
+            closes += 1;
+        }
+    }
+    AppWindow {
+        id: winRun
+        appId: "e4-run"
+    }
+    AppWindow {
+        id: winTwo
+        appId: "e4-two"
+    }
+    AppWindow {
+        id: winPin
+        appId: "e4-pin"
+    }
+    // (a window that names no app: some do)
+    AppWindow {
+        id: winNone
+        appId: ""
+    }
+    property var appWindows: []
+    // The app's icon there, pinned or running: the button, whose parent is the icon's place in the list
+    function appIcon(id: string): Item {
+        return root.findItem(gApps.loadedWidget, at => at.altAction !== undefined
+            && ES.TaskbarApps.keyOf(at.parent.appId ?? at.parent.modelData?.appId ?? "") === id);
+    }
+    function appClick(id: string, button: int): void {
+        const icon = root.appIcon(id);
+        if (icon)
+            mouse.mouseClick(icon, icon.width / 2, icon.height / 2, button, Qt.NoModifier, -1);
+    }
+    // The list's menu (widgets/DockContextMenu.qml, the dock's own), or null, and its window while it is open
+    function appMenu(): Item {
+        return root.findItem(gApps.loadedWidget, at => at.isOpen !== undefined && at.anchorRect !== undefined);
+    }
+    function menuWindow(menu: Item): var {
+        const kids = menu?.children ?? [];
+        for (let i = 0; i < kids.length; i++) {
+            if (kids[i].item?.anchor !== undefined)
+                return kids[i].item;
+        }
+        return null;
+    }
+    // The app whose menu is open, or ""
+    function appOpen(): string {
+        const menu = root.appMenu();
+        return menu?.isOpen && root.menuWindow(menu) ? ES.TaskbarApps.keyOf(menu.appId) : "";
+    }
+    // What a menu shows from top to bottom: each row's label, "-" for a line between them
+    function menuRows(menu: Item): var {
+        const win = root.menuWindow(menu);
+        const row = win ? root.findItem(win.contentItem, at => at.label !== undefined && at.iconName !== undefined) : null;
+        const all = row?.parent.children ?? [];
+        const rows = [];
+        for (let i = 0; i < all.length; i++) {
+            if (all[i].visible && (all[i].label !== undefined || all[i].implicitHeight === 9))
+                rows.push(all[i]);
+        }
+        return rows;
+    }
+    function menuText(menu: Item): string {
+        return root.menuRows(menu).map(r => r.label ?? "-").join("|");
+    }
+    function rowClick(label: string): bool {
+        const row = root.menuRows(root.appMenu()).find(r => r.label === label);
+        if (!row)
+            return false;
+        mouse.mouseClick(row, row.width / 2, row.height / 2, Qt.LeftButton, Qt.NoModifier, -1);
+        return true;
+    }
+    // The menu has grown to its full size: before that a click on a row can miss it. Not open: nothing to wait for (the
+    // step after says so)
+    function menuGrown(): bool {
+        if (root.appOpen() === "")
+            return true;
+        const rows = root.menuRows(root.appMenu());
+        return !!root.menuWindow(root.appMenu()).backingWindowVisible && rows.length > 0
+            && rows.every(r => r.height > 0 && root.near(r.mapToItem(null, 0, r.height).y - r.mapToItem(null, 0, 0).y, r.height));
+    }
+    // The focus grab that ends with a press outside a menu: in its window, or in the list
+    function menuGrab(menu: Item): var {
+        for (const all of [root.menuWindow(menu)?.data ?? [], gApps.loadedWidget.data]) {
+            for (let i = 0; i < all.length; i++) {
+                if (all[i].cleared !== undefined && all[i].windows !== undefined)
+                    return all[i];
+            }
+        }
+        return null;
+    }
+    function grabWindows(menu: Item): var {
+        const windows = root.menuGrab(menu)?.windows ?? [];
+        const out = [];
+        for (let i = 0; i < windows.length; i++)
+            out.push(windows[i]);
+        return out;
+    }
+    // Where a menu's window hangs: on that side of this item, in the bar's window
+    function hangsOn(menu: Item, side: int, icon: Item): bool {
+        const at = root.menuWindow(menu)?.anchor;
+        const from = icon.mapToItem(null, 0, 0);
+        return !!at && at.window === barWin && at.edges === side && at.gravity === side
+            && root.near(at.rect.x, from.x) && root.near(at.rect.y, from.y) && root.near(at.rect.width, icon.width) && root.near(at.rect.height, icon.height);
+    }
+    // The dock's menu on its own, as Dock.qml makes it
+    Component {
+        id: dockMenuComp
+        W.DockContextMenu {
+            screen: root.screen0
+        }
     }
     // An item with two parts of its own (as the status icons), either of which can go
     Component {
@@ -1409,7 +1544,272 @@ ShellRoot {
         });
         wait("tray: overflow: the app is opened", () => SystemTray.items.values.find(i => i.id === "e4-over2")?.title === "activated 1");
 
-        // ----- an icon that goes while its menu is open: nothing may keep the grab (and with it the keyboard)
+        // ================= the bar's app list: a right click opens the dock's menu, and nothing is pinned without it
+        const pins = () => W.DockPins.current().join(",");
+        // One step on its own: after it the menu is closed and the pins are as before, whatever it did
+        const appStep = (label, fn) => {
+            step("apps: " + label, fn);
+            step("apps: " + label + ": after", () => {
+                root.appMenu()?.close();
+                if (pins() !== "e4-pin")
+                    Config.options.end4pc.dock.pinnedApps = ["e4-pin"];
+                root.appWindows = [winRun, winTwo];
+            });
+            wait("apps: " + label + ": as before", () => root.appIcon("e4-two")?.parent.x > root.appIcon("e4-run")?.parent.x);
+        };
+        step("apps: the apps", () => {
+            root.seen = { pins: W.DockPins.current() };
+            ES.TaskbarApps.apps = Qt.binding(() => ES.TaskbarApps.appsWith(root.appWindows));
+            Config.options.end4pc.dock.pinnedApps = ["e4-pin"];
+            root.appWindows = [winRun, winTwo];
+        });
+        wait("apps: the icons are there", () => W.DockPins.canPin("e4-run") && W.DockPins.canPin("e4-two") && root.appIcon("e4-pin")?.width > 0
+            && root.appIcon("e4-two")?.parent.x > root.appIcon("e4-run")?.parent.x);
+        for (const id of ["e4-run", "e4-pin"]) {
+            const kind = id === "e4-pin" ? "a pinned app" : "a running app";
+            appStep(kind, () => {
+                root.appClick(id, Qt.RightButton);
+                check(root.appOpen() === id, `apps: a right click on ${kind} opens its menu ("${root.appOpen()}")`);
+                check(pins() === "e4-pin", `apps: and pins or unpins nothing (${pins()})`);
+                const windows = root.grabWindows(root.appMenu());
+                check(windows.includes(barWin) && windows.includes(root.menuWindow(root.appMenu())),
+                    "apps: the bar's window is in the menu's grab: a press on the bar reaches the button there, and does not end the grab first");
+                check(P.openOn(root.screen0), "apps: an auto-hiding bar stays shown under the menu");
+                root.appClick(id, Qt.RightButton);
+                check(root.appMenu() !== null && root.appOpen() === "" && pins() === "e4-pin" && !P.openOn(root.screen0), `apps: a right click on the same icon closes it ("${root.appOpen()}", pins ${pins()})`);
+                root.appClick(id, Qt.RightButton);
+                check(root.appOpen() === id, "apps: and the next one opens it again");
+            });
+        }
+
+        // ----- pinning is in the menu
+        for (const [id, label, after] of [["e4-run", "Pin to dock", "e4-pin,e4-run"], ["e4-pin", "Unpin", ""]]) {
+            step(`apps: ${label}: the menu`, () => root.appClick(id, Qt.RightButton));
+            wait(`apps: ${label}: it has grown`, () => root.menuGrown());
+            appStep(label, () => {
+                const before = pins();
+                check(root.rowClick(label) && before === "e4-pin" && pins() === after && root.appOpen() === "" && !P.openOn(root.screen0),
+                    `apps: "${label}" in the menu does it, and the menu closes (pins "${before}", then "${pins()}")`);
+            });
+        }
+
+        // ----- one thing is open at a time, and the pressed button still works
+        appStep("another icon", () => {
+            root.appClick("e4-run", Qt.RightButton);
+            root.appClick("e4-two", Qt.RightButton);
+            check(root.appOpen() === "e4-two", `apps: a right click on another app moves to that one's menu ("${root.appOpen()}")`);
+            root.appClick("e4-pin", Qt.RightButton);
+            check(root.appOpen() === "e4-pin" && P.openOn(root.screen0), `apps: also from a running app to a pinned one ("${root.appOpen()}")`);
+        });
+        appStep("a left click", () => {
+            const run = winRun.activations, two = winTwo.activations;
+            root.appClick("e4-run", Qt.RightButton);
+            const open = root.appOpen();
+            root.appClick("e4-two", Qt.LeftButton);
+            check(open === "e4-run" && root.appOpen() === "" && winTwo.activations === two + 1 && winRun.activations === run,
+                "apps: a left click on another app closes the menu, and brings that app's window up, once");
+            root.appClick("e4-run", Qt.RightButton);
+            const again = root.appOpen();
+            root.appClick("e4-run", Qt.LeftButton);
+            check(again === "e4-run" && root.appOpen() === "" && winRun.activations === run + 1, "apps: a left click on the menu's own icon does the same");
+            root.appClick("e4-pin", Qt.RightButton);
+            const pinned = root.appOpen();
+            root.appClick("e4-pin", Qt.LeftButton);
+            check(pinned === "e4-pin" && root.appOpen() === "", "apps: also on a pinned app's own icon");
+            for (const id of ["e4-run", "e4-pin"]) {
+                root.appClick(id, Qt.RightButton);
+                const shown = root.appOpen();
+                root.appClick(id, Qt.MiddleButton);
+                check(shown === id && root.appOpen() === "", `apps: a middle click on the menu's own icon (a new instance) closes it (${id})`);
+            }
+        });
+        appStep("a press elsewhere", () => {
+            const before = root.pressed1;
+            root.appClick("e4-run", Qt.RightButton);
+            let open = root.appOpen();
+            root.click(button1);
+            check(open === "e4-run" && root.appOpen() === "" && root.pressed1 === before + 1, "apps: a press elsewhere on the bar closes the menu, and the button still does its own thing");
+            root.appClick("e4-run", Qt.RightButton);
+            open = root.appOpen();
+            mouse.mouseClick(barArea, 120, 30, Qt.LeftButton, Qt.NoModifier, -1);
+            check(open === "e4-run" && root.appOpen() === "", "apps: so does a press on the empty bar");
+            root.appClick("e4-run", Qt.RightButton);
+            open = root.appOpen();
+            root.menuGrab(root.appMenu())?.cleared();
+            check(open === "e4-run" && root.appOpen() === "" && !P.openOn(root.screen0), "apps: and a press outside all of it");
+        });
+        appStep("with the tray", () => {
+            root.appClick("e4-run", Qt.RightButton);
+            const open = root.appOpen();
+            const other = root.trayIcon("e4-only");
+            root.moveTo(other, other.width / 2, other.height / 2);
+            check(open === "e4-run" && other.containsMouse && root.trayTip("e4-only") === "", `apps: no tooltip of a tray icon beside the menu ("${root.trayTip("e4-only")}")`);
+            root.trayClick("e4-app", Qt.RightButton);
+            check(open === "e4-run" && root.trayMenus() === "app" && root.appOpen() === "", `apps: a tray icon's menu takes the place of the app's ("${root.trayMenus()}", "${root.appOpen()}")`);
+            root.appClick("e4-run", Qt.RightButton);
+            check(root.appOpen() === "e4-run" && root.trayMenus() === "" && P.openOn(root.screen0), `apps: and the other way round ("${root.trayMenus()}", "${root.appOpen()}")`);
+            root.click(root.trayButton());
+            check(gTray.loadedWidget.trayOverflowOpen && root.appMenu() !== null && root.appOpen() === "", "apps: the tray's overflow popup takes its place too");
+            root.appClick("e4-run", Qt.RightButton);
+            check(root.appOpen() === "e4-run" && !gTray.loadedWidget.trayOverflowOpen, "apps: and the app's menu the popup's");
+            gTray.loadedWidget.trayOverflowOpen = false;
+        });
+        appStep("a popout makes way", () => {
+            check(root.hover(gIcons, "audio") && p.hasCurrent, "apps: another item's popout is open");
+            root.leave(gIcons);
+            root.appClick("e4-run", Qt.RightButton);
+            check(root.appOpen() === "e4-run" && !p.hasCurrent && driver.owner === "", "apps: a menu that opens closes it at once");
+            check(!root.hover(gIcons, "audio") && !p.hasCurrent, "apps: no popout opens beside an open menu");
+            root.leave(gIcons);
+        });
+        wait("apps: no popout", () => root.isClosed());
+
+        // ----- the app goes while its menu is open
+        step("apps: a window comes", () => {
+            root.appClick("e4-two", Qt.RightButton);
+            root.seen.open = root.appOpen();
+            root.appWindows = [winRun, winPin, winTwo];
+        });
+        step("apps: another app's window", () => {
+            check(root.seen.open === "e4-two" && root.appOpen() === "e4-two", "apps: a window of another app coming leaves the menu open");
+            root.appWindows = [winRun, winPin];
+        });
+        step("apps: the app is gone", () => {
+            check(root.seen.open === "e4-two" && root.appOpen() === "" && !P.openOn(root.screen0), `apps: the app's last window closing closes its menu, and nothing keeps the keyboard ("${root.appOpen()}")`);
+            root.appClick("e4-pin", Qt.RightButton);
+            root.seen.open = root.menuText(root.appMenu());
+            root.appWindows = [winRun];
+        });
+        appStep("a pinned app's window closes", () => {
+            const rows = root.menuText(root.appMenu());
+            check(root.seen.open.includes("Close window") && root.appOpen() === "e4-pin" && !rows.includes("Close window"),
+                `apps: a pinned app's menu stays when its window closes, without the rows for windows (${root.seen.open}, then ${rows})`);
+        });
+
+        // ----- away from the bar's edge, whichever the dock is on
+        for (const [edge, side] of [["top", Edges.Bottom], ["bottom", Edges.Top], ["left", Edges.Right], ["right", Edges.Left]]) {
+            const upright = edge === "left" || edge === "right";
+            step(`apps: ${edge}: the bar`, () => {
+                bar.vertical = upright;
+                bar.bottom = edge === "bottom" || edge === "right";
+                gApps.loadedWidget.vertical = upright;
+            });
+            wait(`apps: ${edge}: it is up`, () => P.active && P.edge === edge && S.verticalBarActive === upright
+                && (upright ? root.appIcon("e4-two").parent.y > root.appIcon("e4-run").parent.y : root.appIcon("e4-two").parent.x > root.appIcon("e4-run").parent.x));
+            step(`apps: ${edge}`, () => {
+                for (const id of ["e4-run", "e4-pin"]) {
+                    root.appClick(id, Qt.RightButton);
+                    const at = root.menuWindow(root.appMenu())?.anchor;
+                    check(root.appOpen() === id && root.hangsOn(root.appMenu(), side, root.appIcon(id)) && at.adjustment === (upright ? PopupAdjustment.SlideY : PopupAdjustment.SlideX),
+                        `apps: a bar on the ${edge} edge: the menu of ${id} opens away from it, at its icon (side ${at?.edges}, wanted ${side})`);
+                }
+                root.appMenu()?.close();
+                Config.options.end4pc.dock.pinnedApps = ["e4-pin"];
+            });
+        }
+        step("apps: back to the top", () => {
+            bar.vertical = false;
+            bar.bottom = false;
+            gApps.loadedWidget.vertical = false;
+        });
+        wait("apps: the top bar is up", () => P.active && P.edge === "top" && S.horizontalBarActive && root.appIcon("e4-two").parent.x > root.appIcon("e4-run").parent.x);
+
+        step("apps: the bar moves", () => {
+            root.appClick("e4-run", Qt.RightButton);
+            const open = root.appOpen();
+            bar.bottom = true;
+            check(open === "e4-run" && root.appOpen() === "" && !P.openOn(root.screen0), "apps: the bar moving to another edge closes the menu");
+            root.appMenu()?.close();
+            Config.options.end4pc.dock.pinnedApps = ["e4-pin"];
+            bar.bottom = false;
+        });
+        wait("apps: the bar is back", () => P.active && P.edge === "top" && root.appIcon("e4-two")?.parent.x > root.appIcon("e4-run")?.parent.x);
+
+        appStep("a drag", () => {
+            const icon = root.appIcon("e4-pin");
+            root.appClick("e4-pin", Qt.RightButton);
+            const open = root.appOpen();
+            mouse.mousePress(icon, 14, 14, Qt.LeftButton, Qt.NoModifier, -1);
+            for (let d = 2; d <= 40; d += 2)
+                mouse.mouseMove(icon, 14 + d, 14, Qt.LeftButton, Qt.NoModifier, -1);
+            const dragging = gApps.loadedWidget.dragging;
+            const during = root.appOpen();
+            mouse.mouseRelease(icon, 54, 14, Qt.LeftButton, Qt.NoModifier, -1);
+            check(open === "e4-pin" && dragging && during === "" && !gApps.loadedWidget.dragging,
+                `apps: a drag that starts on the menu's own icon closes the menu (open "${open}", dragging ${dragging}, then "${during}")`);
+        });
+        // ----- Escape, with the keyboard on the bar's window and not on the menu's (both are in the grab)
+        step("apps: Escape: the menu", () => {
+            root.appClick("e4-run", Qt.RightButton);
+            barArea.Window.window.requestActivate();
+        });
+        wait("apps: Escape: the bar has the keyboard", () => barArea.Window.window.active);
+        appStep("Escape", () => {
+            const open = root.appOpen();
+            barKeys.keyClick(Qt.Key_Escape, Qt.NoModifier, -1);
+            check(open === "e4-run" && root.appOpen() === "" && !P.openOn(root.screen0), `apps: Escape closes the menu when the bar has the keyboard ("${root.appOpen()}")`);
+            barKeys.keyClick(Qt.Key_Escape, Qt.NoModifier, -1);
+            check(root.appOpen() === "", "apps: and does nothing with no menu open");
+        });
+        // ----- a window that names no app: no menu could say anything about it
+        step("apps: no app id: the window", () => {
+            root.appWindows = [winRun, winTwo, winNone];
+        });
+        wait("apps: no app id: its icon", () => root.appIcon("") !== null && root.appIcon("e4-two")?.width > 0);
+        appStep("no app id", () => {
+            root.appClick("", Qt.RightButton);
+            check(!root.appMenu().isOpen && P.openTray === null, `apps: a right click on a window that names no app opens nothing (open ${root.appMenu().isOpen})`);
+        });
+        // ----- the list goes (the bar is rebuilt) in the very moment the menu's app does
+        step("apps: the list goes", () => {
+            root.appClick("e4-two", Qt.RightButton);
+            root.seen.open = root.appOpen();
+            root.seen.loader = gApps.loadedWidget.parent;
+            root.appWindows = [winRun];
+            root.seen.loader.active = false;
+        });
+        step("apps: the list is gone", () => {
+            check(root.seen.open === "e4-two" && P.openTray === null && !P.openOn(root.screen0), `apps: the list going with its menu open frees the bar (${P.openTray})`);
+            root.seen.loader.active = true;
+            root.appWindows = [winRun, winTwo];
+        });
+        wait("apps: the list is back", () => root.appIcon("e4-pin")?.width > 0 && root.appIcon("e4-two")?.parent.x > root.appIcon("e4-run")?.parent.x);
+
+        // ----- the dock's own menu: as it was, but for the second row that does what "New Window" does
+        step("the dock's menu", () => {
+            const menu = dockMenuComp.createObject(barArea);
+            for (const [edge, side] of [["bottom", Edges.Top], ["left", Edges.Right], ["right", Edges.Left]]) {
+                D.DockStyle.position = edge;
+                menu.open(button1, "e4-run");
+                check(menu.isOpen && root.hangsOn(menu, side, button1), `the dock's menu: a dock on the ${edge} edge: it opens away from it`);
+            }
+            const windows = root.grabWindows(menu);
+            check(windows.length === 1 && windows[0] === root.menuWindow(menu), "the dock's menu: its grab is for the menu alone");
+            menu.open(button1, "e4-run");
+            check(menu.isOpen, "the dock's menu: the same app again leaves it open");
+            root.seen.menu = menu;
+        });
+        for (const [id, want] of [["e4-run", "New Window|New Private Window|-|Move to workspace|Pin to dock|-|Close window"],
+                ["e4-two", "New Window|-|Move to workspace|Pin to dock|-|Close window"],
+                ["e4-term", "New Terminal|-|Pin to dock"],
+                ["e4-pin", "New Private Window|-|Open new instance|-|Unpin"]]) {
+            step(`the dock's menu: ${id}`, () => root.seen.menu.open(button1, id));
+            step(`the dock's menu: ${id}: its rows`, () => {
+                const rows = root.menuText(root.seen.menu);
+                check(rows === want, `the dock's menu: one row for a new window, and no line beside a line, for ${id} (${rows})`);
+            });
+        }
+        step("the dock's menu: done", () => {
+            root.seen.menu.close();
+            check(!root.seen.menu.isOpen, "the dock's menu: closed");
+            root.seen.menu.destroy();
+            D.DockStyle.position = Qt.binding(() => D.DockStyle.edgeOf(D.DockStyle.dock.position));
+            Config.options.end4pc.dock.pinnedApps = root.seen.pins;
+            root.appWindows = [];
+        });
+        wait("apps: done", () => root.appIcon("e4-run") === null && !P.openOn(root.screen0));
+
+        // ----- a tray icon that goes while its menu is open: nothing may keep the grab (and with it the keyboard)
         step("tray: unpinned", () => {
             root.trayClick("e4-app", Qt.RightButton);
             check(P.openTray === gTray.loadedWidget && root.trayMenus() === "app", "tray: a menu is open");

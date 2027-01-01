@@ -629,8 +629,9 @@ if re.sub(r"\s+", " ", click.group(1) if click else "").strip() != (
         or item.count("activate()") != 1 or item.count("menu.open()") != 1 or "onPressed" in item or "onReleased" in item \
         or "acceptedButtons: Qt.LeftButton | Qt.RightButton\n" not in item or "readonly property bool menuShown: menu.active\n" not in item:
     bad.append("  SysTrayItem.qml: not the decided clicks (right: the menu; left: activate; no menu: activate; only a menu: the menu)")
-if "extraVisibleCondition: root.containsMouse && !root.quiet\n" not in item or tray.count("quiet: root.activeMenu !== null\n") != 2:
-    bad.append("  SysTrayItem.qml: no end-4 tooltip on hover, or one over the open menu")
+if "extraVisibleCondition: root.containsMouse && !root.quiet\n" not in item or tray.count("quiet: root.quiet\n") != 2 \
+        or "readonly property bool quiet: root.activeMenu !== null || (PopoutControl.openTray !== null && PopoutControl.openTray !== root)\n" not in tray:
+    bad.append("  SysTrayItem.qml: no end-4 tooltip on hover, or one over an open menu (the tray's own, or the app list's)")
 # the tray's grab: there as long as the popup or a menu is (a menu destroyed with its icon turns the property null), with
 # the bar's window in it, so that a press on another icon reaches that icon
 if "property QtObject activeMenu: null\n" not in tray or "readonly property bool grabbing: root.trayOverflowOpen || root.activeMenu !== null\n" not in tray \
@@ -638,6 +639,16 @@ if "property QtObject activeMenu: null\n" not in tray or "readonly property bool
                          r"onCleared: \{\s*root\.trayOverflowOpen = false\s*root\.closeMenu\(\)\s*\}\s*\}", tray) \
         or tray.count("onMenuOpened: (qsWindow) => root.menuOpened(qsWindow)\n") != 2 or tray.count("onMenuClosed: (qsWindow) => root.menuClosed(qsWindow)\n") != 2:
     bad.append("  SysTray.qml: the grab outlives the menu, ends with the popup still open, or swallows a click on the bar")
+# the bar's app list: a right click is the dock's menu, for a pinned and for a running app, and only that menu pins. The
+# menu takes its side from the edge it is told (the dock's own when it isn't), and has the bar's window in its grab
+apps = code("bar/DocktoPanel.qml")
+menu = code("widgets/DockContextMenu.qml")
+if "togglePin" in apps or len(re.findall(r"altAction:\s*\(\) => \{\s*root\.toggleMenu\(", apps)) != 2:
+    bad.append("  DocktoPanel.qml: a right click on an app does not open its menu, or pins without it")
+if not re.search(r"DockContextMenu \{[^}]*?\bedge: BarControl\.barEdge\n[^}]*?\biconsWindow: root\.QsWindow\.window\n", apps) \
+        or "property string edge: DockStyle.position\n" not in menu or menu.count("DockStyle.") != 1 \
+        or "windows: root.iconsWindow ? [contextPopup, root.iconsWindow] : [contextPopup]\n" not in menu:
+    bad.append("  DocktoPanel.qml / DockContextMenu.qml: the menu opens by the dock's edge, or its grab swallows a click on the bar")
 # the island files know nothing of it
 for f in sorted(glob.glob(f"{d}/bar/Di[A-Z]*.qml") + glob.glob(f"{d}/bar/Island*.qml") + [f"{d}/bar/DynamicIsland.qml"]):
     if re.search(r"PopoutControl|CaelestiaPopoutHover|caelestiaPopout|BarPopout", open(f, encoding="utf-8").read()):

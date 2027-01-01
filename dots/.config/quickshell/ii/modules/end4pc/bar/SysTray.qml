@@ -1,4 +1,4 @@
-// Ported from pctrade/end4-pC fdbcc08 (GPL-3.0-or-later as upstream), modules/ii/bar/SysTray.qml; caelestia4 changes: reads end4pc.bar and End4PcAppearance, PcRippleButton and the fork's StyledPopup, no style editor, a click on the bar reaches it while a menu or the overflow popup is open, the grab ends with them, and the popup closes when an icon in it opens its app
+// Ported from pctrade/end4-pC fdbcc08 (GPL-3.0-or-later as upstream), modules/ii/bar/SysTray.qml; caelestia4 changes: reads end4pc.bar and End4PcAppearance, PcRippleButton and the fork's StyledPopup, no style editor, a click on the bar reaches it while a menu or the overflow popup is open, the grab ends with them, the popup closes when an icon in it opens its app, and no tooltip shows over the app list's menu
 import QtQuick
 import QtQuick.Layouts
 import Quickshell
@@ -40,6 +40,8 @@ Item {
     // the app ended) has said nothing, but activeMenu turns null with it, and that ends the grab, which takes the keyboard
     // too
     property QtObject activeMenu: null
+    // No tooltip of an icon over an open menu: the tray's own, or one of another item of the bar (the app list's)
+    readonly property bool quiet: root.activeMenu !== null || (PopoutControl.openTray !== null && PopoutControl.openTray !== root)
     readonly property bool grabbing: root.trayOverflowOpen || root.activeMenu !== null
     onGrabbingChanged: {
         if (root.grabbing) PopoutControl.openTray = root
@@ -159,7 +161,7 @@ Item {
                         delegate: SysTrayItem {
                             required property SystemTrayItem modelData
                             item: modelData
-                            quiet: root.activeMenu !== null
+                            quiet: root.quiet
                             // The app's window comes up: the popup would stay over it, and its grab keep the keyboard
                             onActivated: root.trayOverflowOpen = false
                             Layout.fillHeight: !root.vertical
@@ -178,7 +180,7 @@ Item {
             delegate: SysTrayItem {
                 required property SystemTrayItem modelData
                 item: modelData
-                quiet: root.activeMenu !== null
+                quiet: root.quiet
                 Layout.alignment: Qt.AlignVCenter | Qt.AlignHCenter
                 Layout.fillHeight: !root.vertical
                 Layout.fillWidth: root.vertical

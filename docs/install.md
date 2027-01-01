@@ -164,7 +164,10 @@ middle of the bar and, if the preset turns it on, end-4's dock. Each installed p
   or keyboard battery), the keyboard layout, the updates counter, the AI limits and the window title (the window's
   details) open theirs. A click does what it did before: the status icons still open the sidebar. Tray icons are not
   part of this: a left click on one opens the app, a right click opens end-4's menu, and hovering shows end-4's
-  tooltip (an icon with no menu opens its app on both clicks, one that is only a menu opens that). The popout takes
+  tooltip (an icon with no menu opens its app on both clicks, one that is only a menu opens that). App icons in the
+  bar (a preset whose bar lists the dock's apps) are not part of it either: a left click brings the app up or starts
+  it, a middle click starts another, and a right click opens the dock's menu for it (new window, move to a workspace,
+  pin or unpin, close). The popout takes
   the place of end-4's own tooltip for that button, and it never shows together with the island's panel. Nexus →
   Panels → Preset bar → **Caelestia popouts on hover** turns it off; end-4's tooltips are back then.
 - **No dashboard with end-4's bar.** While a preset's end-4 bar is up, the Caelestia dashboard (media, calendar,
@@ -189,7 +192,8 @@ before that preset, also where you changed it again after it (the widgets go bac
 is now: a wallpaper you picked after a preset that brought none, say. Press it again to go one more preset back. Light or
 dark stays as it is. A backup made by an older version doesn't say what its preset changed: all of these go back then.
 
-**Dock pins** are kept per preset. Pin or unpin an app on the dock (right-click it) and that preset keeps your pins
+**Dock pins** are kept per preset. Pin or unpin an app from its right-click menu, on the dock or on the bar's app
+icons, and that preset keeps your pins
 the next time it is applied, instead of its own. **Reset dock pins** (Panels → Preset bar, or the pin button on an
 installed preset's card) brings back the preset's own pins, at once for the preset in use. Uninstalling a preset drops
 its kept pins. From a terminal: `tools/preset-import.py --set-pins NAME APP...` sets a preset's pins, and

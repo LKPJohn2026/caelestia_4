@@ -24,6 +24,10 @@
 #     does where there is no menu, and closes the overflow popup; an item that is only a menu opens it by both; the same icon again, another icon, the
 #     overflow button, a press elsewhere on the bar or outside it, and the icon going all end it, and no popout of
 #     Caelestia's is open beside it, nor the tooltip of any icon; an entry the app has turned off is grey and does nothing;
+#   - the bar's app list, with real icons of stand-in apps and made-up windows: a right click on a pinned or a running
+#     app opens the dock's menu for it and pins nothing; it opens away from the bar on all four edges; the same things end
+#     it as end a tray icon's, and the pressed button still works; it closes when the app goes; and the dock's own menu is
+#     as it was, with one row for a new window where the app has one of its own;
 #   - the Caelestia bar coming back while a popout still closes, or is detached: its own popout opens on the left edge;
 #   - the Caelestia bar's own geometry (not opened by the end-4 bar) is upstream's, number for number.
 # Fails on a FAIL line, a run that does not finish, or a warning that names one of the files under test.
@@ -81,9 +85,24 @@ sed -i -E '/^ +WlrLayershell\.(namespace|layer): /d' "$popup"
 # The network popout and the updates item start nmcli and the update check: here they find commands that do nothing,
 # so the host's NetworkManager and package databases are never asked
 mkdir -p "$T/bin"
-for cmd in nmcli checkupdates pacman yay paru bluetoothctl notify-send; do
+for cmd in nmcli checkupdates pacman yay paru bluetoothctl notify-send uwsm-app; do
   printf '#!/bin/sh\nexit 0\n' >"$T/bin/$cmd"; chmod +x "$T/bin/$cmd"
 done
+
+# The apps of the bar's app list. Two have a new-window action of their own: e4-run's starts the same command as the app
+# itself, e4-two's has an argument more, as Firefox's. e4-term's action has a name of its own and is the app's very
+# command, as Alacritty's "New Terminal"
+app() { printf '[Desktop Entry]\nType=Application\nName=%s\nExec=%s %%U\n' "$1" "$1"; }
+action() { printf '[Desktop Action %s]\nName=%s\nExec=%s\n' "$1" "$2" "$3"; }
+mkdir -p "$home/.local/share/applications"
+{ app e4-run; echo 'Actions=new-window;new-private-window;'; action new-window 'New Window' e4-run
+  action new-private-window 'New Private Window' 'e4-run --private'; } >"$home/.local/share/applications/e4-run.desktop"
+{ app e4-two; echo 'Actions=new-window;'; action new-window 'New Window' 'e4-two --new-window %U'; } \
+  >"$home/.local/share/applications/e4-two.desktop"
+{ app e4-pin; echo 'Actions=new-private-window;'; action new-private-window 'New Private Window' 'e4-pin --private'; } \
+  >"$home/.local/share/applications/e4-pin.desktop"
+{ app e4-term; echo 'Actions=New;'; action New 'New Terminal' e4-term; } | sed 's/ %U//' \
+  >"$home/.local/share/applications/e4-term.desktop"
 
 # The apps whose tray icons the shell shows here (started by shell.qml, on the private D-Bus)
 read -ra flags <<<"$(pkg-config --cflags --libs Qt6Core Qt6DBus)"
@@ -103,7 +122,7 @@ if ! grep -q 'POPOUTS DONE fails=0' <<<"$out"; then
     sed "s#$T#T#g" | tail -15
 fi
 # Any warning naming a file under test (a bad binding, a binding loop, a missing member) fails the test
-under='modules/caelestia/bar/popouts/(ClipWrapper|Wrapper|PopoutNames)\.qml|modules/caelestia/drawers/BarPopoutDriver\.qml|modules/end4pc/bar/(PopoutControl|BarPressWatch|CaelestiaPopoutHover|BarGroup|SystemIcons|SysTray|SysTrayItem|UtilButtons)\.qml|@shell\.qml'
+under='modules/caelestia/bar/popouts/(ClipWrapper|Wrapper|PopoutNames)\.qml|modules/caelestia/drawers/BarPopoutDriver\.qml|modules/end4pc/bar/(PopoutControl|BarPressWatch|CaelestiaPopoutHover|BarGroup|SystemIcons|SysTray|SysTrayItem|UtilButtons|DocktoPanel)\.qml|modules/end4pc/widgets/DockContextMenu\.qml|@shell\.qml'
 # (but not upstream's keyboard-focus binding for the password step: it names a layer-shell property, and the stand-in for
 # the drawers window is a plain window)
 if grep -E "(WARN|ERROR).*($under)" <<<"$out" | grep -v "Property 'WlrLayershell.keyboardFocus' does not exist on FloatingWindow" |
