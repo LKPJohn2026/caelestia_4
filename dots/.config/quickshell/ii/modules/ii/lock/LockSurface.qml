@@ -201,6 +201,9 @@ MouseArea {
 
         ToolbarButton {
             id: confirmButton
+            // caelestia4: no button of this screen takes the keyboard: after a wrong password or a refused sleep,
+            // power-off or restart the first key typed went to the button, not into the password
+            focusPolicy: Qt.NoFocus
             implicitWidth: height
             toggled: true
             enabled: !root.context.unlockInProgress
@@ -309,6 +312,7 @@ MouseArea {
 
         IconToolbarButton {
             id: sleepButton
+            focusPolicy: Qt.NoFocus
             onClicked: Session.suspend()
             text: "dark_mode"
         }
@@ -328,6 +332,7 @@ MouseArea {
 
     component PasswordGuardedIconToolbarButton: IconToolbarButton {
         id: guardedBtn
+        focusPolicy: Qt.NoFocus
         required property var targetAction
 
         toggled: root.context.targetAction === guardedBtn.targetAction

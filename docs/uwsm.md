@@ -43,8 +43,8 @@ account that has the mask keeps it until `systemctl --user unmask` of that targe
 Everything goes through `uwsm-app` (`services/AppLauncher.qml`, Hyprland `app()`/`bg()`, `launch_first_available.sh`):
 desktop entries by id (`uwsm-app -- btop.desktop`: uwsm handles `Terminal=true`, field codes, `Path=`), commands as
 their own unit, terminal commands with `uwsm-app -T` (`$` commands, the calculator, sudo commands, Super+Return,
-`@term …` fallbacks). The terminal is the first entry of `~/.config/xdg-terminals.list` (xdg-terminal-exec spec;
-Settings > Apps > Terminal; installed with `kitty.desktop` if missing). Quickshell's `DesktopEntry.execute()` ignores
+`@term …` fallbacks). The terminal is the first entry of `~/.config/xdg-terminals.list` (xdg-terminal-exec spec; a
+`Hyprland-xdg-terminals.list` there is read first; Settings > Apps > Terminal; installed with `kitty.desktop` if missing). Quickshell's `DesktopEntry.execute()` ignores
 `Terminal=true`, which is why launches don't use it.
 
 ## The clipboard after an app closes

@@ -69,11 +69,16 @@ Scope {
 
         onUnlocked: (targetAction) => {
             // Perform the target action if it's not just unlocking
+            // caelestia4: the action may be refused and the screen stays locked. After a password that was asked for
+            // it (requirePasswordToPower) the field was off until the ten-second timer, and every key typed was lost.
+            // With no password asked nothing is reset: what is typed stays, and the fingerprint reader goes on
             if (targetAction == LockContext.ActionEnum.Poweroff) {
                 Session.poweroff();
+                if (lockContext.unlockInProgress) lockContext.reset();
                 return;
             } else if (targetAction == LockContext.ActionEnum.Reboot) {
                 Session.reboot();
+                if (lockContext.unlockInProgress) lockContext.reset();
                 return;
             }
 

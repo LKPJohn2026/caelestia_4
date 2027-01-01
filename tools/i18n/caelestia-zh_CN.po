@@ -10752,6 +10752,27 @@ msgstr "按住按钮或 Enter 键直到圆环填满，才会执行注销、重�
 msgid "Keep the button or Enter pressed until the ring is full"
 msgstr "请按住按钮或 Enter 键，直到圆环填满"
 
+msgid "Couldn't restart into the firmware settings"
+msgstr "无法重启到固件设置"
+
+msgid "Couldn't restart"
+msgstr "无法重启"
+
+msgid "Couldn't shut down"
+msgstr "无法关机"
+
+msgid "This computer doesn't support it"
+msgstr "此计算机不支持该操作"
+
+msgid "This account isn't allowed to do it"
+msgstr "此账户无权执行该操作"
+
+msgid "Another program is blocking it. Try again once it's done"
+msgstr "另一个程序正在阻止该操作。请等它完成后重试"
+
+msgid "Your apps are still open"
+msgstr "你的应用仍然打开着"
+
 msgid "confirm"
 msgstr "确认"
 

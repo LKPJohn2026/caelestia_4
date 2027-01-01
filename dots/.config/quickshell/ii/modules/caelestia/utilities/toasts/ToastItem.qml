@@ -108,6 +108,9 @@ StyledRect {
                     return Colours.palette.m3onSurface;
                 }
                 font: Tokens.font.title.small
+                // caelestia4: up to three lines, here and below: a refusal's reason or a longer language was cut
+                wrapMode: Text.Wrap
+                maximumLineCount: 3
                 elide: Text.ElideRight
             }
 
@@ -125,6 +128,8 @@ StyledRect {
                     return Colours.palette.m3onSurface;
                 }
                 opacity: 0.8
+                wrapMode: Text.Wrap
+                maximumLineCount: 3
                 elide: Text.ElideRight
             }
         }

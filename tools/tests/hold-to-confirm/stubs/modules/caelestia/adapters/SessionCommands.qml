@@ -5,6 +5,7 @@ import Quickshell
 // Test-only stand-in, copied over the shell copy by run.sh: it writes down what would have run, and runs nothing
 Singleton {
     property bool enabled: false
+    property bool canRestartToFirmware: true
     property var calls: []
     property int hints: 0
 

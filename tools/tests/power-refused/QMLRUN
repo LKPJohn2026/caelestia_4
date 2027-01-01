@@ -1,0 +1,4 @@
+Needs this fork's Quickshell (qs) and the Caelestia plugin; runs offscreen with a made-up home, a private D-Bus and no
+desktop; busctl, systemctl, loginctl and systemd-run are stand-ins, so nothing in it can restart or power off.
+tools/ci-qml.sh runs it (run.sh, passing on its SMOKE OK line):
+tools/tests/power-refused/run.sh

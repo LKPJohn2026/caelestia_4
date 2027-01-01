@@ -41,26 +41,18 @@ Singleton {
 
     // caelestia4: power-offs and restarts go through SessionCommands, which installs updates first when Update before
     // shutting down is on (the lock screen's buttons: no terminal over the lock, the update still runs), else runs
-    // them as before. With the update, the windows aren't closed first: its countdown can cancel the shutdown, which
-    // must leave them open (the power-off closes them itself)
-    function closeBeforePowerOff() {
-        if (!CA.SessionCommands.enabled)
-            closeAllWindows();
-    }
-
+    // at once. The windows aren't closed first: the request can still be refused, or cancelled in the update's
+    // countdown, which must leave them open. Once it is accepted, the power-off closes them itself
     function poweroff() {
-        closeBeforePowerOff();
         CA.SessionCommands.power("poweroff", { visible: !GlobalStates.screenLocked });
     }
 
     function reboot() {
-        closeBeforePowerOff();
         CA.SessionCommands.power("reboot", { visible: !GlobalStates.screenLocked });
     }
 
     // caelestia4: a restart too, so it updates first as well; the firmware setup flag stays in the command run at the end
     function rebootToFirmware() {
-        closeBeforePowerOff();
-        CA.SessionCommands.power("reboot", { visible: !GlobalStates.screenLocked }, ["bash", "-c", "systemctl reboot --firmware-setup || loginctl reboot --firmware-setup"]);
+        CA.SessionCommands.power("reboot", { visible: !GlobalStates.screenLocked }, ["systemctl", "reboot", "--firmware-setup"]);
     }
 }

@@ -10752,6 +10752,27 @@ msgstr "ログアウト、再起動、シャットダウンは、ボタンまた
 msgid "Keep the button or Enter pressed until the ring is full"
 msgstr "円がいっぱいになるまで、ボタンまたはEnterキーを押し続けてください"
 
+msgid "Couldn't restart into the firmware settings"
+msgstr "ファームウェア設定で再起動できませんでした"
+
+msgid "Couldn't restart"
+msgstr "再起動できませんでした"
+
+msgid "Couldn't shut down"
+msgstr "シャットダウンできませんでした"
+
+msgid "This computer doesn't support it"
+msgstr "このコンピューターは対応していません"
+
+msgid "This account isn't allowed to do it"
+msgstr "このアカウントには許可されていません"
+
+msgid "Another program is blocking it. Try again once it's done"
+msgstr "別のプログラムがブロックしています。終わってからもう一度お試しください"
+
+msgid "Your apps are still open"
+msgstr "アプリは開いたままです"
+
 msgid "confirm"
 msgstr "確認"
 
