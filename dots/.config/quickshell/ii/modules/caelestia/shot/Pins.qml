@@ -46,6 +46,7 @@ Singleton {
     property var leaving: [] // those of them that the list being written doesn't name either
     property string written // the list in the file, or on its way there
     property bool writing: false
+    property bool replacing: false // a newer list takes the place of one being written
     property var waiting: [] // [args, done], what run was asked for before the clean-up at the start was over; then null
 
     readonly property var areas: Screens.real.map(s => ({
@@ -316,14 +317,19 @@ Singleton {
         const text = Logic.dump(root.pins, root.hidden);
         if (text !== root.written) {
             root.written = text;
-            root.writing = true;
+            // A write still under way ends in here, or is dropped, and says that it is saved either way
+            root.replacing = true;
             stateFile.setText(text);
+            root.replacing = false;
+            root.writing = true;
         } else if (!root.writing) { // the file isn't written again, so it wouldn't say that it is
             root.removeLeaving();
         }
     }
 
     function removeLeaving(): void {
+        if (root.replacing) // only the newest list counts
+            return;
         root.writing = false;
         if (root.leaving.length > 0)
             Quickshell.execDetached(["rm", "-f", "--", ...root.leaving.map(file => `${root.dir}/${file}`)]);

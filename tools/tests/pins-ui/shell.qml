@@ -242,11 +242,20 @@ ShellRoot {
         }],
         ["in new windows", () => root.window("two")?.backingWindowVisible ?? false, () => {
             root.kept.file = Pins.pathOf(root.kept.second);
+            root.kept.secondFile = root.kept.second.file;
             root.kept.first.dragged = true;
             Pins.saveDelay = 1000000; // the list has to be written because of the file, not some time later
             const item = root.drawn("two", root.kept.second);
+            // A list that is still on its way to the disk, and names the file: its end isn't the end of the next one
+            root.kept.first.fade = 0.65;
+            Pins.write();
             events.mouseClick(item, 295, 195, Qt.MiddleButton, Qt.NoModifier, 0);
             root.check("a middle click closes one", Pins.pins.length === 1 && Pins.pins[0] === root.kept.first);
+            Pins.write();
+            root.check("its file waits for the list without it", Pins.leaving.join() === root.kept.secondFile);
+            root.kept.first.fade = 0.7;
+            Pins.write();
+            root.check("also when that list is replaced before it is on the disk", Pins.leaving.join() === root.kept.secondFile);
             probe.look("sh", "-c", "cd \"$1\"; while [ -e \"$2\" ] || [ -e old.png ] || [ -e far.png ]; do sleep .02; done; cat pins.json", "sh", Pins.dir, root.kept.file);
         }],
         ["its file is removed", () => probe.out !== "", () => {
