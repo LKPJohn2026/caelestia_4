@@ -24,6 +24,19 @@ Item {
     readonly property real nonAnimHeight: children.find(c => c.shouldBeActive)?.implicitHeight ?? content.implicitHeight
     readonly property Item current: (content.item as Content)?.current ?? null
     readonly property bool isDetached: detachedMode.length > 0
+    // caelestia4: the Wi-Fi password is being asked for, and the window takes the keyboard for it. Hyprland gives a layer
+    // the keyboard when it turns exclusive, not when it turns on-demand (which is all this window was then: the field
+    // had to be clicked first, and a password typed right away went nowhere). So it is exclusive for a moment, then
+    // on-demand, as the desktop widgets' window does it (background/Background.qml): a click on a window still takes
+    // the keyboard back
+    readonly property bool passwordStep: hasCurrent && currentName === "wirelesspassword"
+    property bool takingKeyboard: false
+
+    onPasswordStepChanged: {
+        takingKeyboard = passwordStep;
+        if (passwordStep)
+            keyboardTimer.restart();
+    }
 
     property alias currentName: popoutState.currentName
     property alias hasCurrent: popoutState.hasCurrent
@@ -134,11 +147,18 @@ Item {
     }
 
     Binding {
-        when: root.isDetached || (root.hasCurrent && root.currentName === "wirelesspassword")
+        when: root.isDetached || root.passwordStep
 
         target: QsWindow.window
         property: "WlrLayershell.keyboardFocus"
-        value: WlrKeyboardFocus.OnDemand
+        value: root.takingKeyboard ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.OnDemand
+    }
+
+    Timer {
+        id: keyboardTimer
+
+        interval: 150
+        onTriggered: root.takingKeyboard = false
     }
 
     Comp {

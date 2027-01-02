@@ -12,11 +12,23 @@
 #   - Add network connects with a copy that isn't bound to a router or an adapter that is gone; a second Enter starts no
 #     second attempt; a network's page follows its profile when a copy replaces it
 #   - a password refused at once in the popout ends the wait for its connection, and empties nothing typed after it
+#   - a saved network connects by its own profile, also one bound to a weaker access point; a typed password binds none.
+#     One bound to an access point or adapter that is gone gives way to another profile, or is freed, for good only if it
+#     connects then
+#   - the list of networks moving to another access point of the same name loses no password question and closes no
+#     page; a network that takes long is not called failed meanwhile, and a connect is answered once, after every try
+#   - NetworkManager starting the old profile again between two typed passwords doesn't cost the right one; a start that
+#     was ended for a mistyped password, or for a page that was left, comes back
+#   - a network that isn't saved is asked for its password before the current connection ends: in the bar's popout, and
+#     in Nexus on "Add network" with the name filled in as the access point has it, a saved hidden one still hidden. So is
+#     one whose profile was deleted outside the shell
 #
 # Isolation: a temporary copy of the shell, the offscreen Qt platform, env -i, a made-up HOME and runtime directory, no
 # D-Bus. Run by tools/ci-qml.sh (QMLRUN); it needs this fork's Quickshell and the Caelestia plugin. Prints "SMOKE OK"
 # when all passed.
 # Usage: tools/tests/network-profiles/run.sh        Exit: 0 passed, 1 failed, 2 could not run
+# NETWORK_PROFILES_ONLY=TEXT runs only the cases with TEXT in their name, and does not pass; NETWORK_PROFILES_DEBUG=1
+# prints the shell's whole log
 set -uo pipefail
 # Never against the real system, also when it is started by hand (tools/ci/sandbox.sh)
 [[ -n ${C4_SANDBOX:-} ]] || exec "$(dirname "${BASH_SOURCE[0]}")/../../ci/sandbox.sh" "$0" "$@"
@@ -50,7 +62,8 @@ echo '{"profiles": [], "aps": [], "active": {}, "trying": ""}' >"$T/nm/world.jso
 env -i PATH="$T/bin:$PATH" C4_NM="$T/nm" LANG=C.UTF-8 HOME="$home" XDG_CONFIG_HOME="$home/.config" \
   XDG_STATE_HOME="$home/.local/state" XDG_CACHE_HOME="$home/.cache" XDG_DATA_HOME="$home/.local/share" \
   XDG_RUNTIME_DIR="$T/run" QT_QPA_PLATFORM=offscreen QS_DISABLE_CRASH_HANDLER=1 QML_IMPORT_PATH="$plugin" \
-  timeout 280 qs -p "$shell" --no-color >"$T/log" 2>&1
+  NETWORK_PROFILES_ONLY="${NETWORK_PROFILES_ONLY:-}" \
+  timeout 420 qs -p "$shell" --no-color >"$T/log" 2>&1
 status=$?
 [[ -n ${NETWORK_PROFILES_DEBUG:-} ]] && sed "s#$T#T#g" "$T/log"
 grep -oE '(ok|FAIL): .*' "$T/log"

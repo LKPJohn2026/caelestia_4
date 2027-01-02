@@ -160,7 +160,7 @@ ShellRoot {
             root.check(root.spinners().length === 0, "the spinner stops after a failure");
         } },
 
-        // NM's own connectionFailed (the pending check's timeout) ends it; another network's does not
+        // NM's own connectionFailed (a failed nmcli) ends it; another network's does not
         { name: "signal", wait: () => true, run: () => {
             root.reset();
             popout.connectTo(root.open);
@@ -191,7 +191,18 @@ ShellRoot {
             root.check(root.mark.asks === 1, "once (asked " + root.mark.asks + ")");
         } },
 
-        // NM still connecting keeps the spinner after our own flag ended (nmcli's 4 s check timed out); NM ending
+        // An enterprise network without a profile is set up in another window: nothing connects, and nothing spins for it
+        { name: "setup elsewhere", wait: () => true, run: () => {
+            root.reset();
+            Nmcli.savedSsids = ["SavedNet"];
+            const calls = Nmcli.calls.length;
+            popout.connectTo(root.corp);
+            root.check(Nmcli.calls.length === calls && popout.connectingToSsid === "" && popState.currentName === "network",
+                "an enterprise network that has to be set up first ends the connecting state, without a password question");
+            Nmcli.savedSsids = ["SavedNet", "CorpNet"];
+        } },
+
+        // NM still connecting keeps the spinner after our own flag ended (a failure was reported); NM ending
         // the attempt stops it
         { name: "nm connecting", wait: () => true, run: () => {
             root.reset();

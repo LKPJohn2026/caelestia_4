@@ -23,13 +23,15 @@ Singleton {
     readonly property bool scanning: rescanProc.running
     readonly property list<AccessPoint> networks: []
     readonly property AccessPoint active: networks.find(n => n.active) ?? null
-    // caelestia4: the saved Wi-Fi profiles, [{uuid, name, ssid, keyMgmt, ifname}]. A network's name (SSID) is not a profile: a
-    // profile can have another name, two can be for one network, and a VPN or a wired profile can be named as a network
-    // is. So every change to a profile names it by its UUID. Set in one go at the end of a load (loadSavedConnections),
-    // without the profiles of an attempt that is still running (tryProfile)
+    // caelestia4: the saved Wi-Fi profiles, [{uuid, name, ssid, keyMgmt, ifname, bssid, hidden}]. A network's name (SSID)
+    // is not a profile: a profile can have another name, two can be for one network, and a VPN or a wired profile can be
+    // named as a network is. So every change to a profile names it by its UUID. Set in one go at the end of a load
+    // (loadSavedConnections), without the profiles of an attempt that is still running (tryProfile)
     property var savedProfiles: []
     property int savedLoads: 0
     property var attempts: []
+    // The profile whose start by NetworkManager an attempt took down (tryProfile), until the attempts are over
+    property string interrupted: ""
     // The profile the Wi-Fi device is connected with, as of the last `device status`
     readonly property string activeProfileUuid: wirelessInterfaces.find(i => isConnectedState(i.state))?.uuid ?? ""
     property var pendingConnection: null
@@ -46,7 +48,6 @@ Singleton {
     readonly property bool hasAvailableEthernet: ethernetDevices.some(d => d.state !== "unavailable")
     property list<var> activeProcesses: []
 
-    readonly property alias connectionCheckTimer: connectionCheckTimer
     readonly property alias immediateCheckTimer: immediateCheckTimer
 
     // Constants
@@ -419,7 +420,6 @@ Singleton {
 
     function connectToNetworkWithPasswordCheck(ssid: string, isSecure: bool, callback: var, bssid: string): void {
         if (isSecure) {
-            const hasBssid = bssid !== undefined && bssid !== null && bssid.length > 0;
             connectWireless(ssid, "", bssid, result => {
                 if (result.success) {
                     if (callback)
@@ -453,49 +453,82 @@ Singleton {
         connectWireless(ssid, password, bssid, callback);
     }
 
-    function connectWireless(ssid: string, password: string, bssid: string, callback: var, retryCount: int): void {
-        const hasBssid = bssid !== undefined && bssid !== null && bssid.length > 0;
-        const retries = retryCount !== undefined ? retryCount : 0;
-        const maxRetries = 2;
+    // caelestia4: what can keep a profile from connecting although its network is there, as nmcli's
+    // `modify` takes it, [property, value, ...]: the one access point it is bound to (every profile a password typed in
+    // the bar made was), and an adapter that is gone
+    function bindings(profile: var): var {
+        const out = profile.bssid ? [root.connectionParamBssid, profile.bssid] : [];
+        if (profile.ifname && root.wirelessInterfaces.length > 0 && !root.wirelessInterfaces.some(i => i.device === profile.ifname))
+            out.push(root.interfaceNameField, profile.ifname);
+        return out;
+    }
 
+    // The same properties, emptied
+    function freeing(bindings: var): var {
+        return bindings.map((part, i) => i % 2 ? "" : part);
+    }
+
+    // caelestia4: `bssid` is what the list showed at the click, and is not used any more: nothing here binds a profile
+    // to one access point, or picks one. A network can have several under one name, and NetworkManager takes the
+    // best of them. nmcli's own end is the answer to `callback`, for a success too. A check of the shell's own 4 s after
+    // the start answered before that, with a "timeout", whatever nmcli was still doing: the popout said that the
+    // password was wrong and emptied its field, and the network connected a few seconds later
+    function connectWireless(ssid: string, password: string, bssid: string, callback: var): void {
         if (callback) {
             root.pendingConnection = {
                 ssid: ssid,
-                bssid: hasBssid ? bssid : "",
-                callback: callback,
-                retryCount: retries
+                callback: callback
             };
-            connectionCheckTimer.start();
             immediateCheckTimer.checkCount = 0;
             immediateCheckTimer.start();
         }
 
-        // caelestia4: a typed password is tried in a profile of its own (tryProfile), with or without the access point's
-        // address. `device wifi connect SSID password X` wrote X into the saved profile before trying it, and the
-        // profile made for an address replaced its namesake first: a mistyped password cost the working one
+        // caelestia4: a typed password is tried in a profile of its own (tryProfile). `device wifi connect SSID password
+        // X` wrote X into the saved profile before trying it: a mistyped password cost the working one
         if (password && password.length > 0) {
-            tryProfile(ssid, password, hasBssid ? [root.connectionParamBssid, bssid.toUpperCase()] : [], callback);
+            tryProfile(ssid, password, [], callback);
             return;
         }
 
-        let cmd = [root.nmcliCommandDevice, root.nmcliCommandWifi, "connect", ssid];
-        executeCommand(cmd, result => {
-            if (result.needsPassword && callback) {
-                if (callback)
-                    callback(result);
+        const con = root.nmcliCommandConnection;
+        const mine = () => callback && root.pendingConnection && root.pendingConnection.callback === callback;
+        // The answer to `callback`, and the end of the wait for it if that wait is still this attempt's
+        const answer = result => {
+            if (mine()) {
+                immediateCheckTimer.stop();
+                immediateCheckTimer.checkCount = 0;
+                root.pendingConnection = null;
+            }
+            if (callback)
+                callback(result);
+        };
+        // caelestia4: a saved network connects by its profile, named by UUID. `device wifi connect SSID` picks the
+        // strongest access point first and then looks for a profile that fits that one. A profile bound to another
+        // access point of the same name didn't fit: nmcli made a second profile without a password, failed with it
+        // and left it behind, and the saved, right password was asked for again. Only a network without a profile
+        // still goes by its name (an open one).
+        // A profile that fails for another reason than its password can be bound to what isn't there (bindings): then
+        // another profile of the network has its turn, or without one the same profile, freed. It stays freed if it
+        // connects like that, and gets its binding back if it doesn't. `freed` is that binding
+        const go = (profile, left, freed) => executeCommand(profile ? [con, "up", "uuid", profile.uuid] : [root.nmcliCommandDevice, root.nmcliCommandWifi, "connect", ssid], result => {
+            if (!result.success && !result.needsPassword && mine() && left > 0) {
+                console.warn(lc, `Connection failed, retrying... (${left} left)`);
+                const bound = profile && freed.length === 0 ? bindings(profile) : [];
+                const other = bound.length > 0 ? root.savedProfiles.find(p => p.ssid === ssid && p.uuid !== profile.uuid && bindings(p).length === 0) : null;
+                if (other)
+                    go(other, left - 1, []);
+                else if (bound.length > 0)
+                    executeCommand([con, "modify", "uuid", profile.uuid, ...freeing(bound)], () => go(profile, left - 1, bound));
+                else
+                    Qt.callLater(() => go(profile, left - 1, freed));
                 return;
             }
-
-            if (!result.success && root.pendingConnection && retries < maxRetries) {
-                console.warn(lc, "Connection failed, retrying... (attempt " + (retries + 1) + "/" + maxRetries + ")");
-                Qt.callLater(() => {
-                    connectWireless(ssid, password, bssid, callback, retries + 1);
-                }, 1000);
-            } else if (!result.success && root.pendingConnection) {} else if (result.success && callback) {} else if (!result.success && !root.pendingConnection) {
-                if (callback)
-                    callback(result);
-            }
+            if (!result.success && freed.length > 0)
+                executeCommand([con, "modify", "uuid", profile.uuid, ...freed], () => answer(result));
+            else
+                answer(result);
         });
+        go(profileFor(ssid), 2, []);
     }
 
     // caelestia4: one attempt to connect with what was typed (a password in the bar, Add network). The attempt is a
@@ -504,9 +537,16 @@ Singleton {
     //   - a saved profile for the same network with the same kind of security is copied (its address, DNS and the rest
     //     are kept) and the copy gets what was typed; without one, a new profile is added. One with another kind of
     //     security (enterprise, WPA3 only) is never copied or replaced: the new profile stays beside it
-    //   - the copy is not bound to what the old one was bound to and isn't there: the access point's address, unless
-    //     one came with `settings` (a profile made for one router failed for ever after the router was replaced, with
-    //     the right password), and an adapter that is gone
+    //   - the copy is not bound to what the old one was bound to (bindings): a profile made for one router failed for ever
+    //     after the router was replaced, with the right password, and never moved to a stronger access point of the
+    //     same network
+    //   - NetworkManager may be starting a profile of this network by itself at that moment: the saved one with the
+    //     outdated password, which is kept and which it tries again after each failure, or the copy as it was before
+    //     it got what was typed. That start is taken down first, which also keeps the saved one from starting again
+    //     until it is asked to: if the attempt fails, it is (the saved password can be the right one, and the typed one
+    //     a mistake).
+    //     Starting the copy into such a handshake failed now and then: the right password, typed soon after a
+    //     mistyped one, ended with "network could not be found"
     //   - the copy connects: the profile it was copied from is deleted, by its UUID
     //   - it fails, or the attempt was cancelled: the copy is deleted, by its UUID, and nothing else
     // Nothing is deleted by name, and nothing before the new profile has connected (that cost the working profile after
@@ -536,7 +576,6 @@ Singleton {
             // connecting (a password NetworkManager refuses at once) left it running: it answered a second time 4 s
             // later, and for the next attempt in its place
             if (callback && root.pendingConnection && root.pendingConnection.callback === callback) {
-                connectionCheckTimer.stop();
                 immediateCheckTimer.stop();
                 immediateCheckTimer.checkCount = 0;
                 root.pendingConnection = null;
@@ -550,6 +589,13 @@ Singleton {
             }
             const listAgain = () => {
                 root.attempts = root.attempts.filter(a => a !== attempt);
+                if (root.attempts.length === 0) {
+                    // (not while something else connects, which this would end. Without waiting for it: nobody asked for
+                    // this connection, and its failure is not the next attempt's)
+                    if (!result.success && root.interrupted && !root.pendingConnection)
+                        executeCommand(["-w", "0", con, "up", "uuid", root.interrupted], () => {});
+                    root.interrupted = "";
+                }
                 loadSavedConnections(() => {});
             };
             if (dropUuid)
@@ -557,11 +603,33 @@ Singleton {
             else
                 listAgain();
         };
-        const activate = replacedUuid => executeCommand([con, "up", "uuid", attempt.uuid], result => {
-                if (result.success && !attempt.cancelled)
-                    end(result, replacedUuid);
+        // The profiles for this network, as of the list the attempt started from
+        let forNetwork = [];
+        const activate = replacedUuid => getWirelessInterfaces(interfaces => {
+                const inTheWay = interfaces.find(i => isConnectingState(i.state) && (i.uuid === attempt.uuid || forNetwork.includes(i.uuid)));
+                const up = () => {
+                    if (attempt.cancelled) {
+                        end({
+                            success: false,
+                            output: "",
+                            error: "Cancelled",
+                            exitCode: -1
+                        }, attempt.uuid);
+                        return;
+                    }
+                    executeCommand([con, "up", "uuid", attempt.uuid], result => {
+                        if (result.success && !attempt.cancelled)
+                            end(result, replacedUuid);
+                        else
+                            end(refused(result), attempt.uuid);
+                    });
+                };
+                if (inTheWay && inTheWay.uuid !== attempt.uuid)
+                    root.interrupted = inTheWay.uuid;
+                if (inTheWay)
+                    executeCommand([con, "down", "uuid", inTheWay.uuid], up);
                 else
-                    end(refused(result), attempt.uuid);
+                    up();
             });
         // nmcli's answer to `add` and to `clone` ends with the new profile's UUID in brackets
         const made = (result, next) => {
@@ -584,15 +652,14 @@ Singleton {
                     }, "");
                     return;
                 }
+                forNetwork = profiles.filter(p => p.ssid === ssid).map(p => p.uuid);
                 const same = profiles.filter(p => p.ssid === ssid && p.keyMgmt === keyMgmt);
                 const old = same.find(p => p.uuid === root.activeProfileUuid) ?? same.find(p => p.name === ssid) ?? same[0];
                 if (!old) {
                     executeCommand([con, "add", root.connectionParamType, root.deviceTypeWifi, root.connectionParamConName, ssid, root.connectionParamIfname, "*", root.connectionParamSsid, ssid, ...typed], result => made(result, () => activate("")));
                     return;
                 }
-                const unbound = settings.includes(root.connectionParamBssid) ? [] : [root.connectionParamBssid, ""];
-                if (old.ifname && root.wirelessInterfaces.length > 0 && !root.wirelessInterfaces.some(i => i.device === old.ifname))
-                    unbound.push(root.interfaceNameField, "");
+                const unbound = freeing(bindings(old));
                 executeCommand([con, "clone", "uuid", old.uuid, old.name], result => {
                     // The profile went since the list was read (another attempt replaced it): once more, from the list
                     if (!result.success && !secondTry && !attempt.cancelled) {
@@ -641,7 +708,7 @@ Singleton {
                         callback(saved);
                     return;
                 }
-                executeCommand(["-t", "-f", `${root.wirelessSsidField},${root.securityKeyMgmt},${root.interfaceNameField}`, root.nmcliCommandConnection, "show", "uuid", wifi[i][0]], shown => {
+                executeCommand(["-t", "-f", `${root.wirelessSsidField},${root.securityKeyMgmt},${root.interfaceNameField},${root.connectionParamBssid},${root.connectionParamHidden}`, root.nmcliCommandConnection, "show", "uuid", wifi[i][0]], shown => {
                     // (a field per line, "name:value", the value as it is)
                     const value = key => (shown.output.split("\n").find(line => line.startsWith(key + ":")) ?? "").slice(key.length + 1);
                     const ssid = shown.success ? value(root.wirelessSsidField) : "";
@@ -651,7 +718,9 @@ Singleton {
                             name: wifi[i][2] ?? "",
                             ssid: ssid,
                             keyMgmt: value(root.securityKeyMgmt).trim(),
-                            ifname: value(root.interfaceNameField).trim()
+                            ifname: value(root.interfaceNameField).trim(),
+                            bssid: value(root.connectionParamBssid).trim(),
+                            hidden: value(root.connectionParamHidden).trim() === "yes"
                         });
                     next(i + 1);
                 });
@@ -1065,7 +1134,6 @@ Singleton {
         const needsPassword = detectPasswordRequired(error);
 
         if (needsPassword && !proc.callbackCalled && root.pendingConnection) {
-            connectionCheckTimer.stop();
             immediateCheckTimer.stop();
             immediateCheckTimer.checkCount = 0;
             const pending = root.pendingConnection;
@@ -1095,7 +1163,6 @@ Singleton {
             Qt.callLater(() => {
                 const connected = root.active && root.active.ssid === root.pendingConnection.ssid;
                 if (connected) {
-                    connectionCheckTimer.stop();
                     immediateCheckTimer.stop();
                     immediateCheckTimer.checkCount = 0;
                     if (root.pendingConnection.callback) {
@@ -1515,75 +1582,6 @@ Singleton {
     }
 
     Timer {
-        id: connectionCheckTimer
-
-        interval: 4000
-        onTriggered: {
-            if (root.pendingConnection) {
-                const connected = root.active && root.active.ssid === root.pendingConnection.ssid;
-
-                if (!connected && root.pendingConnection.callback) {
-                    let foundPasswordError = false;
-                    for (let i = 0; i < root.activeProcesses.length; i++) {
-                        const proc = root.activeProcesses[i];
-                        if (proc && proc.stderr && proc.stderr.text) {
-                            const error = proc.stderr.text.trim();
-                            if (error && error.length > 0) {
-                                if (root.startsConnection(proc.cmdArgs)) {
-                                    const needsPassword = root.detectPasswordRequired(error);
-
-                                    if (needsPassword && !proc.callbackCalled && root.pendingConnection) {
-                                        const pending = root.pendingConnection;
-                                        root.pendingConnection = null;
-                                        immediateCheckTimer.stop();
-                                        immediateCheckTimer.checkCount = 0;
-                                        proc.callbackCalled = true;
-                                        const result = {
-                                            success: false,
-                                            output: (proc.stdout && proc.stdout.text) ? proc.stdout.text : "",
-                                            error: error,
-                                            exitCode: -1,
-                                            needsPassword: true
-                                        };
-                                        if (pending.callback) {
-                                            pending.callback(result);
-                                        }
-                                        if (proc.callback && proc.callback !== pending.callback) {
-                                            proc.callback(result);
-                                        }
-                                        foundPasswordError = true;
-                                        break;
-                                    }
-                                }
-                            }
-                        }
-                    }
-
-                    if (!foundPasswordError) {
-                        const pending = root.pendingConnection;
-                        const failedSsid = pending.ssid;
-                        root.pendingConnection = null;
-                        immediateCheckTimer.stop();
-                        immediateCheckTimer.checkCount = 0;
-                        root.connectionFailed(failedSsid);
-                        pending.callback({
-                            success: false,
-                            output: "",
-                            error: "Connection timeout",
-                            exitCode: -1,
-                            needsPassword: false
-                        });
-                    }
-                } else if (connected) {
-                    root.pendingConnection = null;
-                    immediateCheckTimer.stop();
-                    immediateCheckTimer.checkCount = 0;
-                }
-            }
-        }
-    }
-
-    Timer {
         id: immediateCheckTimer
 
         property int checkCount: 0
@@ -1598,7 +1596,6 @@ Singleton {
                 const connected = root.active && root.active.ssid === root.pendingConnection.ssid;
 
                 if (connected) {
-                    connectionCheckTimer.stop();
                     immediateCheckTimer.stop();
                     immediateCheckTimer.checkCount = 0;
                     if (root.pendingConnection.callback) {
@@ -1620,7 +1617,6 @@ Singleton {
                                     const needsPassword = root.detectPasswordRequired(error);
 
                                     if (needsPassword && !proc.callbackCalled && root.pendingConnection && root.pendingConnection.callback) {
-                                        connectionCheckTimer.stop();
                                         immediateCheckTimer.stop();
                                         immediateCheckTimer.checkCount = 0;
                                         const pending = root.pendingConnection;

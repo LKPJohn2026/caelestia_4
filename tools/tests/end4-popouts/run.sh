@@ -8,7 +8,8 @@
 #   - the geometry on every edge, open, closed and in the middle of the animation, and that the right and bottom ones
 #     close (upstream's "x > 0 means open" would hold them open);
 #   - a late "left" of the button the pointer came from does not close the next button's popout; the hand-off timer;
-#   - the Wi-Fi password step: no other hover replaces it, no timer closes it, and what must end it does;
+#   - the Wi-Fi password step: no other hover replaces it, no timer closes it, and what must end it does; its window
+#     takes the keyboard as the step shows, for a moment, on either bar (how the compositor answers is not seen here);
 #   - a real press on the bar (a button, a mouse area, the empty bar) ends the password step and still does its own
 #     thing, once; an ordinary popout stays; of two parts of one item only the popout's own has its tooltip held back;
 #   - a popout closed on purpose stays closed until the pointer has left the button; a part that goes away under a

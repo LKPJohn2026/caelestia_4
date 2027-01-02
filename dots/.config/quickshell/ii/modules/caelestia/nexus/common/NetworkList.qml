@@ -65,7 +65,16 @@ ItemList {
                 const handedToSetup = NetworkConnection.needsSetup(modelData); // caelestia4: nothing to wait for on this row then
                 // caelestia4: a failure (no-secrets on a saved profile, a wrong or missing password) frees the row again;
                 // only a success or another pick did, so it stayed greyed out
-                NetworkConnection.handleConnect(modelData, null, null, result => {
+                // caelestia4: a password that has to be asked for is asked for on "Add network", with the name filled
+                // in. Nobody asked here: the click ended the current connection and showed nothing
+                // (not over a page opened meanwhile: a saved password takes seconds to be refused)
+                const from = root.nState.route;
+                NetworkConnection.handleConnect(modelData, null, ap => {
+                    if (!root || root.nState.route !== from)
+                        return;
+                    root.nState.addNetworkSsid = ap.ssid;
+                    root.nState.openSubPage("add");
+                }, result => {
                     if (network && result && !result.success)
                         network.currentSelected = false;
                 });

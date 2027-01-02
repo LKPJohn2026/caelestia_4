@@ -21,7 +21,6 @@ Singleton {
     property var pendingConnection: null
     property var calls: []
 
-    readonly property alias connectionCheckTimer: checkTimer
     readonly property alias immediateCheckTimer: immediateTimer
 
     signal connectionFailed(string ssid)
@@ -64,10 +63,6 @@ Singleton {
     function rescanWifi(): void {}
     function connectEthernet(connectionName: string, interfaceName: string, callback: var): void {}
     function disconnectEthernet(connectionName: string, callback: var): void {}
-
-    Timer {
-        id: checkTimer
-    }
 
     Timer {
         id: immediateTimer

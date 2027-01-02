@@ -1059,6 +1059,7 @@ ShellRoot {
                 // what picking a secured network in that popout does
                 p.currentName = "wirelesspassword";
                 check(driver.typing && driver.owner === hookIcons.owner, label + ": the password step is held, by the same button");
+                check(p.takingKeyboard, label + ": its window takes the keyboard as the step shows");
             });
         };
         toPassword("password");
@@ -1078,6 +1079,7 @@ ShellRoot {
         wait("password: well past the hand-off", () => Date.now() - root.mark > driver.handOff * 2);
         step("password: Escape", () => {
             check(p.hasCurrent && p.currentName === "wirelesspassword", "password: still there long after, with the pointer nowhere near");
+            check(!p.takingKeyboard, "password: the keyboard was taken for a moment only (then a click on a window gets it back)");
             // Escape in the password field goes back to the network list (WirelessPassword.closeDialog)
             p.currentName = "network";
             check(!driver.typing && driver.closeTimer.running, "Escape: back to the network list, an ordinary popout again, which the pointer has left");
@@ -2050,7 +2052,11 @@ ShellRoot {
             check(!clip.barGeom && clip.x === 0 && clip.y === y && clip.width === p.nonAnimWidth && clip.height === p.nonAnimHeight && root.near(p.x, 0) && root.near(p.y, 0),
                 `the Caelestia bar's popout, open: upstream's place (${clip.x}, ${clip.y}; ${clip.width} x ${clip.height})`);
             check(driver.owner === "" && !driver.typing, "the Caelestia bar's popout has no holder in the end-4 driver");
+            // (what picking a secured network in the Caelestia bar's network popout does)
+            p.currentName = "wirelesspassword";
+            check(p.takingKeyboard && !driver.typing, "the Caelestia bar's password step takes the keyboard as it shows, too");
             p.hasCurrent = false;
+            check(!p.takingKeyboard, "and gives it up when the popout goes");
         });
         wait("the Caelestia bar's popout closes", () => clip.offsetScale === 1 && !clip.visible);
         step("upstream geometry: done", () => {

@@ -46,6 +46,9 @@ QtObject {
     // not be its network's)
     property string selectedNetworkUuid
     property string selectedEthernetInterface
+    // caelestia4: the network whose password "Add network" is to ask for (a click on one that isn't saved). The page
+    // takes it when it opens, and empties this
+    property string addNetworkSsid
     property bool networkDetailsFromSaved
 
     signal close

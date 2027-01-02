@@ -83,6 +83,8 @@ PageBase {
             gateway: gatewayField.text.trim(),
             dns: dnsField.text.trim()
         }, result => {
+            if (!root) // the page may be gone by the time nmcli answers
+                return;
             root.savingIp = false;
             if (!(result && result.success)) {
                 if (root.ipMethod === "manual")
@@ -100,10 +102,13 @@ PageBase {
 
     // Close if the network is no longer active (e.g. disconnected elsewhere).
     // ...But not when the page was opened from saved networks
-    onApChanged: {
-        if (!nState.networkDetailsFromSaved && root.ipLoaded && !root.ap)
+    // caelestia4: looked up once the list is whole again. The list replaces a network's object when it moves to another
+    // access point of the same name, and the old one is gone a moment before the new one is there: the page of a
+    // network that was still connected closed by itself
+    onApChanged: Qt.callLater(() => {
+        if (root && !nState.networkDetailsFromSaved && root.ipLoaded && !Nmcli.findNetwork(root.ssid))
             nState.closeSubPage();
-    }
+    })
 
     title: root.ssid || Tr.tr("Network")
     isSubPage: true

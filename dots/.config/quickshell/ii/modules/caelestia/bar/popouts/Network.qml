@@ -378,7 +378,7 @@ ColumnLayout {
             }
         }
 
-        // caelestia4: NM gave up (the pending check's timeout or a failed nmcli), whoever asked for it
+        // caelestia4: NM gave up (a failed nmcli), whoever asked for it
         function onConnectionFailed(ssid: string): void {
             if (root.connectingToSsid === ssid)
                 root.connectingToSsid = "";

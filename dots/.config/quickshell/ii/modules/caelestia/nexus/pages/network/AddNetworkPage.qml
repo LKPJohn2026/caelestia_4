@@ -22,13 +22,16 @@ PageBase {
     // deletes nothing itself. It used to forget whatever had the typed name: when Connect failed, and when the page was
     // left with a name in the field, pressed or not
     property var attempt: null
+    // The name that was filled in (see below), as the access point has it
+    property string listedSsid
 
     function submit(): void {
         // (Enter in a field comes here too, and a second one while the first attempt runs would start another, which
         // this page then knows nothing of when it is left)
         if (root.connecting)
             return;
-        const ssid = ssidField.text.trim();
+        // (a typed name without the spaces around it; one from the list can have them)
+        const ssid = ssidField.text === root.listedSsid ? root.listedSsid : ssidField.text.trim();
         if (ssid.length === 0) {
             ssidField.isError = true;
             ssidField.forceActiveFocus();
@@ -60,6 +63,20 @@ PageBase {
 
     title: Tr.tr("Add network")
     isSubPage: true
+
+    // caelestia4: opened for a network of the list (NetworkList): its name is filled in, it is not a hidden one
+    // unless it is saved as such, and the password is what is left to type
+    Component.onCompleted: {
+        const ssid = root.nState.addNetworkSsid;
+        if (!ssid)
+            return;
+        root.nState.addNetworkSsid = "";
+        root.listedSsid = ssid;
+        ssidField.text = ssid;
+        hiddenToggle.checked = Nmcli.profileFor(ssid)?.hidden ?? false;
+        // (later: the page is not in the window yet, and a focus taken now is lost)
+        Qt.callLater(() => passwordField.forceActiveFocus());
+    }
 
     ColumnLayout {
         anchors.horizontalCenter: parent.horizontalCenter

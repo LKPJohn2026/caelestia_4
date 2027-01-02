@@ -38,39 +38,44 @@ QtObject {
      * @param network The network object to connect to (must have ssid property)
      * @param session Optional Session object (for controlcenter - must have network property with showPasswordDialog and pendingNetwork)
      * @param onPasswordNeeded Optional callback function(network) called when password is needed (for bar popouts)
-     * @param onResult Optional callback function(result) with the outcome; may come more than once (a timeout, then nmcli's own)
+     * @param onResult Optional callback function(result) with the outcome; may come more than once (the list shows the network as connected, then nmcli's own end)
      */
     function handleConnect(network, session, onPasswordNeeded, onResult): void {
         if (!network) {
             return;
         }
+        network = root.held(network);
 
-        // caelestia4: before leaving the current network, which the setup may need. The saved list isn't refreshed by itself,
-        // and one made in the editor is what "connect again" comes back with
-        if (root.needsSetup(network)) {
-            Nmcli.loadSavedConnections(() => {
-                if (root.needsSetup(network))
-                    root.openEnterpriseSetup(network.ssid);
-                else
-                    root.handleConnect(network, session, onPasswordNeeded, onResult);
-            });
-            return;
-        }
+        // caelestia4: the saved list first. It isn't read again by itself when a profile is made or deleted elsewhere (the
+        // editor, nmtui), and all that follows depends on it: one that was gone by now still counted as saved, so
+        // that the current connection was ended for it and no password asked for
+        Nmcli.loadSavedConnections(() => {
+            // Before leaving the current network, which the setup may need. One made in the editor is what "connect again"
+            // comes back with
+            if (root.needsSetup(network)) {
+                root.openEnterpriseSetup(network.ssid);
+                if (onResult)
+                    onResult(root.notTried(false));
+                return;
+            }
 
-        if (Nmcli.active && Nmcli.active.ssid !== network.ssid) {
-            Nmcli.disconnectFromNetwork();
-            Qt.callLater(() => {
+            // Not before a password that has yet to be asked for. The current connection was ended first, and then the
+            // question came, or, where nobody could ask (the list in Nexus), nothing at all
+            if (Nmcli.active && Nmcli.active.ssid !== network.ssid && !root.asksFirst(network)) {
+                Nmcli.disconnectFromNetwork();
+                Qt.callLater(() => {
+                    root.connectToNetwork(network, session, onPasswordNeeded, onResult);
+                });
+            } else {
                 root.connectToNetwork(network, session, onPasswordNeeded, onResult);
-            });
-        } else {
-            root.connectToNetwork(network, session, onPasswordNeeded, onResult);
-        }
+            }
+        });
     }
 
     /**
      * Connect to a wireless network.
      * Handles both secured and open networks, checks for saved profiles,
-     * and shows password dialog if needed.
+     * and shows password dialog if needed. Goes by the saved list as it is: handleConnect reads it first.
      *
      * @param network The network object to connect to (must have ssid, isSecure, bssid properties)
      * @param session Optional Session object (for controlcenter - must have network property with showPasswordDialog and pendingNetwork)
@@ -81,6 +86,7 @@ QtObject {
         if (!network) {
             return;
         }
+        network = root.held(network);
 
         // caelestia4: nmcli can report the same need for a password twice (the pending check and the process's own end)
         let asked = false;
@@ -114,32 +120,18 @@ QtObject {
                     if (onResult)
                         onResult(result);
                 });
-            } else if ((network.security ?? "").includes("WPA")) {
+            } else if (root.asksFirst(network)) {
                 // caelestia4: a WPA network without a saved profile needs a password: ask at once. The trial connect
-                // below leaves a profile without one behind, which then counted as saved. The list is read first: a
-                // profile made elsewhere since (nmtui, the editor) connects without asking
-                Nmcli.loadSavedConnections(() => {
-                    if (Nmcli.hasSavedProfile(network.ssid)) {
-                        root.connectToNetwork(network, session, onPasswordNeeded, onResult);
-                        return;
-                    }
-                    askPassword();
-                    if (onResult)
-                        onResult({
-                            success: false,
-                            needsPassword: true,
-                            output: "",
-                            error: "",
-                            exitCode: -1
-                        });
-                });
+                // below leaves a profile without one behind, which then counted as saved
+                askPassword();
+                if (onResult)
+                    onResult(root.notTried(true));
             } else {
                 // Use password check with callback
                 Nmcli.connectToNetworkWithPasswordCheck(network.ssid, network.isSecure, result => {
                     if (result.needsPassword) {
                         // Clear pending connection if exists
                         if (Nmcli.pendingConnection) {
-                            Nmcli.connectionCheckTimer.stop();
                             Nmcli.immediateCheckTimer.stop();
                             Nmcli.immediateCheckTimer.checkCount = 0;
                             Nmcli.pendingConnection = null;
@@ -154,6 +146,35 @@ QtObject {
         } else {
             Nmcli.connectToNetwork(network.ssid, "", network.bssid, onResult || null);
         }
+    }
+
+    // caelestia4: what is needed of a network, by value. The object in Nmcli's list is destroyed when the list moves to
+    // another access point of the same name, which happens in the seconds an attempt takes: its name was undefined by
+    // the time nmcli answered, so that the password was not asked for (the spinner stayed), or the question named an
+    // "Unknown network" and its Connect did nothing
+    function held(network): var {
+        return {
+            ssid: network.ssid ?? "",
+            bssid: network.bssid ?? "",
+            security: network.security ?? "",
+            isSecure: !!network.isSecure
+        };
+    }
+
+    // The result of a connect that wasn't tried
+    function notTried(needsPassword: bool): var {
+        return {
+            success: false,
+            needsPassword: needsPassword,
+            output: "",
+            error: "",
+            exitCode: -1
+        };
+    }
+
+    // A WPA network without a saved profile: its password is asked for before anything is tried
+    function asksFirst(network): bool {
+        return !!network.isSecure && (network.security ?? "").includes("WPA") && !Nmcli.hasSavedProfile(network.ssid);
     }
 
     // WPA-Enterprise (eduroam, a company's) needs a sign-in method and a user, which a password prompt can't ask for. Once
@@ -184,6 +205,7 @@ QtObject {
             return;
         }
 
-        Nmcli.connectToNetwork(network.ssid, password || "", network.bssid || "", onResult || null);
+        network = root.held(network);
+        Nmcli.connectToNetwork(network.ssid, password || "", network.bssid, onResult || null);
     }
 }

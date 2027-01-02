@@ -5,11 +5,22 @@ NetworkManager. What it copies from the real one (nmcli 1.58: its manual, and it
   - terse tables escape ":" and "\\" with a "\\"; terse output of one profile (one property per line) escapes nothing
   - `add` and `clone` print the new UUID, and take a name that is taken
   - `up` takes the device from what it was on, and fails with "Secrets were required" on a wrong or missing password,
-    and for a profile bound to another access point (802-11-wireless.bssid) or adapter (connection.interface-name)
-  - `device wifi connect SSID password X` writes X into a saved profile before it tries it, and keeps what it made
-world.json: profiles (property: value), aps, active (device: UUID), trying (UUID), slow (seconds an `up` takes). Each
-command is a line in $C4_NM/log: its arguments, its exit code and the UUIDs there are after it. An unknown command or
-option says UNKNOWN in the log, and the test fails on that: the stand-in must not be taken for a real answer."""
+    and for a profile bound to an access point (802-11-wireless.bssid) or adapter (connection.interface-name) that
+    isn't there. Of several access points with the network's name it takes the strongest the profile allows
+  - `device wifi connect SSID` takes the strongest access point with that name first, then a saved profile that fits
+    that one, and makes a new profile ("Home 1" when the name is taken) if none does: one bound to another access
+    point doesn't fit. `password X` writes X into the profile before it tries it. It keeps what it made
+  - `down` of a profile that is connected or on its way ends that, and NetworkManager doesn't start it again by itself
+    until something asks for it (`up`). `-w 0` before `up` asks for it and doesn't wait for how it ends
+And from what a trial on the real one saw (2027-01-01), with `auto` set in the world: NetworkManager starts a saved
+profile by itself when the device is free (`monitor` plays that part here, since it runs all the time), also one whose
+password was just refused; and an `up` that cuts into such a start fails with "network could not be found".
+world.json: profiles (property: value), aps (ssid, bssid, psk, signal), active (device: UUID), bssid (the access point
+in use), trying (UUID), by ("auto" while NetworkManager's own start runs), blocked (UUIDs it won't start by itself),
+slow (seconds an `up` takes), auto (seconds its own start takes; none without it), lag (seconds until the list of
+access points shows the one that was just connected), since (when that was). Each command is a line in
+$C4_NM/log: its arguments, its exit code and the UUIDs there are after it. An unknown command or option says UNKNOWN in
+the log, and the test fails on that: the stand-in must not be taken for a real answer."""
 import fcntl, json, os, sys, time, uuid
 
 HOME = os.environ["C4_NM"]
@@ -117,6 +128,21 @@ def table(fields, rows):
     return "\n".join(":".join(esc(r[f]) for f in fields) for r in rows)
 
 
+def signal(a):
+    return a.get("signal", 70)
+
+
+def reach(w, p):
+    """The access point a profile would take: the strongest with its network's name that it isn't bound away from"""
+    pin = get(p, WIFI + ".bssid").upper()
+    fit = [a for a in w["aps"] if a["ssid"] == get(p, WIFI + ".ssid") and pin in ("", a["bssid"].upper())]
+    return max(fit, key=signal, default=None)
+
+
+def right(p, ap):
+    return get(p, SEC + ".psk") == ap["psk"] and bool(ap["psk"]) == bool(get(p, SEC + ".key-mgmt"))
+
+
 def up(ident):
     """Activates a profile: (exit code, error)"""
     with World() as w:
@@ -125,17 +151,18 @@ def up(ident):
         if dev != "wl0":
             w["active"][dev] = ident
             return 0, ""
-        w["active"]["wl0"], w["trying"] = "", ident
+        cut = bool(w.get("trying")) and w["trying"] != ident and w.get("by") == "auto"
+        w["active"]["wl0"], w["trying"], w["by"] = "", ident, ""
+        w["blocked"] = [u for u in w.get("blocked", []) if u != ident]
         slow = w.get("slow", 0)
     end = time.time() + slow
     while time.time() < end:
         time.sleep(0.05)
         with World() as w:
+            if not any(p["connection.uuid"] == ident for p in w["profiles"]):
+                return 4, "Error: Connection activation failed: The connection was deleted."
             if w["trying"] != ident:
                 return 4, "Error: Connection activation failed: The device was taken by another connection."
-            if not any(p["connection.uuid"] == ident for p in w["profiles"]):
-                w["trying"] = ""
-                return 4, "Error: Connection activation failed: The connection was deleted."
     with World() as w:
         p = next((p for p in w["profiles"] if p["connection.uuid"] == ident), None)
         if w["trying"] == ident:
@@ -144,14 +171,46 @@ def up(ident):
             return 4, "Error: Connection activation failed: The connection was deleted."
         if get(p, "connection.interface-name") not in ("", "wl0"):
             return 4, "Error: Connection activation failed: No suitable device found for this connection."
-        ap = next((a for a in w["aps"] if a["ssid"] == get(p, WIFI + ".ssid")), None)
-        pin = get(p, WIFI + ".bssid").upper()
-        if not ap or (pin and pin != ap["bssid"].upper()):
+        ap = reach(w, p)
+        if not ap or cut:
             return 4, "Error: Connection activation failed: The Wi-Fi network could not be found."
-        if get(p, SEC + ".psk") != ap["psk"] or bool(ap["psk"]) != bool(get(p, SEC + ".key-mgmt")):
+        if not right(p, ap):
             return 4, "Error: Connection activation failed: Secrets were required, but not provided."
-        w["active"]["wl0"] = ident
+        w["active"]["wl0"], w["bssid"], w["since"] = ident, ap["bssid"], time.time()
     return 0, ""
+
+
+def ask_up(ident):
+    """`-w 0 connection up`: NetworkManager starts the profile, and nobody waits for it (autoconnect ends it)"""
+    with World() as w:
+        w["active"]["wl0"], w["trying"], w["by"] = "", ident, "auto"
+        w["until"] = time.time() + max(w.get("auto", 0), w.get("slow", 0))
+        w["blocked"] = [u for u in w.get("blocked", []) if u != ident]
+
+
+def listed(w):
+    """Whether the list of access points shows yet that one is in use"""
+    return time.time() - w.get("since", 0) >= w.get("lag", 0)
+
+
+def autoconnect(w):
+    """NetworkManager's own start of a saved profile, a step of it: see the top. It takes `auto` seconds"""
+    by = {p["connection.uuid"]: p for p in w["profiles"]}
+    if w.get("trying") and w.get("by") == "auto":
+        if time.time() < w.get("until", 0):
+            return
+        p, w["trying"], w["by"] = by.get(w["trying"]), "", ""
+        ap = p and reach(w, p)
+        if ap and right(p, ap):
+            w["active"]["wl0"], w["bssid"] = p["connection.uuid"], ap["bssid"]
+        return
+    if not w.get("auto") or w.get("trying") or by.get(w["active"].get("wl0")):
+        return
+    for p in w["profiles"]:
+        if (p["connection.type"] == WIFI and get(p, "connection.autoconnect") == "yes" and reach(w, p)
+                and p["connection.uuid"] not in w.get("blocked", [])):
+            w["trying"], w["by"], w["until"] = p["connection.uuid"], "auto", time.time() + w["auto"]
+            return
 
 
 def device_rows(w):
@@ -245,6 +304,8 @@ def connection(args, opt):
             w["profiles"] = [p for p in w["profiles"] if p not in gone]
             left = {p["connection.uuid"] for p in w["profiles"]}
             w["active"] = {d: u if u in left else "" for d, u in w["active"].items()}
+            if w.get("trying") not in left:
+                w["trying"], w["by"] = "", ""
         if not gone:
             done(10, err=f"Error: unknown connection '{what}'.\nError: cannot delete unknown connection(s): '{what}'.")
         done(0, "\n".join(f"Connection '{p['connection.id']}' ({p['connection.uuid']}) successfully deleted." for p in gone))
@@ -253,8 +314,12 @@ def connection(args, opt):
             what, hits = select(w, args)
             ident = hits[0]["connection.uuid"] if hits else ""
             if verb == "down":
-                ident = next((p["connection.uuid"] for p in hits if p["connection.uuid"] in w["active"].values()), "")
+                ident = next((p["connection.uuid"] for p in hits if p["connection.uuid"] in [*w["active"].values(), w.get("trying")]), "")
                 w["active"] = {d: "" if u == ident else u for d, u in w["active"].items()}
+                if ident:
+                    w["blocked"] = w.get("blocked", []) + [ident]
+                    if w.get("trying") == ident:
+                        w["trying"], w["by"] = "", ""
         if args and args[0] not in ("ifname", "ap"):
             unknown(f"'{args[0]}' after {verb}")
         if not hits:
@@ -262,6 +327,9 @@ def connection(args, opt):
         if verb == "down":
             done(0 if ident else 10, f"Connection '{what}' successfully deactivated" if ident else "",
                  "" if ident else f"Error: '{what}' is not an active connection.\nError: no active connection provided.")
+        if opt["wait"] == "0":
+            ask_up(ident)
+            done(0, "Connection successfully activated")
         code, err = up(ident)
         done(code, "" if code else "Connection successfully activated", err)
     unknown(f"connection {verb}")
@@ -282,9 +350,11 @@ def device(args, opt):
         done(0, "GENERAL.HWADDR:                         02:00:00:00:00:01\nIP4.ADDRESS[1]:                         192.0.2.7/24")
     if verb == "disconnect":
         with World() as w:
-            known = bool(args) and args[0] in DEVICES and bool(w["active"].get(args[0]))
+            known = bool(args) and args[0] in DEVICES and bool(w["active"].get(args[0]) or (args[0] == "wl0" and w.get("trying")))
             if known:
                 w["active"][args[0]] = ""
+                if args[0] == "wl0":
+                    w["trying"], w["by"] = "", ""
         done(0 if known else 10, err="" if known else "Error: no such device, or not active.")
     if verb not in ("wifi", "w"):
         unknown(f"device {verb}")
@@ -294,7 +364,10 @@ def device(args, opt):
     if verb == "list":
         with World() as w:
             on = next((p for p in w["profiles"] if p["connection.uuid"] == w["active"].get("wl0")), {})
-            rows = [{"ACTIVE": "yes" if a["ssid"] == get(on, WIFI + ".ssid") else "no", "SIGNAL": "70", "FREQ": "2412 MHz",
+            # (the one in use; a world that was made up as connected names none, and the profile says which it would be)
+            used = [a for a in w["aps"] if a["ssid"] == get(on, WIFI + ".ssid")]
+            used = next((a for a in used if a["bssid"] == w.get("bssid")), reach(w, on) if on else None)
+            rows = [{"ACTIVE": "yes" if a is used and listed(w) else "no", "SIGNAL": str(signal(a)), "FREQ": "2412 MHz",
                      "SSID": a["ssid"], "BSSID": a["bssid"], "SECURITY": "WPA2" if a["psk"] else ""}
                     for a in w["aps"] if not a.get("hidden")]
         done(0, table((opt["fields"] or "SSID").split(","), rows))
@@ -304,11 +377,14 @@ def device(args, opt):
     if set(more) - {"password", "ifname", "bssid", "hidden", "name"}:
         unknown(f"device wifi connect with {sorted(more)}")
     with World() as w:
-        ap = next((a for a in w["aps"] if a["ssid"] == ssid), None)
+        ap = max((a for a in w["aps"] if a["ssid"] == ssid), key=signal, default=None)
         if ap:
-            p = next((p for p in w["profiles"] if p["connection.type"] == WIFI and get(p, WIFI + ".ssid") == ssid), None)
+            p = next((p for p in w["profiles"] if p["connection.type"] == WIFI and get(p, WIFI + ".ssid") == ssid
+                      and get(p, WIFI + ".bssid").upper() in ("", ap["bssid"].upper())), None)
             if not p:
-                p = {"connection.uuid": str(uuid.uuid4()), "connection.id": more.get("name", ssid), "connection.type": WIFI,
+                name, taken = more.get("name", ssid), {p["connection.id"] for p in w["profiles"]}
+                name = next(n for n in [name] + [f"{name} {i}" for i in range(1, 99)] if n not in taken)
+                p = {"connection.uuid": str(uuid.uuid4()), "connection.id": name, "connection.type": WIFI,
                      WIFI + ".ssid": ssid}
                 if ap["psk"]:
                     p[SEC + ".key-mgmt"] = "wpa-psk"
@@ -325,7 +401,8 @@ def monitor():
     last = None
     while True:
         with World() as w:
-            now = json.dumps([w["active"], w.get("trying"), w["profiles"]])
+            autoconnect(w)
+            now = json.dumps([w["active"], w.get("trying"), w["profiles"], listed(w)])
         if last is not None and now != last:
             print("wl0: something changed", flush=True)
         last = now
@@ -333,7 +410,7 @@ def monitor():
 
 
 def main():
-    args, opt = list(argv), dict.fromkeys(("terse", "values", "secrets", "active", "fields"), None)
+    args, opt = list(argv), dict.fromkeys(("terse", "values", "secrets", "active", "fields", "wait"), None)
     while args and args[0].startswith("-"):
         a = args.pop(0)
         if a in ("-t", "--terse"):
@@ -346,7 +423,7 @@ def main():
         elif a in ("-s", "--show-secrets"):
             opt["secrets"] = True
         elif a in ("-w", "--wait"):
-            args.pop(0)
+            opt["wait"] = args.pop(0)
         else:
             unknown(f"the option {a}")
     what = args.pop(0) if args else ""

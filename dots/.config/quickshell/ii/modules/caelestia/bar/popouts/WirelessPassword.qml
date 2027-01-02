@@ -518,9 +518,12 @@ ColumnLayout {
 
                         // Connect to network
                         NetworkConnection.connectWithPassword(root.network, password, result => {
-                            if (result && result.success)
-                            // Connection successful, monitor will handle the rest
-                            {} else if (result && result.needsPassword) {
+                            if (result && result.success) {
+                                // Connection successful, monitor will handle the rest. caelestia4: with its count
+                                // from here: a connection that took 10 s was given up as failed if the list of
+                                // networks did not show it yet at the monitor's next look
+                                connectionMonitor.repeatCount = 0;
+                            } else if (result && result.needsPassword) {
                                 // Shouldn't happen since we provided password
                                 connectionMonitor.stop();
                                 connecting = false;
