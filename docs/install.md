@@ -135,19 +135,31 @@ tools/greetd-setup.sh             # optional, sudo: the login screen (greetd + R
 ## Presets and the bar
 
 A preset (Nexus → Wallpaper & style → Presets, or Ctrl+Super+P for the next one) sets the wallpaper, desktop widgets,
-colours, lock screen wallpaper and avatar. Some presets also bring end-4's bar, and with it the dynamic island in the
-middle of the bar and, if the preset turns it on, end-4's dock. Each installed preset says which bar it gives:
-**end-4 bar** or **Caelestia bar**.
+colours, lock screen wallpaper and avatar: the look. Your own bar and frame stay as they are. Some presets
+also bring end-4's bar, and with it the dynamic island in the middle of the bar and, if the preset turns it on,
+end-4's dock. Each installed preset says which bar it brings: **end-4 bar** or **Caelestia bar**.
 
-- **One bar at a time.** While a preset with end-4's bar is applied, that bar (at the top or bottom, or on the left or
-  right edge) replaces the Caelestia bar and its frame. Apply a preset without one, or turn **Use presets** off, and
-  the Caelestia bar comes back. With **A preset per workspace** on, going to a workspace applies its preset, so the
-  bar can change with it. Nexus → Panels → **Bar in use** shows which one is up and from which preset, and opens
-  **Preset bar**: what the preset's bar gives (edge, items, dock, island, frame, auto-hide), read-only.
+- **Use its layout too** (Nexus → Wallpaper & style → Presets, under **Use presets**) decides whether a preset's own
+  bar and dock are used. It is off on a new install: a preset changes only the look. Turn it on and the bar and dock
+  of the preset in use come up at once; turn it off and the Caelestia bar is back at once. Nothing is applied again and
+  no other setting changes. The setting is yours: no preset changes it, and the next preset (Ctrl+Super+P), a preset
+  per workspace, Undo and **Use presets** all follow it. Everything below about end-4's bar is with it on.
+- **After an update from a version without this setting**, it is turned on once if a preset's bar was in use: the
+  bar of the preset on screen, the bar of the preset that comes back when you turn **Use presets** on again, or, with
+  **A preset per workspace**, the bar of any workspace's preset. So the update changes nothing on your screen.
+  Otherwise it starts off.
+- **Coming from end-4** with your `~/.config/illogical-impulse/config.json`: you start with the Caelestia bar. End-4's
+  bar comes only from a preset that brings one, with **Use its layout too** on.
+- **One bar at a time.** While a preset's end-4 bar is in use, that bar (at the top or bottom, or on the left or
+  right edge) replaces the Caelestia bar and its frame. Apply a preset without one, turn **Use its layout too** off,
+  or turn **Use presets** off, and the Caelestia bar comes back. With **A preset per workspace** on, going to a
+  workspace applies its preset, so the bar can change with it. Nexus → Panels → **Bar in use** shows which one is up and from which preset, and opens
+  **Preset bar**: what the preset's bar gives (edge, items, dock, island, frame, auto-hide), read-only. While the
+  Caelestia bar is up, that page links to **Use its layout too**.
 - **Every screen.** End-4's bar shows on every screen the shell is on. **Screens without a bar** (Nexus → Panels →
   Taskbar) applies only to the Caelestia bar.
 - **The dock** shows only with end-4's bar, and only if the preset turns it on. It never shows beside the Caelestia
-  bar.
+  bar, so with **Use its layout too** off there is none.
 - **The island** shows media, volume, brightness, notifications, timers and recording. It is in the middle of every
   horizontal end-4 bar: when the preset's bar does not have it, the shell adds it there (the preset itself is not
   changed). Click it, or press **Super+M** (the bar's media item does the same), and it expands into a panel under it:
@@ -172,13 +184,16 @@ middle of the bar and, if the preset turns it on, end-4's dock. Each installed p
   Panels → Preset bar → **Caelestia popouts on hover** turns it off; end-4's tooltips are back then.
 - **No dashboard with end-4's bar.** While a preset's end-4 bar is up, the Caelestia dashboard (media, calendar,
   weather, system stats) does not open at all, from the screen edge, a shortcut or a command: Super+M opens the
-  island's panel instead. Presets that keep the Caelestia bar keep the dashboard as it was.
+  island's panel instead. With the Caelestia bar (a preset without a bar, or **Use its layout too** off) the dashboard
+  stays as it was.
 - **Super+J** hides and shows whichever bar is up, on the focused screen. Hiding end-4's bar hides its island too, and
   Caelestia's on-screen display and popups come back on that screen.
 - **Taskbar settings** (Nexus → Panels → Taskbar) are for the Caelestia bar, except tray pinning, which end-4's bar
   uses too. The preset owns end-4's bar, so there is no editor for it: apply another preset to change it. A few of
   your own settings do reach it (Panels → Preset bar → Your settings): the dead pixel fix, grey tray icons, the short
-  date format, the Nerd Font and the default player. Profiles and Export never carry what a preset set.
+  date format, the Nerd Font and the default player. Profiles and Export never carry what a preset set. A profile does
+  carry **Use its layout too**, which is yours, on or off. A profile saved before that setting was there says nothing
+  of it, and applying one leaves the setting as it is.
 
 A preset never changes these, whatever it contains: the weather location, the media player the bar follows (Nexus →
 Services → Media → Default player), anything
@@ -188,7 +203,7 @@ distro button always shows your system's distro icon, never a preset's icon.
 
 **Undo the last preset** (Nexus → Wallpaper & style → Presets, or `tools/preset-import.py --undo`) puts back what
 the last preset you applied changed, out of wallpaper, widgets, colours, lock screen wallpaper, avatar and bar, as it was
-before that preset, also where you changed it again after it (the widgets go back together). Everything else stays as it
+before that preset (**Use its layout too** stays as you set it), also where you changed it again after it (the widgets go back together). Everything else stays as it
 is now: a wallpaper you picked after a preset that brought none, say. Press it again to go one more preset back. Light or
 dark stays as it is. A backup made by an older version doesn't say what its preset changed: all of these go back then.
 

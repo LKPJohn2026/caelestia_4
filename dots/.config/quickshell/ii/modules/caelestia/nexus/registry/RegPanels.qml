@@ -1820,7 +1820,7 @@ QtObject {
             "x:panels.barInUse": {
                 route: "panels/presetBar",
                 title: Tr.mark("Bar in use"),
-                desc: Tr.mark("The Caelestia bar, or the end-4 bar and dock a preset brings. Pick another preset to change it"),
+                desc: Tr.mark("The Caelestia bar, or the end-4 bar and dock a preset brings"),
                 keywords: [Tr.mark("bar"), Tr.mark("taskbar"), Tr.mark("end-4"), Tr.mark("preset"), Tr.mark("dock"), Tr.mark("island"), Tr.mark("dynamic island"), Tr.mark("frame"), Tr.mark("Super+J"), Tr.mark("hide bar"), Tr.mark("pins")],
                 type: "string",
                 noRow: true

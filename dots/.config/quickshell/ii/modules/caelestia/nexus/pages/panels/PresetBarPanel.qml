@@ -12,7 +12,8 @@ import qs.modules.common as E4C // caelestia4: keep (whether presets are on)
 import qs.modules.end4pc as E4PC // caelestia4: keep (End4PcState.nexusSummary: what the preset's bar gives, read-only)
 import qs.services as E4S // caelestia4: keep (WorkspacePresets: the preset applied last)
 
-// caelestia4: Panels > Preset bar (route panels/presetBar). What the bar a preset brings looks like, read-only: the
+// caelestia4: Panels > Preset bar (route panels/presetBar). What the bar a preset brings looks like, read-only (it is
+// shown only with "Use its layout too" on, e4:background.usePresetLayout, which this page links to while it is off): the
 // preset owns the end-4 bar and dock (scripts/presets/preset-import.py rewrites e4:end4pc.* on every apply), so an
 // editor here would be undone by the next apply (the owner's choice: a read-only view). Everything shown comes from
 // End4PcState.nexusSummary, the one member tools/tests/end4pc-switch lets Nexus read; Nexus never reads options.end4pc
@@ -131,7 +132,14 @@ PageBase {
         InfoRow {
             icon: "toolbar"
             label: root.endFour ? (root.presetTitle ? Tr.tr("end-4 (from preset %1)").arg(root.presetTitle) : Tr.tr("end-4")) : Tr.tr("Caelestia")
-            subtext: root.endFour ? Tr.tr("Set by the preset. Applying another preset replaces it.") : Tr.tr("The Caelestia bar is in use. A preset that brings its own bar and dock shows them here.")
+            subtext: root.endFour ? Tr.tr("Set by the preset. Applying another preset replaces it.") : Tr.tr("The Caelestia bar is in use. A preset's own bar and dock show here once “Use its layout too” is on.")
+        }
+
+        // how to get a preset's bar: the setting is on the Presets page, next to the preset picker
+        SettingLinkRow {
+            visible: !root.endFour
+            nState: root.nState
+            target: "e4:background.usePresetLayout"
         }
 
         RowButton {

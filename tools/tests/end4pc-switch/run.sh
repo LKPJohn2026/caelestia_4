@@ -272,9 +272,9 @@ check(not rawclamp, "the drawer contents clamp on the frame as drawn (frameThick
 # 4. switched on: ported, and the end-4 side's own switch points
 st = read(state)
 check(re.search(r"^    readonly property bool ported: true$", st, re.M), "End4PcState.ported is true")
-m = re.search(r"readonly property bool wanted: ([^\n]*\n[^\n]*)\n", st)
+m = re.search(r"readonly property bool carried: ([^\n]*\n[^\n]*)\n", st)
 check(m and "vertical" not in m.group(1),
-      "End4PcState.wanted: a vertical preset gets an end-4 bar too (the orientation only picks which one loads)")
+      "End4PcState.carried: a vertical preset gets an end-4 bar too (the orientation only picks which one loads)")
 check(re.search(r"readonly property bool horizontalBarActive: root\.barActive && !root\.orientationHeld && !root\.settledVertical\n", st)
       and re.search(r"readonly property bool verticalBarActive: root\.barActive && !root\.orientationHeld && root\.settledVertical\n", st)
       and re.search(r"readonly property bool vertical: Config\.options\.end4pc\.bar\.vertical\n", st)
@@ -336,12 +336,25 @@ check(vb.count('WlrLayershell.namespace: "quickshell:verticalBar"') == 1
 cwin = code(read(C + "drawers/ContentWindow.qml"))
 check("windows: [root].concat(E4PCBar.BarControl.windowsFor(root.screen))" in cwin,
       "ContentWindow: the end-4 bar's window joins the drawers' focus grab")
-check(re.search(r"readonly property bool wanted: root\.ported &&", st), "End4PcState.wanted needs ported")
+check(re.search(r"readonly property bool carried: root\.ported &&", st), "End4PcState.wanted needs ported (through carried)")
+# the person's setting is part of the one decision, and nothing else reads it: a preset's bar only with "Use its layout
+# too" on, and only once that was decided from what an older version left (preset-import.py --settle-layout)
+check(re.search(r"readonly property bool wanted: root\.carried && root\.decided && Config\.options\.background\.usePresetLayout\n", st)
+      and re.search(r"readonly property bool decided: Config\.options\.background\.usePresetLayoutDecided\n", st),
+      "End4PcState.wanted needs a carried bar, \"Use its layout too\" on, and that setting decided")
+layout_readers = [p[len(II):] for p in qml if p not in (state, config) and re.search(r"options\.background\.usePresetLayout", code(read(p)))]
+check(not layout_readers, "\"Use its layout too\" is read only by End4PcState (Nexus writes it through its registry id)"
+      + (": also " + ", ".join(layout_readers) if layout_readers else ""))
 # one bar at a time, also while switching: the end-4 side needs end4Up (set switchGap ms after `wanted`), the Caelestia
 # side stays hidden while the end-4 side is up or was up less than switchGap ms ago
 check(re.search(r"readonly property bool barActive: root\.end4Up && root\.wanted\n", st), "End4PcState.barActive waits for end4Up")
-check(re.search(r"readonly property bool caelestiaHidden: root\.wanted \|\| root\.end4Up \|\| root\.caelestiaHeld\n", st),
-      "End4PcState.caelestiaHidden covers the switch both ways")
+check(re.search(r"readonly property bool caelestiaHidden: root\.asking \|\| root\.wanted \|\| root\.end4Up \|\| root\.caelestiaHeld\n", st),
+      "End4PcState.caelestiaHidden covers the switch both ways, and the moment the setting is being decided")
+# while it is being decided neither bar is up, and that ends by itself: the end-4 side never reads `asking`
+check(re.search(r"readonly property bool asking: root\.carried && !root\.decided && !root\.askOver\n", st)
+      and re.search(r"id: askTimer\s*interval: root\.askLimit\s*onTriggered: root\.askOver = true", st)
+      and len(re.findall(r"\broot\.asking\b", st)) == 1,
+      "End4PcState.asking: only a carried, undecided bar, over after askLimit ms, and read by caelestiaHidden alone")
 check(re.search(r"onTriggered: root\.end4Up = root\.wanted", st) and re.search(r"onTriggered: root\.caelestiaHeld = false", st)
       and re.search(r"readonly property int switchGap: [1-9][0-9]{2}\n", st), "End4PcState: both switch timers, a gap of 100-999 ms")
 for edge in ("Top", "Bottom", "Left", "Right"):

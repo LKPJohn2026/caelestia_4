@@ -12284,6 +12284,12 @@ msgstr "預設集會設定桌布、小工具、配色、鎖定畫面與大頭貼
 msgid "A preset sets the wallpaper, widgets, colours, lock screen and avatar, and some bring their own bar and dock. Off: your own, with the Caelestia bar"
 msgstr "預設集會設定桌布、小工具、配色、鎖定畫面與大頭貼，有些還自帶工作列與 Dock。關：使用你自己的設定與 Caelestia 工作列"
 
+msgid "Use its layout too"
+msgstr "同時使用它的版面配置"
+
+msgid "The preset's own bar and dock replace the Caelestia bar, its frame and the dashboard. Off: a preset changes only the look"
+msgstr "預設集自帶的工作列與 Dock 會取代 Caelestia 工作列、它的外框與儀表板。關：預設集只改變外觀"
+
 msgid "A second notice, with a sound if Audio > Battery warnings is on, when the battery drops to this level. A preset's end-4 bar shows its battery and Bluetooth devices as low from here too"
 msgstr "電池降到這個電量時發出第二次通知；若已開啟「音訊 > 電池警告」則會有音效。預設集的 end-4 工作列也會從這個電量起，將電池和藍牙裝置顯示為電量不足"
 
@@ -12353,8 +12359,8 @@ msgstr "來自預設集"
 msgid "From the preset: its own pins"
 msgstr "來自預設集：它原本的釘選項目"
 
-msgid "Going back to a workspace applies its preset again: colours, and the bar and dock if that preset brings its own"
-msgstr "回到工作區時會再次套用它的預設集：配色，以及該預設集自帶的工作列與 Dock"
+msgid "Going back to a workspace applies its preset again: colours, and its bar and dock with “Use its layout too” on"
+msgstr "回到工作區時會再次套用它的預設集：配色，以及開啟「同時使用它的版面配置」時它的工作列與 Dock"
 
 msgid "Grey icons on the end-4 bar and lock screen"
 msgstr "end-4 工作列與鎖定畫面使用灰色圖示"
@@ -12480,11 +12486,11 @@ msgstr "Super+J 可在使用中的螢幕上隱藏或顯示它"
 msgid "Text made only of numbers in the desktop widgets, the assistant and a preset's end-4 bar, such as dates and slider values"
 msgstr "桌面小工具、助理與預設集的 end-4 工作列中只由數字組成的文字，例如日期與滑桿數值"
 
-msgid "The Caelestia bar is in use. A preset that brings its own bar and dock shows them here."
-msgstr "正在使用 Caelestia 工作列。自帶工作列與 Dock 的預設集會顯示在這裡。"
+msgid "The Caelestia bar is in use. A preset's own bar and dock show here once “Use its layout too” is on."
+msgstr "正在使用 Caelestia 工作列。開啟「同時使用它的版面配置」後，預設集自帶的工作列與 Dock 會顯示在這裡。"
 
-msgid "The Caelestia bar, or the end-4 bar and dock a preset brings. Pick another preset to change it"
-msgstr "Caelestia 工作列，或預設集帶來的 end-4 工作列與 Dock。選擇其他預設集即可變更"
+msgid "The Caelestia bar, or the end-4 bar and dock a preset brings"
+msgstr "Caelestia 工作列，或預設集帶來的 end-4 工作列與 Dock"
 
 msgid "The Caelestia frame is hidden with its bar, so these rows apply again when it comes back. If the preset has a frame of its own, the preset sets it."
 msgstr "Caelestia 外框會隨其工作列一起隱藏，因此這些項目在它回來後才會再次生效。如果預設集有自己的外框，則由預設集設定。"

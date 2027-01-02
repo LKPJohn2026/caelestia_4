@@ -13512,6 +13512,12 @@ msgstr "Preset đặt hình nền, widget, màu sắc, màn hình khóa và ản
 msgid "A preset sets the wallpaper, widgets, colours, lock screen and avatar, and some bring their own bar and dock. Off: your own, with the Caelestia bar"
 msgstr "Preset đặt hình nền, widget, màu sắc, màn hình khóa và ảnh đại diện, một số còn mang theo thanh và dock riêng. Tắt: dùng của bạn, với thanh Caelestia"
 
+msgid "Use its layout too"
+msgstr "Dùng cả bố cục của preset"
+
+msgid "The preset's own bar and dock replace the Caelestia bar, its frame and the dashboard. Off: a preset changes only the look"
+msgstr "Thanh và dock riêng của preset thay cho thanh Caelestia, khung của nó và bảng điều khiển. Tắt: preset chỉ đổi giao diện"
+
 msgid "A second notice, with a sound if Audio > Battery warnings is on, when the battery drops to this level. A preset's end-4 bar shows its battery and Bluetooth devices as low from here too"
 msgstr "Thông báo thứ hai, kèm âm thanh nếu Âm thanh > Cảnh báo pin đang bật, khi pin xuống mức này. Thanh end-4 của preset cũng báo pin và thiết bị Bluetooth là yếu từ mức này"
 
@@ -13581,8 +13587,8 @@ msgstr "Từ preset"
 msgid "From the preset: its own pins"
 msgstr "Từ preset: mục ghim của chính nó"
 
-msgid "Going back to a workspace applies its preset again: colours, and the bar and dock if that preset brings its own"
-msgstr "Quay lại một không gian làm việc sẽ áp dụng lại preset của nó: màu sắc, cùng thanh và dock nếu preset đó có riêng"
+msgid "Going back to a workspace applies its preset again: colours, and its bar and dock with “Use its layout too” on"
+msgstr "Quay lại một không gian làm việc sẽ áp dụng lại preset của nó: màu sắc, cùng thanh và dock của nó khi bật “Dùng cả bố cục của preset”"
 
 msgid "Grey icons on the end-4 bar and lock screen"
 msgstr "Biểu tượng xám trên thanh end-4 và màn hình khóa"
@@ -13708,11 +13714,11 @@ msgstr "Super+J ẩn hoặc hiện nó trên màn hình đang chọn"
 msgid "Text made only of numbers in the desktop widgets, the assistant and a preset's end-4 bar, such as dates and slider values"
 msgstr "Chữ chỉ gồm số trong widget màn hình nền, trợ lý và thanh end-4 của preset, như ngày tháng và giá trị thanh trượt"
 
-msgid "The Caelestia bar is in use. A preset that brings its own bar and dock shows them here."
-msgstr "Đang dùng thanh Caelestia. Preset nào mang theo thanh và dock riêng sẽ hiện chúng ở đây."
+msgid "The Caelestia bar is in use. A preset's own bar and dock show here once “Use its layout too” is on."
+msgstr "Đang dùng thanh Caelestia. Thanh và dock riêng của preset sẽ hiện ở đây khi bật “Dùng cả bố cục của preset”."
 
-msgid "The Caelestia bar, or the end-4 bar and dock a preset brings. Pick another preset to change it"
-msgstr "Thanh Caelestia, hoặc thanh end-4 và dock do preset mang theo. Chọn preset khác để đổi"
+msgid "The Caelestia bar, or the end-4 bar and dock a preset brings"
+msgstr "Thanh Caelestia, hoặc thanh end-4 và dock do preset mang theo"
 
 msgid "The Caelestia frame is hidden with its bar, so these rows apply again when it comes back. If the preset has a frame of its own, the preset sets it."
 msgstr "Khung Caelestia bị ẩn cùng thanh của nó, nên các dòng này có hiệu lực lại khi thanh quay lại. Nếu preset có khung riêng, preset sẽ đặt khung đó."

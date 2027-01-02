@@ -12284,6 +12284,12 @@ msgstr "预设会设置壁纸、小组件、配色、锁屏和头像，有些还
 msgid "A preset sets the wallpaper, widgets, colours, lock screen and avatar, and some bring their own bar and dock. Off: your own, with the Caelestia bar"
 msgstr "预设会设置壁纸、小组件、配色、锁屏和头像，有些还自带状态栏和程序坞。关闭时：使用你自己的设置和 Caelestia 状态栏"
 
+msgid "Use its layout too"
+msgstr "同时使用它的布局"
+
+msgid "The preset's own bar and dock replace the Caelestia bar, its frame and the dashboard. Off: a preset changes only the look"
+msgstr "预设自带的状态栏和程序坞会取代 Caelestia 状态栏、它的边框和仪表盘。关闭时：预设只改变外观"
+
 msgid "A second notice, with a sound if Audio > Battery warnings is on, when the battery drops to this level. A preset's end-4 bar shows its battery and Bluetooth devices as low from here too"
 msgstr "电量降到此级别时发出第二次通知，若“音频 > 电池警告”已开启则带提示音。预设的 end-4 状态栏也从此电量起将其电池和蓝牙设备显示为低电量"
 
@@ -12353,8 +12359,8 @@ msgstr "来自预设"
 msgid "From the preset: its own pins"
 msgstr "来自预设：预设自带的固定项"
 
-msgid "Going back to a workspace applies its preset again: colours, and the bar and dock if that preset brings its own"
-msgstr "回到某个工作区时会再次应用它的预设：配色，以及预设自带的状态栏和程序坞（如有）"
+msgid "Going back to a workspace applies its preset again: colours, and its bar and dock with “Use its layout too” on"
+msgstr "回到某个工作区时会再次应用它的预设：配色，以及开启“同时使用它的布局”时它的状态栏和程序坞"
 
 msgid "Grey icons on the end-4 bar and lock screen"
 msgstr "end-4 状态栏和锁屏使用灰色图标"
@@ -12480,11 +12486,11 @@ msgstr "Super+J 在当前屏幕上隐藏或显示它"
 msgid "Text made only of numbers in the desktop widgets, the assistant and a preset's end-4 bar, such as dates and slider values"
 msgstr "桌面小组件、助手和预设的 end-4 状态栏中仅由数字组成的文字，例如日期和滑块数值"
 
-msgid "The Caelestia bar is in use. A preset that brings its own bar and dock shows them here."
-msgstr "正在使用 Caelestia 状态栏。自带状态栏和程序坞的预设会在此显示它们。"
+msgid "The Caelestia bar is in use. A preset's own bar and dock show here once “Use its layout too” is on."
+msgstr "正在使用 Caelestia 状态栏。开启“同时使用它的布局”后，预设自带的状态栏和程序坞会显示在这里。"
 
-msgid "The Caelestia bar, or the end-4 bar and dock a preset brings. Pick another preset to change it"
-msgstr "Caelestia 状态栏，或预设自带的 end-4 状态栏和程序坞。选择其他预设即可更改"
+msgid "The Caelestia bar, or the end-4 bar and dock a preset brings"
+msgstr "Caelestia 状态栏，或预设自带的 end-4 状态栏和程序坞"
 
 msgid "The Caelestia frame is hidden with its bar, so these rows apply again when it comes back. If the preset has a frame of its own, the preset sets it."
 msgstr "Caelestia 边框随其状态栏一同隐藏，这些设置在它恢复显示后会再次生效。如果预设自带边框，则由预设设置。"

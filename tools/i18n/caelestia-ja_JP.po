@@ -12284,6 +12284,12 @@ msgstr "プリセットは壁紙、ウィジェット、色、ロック画面、
 msgid "A preset sets the wallpaper, widgets, colours, lock screen and avatar, and some bring their own bar and dock. Off: your own, with the Caelestia bar"
 msgstr "プリセットは壁紙、ウィジェット、色、ロック画面、アバターを設定します。独自のバーとドックを持つものもあります。オフ: 自分の設定とCaelestiaバー"
 
+msgid "Use its layout too"
+msgstr "レイアウトも使用"
+
+msgid "The preset's own bar and dock replace the Caelestia bar, its frame and the dashboard. Off: a preset changes only the look"
+msgstr "プリセット独自のバーとドックが、Caelestiaバーとそのフレーム、ダッシュボードの代わりになります。オフ: プリセットは見た目だけを変更します"
+
 msgid "A second notice, with a sound if Audio > Battery warnings is on, when the battery drops to this level. A preset's end-4 bar shows its battery and Bluetooth devices as low from here too"
 msgstr "バッテリーがこの残量まで下がると2回目の通知を表示します。「オーディオ > バッテリーの警告」がオンなら音も鳴ります。プリセットのend-4バーも、この残量からバッテリーとBluetoothデバイスを残量低下として表示します"
 
@@ -12353,8 +12359,8 @@ msgstr "プリセットの設定"
 msgid "From the preset: its own pins"
 msgstr "プリセットのまま: プリセット独自のピン"
 
-msgid "Going back to a workspace applies its preset again: colours, and the bar and dock if that preset brings its own"
-msgstr "ワークスペースに戻ると、そのプリセットを再び適用します: 配色と、プリセットが独自に持つ場合はバーとドック"
+msgid "Going back to a workspace applies its preset again: colours, and its bar and dock with “Use its layout too” on"
+msgstr "ワークスペースに戻ると、そのプリセットを再び適用します: 配色と、「レイアウトも使用」がオンならバーとドック"
 
 msgid "Grey icons on the end-4 bar and lock screen"
 msgstr "end-4バーとロック画面のアイコンをグレーに"
@@ -12480,11 +12486,11 @@ msgstr "Super+Jでアクティブな画面のバーを隠す／表示します"
 msgid "Text made only of numbers in the desktop widgets, the assistant and a preset's end-4 bar, such as dates and slider values"
 msgstr "デスクトップウィジェット、アシスタント、プリセットのend-4バーで使う、数字だけの文字（日付やスライダーの値など）"
 
-msgid "The Caelestia bar is in use. A preset that brings its own bar and dock shows them here."
-msgstr "Caelestiaバーを使用中です。独自のバーとドックを持つプリセットを適用すると、ここに表示されます。"
+msgid "The Caelestia bar is in use. A preset's own bar and dock show here once “Use its layout too” is on."
+msgstr "Caelestiaバーを使用中です。「レイアウトも使用」をオンにすると、プリセット独自のバーとドックがここに表示されます。"
 
-msgid "The Caelestia bar, or the end-4 bar and dock a preset brings. Pick another preset to change it"
-msgstr "Caelestiaバー、またはプリセットに含まれるend-4バーとドック。変更するには別のプリセットを選択してください"
+msgid "The Caelestia bar, or the end-4 bar and dock a preset brings"
+msgstr "Caelestiaバー、またはプリセットに含まれるend-4バーとドック"
 
 msgid "The Caelestia frame is hidden with its bar, so these rows apply again when it comes back. If the preset has a frame of its own, the preset sets it."
 msgstr "Caelestiaのフレームはバーと一緒に非表示になるため、これらの項目はCaelestiaバーに戻すと再び適用されます。プリセットに独自のフレームがある場合は、プリセットが設定します。"

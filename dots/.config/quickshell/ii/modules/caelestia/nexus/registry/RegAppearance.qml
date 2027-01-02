@@ -433,10 +433,23 @@ QtObject {
                 // leave out entries with this flag
                 noPageReset: true
             },
+            // caelestia4: the person's choice, off for a new install: End4PcState.wanted reads it, so it acts at once on
+            // the preset in use (nothing is applied again)
+            "e4:background.usePresetLayout": {
+                route: "appearance/presets",
+                title: Tr.mark("Use its layout too"),
+                desc: Tr.mark("The preset's own bar and dock replace the Caelestia bar, its frame and the dashboard. Off: a preset changes only the look"),
+                keywords: [Tr.mark("preset"), Tr.mark("presets"), Tr.mark("layout"), Tr.mark("bar"), Tr.mark("dock"), Tr.mark("island"), Tr.mark("end-4"), Tr.mark("end-4 bar"), Tr.mark("taskbar")],
+                type: "bool",
+                requires: {
+                    id: "e4:background.presetsEnabled",
+                    value: true
+                }
+            },
             "e4:background.workspacePresets": {
                 route: "appearance/presets",
                 title: Tr.mark("A preset per workspace"),
-                desc: Tr.mark("Going back to a workspace applies its preset again: colours, and the bar and dock if that preset brings its own"),
+                desc: Tr.mark("Going back to a workspace applies its preset again: colours, and its bar and dock with “Use its layout too” on"),
                 keywords: [Tr.mark("preset"), Tr.mark("workspace"), Tr.mark("per workspace"), Tr.mark("theme"), Tr.mark("bar"), Tr.mark("dock")],
                 type: "bool"
             },

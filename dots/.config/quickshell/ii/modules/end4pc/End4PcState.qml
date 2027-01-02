@@ -4,6 +4,7 @@ pragma ComponentBehavior: Bound
 
 import QtQuick
 import Quickshell
+import Quickshell.Io
 import Caelestia.Services
 import qs
 import qs.services
@@ -45,12 +46,80 @@ Singleton {
         || root.anySupported(root.layouts.middleLayout)
         || root.anySupported(root.layouts.rightLayout)
 
-    // The decision (plan D1): does the applied preset get the end-4 bar? presetsEnabled is part of it so turning presets
-    // off always brings back the Caelestia bar, whatever panelFamily the last apply left behind. A vertical preset gets
-    // one too (modules/end4pc/verticalBar): which of the two end-4 bars loads is horizontalBarActive /
-    // verticalBarActive below, never part of this decision.
-    readonly property bool wanted: root.ported && Config.ready && Config.options.background.presetsEnabled
+    // What the applied preset carries (plan D1): an end-4 bar this shell can draw. presetsEnabled is part of it so
+    // turning presets off always brings back the Caelestia bar, whatever panelFamily the last apply left behind. A
+    // vertical preset carries one too (modules/end4pc/verticalBar): which of the two end-4 bars loads is
+    // horizontalBarActive / verticalBarActive below, never part of this.
+    readonly property bool carried: root.ported && Config.ready && Config.options.background.presetsEnabled
         && Config.options.panelFamily === "ii" && root.hasItems
+
+    // The decision: is that bar shown? Only when the person said so ("Use its layout too", background.usePresetLayout,
+    // off for a new install): a preset changes the look, and its bar and dock replace the Caelestia bar, frame and
+    // dashboard only with that setting on. The preset's bar stays in the settings either way, so turning the setting on
+    // or off acts at once, on the preset in use, with nothing applied again. `decided` is part of it because a version
+    // without the setting showed every carried bar: preset-import.py --settle-layout looks once at what that version
+    // left and turns the setting on where a preset's bar was in use, so an update changes nothing on screen.
+    readonly property bool decided: Config.options.background.usePresetLayoutDecided
+    readonly property bool wanted: root.carried && root.decided && Config.options.background.usePresetLayout
+
+    // Asking (only at the first start after the update, or when the settings lost both keys). The shell asks and not
+    // the installer: the version still running during an install drops keys it doesn't know at its next write. While
+    // the answer is open and a bar is carried, neither bar is up: the Caelestia bar must not show for a moment on a
+    // desktop that keeps its preset's bar, nor the other way round. No answer within askLimit ms, or a script that
+    // can't say, is the Caelestia bar: never a screen left without one. An answer that comes later still counts.
+    readonly property int askLimit: 5000
+    property bool askOver: false
+    property int askRuns: 0
+    readonly property bool asking: root.carried && !root.decided && !root.askOver
+    function ask(): void {
+        if (!Config.ready || root.decided || root.askOver || settler.running)
+            return;
+        // run again when the answer didn't arrive: a write of the shell's own at start can land over the script's
+        if (++root.askRuns > 3) {
+            root.askOver = true;
+            return;
+        }
+        askTimer.start();
+        settler.running = true;
+    }
+    Connections {
+        target: Config
+        function onReadyChanged() {
+            root.ask();
+        }
+    }
+    // The setting changed by hand after the asking ended without an answer: asked once more, so that a row turned on
+    // doesn't stay without effect for the whole session (the script keeps a setting that is already on)
+    Connections {
+        target: Config.ready ? Config.options.background : null
+        function onUsePresetLayoutChanged() {
+            if (root.decided || !root.askOver || settler.running) // still running: its late answer counts
+                return;
+            root.askRuns = 0;
+            root.askOver = false;
+            root.ask();
+        }
+    }
+    Process {
+        id: settler
+        command: ["python3", Quickshell.shellPath("scripts/presets/preset-import.py"), "--settle-layout"]
+        onExited: code => {
+            if (code !== 0)
+                root.askOver = true;
+            else
+                askAgain.restart();
+        }
+    }
+    Timer {
+        id: askAgain
+        interval: 1000
+        onTriggered: root.ask()
+    }
+    Timer {
+        id: askTimer
+        interval: root.askLimit
+        onTriggered: root.askOver = true
+    }
 
     // The two sides never share a frame (the owner's rule: strictly one bar). Flipping both from `wanted` at once is not
     // enough: a window that goes away is unmapped some frames after its loader lets go, while the other side draws at
@@ -59,16 +128,17 @@ Singleton {
     //  - barActive: the end-4 side is up. Every end-4 loader reads it; true only switchGap ms after `wanted` turned on
     //    (the Caelestia side has been gone that long), false the moment `wanted` turns off.
     //  - caelestiaHidden: the Caelestia bar, frame, edges and zones are down. Every Caelestia hide point reads it; true
-    //    the moment `wanted` turns on, false only switchGap ms after the end-4 side went.
+    //    the moment `wanted` turns on (and while `asking`), false only switchGap ms after the end-4 side went.
     readonly property int switchGap: 200
     property bool end4Up: false
     property bool caelestiaHeld: false
     readonly property bool barActive: root.end4Up && root.wanted
-    readonly property bool caelestiaHidden: root.wanted || root.end4Up || root.caelestiaHeld
+    readonly property bool caelestiaHidden: root.asking || root.wanted || root.end4Up || root.caelestiaHeld
 
     onWantedChanged: root.followWanted()
     Component.onCompleted: {
         root.settledVertical = root.vertical;
+        root.ask();
         root.followWanted();
     }
     function followWanted(): void {
@@ -342,7 +412,7 @@ Singleton {
     //
     // Read only by modules/caelestia/nexus (tools/tests/end4pc-switch allows this one member there and nowhere else on
     // the Caelestia side): Nexus never reads options.end4pc itself, so what it shows of the preset's bar is summed up
-    // here, read-only. It gates nothing. `active` is `wanted` (the end-4 bar is the bar a preset picked), so Nexus says
+    // here, read-only. It gates nothing. `active` is `wanted` (the preset's end-4 bar is the one in use), so Nexus says
     // "end-4" exactly when the Caelestia bar goes down for it. Counts are of the items this shell draws in each part (a
     // divisor is only a dot, the island only in a horizontal bar's middle). The four leaves nothing reads
     // (floatStyleShadow, media.alwaysVisible, media.showLyrics, workspaces.showNumberDelay) are left out on purpose.

@@ -92,7 +92,10 @@ def make(d):
     (home / ".config/caelestia/shell.json").write_text(json.dumps({"background": {
         "wallpaperTransition": "Crossfade", "desktopClock": {"enabled": False, "position": "middle-center", "scale": 1,
                                                              "background": {"enabled": True, "opacity": 1, "blur": False}}}}))
+    # (usePresetLayoutDecided: or the shell would start preset-import.py --settle-layout, whose write can take back a
+    # setting this test changes at that moment)
     (home / ".config/illogical-impulse/config.json").write_text(json.dumps({"background": {
+        "usePresetLayoutDecided": True,
         "wallpaperPath": str(pics / "none.png"), "wallpaperFit": {"enable": False}, "parallax": {"enableWorkspace": False},
         "widgets": {"clock": {"enable": False, "placementStrategy": "free"}}}, "caelestia": {"desktopWeather": False}}))
 

@@ -82,6 +82,43 @@ for f in "$XDG_DATA_HOME"/caelestia4/profiles/*.json; do
 done
 if ((leaked == 0)); then ok "backups: no preset keys"; else bad "backups: a preset key was saved"; fi
 
+# 6. "Use its layout too" is the person's setting, so a profile saved from now on carries it, on or off. A profile
+#    from before the setting says nothing of it, and applying one leaves it as it is: it must not take a preset's bar
+#    off the screen. That it was decided once (presets write that) is never exported, and applying a profile never
+#    puts it back to false: the next start would decide again, over the person's choice
+jq '.background = {usePresetLayout: true, usePresetLayoutDecided: true}' "$cfg" > "$tmp/c.json" && cp "$tmp/c.json" "$cfg"
+id2=$("$profile_sh" save "Layout")
+pf2="$XDG_DATA_HOME/caelestia4/profiles/$id2.json"
+if jq -e '.config.background.usePresetLayout == true and (.config.background | has("usePresetLayoutDecided") | not)' "$pf2" > /dev/null; then
+  ok "save: the profile keeps \"Use its layout too\", not that it was decided"
+else bad "save: unexpected profile background: $(jq -c .config.background "$pf2")"; fi
+jq '.background.usePresetLayout = false' "$cfg" > "$tmp/c.json" && cp "$tmp/c.json" "$cfg"
+id3=$("$profile_sh" save "Look only")
+if jq -e '.config.background.usePresetLayout == false' "$XDG_DATA_HOME/caelestia4/profiles/$id3.json" > /dev/null; then
+  ok "save: a profile saved with it off says so"
+else bad "save with it off: $(jq -c .config.background "$XDG_DATA_HOME/caelestia4/profiles/$id3.json")"; fi
+"$profile_sh" apply "$id2" "Before Layout" > /dev/null
+if jq -e '.background.usePresetLayout == true and .background.usePresetLayoutDecided == true' "$cfg" > /dev/null; then
+  ok "apply: the profile's \"Use its layout too\" comes back, and it stays decided"
+else bad "apply: $(jq -c .background "$cfg")"; fi
+# $id (Work) was saved before the setting was there, and differs in the date format, so there is something to apply
+diff_out=$("$profile_sh" diff "$id")
+if jq -e '[.changes[].path | select(.[-1] == "usePresetLayout")] | length == 0' <<< "$diff_out" > /dev/null; then
+  ok "diff of a profile from before the setting: it is not among the changes"
+else bad "diff of a profile from before the setting: $(jq -c .changes <<< "$diff_out")"; fi
+"$profile_sh" apply "$id" "Before Work again" > /dev/null
+if jq -e '.time.shortDateFormat == "MM/dd" and .background.usePresetLayout == true and .background.usePresetLayoutDecided == true' "$cfg" > /dev/null; then
+  ok "apply of a profile from before the setting: its own settings, and the setting stays on"
+else bad "apply of a profile from before the setting: $(jq -c '{time, background}' "$cfg")"; fi
+"$profile_sh" apply "$id3" "Before Look only" > /dev/null
+if jq -e '.background.usePresetLayout == false and .background.usePresetLayoutDecided == true' "$cfg" > /dev/null; then
+  ok "apply of a profile saved with it off: off, and still decided"
+else bad "apply of a profile saved with it off: $(jq -c .background "$cfg")"; fi
+# the export (for reading, or another computer) stays what differs from the defaults: off is not in it
+if "$export_sh" --stdout | jq -e '.config.background | has("usePresetLayout") | not' > /dev/null; then
+  ok "export: the setting at its default is left out, as every other"
+else bad "export: the setting at its default was exported"; fi
+
 if ((fails)); then
   echo "nexus-profile tests: $fails failed"
   exit 1

@@ -37,7 +37,11 @@
    presets off does, and what a workspace switch's preset changed since; a widget turned on since is turned off and
    kept; a wallpaper that is gone isn't put back, and none before is none again; a settings file that can't be read
    changes nothing, and a backup cut off halfway is none.
-6. Each GALLERY_DIR given (a folder of preset folders: the library, ~/.local/share/caelestia4/presets, or a clone of
+6. "Use its layout too" (background.usePresetLayout): --settle-layout decides it once, from what an older version left
+   (on when a preset's bar is in use, would come back with presets on, or is another workspace's; off otherwise, also
+   for an end-4 user's config.json, whose panelFamily "ii" is end-4's default and no preset's) and changes nothing else.
+   After that it is the person's: no preset command touches it, and a preset's bar is written either way.
+7. Each GALLERY_DIR given (a folder of preset folders: the library, ~/.local/share/caelestia4/presets, or a clone of
    pctrade/end4-pCpresets/presets, read only) is checked: a real preset must lose no value, only fields this shell
    hasn't got (and no number brought into its range), nor any bar or dock value but the known losses (KNOWN_LOSSES).
 
@@ -50,6 +54,7 @@ import os
 import re
 import resource
 import shutil
+import stat
 import subprocess
 import sys
 import tempfile
@@ -67,6 +72,7 @@ CONFIG_QML = REPO / "dots/.config/quickshell/ii/modules/common/Config.qml"
 REGISTRY = REPO / "dots/.config/quickshell/ii/modules/caelestia/nexus/registry"
 STUBS = ("hyprctl", "qs", "notify-send", "gsettings", "xdg-user-dir", "magick", "ffmpeg", "gh", "curl", "git")
 PNG = b"\x89PNG\r\n\x1a\n"
+USE, DECIDED = "usePresetLayout", "usePresetLayoutDecided"  # "Use its layout too", in config.json's background
 
 failures = []
 
@@ -359,6 +365,7 @@ def test_undo(mod):
         "apps": {"terminal": "kitty"},
         "time": {"format": "hh:mm"},
         "background": {"wallpaperPath": str(own_wall), "lockWall": "", "parallax": {"enableWorkspace": True},
+                       USE: False, DECIDED: True,  # decided, so that no command below writes the file for that
                        "widgets": {"clock": {"enable": True, "x": 5, "y": 6}, "weather": {"enable": True, "x": 7, "y": 8},
                                    "scale": 1.5, "shadow": True}},
         "sidebar": {"bannerImage": "/own/banner.png", "keepRightSidebarLoaded": True},
@@ -1149,7 +1156,8 @@ def test_end4pc_apply(mod):
     try:
         # the owner's own bar settings, which no preset may touch
         own = {"apps": {"terminal": "kitty"}, "bar": {"weather": {"city": "Hue", "enable": True}, "borderless": False},
-               "media": {"preferredPlayer": "spotify"}}
+               "media": {"preferredPlayer": "spotify"},
+               "background": {USE: True, DECIDED: True}}  # with its layout too: what is said of the bar below is that
         config.write_text(json.dumps(own))
         benign = fixture("benign")
         install_fixture(home, "benign")
@@ -1490,6 +1498,191 @@ def test_end4pc_gallery(mod, dirs):
               + "".join(f"\n         {x}" for x in lost[:20]))
 
 
+
+def test_layout_setting(mod):
+    print("== whether a preset's bar and dock are used: decided once from what was there, then the person's")
+    lean = {"panelFamily": "ii", "background": {"widgets": {}},
+            "bar": {"layouts": {"leftLayout": ["media"], "middleLayout": [], "rightLayout": []}}, "dock": {"enable": True}}
+
+    class Desk:
+        """A made-up home with three presets: benign and lean bring a bar, nobar none"""
+        def __enter__(self):
+            self.root, home, self.env, _ = sandbox()
+            self.config = home / ".config/illogical-impulse/config.json"
+            self.state = home / ".local/state/caelestia4"
+            for name, doc in (("benign", None), ("lean", lean), ("nobar", None)):
+                install_fixture(home, name, doc)
+            return self
+
+        def __exit__(self, *_):
+            shutil.rmtree(self.root, ignore_errors=True)
+
+        def __call__(self, *args):
+            return run(self.env, *args)
+
+        def read(self):
+            return json.loads(self.config.read_text())
+
+        def setting(self):
+            """(used, decided) as the file has them; None: not there"""
+            bg = self.read().get("background", {})
+            return bg.get(USE), bg.get(DECIDED)
+
+        def put(self, **values):
+            ii = self.read()
+            ii.setdefault("background", {}).update(values)
+            self.config.write_text(json.dumps(ii))
+
+        def older(self):
+            """The config as a version without the setting leaves it: the same file, without its two keys"""
+            ii = self.read()
+            for key in (USE, DECIDED):
+                ii.get("background", {}).pop(key, None)
+            self.config.write_text(json.dumps(ii))
+            return ii
+
+        def decide(self, used, what, family=None):
+            """--settle-layout gives `used`, and changes nothing else (but panelFamily, when `family` is given)"""
+            want = self.older()
+            r = self("--settle-layout")
+            want.setdefault("background", {}).update({USE: used, DECIDED: True})
+            if family:
+                want["panelFamily"] = family
+            got = self.read()
+            said = "" if r.returncode == 0 else f": exit {r.returncode}, {r.stderr.strip().splitlines()[-1:]}"
+            check(r.returncode == 0 and self.setting() == (used, True), f"{what}: {'on' if used else 'off'}{said}")
+            check(r.returncode == 0 and got == want, f"{what}: nothing else in the settings changes"
+                  + (f" but panelFamily, now {family}" if family else ""))
+
+    with Desk() as d:
+        d.decide(False, "a new install")
+        # end-4's own config.json: panelFamily "ii" is end-4's default there, and it has no end4pc
+        d.config.write_text(json.dumps({"panelFamily": "ii", "bar": {"vertical": False}, "background": {"wallpaperPath": ""}}))
+        d.decide(False, "an end-4 user's config.json, no preset ever applied", family="caelestia")
+        # the same after this shell wrote its defaults into it
+        d.config.write_text(json.dumps({"panelFamily": "ii", "end4pc": mod.END4PC_DEFAULTS, "background": {}}))
+        d.decide(False, "an end-4 user's config.json with this shell's defaults in it", family="caelestia")
+        # a preset was applied on it by a version from before presets wrote panelFamily: "ii" is still end-4's own then,
+        # whatever preset is in use, and no preset arranged a bar
+        d.state.mkdir(parents=True, exist_ok=True)
+        (d.state / "preset-current").write_text("nobar\n")
+        for what, tree in (("no bar settings", {}), ("this shell's defaults", {"end4pc": mod.END4PC_DEFAULTS})):
+            d.config.write_text(json.dumps({"panelFamily": "ii", **tree, "background": {"wallpaperPath": ""}}))
+            d.decide(False, f"an end-4 user's config.json ({what}), a preset on from before presets set the bar",
+                     family="caelestia")
+        (d.state / "preset-current").unlink()
+        # ticked before anything was decided (the question couldn't be answered at the start): the person's answer stays
+        d.config.write_text(json.dumps({"panelFamily": "caelestia", "background": {USE: True}}))
+        r = d("--settle-layout")
+        check(r.returncode == 0 and d.setting() == (True, True), "turned on by hand before it was decided: it stays on")
+    # a settings file kept elsewhere and linked (a dotfiles folder), or closed to others: deciding keeps both, as the
+    # shell's own writes do
+    with Desk() as d:
+        real = d.config.with_name("dotfiles.json")
+        real.write_text(json.dumps({"panelFamily": "caelestia"}))
+        real.chmod(0o600)
+        d.config.unlink(missing_ok=True)
+        d.config.symlink_to(real)
+        r = d("--settle-layout")
+        check(r.returncode == 0 and d.config.is_symlink() and DECIDED in real.read_text()
+              and stat.S_IMODE(real.stat().st_mode) == 0o600,
+              "a linked config.json: still a link, the decision is in the file it points at, and its mode is kept")
+        r = d("benign")
+        check(r.returncode == 0 and d.config.is_symlink() and json.loads(real.read_text()).get("panelFamily") == "ii"
+              and stat.S_IMODE(real.stat().st_mode) == 0o600, "and a preset applied on it keeps the link and the mode too")
+        leftover = [f.name for f in d.config.parent.iterdir() if f.name.endswith(".tmp")]
+        check(not leftover, f"no temporary file left next to it{': ' + ', '.join(leftover) if leftover else ''}")
+    with Desk() as d:
+        d("benign")
+        d.decide(True, "a preset's bar in use")
+        d.put(**{USE: False})
+        before = d.config.read_text()
+        r = d("--settle-layout")
+        check(r.returncode == 0 and d.config.read_text() == before, "decided already, and turned off since: it stays off")
+        d("--uninstall", "benign")
+        d.decide(True, "a preset's bar in use whose preset was uninstalled since")
+        d("nobar")
+        d.decide(False, "a preset without a bar on, after one with a bar")
+    with Desk() as d:
+        d("benign")
+        d("--disable")
+        d.decide(True, "presets off, the last preset had a bar")
+        r = d("--enable")
+        ii = d.read()
+        check(r.returncode == 0 and ii["panelFamily"] == "ii" and d.setting() == (True, True),
+              "then presets on: that preset with its bar, as it was left")
+        d("nobar")
+        d("--disable")
+        d.decide(False, "presets off, the last preset had no bar")
+    with Desk() as d:
+        d("benign")
+        d("nobar")
+        (d.state / "preset-workspaces.json").write_text(json.dumps({"1": "nobar", "2": "benign"}))
+        d.decide(False, "another workspace's preset has a bar, but presets per workspace are off")
+        d.put(workspacePresets=True)
+        d.decide(True, "presets per workspace on, and another workspace's preset has a bar")
+        (d.state / "preset-workspaces.json").write_text(json.dumps({"1": "nobar", "2": "gone"}))
+        d.decide(False, "presets per workspace on, and no installed one has a bar")
+    with Desk() as d:
+        d.config.write_text('{"panelFamily": "ii", ')
+        r = d("--settle-layout")
+        check(r.returncode == 1 and d.config.read_text() == '{"panelFamily": "ii", ' and "Traceback" not in r.stderr,
+              "a config.json that can't be read: said, and left as it is")
+
+    # the first thing run after an update may be a preset (Ctrl+Super+P): decided before it changes what it's decided from
+    with Desk() as d:
+        d("benign")
+        d.older()
+        d("--dry-run", "nobar")
+        check(d.setting() == (None, None), "a dry run decides nothing")
+        d("nobar")
+        check(d.setting() == (True, True), "a preset with a bar on, then one without before anything was decided: on")
+    with Desk() as d:
+        r = d("benign")
+        check(d.setting() == (False, True), "a new install's first preset: off, its bar stays away")
+        check(d.read()["panelFamily"] == "ii" and d.read()["end4pc"]["bar"]["layouts"] == fixture("benign")["bar"]["layouts"],
+              "its bar is kept ready in the settings all the same, for turning it on without applying it again")
+        check(r.returncode == 0 and "+ end-4 bar" not in r.stdout and "- end-4 bar (14 items), dock" in r.stdout,
+              "and apply says the bar and dock weren't used")
+
+    # the person's, not a preset's: nothing a preset does touches it, whichever way it is
+    for used in (True, False):
+        with Desk() as d:
+            d("benign")
+            d.put(**{USE: used, DECIDED: True}, workspacePresets=True)
+            (d.state / "preset-workspaces.json").write_text(json.dumps({"2": "lean"}))
+            kept = []
+            for args in (["lean"], ["--next"], ["--previous"], ["--workspace", "2"], ["--undo"], ["--disable"], ["--enable"]):
+                r = d(*args)
+                if r.returncode or d.setting() != (used, True):
+                    kept.append(" ".join(args))
+            check(not kept, f"{'on' if used else 'off'}: apply, next, previous, a workspace, undo, presets off and on leave it"
+                  + (f" (not {', '.join(kept)})" if kept else ""))
+
+    # undone to before any preset, with a backup that still has end-4's own panelFamily: no preset, so no preset's bar
+    with Desk() as d:
+        d("benign")
+        d.put(**{USE: True, DECIDED: True})
+        first = sorted((d.state / "preset-backups").iterdir())[0]
+        (first / "config.json").write_text(json.dumps({"panelFamily": "ii"}))
+        r = d("--undo")
+        check(r.returncode == 0 and not (d.state / "preset-current").exists() and d.read()["panelFamily"] == "caelestia",
+              "--undo of the first preset over an end-4 user's config.json: no end-4 bar without a preset")
+    # but a preset's bar that was up when its preset was uninstalled comes back with an undo: that backup has no
+    # preset's name either, and it holds the bar the preset arranged
+    for after in ("nobar", "benign"):
+        with Desk() as d:
+            d.put(**{USE: True, DECIDED: True})
+            d("lean")
+            d("--uninstall", "lean")
+            d(after)
+            r = d("--undo")
+            ii = d.read()
+            check(r.returncode == 0 and ii["panelFamily"] == "ii" and ii["end4pc"]["bar"]["layouts"]["leftLayout"] == ["media"]
+                  and d.setting() == (True, True),
+                  f"--undo of {after}, applied over the bar of a preset uninstalled since: that bar again")
+
+
 def main():
     root, _, env, _ = sandbox()
     try:
@@ -1505,6 +1698,7 @@ def main():
     test_apply()
     test_end4pc_apply(mod)
     test_undo(mod)
+    test_layout_setting(mod)
     test_sync()
     test_gallery(mod, sys.argv[1:])
     test_end4pc_gallery(mod, sys.argv[1:])

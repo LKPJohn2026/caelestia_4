@@ -78,9 +78,10 @@ Singleton {
             id: configOptionsJsonAdapter
 
             // caelestia4: "caelestia" or "ii". Written only by preset-import (scripts/presets/preset-import.py), on every
-            // apply, --disable and --undo. "ii" means the applied preset carries an end-4 bar the shell can draw, shown
-            // instead of Caelestia's; one bar, never both. End4PcState.qml reads it (with background.presetsEnabled) to
-            // pick that one bar. Profiles and Export leave it out (nexus-export.sh: presets write it).
+            // apply, --disable and --undo. "ii" means the applied preset carries an end-4 bar the shell can draw. It is
+            // shown instead of Caelestia's only with background.usePresetLayout on ("Use its layout too", the person's
+            // setting); one bar, never both. End4PcState.qml reads the two (with background.presetsEnabled) to pick
+            // that one bar. Profiles and Export leave it out (nexus-export.sh: presets write it).
             property string panelFamily: "caelestia"
 
             // caelestia4: the applied preset's end-4 bar and dock (pctrade/end4-pC fdbcc08, its bar and dock blocks).
@@ -669,6 +670,13 @@ Singleton {
                 property bool showSnapLines: true // where a dropped widget's edges are, for a moment
                 property bool saveToPreset: true // widgets moved with the mouse are saved into the preset applied last (services/PresetLayout.qml)
                 property bool workspacePresets: false // each workspace keeps the preset applied on it (services/WorkspacePresets.qml)
+                // caelestia4: "Use its layout too". Off: a preset changes the look only, and the Caelestia bar, frame and
+                // dashboard stay. On: the applied preset's own bar and dock replace them (End4PcState.wanted). The
+                // person's setting: no preset command writes it
+                property bool usePresetLayout: false
+                // caelestia4: usePresetLayout was decided once from what a version without it left, so that an update
+                // changes nothing on screen (preset-import.py --settle-layout, which alone writes this)
+                property bool usePresetLayoutDecided: false
                 property bool presetsEnabled: true // caelestia4: off = your own wallpaper, widgets and colours, presets refused (preset-import.py --disable / --enable sets it)
                 property string lockWall: "" // caelestia4: a preset's lock screen wallpaper (hyprlock/lockwall.conf), for widgets
                 property string wallpaperPath: ""

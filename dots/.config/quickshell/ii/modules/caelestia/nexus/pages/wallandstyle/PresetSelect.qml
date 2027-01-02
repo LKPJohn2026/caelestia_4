@@ -513,7 +513,6 @@ PageBase {
             }
 
             first: true
-            last: true
             disabled: root.runProc.running
             text: Tr.tr("Use presets")
             subtext: root.toggling ? root.status : root.toggleStatus || (root.presetsOn ? Tr.tr("A preset sets the wallpaper, widgets, colours, lock screen and avatar, and some bring their own bar and dock") : Tr.tr("Off: your own wallpaper, widgets and colours, with the Caelestia bar; presets aren't applied"))
@@ -524,6 +523,14 @@ PageBase {
                 parent: usePresets.bg
                 link: usePresets.presetsLink
             }
+        }
+
+        // caelestia4: the person's own setting, a plain `setting` row: the shell follows it at once (End4PcState.wanted),
+        // on the preset in use, so no script runs. Held while a preset command runs: that command reads it
+        ToggleRow {
+            last: true
+            disabled: root.runProc.running
+            setting: "e4:background.usePresetLayout"
         }
 
         // everything below waits for presets to be on

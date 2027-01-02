@@ -2,9 +2,13 @@
 # caelestia4: Nexus > About > Profiles. Named settings profiles in ${XDG_DATA_HOME:-~/.local/share}/caelestia4/profiles,
 # one <id>.json each: what nexus-export.sh writes (the settings that differ from their defaults, secrets removed) plus
 # "profile": {name, backup}. Secrets never land in a profile; applying one keeps the secrets you have now. Nor do the
-# keys presets write (e4:panelFamily, e4:end4pc.*: ignored.json's "Written by presets only"): applying a profile leaves
-# them as the applied preset set them (never reset, never written, even from a profile saved before this rule), so a
-# profile can't swap the bar or the dock behind the preset's back.
+# keys presets write (e4:panelFamily, e4:end4pc.*, e4:background.usePresetLayoutDecided: ignored.json's "Written by
+# presets only"): applying a profile leaves them as the applied preset set them (never reset, never written, even from
+# a profile saved before this rule), so a profile can't change what the preset's bar or dock is.
+# Whether that bar is used ("Use its layout too", e4:background.usePresetLayout) is the person's setting, and a
+# profile carries it, always written out, on or off ($layout_key). A profile from before the setting doesn't have it,
+# and applying one leaves it as it is: a missing key there means "not said", never "off", which would take a preset's
+# bar off the screen.
 # Usage:
 #   nexus-profile.sh list                 JSON list, newest first: [{id, name, created, count, backup}]
 #   nexus-profile.sh save NAME [--backup] save the current settings; prints the id (exit 3: that name is taken)
@@ -24,6 +28,7 @@ export_sh="$here/nexus-export.sh"
 defaults_js="$here/../../modules/caelestia/nexus/registry/E4Defaults.js"
 ignored_json="$here/../../modules/caelestia/nexus/registry/ignored.json"
 keep_backups=10
+layout_key=background.usePresetLayout # config.json path; see the header
 command -v jq > /dev/null || { echo "nexus-profile: jq is missing" >&2; exit 2; }
 
 die() { echo "nexus-profile: $1" >&2; exit "${2:-2}"; }
@@ -63,8 +68,13 @@ save() { # NAME BACKUP(0|1) -> prints the id
         while [[ -e $dir/$id.json ]]; do id="$(id_for "$name") $n"; n=$((n + 1)); done
     fi
     "$export_sh" --stdout > "$tmp/export.json"
-    jq --arg name "$name" --argjson backup "$( ((backup)) && echo true || echo false)" \
-        '.format = "caelestia4-profile" | .profile = {name: $name, backup: $backup} | del(.removed)' \
+    # the export leaves out what is at its default; "Use its layout too" goes in either way, when config.json has it
+    read_json "$cfg/illogical-impulse/config.json" > "$tmp/saveconfig.json"
+    jq --arg name "$name" --argjson backup "$( ((backup)) && echo true || echo false)" --arg lk "$layout_key" \
+        --slurpfile c "$tmp/saveconfig.json" \
+        '.format = "caelestia4-profile" | .profile = {name: $name, backup: $backup} | del(.removed)
+        | ($c[0] | getpath($lk | split("."))) as $v
+        | if ($v | type) == "boolean" then setpath(["config"] + ($lk | split(".")); $v) else . end' \
         "$tmp/export.json" > "$tmp/profile.json"
     install -m 600 -- "$tmp/profile.json" "$dir/$id.json"
     printf '%s\n' "$id"
@@ -118,7 +128,7 @@ build() {
         echo '[]' > "$tmp/preset.json"
     fi
     jq -n --slurpfile cur "$tmp/cur.json" --slurpfile ce "$tmp/curexport.json" --slurpfile p "$profile" \
-        --slurpfile d "$tmp/defaults.json" --slurpfile pw "$tmp/preset.json" '
+        --slurpfile d "$tmp/defaults.json" --slurpfile pw "$tmp/preset.json" --arg lk "$layout_key" '
         ($cur[0]) as $c | ($ce[0]) as $x | ($p[0]) as $p | ($d[0]) as $d | ($pw[0]) as $pw
         # a key presets write (any prefix of its path matches): left as the applied preset set it
         | def presetwritten: . as $q | [range(1; ($q | length) + 1) as $n | $q[:$n] | map(tostring) | join(".")]
@@ -135,10 +145,12 @@ build() {
                     | select($node | has($k)) | resolve($segs[$n:]; $node[$k]; $acc + [$k])) | select(. != null)) // null
             else null end;
         # Settings: the shell.json and screen files of the profile as they are; config.json: the current one with every
-        # option that has a default put back to it, then the profile values on top
+        # option that has a default put back to it, then the profile values on top. "Use its layout too" ($lk) is
+        # never put back to its default: only a profile that says it changes it
         ($p.config // {}) as $pc
         | (reduce ($d | to_entries[]) as $e ($c.config; ($e.key | split(".")) as $k
-            | if ($k | presetwritten | not) and getpath($k) != null and getpath($k) != $e.value then setpath($k; $e.value) else . end)) as $cfg0
+            | if ($k | presetwritten | not) and $e.key != $lk and getpath($k) != null and getpath($k) != $e.value
+              then setpath($k; $e.value) else . end)) as $cfg0
         | (reduce ($pc | leaves([]) | select(.p | presetwritten | not)) as $l ($cfg0; setpath($l.p; $l.v))) as $cfg1
         | {shell: ($p.shell // {}), config: $cfg1,
            screens: (reduce ((($c.screens // {}) + ($p.screens // {})) | keys[]) as $s ({}; .[$s] = ($p.screens[$s] // {})))}

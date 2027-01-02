@@ -22,6 +22,10 @@ T=$(mktemp -d /var/tmp/c4-hold.XXXXXX) || exit 2
 trap 'rm -rf -- "$T"' EXIT
 shell="$T/shell" home="$T/home"
 mkdir -p "$T/run" "$home"/{.config,.local/state,.cache,.local/share}
+# The bar's layout is decided already, or the shell would start preset-import.py --settle-layout, whose write can take
+# back a setting this test changes at that moment (tools/tests/preset-layout-setting has that setting itself)
+mkdir -p "$home/.config/illogical-impulse"
+echo '{"background": {"usePresetLayoutDecided": true}}' >"$home/.config/illogical-impulse/config.json"
 chmod 700 "$T/run"
 cp -R "$II" "$shell" || exit 2
 # shellcheck source=tools/lib-fill-submodules.sh

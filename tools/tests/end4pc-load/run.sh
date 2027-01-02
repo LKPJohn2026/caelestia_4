@@ -28,6 +28,11 @@ T=$(mktemp -d /var/tmp/c4-end4pc-load.XXXXXX) || exit 2
 trap 'rm -rf -- "$T"' EXIT
 shell="$T/shell" home="$T/home"
 mkdir -p "$T/run" "$home"/{.config,.local/state,.cache,.local/share}
+# "Use its layout too" is on and decided, as where a preset's bar is in use: the bar comes up with panelFamily alone, and
+# the shell doesn't start preset-import.py --settle-layout over the settings this test sets (tools/tests/preset-layout-setting
+# has the setting itself)
+mkdir -p "$home/.config/illogical-impulse"
+echo '{"background": {"usePresetLayout": true, "usePresetLayoutDecided": true}}' >"$home/.config/illogical-impulse/config.json"
 chmod 700 "$T/run"
 cp -R "$II" "$shell" || exit 2
 # A linked worktree or fresh clone has the shapes submodule empty (MaterialShape needs it): fill the copy from the

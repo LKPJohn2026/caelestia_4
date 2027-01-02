@@ -150,6 +150,8 @@ var defaults = {
         "VoronoiShatter",
         "ZoomBlurPull"
     ],
+    "background.usePresetLayout": false,
+    "background.usePresetLayoutDecided": false,
     "background.videoPauseWhenCovered": true,
     "background.wallpaperFit.enable": true,
     "background.wallpaperFit.mode": "cover",

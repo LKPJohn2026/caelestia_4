@@ -97,6 +97,10 @@ run_phase() {
   local phase=$1 answer=$2 rc=$3 direct=$4 home="$T/home-$1" path="$T/bin:$PATH" out status m n
   [[ $phase != nobusctl ]] || path="$T/nobusctl"
   mkdir -p "$home"/{.config,.local/state,.cache,.local/share} "$T/can"
+  # The bar's layout is decided already, or the shell would start preset-import.py --settle-layout, whose write can take
+  # back a setting this test changes at that moment (tools/tests/preset-layout-setting has that setting itself)
+  mkdir -p "$home/.config/illogical-impulse"
+  echo '{"background": {"usePresetLayoutDecided": true}}' >"$home/.config/illogical-impulse/config.json"
   for m in CanPowerOff CanReboot CanRebootToFirmwareSetup; do echo "$answer" >"$T/can/$m"; done
   rm -f "$T/can/silent"; [[ $answer != silent ]] || touch "$T/can/silent"
   echo "$rc" >"$T/rc"

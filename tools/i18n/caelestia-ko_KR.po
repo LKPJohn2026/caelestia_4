@@ -12284,6 +12284,12 @@ msgstr "프리셋은 배경 화면, 위젯, 색상, 잠금 화면, 아바타를 
 msgid "A preset sets the wallpaper, widgets, colours, lock screen and avatar, and some bring their own bar and dock. Off: your own, with the Caelestia bar"
 msgstr "프리셋은 배경 화면, 위젯, 색상, 잠금 화면, 아바타를 설정하며, 일부는 자체 바와 독을 함께 가져옵니다. 끄면 Caelestia 바와 함께 내 설정을 사용합니다"
 
+msgid "Use its layout too"
+msgstr "레이아웃도 사용"
+
+msgid "The preset's own bar and dock replace the Caelestia bar, its frame and the dashboard. Off: a preset changes only the look"
+msgstr "프리셋의 자체 바와 독이 Caelestia 바, 그 프레임, 대시보드를 대신합니다. 끄면 프리셋은 모양만 바꿉니다"
+
 msgid "A second notice, with a sound if Audio > Battery warnings is on, when the battery drops to this level. A preset's end-4 bar shows its battery and Bluetooth devices as low from here too"
 msgstr "배터리가 이 수준으로 떨어지면 두 번째 알림을 표시하며, 오디오 > 배터리 경고가 켜져 있으면 소리도 납니다. 프리셋의 end-4 바도 이 수준부터 배터리와 블루투스 장치를 부족으로 표시합니다"
 
@@ -12353,8 +12359,8 @@ msgstr "프리셋에서 가져옴"
 msgid "From the preset: its own pins"
 msgstr "프리셋에서 가져옴: 프리셋 자체의 고정 항목"
 
-msgid "Going back to a workspace applies its preset again: colours, and the bar and dock if that preset brings its own"
-msgstr "작업 공간으로 돌아가면 그 프리셋이 다시 적용됩니다. 색상과, 프리셋에 자체 바와 독이 있으면 그것도 포함됩니다"
+msgid "Going back to a workspace applies its preset again: colours, and its bar and dock with “Use its layout too” on"
+msgstr "작업 공간으로 돌아가면 그 프리셋이 다시 적용됩니다. 색상과, “레이아웃도 사용”이 켜져 있으면 바와 독도 포함됩니다"
 
 msgid "Grey icons on the end-4 bar and lock screen"
 msgstr "end-4 바 및 잠금 화면 아이콘 회색으로"
@@ -12480,11 +12486,11 @@ msgstr "Super+J로 포커스된 화면에서 숨기거나 표시합니다"
 msgid "Text made only of numbers in the desktop widgets, the assistant and a preset's end-4 bar, such as dates and slider values"
 msgstr "날짜나 슬라이더 값처럼 바탕 화면 위젯, 어시스턴트, 프리셋의 end-4 바에서 숫자로만 된 텍스트"
 
-msgid "The Caelestia bar is in use. A preset that brings its own bar and dock shows them here."
-msgstr "Caelestia 바를 사용 중입니다. 자체 바와 독이 있는 프리셋을 적용하면 여기에 표시됩니다."
+msgid "The Caelestia bar is in use. A preset's own bar and dock show here once “Use its layout too” is on."
+msgstr "Caelestia 바를 사용 중입니다. “레이아웃도 사용”을 켜면 프리셋의 자체 바와 독이 여기에 표시됩니다."
 
-msgid "The Caelestia bar, or the end-4 bar and dock a preset brings. Pick another preset to change it"
-msgstr "Caelestia 바 또는 프리셋에 포함된 end-4 바와 독입니다. 바꾸려면 다른 프리셋을 선택하세요"
+msgid "The Caelestia bar, or the end-4 bar and dock a preset brings"
+msgstr "Caelestia 바 또는 프리셋에 포함된 end-4 바와 독입니다"
 
 msgid "The Caelestia frame is hidden with its bar, so these rows apply again when it comes back. If the preset has a frame of its own, the preset sets it."
 msgstr "Caelestia 프레임은 바와 함께 숨겨지므로, 이 행들은 프레임이 다시 나타나면 적용됩니다. 프리셋에 자체 프레임이 있으면 프리셋이 설정합니다."

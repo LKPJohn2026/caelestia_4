@@ -9,10 +9,12 @@ and end4-pC's bar and dock (end4pc in the shell's config, every field checked: E
 and autostart are left alone, and so are the bar's weather and player (yours). A preset's screen list and the dock's
 ignore list are never used: end-4's bar shows on every screen the shell is on, and the dock ignores no apps.
 
-One bar is on screen at a time: end-4's bar (panelFamily "ii") only for a preset that carries one this shell can draw
-(bar_family(): presets on, the preset's panelFamily "ii", at least one bar item ported (a divisor alone is not one);
-a vertical preset gets end-4's vertical bar), else Caelestia's, and then no dock. Presets per workspace swap the bar
-with the preset. Presets off (--disable) is always Caelestia's bar. Dock pins changed by hand are kept per preset (--set-pins) and win over the
+One bar is on screen at a time: end-4's bar only for a preset that carries one this shell can draw (panelFamily "ii";
+bar_family(): presets on, the preset's panelFamily "ii", at least one bar item ported (a divisor alone is not one);
+a vertical preset gets end-4's vertical bar), and only with "Use its layout too" on (background.usePresetLayout, the
+person's setting, off for a new install: a preset changes the look, and its bar and dock are written here either way
+but shown only then); else Caelestia's, and then no dock. Presets per workspace swap the bar with the preset.
+Presets off (--disable) is always Caelestia's bar. Dock pins changed by hand are kept per preset (--set-pins) and win over the
 preset's own at each apply.
 
 Each widget's fields are checked too, whatever repo the preset came from (WIDGET_FIELDS): a field this shell hasn't got
@@ -61,6 +63,9 @@ preset file, the same preview.png, or the same name with a picture in common) is
   tools/preset-import.py --forget [WS]       WS's preset forgotten (all workspaces' without WS)
   tools/preset-import.py --save-layout       the desktop widgets' places, sizes and which ones are on, as changed on the
                                              desktop, into the preset applied last (the shell runs it after a change)
+  tools/preset-import.py --settle-layout     "Use its layout too" decided once, from what a version without it left: on
+                                             when a preset's bar was in use (settle_layout()). The shell runs it at
+                                             start, and every command that changes the settings does it first
   tools/preset-import.py --disable           presets off: your own desktop back (wallpaper, widgets, lock wallpaper,
                                              avatar, banner, colours, light / dark) and presets refused until --enable
   tools/preset-import.py --enable            presets on: your desktop as it is now kept as your own, and the preset that
@@ -255,7 +260,8 @@ OWN_DEFAULTS = {"background.lockWall": "", "sidebar.bannerImage": "", "appearanc
 
 
 # --- the preset's end-4 bar and dock -----------------------------------------------------------------------------------
-# One bar on screen at a time: the shell draws end-4's bar (modules/end4pc) only while panelFamily is "ii", and
+# One bar on screen at a time: the shell draws end-4's bar (modules/end4pc) only while panelFamily is "ii" and the
+# person's "Use its layout too" is on (background.usePresetLayout, never written by an apply: settle_layout()), and
 # Caelestia's bar otherwise. apply() writes "ii" only for a preset that carries a bar this shell can draw (bar_family()),
 # and always writes the whole end4pc tree with every leaf filled in: a key left out of the file keeps its last value in
 # the running shell's JsonAdapter, so one preset's dock position or layout would stay on for the next preset.
@@ -490,11 +496,21 @@ def held(lock_name, wait=True):
 
 
 def save(path, data):
+    mode = None
+    if path in (II_CONFIG, SHELL_CONFIG):
+        # the person's two settings files, as the shell's own writes leave them: one kept elsewhere and linked (a
+        # dotfiles folder) stays a link, and the file it points at is the one replaced; one closed to others stays so.
+        # Only these two: a link inside a preset's folder must never lead a write out of it
+        path = Path(os.path.realpath(path))
+        with contextlib.suppress(OSError):
+            mode = stat.S_IMODE(path.stat().st_mode)
     path.parent.mkdir(parents=True, exist_ok=True)
     # a tmp of this process's own: --thumbs and --catalog (no lock) may write the same cache file as an install
     tmp = path.with_name(f".{path.name}.{os.getpid()}.tmp")
     try:
         with open(tmp, "w", encoding="utf-8") as f:
+            if mode is not None:
+                os.fchmod(f.fileno(), mode)
             json.dump(data, f, ensure_ascii=False, indent=2)
             f.write("\n")
         os.replace(tmp, path)
@@ -733,6 +749,14 @@ def bar_family(ii, preset, tree, unported, vertical_supported=None):
     if not any(item not in SEPARATOR_ITEMS for name in LAYOUTS for item in tree["bar"]["layouts"][name]):
         return "caelestia", "its bar items aren't ported yet" if unported else "its bar has no items"
     return "ii", ""
+
+
+def arranged(ii):
+    """Do these settings hold a bar that a preset arranged? panelFamily "ii" alone doesn't say: it is also end-4's own
+    default, in a config.json brought along from end-4. A preset's apply writes "ii" together with its whole end4pc
+    tree; in end-4's file that tree is missing, or Config.qml's defaults once this shell wrote the file"""
+    tree = ii.get("end4pc")
+    return ii.get("panelFamily") == "ii" and isinstance(tree, dict) and tree != END4PC_DEFAULTS
 
 
 def preset_bar(preset):
@@ -1857,6 +1881,45 @@ def save_layout():
         print(f"{name}: saved {', '.join(changed)}")
 
 
+def settle_layout():
+    """"Use its layout too" (background.usePresetLayout), decided once from what a version without it left: that
+    version showed every preset's bar, and an update must change nothing on screen. On when a preset's bar
+      - is in use: presets on, panelFamily "ii", and a preset really arranged that bar: one was applied
+        (preset-current, or a backup: the preset in use may have been uninstalled since) and the bar's settings are
+        a preset's (arranged(): a version from before presets set the bar left end-4's own "ii" under any preset);
+      - would come back: presets off, and the preset they were turned off on (preset-last) brings one. "Use presets"
+        puts that preset back as it was, and without its bar it would differ only because of the update;
+      - is another workspace's: presets per workspace on, and any workspace's preset brings one.
+    Off otherwise: a new install, or a preset without a bar. panelFamily "ii" that no preset arranged is end-4's
+    own default in a config.json brought along from end-4, no preset's bar: it becomes "caelestia", so turning the
+    setting on later can't show a bar that no preset arranged. The setting already on stays on: the person turned it
+    on before this could answer. Nothing once decided: the setting is the person's then.
+    Both keys go in with one save, so a version that drops them drops both, and the next start decides again.
+    Under the lock"""
+    ii = load(II_CONFIG)
+    bg = ii.setdefault("background", {})
+    if bg.get("usePresetLayoutDecided") is True:
+        return
+
+    def brings(name):
+        js = preset_json(LIBRARY / name) if isinstance(name, str) and name and safe_name(name) else None
+        try:
+            return bool(js) and preset_bar(load(js)) == "end4"
+        except (OSError, ValueError, AttributeError, RecursionError):
+            return False
+
+    if ii.get("panelFamily") == "ii" and not (arranged(ii) and (CURRENT.is_file() or usable_backups())):
+        ii["panelFamily"] = "caelestia"
+    if presets_on(ii):
+        used = ii.get("panelFamily") == "ii"
+    else:
+        used = brings(LAST.read_text().strip() if LAST.is_file() else "")
+    if not used and bg.get("workspacePresets") is True:
+        used = any(brings(name) for name in workspaces().values())
+    bg["usePresetLayout"], bg["usePresetLayoutDecided"] = used or bg.get("usePresetLayout") is True, True
+    save(II_CONFIG, ii)
+
+
 def backup(changed):
     """The desktop as it is, kept for undo, with what the preset about to go on changes (preset_changes())"""
     # to the microsecond: two presets in a second (Ctrl+Super+P) each keep theirs; still in order by name
@@ -1926,7 +1989,8 @@ def undo():
     # all read before the first write: a damaged backup must not leave half of it on
     ii, shell = settings(II_CONFIG), settings(SHELL_CONFIG) if SHELL_CONFIG.is_file() else {}
     old_shell = last / SHELL_CONFIG.name
-    before = own_settings(settings(last / II_CONFIG.name), settings(old_shell) if old_shell.is_file() else {})
+    old_ii = settings(last / II_CONFIG.name)
+    before = own_settings(old_ii, settings(old_shell) if old_shell.is_file() else {})
     # the widgets' size, blur and shadow lie next to them in the file, but no preset sets those: as they are now
     now, was = ({} if not isinstance(w, dict) else w for w in
                 (dig(ii, ("background", "widgets")), before["ii"].get("background.widgets")))
@@ -1942,6 +2006,12 @@ def undo():
     put_back(ii, shell, before, changed)
     if "background.wallpaperPath" in changed and not before["ii"].get("background.wallpaperPath"):
         put(ii, ("background", "wallpaperPath"), "")  # none picked before the preset: the shell's own picture again
+    if not (last / CURRENT.name).is_file() and not arranged(old_ii):
+        # back to before the first preset: no preset, so no preset's bar, whatever that config.json said (end-4's own
+        # has panelFamily "ii" by default, and "Use its layout too" would show end-4's bar with nothing in it chosen).
+        # Not when that backup holds a bar a preset arranged: its preset was uninstalled while its bar was up (that
+        # takes the name away and leaves the bar), and the bar comes back as it was
+        ii["panelFamily"] = "caelestia"
     save(II_CONFIG, ii)
     save(SHELL_CONFIG, shell)
     for dst in (LOCKWALL, FACE, CURRENT, CURRENT_LIBRARY, CURRENT_WALLPAPER):
@@ -2308,7 +2378,10 @@ def apply(preset_arg, args):
     if family == "ii":
         items = sum(len(end4pc["bar"]["layouts"][k]) for k in LAYOUTS)
         dock = ", dock" + (" (your pins)" if pins is not None else "") if end4pc["dock"]["enable"] and DOCK_SUPPORTED else ""
-        applied.append(f"end-4 bar ({items} items){dock}")
+        # written either way (the setting acts at once on the preset in use); said as what the screen shows
+        used = dig(ii, ("background", "usePresetLayout")) is True
+        (applied if used else skipped).append(f"end-4 bar ({items} items){dock}"
+                                              + ("" if used else ' ("Use its layout too" is off: the Caelestia bar stays)'))
     else:
         applied.append(f"Caelestia bar ({why})")
     if info["unported"]:
@@ -2383,6 +2456,7 @@ def main():
     ap.add_argument("--list", action="store_true")
     ap.add_argument("--json", action="store_true")
     ap.add_argument("--save-layout", action="store_true")
+    ap.add_argument("--settle-layout", action="store_true")
     ap.add_argument("--workspace", metavar="WS")
     ap.add_argument("--forget", nargs="?", const=True, metavar="WS")
     ap.add_argument("--catalog", action="store_true")
@@ -2398,9 +2472,9 @@ def main():
     ap.add_argument("--set-pins", nargs="+", metavar=("NAME", "APP"))
     ap.add_argument("--reset-pins", metavar="NAME")
     args = ap.parse_args()
-    commands = [c for c in ("preset", "step", "workspace", "undo", "sync", "list", "save_layout", "forget", "catalog",
-                            "install", "update", "uninstall", "enable", "disable", "add_source", "remove_source", "set_pins",
-                            "reset_pins") if getattr(args, c)]
+    commands = [c for c in ("preset", "step", "workspace", "undo", "sync", "list", "save_layout", "settle_layout", "forget",
+                            "catalog", "install", "update", "uninstall", "enable", "disable", "add_source", "remove_source",
+                            "set_pins", "reset_pins") if getattr(args, c)]
     commands += ["thumbs"] if args.thumbs is not None else []
     if len(commands) > 1:
         ap.error(f"one at a time: {', '.join('--' + c.replace('_', '-') for c in commands)}")
@@ -2468,6 +2542,17 @@ def main():
     except BlockingIOError:
         # a workspace switch mid-apply: the shell asks again once this one is done (the last switch wins)
         sys.exit(BUSY if args.workspace else 0)
+    # before anything below changes the settings: the first command after an update may be a preset (Ctrl+Super+P),
+    # and "Use its layout too" is decided from what was on before it (settle_layout(); nothing once decided)
+    if not args.dry_run:
+        try:
+            settle_layout()
+        except (OSError, ValueError, AttributeError, TypeError, RecursionError) as e:
+            if args.settle_layout:
+                sys.exit(f"{II_CONFIG}: can't read it ({type(e).__name__}), nothing changed")
+            # any other command says what is wrong with the settings itself, or doesn't need them
+    if args.settle_layout:
+        return
     try:
         if args.forget:
             return forget(args.forget)

@@ -1,0 +1,3 @@
+Needs this fork's Quickshell (qs) and the Caelestia plugin; runs offscreen with made-up homes, a private D-Bus and no
+desktop; the presets it applies go onto those homes only. tools/ci-qml.sh runs it (run.sh, passing on its SMOKE OK
+line): tools/tests/preset-layout-setting/run.sh
