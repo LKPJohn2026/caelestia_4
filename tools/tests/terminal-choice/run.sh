@@ -10,11 +10,13 @@
 #   - a copy that holds the list as it was exists beside a list that was changed;
 #   - the row shows the terminal that is in effect, before and after.
 # After a second choice on the same page the line of the first is still there too, and so is a copy of the first list.
-# When that copy can't be made, nothing is written and the row goes on showing the old one.
+# When that copy can't be made, or the list can't be written or read, nothing is written, the row goes on showing the old
+# one, Caelestia's own setting (general.apps.terminal) keeps its value, and the page says so, naming the list.
 # Usage: tools/tests/terminal-choice/run.sh        Exit: 0 passed, 1 failed, 2 could not run
 set -uo pipefail
 # Never against the real system, also when it is started by hand (tools/ci/sandbox.sh)
 [[ -n ${C4_SANDBOX:-} ]] || exec "$(dirname "${BASH_SOURCE[0]}")/../../ci/sandbox.sh" "$0" "$@"
+[[ $(id -u) -ne 0 ]] || { echo "terminal-choice: root can write everywhere, so this can't be tested as root"; exit 2; }
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 cd "$here/../../.." || exit 2
 II=dots/.config/quickshell/ii
@@ -24,7 +26,7 @@ done
 plugin="${QML_IMPORT_PATH:-$HOME/.local/lib/qt6/qml}"
 [[ -e $plugin/Caelestia/qmldir ]] || { echo "terminal-choice: no Caelestia plugin in $plugin"; exit 2; }
 T=$(mktemp -d /var/tmp/c4-term.XXXXXX) || exit 2
-trap 'rm -rf -- "$T"' EXIT
+trap 'chmod -R u+rwX "$T"; rm -rf -- "$T"' EXIT
 shell="$T/shell"
 mkdir -p "$T/run" "$T/apps/applications"
 chmod 700 "$T/run"
@@ -51,14 +53,18 @@ fails=0
 ok() { echo "ok: $1"; }
 bad() { echo "FAIL: $1"; fails=$((fails + 1)); }
 
+# The terminal lists in a folder, each with its name
+lists() { (cd "$1" && for f in *xdg-terminals.list; do [[ ! -e $f ]] || { echo "== $f"; cat "$f"; }; done); }
+
 # case name, XDG_CURRENT_DESKTOP, the name the row shows first, a second choice; the lists are in $T/home-NAME/.config
 # already. Prints the checks
 run_case() {
-  local name=$1 desktop=$2 second=${4:-} home="$T/home-$1" cfg out status before after
+  local name=$1 desktop=$2 second=${4:-} home="$T/home-$1" cfg out status before after option toasts
   cfg="$home/.config"
   mkdir -p "$cfg" "$home"/{.local/state,.cache,.local/share}
   mkdir -p "$T/was-$name"
   cp -a "$cfg"/*xdg-terminals.list "$T/was-$name/" 2>/dev/null
+  [[ $name != unreadable ]] || chmod 000 "$cfg/xdg-terminals.list"
   out=$(env -i PATH="$PATH" LANG=C.UTF-8 HOME="$home" XDG_CONFIG_HOME="$cfg" XDG_CURRENT_DESKTOP="$desktop" \
     XDG_STATE_HOME="$home/.local/state" XDG_CACHE_HOME="$home/.cache" XDG_DATA_HOME="$home/.local/share" \
     XDG_DATA_DIRS="$T/apps" XDG_RUNTIME_DIR="$T/run" QT_QPA_PLATFORM=offscreen QML_IMPORT_PATH="$plugin" \
@@ -73,11 +79,17 @@ run_case() {
   before=$(sed -n 's/^.*TERM before=//p' <<<"$out") after=$(sed -n 's/^.*TERM after=//p' <<<"$out")
   # (none: no list yet, the row falls back on Caelestia's own setting, which is not this test's subject)
   if [[ -z ${3:-} ]]; then :; elif [[ $before == "${3:-}" ]]; then ok "$name: the row shows the terminal in effect: $before"; else bad "$name: the row shows \"$before\", the terminal in effect is \"${3:-}\""; fi
-  if [[ $name == nocopy ]]; then
-    [[ $after == "$3" ]] && ok "$name: the row still shows $3" || bad "$name: the row shows \"$after\", not $3"
-    cmp -s "$T/was-$name/xdg-terminals.list" "$cfg/xdg-terminals.list" && ok "$name: no copy could be made: the list is as it was" || bad "$name: no copy could be made, but the list was changed"
+  option=$(sed -n 's/^.*TERM option=//p' <<<"$out") toasts=$(grep -c 'TERM toast=.*xdg-terminals\.list' <<<"$out")
+  if [[ " $refused " == *" $name "* ]]; then
+    chmod -R u+rwX "$cfg"
+    [[ $after == "$before" ]] && ok "$name: the row still shows $before" || bad "$name: the row shows \"$after\", not $before"
+    [[ $(lists "$cfg") == "$(lists "$T/was-$name")" ]] && ok "$name: the list is as it was" || bad "$name: the list was changed"
+    [[ ${option%|*} == "${option#*|}" ]] && ok "$name: Caelestia's own setting keeps its value" || bad "$name: Caelestia's own setting was changed (before|after: $option)"
+    [[ $toasts -ge 1 ]] && ok "$name: the page says so, with the list's name" || bad "$name: the page doesn't say that nothing was changed"
     return
   fi
+  [[ ${option#*|} == "${second:-c4-alpha}" ]] && ok "$name: Caelestia's own setting follows" || bad "$name: Caelestia's own setting doesn't follow (before|after: $option)"
+  [[ $toasts -eq 0 ]] && ok "$name: no failure is said" || bad "$name: a failure is said"
   [[ $after == "Alpha Term" ]] && ok "$name: after the choice the row shows Alpha Term" || bad "$name: after the choice the row shows \"$after\""
   if [[ -n $second ]]; then
     after=$(sed -n 's/^.*TERM again=//p' <<<"$out")
@@ -167,6 +179,13 @@ mkdir "$T/home-nocopy/.config/xdg-terminals.list.caelestia4.bak"
 # 8. Two choices one after the other, without a list and with one
 mkdir -p "$T/home-twicenone/.config"
 mk twice xdg-terminals.list < <(printf '# mine\nc4-beta.desktop\nc4-delta.desktop\n')
+# 9. A list that can't be written, 10. none in a folder where none can be made, 11. a list that can't be read
+mk readonly xdg-terminals.list <<<"c4-beta.desktop"
+chmod 444 "$T/home-readonly/.config/xdg-terminals.list"
+mkdir -p "$T"/home-nofolder/.config/{caelestia,illogical-impulse}
+chmod 555 "$T/home-nofolder/.config"
+mk unreadable xdg-terminals.list <<<"c4-beta.desktop"
+refused="nocopy readonly nofolder unreadable"
 
 {
   run_case rich "" "Beta Term"
@@ -176,6 +195,9 @@ mk twice xdg-terminals.list < <(printf '# mine\nc4-beta.desktop\nc4-delta.deskto
   run_case crlf "" "Beta Term"
   run_case noentry ""
   run_case nocopy "" "Beta Term"
+  run_case readonly "" "Beta Term"
+  run_case nofolder ""
+  run_case unreadable ""
   run_case twicenone "" "" c4-delta
   run_case twice "" "Beta Term" c4-delta
 } | count_and_show all

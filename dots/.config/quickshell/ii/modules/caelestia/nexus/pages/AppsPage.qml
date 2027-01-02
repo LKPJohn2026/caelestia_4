@@ -14,6 +14,7 @@ import qs.modules.caelestia.adapters
 import qs.modules.caelestia.utils
 import qs.modules.caelestia.nexus.common
 import "apps/terminallist.js" as TL
+import "../../../common/functions/untrusted.js" as Untrusted
 
 PageBase {
     id: root
@@ -50,7 +51,15 @@ PageBase {
             onLoaded: read()
             // The page's own write too: when the watcher sees it before the writer is done, reload() reads nothing and
             // only saved() follows
-            onSaved: read()
+            onSaved: {
+                read();
+                root.terminalWritten(modelData, true);
+            }
+            // Not written (a read-only file or folder): what is in the file counts again, not the text that was refused
+            onSaveFailed: {
+                root.terminalWritten(modelData, false);
+                reload();
+            }
             onLoadFailed: error => {
                 entry = "";
                 missing = error === FileViewError.FileNotFound;
@@ -77,37 +86,68 @@ PageBase {
     readonly property string terminalEntry: terminalList?.entry ?? ""
 
     // The chosen terminal goes first in that list and every other line stays. The list as it was is copied beside it
-    // before the write; no copy, no write. Earlier copies are kept, as .~1~, .~2~...: the oldest is the person's own list
+    // before the write; no copy, no write. Earlier copies are kept, as .~1~, .~2~...: the oldest is the person's own list.
+    // Caelestia's own setting follows the list only once the list is written: a list that can't be read, copied or
+    // written leaves both as they were, and the page says which file it was
+    property var terminalPending: null // {path, command}: the choice on its way into that list
+
+    function terminalWritten(path: string, ok: bool): void {
+        const pending = root.terminalPending;
+        if (pending?.path !== path)
+            return;
+        root.terminalPending = null;
+        if (ok)
+            GlobalConfig.general.apps.terminal = pending.command;
+        else
+            root.terminalRefused(Tr.tr("Failed to write: %1"), path);
+    }
+
+    function terminalRefused(text: string, path: string): void {
+        // escaped: the toast's text is rich text, and the path has the desktop's name from the environment in it
+        Toaster.toast(Tr.trCtx("Terminal", "default app category"), text.arg(Untrusted.escapeHtml(path)), "terminal", Toast.Error);
+    }
+
     function setTerminal(app: DesktopEntry): void {
         const list = root.terminalList;
-        if (!list?.known || terminalCopy.running) {
-            console.warn("[caelestia4] the terminal list can't be read: left as it is");
+        if (!list || terminalCopy.running)
+            return;
+        if (!list.known) {
+            root.terminalRefused(Tr.tr("Failed to open: %1"), list.modelData);
             return;
         }
         const before = list.missing ? "" : list.text();
         const after = TL.withFirst(before, `${app.id}.desktop`);
         const save = () => {
-            if (after !== before)
-                list.setText(after);
-            GlobalConfig.general.apps.terminal = app.command;
+            if (after === before) {
+                // the list names this terminal already: nothing to write
+                GlobalConfig.general.apps.terminal = app.command;
+                return;
+            }
+            root.terminalPending = {
+                path: list.modelData,
+                command: app.command
+            };
+            list.setText(after);
         };
         if (list.missing || after === before) {
             save();
             return;
         }
         terminalCopy.save = save;
-        terminalCopy.command = ["cp", "-pT", "--backup=numbered", "--", list.modelData, `${list.modelData}.caelestia4.bak`];
+        terminalCopy.copy = `${list.modelData}.caelestia4.bak`;
+        terminalCopy.command = ["cp", "-pT", "--backup=numbered", "--", list.modelData, terminalCopy.copy];
         terminalCopy.running = true;
     }
 
     readonly property Process terminalCopy: Process {
         property var save
+        property string copy
 
         onExited: code => {
             if (code === 0)
                 save();
             else
-                console.warn("[caelestia4] no copy of the terminal list could be made: left as it is");
+                root.terminalRefused(Tr.tr("Failed to write: %1"), copy);
         }
     }
 

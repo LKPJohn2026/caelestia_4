@@ -1,0 +1,3 @@
+Needs this fork's Quickshell (qs) and the Caelestia plugin; runs offscreen with made-up screens, a made-up home, a private
+D-Bus and stand-ins for ddcutil, brightnessctl and asdbctl, so no real light is ever read or moved. tools/ci-qml.sh runs
+it (run.sh, passing on its SMOKE OK line): tools/tests/brightness/run.sh

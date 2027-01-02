@@ -85,6 +85,9 @@ With background.presetsEnabled off (--disable), applying, --next / --previous, -
 nothing ("presets are off"). Your own desktop is ~/.local/state/caelestia4/preset-own.json (only what presets change),
 taken by --enable; the first --disable takes it from the oldest preset backup (the desktop before presets were used).
 
+An avatar you set yourself (a ~/.face that no preset put there) is never lost: before a preset's avatar, an undo or
+presets off replaces or removes it, a copy goes to ~/.local/state/caelestia4/own-faces/ (the same picture once).
+
 PRESET is an installed preset's name or a folder holding <name>.json and meta.json. Its pictures are looked for in
 its folder, in --wallpapers (default: two levels up, the root of a clone of Blapples/wallpapers), in the Blapples
 wallpapers and in the other presets (presets share pictures).
@@ -142,6 +145,10 @@ WORKSPACES = STATE.parent / "preset-workspaces.json"  # {workspace name: preset}
 LAST = STATE.parent / "preset-last"  # the preset that was on when presets were turned off (--enable applies it again)
 OWN = STATE.parent / "preset-own.json"  # your own desktop, for presets off: only what presets change
 OWN_FACE = STATE.parent / "preset-own.face"  # and your own avatar (none: there was no ~/.face)
+# the sha256 of the avatar a preset put in ~/.face last (kept in each backup, for --undo). A ~/.face with other contents
+# is one you set yourself: keep_face() puts a copy in OWN_FACES before it is replaced or removed
+PRESET_FACE = STATE.parent / "preset-face"
+OWN_FACES = STATE.parent / "own-faces"  # those copies, each named by the start of its sha256: the same picture once
 CAELESTIA_SCHEME = STATE_HOME / "caelestia/scheme.json"  # caelestia-cli's scheme: its "mode" is light / dark now
 BUSY = 75  # --workspace while another apply runs: EX_TEMPFAIL, the shell asks again
 
@@ -521,13 +528,53 @@ def save(path, data):
         raise
 
 
-def put_face(src):
+def keep_face(new=None):
+    """A copy of ~/.face in OWN_FACES before `new` takes its place (None: before it is removed), unless it is that
+    picture already or the avatar a preset put there (PRESET_FACE). No record of a preset's, as after an older
+    version: it counts as yours. Of a link: what it leads to. A copy that can't be made raises, so the caller stops
+    with ~/.face as it is"""
+    if not FACE.is_file() or (new and filecmp.cmp(FACE, new, shallow=False)):
+        return
+    data = FACE.read_bytes()
+    digest = hashlib.sha256(data).hexdigest()
+    try:
+        if PRESET_FACE.read_text().strip() == digest:
+            return
+    except (OSError, ValueError):
+        pass
+    dst = OWN_FACES / digest[:16]
+    if dst.is_file() and dst.read_bytes() == data:
+        return
+    OWN_FACES.mkdir(parents=True, exist_ok=True)
+    # whole or not at all: a copy cut off halfway must not be taken for the picture the next time
+    tmp = dst.with_name(f".{dst.name}.{os.getpid()}.tmp")
+    try:
+        tmp.write_bytes(data)
+        os.replace(tmp, dst)
+    except BaseException:
+        with contextlib.suppress(OSError):
+            tmp.unlink()
+        raise
+    print(f"your own avatar (~/.face) is kept as {dst}")
+
+
+def replace_face(src, preset=False):
+    """The only place that writes or removes ~/.face. `src` takes its place (None: there was none, so it goes), after
+    keep_face(). preset: `src` is a preset's avatar, which the next call then knows not to keep"""
+    keep_face(src)
+    if src is None:
+        FACE.unlink(missing_ok=True)
+        return
     # whole, in one rename, with a new mtime: the shell's avatars reload when ~/.face changes, and a file still being
     # written over (or one as old as the last avatar, every preset's pictures are) would show half or none of it
     tmp = FACE.with_name(FACE.name + ".tmp")
     shutil.copyfile(src, tmp)
     os.chmod(tmp, 0o644)
     os.replace(tmp, FACE)
+    if preset:
+        # after the picture: cut off in between, the worst is one copy too many the next time
+        STATE.parent.mkdir(parents=True, exist_ok=True)
+        PRESET_FACE.write_text(hashlib.sha256(FACE.read_bytes()).hexdigest() + "\n")
 
 
 def inside(p, d):
@@ -1930,7 +1977,7 @@ def backup(changed):
         shutil.rmtree(cut)
     part = dest.with_name(dest.name + ".part")
     part.mkdir(parents=True)
-    for src in (II_CONFIG, SHELL_CONFIG, LOCKWALL, FACE, CURRENT, CURRENT_LIBRARY, CURRENT_WALLPAPER):
+    for src in (II_CONFIG, SHELL_CONFIG, LOCKWALL, FACE, CURRENT, CURRENT_LIBRARY, CURRENT_WALLPAPER, PRESET_FACE):
         if src.is_file():
             shutil.copy2(src, part / src.name)
     # always, empty or not: the workspaces' presets before this one is given to one (an undo takes that back too)
@@ -2003,6 +2050,9 @@ def undo():
     if "background.wallpaperPath" in changed and not dig(ii, ("appearance", "palette", "accentColor")):
         # switchwall.sh clears the accent colour for every new wallpaper: back with the one it belongs to
         changed.add("appearance.palette.accentColor")
+    old_face = last / FACE.name if (last / FACE.name).is_file() else None
+    if "face" in changed:
+        keep_face(old_face)  # before the first write too: a copy that can't be made leaves nothing half undone
     put_back(ii, shell, before, changed)
     if "background.wallpaperPath" in changed and not before["ii"].get("background.wallpaperPath"):
         put(ii, ("background", "wallpaperPath"), "")  # none picked before the preset: the shell's own picture again
@@ -2014,12 +2064,13 @@ def undo():
         ii["panelFamily"] = "caelestia"
     save(II_CONFIG, ii)
     save(SHELL_CONFIG, shell)
-    for dst in (LOCKWALL, FACE, CURRENT, CURRENT_LIBRARY, CURRENT_WALLPAPER):
+    # PRESET_FACE after FACE: the picture there now is judged by the record of the preset that is on
+    for dst in (LOCKWALL, FACE, CURRENT, CURRENT_LIBRARY, CURRENT_WALLPAPER, PRESET_FACE):
         src = last / dst.name
         if dst == FACE and "face" not in changed:
             continue  # the preset brought none: this one is yours, picked since or before
-        if dst == FACE and src.is_file():
-            put_face(src)
+        if dst == FACE:
+            replace_face(old_face)  # none before: not the preset's left on; one set since is kept (keep_face)
         elif src.is_file():
             shutil.copy2(src, dst)
         elif dst == LOCKWALL:
@@ -2175,15 +2226,15 @@ def disable():
     current = CURRENT.read_text().strip() if CURRENT.is_file() else ""
     if current:
         LAST.write_text(current + "\n")
+    own_face = OWN_FACE if own.get("face") and OWN_FACE.is_file() else None
+    keep_face(own_face)  # before the first write too, as in undo()
     save(II_CONFIG, ii)
     if SHELL_CONFIG.is_file() or shell:
         save(SHELL_CONFIG, shell)
     LOCKWALL.parent.mkdir(parents=True, exist_ok=True)
     LOCKWALL.write_text(own.get("lockwall") or LOCKWALL_DEFAULT)
-    if own.get("face") and OWN_FACE.is_file():
-        put_face(OWN_FACE)
-    else:
-        FACE.unlink(missing_ok=True)  # there was none: not the preset's left on
+    replace_face(own_face)  # there was none: not the preset's left on
+    PRESET_FACE.unlink(missing_ok=True)
     CURRENT.unlink(missing_ok=True)
     CURRENT_LIBRARY.unlink(missing_ok=True)
     CURRENT_WALLPAPER.unlink(missing_ok=True)
@@ -2418,6 +2469,10 @@ def apply(preset_arg, args):
         notify(name)
 
     changed = preset_changes(ii, shell, wallpaper, avatar)
+    if avatar:
+        # a switch makes no backup, and an undo deletes the one made here: an avatar you set yourself gets a copy that
+        # stays. Before the first write, as in undo()
+        keep_face(avatar)
     if not args.workspace:  # a switch isn't something to undo: Undo stays for the presets picked
         print(f"backup: {backup(changed)}  (undo: tools/preset-import.py --undo)")
     elif (last := usable_backups()) and (before := changed_since(last[-1])) is not None and changed - before:
@@ -2429,7 +2484,7 @@ def apply(preset_arg, args):
     LOCKWALL.parent.mkdir(parents=True, exist_ok=True)
     LOCKWALL.write_text(LOCKWALL_DEFAULT + (f"$background_image = {lockwall}\n" if lockwall else ""))
     if avatar:
-        put_face(avatar)
+        replace_face(avatar, preset=True)
     # before the name: the shell reads both, and must not take the last preset's wallpaper for this one's
     CURRENT_WALLPAPER.write_text(f"{wallpaper or ''}\n")
     CURRENT.write_text(name + "\n")

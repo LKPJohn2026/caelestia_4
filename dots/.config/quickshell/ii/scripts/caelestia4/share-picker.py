@@ -6,6 +6,7 @@ screen, and waits for it. It hands over what can be shared in environment variab
   XDPH_OUTPUT_SHARING_LIST        <len>:<name>:<x>:<y>:<w>:<h>;...                  (logical geometry)
   XDPH_WINDOW_SHARING_LIST        <handle>[HC>]<class>[HT>]<title>[HE>]<address>[HA>]...
   XDPH_WORKSPACE_SHARING_LIST_V3  <id>[HN>]<len>:<name>[HM>]<n>:<len>:<output>...[HE>]...
+  (every <len> is in bytes, not characters)
   --allow-token                   tick "remember" by default (screencopy:allow_token_by_default)
   stdout: [SELECTION]<flags>/screen:<output> | window:<handle> | workspace-id:<id> | region:<output>@<x>,<y>,<w>,<h>
           (flag r: the app may keep a restore token and share the same thing next time without asking)
@@ -39,17 +40,20 @@ def take_until(s, sep):
 
 
 def parse_outputs(s):
+    # XDPH counts a name's length in bytes (std::string::size()), so the list is walked as bytes: counted in characters,
+    # a name with é or 仕 in it took some of what follows along, and the rest of the list was lost
+    s = os.fsencode(s)
     out = []
     while s:
-        n, s = take_until(s, ":")
+        n, s = take_until(s, b":")
         if n is None or not n.isdigit() or int(n) > len(s):
             break
         name, s = s[:int(n)], s[int(n):]
-        if not s.startswith(":"):
+        if not s.startswith(b":"):
             break
         fields = []
         rest = s[1:]
-        for sep in (":", ":", ":", ";"):
+        for sep in (b":", b":", b":", b";"):
             v, rest = take_until(rest, sep)
             if v is None:
                 return out
@@ -60,7 +64,7 @@ def parse_outputs(s):
         except ValueError:
             continue
         if name and w > 0 and h > 0:
-            out.append({"name": name, "x": x, "y": y, "w": w, "h": h})
+            out.append({"name": os.fsdecode(name), "x": x, "y": y, "w": w, "h": h})
     return out
 
 
@@ -82,33 +86,34 @@ def parse_windows(s):
 
 
 def parse_workspaces(s):
+    s = os.fsencode(s)  # lengths in bytes, as in parse_outputs
     out = []
     while s:
-        wid, s = take_until(s, "[HN>]")
+        wid, s = take_until(s, b"[HN>]")
         if wid is None or not wid.isdigit():
             break
-        n, s = take_until(s, ":")
+        n, s = take_until(s, b":")
         if n is None or not n.isdigit() or int(n) > len(s):
             break
         name, s = s[:int(n)], s[int(n):]
-        if not s.startswith("[HM>]"):
+        if not s.startswith(b"[HM>]"):
             break
         s = s[5:]
-        count, s = take_until(s, ":")
+        count, s = take_until(s, b":")
         if count is None or not count.isdigit():
             break
         outputs = []
         for _ in range(int(count)):
-            ln, s = take_until(s, ":")
+            ln, s = take_until(s, b":")
             if ln is None or not ln.isdigit() or int(ln) > len(s):
                 return out
-            outputs.append(s[:int(ln)])
+            outputs.append(os.fsdecode(s[:int(ln)]))
             s = s[int(ln):]
-        if not s.startswith("[HE>]"):
+        if not s.startswith(b"[HE>]"):
             break
         s = s[5:]
         if int(wid) > 0:
-            out.append({"id": int(wid), "name": name, "outputs": outputs})
+            out.append({"id": int(wid), "name": os.fsdecode(name), "outputs": outputs})
     return out
 
 

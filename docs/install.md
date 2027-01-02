@@ -206,6 +206,8 @@ the last preset you applied changed, out of wallpaper, widgets, colours, lock sc
 before that preset (**Use its layout too** stays as you set it), also where you changed it again after it (the widgets go back together). Everything else stays as it
 is now: a wallpaper you picked after a preset that brought none, say. Press it again to go one more preset back. Light or
 dark stays as it is. A backup made by an older version doesn't say what its preset changed: all of these go back then.
+An avatar you set yourself (a `~/.face` that no preset put there) is never lost: before a preset's avatar, an undo or
+presets off replaces or removes it, a copy goes to `~/.local/state/caelestia4/own-faces/`.
 
 **Dock pins** are kept per preset. Pin or unpin an app from its right-click menu, on the dock or on the bar's app
 icons, and that preset keeps your pins
@@ -639,6 +641,7 @@ flags files it edits and a `~/.config/uwsm/env-hyprland` that isn't a version of
   Choosing a terminal in Nexus > Apps puts it first in `xdg-terminals.list` and keeps every other line. If you have a
   `Hyprland-xdg-terminals.list` with a terminal in it, which is read before that one, the choice goes there. The list
   as it was before is beside it, with `.caelestia4.bak` after its name; older copies end in `.~1~`, `.~2~` and so on.
+  When the list can't be read, copied or written, nothing changes and Nexus names the file.
   A `wlogout` folder you already had keeps its `layout`. In an older one, log out, shutdown and reboot close every app first
   (and log out ends every Hyprland of your account). To get the new one, copy `dots/.config/wlogout/layout` over it.
 - `~/.config/caelestia/shell.json` and `cli.json`, `~/.config/illogical-impulse/config.json`,
@@ -781,9 +784,12 @@ account keep working: log into them as usual. What they see of this setup is und
   `greetd-regreet` installed, `greetd.service` enabled; `/etc/greetd/config.toml`, `hyprland.lua`, `regreet.toml`,
   `regreet.css` and `background.*` (a copy of your wallpaper); `/etc/pam.d/greetd` with `pam_gnome_keyring`.
   greetd's own PAM file is kept as `/etc/pam.d/greetd.caelestia4-orig`, a config.toml from another setup as
-  `/etc/greetd/config.toml.caelestia4-orig`. Undo: `sudo systemctl disable greetd` and enable your other login manager,
+  `/etc/greetd/config.toml.caelestia4-orig`. Any other of these files that is there already and differs from the new one
+  (another setup's, ours after you edited it, or ours from before a new wallpaper or new colours) is copied to `/etc/greetd/caelestia4-backup-<time>/` first, at each run
+  that changes one; when a copy can't be made, nothing is replaced. These folders are never removed by the script: delete
+  the ones you don't need. Undo: `sudo systemctl disable greetd` and enable your other login manager,
   `sudo mv /etc/pam.d/greetd.caelestia4-orig /etc/pam.d/greetd`, delete those files in `/etc/greetd` (or move the
-  `.caelestia4-orig` config back), then `sudo pacman -Rs greetd-regreet greetd`.
+  `.caelestia4-orig` config and the copies of your own files back), then `sudo pacman -Rs greetd-regreet greetd`.
 
 - **The plain "Hyprland" session**, hidden from the login screen when you agree (step 10, `tools/plain-session.sh hide`):
   a `NoExtract` line in `/etc/pacman.conf`, and `/usr/share/wayland-sessions/hyprland.desktop` removed. Another account
@@ -807,8 +813,10 @@ creates when missing, or sets a few keys in, aren't copied there.
   anything: going on would delete the files behind the link. Take the link away (`rm ~/.config/hypr`, without a slash at
   the end, or `stow -D hypr`): the files stay where they are, and the next run makes a real folder. `~/.config` or
   `~/.config/quickshell` as a link is fine, and so are links inside `~/.config/hypr`: `custom` stays the link it is (the
-  lines added to its files are written through it, after a copy of them went to the backup), any other is replaced by
-  our file, and what it led to isn't touched. When `custom` or `~/.config/quickshell` leads to a folder that isn't there,
+  lines added to its files are written through it, after a copy of them went to the backup), and so do `custom/env.lua`,
+  `custom/general.lua` and `xdph.conf` when they are links themselves, as does
+  `~/.config/xdg-desktop-portal/hyprland-portals.conf`: the file behind the link is edited, after a copy of it went to the
+  backup. Any other link is replaced by our file, and what it led to isn't touched. When `custom` or `~/.config/quickshell` leads to a folder that isn't there,
   the install stops as well: bring the folder back, or take the link away to get a new one.
 - **Configs created when missing, a few keys set in existing ones**: `~/.config/illogical-impulse/config.json`,
   `~/.config/caelestia/shell.json` (session menu commands, the file manager, a monospace font) and `cli.json` (GTK and

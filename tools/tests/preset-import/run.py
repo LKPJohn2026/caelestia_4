@@ -41,7 +41,10 @@
    (on when a preset's bar is in use, would come back with presets on, or is another workspace's; off otherwise, also
    for an end-4 user's config.json, whose panelFamily "ii" is end-4's default and no preset's) and changes nothing else.
    After that it is the person's: no preset command touches it, and a preset's bar is written either way.
-7. Each GALLERY_DIR given (a folder of preset folders: the library, ~/.local/share/caelestia4/presets, or a clone of
+7. ~/.face set by the person after a preset (or before a workspace switch, which makes no backup) is never lost: an undo,
+   presets off and a switch that replace or remove it leave a file that holds it, also when it is a link. A preset's own
+   avatar isn't kept that way, and the same picture isn't kept again each time.
+8. Each GALLERY_DIR given (a folder of preset folders: the library, ~/.local/share/caelestia4/presets, or a clone of
    pctrade/end4-pCpresets/presets, read only) is checked: a real preset must lose no value, only fields this shell
    hasn't got (and no number brought into its range), nor any bar or dock value but the known losses (KNOWN_LOSSES).
 
@@ -341,6 +344,94 @@ def test_apply():
             check(f"{said} (not a value this shell takes)" in out, f"malicious: {said} said to be left out")
         check("command" not in out and "exec (" not in out, "malicious: unknown fields left out without a word")
         check(not any(root.rglob("PWNED")) and not Path("PWNED").exists(), "malicious: nothing ran")
+    finally:
+        shutil.rmtree(root, ignore_errors=True)
+
+
+def test_own_avatar():
+    """A picture the person put in ~/.face is never replaced or removed without a file left that holds it"""
+    print("== ~/.face: one the person set is never lost")
+    root, home, env, log = sandbox()
+    config = home / ".config/illogical-impulse/config.json"
+    face = home / ".face"
+    state = home / ".local/state/caelestia4"
+    library = home / ".local/share/caelestia4/presets"
+    shutil.copytree(HERE / "fixtures", library)
+    for pic in ("benign/wall.png", "benign/lock.jpg", "benign/avatar.png", "benign/cat.png"):
+        (library / pic).write_bytes(PNG + pic.encode())
+    preset_avatar = PNG + b"benign/avatar.png"
+    before, mine, mine2 = PNG + b"before any preset", PNG + b"mine, set later", PNG + b"mine, another one"
+
+    def fresh(first=before):
+        shutil.rmtree(state, ignore_errors=True)
+        shutil.rmtree(home / "Pictures", ignore_errors=True)
+        face.unlink(missing_ok=True)
+        config.write_text(json.dumps({"background": {"wallpaperPath": "", "widgets": {}}}))
+        if first is not None:
+            face.write_bytes(first)
+
+    def holders(picture, where=home):
+        """The files that hold this picture, whole"""
+        return [f for f in where.rglob("*") if f.is_file() and not f.is_symlink() and f.read_bytes() == picture]
+
+    def now():
+        return face.read_bytes() if face.exists() else None
+
+    def ran(*results):
+        return all(r.returncode == 0 for r in results)
+
+    try:
+        # undo: the avatar from before the preset comes back (none: none), over one set after the preset
+        for first, what in ((before, "there was one before the preset"), (None, "there was none before the preset")):
+            fresh(first)
+            r = run(env, "benign")
+            put = now() == preset_avatar
+            face.write_bytes(mine)
+            r2 = run(env, "--undo")
+            check(ran(r, r2) and put and now() in (first, mine), f"undo, {what}: it runs")
+            check(holders(mine), f"undo, {what}: the one set after the preset is still in a file")
+
+        # presets off: the same
+        for first, what in ((before, "there was one before"), (None, "there was none before")):
+            fresh(first)
+            r = run(env, "benign")
+            face.write_bytes(mine)
+            r2 = run(env, "--disable")
+            check(ran(r, r2) and now() in (first, mine), f"presets off, {what}: it runs")
+            check(holders(mine), f"presets off, {what}: the one set after the preset is still in a file")
+
+        # a workspace switch makes no backup, and its preset brings an avatar
+        fresh()
+        r = run(env, "nobar")
+        face.write_bytes(mine)
+        (state / "preset-workspaces.json").write_text('{"2": "benign"}\n')
+        r2 = run(env, "--workspace", "2")
+        check(ran(r, r2) and now() == preset_avatar, "a workspace switch: its preset's avatar is on")
+        check(holders(mine), "a workspace switch: the one set before it is still in a file")
+        # ... and a second one of the person's, later, doesn't take the first one's place
+        face.write_bytes(mine2)
+        r = run(env, "--undo")
+        check(ran(r) and holders(mine) and holders(mine2), "two pictures set one after the other: both are in a file")
+
+        # a link: what it leads to stays, and so do the contents when that file goes
+        fresh(None)
+        r = run(env, "benign")
+        target = home / "dotfiles/face.png"
+        target.parent.mkdir()
+        target.write_bytes(mine)
+        face.unlink()
+        face.symlink_to(target)
+        r2 = run(env, "--undo")
+        check(ran(r, r2) and target.read_bytes() == mine, "a linked ~/.face: the file behind it is untouched")
+        check(face.is_symlink() or holders(mine, state), "a linked ~/.face: it stays, or a file holds its contents")
+        shutil.rmtree(target.parent)
+
+        # nothing of the person's is there: nothing to keep. Neither the preset's avatar nor the one it put away
+        fresh()
+        results = [run(env, *a) for a in (("benign",), ("--undo",), ("benign",), ("--undo",))]
+        check(ran(*results) and now() == before, "the person set nothing since: the one from before is back")
+        check(not holders(preset_avatar, state), "and the preset's own avatar isn't kept")
+        check(len(holders(before, state)) <= 1, "and the one that is back isn't kept again each time")
     finally:
         shutil.rmtree(root, ignore_errors=True)
 
@@ -1699,6 +1790,7 @@ def main():
     test_end4pc_apply(mod)
     test_undo(mod)
     test_layout_setting(mod)
+    test_own_avatar()
     test_sync()
     test_gallery(mod, sys.argv[1:])
     test_end4pc_gallery(mod, sys.argv[1:])

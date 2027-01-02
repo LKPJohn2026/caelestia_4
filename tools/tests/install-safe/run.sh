@@ -8,6 +8,8 @@
 #      link and plain folders install as before, with what they replace in the backup; links inside hypr (custom/ and
 #      others) lose nothing behind them, and a folder linked to the clone's own is no reason to stop. A custom that is a
 #      link to nowhere stops it too, one that is a file goes to the backup
+#      Files the installer edits in place (custom/env.lua, xdph.conf, the portals' choice) or adds to (general.lua) that
+#      are links themselves stay links, and the edit is in the file behind them
 #   2. a native module that doesn't build: the installer stops before the shell is copied, on a first install and on an
 #      update, where both modules and the shell files of before stay. The same for the Caelestia plugin
 #   3. an account with a KWallet, whatever the wallet is called: no --password-store line is written; without one the
@@ -89,7 +91,12 @@ cat >"$bin/kreadconfig6" <<'SH'
 [ -n "$STUB_KSECRETD" ] || exit 127
 [ "$*" = "--file kwalletrc --group KSecretD --key Enabled" ] && echo "$STUB_KSECRETD"
 SH
-for name in ninja pkg-config fc-list localectl uwsm uwsm-app; do printf '#!/bin/sh\nexit 0\n' >"$bin/$name"; done
+# A keyboard only when a case names one
+cat >"$bin/localectl" <<'SH'
+#!/bin/sh
+[ -z "$STUB_KEYBOARD" ] || echo "   X11 Layout: $STUB_KEYBOARD"
+SH
+for name in ninja pkg-config fc-list uwsm uwsm-app; do printf '#!/bin/sh\nexit 0\n' >"$bin/$name"; done
 # Not there, whatever this computer has: the installer only warns without them
 for name in uv caelestia hyprctl hyprlock xdg-user-dir update-desktop-database notify-send; do
   printf '#!/bin/sh\nexit 127\n' >"$bin/$name"
@@ -121,7 +128,7 @@ run_in() {
   local h=$1 script=$2; shift 2
   rc=0
   env -i PATH="$bin:$PATH" HOME="$h" LANG=C.UTF-8 GIT_CEILING_DIRECTORIES="$tmp" STUB_LOG="$tmp/systemctl.log" \
-    STUB_NATIVE_FAILS="" STUB_PLUGIN_FAILS="" STUB_KSECRETD="" STUB_BUILD=one "$@" bash "$script" >"$out" 2>&1 || rc=$?
+    STUB_NATIVE_FAILS="" STUB_PLUGIN_FAILS="" STUB_KSECRETD="" STUB_KEYBOARD="" STUB_BUILD=one "$@" bash "$script" >"$out" 2>&1 || rc=$?
 }
 install_main() { local h=$1; shift; run_in "$h" "$clone/tools/install-main.sh" "$@"; }
 # Every file, folder and link under a folder, with the files' contents
@@ -280,6 +287,42 @@ for how in folder file; do
   same "custom/env.lua behind a link ($how): the backup holds it as it was" "$(cat "$home"/.local/state/caelestia4/backup-*/.config/hypr/custom/env.lua 2>/dev/null)" "-- own env"
 done
 
+# Files of the person's own that are links: the lines of earlier versions are taken out of the file behind the link, and the
+# link stays one. sed -i alone puts a new file in the link's place, and the dotfiles behind it get no more changes
+new_home
+portal=org.freedesktop.impl.portal
+mkdir -p "$home/dotfiles" "$home/.config/hypr/custom" "$home/.config/uwsm/env-hyprland.d" "$home/.config/xdg-desktop-portal"
+cat >"$home/dotfiles/env.lua" <<'LUA'
+-- own env, first line
+-- caelestia4: render on the GPU that drives the monitor (RTX 5090)
+hl.env("AQ_DRM_DEVICES", "/dev/dri/card1")
+-- own env, in between
+-- caelestia4: render on the GPU that drives the monitor
+hl.env("AQ_DRM_DEVICES", "/dev/dri/nvidia-dgpu")
+-- own env, last line
+LUA
+echo "-- own general" >"$home/dotfiles/general.lua"
+printf '# caelestia4: the share picker\nscreencopy {\n    custom_picker_binary = /own/picker\n}\n' >"$home/dotfiles/xdph.conf"
+printf '# own portals\n[preferred]\n%s.FileChooser = kde\n' "$portal" >"$home/dotfiles/portals.conf"
+echo 'export AQ_DRM_DEVICES=/dev/dri/own' >"$home/.config/uwsm/env-hyprland.d/caelestia4-local.sh"
+cp "$home/dotfiles/env.lua" "$tmp/env-before.lua"
+declare -A linked_files=([env.lua]=hypr/custom/env.lua [general.lua]=hypr/custom/general.lua [xdph.conf]=hypr/xdph.conf
+  [portals.conf]=xdg-desktop-portal/hyprland-portals.conf)
+for f in "${!linked_files[@]}"; do ln -s "$home/dotfiles/$f" "$home/.config/${linked_files[$f]}"; done
+install_main "$home" STUB_KEYBOARD=de
+same "linked files: the installer runs" "$rc" 0
+for f in env.lua general.lua xdph.conf portals.conf; do
+  same "linked files: ${linked_files[$f]} is still the link" "$(readlink "$home/.config/${linked_files[$f]}")" "$home/dotfiles/$f"
+done
+same "linked files: env.lua behind the link lost the two old settings and nothing else" \
+  "$(grep -E 'own env|AQ_DRM_DEVICES|render on' "$home/dotfiles/env.lua")" $'-- own env, first line\n-- own env, in between\n-- own env, last line'
+check "linked files: and has the line every install adds" grep -q QML_IMPORT_PATH "$home/dotfiles/env.lua"
+check "linked files: general.lua behind the link has the keyboard" grep -q 'kb_layout = "de"' "$home/dotfiles/general.lua"
+check "linked files: and the person's line" grep -qxF -- "-- own general" "$home/dotfiles/general.lua"
+check "linked files: xdph.conf behind the link has the new option" grep -q allow_token_by_default "$home/dotfiles/xdph.conf"
+check "linked files: the portals' file behind the link has the new file chooser" grep -qxF "$portal.FileChooser = wormhole;gtk" "$home/dotfiles/portals.conf"
+check "linked files: the backup holds env.lua as it was" cmp -s "$tmp/env-before.lua" "$home"/.local/state/caelestia4/backup-*/.config/hypr/custom/env.lua
+
 # custom/env.lua as a link that can't be written through: reported, and the rest is installed
 new_home
 mkdir -p "$home/.config/hypr/custom"
@@ -288,6 +331,19 @@ install_main "$home"
 same "custom/env.lua as a link to nowhere: the installer runs" "$rc" 0
 check "custom/env.lua as a link to nowhere: it says so" said "couldn't update $home/.config/hypr/custom/env.lua"
 same "custom/env.lua as a link to nowhere: the backup has the link" "$(readlink "$home"/.local/state/caelestia4/backup-*/.config/hypr/custom/env.lua)" "$home/dotfiles/gone/env.lua"
+
+# The portals' file as a link to one that can't be written, and without the newer pins: reported, and the rest is installed
+new_home
+mkdir -p "$home/.config/xdg-desktop-portal" "$home/store"
+printf '# own portals\n[preferred]\n%s.FileChooser = kde\n' "$portal" >"$home/store/portals.conf"
+ln -s "$home/store/portals.conf" "$home/.config/xdg-desktop-portal/hyprland-portals.conf"
+chmod 444 "$home/store/portals.conf"; chmod 555 "$home/store"
+install_main "$home"
+chmod 755 "$home/store"
+same "the portals' file locked behind a link: the installer runs" "$rc" 0
+check "the portals' file locked behind a link: it says so" said "hyprland-portals.conf can't be written"
+same "the portals' file locked behind a link: the file is as it was" "$(cat "$home/store/portals.conf")" "# own portals"$'\n'"[preferred]"$'\n'"$portal.FileChooser = kde"
+check "the portals' file locked behind a link: what comes after it is installed" test -f "$home/.config/hyprland-mimeapps.list"
 
 # ii linked to the clone's own folder (docs/install.md names it): nothing to replace, nothing to lose
 new_home

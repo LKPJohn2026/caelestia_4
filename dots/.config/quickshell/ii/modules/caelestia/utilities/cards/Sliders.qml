@@ -30,12 +30,15 @@ StyledRect {
         spacing: Tokens.spacing.small
 
         SliderRow {
+            // only where this screen's brightness can be set (a monitor with DDC, a built-in panel's backlight) and its
+            // level was read: adapters/Brightness.qml
             visible: root.monitor?.ready ?? false
             icon: "light_mode"
             tip: Tr.tr("Brightness")
             value: root.monitor?.brightness ?? 0
             onMoved: v => root.monitor?.setBrightness(v)
-            onStep: up => up ? Brightness.increaseBrightness() : Brightness.decreaseBrightness()
+            // this screen's, as the slider: the keys' step would go to the focused screen
+            onStep: up => root.monitor?.setBrightness(root.monitor.brightness + (up ? 1 : -1) * GlobalConfig.services.brightnessIncrement)
         }
 
         SliderRow {

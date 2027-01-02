@@ -115,7 +115,7 @@ and folders** turns this off.
 | Keep awake (idle inhibit) card | ✅ C | one control; end-4's idle toggle merged into it |
 | Screen recorder card + recordings list (play, open folder, delete) | ✅ C | + a red sign on the bar while a recording runs, however it was started, with pause and stop in its popout |
 | Eye protection: night light, schedule, warmth, gamma, anti-flashbang | ✅ E→C | |
-| Sliders: brightness, volume, mic | ✅ E→C | |
+| Sliders: brightness, volume, mic | ✅ E→C | brightness only on a screen where it can be set: a monitor with DDC (on its own scale), a built-in panel's backlight, an Apple display; never a keyboard's or another light |
 | System card: uptime, reload, settings, session | ✅ E→C | reload now restarts the unit |
 
 ### Sidebar (right) and notifications
@@ -128,7 +128,7 @@ and folders** turns this off.
 ### OSD, session, window info, misc
 | Feature | Status | Notes |
 |---|---|---|
-| OSD for volume, brightness, mic | ✅ C | + gamma slider (end-4) |
+| OSD for volume, brightness, mic | ✅ C | + gamma slider (end-4); brightness as in the sliders |
 | Session menu: logout, shutdown, reboot, hibernate | ✅ C | + lock, sleep, firmware reboot (only where the computer can), task manager, warnings (end-4); a refused shutdown or restart closes no app and says why |
 | Window info (Super+Alt+… / active window popout): preview, details, actions | ✅ C | |
 | Battery monitor (low / critical warnings, auto-hibernate) | ✅ C | |

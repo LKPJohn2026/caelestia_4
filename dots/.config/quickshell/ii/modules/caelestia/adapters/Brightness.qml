@@ -5,6 +5,10 @@ pragma ComponentBehavior: Bound
 // DDC/CI bus): end-4's Brightness must not be instantiated. Keys: caelestia:brightnessUp/Down; IPC target "brightness"
 // (get / set, brightnessctl-style values such as +5% or 10%-). end-4's DDC anti-flashbang dimming isn't available
 // here; the anti-flashbang quick toggle uses end-4's shader, which doesn't need it.
+// caelestia4: a screen has brightness (Monitor.ready) only once its own level was read: an Apple display, a monitor with
+// DDC, or a built-in panel through the backlight. Every other screen has none: nothing is shown for it and nothing is
+// written. brightnessctl is always given --class=backlight: without a class it takes the first light of any kind, a
+// keyboard's or a network card's where there is no backlight.
 
 import QtQuick
 import Quickshell
@@ -52,14 +56,23 @@ Singleton {
         return monitors.find(m => m.modelData.name === query); // qmllint disable missing-property
     }
 
+    // caelestia4: the screen the brightness keys move: the focused one, or the built-in panel when that one has no
+    // brightness (a laptop's keys go on working with the focus on an outside screen)
+    function keyMonitor(): var {
+        const active = getMonitor("active");
+        if (active?.ready)
+            return active;
+        return monitors.find(m => m.ready && m.control === "backlight") ?? null; // qmllint disable missing-property
+    }
+
     function increaseBrightness(): void {
-        const monitor = getMonitor("active");
+        const monitor = keyMonitor();
         if (monitor)
             monitor.setBrightness(monitor.brightness + GlobalConfig.services.brightnessIncrement);
     }
 
     function decreaseBrightness(): void {
-        const monitor = getMonitor("active");
+        const monitor = keyMonitor();
         if (monitor)
             monitor.setBrightness(monitor.brightness - GlobalConfig.services.brightnessIncrement);
     }
@@ -90,10 +103,12 @@ Singleton {
 
         command: ["ddcutil", "detect", "--brief"]
         stdout: StdioCollector {
+            // caelestia4: a display without a bus or a connector in its block is left out: it threw here, and then no
+            // monitor had DDC
             onStreamFinished: root.ddcMonitors = text.trim().split("\n\n").filter(d => d.startsWith("Display ")).map(d => ({
-                        busNum: d.match(/I2C bus:[ ]*\/dev\/i2c-([0-9]+)/)[1],
-                        connector: d.match(/DRM connector:\s+(.*)/)[1].replace(/^card\d+-/, "") // strip "card1-"
-                    }))
+                        busNum: d.match(/I2C bus:[ ]*\/dev\/i2c-([0-9]+)/)?.[1] ?? "",
+                        connector: (d.match(/DRM connector:\s+(.*)/)?.[1] ?? "").trim().replace(/^card\d+-/, "") // strip "card1-"
+                    })).filter(d => d.busNum !== "" && d.connector !== "")
         }
     }
 
@@ -120,7 +135,8 @@ Singleton {
 
         // Allows searching by active/model/serial/id/name
         function getFor(query: string): real {
-            return root.getMonitor(query)?.brightness ?? -1;
+            const monitor = root.getMonitor(query);
+            return monitor?.ready ? monitor.brightness : -1;
         }
 
         function set(value: string): string {
@@ -132,6 +148,8 @@ Singleton {
             const monitor = root.getMonitor(query);
             if (!monitor)
                 return "Invalid monitor: " + query;
+            if (!monitor.ready)
+                return `Monitor ${monitor.modelData.name} has no brightness that can be set`;
 
             let targetBrightness;
             if (value.endsWith("%-")) {
@@ -174,21 +192,50 @@ Singleton {
         readonly property bool isDdc: ddcInfo !== null
         readonly property string busNum: ddcInfo?.busNum ?? ""
         readonly property bool isAppleDisplay: root.appleDisplayPresent && (modelData?.model.startsWith("StudioDisplay") ?? false)
+        // caelestia4: what sets this screen's brightness. A built-in panel is known by its kind of connector; any
+        // other screen without DDC has none ("": the backlight is the panel's, not an outside screen's)
+        readonly property string control: isAppleDisplay ? "apple" : isDdc ? "ddc" : /^(eDP|LVDS|DSI)-/.test(modelData?.name ?? "") ? "backlight" : ""
+        // the maximum on the screen's own scale (DDC monitors differ: 100, 255...), 0 until a level was read
+        property int rawMax: 0
+        readonly property bool ready: control !== "" && rawMax > 0
+        property bool readAgain: false // what to read changed while a reading ran
+        // A monitor with DDC may not answer at once (still waking at login, a busy bus): it is asked a few more times,
+        // or it would stay without brightness until the screens change
+        property int readsLeft: 0
         property real brightness
         property real queuedBrightness: NaN
 
         readonly property Process initProc: Process {
             stdout: StdioCollector {
                 onStreamFinished: {
-                    if (monitor.isAppleDisplay) {
-                        const val = parseInt(text.trim());
-                        monitor.brightness = val / 101;
-                    } else {
-                        const [, , , cur, max] = text.split(" ");
-                        monitor.brightness = parseInt(cur) / parseInt(max);
+                    if (monitor.readAgain)
+                        return; // asked of what this screen was before
+                    let cur, max;
+                    if (monitor.control === "apple")
+                        [cur, max] = [parseInt(text.match(/(\d+)\s*$/)?.[1]), 101]; // asdbctl writes "brightness 45"
+                    else if (monitor.control !== "")
+                        [cur, max] = text.trim().split(/\s+/).slice(3).map(v => /^\d+$/.test(v) ? parseInt(v) : NaN);
+                    // an answer that isn't a level (no such device, a monitor that doesn't speak DDC): no brightness
+                    if (!(max > 0) || !(cur >= 0)) {
+                        if (monitor.control === "ddc" && monitor.readsLeft > 0) {
+                            monitor.readsLeft -= 1;
+                            monitor.retry.restart();
+                        }
+                        return;
                     }
+                    monitor.brightness = Math.min(1, cur / max);
+                    monitor.rawMax = max;
                 }
             }
+            onRunningChanged: {
+                if (!running && monitor.readAgain)
+                    monitor.read();
+            }
+        }
+
+        readonly property Timer retry: Timer {
+            interval: 2000
+            onTriggered: monitor.read()
         }
 
         readonly property Timer timer: Timer {
@@ -202,6 +249,8 @@ Singleton {
         }
 
         function setBrightness(value: real): void {
+            if (!ready)
+                return;
             value = Math.max(0, Math.min(1, value));
             const rounded = Math.round(value * 100);
             if (Math.round(brightness * 100) === rounded)
@@ -214,29 +263,45 @@ Singleton {
 
             brightness = value;
 
-            if (isAppleDisplay)
+            if (control === "apple")
                 Quickshell.execDetached(["asdbctl", "set", rounded]);
-            else if (isDdc)
-                Quickshell.execDetached(["ddcutil", "-b", busNum, "setvcp", "10", rounded]);
+            else if (control === "ddc")
+                Quickshell.execDetached(["ddcutil", "-b", busNum, "setvcp", "10", Math.round(value * rawMax)]); // on the monitor's own scale
             else
-                Quickshell.execDetached(["brightnessctl", "s", `${rounded}%`]);
+                Quickshell.execDetached(["brightnessctl", "--class=backlight", "s", `${rounded}%`]);
 
             if (isDdc)
                 timer.restart();
         }
 
         function initBrightness(): void {
-            if (isAppleDisplay)
+            rawMax = 0; // none until this reading says so
+            readsLeft = 3;
+            retry.stop();
+            read();
+        }
+
+        function read(): void {
+            if (initProc.running) {
+                readAgain = true; // its answer is of the old command: dropped, and read anew when it ends
+                return;
+            }
+            readAgain = false;
+            // (DDC without a bus: the bus number follows in a moment, and is read then)
+            if (control === "" || (control === "ddc" && busNum === ""))
+                return;
+            if (control === "apple")
                 initProc.command = ["asdbctl", "get"];
-            else if (isDdc)
+            else if (control === "ddc")
                 initProc.command = ["ddcutil", "-b", busNum, "getvcp", "10", "--brief"];
             else
-                initProc.command = ["sh", "-c", "echo a b c $(brightnessctl g) $(brightnessctl m)"];
+                initProc.command = ["sh", "-c", "echo a b c $(brightnessctl --class=backlight g) $(brightnessctl --class=backlight m)"];
 
             initProc.running = true;
         }
 
         onBusNumChanged: initBrightness()
+        onControlChanged: initBrightness()
         Component.onCompleted: initBrightness()
     }
 }

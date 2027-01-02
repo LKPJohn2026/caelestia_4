@@ -90,7 +90,8 @@ Item {
 
         // Brightness
         WrappedLoader {
-            shouldBeActive: Config.osd.enableBrightness
+            // caelestia4: only on a screen whose brightness can be set (adapters/Brightness.qml)
+            shouldBeActive: Config.osd.enableBrightness && (root.monitor?.ready ?? false)
 
             sourceComponent: CustomMouseArea {
                 function onWheel(event: WheelEvent) {
