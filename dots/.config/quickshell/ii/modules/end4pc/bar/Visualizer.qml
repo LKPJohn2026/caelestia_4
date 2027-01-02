@@ -1,4 +1,4 @@
-// Ported from pctrade/end4-pC fdbcc08 (GPL-3.0-or-later as upstream), modules/ii/bar/Visualizer.qml; caelestia4 changes: levels from End4PcState.visualizerPoints (Caelestia's cava, held only while a layout uses it), reads end4pc.bar and End4PcAppearance
+// Ported from pctrade/end4-pC fdbcc08 (GPL-3.0), modules/ii/bar/Visualizer.qml; caelestia4 changes: levels from End4PcState.visualizerPoints (Caelestia's cava, held only while a layout uses it), reads end4pc.bar and End4PcAppearance
 import QtQuick
 import QtQuick.Layouts
 import Quickshell.Services.Mpris

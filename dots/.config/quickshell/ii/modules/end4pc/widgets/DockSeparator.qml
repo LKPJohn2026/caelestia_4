@@ -1,4 +1,4 @@
-// Ported from pctrade/end4-pC fdbcc08 (GPL-3.0-or-later as upstream), modules/common/widgets/DockSeparator.qml; caelestia4 changes: DockStyle from qs.modules.end4pc.dock
+// Ported from pctrade/end4-pC fdbcc08 (GPL-3.0), modules/common/widgets/DockSeparator.qml; caelestia4 changes: DockStyle from qs.modules.end4pc.dock
 import qs.modules.common
 import qs.modules.end4pc.dock
 import QtQuick

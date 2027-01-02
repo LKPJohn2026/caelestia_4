@@ -1,4 +1,4 @@
-// Ported from pctrade/end4-pC fdbcc08 (GPL-3.0-or-later as upstream), modules/ii/frame/ScreenFrame.qml; caelestia4 changes: one edge of the frame, drawn inside Caelestia's own exclusion window for that edge (no windows of its own), reads end4pc.bar/end4pc.dock, visibility shared with the bar (BarControl), hover state in End4PcState
+// Ported from pctrade/end4-pC fdbcc08 (GPL-3.0), modules/ii/frame/ScreenFrame.qml; caelestia4 changes: one edge of the frame, drawn inside Caelestia's own exclusion window for that edge (no windows of its own), reads end4pc.bar/end4pc.dock, visibility shared with the bar (BarControl), hover state in End4PcState
 pragma ComponentBehavior: Bound
 
 import QtQuick

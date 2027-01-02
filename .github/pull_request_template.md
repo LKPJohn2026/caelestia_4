@@ -1,6 +1,6 @@
 <!--
 One change per pull request. Please read .github/CONTRIBUTING.md and SCOPE.md first.
-The title becomes the commit message: "Area: what changed".
+The title becomes the commit message: a whole sentence that says what is different for the user.
 -->
 
 ## What changes

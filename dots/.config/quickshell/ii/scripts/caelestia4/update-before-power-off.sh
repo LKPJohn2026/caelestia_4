@@ -51,7 +51,7 @@ battery_min_charging=15
 
 say() { printf '\e[1;32m:: %s\e[0m\n' "$*"; }
 warn() { printf '\e[1;33m:: %s\e[0m\n' "$*"; }
-notify() { command -v notify-send >/dev/null && notify-send -a "caelestia-shell" -u "$1" "$2" "${3:-}"; return 0; }
+notify() { command -v notify-send >/dev/null && notify-send -a "Shell" -u "$1" "$2" "${3:-}"; return 0; }
 phase() { printf '%s\n' "$1" >"$ctl/phase.new" && mv -f "$ctl/phase.new" "$ctl/phase"; }
 
 # Whether the battery allows an update: yes with no battery (a desktop), with a charger and at least

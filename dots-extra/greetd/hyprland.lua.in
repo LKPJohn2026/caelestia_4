@@ -27,7 +27,7 @@ hl.config({
 hl.env("XCURSOR_THEME", "Bibata-Modern-Classic")
 hl.env("XCURSOR_SIZE", "24")
 -- No portals for ReGreet (GTK 4): the greeter user has no portals config, and GTK asking for them started
--- xdg-desktop-portal(-hyprland) and wormhole as "greeter", which crashed at each login (coredumps, UID 948)
+-- xdg-desktop-portal(-hyprland) and wormhole as "greeter", which crashed at each login
 hl.env("GDK_DEBUG", "no-portals")
 
 hl.on("hyprland.start", function()

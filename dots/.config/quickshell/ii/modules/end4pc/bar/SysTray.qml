@@ -1,4 +1,4 @@
-// Ported from pctrade/end4-pC fdbcc08 (GPL-3.0-or-later as upstream), modules/ii/bar/SysTray.qml; caelestia4 changes: reads end4pc.bar and End4PcAppearance, PcRippleButton and the fork's StyledPopup, no style editor, a click on the bar reaches it while a menu or the overflow popup is open, Escape closes them, the focus grab is the bar's (BarPressWatch), the popup closes when an icon in it opens its app, and no tooltip shows over the app list's menu
+// Ported from pctrade/end4-pC fdbcc08 (GPL-3.0), modules/ii/bar/SysTray.qml; caelestia4 changes: reads end4pc.bar and End4PcAppearance, PcRippleButton and the fork's StyledPopup, no style editor, a click on the bar reaches it while a menu or the overflow popup is open, Escape closes them, the focus grab is the bar's (BarPressWatch), the popup closes when an icon in it opens its app, and no tooltip shows over the app list's menu
 import QtQuick
 import QtQuick.Layouts
 import Quickshell

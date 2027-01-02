@@ -60,7 +60,10 @@ first: it says what the fork covers and when to ask before writing code.
   `tools/i18n/caelestia-<lang>.po` for `Tr.tr`. `tools/i18n-missing.py --all --strict` lists what is missing or broken,
   and CI's Lint job runs it. If you can't write a language, say so in the pull request: the maintainer adds it before
   merging.
-- **Commit messages** follow the history: `Area: what changed`, e.g. `Lock: hide the password box after 10 s`.
+- **Texts say what a thing is**, not which project it came from: "the standard bar", "the preset's bar", "the classic
+  clock". The credits are in the README and on Nexus > About. `tools/tests/one-voice` checks it.
+- **Titles and commit messages** are whole sentences that say what is different now, as in the history, e.g.
+  `The launcher finds files and folders in your own folders by their names`.
 - Pull requests are **squash-merged** by the maintainer into one signed commit, so you don't need to sign or tidy your
   commits. The pull request title becomes that commit's message.
 

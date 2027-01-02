@@ -1,4 +1,4 @@
-// Ported from pctrade/end4-pC fdbcc08 (GPL-3.0-or-later as upstream), services/WM.qml and services/HyprlandBackend.qml; caelestia4 changes: Hyprland only (the Niri backend and compositor detection dropped), the backend folded in, dispatch arguments checked
+// Ported from pctrade/end4-pC fdbcc08 (GPL-3.0), services/WM.qml and services/HyprlandBackend.qml; caelestia4 changes: Hyprland only (the Niri backend and compositor detection dropped), the backend folded in, dispatch arguments checked
 pragma Singleton
 pragma ComponentBehavior: Bound
 

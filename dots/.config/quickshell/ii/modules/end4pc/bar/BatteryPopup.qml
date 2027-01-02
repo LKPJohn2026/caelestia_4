@@ -1,4 +1,4 @@
-// Ported from pctrade/end4-pC fdbcc08 (GPL-3.0-or-later as upstream), modules/ii/bar/BatteryPopup.qml; caelestia4 changes: the port's StyledPopup and ResourceCard, charge cycles from End4PcBattery
+// Ported from pctrade/end4-pC fdbcc08 (GPL-3.0), modules/ii/bar/BatteryPopup.qml; caelestia4 changes: the port's StyledPopup and ResourceCard, charge cycles from End4PcBattery
 import qs.modules.end4pc.services
 import qs.modules.end4pc.widgets
 import qs.modules.common

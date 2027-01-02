@@ -1,4 +1,4 @@
-// Ported from pctrade/end4-pC fdbcc08 (GPL-3.0-or-later as upstream), modules/ii/bar/DocktoPanel.qml; caelestia4 changes: reads end4pc.bar and end4pc.dock and End4PcAppearance, launches only through TaskbarApps (AppLauncher, installed desktop entry), no fuzzy entry lookup, pins without an entry hidden, a right click opens the dock's menu (no pin or unpin at once), reorder through DockPins and pin and unpin through that menu (kept per preset), PcRippleButton, no style editor
+// Ported from pctrade/end4-pC fdbcc08 (GPL-3.0), modules/ii/bar/DocktoPanel.qml; caelestia4 changes: reads end4pc.bar and end4pc.dock and End4PcAppearance, launches only through TaskbarApps (AppLauncher, installed desktop entry), no fuzzy entry lookup, pins without an entry hidden, a right click opens the dock's menu (no pin or unpin at once), reorder through DockPins and pin and unpin through that menu (kept per preset), PcRippleButton, no style editor
 import qs
 import qs.services
 import qs.modules.common

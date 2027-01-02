@@ -1,4 +1,4 @@
-// Ported from pctrade/end4-pC fdbcc08 (GPL-3.0-or-later as upstream), modules/ii/bar/WeatherPopup.qml; caelestia4 changes: the port's StyledPopup, WeatherCard from this folder, the owner's weather service
+// Ported from pctrade/end4-pC fdbcc08 (GPL-3.0), modules/ii/bar/WeatherPopup.qml; caelestia4 changes: the port's StyledPopup, WeatherCard from this folder, the owner's weather service
 import qs.services
 import qs.modules.common
 import qs.modules.common.widgets

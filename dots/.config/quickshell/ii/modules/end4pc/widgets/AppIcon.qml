@@ -1,4 +1,4 @@
-// Ported from pctrade/end4-pC fdbcc08 (GPL-3.0-or-later as upstream), modules/common/widgets/AppIcon.qml; caelestia4 changes: Quickshell's IconImage instead of Kirigami's Icon, no cross-fade
+// Ported from pctrade/end4-pC fdbcc08 (GPL-3.0), modules/common/widgets/AppIcon.qml; caelestia4 changes: Quickshell's IconImage instead of Kirigami's Icon, no cross-fade
 import QtQuick
 import Quickshell.Widgets
 

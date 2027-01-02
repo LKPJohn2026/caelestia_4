@@ -1,4 +1,4 @@
-// Ported from pctrade/end4-pC fdbcc08 (GPL-3.0-or-later as upstream), modules/ii/bar/BarGroup.qml (the hover of its item); caelestia4 changes: new helper: the hover hook that opens Caelestia's bar popout for a bar item
+// Ported from pctrade/end4-pC fdbcc08 (GPL-3.0), modules/ii/bar/BarGroup.qml (the hover of its item); caelestia4 changes: new helper: the hover hook that opens Caelestia's bar popout for a bar item
 pragma ComponentBehavior: Bound
 
 import QtQuick

@@ -749,10 +749,10 @@ QtObject {
             },
             "e4:tray.monochromeIcons": {
                 route: "panels/taskbar/tray",
-                section: Tr.mark("End-4 bar and lock screen"),
-                title: Tr.mark("Grey icons on the end-4 bar and lock screen"),
-                desc: Tr.mark("Tray icons on a preset's end-4 bar and on the lock screen are shown in grey. The Caelestia bar uses Recolour icons above"),
-                keywords: [Tr.mark("tray"), Tr.mark("monochrome"), Tr.mark("grey"), Tr.mark("gray"), Tr.mark("icons"), Tr.mark("end-4"), Tr.mark("lock screen")],
+                section: Tr.mark("Preset's bar and lock screen"),
+                title: Tr.mark("Grey icons on a preset's bar and the lock screen"),
+                desc: Tr.mark("Tray icons on a preset's bar and on the lock screen are shown in grey. The standard bar uses Recolour icons above"),
+                keywords: [Tr.mark("tray"), Tr.mark("monochrome"), Tr.mark("grey"), Tr.mark("gray"), Tr.mark("icons"), Tr.mark("end-4"), Tr.mark("preset"), Tr.mark("lock screen")],
                 type: "bool"
             },
             // caelestia4: end-4's pinning, through services/TrayService.qml (pin from an icon's menu or middle-click it).
@@ -760,7 +760,7 @@ QtObject {
             "e4:tray.invertPinnedItems": {
                 route: "panels/taskbar/tray",
                 title: Tr.mark("Swap pinned and unpinned"),
-                desc: Tr.mark("Flips which icons stay on the bar and which go behind the expand arrow. Also used by a preset's end-4 bar and the lock screen tray"),
+                desc: Tr.mark("Flips which icons stay on the bar and which go behind the expand arrow. Also used by a preset's bar and the lock screen tray"),
                 keywords: [Tr.mark("tray"), Tr.mark("pin"), Tr.mark("pinned"), Tr.mark("invert"), Tr.mark("swap"), Tr.mark("overflow")],
                 type: "bool",
                 advanced: true
@@ -768,8 +768,8 @@ QtObject {
             "e4:tray.pinnedItems": {
                 route: "panels/taskbar/tray",
                 title: Tr.mark("Pin list"),
-                desc: Tr.mark("Tray item ids that pinning adds and removes. They stay on the bar, or go behind the expand arrow while “Swap pinned and unpinned” is on. Also used by a preset's end-4 bar and the lock screen tray"),
-                keywords: [Tr.mark("tray"), Tr.mark("pin"), Tr.mark("pinned"), Tr.mark("items"), Tr.mark("ids"), Tr.mark("end-4"), Tr.mark("lock screen")],
+                desc: Tr.mark("Tray item ids that pinning adds and removes. They stay on the bar, or go behind the expand arrow while “Swap pinned and unpinned” is on. Also used by a preset's bar and the lock screen tray"),
+                keywords: [Tr.mark("tray"), Tr.mark("pin"), Tr.mark("pinned"), Tr.mark("items"), Tr.mark("ids"), Tr.mark("end-4"), Tr.mark("preset"), Tr.mark("lock screen")],
                 type: "list",
                 advanced: true
             },
@@ -779,16 +779,16 @@ QtObject {
             "e4:tray.filterPassive": {
                 route: "panels/taskbar/tray",
                 title: Tr.mark("Hide idle tray icons"),
-                desc: Tr.mark("Icons that apps mark as idle stay hidden on a preset's end-4 bar and on the lock screen. The Caelestia bar always hides them"),
-                keywords: [Tr.mark("tray"), Tr.mark("idle"), Tr.mark("passive"), Tr.mark("hide"), Tr.mark("end-4"), Tr.mark("lock screen")],
+                desc: Tr.mark("Icons that apps mark as idle stay hidden on a preset's bar and on the lock screen. The standard bar always hides them"),
+                keywords: [Tr.mark("tray"), Tr.mark("idle"), Tr.mark("passive"), Tr.mark("hide"), Tr.mark("end-4"), Tr.mark("preset"), Tr.mark("lock screen")],
                 type: "bool",
                 advanced: true
             },
             "e4:tray.showItemId": {
                 route: "panels/taskbar/tray",
                 title: Tr.mark("Show item ids in tooltips"),
-                desc: Tr.mark("Adds each icon's id to its tooltip on a preset's end-4 bar and on the lock screen. Handy for the pin list and icon replacements"),
-                keywords: [Tr.mark("tray"), Tr.mark("id"), Tr.mark("tooltip"), Tr.mark("debug"), Tr.mark("end-4"), Tr.mark("lock screen")],
+                desc: Tr.mark("Adds each icon's id to its tooltip on a preset's bar and on the lock screen. Handy for the pin list and icon replacements"),
+                keywords: [Tr.mark("tray"), Tr.mark("id"), Tr.mark("tooltip"), Tr.mark("debug"), Tr.mark("end-4"), Tr.mark("preset"), Tr.mark("lock screen")],
                 type: "bool",
                 advanced: true
             },
@@ -1820,7 +1820,7 @@ QtObject {
             "x:panels.barInUse": {
                 route: "panels/presetBar",
                 title: Tr.mark("Bar in use"),
-                desc: Tr.mark("The Caelestia bar, or the end-4 bar and dock a preset brings"),
+                desc: Tr.mark("The standard bar, or the bar and dock a preset brings"),
                 keywords: [Tr.mark("bar"), Tr.mark("taskbar"), Tr.mark("end-4"), Tr.mark("preset"), Tr.mark("dock"), Tr.mark("island"), Tr.mark("dynamic island"), Tr.mark("frame"), Tr.mark("Super+J"), Tr.mark("hide bar"), Tr.mark("pins")],
                 type: "string",
                 noRow: true
@@ -1831,8 +1831,8 @@ QtObject {
                 route: "panels/presetBar",
                 section: Tr.mark("Your settings"),
                 title: Tr.mark("Dead pixel fix"),
-                desc: Tr.mark("Covers the 1 pixel gap Hyprland can leave at the right or bottom edge of a preset's end-4 bar"),
-                keywords: [Tr.mark("bar"), Tr.mark("pixel"), Tr.mark("gap"), Tr.mark("edge"), Tr.mark("end-4"), Tr.mark("workaround")],
+                desc: Tr.mark("Covers the 1 pixel gap Hyprland can leave at the right or bottom edge of a preset's bar"),
+                keywords: [Tr.mark("bar"), Tr.mark("pixel"), Tr.mark("gap"), Tr.mark("edge"), Tr.mark("end-4"), Tr.mark("preset"), Tr.mark("workaround")],
                 type: "bool"
             },
             // caelestia4: the owner's key (not the preset's): modules/end4pc/bar/PopoutControl.qml opens Caelestia's bar
@@ -1841,8 +1841,8 @@ QtObject {
             "e4:caelestia.presetBarPopouts": {
                 route: "panels/presetBar",
                 section: Tr.mark("Your settings"),
-                title: Tr.mark("Caelestia popouts on hover"),
-                desc: Tr.mark("Hovering a button of a preset's end-4 bar opens Caelestia's popout for it: volume, network, bluetooth, battery, keyboard layout, updates and the window title. Off: the end-4 bar's own tooltips"),
+                title: Tr.mark("Standard popouts on hover"),
+                desc: Tr.mark("Hovering a button of a preset's bar opens the standard bar's popout for it: volume, network, bluetooth, battery, keyboard layout, updates and the window title. Off: that bar's own tooltips"),
                 keywords: [Tr.mark("bar"), Tr.mark("popout"), Tr.mark("hover"), Tr.mark("tooltip"), Tr.mark("end-4"), Tr.mark("preset"), Tr.mark("volume"), Tr.mark("network"), Tr.mark("bluetooth"), Tr.mark("battery")],
                 type: "bool"
             }

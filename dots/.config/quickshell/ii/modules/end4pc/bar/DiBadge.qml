@@ -1,4 +1,4 @@
-// Ported from pctrade/end4-pC fdbcc08 (GPL-3.0-or-later as upstream), modules/ii/bar/DynamicIsland.qml; caelestia4 changes: the badge delegate in its own file, a ring with the time left for the pomodoro and the countdown, a red dot for a recording
+// Ported from pctrade/end4-pC fdbcc08 (GPL-3.0), modules/ii/bar/DynamicIsland.qml; caelestia4 changes: the badge delegate in its own file, a ring with the time left for the pomodoro and the countdown, a red dot for a recording
 import QtQuick
 import qs.modules.common
 import qs.modules.common.functions

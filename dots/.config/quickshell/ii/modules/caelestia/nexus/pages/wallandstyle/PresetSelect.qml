@@ -515,7 +515,7 @@ PageBase {
             first: true
             disabled: root.runProc.running
             text: Tr.tr("Use presets")
-            subtext: root.toggling ? root.status : root.toggleStatus || (root.presetsOn ? Tr.tr("A preset sets the wallpaper, widgets, colours, lock screen and avatar, and some bring their own bar and dock") : Tr.tr("Off: your own wallpaper, widgets and colours, with the Caelestia bar; presets aren't applied"))
+            subtext: root.toggling ? root.status : root.toggleStatus || (root.presetsOn ? Tr.tr("A preset sets the wallpaper, widgets, colours, lock screen and avatar, and some bring their own bar and dock") : Tr.tr("Off: your own wallpaper, widgets and colours, with the standard bar; presets aren't applied"))
             value: root.toggling ? root.toggleTo : root.presetsOn
             onToggled: root.setPresetsOn(checked)
 
@@ -551,7 +551,7 @@ PageBase {
                 Layout.leftMargin: Tokens.padding.small
                 Layout.bottomMargin: Tokens.spacing.small
                 visible: !root.presetsOn
-                text: Tr.tr("Your own layout is shown: the widgets you pick in Wallpaper & style > Widgets on the desktop, and the Caelestia bar. Turn presets on to apply one again (the last one comes back).")
+                text: Tr.tr("Your own layout is shown: the widgets you pick in Wallpaper & style > Widgets on the desktop, and the standard bar. Turn presets on to apply one again (the last one comes back).")
                 color: Colours.palette.m3outline
                 font: Tokens.font.label.medium
                 wrapMode: Text.WordWrap
@@ -563,7 +563,7 @@ PageBase {
                 Layout.bottomMargin: Tokens.spacing.small
                 visible: root.presetsOn && Config.dashboard.enabled
                 // caelestia4: with a preset's end-4 bar up the dashboard does not open at all (drawers/Interactions.qml)
-                text: E4PC.End4PcState.caelestiaHidden ? Tr.tr("While the preset's end-4 bar is up the dashboard doesn't open: Super+M expands the dynamic island.") : Tr.tr("With presets on, the screen's top edge doesn't open the dashboard: Super+M does.")
+                text: E4PC.End4PcState.caelestiaHidden ? Tr.tr("While the preset's bar is up the dashboard doesn't open: Super+M expands the dynamic island.") : Tr.tr("With presets on, the screen's top edge doesn't open the dashboard: Super+M does.")
                 color: Colours.palette.m3outline
                 font: Tokens.font.label.medium
                 wrapMode: Text.WordWrap
@@ -694,9 +694,9 @@ PageBase {
                     barTag: {
                         switch (root.barOf[modelData]) {
                         case "end4":
-                            return Tr.tr("end-4 bar");
+                            return Tr.tr("Own bar");
                         case "caelestia":
-                            return Tr.tr("Caelestia bar");
+                            return Tr.tr("Standard bar");
                         }
                         return "";
                     }

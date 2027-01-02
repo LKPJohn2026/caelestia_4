@@ -1,4 +1,4 @@
-// Ported from pctrade/end4-pC fdbcc08 (GPL-3.0-or-later as upstream), services/TaskbarApps.qml and modules/common/widgets/DragApps.qml (their pin writes); caelestia4 changes: new helper: every dock pin change shows at once and is kept for the preset in use through preset-import --set-pins (argv only), pins only for apps with an installed desktop entry
+// Ported from pctrade/end4-pC fdbcc08 (GPL-3.0), services/TaskbarApps.qml and modules/common/widgets/DragApps.qml (their pin writes); caelestia4 changes: new helper: every dock pin change shows at once and is kept for the preset in use through preset-import --set-pins (argv only), pins only for apps with an installed desktop entry
 pragma Singleton
 pragma ComponentBehavior: Bound
 

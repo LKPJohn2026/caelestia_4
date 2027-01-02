@@ -20,7 +20,7 @@ Searcher {
             variant: "auto"
             icon: "auto_awesome"
             name: Tr.trCtx("Auto", "M3 scheme variant name")
-            description: Tr.tr("Pick the variant that suits the current wallpaper (end-4 default).")
+            description: Tr.tr("Pick the variant that suits the current wallpaper (the default).")
         },
         Variant {
             variant: "tonalspot"

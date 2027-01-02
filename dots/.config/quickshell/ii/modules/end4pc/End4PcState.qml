@@ -1,4 +1,4 @@
-// Ported from pctrade/end4-pC fdbcc08 (GPL-3.0-or-later as upstream), GlobalStates.qml; caelestia4 changes: only the bar's and dock's extra states, plus the one gate that picks the end-4 or the Caelestia bar
+// Ported from pctrade/end4-pC fdbcc08 (GPL-3.0), GlobalStates.qml; caelestia4 changes: only the bar's and dock's extra states, plus the one gate that picks the end-4 or the Caelestia bar
 pragma Singleton
 pragma ComponentBehavior: Bound
 

@@ -18,7 +18,7 @@ PageBase {
 
         // caelestia4: what this page does while a preset's end-4 bar is up (common/PresetBarNote)
         PresetBarNote {
-            subtext: Tr.tr("These settings are for the Caelestia bar and apply again when it comes back.")
+            subtext: Tr.tr("These settings are for the standard bar and apply again when it comes back.")
         }
 
         // caelestia4: General and Style, as on the other taskbar pages

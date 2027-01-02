@@ -1,4 +1,4 @@
-// Ported from pctrade/end4-pC fdbcc08 (GPL-3.0-or-later as upstream), modules/ii/bar/DynamicIsland.qml (what its width moves by); caelestia4 changes: new helper: one step of a damped spring in place of a curve
+// Ported from pctrade/end4-pC fdbcc08 (GPL-3.0), modules/ii/bar/DynamicIsland.qml (what its width moves by); caelestia4 changes: new helper: one step of a damped spring in place of a curve
 .pragma library
 // caelestia4: one step of a damped spring, without Qt, so that node can test it (tools/tests/island-spring).
 // SpringValue.qml moves the dynamic island with it

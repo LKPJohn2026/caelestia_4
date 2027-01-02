@@ -67,11 +67,12 @@ migrate() {
   done
 }
 
-# ---- hypr/custom/env.lua. The comment lines are the ones the sed expressions match, read from them
-card1_comment=$(python3 -I "$here/extract.py" sed-address "$sed_card1")
+# ---- hypr/custom/env.lua. The comment above nvidia-dgpu is the one its sed expression matches, read from it
+# (the one above card1 as the version that wrote it did, 98c3d3912: it named one card on every computer)
+card1_comment="-- caelestia4: render on the GPU that drives the monitor (RTX 5090)"
 dgpu_comment=$(python3 -I "$here/extract.py" sed-address "$sed_dgpu")
-[[ $card1_comment == "-- caelestia4: "* && $dgpu_comment == "-- caelestia4: "* ]] \
-  || { echo "FAIL: couldn't read the comments ('$card1_comment', '$dgpu_comment')"; echo "install-migrations tests: FAILED"; exit 1; }
+[[ $dgpu_comment == "-- caelestia4: "* ]] \
+  || { echo "FAIL: couldn't read the comment ('$dgpu_comment')"; echo "install-migrations tests: FAILED"; exit 1; }
 card1='hl.env("AQ_DRM_DEVICES", "/dev/dri/card1")'
 dgpu='hl.env("AQ_DRM_DEVICES", "/dev/dri/nvidia-dgpu")'
 env_in="-- my own settings
@@ -127,6 +128,10 @@ hl.env(\"AQ_DRM_DEVICES\", \"/dev/dri/card0\")
 $dgpu
 -- a card1 line of my own
 $card1" step_both
+# The comment of the version after it, which only ever wrote nvidia-dgpu: a card1 under it is the person's own
+chosen="-- caelestia4: render on the GPU that drives the monitor (system/udev/99-caelestia4-dgpu.rules names it)
+$card1"
+migrate "env.lua: card1 that you wrote in place of nvidia-dgpu stays" "$ENV" "$chosen" "$chosen" step_both
 current='-- caelestia4: user-local Caelestia QML plugin, visible to Quickshell in this session only
 hl.env("QML_IMPORT_PATH", os.getenv("HOME") .. "/.local/lib/qt6/qml")'
 migrate "env.lua: a current file is left as it is" "$ENV" "$current" "$current" step_both

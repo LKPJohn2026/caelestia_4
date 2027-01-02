@@ -1,4 +1,4 @@
-// Ported from pctrade/end4-pC fdbcc08 (GPL-3.0-or-later as upstream), modules/common/widgets/DragApps.qml; caelestia4 changes: launches only through TaskbarApps (AppLauncher, installed desktop entry), no fuzzy entry lookup, pins without an entry hidden, reorder kept per preset through DockPins, window previews only while hovered and only with end4pc.dock.showPreviews, PcRippleButton and PcButtonGroup, DockStyle from qs.modules.end4pc.dock, plain-text titles
+// Ported from pctrade/end4-pC fdbcc08 (GPL-3.0), modules/common/widgets/DragApps.qml; caelestia4 changes: launches only through TaskbarApps (AppLauncher, installed desktop entry), no fuzzy entry lookup, pins without an entry hidden, reorder kept per preset through DockPins, window previews only while hovered and only with end4pc.dock.showPreviews, PcRippleButton and PcButtonGroup, DockStyle from qs.modules.end4pc.dock, plain-text titles
 import qs
 import qs.services
 import qs.modules.common

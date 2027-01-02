@@ -1,4 +1,4 @@
-// Ported from pctrade/end4-pC fdbcc08 (GPL-3.0-or-later as upstream), modules/common/DockStyle.qml; caelestia4 changes: reads end4pc.dock and end4pc.bar, position limited to bottom/left/right, previews only when showPreviews is set, no glass or OLED mode
+// Ported from pctrade/end4-pC fdbcc08 (GPL-3.0), modules/common/DockStyle.qml; caelestia4 changes: reads end4pc.dock and end4pc.bar, position limited to bottom/left/right, previews only when showPreviews is set, no glass or OLED mode
 pragma Singleton
 pragma ComponentBehavior: Bound
 

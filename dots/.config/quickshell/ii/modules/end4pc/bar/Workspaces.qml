@@ -1,4 +1,4 @@
-// Ported from pctrade/end4-pC fdbcc08 (GPL-3.0-or-later as upstream), modules/ii/bar/Workspaces.qml; caelestia4 changes: end4pc WorkspaceModel/WM/IconPath on Hyprland, reads end4pc.bar and End4PcAppearance, no style editor, numberMap shown as plain text
+// Ported from pctrade/end4-pC fdbcc08 (GPL-3.0), modules/ii/bar/Workspaces.qml; caelestia4 changes: end4pc WorkspaceModel/WM/IconPath on Hyprland, reads end4pc.bar and End4PcAppearance, no style editor, numberMap shown as plain text
 pragma ComponentBehavior: Bound
 import qs
 import qs.services

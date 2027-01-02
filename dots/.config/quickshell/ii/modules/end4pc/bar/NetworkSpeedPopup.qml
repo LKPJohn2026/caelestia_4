@@ -1,4 +1,4 @@
-// Ported from pctrade/end4-pC fdbcc08 (GPL-3.0-or-later as upstream), modules/ii/bar/NetworkSpeedPopup.qml; caelestia4 changes: the port's StyledPopup, connection details from End4PcNetwork (asked when the popup opens), no public IP
+// Ported from pctrade/end4-pC fdbcc08 (GPL-3.0), modules/ii/bar/NetworkSpeedPopup.qml; caelestia4 changes: the port's StyledPopup, connection details from End4PcNetwork (asked when the popup opens), no public IP
 import qs.modules.end4pc.services
 import qs.modules.end4pc.widgets
 import QtQuick

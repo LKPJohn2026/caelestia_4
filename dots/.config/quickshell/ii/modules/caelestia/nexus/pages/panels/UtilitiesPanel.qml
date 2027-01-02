@@ -50,7 +50,7 @@ PageBase {
 
         // caelestia4: while a preset's end-4 bar is up the corner hover is off (drawers/Interactions.qml)
         PresetBarNote {
-            subtext: Tr.tr("Hovering the screen corner doesn't open this panel while it is up. Its shortcut and the end-4 bar's buttons still do.")
+            subtext: Tr.tr("Hovering the screen corner doesn't open this panel while it is up. Its shortcut and that bar's buttons still do.")
         }
 
         SectionHeader {

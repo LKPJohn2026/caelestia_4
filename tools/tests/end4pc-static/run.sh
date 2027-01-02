@@ -2,7 +2,8 @@
 # caelestia4: static checks on modules/end4pc, the end-4-pC bar and dock code ported from pctrade/end4-pC (GPL-3).
 # Offline, reads the files only (tools/tests/end4pc-load builds them for real in Quickshell). Fails on:
 #   1. a file whose first line is not the port's attribution header:
-#      "// Ported from pctrade/end4-pC fdbcc08 (GPL-3.0-or-later as upstream), <original path>; caelestia4 changes: <...>"
+#      "// Ported from pctrade/end4-pC fdbcc08 (GPL-3.0), <original path>; caelestia4 changes: <...>"
+#      The licence is named as end4-pC's LICENSE file gives it: the project names no other version anywhere
 #      A compiled shader (*.qsb, binary: it cannot carry a comment) is the one exception, and only with its source next
 #      to it (<name>.qsb beside <name>, e.g. areaDownsample.frag.qsb beside areaDownsample.frag): the source carries the
 #      header. The repo commits prebuilt .qsb files (no build step), as modules/caelestia/.../shaders already does
@@ -82,7 +83,7 @@ mapfile -t shaders < <(find "$D" -type f -name '*.qsb' | sort)
 [[ ${#files[@]} -gt 0 ]] || { echo "FAIL: no files under $D"; exit 1; }
 
 # 1. the attribution header on line 1 of every file (QML, JS, anything else that lands here)
-header='^// Ported from pctrade/end4-pC fdbcc08 \(GPL-3\.0-or-later as upstream\), [^;[:space:]][^;]*; caelestia4 changes: [^[:space:]]'
+header='^// Ported from pctrade/end4-pC fdbcc08 \(GPL-3\.0\), [^;[:space:]][^;]*; caelestia4 changes: [^[:space:]]'
 hits=""
 for f in "${files[@]}"; do
   grep -qE "$header" <<<"$(head -n 1 -- "$f")" || hits+="  $f"$'\n'

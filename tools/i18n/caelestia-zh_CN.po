@@ -164,9 +164,6 @@ msgstr "亮度"
 msgid "CPU"
 msgstr "CPU"
 
-msgid "Caelestia settings"
-msgstr "Caelestia 设置"
-
 msgid "Calculating remaining battery life..."
 msgstr "正在计算剩余续航..."
 
@@ -798,8 +795,8 @@ msgstr "性能"
 msgid "Performance degraded"
 msgstr "性能已降低"
 
-msgid "Pick the variant that suits the current wallpaper (end-4 default)."
-msgstr "选择适合当前壁纸的变体（end-4 默认）。"
+msgid "Pick the variant that suits the current wallpaper (the default)."
+msgstr "选择适合当前壁纸的变体（默认）。"
 
 msgid "Pictures"
 msgstr "图片"
@@ -1117,8 +1114,8 @@ msgstr "任务"
 msgid "Text"
 msgstr "文本"
 
-msgid "The dashboard does not open while it is up: Super+M expands the dynamic island instead. These settings apply again when the Caelestia bar comes back."
-msgstr "该状态栏显示时，仪表盘不会打开：Super+M 改为展开灵动岛。Caelestia 状态栏恢复显示后，这些设置会再次生效。"
+msgid "The dashboard does not open while it is up: Super+M expands the dynamic island instead. These settings apply again when the standard bar comes back."
+msgstr "该状态栏显示时，仪表盘不会打开：Super+M 改为展开灵动岛。标准状态栏恢复显示后，这些设置会再次生效。"
 
 msgid "The dashboard stays off while the preset's bar is up"
 msgstr "预设的状态栏显示时，仪表盘保持关闭"
@@ -1261,8 +1258,8 @@ msgstr "色温 (%1K)"
 msgid "Weather"
 msgstr "天气"
 
-msgid "While the preset's end-4 bar is up the dashboard doesn't open: Super+M expands the dynamic island."
-msgstr "预设的 end-4 状态栏显示时仪表盘不会打开：Super+M 会展开灵动岛。"
+msgid "While the preset's bar is up the dashboard doesn't open: Super+M expands the dynamic island."
+msgstr "预设的状态栏显示时仪表盘不会打开：Super+M 会展开灵动岛。"
 
 msgid "Wi-Fi · right-click for networks"
 msgstr "Wi-Fi · 右键点击查看网络"
@@ -2634,10 +2631,6 @@ msgctxt "the caelestia command line tool"
 msgid "CLI"
 msgstr "CLI"
 
-msgctxt "the caelestia shell itself, not a unix shell"
-msgid "Shell"
-msgstr "Shell"
-
 msgctxt "unknown audio device"
 msgid "Unknown"
 msgstr "未知"
@@ -3647,8 +3640,8 @@ msgstr "终端始终为深色"
 msgid "Use the system file picker"
 msgstr "使用系统文件选择器"
 
-msgid "end-4's wallpaper selector (Ctrl+Super+T) opens the desktop's file dialog instead of its own browser"
-msgstr "end-4 的壁纸选择器 (Ctrl+Super+T) 会打开桌面的文件对话框，而不是自带的浏览界面"
+msgid "The wallpaper selector (Ctrl+Super+T) opens the desktop's file dialog instead of its own browser"
+msgstr "壁纸选择器 (Ctrl+Super+T) 会打开桌面的文件对话框，而不是自带的浏览界面"
 
 msgid "Source"
 msgstr "来源"
@@ -5972,8 +5965,8 @@ msgstr "Zerochan 要求应用发送用户名。会随每个 Zerochan 请求发�
 msgid "Zooms the blurred picture in a little so its soft edges stay off the screen"
 msgstr "略微放大模糊后的图片，让虚化的边缘留在屏幕之外"
 
-msgid "end-4's visualiser. Turning it on turns Caelestia's off"
-msgstr "end-4 的音频可视化。开启后会关闭 Caelestia 的"
+msgid "The styles other than Classic. Turning it on turns the classic visualiser off"
+msgstr "“经典”以外的样式。开启后会关闭经典音频可视化"
 
 msgid "“%1” isn't installed, so another font shows instead"
 msgstr "未安装“%1”，因此改用其他字体显示"
@@ -10025,11 +10018,11 @@ msgstr "状态栏、抽屉、启动器和通知。同时设置大标题、标题
 msgid "Only for this size"
 msgstr "仅用于此字号"
 
-msgid "Caelestia clock font"
-msgstr "Caelestia 时钟字体"
+msgid "Classic clock font"
+msgstr "经典时钟字体"
 
-msgid "The time and date on Caelestia's desktop clock"
-msgstr "Caelestia 桌面时钟上的时间和日期"
+msgid "The time and date on the classic desktop clock"
+msgstr "经典桌面时钟上的时间和日期"
 
 msgid "Cookie and digital clock font"
 msgstr "饼干时钟和数字时钟字体"
@@ -10127,8 +10120,8 @@ msgstr "“数字”样式下你所在的工作区显示的字符，“图标”
 msgid "Fixed"
 msgstr "固定"
 
-msgid "This clock has one size. The digital clock and Caelestia's clock can be resized"
-msgstr "此时钟只有一种大小。数字时钟和 Caelestia 时钟可调整大小"
+msgid "This clock has one size. The digital clock and the classic clock can be resized"
+msgstr "此时钟只有一种大小。数字时钟和经典时钟可调整大小"
 
 msgid "Same font for all text"
 msgstr "所有文字使用同一字体"
@@ -10196,11 +10189,8 @@ msgstr "排列"
 msgid "Button icons"
 msgstr "按钮图标"
 
-msgid "Caelestia's clock"
-msgstr "Caelestia 时钟"
-
-msgid "Caelestia's visualiser"
-msgstr "Caelestia 音频可视化"
+msgid "Classic visualiser"
+msgstr "经典音频可视化"
 
 msgid "Card behind it"
 msgstr "背后显示卡片"
@@ -10592,8 +10582,8 @@ msgstr "配置"
 msgid "disable"
 msgstr "禁用"
 
-msgid "end-4's weather card, separate from the clock"
-msgstr "end-4 的天气卡片，独立于时钟"
+msgid "A weather card, separate from the clock"
+msgstr "天气卡片，独立于时钟"
 
 msgid "expand"
 msgstr "展开"
@@ -10649,14 +10639,14 @@ msgstr "将版本、你的更改和近期日志存入一个文件，用于报告
 msgid "Open shell.json"
 msgstr "打开 shell.json"
 
-msgid "Caelestia's settings: bar, panels, launcher"
-msgstr "Caelestia 的设置：状态栏、面板、启动器"
+msgid "Bar, panels and launcher"
+msgstr "状态栏、面板和启动器"
 
 msgid "Open config.json"
 msgstr "打开 config.json"
 
-msgid "end-4's settings: desktop widgets, lock screen, AI"
-msgstr "end-4 的设置：桌面小组件、锁屏、AI"
+msgid "Desktop widgets, lock screen and assistant"
+msgstr "桌面小组件、锁屏和助手"
 
 msgid "Copy path"
 msgstr "复制路径"
@@ -10832,8 +10822,8 @@ msgstr "一次只显示一个时钟，使用下方的样式"
 msgid "One visualiser at a time, in the style below"
 msgstr "一次只显示一个音频可视化，使用下方的样式"
 
-msgid "Caelestia's bars or one of end-4's"
-msgstr "Caelestia 的频谱条，或 end-4 的某一款"
+msgid "How the visualiser looks"
+msgstr "音频可视化的外观"
 
 msgid "Turn on the picture"
 msgstr "启用头像"
@@ -11382,11 +11372,11 @@ msgctxt "shortcut category"
 msgid "Other"
 msgstr "其他"
 
-msgid "Other Caelestia setting"
-msgstr "其他 Caelestia 设置"
+msgid "Other setting in shell.json"
+msgstr "shell.json 中的其他设置"
 
-msgid "Other end-4 setting"
-msgstr "其他 end-4 设置"
+msgid "Other setting in config.json"
+msgstr "config.json 中的其他设置"
 
 msgid "Panel settings file"
 msgstr "面板设置文件"
@@ -12216,23 +12206,20 @@ msgstr "屏幕圆角半径"
 msgid "Rounds the outer corners of the screen with black corners; 0 leaves them square"
 msgstr "用黑色角块把屏幕外侧的角变圆；0 则保持直角"
 
-msgid "end-4 bar"
-msgstr "end-4 状态栏"
+msgid "Own bar"
+msgstr "自带状态栏"
 
-msgid "Caelestia bar"
-msgstr "Caelestia 状态栏"
+msgid "Standard bar"
+msgstr "标准状态栏"
 
 msgid "Bar in use"
 msgstr "当前使用的状态栏"
 
-msgid "Caelestia"
-msgstr "Caelestia"
+msgid "Bar of the preset %1"
+msgstr "预设 %1 的状态栏"
 
-msgid "end-4 (from preset %1)"
-msgstr "end-4（来自预设 %1）"
-
-msgid "The preset's end-4 bar is in use"
-msgstr "正在使用预设的 end-4 状态栏"
+msgid "The preset's bar is in use"
+msgstr "正在使用预设的状态栏"
 
 msgid "Keep room logs for"
 msgstr "房间日志保留时长"
@@ -12281,20 +12268,20 @@ msgstr[0] "%n 个固定项"
 msgid "A preset sets the wallpaper, widgets, colours, lock screen and avatar, and some bring their own bar and dock"
 msgstr "预设会设置壁纸、小组件、配色、锁屏和头像，有些还自带状态栏和程序坞"
 
-msgid "A preset sets the wallpaper, widgets, colours, lock screen and avatar, and some bring their own bar and dock. Off: your own, with the Caelestia bar"
-msgstr "预设会设置壁纸、小组件、配色、锁屏和头像，有些还自带状态栏和程序坞。关闭时：使用你自己的设置和 Caelestia 状态栏"
+msgid "A preset sets the wallpaper, widgets, colours, lock screen and avatar, and some bring their own bar and dock. Off: your own, with the standard bar"
+msgstr "预设会设置壁纸、小组件、配色、锁屏和头像，有些还自带状态栏和程序坞。关闭时：使用你自己的设置和标准状态栏"
 
 msgid "Use its layout too"
 msgstr "同时使用它的布局"
 
-msgid "The preset's own bar and dock replace the Caelestia bar, its frame and the dashboard. Off: a preset changes only the look"
-msgstr "预设自带的状态栏和程序坞会取代 Caelestia 状态栏、它的边框和仪表盘。关闭时：预设只改变外观"
+msgid "The preset's own bar and dock replace the standard bar, its frame and the dashboard. Off: a preset changes only the look"
+msgstr "预设自带的状态栏和程序坞会取代标准状态栏、它的边框和仪表盘。关闭时：预设只改变外观"
 
-msgid "A second notice, with a sound if Audio > Battery warnings is on, when the battery drops to this level. A preset's end-4 bar shows its battery and Bluetooth devices as low from here too"
-msgstr "电量降到此级别时发出第二次通知，若“音频 > 电池警告”已开启则带提示音。预设的 end-4 状态栏也从此电量起将其电池和蓝牙设备显示为低电量"
+msgid "A second notice, with a sound if Audio > Battery warnings is on, when the battery drops to this level. A preset's bar shows its battery and Bluetooth devices as low from here too"
+msgstr "电量降到此级别时发出第二次通知，若“音频 > 电池警告”已开启则带提示音。预设的状态栏也从此电量起将其电池和蓝牙设备显示为低电量"
 
-msgid "Adds each icon's id to its tooltip on a preset's end-4 bar and on the lock screen. Handy for the pin list and icon replacements"
-msgstr "在预设的 end-4 状态栏和锁屏上，把每个图标的 ID 加入其工具提示。便于设置固定列表和图标替换"
+msgid "Adds each icon's id to its tooltip on a preset's bar and on the lock screen. Handy for the pin list and icon replacements"
+msgstr "在预设的状态栏和锁屏上，把每个图标的 ID 加入其工具提示。便于设置固定列表和图标替换"
 
 msgid "Apps open when you log out come back on the workspaces they were on. The music, chat, system monitor and to-do workspaces only take back their own apps"
 msgstr "注销时打开的应用会回到原来所在的工作区。音乐、聊天、系统监视器和待办工作区只收回各自的应用"
@@ -12302,8 +12289,8 @@ msgstr "注销时打开的应用会回到原来所在的工作区。音乐、聊
 msgid "Ask both and Split review are not available yet. The panic key Super+Shift+Esc also stops running reviews."
 msgstr "“同时询问两方”和“分工复核”暂不可用。紧急停止键 Super+Shift+Esc 也会停止正在进行的复核。"
 
-msgid "Assistant, overlay, translator, desktop widgets and a preset's end-4 bar and dock"
-msgstr "助手、叠加层、翻译工具、桌面小组件，以及预设的 end-4 状态栏和程序坞"
+msgid "Assistant, overlay, translator, desktop widgets and a preset's bar and dock"
+msgstr "助手、叠加层、翻译工具、桌面小组件，以及预设的状态栏和程序坞"
 
 msgid "Auto-hide"
 msgstr "自动隐藏"
@@ -12317,8 +12304,8 @@ msgstr "默认情况下，当全屏窗口或覆盖大部分屏幕的窗口遮住
 msgid "Change preset"
 msgstr "更换预设"
 
-msgid "Covers the 1 pixel gap Hyprland can leave at the right or bottom edge of a preset's end-4 bar"
-msgstr "遮住 Hyprland 可能在预设的 end-4 状态栏右侧或底部边缘留下的 1 像素间隙"
+msgid "Covers the 1 pixel gap Hyprland can leave at the right or bottom edge of a preset's bar"
+msgstr "遮住 Hyprland 可能在预设的状态栏右侧或底部边缘留下的 1 像素间隙"
 
 msgid "Day, short month name"
 msgstr "日、月份简称"
@@ -12347,11 +12334,11 @@ msgstr "灵动岛"
 msgid "Edge"
 msgstr "边缘"
 
-msgid "End-4 bar and lock screen"
-msgstr "end-4 状态栏和锁屏"
+msgid "Preset's bar and lock screen"
+msgstr "预设的状态栏和锁屏"
 
-msgid "Flips which icons stay on the bar and which go behind the expand arrow. Also used by a preset's end-4 bar and the lock screen tray"
-msgstr "对调留在状态栏上的图标和收到展开箭头后面的图标。预设的 end-4 状态栏和锁屏托盘也使用此设置"
+msgid "Flips which icons stay on the bar and which go behind the expand arrow. Also used by a preset's bar and the lock screen tray"
+msgstr "对调留在状态栏上的图标和收到展开箭头后面的图标。预设的状态栏和锁屏托盘也使用此设置"
 
 msgid "From the preset"
 msgstr "来自预设"
@@ -12362,8 +12349,8 @@ msgstr "来自预设：预设自带的固定项"
 msgid "Going back to a workspace applies its preset again: colours, and its bar and dock with “Use its layout too” on"
 msgstr "回到某个工作区时会再次应用它的预设：配色，以及开启“同时使用它的布局”时它的状态栏和程序坞"
 
-msgid "Grey icons on the end-4 bar and lock screen"
-msgstr "end-4 状态栏和锁屏使用灰色图标"
+msgid "Grey icons on a preset's bar and the lock screen"
+msgstr "预设的状态栏和锁屏使用灰色图标"
 
 msgid "Hidden now on %n screen"
 msgid_plural "Hidden now on %n screens"
@@ -12372,23 +12359,23 @@ msgstr[0] "当前在 %n 块屏幕上已隐藏"
 msgid "Hide idle tray icons"
 msgstr "隐藏空闲的托盘图标"
 
-msgid "Hovering the screen corner doesn't open this panel while it is up. Its shortcut and the end-4 bar's buttons still do."
-msgstr "该状态栏显示时，悬停在屏幕角落不会打开此面板。其快捷键和 end-4 状态栏的按钮仍可打开。"
+msgid "Hovering the screen corner doesn't open this panel while it is up. Its shortcut and that bar's buttons still do."
+msgstr "该状态栏显示时，悬停在屏幕角落不会打开此面板。其快捷键和该状态栏的按钮仍可打开。"
 
-msgid "How often CPU and memory use update in the desktop resources widget, the overlay and a preset's end-4 bar. Lower uses more CPU"
-msgstr "桌面资源小组件、叠加层和预设的 end-4 状态栏中 CPU 和内存用量的更新频率。间隔越短越占 CPU"
+msgid "How often CPU and memory use update in the desktop resources widget, the overlay and a preset's bar. Lower uses more CPU"
+msgstr "桌面资源小组件、叠加层和预设的状态栏中 CPU 和内存用量的更新频率。间隔越短越占 CPU"
 
-msgid "How often the desktop weather and clock widgets and a preset's end-4 bar fetch the weather"
-msgstr "桌面天气和时钟小组件以及预设的 end-4 状态栏获取天气的频率"
+msgid "How often the desktop weather and clock widgets and a preset's bar fetch the weather"
+msgstr "桌面天气和时钟小组件以及预设的状态栏获取天气的频率"
 
-msgid "How the date reads on the desktop's digital clock and a preset's end-4 bar clock"
-msgstr "桌面数字时钟和预设的 end-4 状态栏时钟上日期的显示方式"
+msgid "How the date reads on the desktop's digital clock and a preset's bar clock"
+msgstr "桌面数字时钟和预设的状态栏时钟上日期的显示方式"
 
-msgid "How the date reads under the clock on a preset's vertical end-4 bar"
-msgstr "预设的垂直 end-4 状态栏上时钟下方日期的显示方式"
+msgid "How the date reads under the clock on a preset's vertical bar"
+msgstr "预设的垂直状态栏上时钟下方日期的显示方式"
 
-msgid "Icons that apps mark as idle stay hidden on a preset's end-4 bar and on the lock screen. The Caelestia bar always hides them"
-msgstr "应用标记为空闲的图标在预设的 end-4 状态栏和锁屏上保持隐藏。Caelestia 状态栏始终隐藏它们"
+msgid "Icons that apps mark as idle stay hidden on a preset's bar and on the lock screen. The standard bar always hides them"
+msgstr "应用标记为空闲的图标在预设的状态栏和锁屏上保持隐藏。标准状态栏始终隐藏它们"
 
 msgid "Items"
 msgstr "项目"
@@ -12411,8 +12398,8 @@ msgstr "新通知改为在灵动岛中弹出。“自动隐藏弹出通知”“
 msgid "Off: clicking only expands the notification. Also in a preset's dynamic island"
 msgstr "关闭时：点击只会展开通知。也适用于预设的灵动岛"
 
-msgid "Off: your own wallpaper, widgets and colours, with the Caelestia bar; presets aren't applied"
-msgstr "关闭时：使用你自己的壁纸、小组件和配色，以及 Caelestia 状态栏；不应用预设"
+msgid "Off: your own wallpaper, widgets and colours, with the standard bar; presets aren't applied"
+msgstr "关闭时：使用你自己的壁纸、小组件和配色，以及标准状态栏；不应用预设"
 
 msgid "Passwords and keys are never saved in a profile, nor the bar and dock a preset sets."
 msgstr "配置方案从不保存密码和密钥，也不保存预设所设的状态栏和程序坞。"
@@ -12420,8 +12407,8 @@ msgstr "配置方案从不保存密码和密钥，也不保存预设所设的状
 msgid "Pop-ups go away after a while. They stay in the notification list. Also in a preset's dynamic island"
 msgstr "弹出通知过一会儿自动消失，但仍保留在通知列表中。也适用于预设的灵动岛"
 
-msgid "Preferred media player when several are open; without one, the player that played last. The media keys, the desktop media widget and a preset's end-4 bar, island and dock follow it too"
-msgstr "同时打开多个媒体播放器时优先使用的播放器；未指定时为最近播放的那个。媒体键、桌面媒体小组件以及预设的 end-4 状态栏、灵动岛和程序坞也跟随它"
+msgid "Preferred media player when several are open; without one, the player that played last. The media keys, the desktop media widget and a preset's bar, island and dock follow it too"
+msgstr "同时打开多个媒体播放器时优先使用的播放器；未指定时为最近播放的那个。媒体键、桌面媒体小组件以及预设的状态栏、灵动岛和程序坞也跟随它"
 
 msgid "Preset bar"
 msgstr "预设状态栏"
@@ -12462,20 +12449,20 @@ msgstr "在已完成的回答上显示“复核”，并在助手中显示“团
 msgid "Show item ids in tooltips"
 msgstr "在工具提示中显示项 ID"
 
-msgid "Show on hover and the drag from the screen edge are off while it is up. The launcher's shortcut still opens it. They apply again when the Caelestia bar comes back."
-msgstr "该状态栏显示时，悬停显示和从屏幕边缘拖动均已关闭。启动器的快捷键仍可打开它。Caelestia 状态栏恢复显示后，这些设置会再次生效。"
+msgid "Show on hover and the drag from the screen edge are off while it is up. The launcher's shortcut still opens it. They apply again when the standard bar comes back."
+msgstr "该状态栏显示时，悬停显示和从屏幕边缘拖动均已关闭。启动器的快捷键仍可打开它。标准状态栏恢复显示后，这些设置会再次生效。"
 
-msgid "Show on hover and the drag from the screen edge are off while it is up. The sidebar's shortcut and the end-4 bar's buttons still open it. They apply again when the Caelestia bar comes back."
-msgstr "该状态栏显示时，悬停显示和从屏幕边缘拖动均已关闭。侧边栏的快捷键和 end-4 状态栏的按钮仍可打开它。Caelestia 状态栏恢复显示后，这些设置会再次生效。"
+msgid "Show on hover and the drag from the screen edge are off while it is up. The sidebar's shortcut and that bar's buttons still open it. They apply again when the standard bar comes back."
+msgstr "该状态栏显示时，悬停显示和从屏幕边缘拖动均已关闭。侧边栏的快捷键和该状态栏的按钮仍可打开它。标准状态栏恢复显示后，这些设置会再次生效。"
 
 msgid "Show the play/pause button for a video wallpaper on the quick toggles card. It only appears while the wallpaper is a video"
 msgstr "在快捷开关卡片上显示视频壁纸的播放/暂停按钮。仅当壁纸为视频时出现"
 
-msgid "Shown on the card and a preset's end-4 bar. Empty: your user name"
-msgstr "显示在卡片和预设的 end-4 状态栏上。留空则使用用户名"
+msgid "Shown on the card and a preset's bar. Empty: your user name"
+msgstr "显示在卡片和预设的状态栏上。留空则使用用户名"
 
-msgid "Shown on the card and a preset's end-4 bar. Empty: ~/.face, the picture other apps use too"
-msgstr "显示在卡片和预设的 end-4 状态栏上。留空则使用 ~/.face，其他应用也用这张图片"
+msgid "Shown on the card and a preset's bar. Empty: ~/.face, the picture other apps use too"
+msgstr "显示在卡片和预设的状态栏上。留空则使用 ~/.face，其他应用也用这张图片"
 
 msgid "Super+J"
 msgstr "Super+J"
@@ -12483,50 +12470,50 @@ msgstr "Super+J"
 msgid "Super+J hides or shows it on the focused screen"
 msgstr "Super+J 在当前屏幕上隐藏或显示它"
 
-msgid "Text made only of numbers in the desktop widgets, the assistant and a preset's end-4 bar, such as dates and slider values"
-msgstr "桌面小组件、助手和预设的 end-4 状态栏中仅由数字组成的文字，例如日期和滑块数值"
+msgid "Text made only of numbers in the desktop widgets, the assistant and a preset's bar, such as dates and slider values"
+msgstr "桌面小组件、助手和预设的状态栏中仅由数字组成的文字，例如日期和滑块数值"
 
-msgid "The Caelestia bar is in use. A preset's own bar and dock show here once “Use its layout too” is on."
-msgstr "正在使用 Caelestia 状态栏。开启“同时使用它的布局”后，预设自带的状态栏和程序坞会显示在这里。"
+msgid "The standard bar is in use. A preset's own bar and dock show here once “Use its layout too” is on."
+msgstr "正在使用标准状态栏。开启“同时使用它的布局”后，预设自带的状态栏和程序坞会显示在这里。"
 
-msgid "The Caelestia bar, or the end-4 bar and dock a preset brings"
-msgstr "Caelestia 状态栏，或预设自带的 end-4 状态栏和程序坞"
+msgid "The standard bar, or the bar and dock a preset brings"
+msgstr "标准状态栏，或预设自带的状态栏和程序坞"
 
-msgid "The Caelestia frame is hidden with its bar, so these rows apply again when it comes back. If the preset has a frame of its own, the preset sets it."
-msgstr "Caelestia 边框随其状态栏一同隐藏，这些设置在它恢复显示后会再次生效。如果预设自带边框，则由预设设置。"
+msgid "The screen frame is hidden with the standard bar, so these rows apply again when that bar comes back. If the preset has a frame of its own, the preset sets it."
+msgstr "屏幕边框随标准状态栏一同隐藏，这些设置在该状态栏恢复显示后会再次生效。如果预设自带边框，则由预设设置。"
 
-msgid "The desktop media widget and a preset's end-4 bar, island and dock hide copies of the same player, such as a browser that also shows through Plasma browser integration or playerctld"
-msgstr "桌面媒体小组件以及预设的 end-4 状态栏、灵动岛和程序坞会隐藏同一播放器的重复项，例如同时通过 Plasma 浏览器集成或 playerctld 显示的浏览器"
+msgid "The desktop media widget and a preset's bar, island and dock hide copies of the same player, such as a browser that also shows through Plasma browser integration or playerctld"
+msgstr "桌面媒体小组件以及预设的状态栏、灵动岛和程序坞会隐藏同一播放器的重复项，例如同时通过 Plasma 浏览器集成或 playerctld 显示的浏览器"
 
-msgid "The desktop widgets, the lock screen and a preset's end-4 bar find the place by GPS (GeoClue) instead of the weather location. Off: they use the weather location"
-msgstr "桌面小组件、锁屏和预设的 end-4 状态栏通过 GPS (GeoClue) 定位，而不使用天气位置。关闭时：它们使用天气位置"
+msgid "The desktop widgets, the lock screen and a preset's bar find the place by GPS (GeoClue) instead of the weather location. Off: they use the weather location"
+msgstr "桌面小组件、锁屏和预设的状态栏通过 GPS (GeoClue) 定位，而不使用天气位置。关闭时：它们使用天气位置"
 
 msgid "The island shows volume, microphone and brightness instead. Only “Show when volume or brightness changes” and “Hide after” apply to it."
 msgstr "音量、麦克风和亮度改由灵动岛显示。只有“音量或亮度变化时显示”和“隐藏延时”对它有效。"
 
-msgid "The pin list, Swap pinned and unpinned and the End-4 bar and lock screen rows also apply to the preset's bar. The rest is for the Caelestia bar."
-msgstr "固定列表、“互换固定与未固定项”以及“end-4 状态栏和锁屏”各行也适用于预设的状态栏。其余用于 Caelestia 状态栏。"
+msgid "The pin list, Swap pinned and unpinned and the Preset's bar and lock screen rows also apply to the preset's bar. The rest is for the standard bar."
+msgstr "固定列表、“互换固定与未固定项”以及“预设的状态栏和锁屏”各行也适用于预设的状态栏。其余用于标准状态栏。"
 
-msgid "The preset sets that bar. Most settings here are for the Caelestia bar and apply again when it comes back. Tray pinning also applies to the end-4 bar. To change bars, pick another preset in Wallpaper & style."
-msgstr "该状态栏由预设设置。这里的大多数设置用于 Caelestia 状态栏，它恢复显示后会再次生效。托盘固定也适用于 end-4 状态栏。要更换状态栏，请在“壁纸和样式”中选择其他预设。"
+msgid "The preset sets that bar. Most settings here are for the standard bar and apply again when it comes back. Tray pinning also applies to the preset's bar. For the standard bar, turn “Use its layout too” off in Wallpaper & style."
+msgstr "该状态栏由预设设置。这里的大多数设置用于标准状态栏，它恢复显示后会再次生效。托盘固定也适用于预设的状态栏。要使用标准状态栏，请在“壁纸和样式”中关闭“同时使用它的布局”。"
 
 msgid "The preset's dynamic island is in use"
 msgstr "正在使用预设的灵动岛"
 
-msgid "The time and date on end-4's cookie and digital desktop clocks, and the end-4 bar's weather card"
-msgstr "end-4 的饼干时钟和数字桌面时钟上的时间和日期，以及 end-4 状态栏的天气卡片"
+msgid "The time and date on the cookie and digital desktop clocks, and the weather card of a preset's bar"
+msgstr "饼干时钟和数字桌面时钟上的时间和日期，以及预设的状态栏的天气卡片"
 
-msgid "These settings are for the Caelestia bar and apply again when it comes back."
-msgstr "这些设置用于 Caelestia 状态栏，它恢复显示后会再次生效。"
+msgid "These settings are for the standard bar and apply again when it comes back."
+msgstr "这些设置用于标准状态栏，它恢复显示后会再次生效。"
 
-msgid "These settings are for the Caelestia bar and apply again when it comes back. The end-4 bar's workspaces look as the preset sets them."
-msgstr "这些设置用于 Caelestia 状态栏，它恢复显示后会再次生效。end-4 状态栏的工作区外观由预设决定。"
+msgid "These settings are for the standard bar and apply again when it comes back. The workspaces on the preset's bar look as the preset sets them."
+msgstr "这些设置用于标准状态栏，它恢复显示后会再次生效。预设的状态栏的工作区外观由预设决定。"
 
-msgid "Tray icons on a preset's end-4 bar and on the lock screen are shown in grey. The Caelestia bar uses Recolour icons above"
-msgstr "预设的 end-4 状态栏和锁屏上的托盘图标显示为灰色。Caelestia 状态栏使用上方的“为图标重新着色”"
+msgid "Tray icons on a preset's bar and on the lock screen are shown in grey. The standard bar uses Recolour icons above"
+msgstr "预设的状态栏和锁屏上的托盘图标显示为灰色。标准状态栏使用上方的“为图标重新着色”"
 
-msgid "Tray item ids that pinning adds and removes. They stay on the bar, or go behind the expand arrow while “Swap pinned and unpinned” is on. Also used by a preset's end-4 bar and the lock screen tray"
-msgstr "固定操作添加和移除的托盘项 ID。它们留在状态栏上，“互换固定与未固定项”开启时则收到展开箭头后面。预设的 end-4 状态栏和锁屏托盘也使用此设置"
+msgid "Tray item ids that pinning adds and removes. They stay on the bar, or go behind the expand arrow while “Swap pinned and unpinned” is on. Also used by a preset's bar and the lock screen tray"
+msgstr "固定操作添加和移除的托盘项 ID。它们留在状态栏上，“互换固定与未固定项”开启时则收到展开箭头后面。预设的状态栏和锁屏托盘也使用此设置"
 
 msgid "Video wallpaper"
 msgstr "视频壁纸"
@@ -12540,11 +12527,11 @@ msgstr "壁纸和样式 > 预设"
 msgid "Whether the AI chat, Review and shared rooms are offered. Local models only still allows the local Ollama review"
 msgstr "是否提供 AI 对话、复核和共享房间。“仅本地模型”仍允许本地 Ollama 复核"
 
-msgid "Workspace labels on a preset's end-4 bar, when the preset asks for Nerd Font icons"
-msgstr "预设要求使用 Nerd Font 图标时，其 end-4 状态栏上的工作区标签"
+msgid "Workspace labels on a preset's bar, when the preset asks for Nerd Font icons"
+msgstr "预设要求使用 Nerd Font 图标时，其状态栏上的工作区标签"
 
-msgid "Your own layout is shown: the widgets you pick in Wallpaper & style > Widgets on the desktop, and the Caelestia bar. Turn presets on to apply one again (the last one comes back)."
-msgstr "当前显示的是你自己的布局：桌面上是你在“壁纸和样式 > 小组件”中选择的小组件，以及 Caelestia 状态栏。开启预设即可再次应用（会恢复上一个预设）。"
+msgid "Your own layout is shown: the widgets you pick in Wallpaper & style > Widgets on the desktop, and the standard bar. Turn presets on to apply one again (the last one comes back)."
+msgstr "当前显示的是你自己的布局：桌面上是你在“壁纸和样式 > 小组件”中选择的小组件，以及标准状态栏。开启预设即可再次应用（会恢复上一个预设）。"
 
 msgid "Yours: the pins you changed on the dock are kept for this preset. Reset brings back its own."
 msgstr "自定义：你在程序坞上更改的固定项会为此预设保留。重置可恢复预设自带的固定项。"
@@ -12819,11 +12806,11 @@ msgstr "拒绝"
 msgid "Accept"
 msgstr "接受"
 
-msgid "Caelestia popouts on hover"
-msgstr "悬停时显示 Caelestia 弹出面板"
+msgid "Standard popouts on hover"
+msgstr "悬停时显示标准弹出面板"
 
-msgid "Hovering a button of a preset's end-4 bar opens Caelestia's popout for it: volume, network, bluetooth, battery, keyboard layout, updates and the window title. Off: the end-4 bar's own tooltips"
-msgstr "悬停在预设的 end-4 状态栏按钮上时，打开 Caelestia 对应的弹出面板：音量、网络、蓝牙、电池、键盘布局、更新和窗口标题。关闭时：使用 end-4 状态栏自己的工具提示"
+msgid "Hovering a button of a preset's bar opens the standard bar's popout for it: volume, network, bluetooth, battery, keyboard layout, updates and the window title. Off: that bar's own tooltips"
+msgstr "悬停在预设的状态栏按钮上时，打开标准状态栏对应的弹出面板：音量、网络、蓝牙、电池、键盘布局、更新和窗口标题。关闭时：使用预设的状态栏自己的工具提示"
 
 msgid "Bluetooth file transfer is unavailable. Check bluez-obex."
 msgstr "蓝牙文件传输不可用。请检查 bluez-obex。"
@@ -14632,3 +14619,18 @@ msgstr "抠图"
 msgctxt "button"
 msgid "Download"
 msgstr "下载"
+
+msgid "Preset's bar"
+msgstr "预设的状态栏"
+
+msgid "Based on Caelestia %1, end-4 and end4-pC"
+msgstr "基于 Caelestia %1、end-4 和 end4-pC"
+
+msgid "%1, with local changes"
+msgstr "%1，含本地更改"
+
+msgid "Installed version not recorded"
+msgstr "未记录已安装的版本"
+
+msgid "Report a problem"
+msgstr "报告问题"

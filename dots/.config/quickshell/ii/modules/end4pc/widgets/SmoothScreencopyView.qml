@@ -1,4 +1,4 @@
-// Ported from pctrade/end4-pC fdbcc08 (GPL-3.0-or-later as upstream), modules/common/widgets/SmoothScreencopyView.qml; caelestia4 changes: capture only while `live` is set by the caller (the dock's preview popup, while it shows), shader compiled from shaders/areaDownsample.frag in this repo
+// Ported from pctrade/end4-pC fdbcc08 (GPL-3.0), modules/common/widgets/SmoothScreencopyView.qml; caelestia4 changes: capture only while `live` is set by the caller (the dock's preview popup, while it shows), shader compiled from shaders/areaDownsample.frag in this repo
 import QtQuick
 import QtQuick.Window
 import Quickshell

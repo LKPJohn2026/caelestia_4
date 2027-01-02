@@ -140,7 +140,7 @@ PageBase {
         if (entry)
             placeParts.push(root.labels.routeLabels(entry.route).join(" › "));
         else
-            placeParts.push(store === "config" ? Tr.tr("Other end-4 setting") : Tr.tr("Other Caelestia setting"));
+            placeParts.push(store === "config" ? Tr.tr("Other setting in config.json") : Tr.tr("Other setting in shell.json"));
         if (screen)
             // TRANSLATORS: a setting for one screen only; %1 is the screen's name, as hyprctl monitors shows it
             placeParts.push(Tr.tr("Screen %1").arg(screen));

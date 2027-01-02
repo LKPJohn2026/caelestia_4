@@ -1,4 +1,4 @@
-// Ported from pctrade/end4-pC fdbcc08 (GPL-3.0-or-later as upstream), modules/ii/dock/DockActiveApps.qml; caelestia4 changes: reads end4pc.dock, plain loop over the app list
+// Ported from pctrade/end4-pC fdbcc08 (GPL-3.0), modules/ii/dock/DockActiveApps.qml; caelestia4 changes: reads end4pc.dock, plain loop over the app list
 pragma ComponentBehavior: Bound
 
 import qs.services

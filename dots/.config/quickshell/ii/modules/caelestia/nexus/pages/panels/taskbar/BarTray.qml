@@ -21,7 +21,7 @@ PageBase {
 
         // caelestia4: what this page does while a preset's end-4 bar is up (common/PresetBarNote)
         PresetBarNote {
-            subtext: Tr.tr("The pin list, Swap pinned and unpinned and the End-4 bar and lock screen rows also apply to the preset's bar. The rest is for the Caelestia bar.")
+            subtext: Tr.tr("The pin list, Swap pinned and unpinned and the Preset's bar and lock screen rows also apply to the preset's bar. The rest is for the standard bar.")
         }
 
         // caelestia4: General and Style, as on the other taskbar pages
@@ -60,7 +60,7 @@ PageBase {
 
         // caelestia4: the owner's tray settings that only a preset's end-4 bar tray and the lock screen tray read
         SectionHeader {
-            text: Tr.tr("End-4 bar and lock screen")
+            text: Tr.tr("Preset's bar and lock screen")
         }
 
         ToggleRow {

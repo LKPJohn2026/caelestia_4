@@ -1,4 +1,4 @@
-// Ported from pctrade/end4-pC fdbcc08 (GPL-3.0-or-later as upstream), modules/ii/bar/ActiveWindow.qml; caelestia4 changes: End4PcAppearance sizes, IconPath for the fork's SystemAppearance, no debug logging
+// Ported from pctrade/end4-pC fdbcc08 (GPL-3.0), modules/ii/bar/ActiveWindow.qml; caelestia4 changes: End4PcAppearance sizes, IconPath for the fork's SystemAppearance, no debug logging
 import qs
 import qs.services
 import qs.modules.common

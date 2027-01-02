@@ -1,4 +1,4 @@
-# caelestia4: fcitx5 input method (Bamboo) in the uwsm Hyprland session. Plasma starts it itself (KWin InputMethod).
+# caelestia4: the fcitx5 input method in the uwsm Hyprland session. Plasma starts it itself (KWin InputMethod).
 [Unit]
 Description=Fcitx5 input method
 PartOf=graphical-session.target

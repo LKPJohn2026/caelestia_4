@@ -1,4 +1,4 @@
-// Ported from pctrade/end4-pC fdbcc08 (GPL-3.0-or-later as upstream), modules/common/widgets/DockAppButton.qml; caelestia4 changes: launches only through TaskbarApps (AppLauncher, installed desktop entry), entry found by id or StartupWMClass instead of the fuzzy heuristicLookup, DockStyle from qs.modules.end4pc.dock, icons through IconPath
+// Ported from pctrade/end4-pC fdbcc08 (GPL-3.0), modules/common/widgets/DockAppButton.qml; caelestia4 changes: launches only through TaskbarApps (AppLauncher, installed desktop entry), entry found by id or StartupWMClass instead of the fuzzy heuristicLookup, DockStyle from qs.modules.end4pc.dock, icons through IconPath
 import qs.services
 import qs.modules.common
 import qs.modules.end4pc.dock

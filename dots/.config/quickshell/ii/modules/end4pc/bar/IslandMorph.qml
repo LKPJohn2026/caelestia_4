@@ -1,4 +1,4 @@
-// Ported from pctrade/end4-pC fdbcc08 (GPL-3.0-or-later as upstream), modules/ii/bar/DynamicIsland.qml and modules/common/widgets/StyledPopup.qml; caelestia4 changes: new, the island's pill and its expanded panel as one shape (the fork's island never expands): the pill's rectangle, radius and colour grow into the card and shrink back, moved by a spring
+// Ported from pctrade/end4-pC fdbcc08 (GPL-3.0), modules/ii/bar/DynamicIsland.qml and modules/common/widgets/StyledPopup.qml; caelestia4 changes: new, the island's pill and its expanded panel as one shape (the fork's island never expands): the pill's rectangle, radius and colour grow into the card and shrink back, moved by a spring
 pragma ComponentBehavior: Bound
 import QtQuick
 import qs

@@ -1,4 +1,4 @@
-// Ported from pctrade/end4-pC fdbcc08 (GPL-3.0-or-later as upstream), modules/common/widgets/VerticalButtonGroup.qml; caelestia4 changes: the column states its childrenCount (GroupButton reads it to find the ends)
+// Ported from pctrade/end4-pC fdbcc08 (GPL-3.0), modules/common/widgets/VerticalButtonGroup.qml; caelestia4 changes: the column states its childrenCount (GroupButton reads it to find the ends)
 import qs.modules.common
 import QtQuick
 import QtQuick.Layouts

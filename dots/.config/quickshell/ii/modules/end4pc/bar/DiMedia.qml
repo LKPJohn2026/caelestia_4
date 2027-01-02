@@ -1,4 +1,4 @@
-// Ported from pctrade/end4-pC fdbcc08 (GPL-3.0-or-later as upstream), modules/ii/bar/DiMedia.qml; caelestia4 changes: cover art through CA.Players.getArtUrl and Qt's loader only (no process), levels from End4PcState.visualizerPoints, titles shown as plain text, reads end4pc.bar, the island is reached through `di`, texts and icons in the island's contentColor, the control buttons take the pill's full height (DiButton) with a shorter wave beside them, the cover can be left to the panel's shape (lead*)
+// Ported from pctrade/end4-pC fdbcc08 (GPL-3.0), modules/ii/bar/DiMedia.qml; caelestia4 changes: cover art through CA.Players.getArtUrl and Qt's loader only (no process), levels from End4PcState.visualizerPoints, titles shown as plain text, reads end4pc.bar, the island is reached through `di`, texts and icons in the island's contentColor, the control buttons take the pill's full height (DiButton) with a shorter wave beside them, the cover can be left to the panel's shape (lead*)
 import QtQuick
 import QtQuick.Layouts
 import Qt5Compat.GraphicalEffects

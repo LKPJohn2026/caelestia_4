@@ -76,10 +76,10 @@ PageBase {
             text: Tr.tr("Bar in use")
             subtext: {
                 if (!E4PC.End4PcState.caelestiaHidden)
-                    return Tr.tr("Caelestia");
-                // e.g. "end-4 · Top · dock (from preset Hu Tao)", then whether Super+J hid it somewhere
-                const base = root.summary([Tr.tr("end-4"), barInUse.bar.active ? barInUse.edgeName(barInUse.bar.edge) : "", barInUse.bar.active && barInUse.bar.dock ? Tr.tr("dock") : ""]);
-                // TRANSLATORS: %1 = the bar, e.g. "end-4 · Top · dock", %2 = the name of the preset applied last
+                    return Tr.tr("Standard bar");
+                // e.g. "Preset's bar · Top · dock (from preset Hu Tao)", then whether Super+J hid it somewhere
+                const base = root.summary([Tr.tr("Preset's bar"), barInUse.bar.active ? barInUse.edgeName(barInUse.bar.edge) : "", barInUse.bar.active && barInUse.bar.dock ? Tr.tr("dock") : ""]);
+                // TRANSLATORS: %1 = the bar, e.g. "Preset's bar · Top · dock", %2 = the name of the preset applied last
                 const named = barInUse.presetTitle ? Tr.tr("%1 (from preset %2)").arg(base).arg(barInUse.presetTitle) : base;
                 return root.summary([named, barInUse.bar.hiddenScreens > 0 ? Tr.tr("hidden with Super+J") : ""]);
             }

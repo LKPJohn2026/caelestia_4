@@ -1,4 +1,4 @@
-// Ported from pctrade/end4-pC fdbcc08 (GPL-3.0-or-later as upstream), modules/ii/bar/SysTrayMenuEntry.qml; caelestia4 changes: based on PcRippleButton, the entry label shown as plain text, an entry the app has turned off is grey and does nothing
+// Ported from pctrade/end4-pC fdbcc08 (GPL-3.0), modules/ii/bar/SysTrayMenuEntry.qml; caelestia4 changes: based on PcRippleButton, the entry label shown as plain text, an entry the app has turned off is grey and does nothing
 pragma ComponentBehavior: Bound
 
 import qs.modules.common

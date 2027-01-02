@@ -1,4 +1,4 @@
-// Ported from pctrade/end4-pC fdbcc08 (GPL-3.0-or-later as upstream), modules/common/widgets/StyledPopup.qml; caelestia4 changes: reads end4pc.bar and End4PcAppearance, no style-editor check, no glass layer, opens on the hovered bar's screen, takes no click once it closes, its window stays while the bar has the focus grab, held back while Caelestia's popout stands in for it
+// Ported from pctrade/end4-pC fdbcc08 (GPL-3.0), modules/common/widgets/StyledPopup.qml; caelestia4 changes: reads end4pc.bar and End4PcAppearance, no style-editor check, no glass layer, opens on the hovered bar's screen, takes no click once it closes, its window stays while the bar has the focus grab, held back while Caelestia's popout stands in for it
 import qs.services
 import qs.modules.common
 import qs.modules.end4pc

@@ -1,4 +1,4 @@
-// Ported from pctrade/end4-pC fdbcc08 (GPL-3.0-or-later as upstream), modules/ii/bar/SysTrayMenu.qml; caelestia4 changes: reads end4pc.bar for the bar edge, PcRippleButton, glass stub only
+// Ported from pctrade/end4-pC fdbcc08 (GPL-3.0), modules/ii/bar/SysTrayMenu.qml; caelestia4 changes: reads end4pc.bar for the bar edge, PcRippleButton, glass stub only
 pragma ComponentBehavior: Bound
 
 import qs.services

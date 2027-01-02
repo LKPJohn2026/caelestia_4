@@ -1,4 +1,4 @@
-// Ported from pctrade/end4-pC fdbcc08 (GPL-3.0-or-later as upstream), modules/ii/bar/SysTrayItem.qml; caelestia4 changes: reads end4pc.bar for the menu and tooltip side, no style editor, says when it activated, no tooltip while a menu of its tray is open
+// Ported from pctrade/end4-pC fdbcc08 (GPL-3.0), modules/ii/bar/SysTrayItem.qml; caelestia4 changes: reads end4pc.bar for the menu and tooltip side, no style editor, says when it activated, no tooltip while a menu of its tray is open
 pragma ComponentBehavior: Bound
 import QtQuick
 import Quickshell

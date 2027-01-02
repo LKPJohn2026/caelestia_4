@@ -1,6 +1,7 @@
 # caelestia4: greetd (login), installed to /etc/greetd/config.toml by tools/greetd-setup.sh. The greeter is ReGreet
-# running in a Hyprland of its own (hyprland.lua, as the "greeter" user): it keeps the monitor's 1.5 scale, which
-# cage can't set. greetd starts the picked session (Hyprland (uwsm-managed)) once that Hyprland exits.
+# running in a Hyprland of its own (hyprland.lua, as the "greeter" user): it gives a screen its own scale,
+# also a fractional one, which cage can't set. greetd starts the picked session (Hyprland (uwsm-managed)) once that
+# Hyprland exits.
 [terminal]
 vt = 1
 

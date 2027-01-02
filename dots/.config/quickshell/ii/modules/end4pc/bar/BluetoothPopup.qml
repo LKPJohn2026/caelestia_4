@@ -1,4 +1,4 @@
-// Ported from pctrade/end4-pC fdbcc08 (GPL-3.0-or-later as upstream), modules/ii/bar/BluetoothPopup.qml; caelestia4 changes: the port's StyledPopup, devices from End4PcBluetooth
+// Ported from pctrade/end4-pC fdbcc08 (GPL-3.0), modules/ii/bar/BluetoothPopup.qml; caelestia4 changes: the port's StyledPopup, devices from End4PcBluetooth
 import qs.services
 import qs.modules.common
 import qs.modules.common.widgets

@@ -1,4 +1,4 @@
-// Ported from pctrade/end4-pC fdbcc08 (GPL-3.0-or-later as upstream), modules/ii/bar/WeatherCard.qml; caelestia4 changes: MaterialShapeWrappedMaterialSymbol from the port's widgets folder
+// Ported from pctrade/end4-pC fdbcc08 (GPL-3.0), modules/ii/bar/WeatherCard.qml; caelestia4 changes: MaterialShapeWrappedMaterialSymbol from the port's widgets folder
 import qs.modules.end4pc.widgets
 import QtQuick
 import QtQuick.Layouts

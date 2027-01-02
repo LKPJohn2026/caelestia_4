@@ -1,4 +1,4 @@
-// Ported from pctrade/end4-pC fdbcc08 (GPL-3.0-or-later as upstream), modules/ii/verticalBar/VerticalBar.qml; caelestia4 changes: reads end4pc.bar and End4PcAppearance, one per Caelestia screen, hidden per screen (not on lock), no IPC/shortcuts of its own, no glass, fills End4PcState's reserved edges, holds the dynamic island's expanded panel (IslandPanel), an auto-hiding bar kept shown while Caelestia's popout for one of its buttons is up
+// Ported from pctrade/end4-pC fdbcc08 (GPL-3.0), modules/ii/verticalBar/VerticalBar.qml; caelestia4 changes: reads end4pc.bar and End4PcAppearance, one per Caelestia screen, hidden per screen (not on lock), no IPC/shortcuts of its own, no glass, fills End4PcState's reserved edges, holds the dynamic island's expanded panel (IslandPanel), an auto-hiding bar kept shown while Caelestia's popout for one of its buttons is up
 pragma ComponentBehavior: Bound
 
 import QtQuick

@@ -1,4 +1,4 @@
-// Ported from pctrade/end4-pC fdbcc08 (GPL-3.0-or-later as upstream), modules/ii/bar/BarGroup.qml; caelestia4 changes: reads end4pc.bar and End4PcAppearance, never writes config (no right-click style editor, plan D5), no glass, a hover hook for Caelestia's popouts
+// Ported from pctrade/end4-pC fdbcc08 (GPL-3.0), modules/ii/bar/BarGroup.qml; caelestia4 changes: reads end4pc.bar and End4PcAppearance, never writes config (no right-click style editor, plan D5), no glass, a hover hook for Caelestia's popouts
 import qs.modules.common
 import qs.modules.common.widgets
 import qs.modules.end4pc

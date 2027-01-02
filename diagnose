@@ -86,6 +86,8 @@ x git remote get-url origin
 x git rev-parse HEAD
 x git status --short --branch --untracked-files=no
 x git submodule status --recursive
+# caelestia4: the commit that is installed, which the clone above can be ahead of (tools/install-main.sh writes the file)
+x cat ~/.config/quickshell/ii/caelestia4-install.json
 
 e "Checking distro"
 x _check_distro_id

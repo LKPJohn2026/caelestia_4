@@ -1,4 +1,4 @@
-// Ported from pctrade/end4-pC fdbcc08 (GPL-3.0-or-later as upstream), modules/ii/bar/CircleUtilButton.qml; caelestia4 changes: built on the port's PcRippleButton
+// Ported from pctrade/end4-pC fdbcc08 (GPL-3.0), modules/ii/bar/CircleUtilButton.qml; caelestia4 changes: built on the port's PcRippleButton
 import qs.modules.common
 import qs.modules.common.widgets
 import qs.modules.end4pc.widgets

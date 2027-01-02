@@ -1,4 +1,4 @@
-// Ported from pctrade/end4-pC fdbcc08 (GPL-3.0-or-later as upstream), modules/ii/bar/DynamicIsland.qml; caelestia4 changes: the pill's view Loader as two that cross-fade when the view changes (the fork swapped views at once)
+// Ported from pctrade/end4-pC fdbcc08 (GPL-3.0), modules/ii/bar/DynamicIsland.qml; caelestia4 changes: the pill's view Loader as two that cross-fade when the view changes (the fork swapped views at once)
 import QtQuick
 import qs.modules.common
 import qs.modules.end4pc

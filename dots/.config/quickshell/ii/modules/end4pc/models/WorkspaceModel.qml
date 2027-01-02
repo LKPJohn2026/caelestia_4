@@ -1,4 +1,4 @@
-// Ported from pctrade/end4-pC fdbcc08 (GPL-3.0-or-later as upstream), modules/common/models/WorkspaceModel.qml; caelestia4 changes: Hyprland only (Niri branches dropped), reads Config.options.end4pc.bar.workspaces, shown count kept at least 1
+// Ported from pctrade/end4-pC fdbcc08 (GPL-3.0), modules/common/models/WorkspaceModel.qml; caelestia4 changes: Hyprland only (Niri branches dropped), reads Config.options.end4pc.bar.workspaces, shown count kept at least 1
 pragma ComponentBehavior: Bound
 
 import QtQuick

@@ -1,4 +1,4 @@
-// Ported from pctrade/end4-pC fdbcc08 (GPL-3.0-or-later as upstream), modules/ii/bar/ClockWidget.qml; caelestia4 changes: reads end4pc.bar, no minute timer of its own, the date always shown (no time.showDate key here)
+// Ported from pctrade/end4-pC fdbcc08 (GPL-3.0), modules/ii/bar/ClockWidget.qml; caelestia4 changes: reads end4pc.bar, no minute timer of its own, the date always shown (no time.showDate key here)
 import qs.modules.common
 import qs.modules.common.widgets
 import qs.modules.end4pc.widgets

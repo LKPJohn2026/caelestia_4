@@ -1,4 +1,4 @@
-// Ported from pctrade/end4-pC fdbcc08 (GPL-3.0-or-later as upstream), modules/ii/bar/DiSession.qml; caelestia4 changes: lock and sleep through end-4's Session functions and reboot and shutdown through Caelestia's session commands (what Caelestia's session drawer runs), closed through its host's sessionDone() instead of GlobalStates.diSessionOpen, the labels as accessible names, Reboot and Shutdown held to confirm when that is asked for
+// Ported from pctrade/end4-pC fdbcc08 (GPL-3.0), modules/ii/bar/DiSession.qml; caelestia4 changes: lock and sleep through end-4's Session functions and reboot and shutdown through Caelestia's session commands (what Caelestia's session drawer runs), closed through its host's sessionDone() instead of GlobalStates.diSessionOpen, the labels as accessible names, Reboot and Shutdown held to confirm when that is asked for
 import QtQuick
 import QtQuick.Layouts
 import Quickshell

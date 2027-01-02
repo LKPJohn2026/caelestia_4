@@ -1,4 +1,4 @@
-// Ported from pctrade/end4-pC fdbcc08 (GPL-3.0-or-later as upstream), modules/common/widgets/WaveVisualizer.qml; caelestia4 changes: none
+// Ported from pctrade/end4-pC fdbcc08 (GPL-3.0), modules/common/widgets/WaveVisualizer.qml; caelestia4 changes: none
 import qs.services
 import qs.modules.common
 import qs.modules.common.widgets

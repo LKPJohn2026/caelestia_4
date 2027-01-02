@@ -1,4 +1,4 @@
-// Ported from pctrade/end4-pC fdbcc08 (GPL-3.0-or-later as upstream), services/Battery.qml (chargeCycles only); caelestia4 changes: only the member this shell's Battery lacks
+// Ported from pctrade/end4-pC fdbcc08 (GPL-3.0), services/Battery.qml (chargeCycles only); caelestia4 changes: only the member this shell's Battery lacks
 pragma Singleton
 
 import Quickshell

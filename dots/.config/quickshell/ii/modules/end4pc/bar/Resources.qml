@@ -1,4 +1,4 @@
-// Ported from pctrade/end4-pC fdbcc08 (GPL-3.0-or-later as upstream), modules/ii/bar/Resources.qml; caelestia4 changes: reads end4pc.bar, holds the disk and CPU temperature readers only while they are shown
+// Ported from pctrade/end4-pC fdbcc08 (GPL-3.0), modules/ii/bar/Resources.qml; caelestia4 changes: reads end4pc.bar, holds the disk and CPU temperature readers only while they are shown
 import qs.services
 import qs.modules.common
 import qs.modules.common.widgets

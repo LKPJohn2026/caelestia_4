@@ -22,7 +22,7 @@ PageBase {
 
         // caelestia4: while a preset's end-4 bar is up the edge hover and drag are off (drawers/Interactions.qml)
         PresetBarNote {
-            subtext: Tr.tr("Show on hover and the drag from the screen edge are off while it is up. The sidebar's shortcut and the end-4 bar's buttons still open it. They apply again when the Caelestia bar comes back.")
+            subtext: Tr.tr("Show on hover and the drag from the screen edge are off while it is up. The sidebar's shortcut and that bar's buttons still open it. They apply again when the standard bar comes back.")
         }
 
         SectionHeader {

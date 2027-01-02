@@ -34,7 +34,7 @@ PageBase {
     readonly property string styleTitle: {
         switch (shownStyle) {
         case "caelestia":
-            return Tr.tr("Caelestia's clock");
+            return Tr.tr("Classic clock");
         case "cookie":
             return Tr.tr("Cookie clock");
         case "digital":
@@ -294,7 +294,7 @@ PageBase {
             visible: ["cookie", "daily", "pixel"].includes(root.shownStyle)
             label: Tr.tr("Size")
             value: Tr.tr("Fixed")
-            subtext: Tr.tr("This clock has one size. The digital clock and Caelestia's clock can be resized")
+            subtext: Tr.tr("This clock has one size. The digital clock and the classic clock can be resized")
         }
 
         SelectRow {

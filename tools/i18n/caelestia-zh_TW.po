@@ -164,9 +164,6 @@ msgstr "亮度"
 msgid "CPU"
 msgstr "CPU"
 
-msgid "Caelestia settings"
-msgstr "Caelestia 設定"
-
 msgid "Calculating remaining battery life..."
 msgstr "正在計算剩餘電池使用時間…"
 
@@ -798,8 +795,8 @@ msgstr "效能"
 msgid "Performance degraded"
 msgstr "效能已降低"
 
-msgid "Pick the variant that suits the current wallpaper (end-4 default)."
-msgstr "選擇最適合目前桌布的變體（end-4 預設值）。"
+msgid "Pick the variant that suits the current wallpaper (the default)."
+msgstr "選擇最適合目前桌布的變體（預設值）。"
 
 msgid "Pictures"
 msgstr "圖片"
@@ -1117,8 +1114,8 @@ msgstr "工作"
 msgid "Text"
 msgstr "文字"
 
-msgid "The dashboard does not open while it is up: Super+M expands the dynamic island instead. These settings apply again when the Caelestia bar comes back."
-msgstr "它顯示時不會開啟儀表板：Super+M 改為展開動態島。Caelestia 工作列回來後，這些設定會再次生效。"
+msgid "The dashboard does not open while it is up: Super+M expands the dynamic island instead. These settings apply again when the standard bar comes back."
+msgstr "它顯示時不會開啟儀表板：Super+M 改為展開動態島。標準工作列回來後，這些設定會再次生效。"
 
 msgid "The dashboard stays off while the preset's bar is up"
 msgstr "預設集的工作列顯示時，儀表板維持關閉"
@@ -1261,8 +1258,8 @@ msgstr "色溫（%1K）"
 msgid "Weather"
 msgstr "天氣"
 
-msgid "While the preset's end-4 bar is up the dashboard doesn't open: Super+M expands the dynamic island."
-msgstr "預設集的 end-4 工作列顯示時不會開啟儀表板：Super+M 會展開動態島。"
+msgid "While the preset's bar is up the dashboard doesn't open: Super+M expands the dynamic island."
+msgstr "預設集的工作列顯示時不會開啟儀表板：Super+M 會展開動態島。"
 
 msgid "Wi-Fi · right-click for networks"
 msgstr "Wi-Fi · 按右鍵檢視網路"
@@ -2634,10 +2631,6 @@ msgctxt "the caelestia command line tool"
 msgid "CLI"
 msgstr "CLI"
 
-msgctxt "the caelestia shell itself, not a unix shell"
-msgid "Shell"
-msgstr "Shell"
-
 msgctxt "unknown audio device"
 msgid "Unknown"
 msgstr "未知"
@@ -3647,8 +3640,8 @@ msgstr "終端機一律深色"
 msgid "Use the system file picker"
 msgstr "使用系統檔案選擇器"
 
-msgid "end-4's wallpaper selector (Ctrl+Super+T) opens the desktop's file dialog instead of its own browser"
-msgstr "end-4 的桌布選擇器（Ctrl+Super+T）會開啟桌面的檔案對話方塊，而非自己的瀏覽介面"
+msgid "The wallpaper selector (Ctrl+Super+T) opens the desktop's file dialog instead of its own browser"
+msgstr "桌布選擇器（Ctrl+Super+T）會開啟桌面的檔案對話方塊，而非自己的瀏覽介面"
 
 msgid "Source"
 msgstr "來源"
@@ -5972,8 +5965,8 @@ msgstr "Zerochan 要求應用程式傳送使用者名稱。會隨每個 Zerochan
 msgid "Zooms the blurred picture in a little so its soft edges stay off the screen"
 msgstr "將模糊的圖片稍微放大，讓柔邊留在螢幕外"
 
-msgid "end-4's visualiser. Turning it on turns Caelestia's off"
-msgstr "end-4 的音訊視覺化。開啟後會關閉 Caelestia 的"
+msgid "The styles other than Classic. Turning it on turns the classic visualiser off"
+msgstr "「經典」以外的樣式。開啟後會關閉經典音訊視覺化"
 
 msgid "“%1” isn't installed, so another font shows instead"
 msgstr "「%1」尚未安裝，因此改用其他字型顯示"
@@ -10025,11 +10018,11 @@ msgstr "工作列、滑出面板、啟動器與通知。同時設定大標題、
 msgid "Only for this size"
 msgstr "僅用於此大小"
 
-msgid "Caelestia clock font"
-msgstr "Caelestia 時鐘字型"
+msgid "Classic clock font"
+msgstr "經典時鐘字型"
 
-msgid "The time and date on Caelestia's desktop clock"
-msgstr "Caelestia 桌面時鐘上的時間與日期"
+msgid "The time and date on the classic desktop clock"
+msgstr "經典桌面時鐘上的時間與日期"
 
 msgid "Cookie and digital clock font"
 msgstr "餅乾時鐘與數位時鐘字型"
@@ -10127,8 +10120,8 @@ msgstr "「數字」樣式中你所在的工作區顯示的字元；在「圖示
 msgid "Fixed"
 msgstr "固定"
 
-msgid "This clock has one size. The digital clock and Caelestia's clock can be resized"
-msgstr "此時鐘只有一種大小。數位時鐘與 Caelestia 時鐘可以調整大小"
+msgid "This clock has one size. The digital clock and the classic clock can be resized"
+msgstr "此時鐘只有一種大小。數位時鐘與經典時鐘可以調整大小"
 
 msgid "Same font for all text"
 msgstr "所有文字使用相同字型"
@@ -10196,11 +10189,8 @@ msgstr "排列"
 msgid "Button icons"
 msgstr "按鈕圖示"
 
-msgid "Caelestia's clock"
-msgstr "Caelestia 時鐘"
-
-msgid "Caelestia's visualiser"
-msgstr "Caelestia 的音訊視覺化"
+msgid "Classic visualiser"
+msgstr "經典音訊視覺化"
 
 msgid "Card behind it"
 msgstr "後方加上卡片"
@@ -10592,8 +10582,8 @@ msgstr "組態"
 msgid "disable"
 msgstr "停用"
 
-msgid "end-4's weather card, separate from the clock"
-msgstr "end-4 的天氣卡片，與時鐘分開"
+msgid "A weather card, separate from the clock"
+msgstr "天氣卡片，與時鐘分開"
 
 msgid "expand"
 msgstr "展開"
@@ -10649,14 +10639,14 @@ msgstr "將版本、你的變更和近期記錄存成檔案，供回報錯誤使
 msgid "Open shell.json"
 msgstr "開啟 shell.json"
 
-msgid "Caelestia's settings: bar, panels, launcher"
-msgstr "Caelestia 的設定：工作列、面板、啟動器"
+msgid "Bar, panels and launcher"
+msgstr "工作列、面板與啟動器"
 
 msgid "Open config.json"
 msgstr "開啟 config.json"
 
-msgid "end-4's settings: desktop widgets, lock screen, AI"
-msgstr "end-4 的設定：桌面小工具、鎖定畫面、AI"
+msgid "Desktop widgets, lock screen and assistant"
+msgstr "桌面小工具、鎖定畫面與助理"
 
 msgid "Copy path"
 msgstr "複製路徑"
@@ -10832,8 +10822,8 @@ msgstr "一次一個時鐘，採用下方的樣式"
 msgid "One visualiser at a time, in the style below"
 msgstr "一次一個音訊視覺化，採用下方的樣式"
 
-msgid "Caelestia's bars or one of end-4's"
-msgstr "Caelestia 的長條或 end-4 的其中一種"
+msgid "How the visualiser looks"
+msgstr "音訊視覺化的外觀"
 
 msgid "Turn on the picture"
 msgstr "啟用大頭貼"
@@ -11382,11 +11372,11 @@ msgctxt "shortcut category"
 msgid "Other"
 msgstr "其他"
 
-msgid "Other Caelestia setting"
-msgstr "其他 Caelestia 設定"
+msgid "Other setting in shell.json"
+msgstr "shell.json 中的其他設定"
 
-msgid "Other end-4 setting"
-msgstr "其他 end-4 設定"
+msgid "Other setting in config.json"
+msgstr "config.json 中的其他設定"
 
 msgid "Panel settings file"
 msgstr "面板設定檔案"
@@ -12216,23 +12206,20 @@ msgstr "螢幕圓角半徑"
 msgid "Rounds the outer corners of the screen with black corners; 0 leaves them square"
 msgstr "以黑色圓角修飾螢幕外側角落；設為 0 則維持直角"
 
-msgid "end-4 bar"
-msgstr "end-4 工作列"
+msgid "Own bar"
+msgstr "自帶工作列"
 
-msgid "Caelestia bar"
-msgstr "Caelestia 工作列"
+msgid "Standard bar"
+msgstr "標準工作列"
 
 msgid "Bar in use"
 msgstr "使用中的工作列"
 
-msgid "Caelestia"
-msgstr "Caelestia"
+msgid "Bar of the preset %1"
+msgstr "預設集 %1 的工作列"
 
-msgid "end-4 (from preset %1)"
-msgstr "end-4（來自預設集 %1）"
-
-msgid "The preset's end-4 bar is in use"
-msgstr "目前使用預設集的 end-4 工作列"
+msgid "The preset's bar is in use"
+msgstr "目前使用預設集的工作列"
 
 msgid "Keep room logs for"
 msgstr "房間記錄保留時間"
@@ -12281,20 +12268,20 @@ msgstr[0] "%n 個釘選項目"
 msgid "A preset sets the wallpaper, widgets, colours, lock screen and avatar, and some bring their own bar and dock"
 msgstr "預設集會設定桌布、小工具、配色、鎖定畫面與大頭貼，有些還自帶工作列與 Dock"
 
-msgid "A preset sets the wallpaper, widgets, colours, lock screen and avatar, and some bring their own bar and dock. Off: your own, with the Caelestia bar"
-msgstr "預設集會設定桌布、小工具、配色、鎖定畫面與大頭貼，有些還自帶工作列與 Dock。關：使用你自己的設定與 Caelestia 工作列"
+msgid "A preset sets the wallpaper, widgets, colours, lock screen and avatar, and some bring their own bar and dock. Off: your own, with the standard bar"
+msgstr "預設集會設定桌布、小工具、配色、鎖定畫面與大頭貼，有些還自帶工作列與 Dock。關：使用你自己的設定與標準工作列"
 
 msgid "Use its layout too"
 msgstr "同時使用它的版面配置"
 
-msgid "The preset's own bar and dock replace the Caelestia bar, its frame and the dashboard. Off: a preset changes only the look"
-msgstr "預設集自帶的工作列與 Dock 會取代 Caelestia 工作列、它的外框與儀表板。關：預設集只改變外觀"
+msgid "The preset's own bar and dock replace the standard bar, its frame and the dashboard. Off: a preset changes only the look"
+msgstr "預設集自帶的工作列與 Dock 會取代標準工作列、它的外框與儀表板。關：預設集只改變外觀"
 
-msgid "A second notice, with a sound if Audio > Battery warnings is on, when the battery drops to this level. A preset's end-4 bar shows its battery and Bluetooth devices as low from here too"
-msgstr "電池降到這個電量時發出第二次通知；若已開啟「音訊 > 電池警告」則會有音效。預設集的 end-4 工作列也會從這個電量起，將電池和藍牙裝置顯示為電量不足"
+msgid "A second notice, with a sound if Audio > Battery warnings is on, when the battery drops to this level. A preset's bar shows its battery and Bluetooth devices as low from here too"
+msgstr "電池降到這個電量時發出第二次通知；若已開啟「音訊 > 電池警告」則會有音效。預設集的工作列也會從這個電量起，將電池和藍牙裝置顯示為電量不足"
 
-msgid "Adds each icon's id to its tooltip on a preset's end-4 bar and on the lock screen. Handy for the pin list and icon replacements"
-msgstr "在預設集的 end-4 工作列與鎖定畫面上，將每個圖示的 ID 加到工具提示中。設定釘選清單與圖示取代時很方便"
+msgid "Adds each icon's id to its tooltip on a preset's bar and on the lock screen. Handy for the pin list and icon replacements"
+msgstr "在預設集的工作列與鎖定畫面上，將每個圖示的 ID 加到工具提示中。設定釘選清單與圖示取代時很方便"
 
 msgid "Apps open when you log out come back on the workspaces they were on. The music, chat, system monitor and to-do workspaces only take back their own apps"
 msgstr "登出時開著的應用程式會回到原本所在的工作區。音樂、聊天、系統監視器與待辦事項工作區只會收回自己的應用程式"
@@ -12302,8 +12289,8 @@ msgstr "登出時開著的應用程式會回到原本所在的工作區。音樂
 msgid "Ask both and Split review are not available yet. The panic key Super+Shift+Esc also stops running reviews."
 msgstr "「詢問兩者」與「分工審查」尚無法使用。緊急停止鍵 Super+Shift+Esc 也會停止執行中的審查。"
 
-msgid "Assistant, overlay, translator, desktop widgets and a preset's end-4 bar and dock"
-msgstr "助理、覆蓋層、翻譯、桌面小工具，以及預設集的 end-4 工作列與 Dock"
+msgid "Assistant, overlay, translator, desktop widgets and a preset's bar and dock"
+msgstr "助理、覆蓋層、翻譯、桌面小工具，以及預設集的工作列與 Dock"
 
 msgid "Auto-hide"
 msgstr "自動隱藏"
@@ -12317,8 +12304,8 @@ msgstr "預設情況下，當全螢幕視窗或覆蓋大部分螢幕的視窗遮
 msgid "Change preset"
 msgstr "變更預設集"
 
-msgid "Covers the 1 pixel gap Hyprland can leave at the right or bottom edge of a preset's end-4 bar"
-msgstr "蓋住 Hyprland 可能在預設集的 end-4 工作列右側或底部邊緣留下的 1 像素空隙"
+msgid "Covers the 1 pixel gap Hyprland can leave at the right or bottom edge of a preset's bar"
+msgstr "蓋住 Hyprland 可能在預設集的工作列右側或底部邊緣留下的 1 像素空隙"
 
 msgid "Day, short month name"
 msgstr "日、月份縮寫"
@@ -12347,11 +12334,11 @@ msgstr "動態島"
 msgid "Edge"
 msgstr "邊緣"
 
-msgid "End-4 bar and lock screen"
-msgstr "End-4 工作列與鎖定畫面"
+msgid "Preset's bar and lock screen"
+msgstr "預設集的工作列與鎖定畫面"
 
-msgid "Flips which icons stay on the bar and which go behind the expand arrow. Also used by a preset's end-4 bar and the lock screen tray"
-msgstr "對調哪些圖示留在工作列上、哪些收到展開箭頭後面。預設集的 end-4 工作列與鎖定畫面的系統匣也會使用"
+msgid "Flips which icons stay on the bar and which go behind the expand arrow. Also used by a preset's bar and the lock screen tray"
+msgstr "對調哪些圖示留在工作列上、哪些收到展開箭頭後面。預設集的工作列與鎖定畫面的系統匣也會使用"
 
 msgid "From the preset"
 msgstr "來自預設集"
@@ -12362,8 +12349,8 @@ msgstr "來自預設集：它原本的釘選項目"
 msgid "Going back to a workspace applies its preset again: colours, and its bar and dock with “Use its layout too” on"
 msgstr "回到工作區時會再次套用它的預設集：配色，以及開啟「同時使用它的版面配置」時它的工作列與 Dock"
 
-msgid "Grey icons on the end-4 bar and lock screen"
-msgstr "end-4 工作列與鎖定畫面使用灰色圖示"
+msgid "Grey icons on a preset's bar and the lock screen"
+msgstr "預設集的工作列與鎖定畫面使用灰色圖示"
 
 msgid "Hidden now on %n screen"
 msgid_plural "Hidden now on %n screens"
@@ -12372,23 +12359,23 @@ msgstr[0] "目前在 %n 個螢幕上已隱藏"
 msgid "Hide idle tray icons"
 msgstr "隱藏閒置的系統匣圖示"
 
-msgid "Hovering the screen corner doesn't open this panel while it is up. Its shortcut and the end-4 bar's buttons still do."
-msgstr "它顯示時，滑鼠停留在螢幕角落不會開啟此面板。此面板的快捷鍵與 end-4 工作列的按鈕仍可開啟。"
+msgid "Hovering the screen corner doesn't open this panel while it is up. Its shortcut and that bar's buttons still do."
+msgstr "它顯示時，滑鼠停留在螢幕角落不會開啟此面板。此面板的快捷鍵與該工作列的按鈕仍可開啟。"
 
-msgid "How often CPU and memory use update in the desktop resources widget, the overlay and a preset's end-4 bar. Lower uses more CPU"
-msgstr "桌面資源小工具、覆蓋層和預設集的 end-4 工作列多久更新一次 CPU 和記憶體使用率。數值越低，CPU 用得越多"
+msgid "How often CPU and memory use update in the desktop resources widget, the overlay and a preset's bar. Lower uses more CPU"
+msgstr "桌面資源小工具、覆蓋層和預設集的工作列多久更新一次 CPU 和記憶體使用率。數值越低，CPU 用得越多"
 
-msgid "How often the desktop weather and clock widgets and a preset's end-4 bar fetch the weather"
-msgstr "桌面天氣與時鐘小工具，以及預設集的 end-4 工作列多久擷取一次天氣"
+msgid "How often the desktop weather and clock widgets and a preset's bar fetch the weather"
+msgstr "桌面天氣與時鐘小工具，以及預設集的工作列多久擷取一次天氣"
 
-msgid "How the date reads on the desktop's digital clock and a preset's end-4 bar clock"
-msgstr "桌面數位時鐘與預設集的 end-4 工作列時鐘上的日期寫法"
+msgid "How the date reads on the desktop's digital clock and a preset's bar clock"
+msgstr "桌面數位時鐘與預設集的工作列時鐘上的日期寫法"
 
-msgid "How the date reads under the clock on a preset's vertical end-4 bar"
-msgstr "預設集的直向 end-4 工作列上，時鐘下方的日期寫法"
+msgid "How the date reads under the clock on a preset's vertical bar"
+msgstr "預設集的直向工作列上，時鐘下方的日期寫法"
 
-msgid "Icons that apps mark as idle stay hidden on a preset's end-4 bar and on the lock screen. The Caelestia bar always hides them"
-msgstr "應用程式標記為閒置的圖示，在預設集的 end-4 工作列與鎖定畫面上會保持隱藏。Caelestia 工作列一律隱藏這些圖示"
+msgid "Icons that apps mark as idle stay hidden on a preset's bar and on the lock screen. The standard bar always hides them"
+msgstr "應用程式標記為閒置的圖示，在預設集的工作列與鎖定畫面上會保持隱藏。標準工作列一律隱藏這些圖示"
 
 msgid "Items"
 msgstr "項目"
@@ -12411,8 +12398,8 @@ msgstr "新通知改在動態島中彈出。「自動隱藏彈出通知」、「
 msgid "Off: clicking only expands the notification. Also in a preset's dynamic island"
 msgstr "關：點擊只會展開通知。也適用於預設集的動態島"
 
-msgid "Off: your own wallpaper, widgets and colours, with the Caelestia bar; presets aren't applied"
-msgstr "關：使用你自己的桌布、小工具與配色，搭配 Caelestia 工作列；不套用預設集"
+msgid "Off: your own wallpaper, widgets and colours, with the standard bar; presets aren't applied"
+msgstr "關：使用你自己的桌布、小工具與配色，搭配標準工作列；不套用預設集"
 
 msgid "Passwords and keys are never saved in a profile, nor the bar and dock a preset sets."
 msgstr "設定檔絕不會儲存密碼和金鑰，也不會儲存預設集所設的工作列和 Dock。"
@@ -12420,8 +12407,8 @@ msgstr "設定檔絕不會儲存密碼和金鑰，也不會儲存預設集所設
 msgid "Pop-ups go away after a while. They stay in the notification list. Also in a preset's dynamic island"
 msgstr "彈出通知會在一段時間後消失，但仍留在通知清單中。也適用於預設集的動態島"
 
-msgid "Preferred media player when several are open; without one, the player that played last. The media keys, the desktop media widget and a preset's end-4 bar, island and dock follow it too"
-msgstr "同時開啟多個媒體播放器時優先使用的播放器；未指定時為最近播放的那個。媒體鍵、桌面媒體小工具，以及預設集的 end-4 工作列、動態島和 Dock 也會跟隨它"
+msgid "Preferred media player when several are open; without one, the player that played last. The media keys, the desktop media widget and a preset's bar, island and dock follow it too"
+msgstr "同時開啟多個媒體播放器時優先使用的播放器；未指定時為最近播放的那個。媒體鍵、桌面媒體小工具，以及預設集的工作列、動態島和 Dock 也會跟隨它"
 
 msgid "Preset bar"
 msgstr "預設集工作列"
@@ -12462,20 +12449,20 @@ msgstr "在已完成的回答上顯示「審查」，並在助理中顯示「團
 msgid "Show item ids in tooltips"
 msgstr "在工具提示中顯示項目 ID"
 
-msgid "Show on hover and the drag from the screen edge are off while it is up. The launcher's shortcut still opens it. They apply again when the Caelestia bar comes back."
-msgstr "它顯示時，「滑鼠停留時顯示」與從螢幕邊緣拖曳都會停用。啟動器的快捷鍵仍可開啟它。Caelestia 工作列回來後，這些設定會再次生效。"
+msgid "Show on hover and the drag from the screen edge are off while it is up. The launcher's shortcut still opens it. They apply again when the standard bar comes back."
+msgstr "它顯示時，「滑鼠停留時顯示」與從螢幕邊緣拖曳都會停用。啟動器的快捷鍵仍可開啟它。標準工作列回來後，這些設定會再次生效。"
 
-msgid "Show on hover and the drag from the screen edge are off while it is up. The sidebar's shortcut and the end-4 bar's buttons still open it. They apply again when the Caelestia bar comes back."
-msgstr "它顯示時，「滑鼠停留時顯示」與從螢幕邊緣拖曳都會停用。側邊欄的快捷鍵與 end-4 工作列的按鈕仍可開啟它。Caelestia 工作列回來後，這些設定會再次生效。"
+msgid "Show on hover and the drag from the screen edge are off while it is up. The sidebar's shortcut and that bar's buttons still open it. They apply again when the standard bar comes back."
+msgstr "它顯示時，「滑鼠停留時顯示」與從螢幕邊緣拖曳都會停用。側邊欄的快捷鍵與該工作列的按鈕仍可開啟它。標準工作列回來後，這些設定會再次生效。"
 
 msgid "Show the play/pause button for a video wallpaper on the quick toggles card. It only appears while the wallpaper is a video"
 msgstr "在快速開關卡片上顯示影片桌布的播放/暫停按鈕。只有桌布是影片時才會出現"
 
-msgid "Shown on the card and a preset's end-4 bar. Empty: your user name"
-msgstr "顯示在卡片和預設集的 end-4 工作列上。留空：使用你的使用者名稱"
+msgid "Shown on the card and a preset's bar. Empty: your user name"
+msgstr "顯示在卡片和預設集的工作列上。留空：使用你的使用者名稱"
 
-msgid "Shown on the card and a preset's end-4 bar. Empty: ~/.face, the picture other apps use too"
-msgstr "顯示在卡片和預設集的 end-4 工作列上。留空：使用 ~/.face，其他應用程式也會使用這張圖片"
+msgid "Shown on the card and a preset's bar. Empty: ~/.face, the picture other apps use too"
+msgstr "顯示在卡片和預設集的工作列上。留空：使用 ~/.face，其他應用程式也會使用這張圖片"
 
 msgid "Super+J"
 msgstr "Super+J"
@@ -12483,50 +12470,50 @@ msgstr "Super+J"
 msgid "Super+J hides or shows it on the focused screen"
 msgstr "Super+J 可在使用中的螢幕上隱藏或顯示它"
 
-msgid "Text made only of numbers in the desktop widgets, the assistant and a preset's end-4 bar, such as dates and slider values"
-msgstr "桌面小工具、助理與預設集的 end-4 工作列中只由數字組成的文字，例如日期與滑桿數值"
+msgid "Text made only of numbers in the desktop widgets, the assistant and a preset's bar, such as dates and slider values"
+msgstr "桌面小工具、助理與預設集的工作列中只由數字組成的文字，例如日期與滑桿數值"
 
-msgid "The Caelestia bar is in use. A preset's own bar and dock show here once “Use its layout too” is on."
-msgstr "正在使用 Caelestia 工作列。開啟「同時使用它的版面配置」後，預設集自帶的工作列與 Dock 會顯示在這裡。"
+msgid "The standard bar is in use. A preset's own bar and dock show here once “Use its layout too” is on."
+msgstr "正在使用標準工作列。開啟「同時使用它的版面配置」後，預設集自帶的工作列與 Dock 會顯示在這裡。"
 
-msgid "The Caelestia bar, or the end-4 bar and dock a preset brings"
-msgstr "Caelestia 工作列，或預設集帶來的 end-4 工作列與 Dock"
+msgid "The standard bar, or the bar and dock a preset brings"
+msgstr "標準工作列，或預設集帶來的工作列與 Dock"
 
-msgid "The Caelestia frame is hidden with its bar, so these rows apply again when it comes back. If the preset has a frame of its own, the preset sets it."
-msgstr "Caelestia 外框會隨其工作列一起隱藏，因此這些項目在它回來後才會再次生效。如果預設集有自己的外框，則由預設集設定。"
+msgid "The screen frame is hidden with the standard bar, so these rows apply again when that bar comes back. If the preset has a frame of its own, the preset sets it."
+msgstr "螢幕外框會隨標準工作列一起隱藏，因此這些項目在該工作列回來後才會再次生效。如果預設集有自己的外框，則由預設集設定。"
 
-msgid "The desktop media widget and a preset's end-4 bar, island and dock hide copies of the same player, such as a browser that also shows through Plasma browser integration or playerctld"
-msgstr "桌面媒體小工具，以及預設集的 end-4 工作列、動態島和 Dock 會隱藏同一個播放器的重複項目，例如同時透過 Plasma browser integration 或 playerctld 顯示的瀏覽器"
+msgid "The desktop media widget and a preset's bar, island and dock hide copies of the same player, such as a browser that also shows through Plasma browser integration or playerctld"
+msgstr "桌面媒體小工具，以及預設集的工作列、動態島和 Dock 會隱藏同一個播放器的重複項目，例如同時透過 Plasma browser integration 或 playerctld 顯示的瀏覽器"
 
-msgid "The desktop widgets, the lock screen and a preset's end-4 bar find the place by GPS (GeoClue) instead of the weather location. Off: they use the weather location"
-msgstr "桌面小工具、鎖定畫面與預設集的 end-4 工作列會用 GPS（GeoClue）找出所在地，而不使用天氣位置。關：使用天氣位置"
+msgid "The desktop widgets, the lock screen and a preset's bar find the place by GPS (GeoClue) instead of the weather location. Off: they use the weather location"
+msgstr "桌面小工具、鎖定畫面與預設集的工作列會用 GPS（GeoClue）找出所在地，而不使用天氣位置。關：使用天氣位置"
 
 msgid "The island shows volume, microphone and brightness instead. Only “Show when volume or brightness changes” and “Hide after” apply to it."
 msgstr "改由動態島顯示音量、麥克風與亮度。只有「音量或亮度變更時顯示」與「顯示時間」對它有效。"
 
-msgid "The pin list, Swap pinned and unpinned and the End-4 bar and lock screen rows also apply to the preset's bar. The rest is for the Caelestia bar."
-msgstr "釘選清單、「對調已釘選與未釘選」以及「End-4 工作列與鎖定畫面」各列也適用於預設集的工作列。其餘用於 Caelestia 工作列。"
+msgid "The pin list, Swap pinned and unpinned and the Preset's bar and lock screen rows also apply to the preset's bar. The rest is for the standard bar."
+msgstr "釘選清單、「對調已釘選與未釘選」以及「預設集的工作列與鎖定畫面」各列也適用於預設集的工作列。其餘用於標準工作列。"
 
-msgid "The preset sets that bar. Most settings here are for the Caelestia bar and apply again when it comes back. Tray pinning also applies to the end-4 bar. To change bars, pick another preset in Wallpaper & style."
-msgstr "該工作列由預設集設定。這裡的設定大多用於 Caelestia 工作列，它回來後會再次生效。系統匣釘選也適用於 end-4 工作列。要更換工作列，請在「桌布與樣式」中選擇其他預設集。"
+msgid "The preset sets that bar. Most settings here are for the standard bar and apply again when it comes back. Tray pinning also applies to the preset's bar. For the standard bar, turn “Use its layout too” off in Wallpaper & style."
+msgstr "該工作列由預設集設定。這裡的設定大多用於標準工作列，它回來後會再次生效。系統匣釘選也適用於預設集的工作列。要使用標準工作列，請在「桌布與樣式」中關閉「同時使用它的版面配置」。"
 
 msgid "The preset's dynamic island is in use"
 msgstr "正在使用預設集的動態島"
 
-msgid "The time and date on end-4's cookie and digital desktop clocks, and the end-4 bar's weather card"
-msgstr "end-4 餅乾與數位桌面時鐘上的時間與日期，以及 end-4 工作列的天氣卡片"
+msgid "The time and date on the cookie and digital desktop clocks, and the weather card of a preset's bar"
+msgstr "餅乾與數位桌面時鐘上的時間與日期，以及預設集工作列的天氣卡片"
 
-msgid "These settings are for the Caelestia bar and apply again when it comes back."
-msgstr "這些設定用於 Caelestia 工作列，它回來後會再次生效。"
+msgid "These settings are for the standard bar and apply again when it comes back."
+msgstr "這些設定用於標準工作列，它回來後會再次生效。"
 
-msgid "These settings are for the Caelestia bar and apply again when it comes back. The end-4 bar's workspaces look as the preset sets them."
-msgstr "這些設定用於 Caelestia 工作列，它回來後會再次生效。end-4 工作列的工作區外觀由預設集決定。"
+msgid "These settings are for the standard bar and apply again when it comes back. The workspaces on the preset's bar look as the preset sets them."
+msgstr "這些設定用於標準工作列，它回來後會再次生效。預設集工作列的工作區外觀由預設集決定。"
 
-msgid "Tray icons on a preset's end-4 bar and on the lock screen are shown in grey. The Caelestia bar uses Recolour icons above"
-msgstr "預設集的 end-4 工作列與鎖定畫面上的系統匣圖示會顯示為灰色。Caelestia 工作列使用上方的「圖示重新上色」"
+msgid "Tray icons on a preset's bar and on the lock screen are shown in grey. The standard bar uses Recolour icons above"
+msgstr "預設集的工作列與鎖定畫面上的系統匣圖示會顯示為灰色。標準工作列使用上方的「圖示重新上色」"
 
-msgid "Tray item ids that pinning adds and removes. They stay on the bar, or go behind the expand arrow while “Swap pinned and unpinned” is on. Also used by a preset's end-4 bar and the lock screen tray"
-msgstr "釘選時會加入或移除的系統匣項目 ID。這些項目會留在工作列上；開啟「對調已釘選與未釘選」時則收到展開箭頭後面。預設集的 end-4 工作列與鎖定畫面的系統匣也會使用"
+msgid "Tray item ids that pinning adds and removes. They stay on the bar, or go behind the expand arrow while “Swap pinned and unpinned” is on. Also used by a preset's bar and the lock screen tray"
+msgstr "釘選時會加入或移除的系統匣項目 ID。這些項目會留在工作列上；開啟「對調已釘選與未釘選」時則收到展開箭頭後面。預設集的工作列與鎖定畫面的系統匣也會使用"
 
 msgid "Video wallpaper"
 msgstr "影片桌布"
@@ -12540,11 +12527,11 @@ msgstr "桌布與樣式 > 預設集"
 msgid "Whether the AI chat, Review and shared rooms are offered. Local models only still allows the local Ollama review"
 msgstr "是否提供 AI 對話、審查與共用房間。選擇僅限本機模型時，仍可使用本機 Ollama 審查"
 
-msgid "Workspace labels on a preset's end-4 bar, when the preset asks for Nerd Font icons"
-msgstr "預設集要求使用 Nerd Font 圖示時，其 end-4 工作列上的工作區標籤"
+msgid "Workspace labels on a preset's bar, when the preset asks for Nerd Font icons"
+msgstr "預設集要求使用 Nerd Font 圖示時，其工作列上的工作區標籤"
 
-msgid "Your own layout is shown: the widgets you pick in Wallpaper & style > Widgets on the desktop, and the Caelestia bar. Turn presets on to apply one again (the last one comes back)."
-msgstr "目前顯示的是你自己的版面配置：你在「桌布與樣式 > 桌面」中選擇的小工具，以及 Caelestia 工作列。開啟預設集即可再次套用（會恢復上一個）。"
+msgid "Your own layout is shown: the widgets you pick in Wallpaper & style > Widgets on the desktop, and the standard bar. Turn presets on to apply one again (the last one comes back)."
+msgstr "目前顯示的是你自己的版面配置：你在「桌布與樣式 > 桌面」中選擇的小工具，以及標準工作列。開啟預設集即可再次套用（會恢復上一個）。"
 
 msgid "Yours: the pins you changed on the dock are kept for this preset. Reset brings back its own."
 msgstr "你的：你在 Dock 上變更的釘選項目會為此預設集保留。重設可恢復它原本的項目。"
@@ -12819,11 +12806,11 @@ msgstr "拒絕"
 msgid "Accept"
 msgstr "接受"
 
-msgid "Caelestia popouts on hover"
-msgstr "滑鼠停留時顯示 Caelestia 彈出面板"
+msgid "Standard popouts on hover"
+msgstr "滑鼠停留時顯示標準彈出面板"
 
-msgid "Hovering a button of a preset's end-4 bar opens Caelestia's popout for it: volume, network, bluetooth, battery, keyboard layout, updates and the window title. Off: the end-4 bar's own tooltips"
-msgstr "滑鼠停留在預設集的 end-4 工作列按鈕上時，開啟 Caelestia 對應的彈出面板：音量、網路、藍牙、電池、鍵盤配置、更新和視窗標題。關：使用 end-4 工作列自己的工具提示"
+msgid "Hovering a button of a preset's bar opens the standard bar's popout for it: volume, network, bluetooth, battery, keyboard layout, updates and the window title. Off: that bar's own tooltips"
+msgstr "滑鼠停留在預設集的工作列按鈕上時，開啟標準工作列對應的彈出面板：音量、網路、藍牙、電池、鍵盤配置、更新和視窗標題。關：使用預設集的工作列自己的工具提示"
 
 msgid "Bluetooth file transfer is unavailable. Check bluez-obex."
 msgstr "無法使用藍牙檔案傳輸。請檢查 bluez-obex。"
@@ -14632,3 +14619,18 @@ msgstr "去背"
 msgctxt "button"
 msgid "Download"
 msgstr "下載"
+
+msgid "Preset's bar"
+msgstr "預設集的工作列"
+
+msgid "Based on Caelestia %1, end-4 and end4-pC"
+msgstr "以 Caelestia %1、end-4 與 end4-pC 為基礎"
+
+msgid "%1, with local changes"
+msgstr "%1，含本機變更"
+
+msgid "Installed version not recorded"
+msgstr "未記錄已安裝的版本"
+
+msgid "Report a problem"
+msgstr "回報問題"

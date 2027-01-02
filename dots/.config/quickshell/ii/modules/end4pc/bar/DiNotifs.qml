@@ -1,4 +1,4 @@
-// Ported from pctrade/end4-pC fdbcc08 (GPL-3.0-or-later as upstream), modules/ii/bar/DiNotifs.qml; caelestia4 changes: the notification is Caelestia's (the island's latestNotification), its texts shown as plain text, the icon through IconPath, hover and click do what Caelestia's popup does (End4PcNotifications), the corner shows the notification's age, the island is reached through `di`, texts in the island's contentColor, a popup that ends stays drawn while the view fades out
+// Ported from pctrade/end4-pC fdbcc08 (GPL-3.0), modules/ii/bar/DiNotifs.qml; caelestia4 changes: the notification is Caelestia's (the island's latestNotification), its texts shown as plain text, the icon through IconPath, hover and click do what Caelestia's popup does (End4PcNotifications), the corner shows the notification's age, the island is reached through `di`, texts in the island's contentColor, a popup that ends stays drawn while the view fades out
 import QtQuick
 import QtQuick.Layouts
 import qs.modules.common

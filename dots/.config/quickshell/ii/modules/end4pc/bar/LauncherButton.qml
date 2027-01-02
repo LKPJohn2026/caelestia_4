@@ -1,4 +1,4 @@
-// Ported from pctrade/end4-pC fdbcc08 (GPL-3.0-or-later as upstream), modules/ii/bar/LauncherButton.qml; caelestia4 changes: reads end4pc.bar, PcRippleButton, opens Caelestia's launcher drawer on this screen
+// Ported from pctrade/end4-pC fdbcc08 (GPL-3.0), modules/ii/bar/LauncherButton.qml; caelestia4 changes: reads end4pc.bar, PcRippleButton, opens Caelestia's launcher drawer on this screen
 import QtQuick
 import qs
 import qs.services

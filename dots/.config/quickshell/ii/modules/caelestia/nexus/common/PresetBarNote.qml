@@ -11,5 +11,5 @@ import qs.modules.end4pc as E4PC // caelestia4: keep (the note while a preset's 
 InfoRow {
     visible: E4PC.End4PcState.caelestiaHidden
     icon: "info"
-    label: Tr.tr("The preset's end-4 bar is in use")
+    label: Tr.tr("The preset's bar is in use")
 }

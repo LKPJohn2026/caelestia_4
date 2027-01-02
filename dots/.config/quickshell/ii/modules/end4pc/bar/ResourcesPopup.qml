@@ -1,4 +1,4 @@
-// Ported from pctrade/end4-pC fdbcc08 (GPL-3.0-or-later as upstream), modules/ii/bar/ResourcesPopup.qml; caelestia4 changes: the port's StyledPopup and ResourceCard
+// Ported from pctrade/end4-pC fdbcc08 (GPL-3.0), modules/ii/bar/ResourcesPopup.qml; caelestia4 changes: the port's StyledPopup and ResourceCard
 import qs.modules.common
 import qs.modules.common.widgets
 import qs.services

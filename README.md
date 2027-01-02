@@ -89,7 +89,10 @@ This project exists only because of the people below. If you enjoy it, **support
 ### end-4 — illogical-impulse ([end-4/dots-hyprland](https://github.com/end-4/dots-hyprland))
 
 The base of this repository: the Hyprland setup, the Quickshell services, the settings app, the install scripts, the
-colour pipeline and much more. The full history of dots-hyprland, with every contributor, is kept in this repo's git log.
+colour pipeline and much more. The files were taken from that repository, up to revision
+[`2f2a376`](https://github.com/end-4/dots-hyprland/commit/2f2a376fdb2ad738bf55f693dd0b474b64bb0ab8) of 11 October 2026, and
+changed here since. This repo's git log doesn't have their history: who wrote what is in the
+[original's](https://github.com/end-4/dots-hyprland/commits/2f2a376fdb2ad738bf55f693dd0b474b64bb0ab8).
 
 - [**@end-4**](https://github.com/end-4) — creator and maintainer · **[Sponsor on GitHub](https://github.com/sponsors/end-4)**
 - [@clsty](https://github.com/clsty) — install scripts, packaging and the [illogical-impulse wiki](https://ii.clsty.link)
@@ -135,9 +138,11 @@ The **Sponsor** button of this repository ([.github/FUNDING.yml](.github/FUNDING
 
 ## License
 
-**GPL-3.0**, the same as both upstreams ([LICENSE](LICENSE)). Code from other projects keeps its own notice; the extra
-licence texts are in [licenses/](licenses/). Third-party code: [`third_party/caelestia-shell`](third_party/caelestia-shell)
-(GPL-3.0), Caelestia's preset schemes and app templates from [caelestia-dots/cli](https://github.com/caelestia-dots/cli)
-and [caelestia-dots/caelestia](https://github.com/caelestia-dots/caelestia) (GPL-3.0), end4-pC's desktop widgets, shaders,
-presets, and the bar, dock and island that presets bring (GPL-3.0), rxi's json.lua (MIT). Atlas and Wormhole (GPL-3.0) are not copied here: their PKGBUILDs build them from
-upstream source.
+**GPL-3.0**, the same as both upstreams ([LICENSE](LICENSE)). [NOTICE.md](NOTICE.md) lists where the code comes from:
+each project with its revision, date and licence, where its files are here and that they were changed. Code from other
+projects keeps its own notice; the extra licence texts are in [licenses/](licenses/). Third-party code:
+[`third_party/caelestia-shell`](third_party/caelestia-shell) (GPL-3.0), Caelestia's preset schemes and app templates
+from [caelestia-dots/cli](https://github.com/caelestia-dots/cli) and
+[caelestia-dots/caelestia](https://github.com/caelestia-dots/caelestia) (GPL-3.0), end4-pC's desktop widgets, shaders,
+presets, and the bar, dock and island that presets bring (GPL-3.0), rxi's json.lua (MIT). Atlas and Wormhole (GPL-3.0)
+are not copied here: their PKGBUILDs build them from upstream source.

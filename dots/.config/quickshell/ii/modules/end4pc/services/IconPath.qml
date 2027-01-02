@@ -1,4 +1,4 @@
-// Ported from pctrade/end4-pC fdbcc08 (GPL-3.0-or-later as upstream), services/SystemAppearance.qml (iconPath only); caelestia4 changes: a stand-in on Quickshell.iconPath and AppSearch.guessIcon, without the fork's icon-theme switcher and resolver script
+// Ported from pctrade/end4-pC fdbcc08 (GPL-3.0), services/SystemAppearance.qml (iconPath only); caelestia4 changes: a stand-in on Quickshell.iconPath and AppSearch.guessIcon, without the fork's icon-theme switcher and resolver script
 pragma Singleton
 
 import Quickshell

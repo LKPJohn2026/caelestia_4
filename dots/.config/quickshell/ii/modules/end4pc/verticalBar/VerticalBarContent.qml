@@ -1,4 +1,4 @@
-// Ported from pctrade/end4-pC fdbcc08 (GPL-3.0-or-later as upstream), modules/ii/verticalBar/VerticalBarContent.qml; caelestia4 changes: items only from BarControl's id-to-file map with vertical: true passed to each item that has it, reads end4pc.bar and End4PcAppearance, no glass, one delegate for the three sections
+// Ported from pctrade/end4-pC fdbcc08 (GPL-3.0), modules/ii/verticalBar/VerticalBarContent.qml; caelestia4 changes: items only from BarControl's id-to-file map with vertical: true passed to each item that has it, reads end4pc.bar and End4PcAppearance, no glass, one delegate for the three sections
 import QtQuick
 import QtQuick.Layouts
 import Quickshell

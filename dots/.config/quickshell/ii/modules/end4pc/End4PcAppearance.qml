@@ -1,4 +1,4 @@
-// Ported from pctrade/end4-pC fdbcc08 (GPL-3.0-or-later as upstream), modules/common/Appearance.qml; caelestia4 changes: only the colours and bar sizes the fork's bar and dock need that this shell's Appearance lacks or sizes from the owner's bar block, the island's fill and the text colour that reads on it
+// Ported from pctrade/end4-pC fdbcc08 (GPL-3.0), modules/common/Appearance.qml; caelestia4 changes: only the colours and bar sizes the fork's bar and dock need that this shell's Appearance lacks or sizes from the owner's bar block, the island's fill and the text colour that reads on it
 pragma Singleton
 pragma ComponentBehavior: Bound
 

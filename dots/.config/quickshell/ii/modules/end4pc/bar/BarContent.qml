@@ -1,4 +1,4 @@
-// Ported from pctrade/end4-pC fdbcc08 (GPL-3.0-or-later as upstream), modules/ii/bar/BarContent.qml; caelestia4 changes: items only from BarControl's fixed id-to-file map (plan D4), reads end4pc.bar and End4PcAppearance, no glass, one delegate for the three sections, the dynamic island added to the middle when the preset lacks it, told which painted surface it sits on, items under its open card fade out and take no input, and that surface too once it is empty, the island's side widgets carry the hover hook for Caelestia's popouts
+// Ported from pctrade/end4-pC fdbcc08 (GPL-3.0), modules/ii/bar/BarContent.qml; caelestia4 changes: items only from BarControl's fixed id-to-file map (plan D4), reads end4pc.bar and End4PcAppearance, no glass, one delegate for the three sections, the dynamic island added to the middle when the preset lacks it, told which painted surface it sits on, items under its open card fade out and take no input, and that surface too once it is empty, the island's side widgets carry the hover hook for Caelestia's popouts
 import QtQuick
 import QtQuick.Layouts
 import Quickshell

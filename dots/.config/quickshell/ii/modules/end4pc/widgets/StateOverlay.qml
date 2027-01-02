@@ -1,4 +1,4 @@
-// Ported from pctrade/end4-pC fdbcc08 (GPL-3.0-or-later as upstream), modules/common/widgets/StateOverlay.qml; caelestia4 changes: imports end-4's common widgets for FadeLoader and StateLayer (the fork had them in the same folder)
+// Ported from pctrade/end4-pC fdbcc08 (GPL-3.0), modules/common/widgets/StateOverlay.qml; caelestia4 changes: imports end-4's common widgets for FadeLoader and StateLayer (the fork had them in the same folder)
 pragma ComponentBehavior: Bound
 import QtQuick
 import qs.modules.common as C

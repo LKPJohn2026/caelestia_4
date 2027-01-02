@@ -1,4 +1,4 @@
-// Ported from pctrade/end4-pC fdbcc08 (GPL-3.0-or-later as upstream), modules/ii/bar/DiIdle.qml; caelestia4 changes: the owner's avatar through UserAvatar (no path built from $USER), mute state from CA.Audio, unread count from End4PcNotifications, the bell opens Caelestia's sidebar through BarControl, reads end4pc.bar, its text and icons in the island's contentColor, the avatar can be left to the panel's shape (lead*)
+// Ported from pctrade/end4-pC fdbcc08 (GPL-3.0), modules/ii/bar/DiIdle.qml; caelestia4 changes: the owner's avatar through UserAvatar (no path built from $USER), mute state from CA.Audio, unread count from End4PcNotifications, the bell opens Caelestia's sidebar through BarControl, reads end4pc.bar, its text and icons in the island's contentColor, the avatar can be left to the panel's shape (lead*)
 import QtQuick
 import QtQuick.Layouts
 import Quickshell

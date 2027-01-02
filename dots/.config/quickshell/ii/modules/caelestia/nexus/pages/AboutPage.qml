@@ -19,11 +19,32 @@ PageBase {
 
     property string quickshellVersion
     property string cliVersion
+    // caelestia4: what is installed, e.g. "0123456 · 2026-12-30", from the file the installer writes into the shell's own
+    // folder (tools/install-main.sh). It comes back with that folder when the last good version does, so it is the
+    // version that runs, which the clone's git can't say. Empty without the file
+    property string installedVersion
+    readonly property string versionText: installedVersion || Tr.tr("Installed version not recorded")
+    readonly property string issuesUrl: "https://github.com/LKPJohn2026/caelestia_4/issues"
 
     // caelestia4: Your settings: the two settings files and the scripts that export them
     readonly property string configDir: Quickshell.env("XDG_CONFIG_HOME") || `${Quickshell.env("HOME")}/.config`
     readonly property string shellJson: `${configDir}/caelestia/shell.json`
     readonly property string configJson: `${configDir}/illogical-impulse/config.json`
+
+    // Only what the installer writes: a whole commit id and an ISO date. Anything else is no version, never a guess
+    function readInstalled(text: string): string {
+        let info = null;
+        try {
+            info = JSON.parse(text);
+        } catch (e) {
+            return "";
+        }
+        if (!/^[0-9a-f]{40}$/.test(info?.commit) || !/^\d{4}-\d{2}-\d{2}T/.test(info?.date))
+            return "";
+        const version = `${info.commit.slice(0, 7)} · ${info.date.slice(0, 10)}`;
+        // TRANSLATORS: %1 = the installed commit and its date
+        return info.changed === true ? Tr.tr("%1, with local changes").arg(version) : version;
+    }
 
     function copyPath(path: string): void {
         Quickshell.clipboardText = path;
@@ -75,6 +96,12 @@ PageBase {
             }
         }
 
+        FileView {
+            path: Quickshell.shellPath("caelestia4-install.json")
+            printErrors: false
+            onLoaded: root.installedVersion = root.readInstalled(text())
+        }
+
         // Hero. caelestia4: on a short window a small logo with the name beside it, so the
         // settings show without scrolling
         ConnectedRect {
@@ -96,7 +123,7 @@ PageBase {
                     readonly property real logoScale: root.compactHero ? 0.5 : 1
 
                     Layout.alignment: Qt.AlignHCenter | Qt.AlignVCenter
-                    Layout.rowSpan: root.compactHero ? 2 : 1
+                    Layout.rowSpan: root.compactHero ? 3 : 1
                     implicitWidth: logo.implicitWidth * logoScale
                     implicitHeight: logo.implicitHeight * logoScale
 
@@ -113,15 +140,24 @@ PageBase {
                 StyledText {
                     Layout.alignment: root.compactHero ? Qt.AlignLeft | Qt.AlignBottom : Qt.AlignHCenter
                     Layout.topMargin: root.compactHero ? 0 : Tokens.spacing.small
-                    text: "Caelestia"
+                    text: "caelestia_4"
                     font: root.compactHero ? Tokens.font.headline.builders.small.width(110).build() : Tokens.font.headline.builders.large.width(110).build()
                 }
 
                 StyledText {
                     Layout.alignment: root.compactHero ? Qt.AlignLeft | Qt.AlignTop : Qt.AlignHCenter
-                    text: CUtils.version ? `v${CUtils.version}` : "…"
+                    text: root.versionText
                     color: Colours.palette.m3onSurfaceVariant
                     font: Tokens.font.body.medium
+                }
+
+                // caelestia4: the credits, the one place of the interface that names the projects this one comes from
+                StyledText {
+                    Layout.alignment: root.compactHero ? Qt.AlignLeft | Qt.AlignTop : Qt.AlignHCenter
+                    // TRANSLATORS: the three are names of projects: keep them. %1 = Caelestia's version, e.g. 2.5.0
+                    text: Tr.tr("Based on Caelestia %1, end-4 and end4-pC").arg(CUtils.version || "…")
+                    color: Colours.palette.m3outline
+                    font: Tokens.font.body.small
                 }
             }
         }
@@ -172,10 +208,18 @@ PageBase {
         }
 
         ActionRow {
+            icon: "feedback"
+            text: Tr.tr("Report a problem")
+            subtext: root.issuesUrl.replace("https://", "")
+            trailingIcon: "open_in_new"
+            onClicked: Quickshell.execDetached(["xdg-open", root.issuesUrl])
+        }
+
+        ActionRow {
             icon: "data_object"
             // TRANSLATORS: shell.json is a file name: keep it
             text: Tr.tr("Open shell.json")
-            subtext: Tr.tr("Caelestia's settings: bar, panels, launcher")
+            subtext: Tr.tr("Bar, panels and launcher")
             actionIcon: "content_copy"
             actionText: Tr.tr("Copy path")
             onClicked: Quickshell.execDetached(["xdg-open", root.shellJson])
@@ -186,7 +230,7 @@ PageBase {
             icon: "data_object"
             // TRANSLATORS: config.json is a file name: keep it
             text: Tr.tr("Open config.json")
-            subtext: Tr.tr("end-4's settings: desktop widgets, lock screen, AI")
+            subtext: Tr.tr("Desktop widgets, lock screen and assistant")
             actionIcon: "content_copy"
             actionText: Tr.tr("Copy path")
             onClicked: Quickshell.execDetached(["xdg-open", root.configJson])
@@ -287,7 +331,12 @@ PageBase {
 
         InfoRow {
             first: true
-            label: Tr.trCtx("Shell", "the caelestia shell itself, not a unix shell")
+            label: "caelestia_4"
+            value: root.versionText
+        }
+
+        InfoRow {
+            label: Tr.tr("Caelestia plugin")
             value: CUtils.version || "…"
         }
 

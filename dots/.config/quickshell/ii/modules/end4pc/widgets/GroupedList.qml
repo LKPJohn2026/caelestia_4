@@ -1,4 +1,4 @@
-// Ported from pctrade/end4-pC fdbcc08 (GPL-3.0-or-later as upstream), modules/common/widgets/GroupedList.qml; caelestia4 changes: no glass layer (glass is not ported here)
+// Ported from pctrade/end4-pC fdbcc08 (GPL-3.0), modules/common/widgets/GroupedList.qml; caelestia4 changes: no glass layer (glass is not ported here)
 import qs.modules.common
 import QtQuick
 import QtQuick.Layouts

@@ -1,4 +1,4 @@
-// Ported from pctrade/end4-pC fdbcc08 (GPL-3.0-or-later as upstream), modules/ii/dock/Dock.qml; caelestia4 changes: reads end4pc.dock, one per Caelestia screen, made after the end-4 bar settles, not hidden on lock, no glass layers, fills End4PcState's reserved dock edges
+// Ported from pctrade/end4-pC fdbcc08 (GPL-3.0), modules/ii/dock/Dock.qml; caelestia4 changes: reads end4pc.dock, one per Caelestia screen, made after the end-4 bar settles, not hidden on lock, no glass layers, fills End4PcState's reserved dock edges
 pragma ComponentBehavior: Bound
 
 import qs

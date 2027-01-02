@@ -1,4 +1,4 @@
-// Ported from pctrade/end4-pC fdbcc08 (GPL-3.0-or-later as upstream), services/LiveWallpaper.qml; caelestia4 changes: a stub with the same API that never reports a live wallpaper and starts nothing
+// Ported from pctrade/end4-pC fdbcc08 (GPL-3.0), services/LiveWallpaper.qml; caelestia4 changes: a stub with the same API that never reports a live wallpaper and starts nothing
 pragma Singleton
 
 import Quickshell

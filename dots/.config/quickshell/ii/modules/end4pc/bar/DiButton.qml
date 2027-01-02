@@ -1,4 +1,4 @@
-// Ported from pctrade/end4-pC fdbcc08 (GPL-3.0-or-later as upstream), modules/ii/bar/DiTimers.qml; caelestia4 changes: the glyph button the fork repeated in its timer, recording and media views as one file, with a hit area larger than the glyph
+// Ported from pctrade/end4-pC fdbcc08 (GPL-3.0), modules/ii/bar/DiTimers.qml; caelestia4 changes: the glyph button the fork repeated in its timer, recording and media views as one file, with a hit area larger than the glyph
 import QtQuick
 import qs.modules.common
 import qs.modules.common.widgets

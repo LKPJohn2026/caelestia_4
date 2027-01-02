@@ -1,4 +1,4 @@
-// Ported from pctrade/end4-pC fdbcc08 (GPL-3.0-or-later as upstream), modules/common/widgets/StyledBlurEffect.qml; caelestia4 changes: no default source (the fork pointed at a `wallpaper` id that only its own callers had)
+// Ported from pctrade/end4-pC fdbcc08 (GPL-3.0), modules/common/widgets/StyledBlurEffect.qml; caelestia4 changes: no default source (the fork pointed at a `wallpaper` id that only its own callers had)
 import QtQuick
 import QtQuick.Effects
 

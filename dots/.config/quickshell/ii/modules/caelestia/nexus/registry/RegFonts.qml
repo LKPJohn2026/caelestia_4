@@ -74,8 +74,8 @@ QtObject {
             "c:appearance.font.clock": {
                 route: "appearance/fonts",
                 section: Tr.mark("Desktop widgets and apps"),
-                title: Tr.mark("Caelestia clock font"),
-                desc: Tr.mark("The time and date on Caelestia's desktop clock"),
+                title: Tr.mark("Classic clock font"),
+                desc: Tr.mark("The time and date on the classic desktop clock"),
                 keywords: [Tr.mark("font"), Tr.mark("clock"), Tr.mark("time"), Tr.mark("typeface")],
                 type: "font",
                 validate: "^\\S(.*\\S)?$"
@@ -93,7 +93,7 @@ QtObject {
                 route: "appearance/fonts",
                 section: Tr.mark("Desktop widgets and apps"),
                 title: Tr.mark("App font"),
-                desc: Tr.mark("Assistant, overlay, translator, desktop widgets and a preset's end-4 bar and dock"),
+                desc: Tr.mark("Assistant, overlay, translator, desktop widgets and a preset's bar and dock"),
                 keywords: [Tr.mark("font"), Tr.mark("app"), Tr.mark("widgets"), Tr.mark("assistant"), Tr.mark("typeface")],
                 type: "font",
                 validate: "^\\S(.*\\S)?$"
@@ -111,7 +111,7 @@ QtObject {
                 route: "appearance/fonts",
                 section: Tr.mark("Desktop widgets and apps"),
                 title: Tr.mark("Numbers font"),
-                desc: Tr.mark("Text made only of numbers in the desktop widgets, the assistant and a preset's end-4 bar, such as dates and slider values"),
+                desc: Tr.mark("Text made only of numbers in the desktop widgets, the assistant and a preset's bar, such as dates and slider values"),
                 keywords: [Tr.mark("font"), Tr.mark("numbers"), Tr.mark("digits"), Tr.mark("date"), Tr.mark("widgets"), Tr.mark("typeface")],
                 type: "font",
                 validate: "^\\S(.*\\S)?$"
@@ -120,7 +120,7 @@ QtObject {
                 route: "appearance/fonts",
                 section: Tr.mark("Desktop widgets and apps"),
                 title: Tr.mark("Cookie and digital clock font"),
-                desc: Tr.mark("The time and date on end-4's cookie and digital desktop clocks, and the end-4 bar's weather card"),
+                desc: Tr.mark("The time and date on the cookie and digital desktop clocks, and the weather card of a preset's bar"),
                 keywords: [Tr.mark("font"), Tr.mark("clock"), Tr.mark("widget"), Tr.mark("time"), Tr.mark("cookie"), Tr.mark("digital"), Tr.mark("expressive"), Tr.mark("typeface")],
                 type: "font",
                 validate: "^\\S(.*\\S)?$"
@@ -140,8 +140,8 @@ QtObject {
                 route: "appearance/fonts",
                 section: Tr.mark("Desktop widgets and apps"),
                 title: Tr.mark("Nerd Font"),
-                desc: Tr.mark("Workspace labels on a preset's end-4 bar, when the preset asks for Nerd Font icons"),
-                keywords: [Tr.mark("font"), Tr.mark("nerd font"), Tr.mark("icons"), Tr.mark("workspace"), Tr.mark("bar"), Tr.mark("end-4"), Tr.mark("typeface")],
+                desc: Tr.mark("Workspace labels on a preset's bar, when the preset asks for Nerd Font icons"),
+                keywords: [Tr.mark("font"), Tr.mark("nerd font"), Tr.mark("icons"), Tr.mark("workspace"), Tr.mark("bar"), Tr.mark("end-4"), Tr.mark("preset"), Tr.mark("typeface")],
                 type: "font",
                 validate: "^\\S(.*\\S)?$"
             },

@@ -52,7 +52,7 @@ body:
     attributes:
       label: Install
       options:
-        - Fresh install with tools/install-main.sh
+        - Fresh install with install.sh
         - Updated an older install
         - I changed files the installer put there (not only ~/.config/hypr/custom)
     validations:

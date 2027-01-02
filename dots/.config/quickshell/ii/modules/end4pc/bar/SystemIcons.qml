@@ -1,4 +1,4 @@
-// Ported from pctrade/end4-pC fdbcc08 (GPL-3.0-or-later as upstream), modules/ii/bar/SystemIcons.qml; caelestia4 changes: reads end4pc.bar, a click toggles Caelestia's sidebar on this bar's screen, port services for peripherals and notifications, no glass, says which Caelestia popout each icon opens on hover
+// Ported from pctrade/end4-pC fdbcc08 (GPL-3.0), modules/ii/bar/SystemIcons.qml; caelestia4 changes: reads end4pc.bar, a click toggles Caelestia's sidebar on this bar's screen, port services for peripherals and notifications, no glass, says which Caelestia popout each icon opens on hover
 import QtQuick
 import QtQuick.Layouts
 import Quickshell

@@ -164,9 +164,6 @@ msgstr "明るさ"
 msgid "CPU"
 msgstr "CPU"
 
-msgid "Caelestia settings"
-msgstr "Caelestiaの設定"
-
 msgid "Calculating remaining battery life..."
 msgstr "バッテリーの残り時間を計算中…"
 
@@ -798,8 +795,8 @@ msgstr "パフォーマンス"
 msgid "Performance degraded"
 msgstr "パフォーマンス低下"
 
-msgid "Pick the variant that suits the current wallpaper (end-4 default)."
-msgstr "現在の壁紙に合うバリエーションを選びます（end-4の既定）。"
+msgid "Pick the variant that suits the current wallpaper (the default)."
+msgstr "現在の壁紙に合うバリエーションを選びます（既定）。"
 
 msgid "Pictures"
 msgstr "画像"
@@ -1117,8 +1114,8 @@ msgstr "タスク"
 msgid "Text"
 msgstr "テキスト"
 
-msgid "The dashboard does not open while it is up: Super+M expands the dynamic island instead. These settings apply again when the Caelestia bar comes back."
-msgstr "プリセットのバーの表示中はダッシュボードが開きません。代わりにSuper+Mでダイナミックアイランドが展開されます。これらの設定はCaelestiaバーに戻すと再び適用されます。"
+msgid "The dashboard does not open while it is up: Super+M expands the dynamic island instead. These settings apply again when the standard bar comes back."
+msgstr "プリセットのバーの表示中はダッシュボードが開きません。代わりにSuper+Mでダイナミックアイランドが展開されます。これらの設定は標準バーに戻すと再び適用されます。"
 
 msgid "The dashboard stays off while the preset's bar is up"
 msgstr "プリセットのバーの表示中、ダッシュボードはオフのままです"
@@ -1261,8 +1258,8 @@ msgstr "色の暖かさ（%1K）"
 msgid "Weather"
 msgstr "天気"
 
-msgid "While the preset's end-4 bar is up the dashboard doesn't open: Super+M expands the dynamic island."
-msgstr "プリセットのend-4バーの表示中はダッシュボードが開きません。Super+Mでダイナミックアイランドが展開されます。"
+msgid "While the preset's bar is up the dashboard doesn't open: Super+M expands the dynamic island."
+msgstr "プリセットのバーの表示中はダッシュボードが開きません。Super+Mでダイナミックアイランドが展開されます。"
 
 msgid "Wi-Fi · right-click for networks"
 msgstr "Wi-Fi · 右クリックでネットワーク"
@@ -2634,10 +2631,6 @@ msgctxt "the caelestia command line tool"
 msgid "CLI"
 msgstr "CLI"
 
-msgctxt "the caelestia shell itself, not a unix shell"
-msgid "Shell"
-msgstr "シェル"
-
 msgctxt "unknown audio device"
 msgid "Unknown"
 msgstr "不明"
@@ -3647,8 +3640,8 @@ msgstr "ターミナルは常にダーク"
 msgid "Use the system file picker"
 msgstr "システムのファイル選択を使う"
 
-msgid "end-4's wallpaper selector (Ctrl+Super+T) opens the desktop's file dialog instead of its own browser"
-msgstr "end-4の壁紙セレクター（Ctrl+Super+T）で、独自のブラウザーの代わりにデスクトップのファイルダイアログを開きます"
+msgid "The wallpaper selector (Ctrl+Super+T) opens the desktop's file dialog instead of its own browser"
+msgstr "壁紙セレクター（Ctrl+Super+T）で、独自のブラウザーの代わりにデスクトップのファイルダイアログを開きます"
 
 msgid "Source"
 msgstr "取得元"
@@ -5972,8 +5965,8 @@ msgstr "Zerochanはアプリにユーザー名の送信を求めています。Z
 msgid "Zooms the blurred picture in a little so its soft edges stay off the screen"
 msgstr "ぼかした画像を少し拡大し、ぼやけた縁が画面内に入らないようにします"
 
-msgid "end-4's visualiser. Turning it on turns Caelestia's off"
-msgstr "end-4のビジュアライザー。オンにするとCaelestiaのものはオフになります"
+msgid "The styles other than Classic. Turning it on turns the classic visualiser off"
+msgstr "クラシック以外のスタイル。オンにするとクラシックビジュアライザーはオフになります"
 
 msgid "“%1” isn't installed, so another font shows instead"
 msgstr "「%1」はインストールされていないため、別のフォントで表示されます"
@@ -10025,11 +10018,11 @@ msgstr "バー、ドロワー、ランチャー、通知。見出し、タイト
 msgid "Only for this size"
 msgstr "このサイズのみ"
 
-msgid "Caelestia clock font"
-msgstr "Caelestia時計のフォント"
+msgid "Classic clock font"
+msgstr "クラシック時計のフォント"
 
-msgid "The time and date on Caelestia's desktop clock"
-msgstr "Caelestiaのデスクトップ時計の時刻と日付"
+msgid "The time and date on the classic desktop clock"
+msgstr "クラシックのデスクトップ時計の時刻と日付"
 
 msgid "Cookie and digital clock font"
 msgstr "クッキー時計とデジタル時計のフォント"
@@ -10127,8 +10120,8 @@ msgstr "番号スタイルで現在のワークスペースに表示する文字
 msgid "Fixed"
 msgstr "固定"
 
-msgid "This clock has one size. The digital clock and Caelestia's clock can be resized"
-msgstr "この時計のサイズは1種類です。デジタル時計とCaelestiaの時計はサイズを変更できます"
+msgid "This clock has one size. The digital clock and the classic clock can be resized"
+msgstr "この時計のサイズは1種類です。デジタル時計とクラシック時計はサイズを変更できます"
 
 msgid "Same font for all text"
 msgstr "すべての文字に同じフォントを使用"
@@ -10196,11 +10189,8 @@ msgstr "配置"
 msgid "Button icons"
 msgstr "ボタンのアイコン"
 
-msgid "Caelestia's clock"
-msgstr "Caelestiaの時計"
-
-msgid "Caelestia's visualiser"
-msgstr "Caelestiaのビジュアライザー"
+msgid "Classic visualiser"
+msgstr "クラシックビジュアライザー"
 
 msgid "Card behind it"
 msgstr "背面にカードを表示"
@@ -10592,8 +10582,8 @@ msgstr "設定"
 msgid "disable"
 msgstr "無効化"
 
-msgid "end-4's weather card, separate from the clock"
-msgstr "時計とは別の、end-4の天気カード"
+msgid "A weather card, separate from the clock"
+msgstr "時計とは別の天気カード"
 
 msgid "expand"
 msgstr "展開"
@@ -10649,14 +10639,14 @@ msgstr "バージョン、変更内容、最近のログをバグ報告用のフ
 msgid "Open shell.json"
 msgstr "shell.jsonを開く"
 
-msgid "Caelestia's settings: bar, panels, launcher"
-msgstr "Caelestiaの設定: バー、パネル、ランチャー"
+msgid "Bar, panels and launcher"
+msgstr "バー、パネル、ランチャー"
 
 msgid "Open config.json"
 msgstr "config.jsonを開く"
 
-msgid "end-4's settings: desktop widgets, lock screen, AI"
-msgstr "end-4の設定: デスクトップウィジェット、ロック画面、AI"
+msgid "Desktop widgets, lock screen and assistant"
+msgstr "デスクトップウィジェット、ロック画面、アシスタント"
 
 msgid "Copy path"
 msgstr "パスをコピー"
@@ -10832,8 +10822,8 @@ msgstr "時計は一度に1つ、下のスタイルで表示します"
 msgid "One visualiser at a time, in the style below"
 msgstr "ビジュアライザーは一度に1つ、下のスタイルで表示します"
 
-msgid "Caelestia's bars or one of end-4's"
-msgstr "Caelestiaのバー型、またはend-4のもの"
+msgid "How the visualiser looks"
+msgstr "ビジュアライザーの見た目"
 
 msgid "Turn on the picture"
 msgstr "画像をオンにする"
@@ -11382,11 +11372,11 @@ msgctxt "shortcut category"
 msgid "Other"
 msgstr "その他"
 
-msgid "Other Caelestia setting"
-msgstr "その他のCaelestia設定"
+msgid "Other setting in shell.json"
+msgstr "shell.jsonのその他の設定"
 
-msgid "Other end-4 setting"
-msgstr "その他のend-4設定"
+msgid "Other setting in config.json"
+msgstr "config.jsonのその他の設定"
 
 msgid "Panel settings file"
 msgstr "パネルの設定ファイル"
@@ -12216,23 +12206,20 @@ msgstr "画面の隅の丸み"
 msgid "Rounds the outer corners of the screen with black corners; 0 leaves them square"
 msgstr "画面の外側の隅を黒い角で丸くします。0で四角のままにします"
 
-msgid "end-4 bar"
-msgstr "end-4バー"
+msgid "Own bar"
+msgstr "独自のバー"
 
-msgid "Caelestia bar"
-msgstr "Caelestiaバー"
+msgid "Standard bar"
+msgstr "標準バー"
 
 msgid "Bar in use"
 msgstr "使用中のバー"
 
-msgid "Caelestia"
-msgstr "Caelestia"
+msgid "Bar of the preset %1"
+msgstr "プリセット%1のバー"
 
-msgid "end-4 (from preset %1)"
-msgstr "end-4（プリセット%1より）"
-
-msgid "The preset's end-4 bar is in use"
-msgstr "プリセットのend-4バーを使用中"
+msgid "The preset's bar is in use"
+msgstr "プリセットのバーを使用中"
 
 msgid "Keep room logs for"
 msgstr "ルームログの保存期間"
@@ -12281,20 +12268,20 @@ msgstr[0] "ピン%n個"
 msgid "A preset sets the wallpaper, widgets, colours, lock screen and avatar, and some bring their own bar and dock"
 msgstr "プリセットは壁紙、ウィジェット、色、ロック画面、アバターを設定します。独自のバーとドックを持つものもあります"
 
-msgid "A preset sets the wallpaper, widgets, colours, lock screen and avatar, and some bring their own bar and dock. Off: your own, with the Caelestia bar"
-msgstr "プリセットは壁紙、ウィジェット、色、ロック画面、アバターを設定します。独自のバーとドックを持つものもあります。オフ: 自分の設定とCaelestiaバー"
+msgid "A preset sets the wallpaper, widgets, colours, lock screen and avatar, and some bring their own bar and dock. Off: your own, with the standard bar"
+msgstr "プリセットは壁紙、ウィジェット、色、ロック画面、アバターを設定します。独自のバーとドックを持つものもあります。オフ: 自分の設定と標準バー"
 
 msgid "Use its layout too"
 msgstr "レイアウトも使用"
 
-msgid "The preset's own bar and dock replace the Caelestia bar, its frame and the dashboard. Off: a preset changes only the look"
-msgstr "プリセット独自のバーとドックが、Caelestiaバーとそのフレーム、ダッシュボードの代わりになります。オフ: プリセットは見た目だけを変更します"
+msgid "The preset's own bar and dock replace the standard bar, its frame and the dashboard. Off: a preset changes only the look"
+msgstr "プリセット独自のバーとドックが、標準バーとそのフレーム、ダッシュボードの代わりになります。オフ: プリセットは見た目だけを変更します"
 
-msgid "A second notice, with a sound if Audio > Battery warnings is on, when the battery drops to this level. A preset's end-4 bar shows its battery and Bluetooth devices as low from here too"
-msgstr "バッテリーがこの残量まで下がると2回目の通知を表示します。「オーディオ > バッテリーの警告」がオンなら音も鳴ります。プリセットのend-4バーも、この残量からバッテリーとBluetoothデバイスを残量低下として表示します"
+msgid "A second notice, with a sound if Audio > Battery warnings is on, when the battery drops to this level. A preset's bar shows its battery and Bluetooth devices as low from here too"
+msgstr "バッテリーがこの残量まで下がると2回目の通知を表示します。「オーディオ > バッテリーの警告」がオンなら音も鳴ります。プリセットのバーも、この残量からバッテリーとBluetoothデバイスを残量低下として表示します"
 
-msgid "Adds each icon's id to its tooltip on a preset's end-4 bar and on the lock screen. Handy for the pin list and icon replacements"
-msgstr "プリセットのend-4バーとロック画面で、各アイコンのIDをツールチップに追加します。ピン留めリストやアイコンの置き換えに便利です"
+msgid "Adds each icon's id to its tooltip on a preset's bar and on the lock screen. Handy for the pin list and icon replacements"
+msgstr "プリセットのバーとロック画面で、各アイコンのIDをツールチップに追加します。ピン留めリストやアイコンの置き換えに便利です"
 
 msgid "Apps open when you log out come back on the workspaces they were on. The music, chat, system monitor and to-do workspaces only take back their own apps"
 msgstr "ログアウト時に開いていたアプリを、元のワークスペースに開き直します。音楽、チャット、システムモニター、ToDoの各ワークスペースには、それぞれ専用のアプリだけが戻ります"
@@ -12302,8 +12289,8 @@ msgstr "ログアウト時に開いていたアプリを、元のワークスペ
 msgid "Ask both and Split review are not available yet. The panic key Super+Shift+Esc also stops running reviews."
 msgstr "「両方に質問」と「分担レビュー」はまだ利用できません。緊急停止キーSuper+Shift+Escは実行中のレビューも停止します。"
 
-msgid "Assistant, overlay, translator, desktop widgets and a preset's end-4 bar and dock"
-msgstr "アシスタント、オーバーレイ、翻訳、デスクトップウィジェット、プリセットのend-4バーとドック"
+msgid "Assistant, overlay, translator, desktop widgets and a preset's bar and dock"
+msgstr "アシスタント、オーバーレイ、翻訳、デスクトップウィジェット、プリセットのバーとドック"
 
 msgid "Auto-hide"
 msgstr "自動的に隠す"
@@ -12317,8 +12304,8 @@ msgstr "既定では、全画面ウィンドウや画面の大部分を覆うウ
 msgid "Change preset"
 msgstr "プリセットを変更"
 
-msgid "Covers the 1 pixel gap Hyprland can leave at the right or bottom edge of a preset's end-4 bar"
-msgstr "プリセットのend-4バーの右端や下端にHyprlandが残すことがある1ピクセルの隙間を覆います"
+msgid "Covers the 1 pixel gap Hyprland can leave at the right or bottom edge of a preset's bar"
+msgstr "プリセットのバーの右端や下端にHyprlandが残すことがある1ピクセルの隙間を覆います"
 
 msgid "Day, short month name"
 msgstr "日、短い月名"
@@ -12347,11 +12334,11 @@ msgstr "ダイナミックアイランド"
 msgid "Edge"
 msgstr "位置"
 
-msgid "End-4 bar and lock screen"
-msgstr "end-4バーとロック画面"
+msgid "Preset's bar and lock screen"
+msgstr "プリセットのバーとロック画面"
 
-msgid "Flips which icons stay on the bar and which go behind the expand arrow. Also used by a preset's end-4 bar and the lock screen tray"
-msgstr "バーに残るアイコンと、展開矢印の奥に入るアイコンを入れ替えます。プリセットのend-4バーとロック画面のトレイにも使われます"
+msgid "Flips which icons stay on the bar and which go behind the expand arrow. Also used by a preset's bar and the lock screen tray"
+msgstr "バーに残るアイコンと、展開矢印の奥に入るアイコンを入れ替えます。プリセットのバーとロック画面のトレイにも使われます"
 
 msgid "From the preset"
 msgstr "プリセットの設定"
@@ -12362,8 +12349,8 @@ msgstr "プリセットのまま: プリセット独自のピン"
 msgid "Going back to a workspace applies its preset again: colours, and its bar and dock with “Use its layout too” on"
 msgstr "ワークスペースに戻ると、そのプリセットを再び適用します: 配色と、「レイアウトも使用」がオンならバーとドック"
 
-msgid "Grey icons on the end-4 bar and lock screen"
-msgstr "end-4バーとロック画面のアイコンをグレーに"
+msgid "Grey icons on a preset's bar and the lock screen"
+msgstr "プリセットのバーとロック画面のアイコンをグレーに"
 
 msgid "Hidden now on %n screen"
 msgid_plural "Hidden now on %n screens"
@@ -12372,23 +12359,23 @@ msgstr[0] "現在%n台の画面で非表示"
 msgid "Hide idle tray icons"
 msgstr "アイドル状態のトレイアイコンを隠す"
 
-msgid "Hovering the screen corner doesn't open this panel while it is up. Its shortcut and the end-4 bar's buttons still do."
-msgstr "プリセットのバーの表示中は、画面の隅にマウスを重ねてもこのパネルは開きません。ショートカットとend-4バーのボタンでは引き続き開けます。"
+msgid "Hovering the screen corner doesn't open this panel while it is up. Its shortcut and that bar's buttons still do."
+msgstr "プリセットのバーの表示中は、画面の隅にマウスを重ねてもこのパネルは開きません。ショートカットとプリセットのバーのボタンでは引き続き開けます。"
 
-msgid "How often CPU and memory use update in the desktop resources widget, the overlay and a preset's end-4 bar. Lower uses more CPU"
-msgstr "デスクトップのリソースウィジェット、オーバーレイ、プリセットのend-4バーでCPUとメモリの使用率を更新する頻度。短くするとCPU使用率が上がります"
+msgid "How often CPU and memory use update in the desktop resources widget, the overlay and a preset's bar. Lower uses more CPU"
+msgstr "デスクトップのリソースウィジェット、オーバーレイ、プリセットのバーでCPUとメモリの使用率を更新する頻度。短くするとCPU使用率が上がります"
 
-msgid "How often the desktop weather and clock widgets and a preset's end-4 bar fetch the weather"
-msgstr "デスクトップの天気ウィジェットと時計ウィジェット、プリセットのend-4バーが天気を取得する頻度"
+msgid "How often the desktop weather and clock widgets and a preset's bar fetch the weather"
+msgstr "デスクトップの天気ウィジェットと時計ウィジェット、プリセットのバーが天気を取得する頻度"
 
-msgid "How the date reads on the desktop's digital clock and a preset's end-4 bar clock"
-msgstr "デスクトップのデジタル時計と、プリセットのend-4バーの時計での日付の表示形式"
+msgid "How the date reads on the desktop's digital clock and a preset's bar clock"
+msgstr "デスクトップのデジタル時計と、プリセットのバーの時計での日付の表示形式"
 
-msgid "How the date reads under the clock on a preset's vertical end-4 bar"
-msgstr "プリセットの縦型end-4バーで、時計の下に表示する日付の形式"
+msgid "How the date reads under the clock on a preset's vertical bar"
+msgstr "プリセットの縦型バーで、時計の下に表示する日付の形式"
 
-msgid "Icons that apps mark as idle stay hidden on a preset's end-4 bar and on the lock screen. The Caelestia bar always hides them"
-msgstr "アプリがアイドル状態としたアイコンは、プリセットのend-4バーとロック画面では隠れたままになります。Caelestiaバーでは常に隠れます"
+msgid "Icons that apps mark as idle stay hidden on a preset's bar and on the lock screen. The standard bar always hides them"
+msgstr "アプリがアイドル状態としたアイコンは、プリセットのバーとロック画面では隠れたままになります。標準バーでは常に隠れます"
 
 msgid "Items"
 msgstr "項目"
@@ -12411,8 +12398,8 @@ msgstr "新しい通知は代わりにアイランドに表示されます。「
 msgid "Off: clicking only expands the notification. Also in a preset's dynamic island"
 msgstr "オフ: クリックしても通知を展開するだけです。プリセットのダイナミックアイランドにも適用されます"
 
-msgid "Off: your own wallpaper, widgets and colours, with the Caelestia bar; presets aren't applied"
-msgstr "オフ: 自分の壁紙、ウィジェット、色とCaelestiaバーを使います。プリセットは適用されません"
+msgid "Off: your own wallpaper, widgets and colours, with the standard bar; presets aren't applied"
+msgstr "オフ: 自分の壁紙、ウィジェット、色と標準バーを使います。プリセットは適用されません"
 
 msgid "Passwords and keys are never saved in a profile, nor the bar and dock a preset sets."
 msgstr "パスワードとキー、プリセットが設定するバーとドックは、プロファイルに保存されません。"
@@ -12420,8 +12407,8 @@ msgstr "パスワードとキー、プリセットが設定するバーとドッ
 msgid "Pop-ups go away after a while. They stay in the notification list. Also in a preset's dynamic island"
 msgstr "ポップアップはしばらくすると消えます。通知一覧には残ります。プリセットのダイナミックアイランドにも適用されます"
 
-msgid "Preferred media player when several are open; without one, the player that played last. The media keys, the desktop media widget and a preset's end-4 bar, island and dock follow it too"
-msgstr "複数開いているときに優先するメディアプレーヤー。未設定なら最後に再生したプレーヤーになります。メディアキー、デスクトップのメディアウィジェット、プリセットのend-4バー、アイランド、ドックもこれに従います"
+msgid "Preferred media player when several are open; without one, the player that played last. The media keys, the desktop media widget and a preset's bar, island and dock follow it too"
+msgstr "複数開いているときに優先するメディアプレーヤー。未設定なら最後に再生したプレーヤーになります。メディアキー、デスクトップのメディアウィジェット、プリセットのバー、アイランド、ドックもこれに従います"
 
 msgid "Preset bar"
 msgstr "プリセットのバー"
@@ -12462,20 +12449,20 @@ msgstr "完了した回答に「レビュー」を、アシスタントに「チ
 msgid "Show item ids in tooltips"
 msgstr "ツールチップに項目IDを表示"
 
-msgid "Show on hover and the drag from the screen edge are off while it is up. The launcher's shortcut still opens it. They apply again when the Caelestia bar comes back."
-msgstr "プリセットのバーの表示中は、「ホバーで表示」と画面の端からのドラッグはオフになります。ランチャーのショートカットでは引き続き開けます。Caelestiaバーに戻すと再び適用されます。"
+msgid "Show on hover and the drag from the screen edge are off while it is up. The launcher's shortcut still opens it. They apply again when the standard bar comes back."
+msgstr "プリセットのバーの表示中は、「ホバーで表示」と画面の端からのドラッグはオフになります。ランチャーのショートカットでは引き続き開けます。標準バーに戻すと再び適用されます。"
 
-msgid "Show on hover and the drag from the screen edge are off while it is up. The sidebar's shortcut and the end-4 bar's buttons still open it. They apply again when the Caelestia bar comes back."
-msgstr "プリセットのバーの表示中は、「ホバーで表示」と画面の端からのドラッグはオフになります。サイドバーのショートカットとend-4バーのボタンでは引き続き開けます。Caelestiaバーに戻すと再び適用されます。"
+msgid "Show on hover and the drag from the screen edge are off while it is up. The sidebar's shortcut and that bar's buttons still open it. They apply again when the standard bar comes back."
+msgstr "プリセットのバーの表示中は、「ホバーで表示」と画面の端からのドラッグはオフになります。サイドバーのショートカットとプリセットのバーのボタンでは引き続き開けます。標準バーに戻すと再び適用されます。"
 
 msgid "Show the play/pause button for a video wallpaper on the quick toggles card. It only appears while the wallpaper is a video"
 msgstr "クイック設定カードに動画の壁紙の再生/一時停止ボタンを表示します。壁紙が動画のときだけ表示されます"
 
-msgid "Shown on the card and a preset's end-4 bar. Empty: your user name"
-msgstr "カードとプリセットのend-4バーに表示されます。空欄: ユーザー名"
+msgid "Shown on the card and a preset's bar. Empty: your user name"
+msgstr "カードとプリセットのバーに表示されます。空欄: ユーザー名"
 
-msgid "Shown on the card and a preset's end-4 bar. Empty: ~/.face, the picture other apps use too"
-msgstr "カードとプリセットのend-4バーに表示されます。空欄: ~/.face（他のアプリも使う画像）"
+msgid "Shown on the card and a preset's bar. Empty: ~/.face, the picture other apps use too"
+msgstr "カードとプリセットのバーに表示されます。空欄: ~/.face（他のアプリも使う画像）"
 
 msgid "Super+J"
 msgstr "Super+J"
@@ -12483,50 +12470,50 @@ msgstr "Super+J"
 msgid "Super+J hides or shows it on the focused screen"
 msgstr "Super+Jでアクティブな画面のバーを隠す／表示します"
 
-msgid "Text made only of numbers in the desktop widgets, the assistant and a preset's end-4 bar, such as dates and slider values"
-msgstr "デスクトップウィジェット、アシスタント、プリセットのend-4バーで使う、数字だけの文字（日付やスライダーの値など）"
+msgid "Text made only of numbers in the desktop widgets, the assistant and a preset's bar, such as dates and slider values"
+msgstr "デスクトップウィジェット、アシスタント、プリセットのバーで使う、数字だけの文字（日付やスライダーの値など）"
 
-msgid "The Caelestia bar is in use. A preset's own bar and dock show here once “Use its layout too” is on."
-msgstr "Caelestiaバーを使用中です。「レイアウトも使用」をオンにすると、プリセット独自のバーとドックがここに表示されます。"
+msgid "The standard bar is in use. A preset's own bar and dock show here once “Use its layout too” is on."
+msgstr "標準バーを使用中です。「レイアウトも使用」をオンにすると、プリセット独自のバーとドックがここに表示されます。"
 
-msgid "The Caelestia bar, or the end-4 bar and dock a preset brings"
-msgstr "Caelestiaバー、またはプリセットに含まれるend-4バーとドック"
+msgid "The standard bar, or the bar and dock a preset brings"
+msgstr "標準バー、またはプリセットに含まれるバーとドック"
 
-msgid "The Caelestia frame is hidden with its bar, so these rows apply again when it comes back. If the preset has a frame of its own, the preset sets it."
-msgstr "Caelestiaのフレームはバーと一緒に非表示になるため、これらの項目はCaelestiaバーに戻すと再び適用されます。プリセットに独自のフレームがある場合は、プリセットが設定します。"
+msgid "The screen frame is hidden with the standard bar, so these rows apply again when that bar comes back. If the preset has a frame of its own, the preset sets it."
+msgstr "画面のフレームは標準バーと一緒に非表示になるため、これらの項目は標準バーに戻すと再び適用されます。プリセットに独自のフレームがある場合は、プリセットが設定します。"
 
-msgid "The desktop media widget and a preset's end-4 bar, island and dock hide copies of the same player, such as a browser that also shows through Plasma browser integration or playerctld"
-msgstr "デスクトップのメディアウィジェットと、プリセットのend-4バー、アイランド、ドックで、同じプレーヤーの重複を隠します。例: Plasmaブラウザー統合やplayerctld経由でも表示されるブラウザー"
+msgid "The desktop media widget and a preset's bar, island and dock hide copies of the same player, such as a browser that also shows through Plasma browser integration or playerctld"
+msgstr "デスクトップのメディアウィジェットと、プリセットのバー、アイランド、ドックで、同じプレーヤーの重複を隠します。例: Plasmaブラウザー統合やplayerctld経由でも表示されるブラウザー"
 
-msgid "The desktop widgets, the lock screen and a preset's end-4 bar find the place by GPS (GeoClue) instead of the weather location. Off: they use the weather location"
-msgstr "デスクトップウィジェット、ロック画面、プリセットのend-4バーは、「天気の地域」の代わりにGPS（GeoClue）で現在地を特定します。オフ: 「天気の地域」を使います"
+msgid "The desktop widgets, the lock screen and a preset's bar find the place by GPS (GeoClue) instead of the weather location. Off: they use the weather location"
+msgstr "デスクトップウィジェット、ロック画面、プリセットのバーは、「天気の地域」の代わりにGPS（GeoClue）で現在地を特定します。オフ: 「天気の地域」を使います"
 
 msgid "The island shows volume, microphone and brightness instead. Only “Show when volume or brightness changes” and “Hide after” apply to it."
 msgstr "代わりにアイランドが音量、マイク、明るさを表示します。アイランドに適用されるのは「音量や明るさの変更時に表示」と「非表示までの時間」のみです。"
 
-msgid "The pin list, Swap pinned and unpinned and the End-4 bar and lock screen rows also apply to the preset's bar. The rest is for the Caelestia bar."
-msgstr "「ピン留めリスト」、「ピン留めの有無を入れ替え」、「end-4バーとロック画面」の項目は、プリセットのバーにも適用されます。それ以外はCaelestiaバー用です。"
+msgid "The pin list, Swap pinned and unpinned and the Preset's bar and lock screen rows also apply to the preset's bar. The rest is for the standard bar."
+msgstr "「ピン留めリスト」、「ピン留めの有無を入れ替え」、「プリセットのバーとロック画面」の項目は、プリセットのバーにも適用されます。それ以外は標準バー用です。"
 
-msgid "The preset sets that bar. Most settings here are for the Caelestia bar and apply again when it comes back. Tray pinning also applies to the end-4 bar. To change bars, pick another preset in Wallpaper & style."
-msgstr "現在のバーはプリセットが設定しています。ここの設定のほとんどはCaelestiaバー用で、Caelestiaバーに戻すと再び適用されます。トレイのピン留めはend-4バーにも適用されます。バーを変更するには、「壁紙とスタイル」で別のプリセットを選択してください。"
+msgid "The preset sets that bar. Most settings here are for the standard bar and apply again when it comes back. Tray pinning also applies to the preset's bar. For the standard bar, turn “Use its layout too” off in Wallpaper & style."
+msgstr "現在のバーはプリセットが設定しています。ここの設定のほとんどは標準バー用で、標準バーに戻すと再び適用されます。トレイのピン留めはプリセットのバーにも適用されます。標準バーに戻すには、「壁紙とスタイル」で「レイアウトも使用」をオフにしてください。"
 
 msgid "The preset's dynamic island is in use"
 msgstr "プリセットのダイナミックアイランドを使用中です"
 
-msgid "The time and date on end-4's cookie and digital desktop clocks, and the end-4 bar's weather card"
-msgstr "end-4のクッキー時計とデジタル時計（デスクトップ）の時刻と日付、end-4バーの天気カード"
+msgid "The time and date on the cookie and digital desktop clocks, and the weather card of a preset's bar"
+msgstr "クッキー時計とデジタル時計（デスクトップ）の時刻と日付、プリセットのバーの天気カード"
 
-msgid "These settings are for the Caelestia bar and apply again when it comes back."
-msgstr "これらはCaelestiaバー用の設定です。Caelestiaバーに戻すと再び適用されます。"
+msgid "These settings are for the standard bar and apply again when it comes back."
+msgstr "これらは標準バー用の設定です。標準バーに戻すと再び適用されます。"
 
-msgid "These settings are for the Caelestia bar and apply again when it comes back. The end-4 bar's workspaces look as the preset sets them."
-msgstr "これらはCaelestiaバー用の設定です。Caelestiaバーに戻すと再び適用されます。end-4バーのワークスペースの外観はプリセットの設定に従います。"
+msgid "These settings are for the standard bar and apply again when it comes back. The workspaces on the preset's bar look as the preset sets them."
+msgstr "これらは標準バー用の設定です。標準バーに戻すと再び適用されます。プリセットのバーのワークスペースの外観はプリセットの設定に従います。"
 
-msgid "Tray icons on a preset's end-4 bar and on the lock screen are shown in grey. The Caelestia bar uses Recolour icons above"
-msgstr "プリセットのend-4バーとロック画面のトレイアイコンをグレーで表示します。Caelestiaバーでは上の「アイコンの色を変更」が使われます"
+msgid "Tray icons on a preset's bar and on the lock screen are shown in grey. The standard bar uses Recolour icons above"
+msgstr "プリセットのバーとロック画面のトレイアイコンをグレーで表示します。標準バーでは上の「アイコンの色を変更」が使われます"
 
-msgid "Tray item ids that pinning adds and removes. They stay on the bar, or go behind the expand arrow while “Swap pinned and unpinned” is on. Also used by a preset's end-4 bar and the lock screen tray"
-msgstr "ピン留めで追加・削除されるトレイ項目のID。これらはバーに残ります。「ピン留めの有無を入れ替え」がオンの間は展開矢印の奥に入ります。プリセットのend-4バーとロック画面のトレイにも使われます"
+msgid "Tray item ids that pinning adds and removes. They stay on the bar, or go behind the expand arrow while “Swap pinned and unpinned” is on. Also used by a preset's bar and the lock screen tray"
+msgstr "ピン留めで追加・削除されるトレイ項目のID。これらはバーに残ります。「ピン留めの有無を入れ替え」がオンの間は展開矢印の奥に入ります。プリセットのバーとロック画面のトレイにも使われます"
 
 msgid "Video wallpaper"
 msgstr "動画の壁紙"
@@ -12540,11 +12527,11 @@ msgstr "壁紙とスタイル > プリセット"
 msgid "Whether the AI chat, Review and shared rooms are offered. Local models only still allows the local Ollama review"
 msgstr "AIチャット、レビュー、共有ルームを提供するかどうか。「ローカルモデルのみ」でもローカルのOllamaによるレビューは使えます"
 
-msgid "Workspace labels on a preset's end-4 bar, when the preset asks for Nerd Font icons"
-msgstr "プリセットがNerd Fontのアイコンを指定している場合の、プリセットのend-4バーのワークスペースラベル"
+msgid "Workspace labels on a preset's bar, when the preset asks for Nerd Font icons"
+msgstr "プリセットがNerd Fontのアイコンを指定している場合の、プリセットのバーのワークスペースラベル"
 
-msgid "Your own layout is shown: the widgets you pick in Wallpaper & style > Widgets on the desktop, and the Caelestia bar. Turn presets on to apply one again (the last one comes back)."
-msgstr "自分のレイアウトを表示中です。デスクトップには「壁紙とスタイル > ウィジェット」で選択したウィジェットと、Caelestiaバーが表示されます。プリセットを再び適用するには、プリセットをオンにしてください（最後のプリセットに戻ります）。"
+msgid "Your own layout is shown: the widgets you pick in Wallpaper & style > Widgets on the desktop, and the standard bar. Turn presets on to apply one again (the last one comes back)."
+msgstr "自分のレイアウトを表示中です。デスクトップには「壁紙とスタイル > ウィジェット」で選択したウィジェットと、標準バーが表示されます。プリセットを再び適用するには、プリセットをオンにしてください（最後のプリセットに戻ります）。"
 
 msgid "Yours: the pins you changed on the dock are kept for this preset. Reset brings back its own."
 msgstr "カスタム: ドックで変更したピンはこのプリセット用に保持されます。リセットするとプリセット独自のピンに戻ります。"
@@ -12819,11 +12806,11 @@ msgstr "拒否"
 msgid "Accept"
 msgstr "許可"
 
-msgid "Caelestia popouts on hover"
-msgstr "ホバーでCaelestiaのポップアウト"
+msgid "Standard popouts on hover"
+msgstr "ホバーで標準のポップアウト"
 
-msgid "Hovering a button of a preset's end-4 bar opens Caelestia's popout for it: volume, network, bluetooth, battery, keyboard layout, updates and the window title. Off: the end-4 bar's own tooltips"
-msgstr "プリセットのend-4バーのボタンにマウスを重ねると、対応するCaelestiaのポップアウトを開きます: 音量、ネットワーク、Bluetooth、バッテリー、キーボードレイアウト、更新、ウィンドウタイトル。オフ: end-4バー独自のツールチップ"
+msgid "Hovering a button of a preset's bar opens the standard bar's popout for it: volume, network, bluetooth, battery, keyboard layout, updates and the window title. Off: that bar's own tooltips"
+msgstr "プリセットのバーのボタンにマウスを重ねると、標準バーの対応するポップアウトを開きます: 音量、ネットワーク、Bluetooth、バッテリー、キーボードレイアウト、更新、ウィンドウタイトル。オフ: プリセットのバー独自のツールチップ"
 
 msgid "Bluetooth file transfer is unavailable. Check bluez-obex."
 msgstr "Bluetoothファイル転送は利用できません。bluez-obexを確認してください。"
@@ -14632,3 +14619,18 @@ msgstr "切り抜き"
 msgctxt "button"
 msgid "Download"
 msgstr "ダウンロード"
+
+msgid "Preset's bar"
+msgstr "プリセットのバー"
+
+msgid "Based on Caelestia %1, end-4 and end4-pC"
+msgstr "Caelestia %1、end-4、end4-pCをもとにしています"
+
+msgid "%1, with local changes"
+msgstr "%1（ローカルの変更あり）"
+
+msgid "Installed version not recorded"
+msgstr "インストールしたバージョンの記録なし"
+
+msgid "Report a problem"
+msgstr "問題を報告"

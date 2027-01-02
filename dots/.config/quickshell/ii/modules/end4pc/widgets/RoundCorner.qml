@@ -1,4 +1,4 @@
-// Ported from pctrade/end4-pC fdbcc08 (GPL-3.0-or-later as upstream), modules/common/widgets/RoundCorner.qml; caelestia4 changes: glass layer dropped (the property stays as a no-op)
+// Ported from pctrade/end4-pC fdbcc08 (GPL-3.0), modules/common/widgets/RoundCorner.qml; caelestia4 changes: glass layer dropped (the property stays as a no-op)
 import QtQuick
 import QtQuick.Shapes
 

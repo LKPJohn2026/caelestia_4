@@ -315,7 +315,7 @@ StyledRect {
                     roleValue: "settings"
                     delegate: Toggle {
                         icon: "settings"
-                        tip: Tr.tr("Caelestia settings")
+                        tip: Tr.tr("Settings")
                         inactiveOnColour: Colours.palette.m3onSurfaceVariant
                         isToggle: false
                         onActivated: {

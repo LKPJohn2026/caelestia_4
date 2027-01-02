@@ -1,4 +1,4 @@
-// Ported from pctrade/end4-pC fdbcc08 (GPL-3.0-or-later as upstream), modules/common/widgets/BarWidgetSwitcher.qml; caelestia4 changes: reads end4pc.bar.cornerStyle and End4PcAppearance sizes
+// Ported from pctrade/end4-pC fdbcc08 (GPL-3.0), modules/common/widgets/BarWidgetSwitcher.qml; caelestia4 changes: reads end4pc.bar.cornerStyle and End4PcAppearance sizes
 import qs.modules.common
 import qs.modules.end4pc
 import QtQuick

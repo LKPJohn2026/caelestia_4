@@ -1,4 +1,4 @@
-// Ported from pctrade/end4-pC fdbcc08 (GPL-3.0-or-later as upstream), modules/ii/bar/DiMedia.qml; caelestia4 changes: the pill's cover art as a picture of any size, for the panel's shape to carry from the pill into the player card
+// Ported from pctrade/end4-pC fdbcc08 (GPL-3.0), modules/ii/bar/DiMedia.qml; caelestia4 changes: the pill's cover art as a picture of any size, for the panel's shape to carry from the pill into the player card
 import QtQuick
 import Qt5Compat.GraphicalEffects
 import qs.modules.common

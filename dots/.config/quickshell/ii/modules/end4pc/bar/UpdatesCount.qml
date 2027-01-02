@@ -1,4 +1,4 @@
-// Ported from pctrade/end4-pC fdbcc08 (GPL-3.0-or-later as upstream), modules/ii/bar/UpdatesCount.qml; caelestia4 changes: reads end4pc.bar and End4PcAppearance, counts and updates through Caelestia's SystemUpdates adapter (no hard-coded terminal, shell or AUR helper), no style editor
+// Ported from pctrade/end4-pC fdbcc08 (GPL-3.0), modules/ii/bar/UpdatesCount.qml; caelestia4 changes: reads end4pc.bar and End4PcAppearance, counts and updates through Caelestia's SystemUpdates adapter (no hard-coded terminal, shell or AUR helper), no style editor
 import qs.modules.common
 import qs.modules.common.widgets
 import QtQuick

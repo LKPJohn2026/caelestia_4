@@ -1,4 +1,4 @@
-// Ported from pctrade/end4-pC fdbcc08 (GPL-3.0-or-later as upstream), services/BluetoothStatus.qml (primary devices only); caelestia4 changes: only the members this shell's BluetoothStatus lacks
+// Ported from pctrade/end4-pC fdbcc08 (GPL-3.0), services/BluetoothStatus.qml (primary devices only); caelestia4 changes: only the members this shell's BluetoothStatus lacks
 pragma Singleton
 
 import Quickshell

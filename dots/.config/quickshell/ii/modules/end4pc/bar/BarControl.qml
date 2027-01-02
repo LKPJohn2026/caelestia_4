@@ -1,4 +1,4 @@
-// Ported from pctrade/end4-pC fdbcc08 (GPL-3.0-or-later as upstream), modules/ii/bar/Bar.qml and modules/ii/frame/ScreenFrame.qml (their shared parts); caelestia4 changes: new helper: the bar item map, the bar windows for the drawers' focus grab, drawer toggles, and the bar's and frame's screen edges
+// Ported from pctrade/end4-pC fdbcc08 (GPL-3.0), modules/ii/bar/Bar.qml and modules/ii/frame/ScreenFrame.qml (their shared parts); caelestia4 changes: new helper: the bar item map, the bar windows for the drawers' focus grab, drawer toggles, and the bar's and frame's screen edges
 pragma Singleton
 pragma ComponentBehavior: Bound
 

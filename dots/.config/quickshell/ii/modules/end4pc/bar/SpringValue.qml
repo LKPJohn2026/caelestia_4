@@ -1,4 +1,4 @@
-// Ported from pctrade/end4-pC fdbcc08 (GPL-3.0-or-later as upstream), modules/ii/bar/DynamicIsland.qml (what its width moves by); caelestia4 changes: new helper: a number on a spring, which keeps its speed when it turns, in place of an animation on a curve
+// Ported from pctrade/end4-pC fdbcc08 (GPL-3.0), modules/ii/bar/DynamicIsland.qml (what its width moves by); caelestia4 changes: new helper: a number on a spring, which keeps its speed when it turns, in place of an animation on a curve
 // caelestia4: a number that moves to where it is sent and keeps its speed when it is sent elsewhere half way, for the
 // dynamic island (IslandMorph.qml's shape, DynamicIsland.qml's width). An animation on a curve starts anew at every
 // turn, with the curve's own speed. Qt's SpringAnimation steps every 16 ms, which stutters on a faster screen

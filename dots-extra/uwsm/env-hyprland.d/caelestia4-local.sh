@@ -23,7 +23,7 @@ if command -v fcitx5 >/dev/null 2>&1; then
     export SDL_IM_MODULE=fcitx
 fi
 
-# No KDE in XDG_CURRENT_DESKTOP since Plasma went (2026-10-28): the keys moved from KWallet to gnome-keyring.
+# No KDE in XDG_CURRENT_DESKTOP: this session doesn't need Plasma, and gnome-keyring keeps the keys, not KWallet.
 # Chromium / Electron pick their key store from it and an unknown desktop gets
 # the unencrypted "basic" store, so each app with a key is told its store (KWallet or gnome-keyring) in its flags file,
 # argv.json or launcher: tools/keyring-switch.sh status / set.

@@ -160,6 +160,9 @@ fi
 
 # ---- the log ----
 STATE="${XDG_STATE_HOME:-$HOME/.local/state}"
+# The packages of step 6 that weren't there before, one name a line, for the undo in docs/install.md: removing by a name
+# pattern would also take what another setup (end-4's dots) had installed under the same names
+PKG_RECORD="$STATE/caelestia4/packages-installed"
 if ! $DRY; then
   LOG="$STATE/caelestia4/install-$(date +%Y%m%d-%H%M%S).log"
   mkdir -p "$(dirname "$LOG")" && exec > >(tee -a "$LOG") 2>&1
@@ -372,8 +375,16 @@ build_install() { # build_install <dir>: makepkg there, then pacman -U; skipped 
   files=()
   while IFS= read -r f; do [[ -f "$f" && "$(basename "$f")" != *-debug-* ]] && files+=("$f"); done < <(cd "$d" && makepkg --packagelist)
   ((${#files[@]})) || { warn "makepkg made no package in $d"; return 1; }
+  # Noted before it is there: killed in between, the next run finds the package up to date and would never note it
+  if [[ -z "$have" ]] && ! command grep -qsxF -- "$name" "$PKG_RECORD"; then
+    { mkdir -p "$(dirname "$PKG_RECORD")" && printf '%s\n' "$name" >>"$PKG_RECORD"; } \
+      || warn "couldn't note $name in $PKG_RECORD: the undo in docs/install.md won't name it"
+  fi
   # not --needed: a rebuild has the version that's installed, and --needed would skip it. --ask=4: see step 4
-  run sudo pacman -U "${NOCONFIRM[@]}" "${ASK[@]}" "${files[@]}" || return 1
+  if ! run sudo pacman -U "${NOCONFIRM[@]}" "${ASK[@]}" "${files[@]}"; then
+    pacman -Q "$name" >/dev/null 2>&1 || sed -i -e "/^$name\$/d" "$PKG_RECORD" 2>/dev/null || true
+    return 1
+  fi
   # explicitly installed: a cleanup of orphans must not take the shell away
   run sudo pacman -D --asexplicit "$name" >/dev/null
 }

@@ -20,7 +20,7 @@ PageBase {
 
         // caelestia4: what this page does while a preset's end-4 bar is up (common/PresetBarNote)
         PresetBarNote {
-            subtext: Tr.tr("These settings are for the Caelestia bar and apply again when it comes back. The end-4 bar's workspaces look as the preset sets them.")
+            subtext: Tr.tr("These settings are for the standard bar and apply again when it comes back. The workspaces on the preset's bar look as the preset sets them.")
         }
 
         SectionHeader {

@@ -1,4 +1,4 @@
-// Ported from pctrade/end4-pC fdbcc08 (GPL-3.0-or-later as upstream), modules/common/widgets/ButtonMouseArea.qml; caelestia4 changes: none
+// Ported from pctrade/end4-pC fdbcc08 (GPL-3.0), modules/common/widgets/ButtonMouseArea.qml; caelestia4 changes: none
 pragma ComponentBehavior: Bound
 import QtQuick
 

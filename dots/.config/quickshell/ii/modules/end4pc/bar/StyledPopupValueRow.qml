@@ -1,4 +1,4 @@
-// Ported from pctrade/end4-pC fdbcc08 (GPL-3.0-or-later as upstream), modules/ii/bar/StyledPopupValueRow.qml; caelestia4 changes: none
+// Ported from pctrade/end4-pC fdbcc08 (GPL-3.0), modules/ii/bar/StyledPopupValueRow.qml; caelestia4 changes: none
 import QtQuick
 import QtQuick.Layouts
 import qs.modules.common

@@ -36,9 +36,10 @@ fingerprint() { # fingerprint <ii> <Caelestia> <Caelestia4>
   local name
   for name in "${names[@]}"; do
     printf '%s\n' "$name"
-    # (.qmlls.ini: Quickshell itself replaces that one when it starts)
+    # (.qmlls.ini: Quickshell itself replaces that one when it starts. caelestia4-install.json only names the commit, which
+    # changes with every update: one that touched no file of the shell is no new version)
     [[ ! -d "$1" ]] || LC_ALL=C find "$1/" \( -name __pycache__ -o -name .git \) -prune -o \
-      -type f ! -name .qmlls.ini -printf '%P %s %T@\n' | LC_ALL=C sort
+      -type f ! -name .qmlls.ini ! -name caelestia4-install.json -printf '%P %s %T@\n' | LC_ALL=C sort
     shift
   done | sha256sum | cut -d' ' -f1
 }

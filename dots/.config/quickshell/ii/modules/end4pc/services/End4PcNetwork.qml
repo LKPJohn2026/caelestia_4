@@ -1,4 +1,4 @@
-// Ported from pctrade/end4-pC fdbcc08 (GPL-3.0-or-later as upstream), services/Network.qml (the connection details only); caelestia4 changes: read with `ip` and sysfs instead of nmcli and sh, no public-IP lookup
+// Ported from pctrade/end4-pC fdbcc08 (GPL-3.0), services/Network.qml (the connection details only); caelestia4 changes: read with `ip` and sysfs instead of nmcli and sh, no public-IP lookup
 pragma Singleton
 pragma ComponentBehavior: Bound
 

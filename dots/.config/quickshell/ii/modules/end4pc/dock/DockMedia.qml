@@ -1,4 +1,4 @@
-// Ported from pctrade/end4-pC fdbcc08 (GPL-3.0-or-later as upstream), modules/ii/dock/DockMedia.qml (with the colours of modules/common/models/AdaptedMaterialScheme.qml inlined); caelestia4 changes: no shell or curl cover-art download (the image loads the player's URL itself), art colour only from local art, track text shown as plain text
+// Ported from pctrade/end4-pC fdbcc08 (GPL-3.0), modules/ii/dock/DockMedia.qml (with the colours of modules/common/models/AdaptedMaterialScheme.qml inlined); caelestia4 changes: no shell or curl cover-art download (the image loads the player's URL itself), art colour only from local art, track text shown as plain text
 pragma ComponentBehavior: Bound
 import qs.modules.common
 import qs.modules.common.widgets

@@ -1,4 +1,4 @@
-// Ported from pctrade/end4-pC fdbcc08 (GPL-3.0-or-later as upstream), modules/common/widgets/MaterialShapeWrappedMaterialSymbol.qml; caelestia4 changes: none (same as modules/caelestia/background/pcwidgets' copy, kept here so the bar needs nothing from the desktop widgets)
+// Ported from pctrade/end4-pC fdbcc08 (GPL-3.0), modules/common/widgets/MaterialShapeWrappedMaterialSymbol.qml; caelestia4 changes: none (same as modules/caelestia/background/pcwidgets' copy, kept here so the bar needs nothing from the desktop widgets)
 import QtQuick
 import qs.modules.common
 import qs.modules.common.widgets

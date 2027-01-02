@@ -1,26 +1,32 @@
 # Feature comparison: Caelestia vs end-4 vs caelestia_4 (2026-10-13, reviewed 2026-10-27)
 
-Upstreams checked (fresh clones, not the local copies):
+The tables compare with these versions of the originals (what they did since is under "Where the originals are now"):
 - end-4/dots-hyprland `2f2a376` (2026-10-11): ii family + Waffle family, services, Hyprland config, keybinds
 - caelestia-dots/shell `a3a8fe5` (2026-10-12): shell modules, services, plugin config
-- caelestia-dots/caelestia `f4bb062` (2026-10-13): dotfiles (Hyprland, app themes, uwsm)
-- caelestia-dots/cli `289e208` (2026-10-13): the `caelestia` command
+- caelestia-dots/caelestia `f4bb062` (2026-10-12): dotfiles (Hyprland, app themes, uwsm)
+- caelestia-dots/cli `289e208` (2026-10-12): the `caelestia` command
 
-end-4 is a vendored library since 2026-10-27 (reviewed up to 2f2a376, nothing newer; new commits are picked one by
-one with tools/sync-end4.sh, not merged). Caelestia shell is vendored at
-`4b1dae84` (2026-10-25, upstream main: 0 commits ahead, rechecked three times 2026-10-27); caelestia-cli is `5e804b1` (packaging/caelestia4-cli). Since 29fcf69a: sidebar
-hover fixes + Nexus "Show on hover", `caelestia:toggleDnd`, CachingImage → Visual (file dialog icons stay on
-Quickshell's IconImage), video previews play on hover, the plugin unloads idle media players. Equivalent: upstream's
-Super+Shift+number silent move is Super+Alt+number here.
+### Where the originals are now
 
-Pending adopt-lib migration (checked 2026-11-20): upstream's `refactor/adopt-lib` branch is gone; its commits
-(VisualAnalyser, FileCache from lib) are now on `refactor/scheme-migrate` (41 ahead of main), with open PRs #2241
-(multimedia on lib), #2245 (the plugin's CMake does `find_package(caelestia)`, so lib must be built first) and #2299
-(IPC from lib). None is merged. [caelestia-dots/lib](https://github.com/caelestia-dots/lib) (created 2026-10-18,
-main `b8c18461` 2026-11-12) has **no licence**: no LICENSE or COPYING file, nothing in the README, no SPDX headers, and
-GitHub detects none. The shell and the plugin vendored here are GPL-3.0. Nothing here pulls from lib yet, and
-tools/sync-upstreams.sh refuses to vendor a tree without a licence file (`ALLOW_UNLICENSED=1` overrides). Do the
-migration on its own branch once lib has a licence; see Gaps item 7.
+Checked on 2027-01-01. "Here" is the revision the code in this repository comes from ([NOTICE.md](../NOTICE.md)).
+
+| Original | Here | Its `main` today | What is between |
+|---|---|---|---|
+| caelestia-dots/shell, the plugin and the ported QML | `acd4024b` (2026-12-12) | `30089ef7` (2026-12-31), release v2.7.0 of 2026-12-28 | 46 commits, the move to lib among them (below) |
+| caelestia-dots/shell, the rest of `third_party/caelestia-shell` (only to compare with) | `4b1dae84` (2026-10-25) | as above | nothing here builds or loads it |
+| caelestia-dots/cli | `5e804b1` (2026-10-26), with one patch for the colours | `b81a8da3` (2026-12-29), release v2.0.0 of 2026-12-28 | 2.0 is written anew in C++ on lib; here it is the last Python version |
+| end-4/dots-hyprland | `2f2a376` (2026-10-11) | `cbd6bd02` (2026-12-06) | 11 commits: three matter here (Google Lens without uguu.se, `render_power`, a Super shortcut opening the search) and are solved here in another way |
+| pctrade/end4-pC | `8840bd0` (2026-10-31, the desktop widgets), `fdbcc08` (2026-11-26, a preset's bar, dock and island) | `fdbcc08` | nothing for the bar; the widgets' later changes weren't taken |
+
+end-4's repository is a library here since 2026-10-27: new commits are picked one by one with `tools/sync-end4.sh`, not
+merged. Upstream's Super+Shift+number silent move is Super+Alt+number here.
+
+**The move to lib.** [caelestia-dots/lib](https://github.com/caelestia-dots/lib) is a C++ library that Caelestia's shell and
+command share. It has been GPL-3.0 since 2026-11-20 (commit `3271c9f1`), so the licence no longer stands in the way. The
+shell builds on it since 2026-12-20, when #2241 (multimedia), #2245 (the plugin's CMake does `find_package(caelestia)`, so
+lib has to be built first) and #2299 (IPC) reached its `main`; v2.7.0 is the first release that needs it. Nothing here uses
+lib yet. Following means a new package, the plugin's new C++ types for colours, notifications and recording, and the 2.0
+command in one go, so it belongs on a branch of its own; see Gaps item 7.
 
 Status legend:
 - ✅ **C**: Caelestia feature, working here as in Caelestia
@@ -206,7 +212,7 @@ and folders** turns this off.
 | Dynamic island (in the middle of the bar) | ✅ E | end4-pC's, on every preset with a horizontal end-4 bar (added to the bar's middle when the preset lacks it); a click, Super+M or the bar's media item expands it into a panel (media player, notifications with their buttons, timer, Lock / Sleep / Reboot / Shutdown), which end4-pC's island does not do (caelestia4's, built from end4-pC's parts); Ctrl+Alt+Delete opens its session strip, as in end4-pC; while it is shown, Caelestia's own OSD and notification popups step aside so nothing shows twice; a vertical end-4 bar has no island, Super+M opens the panel at the top centre there |
 | Bar extras: resources, media, weather, utility buttons, clock & battery popups, unread count | 🔁 Equivalent | dashboard tabs, utilities drawer, status icons |
 | Screen corners + hot corners | 🔁 Equivalent | Caelestia frame + edge hover |
-| Background widgets: cookie / digital / daily / pixel clock, quote, weather, calendar, media, custom image, user card, world clock, resources, notes, timers, to-do, image converter, image card, sticker, text, presets, parallax wallpaper | ✅ E→C | end4-pC's widgets (pctrade/end4-pC 6f461b4, modules/caelestia/background/pcwidgets) on the Caelestia background: Settings > Desktop > Desktop clock (Caelestia / Cookie / Digital / Off), placement free / least busy / most busy, quote; positions are kept on a canvas (a preset's own) and scaled to each screen keeping edges, and widgets are drawn larger by the screen's height over the canvas's (background.widgets.scale) so they take the share of the screen they take in the preview; text without a card (the digital and daily clocks, custom text) is as light or dark as the part of the picture under it needs for a contrast of 4.5, with a soft edge around it where the picture is too mixed or a video plays (background.readableText, services/WallpaperTone.qml; a colour picked by hand stays); every clock can stand behind the person or object in a still wallpaper (Clock behind the subject on the clock's page, background.depth, off by default: scripts/caelestia4/subject-cut.py finds it on this computer with a small model that is downloaded once, after a question; where the subject would hide more than 60 % of the clock or more than a third of a digit of the time, on the lock screen and with a video the clock stays whole in front); end4-pC presets in Nexus > Wallpaper & style > Presets or scripts/presets/preset-import.py (tools/preset-import.py): two lists: the main repo's (pctrade/end4-pCpresets, installed as `pctrade--NAME`) and the third parties': Blapples/wallpapers and any public GitHub repo added in the address bar (`--add-source LINK`, `--remove-source`, installed as `OWNER--REPO--NAME`; a preset the main repo already has, by the same preset file, the same preview.png or the same name with a picture in common, is skipped) presets, installed on demand (`--catalog`, `--thumbs`, `--install NAME`, `--update`, `--uninstall NAME`; pictures stay local only), `NAME` applies one (widgets, visualiser, wallpaper, lock wallpaper, avatar, and end-4's bar, dock and island when it carries them), `--undo`; a "Use presets" switch (`--disable` puts your own desktop back and refuses presets, `--enable` applies the last one again); Wallpaper & style > Widgets on the desktop picks the widgets by hand, and a widget's right-click menu locks the widgets or removes it; workspace parallax with zoom and widget factor |
+| Background widgets: cookie / digital / daily / pixel clock, quote, weather, calendar, media, custom image, user card, world clock, resources, notes, timers, to-do, image converter, image card, sticker, text, presets, parallax wallpaper | ✅ E→C | end4-pC's widgets (pctrade/end4-pC 8840bd0, modules/caelestia/background/pcwidgets) on the Caelestia background: Settings > Desktop > Desktop clock (Caelestia / Cookie / Digital / Off), placement free / least busy / most busy, quote; positions are kept on a canvas (a preset's own) and scaled to each screen keeping edges, and widgets are drawn larger by the screen's height over the canvas's (background.widgets.scale) so they take the share of the screen they take in the preview; text without a card (the digital and daily clocks, custom text) is as light or dark as the part of the picture under it needs for a contrast of 4.5, with a soft edge around it where the picture is too mixed or a video plays (background.readableText, services/WallpaperTone.qml; a colour picked by hand stays); every clock can stand behind the person or object in a still wallpaper (Clock behind the subject on the clock's page, background.depth, off by default: scripts/caelestia4/subject-cut.py finds it on this computer with a small model that is downloaded once, after a question; where the subject would hide more than 60 % of the clock or more than a third of a digit of the time, on the lock screen and with a video the clock stays whole in front); end4-pC presets in Nexus > Wallpaper & style > Presets or scripts/presets/preset-import.py (tools/preset-import.py): two lists: the main repo's (pctrade/end4-pCpresets, installed as `pctrade--NAME`) and the third parties': Blapples/wallpapers and any public GitHub repo added in the address bar (`--add-source LINK`, `--remove-source`, installed as `OWNER--REPO--NAME`; a preset the main repo already has, by the same preset file, the same preview.png or the same name with a picture in common, is skipped) presets, installed on demand (`--catalog`, `--thumbs`, `--install NAME`, `--update`, `--uninstall NAME`; pictures stay local only), `NAME` applies one (widgets, visualiser, wallpaper, lock wallpaper, avatar, and end-4's bar, dock and island when it carries them), `--undo`; a "Use presets" switch (`--disable` puts your own desktop back and refuses presets, `--enable` applies the last one again); Wallpaper & style > Widgets on the desktop picks the widgets by hand, and a widget's right-click menu locks the widgets or removes it; workspace parallax with zoom and widget factor |
 | Dock (pinned apps, open windows, previews) | ✅ E | back with presets (2026-12-20): end4-pC's dock (`fdbcc08`, `modules/end4pc/dock`) shows only with **Use its layout too** on and a preset that gives the end-4 bar and turns its dock on, never beside the Caelestia bar. Pins you change are kept per preset (`--set-pins`, `--reset-pins`). A bar that lists the dock's apps opens the same right-click menu on them (2027-01-01; a right click used to pin or unpin at once). The earlier Caelestia-style dock was removed 2026-11-10 |
 | Lock screen (QML) | 🔁 Equivalent | hyprlock (end-4 option `useHyprlock`) |
 | Media controls popup | 🔁 Equivalent | dashboard media tab; with a preset's end-4 bar, the dynamic island's expanded panel (end4-pC's player card) |
@@ -312,12 +318,11 @@ Still open (review 2026-10-22):
 5. **App themes**: ✅ 2026-10-26 Discord (Vesktop) via caelestia-cli's Midnight theme (cli.json enableDiscord; enable it once
    in Vesktop > Settings > Themes) and Brave / Brave Origin's frame colour. Firefox still not themed.
 6. **Lock screen** cards are read-only (hyprlock): no media buttons, notifications not clickable. Kept on purpose.
-7. **Upstream adopt-lib work** (shell, now `refactor/scheme-migrate` plus PRs #2241/#2245/#2299, none merged as of
-   2026-11-20; blocked here until caelestia-dots/lib has a licence): `Caelestia.Scheme` (C++ Colours
-   and Wallpapers, smart scheme in the shell, random wallpaper), a blur controller (`appearance.transparency.blurEnabled`
-   + Nexus switch), launcher wallpaper search, and `Caelestia.Images` removed for `VisualAnalyser`. When it merges the
-   Colours adapter's ImageAnalyser has to move to VisualAnalyser, and the colours could come from the shell instead of
-   the cli. Waiting for the merge: the branch's API still changes daily.
+7. **Caelestia's move to lib** (merged upstream on 2026-12-20, in its release v2.7.0; see "Where the
+   originals are now"): `Caelestia.Scheme` (C++ Colours and Wallpapers, smart scheme in the shell, random wallpaper), a
+   blur controller (`appearance.transparency.blurEnabled` + Nexus switch), launcher wallpaper search, and
+   `Caelestia.Images` removed for `VisualAnalyser`. Not taken yet. With it the Colours adapter's ImageAnalyser has to
+   move to VisualAnalyser, and the colours could come from the shell instead of the cli.
 
 Review 2026-10-27: end-4 main `2f2a376` (nothing new since 2026-10-11, merged), Caelestia shell `4b1dae84` (vendored,
 0 ahead), dotfiles `b476a36` (only specialWsCloseAny was new: ported), cli `5e804b1` (packaged). Every end-4 ii module

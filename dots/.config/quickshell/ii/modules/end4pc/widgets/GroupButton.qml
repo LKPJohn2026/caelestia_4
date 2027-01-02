@@ -1,4 +1,4 @@
-// Ported from pctrade/end4-pC fdbcc08 (GPL-3.0-or-later as upstream), modules/common/widgets/GroupButton.qml; caelestia4 changes: glass dropped (the property stays as a no-op), label shown as plain text, press-and-hold guarded when no altAction is set
+// Ported from pctrade/end4-pC fdbcc08 (GPL-3.0), modules/common/widgets/GroupButton.qml; caelestia4 changes: glass dropped (the property stays as a no-op), label shown as plain text, press-and-hold guarded when no altAction is set
 import qs.modules.common
 import qs.modules.common.widgets
 import qs.modules.common.functions

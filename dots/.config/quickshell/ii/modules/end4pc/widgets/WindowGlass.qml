@@ -1,4 +1,4 @@
-// Ported from pctrade/end4-pC fdbcc08 (GPL-3.0-or-later as upstream), modules/common/widgets/WindowGlass.qml; caelestia4 changes: a stub that draws nothing (glass is not ported)
+// Ported from pctrade/end4-pC fdbcc08 (GPL-3.0), modules/common/widgets/WindowGlass.qml; caelestia4 changes: a stub that draws nothing (glass is not ported)
 import QtQuick
 
 // caelestia4: the fork's WindowGlass blurred the wallpaper behind a bar, dock or popup surface (wallpaper capture,

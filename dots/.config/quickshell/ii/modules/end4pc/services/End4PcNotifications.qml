@@ -1,4 +1,4 @@
-// Ported from pctrade/end4-pC fdbcc08 (GPL-3.0-or-later as upstream), services/Notifications.qml (popupList, silent, unread only); caelestia4 changes: a view over Caelestia's notification service (read-only, but for what Caelestia's own popup does on hover, click, its action buttons and its close button), the newest popup picked here (Caelestia's list is newest first, the fork's oldest first), a critical one first
+// Ported from pctrade/end4-pC fdbcc08 (GPL-3.0), services/Notifications.qml (popupList, silent, unread only); caelestia4 changes: a view over Caelestia's notification service (read-only, but for what Caelestia's own popup does on hover, click, its action buttons and its close button), the newest popup picked here (Caelestia's list is newest first, the fork's oldest first), a critical one first
 pragma Singleton
 
 import QtQuick

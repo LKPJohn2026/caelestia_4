@@ -27,7 +27,7 @@ PageBase {
         width: root.cappedWidth
 
         PresetBarNote {
-            subtext: Tr.tr("The dashboard does not open while it is up: Super+M expands the dynamic island instead. These settings apply again when the Caelestia bar comes back.")
+            subtext: Tr.tr("The dashboard does not open while it is up: Super+M expands the dynamic island instead. These settings apply again when the standard bar comes back.")
         }
 
         SectionHeader {

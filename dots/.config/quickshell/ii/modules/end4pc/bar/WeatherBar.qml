@@ -1,4 +1,4 @@
-// Ported from pctrade/end4-pC fdbcc08 (GPL-3.0-or-later as upstream), modules/ii/bar/WeatherBar.qml; caelestia4 changes: reads end4pc.bar and End4PcAppearance, weather from the owner's weather service and settings, no style editor
+// Ported from pctrade/end4-pC fdbcc08 (GPL-3.0), modules/ii/bar/WeatherBar.qml; caelestia4 changes: reads end4pc.bar and End4PcAppearance, weather from the owner's weather service and settings, no style editor
 pragma ComponentBehavior: Bound
 import qs.modules.end4pc
 import qs.modules.common

@@ -114,8 +114,7 @@ tools/greetd-setup.sh             # optional, sudo: the login screen (greetd + R
 
 ## 3. One-time choices after the first login
 
-- **Settings** (Super+I): Nexus, Caelestia's control centre; it has every row end-4's settings app had (that app
-  was removed 2026-10-27).
+- **Settings** (Super+I): Nexus, the control centre, for every setting of the shell.
 - **Colours**: Nexus → Wallpaper & style → Colours: follow the wallpaper, or a preset scheme.
 - **Editors / apps themed by Caelestia's integrations**: pick the theme named **Caelestia** once in VS Code / Cursor /
   VSCodium and Zed; restart Zen once.
@@ -135,61 +134,62 @@ tools/greetd-setup.sh             # optional, sudo: the login screen (greetd + R
 ## Presets and the bar
 
 A preset (Nexus → Wallpaper & style → Presets, or Ctrl+Super+P for the next one) sets the wallpaper, desktop widgets,
-colours, lock screen wallpaper and avatar: the look. Your own bar and frame stay as they are. Some presets
-also bring end-4's bar, and with it the dynamic island in the middle of the bar and, if the preset turns it on,
-end-4's dock. Each installed preset says which bar it brings: **end-4 bar** or **Caelestia bar**.
+colours, lock screen wallpaper and avatar: the look. Your own bar and frame stay as they are. Some presets also bring a
+bar of their own, and with it the dynamic island in the middle of that bar and, if the preset turns it on, a dock. Each
+installed preset says which bar it brings: **Own bar** or **Standard bar**. The standard bar is the shell's vertical
+one; Nexus calls the other the preset's bar.
 
 - **Use its layout too** (Nexus → Wallpaper & style → Presets, under **Use presets**) decides whether a preset's own
   bar and dock are used. It is off on a new install: a preset changes only the look. Turn it on and the bar and dock
-  of the preset in use come up at once; turn it off and the Caelestia bar is back at once. Nothing is applied again and
+  of the preset in use come up at once; turn it off and the standard bar is back at once. Nothing is applied again and
   no other setting changes. The setting is yours: no preset changes it, and the next preset (Ctrl+Super+P), a preset
-  per workspace, Undo and **Use presets** all follow it. Everything below about end-4's bar is with it on.
+  per workspace, Undo and **Use presets** all follow it. Everything below about a preset's bar is with it on.
 - **After an update from a version without this setting**, it is turned on once if a preset's bar was in use: the
   bar of the preset on screen, the bar of the preset that comes back when you turn **Use presets** on again, or, with
   **A preset per workspace**, the bar of any workspace's preset. So the update changes nothing on your screen.
   Otherwise it starts off.
-- **Coming from end-4** with your `~/.config/illogical-impulse/config.json`: you start with the Caelestia bar. End-4's
+- **Coming from end-4** with your `~/.config/illogical-impulse/config.json`: you start with the standard bar. Another
   bar comes only from a preset that brings one, with **Use its layout too** on.
-- **One bar at a time.** While a preset's end-4 bar is in use, that bar (at the top or bottom, or on the left or
-  right edge) replaces the Caelestia bar and its frame. Apply a preset without one, turn **Use its layout too** off,
-  or turn **Use presets** off, and the Caelestia bar comes back. With **A preset per workspace** on, going to a
-  workspace applies its preset, so the bar can change with it. Nexus → Panels → **Bar in use** shows which one is up and from which preset, and opens
-  **Preset bar**: what the preset's bar gives (edge, items, dock, island, frame, auto-hide), read-only. While the
-  Caelestia bar is up, that page links to **Use its layout too**.
-- **Every screen.** End-4's bar shows on every screen the shell is on. **Screens without a bar** (Nexus → Panels →
-  Taskbar) applies only to the Caelestia bar.
-- **The dock** shows only with end-4's bar, and only if the preset turns it on. It never shows beside the Caelestia
+- **One bar at a time.** While a preset's bar is in use, that bar (at the top or bottom, or on the left or right edge)
+  replaces the standard bar and its frame. Apply a preset without one, turn **Use its layout too** off, or turn **Use
+  presets** off, and the standard bar comes back. With **A preset per workspace** on, going to a workspace applies its
+  preset, so the bar can change with it. Nexus → Panels → **Bar in use** shows which one is up and from which preset,
+  and opens **Preset bar**: what the preset's bar gives (edge, items, dock, island, frame, auto-hide), read-only. While
+  the standard bar is up, that page links to **Use its layout too**.
+- **Every screen.** A preset's bar shows on every screen the shell is on. **Screens without a bar** (Nexus → Panels →
+  Taskbar) applies only to the standard bar.
+- **The dock** shows only with a preset's bar, and only if the preset turns it on. It never shows beside the standard
   bar, so with **Use its layout too** off there is none.
 - **The island** shows media, volume, brightness, notifications, timers and recording. It is in the middle of every
-  horizontal end-4 bar: when the preset's bar does not have it, the shell adds it there (the preset itself is not
+  preset's bar at the top or bottom: when the bar does not have it, the shell adds it there (the preset itself is not
   changed). Click it, or press **Super+M** (the bar's media item does the same), and it expands into a panel under it:
   the media player with its controls, your notifications with their buttons, the running timer, and Lock, Sleep,
   Reboot and Shutdown. A click outside or Super+M again closes it. Closed or opened again half way, it turns round
   with the speed it has; Nexus → Look & feel → Animation duration makes it faster or slower, and 0 % stills it. While
-  the island is on screen, Caelestia's own on-screen display and notification popups step aside so nothing shows
+  the island is on screen, the usual on-screen display and notification popups step aside so nothing shows
   twice, and **Ctrl+Alt+Delete** opens the island's own Lock / Sleep / Reboot / Shutdown strip (the power button still
-  opens the full session menu). A vertical bar has no island in it (end-4's has none either): there Super+M opens the
-  same panel at the top centre of the screen, and Caelestia's on-screen display and popups stay.
-- **Hover for Caelestia's popouts.** Hovering a button of end-4's bar opens the popout the Caelestia bar has for the
+  opens the full session menu). A vertical preset's bar has no island in it: there Super+M opens the
+  same panel at the top centre of the screen, and the usual on-screen display and popups stay.
+- **Hover for the standard popouts.** Hovering a button of the preset's bar opens the popout the standard bar has for the
   same thing, growing out of the bar's edge: the volume icon, a muted mic and the mic button open audio; the Wi-Fi
   icon and the network speed open the network list (with its password step); bluetooth, the battery (and a low mouse
   or keyboard battery), the keyboard layout, the updates counter, the AI limits and the window title (the window's
   details) open theirs. A click does what it did before: the status icons still open the sidebar. Tray icons are not
-  part of this: a left click on one opens the app, a right click opens end-4's menu, and hovering shows end-4's
+  part of this: a left click on one opens the app, a right click opens that bar's own menu, and hovering shows its
   tooltip (an icon with no menu opens its app on both clicks, one that is only a menu opens that). App icons in the
   bar (a preset whose bar lists the dock's apps) are not part of it either: a left click brings the app up or starts
   it, a middle click starts another, and a right click opens the dock's menu for it (new window, move to a workspace,
   pin or unpin, close). The popout takes
-  the place of end-4's own tooltip for that button, and it never shows together with the island's panel. Nexus →
-  Panels → Preset bar → **Caelestia popouts on hover** turns it off; end-4's tooltips are back then.
-- **No dashboard with end-4's bar.** While a preset's end-4 bar is up, the Caelestia dashboard (media, calendar,
+  the place of the bar's own tooltip for that button, and it never shows together with the island's panel. Nexus →
+  Panels → Preset bar → **Standard popouts on hover** turns it off; the bar's own tooltips are back then.
+- **No dashboard with a preset's bar.** While a preset's bar is up, the dashboard (media, calendar,
   weather, system stats) does not open at all, from the screen edge, a shortcut or a command: Super+M opens the
-  island's panel instead. With the Caelestia bar (a preset without a bar, or **Use its layout too** off) the dashboard
+  island's panel instead. With the standard bar (a preset without a bar, or **Use its layout too** off) the dashboard
   stays as it was.
-- **Super+J** hides and shows whichever bar is up, on the focused screen. Hiding end-4's bar hides its island too, and
-  Caelestia's on-screen display and popups come back on that screen.
-- **Taskbar settings** (Nexus → Panels → Taskbar) are for the Caelestia bar, except tray pinning, which end-4's bar
-  uses too. The preset owns end-4's bar, so there is no editor for it: apply another preset to change it. A few of
+- **Super+J** hides and shows whichever bar is up, on the focused screen. Hiding a preset's bar hides its island too, and
+  the usual on-screen display and popups come back on that screen.
+- **Taskbar settings** (Nexus → Panels → Taskbar) are for the standard bar, except tray pinning, which a preset's bar
+  uses too. The preset owns its bar, so there is no editor for it: apply another preset to change it. A few of
   your own settings do reach it (Panels → Preset bar → Your settings): the dead pixel fix, grey tray icons, the short
   date format, the Nerd Font and the default player. Profiles and Export never carry what a preset set. A profile does
   carry **Use its layout too**, which is yours, on or off. A profile saved before that setting was there says nothing
@@ -603,7 +603,8 @@ When there is no shell to open Nexus in, the same from a terminal or a text cons
 ~/.config/quickshell/ii/scripts/caelestia4/system-check.py --text
 ```
 
-For a bug report, Nexus > About > *Save diagnostics* puts this in its file too.
+For a bug report, Nexus > About > *Save diagnostics* puts this in its file too, with the commit that is installed. That page
+also shows which version runs and leads to the place for reports (*Report a problem*).
 
 ## Who owns which file
 
@@ -614,7 +615,8 @@ flags files it edits and a `~/.config/uwsm/env-hyprland` that isn't a version of
 
 **Replaced every time** (edits there are lost, and files you add are deleted):
 
-- `~/.config/quickshell/ii/`: the shell.
+- `~/.config/quickshell/ii/`: the shell, with `caelestia4-install.json` in it: the commit and date that are installed, which
+  Nexus > About shows and *Save diagnostics* prints. When the last good version comes back, its own file comes with it.
 - `~/.config/hypr/` (`hyprland.lua`, `hyprland/`, `hypridle.conf`, `hyprlock.conf`, `hyprlock/`…), except the files
   listed under "Created when missing" below.
 - `~/.config/matugen/`, with its GTK templates taken out.
@@ -743,10 +745,23 @@ account keep working: log into them as usual. What they see of this setup is und
 
 - **Packages** (`install.sh` steps 2, 5, 6): a full `pacman -Syu` with `base-devel` and `git`; end-4's
   `illogical-impulse-*` metapackages and this repo's `caelestia4-*` packages, installed explicitly; their dependencies
-  from the repos and the AUR, installed as dependencies. Undo:
-  `sudo pacman -Rs $(pacman -Qq | grep -E '^(illogical-impulse|caelestia4)-')`, which takes the dependencies nothing
-  else needs with them (packages you had before keep their install reason, so they stay). `base-devel` and `git` were
-  installed explicitly, so they stay too: remove them by hand if you didn't have them.
+  from the repos and the AUR, installed as dependencies. Undo: remove what the installer noted as new in
+  `~/.local/state/caelestia4/packages-installed`. Packages with the same names that were there before (end-4's dots
+  install `illogical-impulse-*` too) are not on that list.
+
+  1. Look at the list: `cat ~/.local/state/caelestia4/packages-installed`.
+  2. Remove what is on it, and then the list:
+     `sudo pacman -Rs $(cat ~/.local/state/caelestia4/packages-installed) && rm ~/.local/state/caelestia4/packages-installed`.
+     pacman shows everything it would remove, with the dependencies nothing else needs, and asks first. When it doesn't
+     find a name you have removed yourself since, it removes nothing: take that name out of the file and run it again.
+     An old list would name what another setup installs under these names later, so don't keep it.
+
+  An installer from before January 2027 kept no list, and a later run only adds what it installs new itself. Without a
+  whole list, `grep -E 'installed (illogical-impulse|caelestia4)-' /var/log/pacman.log` shows when each package first came:
+  the ones from before your first `./install.sh` (its logs, `~/.local/state/caelestia4/install-*.log`, have the date) were
+  there already. Remove the others by name: `sudo pacman -Rs NAME...`.
+
+  `base-devel` and `git` were installed explicitly, so they stay: remove them by hand if you didn't have them.
 - **Packages it replaced**, after asking (step 4): another Quickshell or caelestia-cli build, PulseAudio and its
   modules, what the AUR packages conflict with (`darkly`, `yq`…). Undo: install them again; pacman doesn't keep them.
 - **`yay-bin`**, only with no AUR helper and after asking (step 3). Undo: `sudo pacman -Rs yay-bin`.
@@ -993,7 +1008,7 @@ creates when missing, or sets a few keys in, aren't copied there.
   `gsettings reset org.gnome.desktop.interface font-name`, `gsettings reset org.gnome.desktop.interface color-scheme`
   and `kwriteconfig6 --file kdeglobals --group KDE --key widgetStyle --delete` (or set your old style).
 
-No script installs the rest of `dots-extra/` (emacs, fcitx5, fontsets, swaylock, an ollama unit, a tmpfiles rule).
+No script installs the rest of `dots-extra/` (emacs, fcitx5, fontsets, swaylock, an ollama unit).
 
 ## Without Plasma
 

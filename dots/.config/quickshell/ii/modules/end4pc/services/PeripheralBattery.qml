@@ -1,4 +1,4 @@
-// Ported from pctrade/end4-pC fdbcc08 (GPL-3.0-or-later as upstream), services/PeripheralBattery.qml; caelestia4 changes: a stub with the same API that reports no devices and sends no notifications
+// Ported from pctrade/end4-pC fdbcc08 (GPL-3.0), services/PeripheralBattery.qml; caelestia4 changes: a stub with the same API that reports no devices and sends no notifications
 pragma Singleton
 
 import Quickshell

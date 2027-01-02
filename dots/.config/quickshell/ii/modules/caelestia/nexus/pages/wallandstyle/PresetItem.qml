@@ -11,14 +11,14 @@ import qs.modules.caelestia.nexus.common
 // Installed) and, for an installed one, Update and Uninstall buttons over it while hovered, plus Reset dock pins when
 // pins changed on the dock are kept for it. Uninstall asks for a
 // second click (the label says so for a few seconds). A quieter tag at the picture's bottom says which bar the preset
-// gives (end-4 bar or Caelestia bar), so nobody is surprised when applying it swaps the bar
+// brings (its own bar or the standard bar): its own shows only with "Use its layout too" on
 Item {
     id: root
 
     property alias source: wall.source
     property string text
     property string badge
-    property string barTag // "end-4 bar" / "Caelestia bar"; empty when not known (a preset not installed yet)
+    property string barTag // "Own bar" / "Standard bar"; empty when not known (a preset not installed yet)
     property bool actions // the Update and Uninstall buttons
     property bool ownPins // dock pins changed on the dock are kept for this preset: the Reset dock pins button
     property bool confirming

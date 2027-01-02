@@ -426,8 +426,8 @@ QtObject {
             "e4:background.presetsEnabled": {
                 route: "appearance/presets",
                 title: Tr.mark("Use presets"),
-                desc: Tr.mark("A preset sets the wallpaper, widgets, colours, lock screen and avatar, and some bring their own bar and dock. Off: your own, with the Caelestia bar"),
-                keywords: [Tr.mark("preset"), Tr.mark("presets"), Tr.mark("theme"), Tr.mark("layout"), Tr.mark("on"), Tr.mark("off"), Tr.mark("own desktop"), Tr.mark("bar"), Tr.mark("dock"), Tr.mark("island"), Tr.mark("end-4"), Tr.mark("end-4 bar"), Tr.mark("taskbar"), Tr.mark("Super+J")],
+                desc: Tr.mark("A preset sets the wallpaper, widgets, colours, lock screen and avatar, and some bring their own bar and dock. Off: your own, with the standard bar"),
+                keywords: [Tr.mark("preset"), Tr.mark("presets"), Tr.mark("theme"), Tr.mark("layout"), Tr.mark("on"), Tr.mark("off"), Tr.mark("own desktop"), Tr.mark("bar"), Tr.mark("dock"), Tr.mark("island"), Tr.mark("end-4"), Tr.mark("taskbar"), Tr.mark("Super+J")],
                 type: "bool",
                 // caelestia4: the page's Reset must not write it (only the script may): common/PageBase.qml is to
                 // leave out entries with this flag
@@ -438,8 +438,8 @@ QtObject {
             "e4:background.usePresetLayout": {
                 route: "appearance/presets",
                 title: Tr.mark("Use its layout too"),
-                desc: Tr.mark("The preset's own bar and dock replace the Caelestia bar, its frame and the dashboard. Off: a preset changes only the look"),
-                keywords: [Tr.mark("preset"), Tr.mark("presets"), Tr.mark("layout"), Tr.mark("bar"), Tr.mark("dock"), Tr.mark("island"), Tr.mark("end-4"), Tr.mark("end-4 bar"), Tr.mark("taskbar")],
+                desc: Tr.mark("The preset's own bar and dock replace the standard bar, its frame and the dashboard. Off: a preset changes only the look"),
+                keywords: [Tr.mark("preset"), Tr.mark("presets"), Tr.mark("layout"), Tr.mark("bar"), Tr.mark("dock"), Tr.mark("island"), Tr.mark("end-4"), Tr.mark("taskbar")],
                 type: "bool",
                 requires: {
                     id: "e4:background.presetsEnabled",
@@ -658,7 +658,7 @@ QtObject {
                 route: "appearance/sources",
                 section: Tr.mark("Advanced"),
                 title: Tr.mark("Use the system file picker"),
-                desc: Tr.mark("end-4's wallpaper selector (Ctrl+Super+T) opens the desktop's file dialog instead of its own browser"),
+                desc: Tr.mark("The wallpaper selector (Ctrl+Super+T) opens the desktop's file dialog instead of its own browser"),
                 keywords: [Tr.mark("file picker"), Tr.mark("dialog"), Tr.mark("portal"), Tr.mark("wallpaper selector"), Tr.mark("browse")],
                 type: "bool",
                 advanced: true

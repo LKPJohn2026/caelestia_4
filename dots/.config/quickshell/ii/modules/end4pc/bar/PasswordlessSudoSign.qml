@@ -1,4 +1,4 @@
-// Ported from pctrade/end4-pC fdbcc08 (GPL-3.0-or-later as upstream), modules/ii/bar/UpdatesCount.qml (the shape of a bar item); caelestia4 changes: new item: sudo asks for no password for now, and for how long still; not a layout id
+// Ported from pctrade/end4-pC fdbcc08 (GPL-3.0), modules/ii/bar/UpdatesCount.qml (the shape of a bar item); caelestia4 changes: new item: sudo asks for no password for now, and for how long still; not a layout id
 import QtQuick
 import QtQuick.Layouts
 import qs.services

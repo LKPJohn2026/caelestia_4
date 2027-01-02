@@ -1,4 +1,4 @@
-// Ported from pctrade/end4-pC fdbcc08 (GPL-3.0-or-later as upstream), modules/ii/bar/WorkspacesAlt.qml; caelestia4 changes: reads end4pc.bar.workspaces
+// Ported from pctrade/end4-pC fdbcc08 (GPL-3.0), modules/ii/bar/WorkspacesAlt.qml; caelestia4 changes: reads end4pc.bar.workspaces
 pragma ComponentBehavior: Bound
 import qs
 import qs.services

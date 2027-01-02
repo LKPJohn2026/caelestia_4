@@ -1,4 +1,4 @@
-// Ported from pctrade/end4-pC fdbcc08 (GPL-3.0-or-later as upstream), modules/ii/bar/UtilButtons.qml; caelestia4 changes: reads end4pc.bar and End4PcAppearance, recording through Caelestia's Recorder adapter (no 1 s poll), mode switch and launches as argv (no shell string), says that the mic toggle opens Caelestia's audio popout on hover
+// Ported from pctrade/end4-pC fdbcc08 (GPL-3.0), modules/ii/bar/UtilButtons.qml; caelestia4 changes: reads end4pc.bar and End4PcAppearance, recording through Caelestia's Recorder adapter (no 1 s poll), mode switch and launches as argv (no shell string), says that the mic toggle opens Caelestia's audio popout on hover
 import qs
 import qs.modules.common
 import qs.modules.common.widgets

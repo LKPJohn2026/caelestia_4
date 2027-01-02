@@ -1,4 +1,4 @@
-// Ported from pctrade/end4-pC fdbcc08 (GPL-3.0-or-later as upstream), modules/ii/bar/BatteryGlyph.qml; caelestia4 changes: ClippedProgressBar from the port's widgets folder
+// Ported from pctrade/end4-pC fdbcc08 (GPL-3.0), modules/ii/bar/BatteryGlyph.qml; caelestia4 changes: ClippedProgressBar from the port's widgets folder
 import qs.modules.end4pc.widgets
 import qs.modules.common
 import qs.modules.common.widgets

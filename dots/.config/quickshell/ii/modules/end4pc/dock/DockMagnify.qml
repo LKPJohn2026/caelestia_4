@@ -1,4 +1,4 @@
-// Ported from pctrade/end4-pC fdbcc08 (GPL-3.0-or-later as upstream), modules/common/DockMagnify.qml; caelestia4 changes: moved under modules/end4pc/dock, comments only
+// Ported from pctrade/end4-pC fdbcc08 (GPL-3.0), modules/common/DockMagnify.qml; caelestia4 changes: moved under modules/end4pc/dock, comments only
 pragma Singleton
 
 import QtQuick

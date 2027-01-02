@@ -1,4 +1,4 @@
-// Ported from pctrade/end4-pC fdbcc08 (GPL-3.0-or-later as upstream), modules/common/widgets/RippleButton.qml; caelestia4 changes: named PcRippleButton, glass dropped (the property stays as a no-op)
+// Ported from pctrade/end4-pC fdbcc08 (GPL-3.0), modules/common/widgets/RippleButton.qml; caelestia4 changes: named PcRippleButton, glass dropped (the property stays as a no-op)
 import qs.modules.common
 import qs.modules.common.widgets
 import qs.modules.common.functions

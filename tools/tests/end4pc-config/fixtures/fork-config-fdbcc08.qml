@@ -1,4 +1,4 @@
-// The bar and dock blocks of pctrade/end4-pC fdbcc08, modules/common/Config.qml (GPL-3.0-or-later as upstream),
+// The bar and dock blocks of pctrade/end4-pC fdbcc08, modules/common/Config.qml (GPL-3.0),
 // copied as they are for tools/tests/end4pc-config/run.py, which checks Config.qml's end4pc block against them offline.
 // caelestia4 changes: re-indented, wrapped in a JsonAdapter, and the screenList comment (it named a connector) replaced.
 // Refresh: tools/tests/end4pc-config/run.py --fork <end4-pC>/modules/common/Config.qml fails when this copy is stale.

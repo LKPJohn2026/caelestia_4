@@ -1,4 +1,4 @@
-// Ported from pctrade/end4-pC fdbcc08 (GPL-3.0-or-later as upstream), modules/ii/bar/Media.qml; caelestia4 changes: no shell or curl cover-art download (the image loads the player's URL itself, as Caelestia's CoverArt does), left click opens the dynamic island's expanded panel (its media card) on this screen, no style editor, reads end4pc.bar and End4PcAppearance, track text shown as plain text
+// Ported from pctrade/end4-pC fdbcc08 (GPL-3.0), modules/ii/bar/Media.qml; caelestia4 changes: no shell or curl cover-art download (the image loads the player's URL itself, as Caelestia's CoverArt does), left click opens the dynamic island's expanded panel (its media card) on this screen, no style editor, reads end4pc.bar and End4PcAppearance, track text shown as plain text
 pragma ComponentBehavior: Bound
 import qs.modules.common
 import qs.modules.common.widgets

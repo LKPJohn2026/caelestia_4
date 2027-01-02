@@ -117,7 +117,7 @@ Singleton {
             if (E4Q.GlobalStates.screenLocked || !held)
                 return;
             root.heldRefusal = null;
-            Quickshell.execDetached(["notify-send", "-a", "caelestia-shell", "-u", "critical", held.title, held.reason]);
+            Quickshell.execDetached(["notify-send", "-a", "Shell", "-u", "critical", held.title, held.reason]);
         }
     }
 

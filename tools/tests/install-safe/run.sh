@@ -15,6 +15,12 @@
 #      to keep its entries in another keyring has no wallet file, and counts as one
 #   4. ~/.config/uwsm/env-hyprland: a file of the person's own is in a backup before ours replaces it; ours, of this
 #      version or an earlier one, is replaced without one
+#   5. which commit is installed: the installer writes it to caelestia4-install.json in the shell's own folder (Nexus >
+#      About and the diagnostics read it there; the return to the last good version copies that folder, so the file
+#      comes back with the version it describes). The clone's commit, that commit's date, and whether the shell's files
+#      in the clone were changed, whatever the person's git config says. A second install of the same commit, or of one
+#      that changed no file of the shell, leaves the version the guard knows; none from a clone without a commit, and
+#      nothing written into a clone the folder is linked to
 # Usage: tools/tests/install-safe/run.sh
 set -euo pipefail
 # Never against the real system, also when it is started by hand (tools/ci/sandbox.sh)
@@ -485,6 +491,101 @@ echo "own hypr file" >"$home/.config/hypr/mine.conf"
 install_main "$home"
 same "a whole install: one backup folder" "$(find "$home/.local/state/caelestia4" -maxdepth 1 -name 'backup-*' | wc -l)" 1
 same "a whole install: env-hyprland is in it" "$(cat "$home"/.local/state/caelestia4/backup-*/.config/uwsm/env-hyprland 2>/dev/null)" "$own"
+
+# ---------------------------------------------------------------- 5. which commit is installed
+stamp_of() { printf '%s\n' "$1/.config/quickshell/ii/caelestia4-install.json"; }
+field() { jq -r "$2" "$(stamp_of "$1")" 2>/dev/null || echo "(no file)"; }
+# What scripts/caelestia4/shell-guard.sh takes for the version of the shell's folder: its own function, on that folder
+fingerprint_fn=$(sed -n '/^fingerprint() {/,/^}$/p' "$repo/dots/.config/quickshell/ii/scripts/caelestia4/shell-guard.sh")
+check "shell-guard.sh has a fingerprint function" test -n "$fingerprint_fn"
+shell_fingerprint() { bash -c "names=(ii); $fingerprint_fn"$'\n''fingerprint "$1"' _ "$1/.config/quickshell/ii"; }
+gitclone="$tmp/gitclone"
+cp -a "$clone" "$gitclone"
+rm -rf "$gitclone/build" # what the stand-in cmake left in the cases above; a real clone ignores that folder
+when="2026-12-30T10:11:12+07:00"
+git_clone() {
+  GIT_CEILING_DIRECTORIES="" GIT_AUTHOR_DATE="$when" GIT_COMMITTER_DATE="$when" git -C "$gitclone" -c user.name=test \
+    -c user.email=test@example.invalid -c commit.gpgsign=false -c init.defaultBranch=main "$@"
+}
+git_clone init -q
+git_clone add -A
+git_clone commit -q -m "a version"
+head=$(git_clone rev-parse HEAD)
+install_git() { run_in "$1" "$gitclone/tools/install-main.sh" GIT_CEILING_DIRECTORIES=""; }
+
+new_home
+install_git "$home"
+same "an install from a git clone ends well" "$rc" 0
+same "installed commit: the file in the shell's folder names the clone's commit" "$(field "$home" .commit)" "$head"
+same "installed commit: with that commit's date" "$(field "$home" .date)" "$when"
+same "installed commit: and no local changes" "$(field "$home" .changed)" false
+same "installed commit: the clone's own files are as they were" "$(git_clone status --porcelain -- dots tools)" ""
+# The same commit once more: the file must not make a version that ran well look like a new one
+first_print=$(shell_fingerprint "$home")
+sleep 1.1
+install_git "$home"
+same "the same commit again: the file names it" "$(field "$home" .commit)" "$head"
+same "the same commit again: the shell's folder has the fingerprint of before" "$(shell_fingerprint "$home")" "$first_print"
+# A commit that changes no file of the shell: named, and still the version the guard knows
+echo "more" >>"$gitclone/NOTES.md"
+git_clone add -A
+when="2026-12-31T10:11:12+07:00"
+git_clone commit -q -m "only a note"
+head=$(git_clone rev-parse HEAD)
+install_git "$home"
+same "a commit without a change to the shell: the file names it" "$(field "$home" .commit)" "$head"
+same "a commit without a change to the shell: the folder has the fingerprint of before" "$(shell_fingerprint "$home")" "$first_print"
+
+# A file of the shell changed in the clone and not committed: the commit alone would say too little
+echo "// changed by hand" >>"$gitclone/dots/.config/quickshell/ii/shell.qml"
+new_home
+install_git "$home"
+same "local changes: the commit is still named" "$(field "$home" .commit)" "$head"
+same "local changes: and the file says so" "$(field "$home" .changed)" true
+git_clone checkout -q -- dots/.config/quickshell/ii/shell.qml
+
+# The person's git config: one that hides files git doesn't know, which are installed all the same
+echo "// a file of their own" >"$gitclone/dots/.config/quickshell/ii/Mine.qml"
+new_home
+printf '[status]\n\tshowUntrackedFiles = no\n' >"$home/.gitconfig"
+install_git "$home"
+check "a file added to the clone: it is installed" test -s "$home/.config/quickshell/ii/Mine.qml"
+same "a file added to the clone, git told to hide such files: the file says changed" "$(field "$home" .changed)" true
+rm "$gitclone/dots/.config/quickshell/ii/Mine.qml"
+# and one that shows each commit's signature, on a signed commit (the stand-in signs and finds every signature good)
+cat >"$bin/stub-gpg" <<'SH'
+#!/bin/sh
+case "$*" in
+  *--verify*) echo "gpg: Good signature from a stand-in" >&2; echo "[GNUPG:] GOODSIG 0 stand-in" ;;
+  *) cat >/dev/null; printf -- '-----BEGIN PGP SIGNATURE-----\n\nstand-in\n-----END PGP SIGNATURE-----\n'; echo "[GNUPG:] SIG_CREATED " >&2 ;;
+esac
+SH
+chmod +x "$bin/stub-gpg"
+git_clone -c gpg.program="$bin/stub-gpg" -c user.signingkey=stand-in commit -q -S --allow-empty -m "signed"
+head=$(git_clone rev-parse HEAD)
+new_home
+printf '[log]\n\tshowSignature = true\n[gpg]\n\tprogram = %s\n' "$bin/stub-gpg" >"$home/.gitconfig"
+check "signatures shown: git puts more than the date out" \
+  test "$(HOME="$home" GIT_CEILING_DIRECTORIES="" git -C "$gitclone" show -s --format=%cI HEAD 2>&1 | wc -l)" -gt 1
+install_git "$home"
+same "signatures shown: the commit is named" "$(field "$home" .commit)" "$head"
+same "signatures shown: with its date alone" "$(field "$home" .date)" "$when"
+check "signatures shown: no half-written file stays" test ! -e "$(stamp_of "$home").new"
+
+# The shell's folder linked to the clone's own: the clone is what runs, and nothing is written into it
+new_home
+mkdir -p "$home/.config/quickshell"
+ln -s "$gitclone/dots/.config/quickshell/ii" "$home/.config/quickshell/ii"
+install_git "$home"
+same "ii linked to a git clone: the installer runs" "$rc" 0
+same "ii linked to a git clone: nothing is written into the clone's own files" "$(git_clone status --porcelain -- dots tools)" ""
+
+# A clone without a commit, over an install that had one: no file is better than the old commit's
+new_home
+install_git "$home"
+install_main "$home"
+same "a clone without a commit: the installer runs" "$rc" 0
+check "a clone without a commit: the file of the install before is gone" test ! -e "$(stamp_of "$home")"
 
 [[ $fails -eq 0 ]] && echo "install-safe tests: OK" || echo "install-safe tests: FAILED ($fails)"
 exit $((fails > 0))

@@ -1,4 +1,4 @@
-// Ported from pctrade/end4-pC fdbcc08 (GPL-3.0-or-later as upstream), modules/common/widgets/DockContextMenu.qml; caelestia4 changes: launches and actions only through TaskbarApps (AppLauncher, installed desktop entry), no fuzzy entry lookup, pins through DockPins (kept per preset), reads end4pc.bar and End4PcAppearance, PcRippleButton, plain-text labels, the bar's app list uses it too (told its edge, and the focus grab left to the bar), one row for a new window
+// Ported from pctrade/end4-pC fdbcc08 (GPL-3.0), modules/common/widgets/DockContextMenu.qml; caelestia4 changes: launches and actions only through TaskbarApps (AppLauncher, installed desktop entry), no fuzzy entry lookup, pins through DockPins (kept per preset), reads end4pc.bar and End4PcAppearance, PcRippleButton, plain-text labels, the bar's app list uses it too (told its edge, and the focus grab left to the bar), one row for a new window
 import QtQuick
 import QtQuick.Layouts
 import Quickshell

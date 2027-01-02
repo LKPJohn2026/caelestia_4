@@ -1,4 +1,4 @@
-// Ported from pctrade/end4-pC fdbcc08 (GPL-3.0-or-later as upstream), modules/ii/bar/Bluetooth.qml; caelestia4 changes: reads end4pc.bar and End4PcAppearance, devices from End4PcBluetooth, a right click toggles Caelestia's utilities drawer, no style editor, its popup held back while Caelestia's bluetooth popout is up
+// Ported from pctrade/end4-pC fdbcc08 (GPL-3.0), modules/ii/bar/Bluetooth.qml; caelestia4 changes: reads end4pc.bar and End4PcAppearance, devices from End4PcBluetooth, a right click toggles Caelestia's utilities drawer, no style editor, its popup held back while Caelestia's bluetooth popout is up
 import qs.services
 import qs.modules.common
 import qs.modules.common.widgets

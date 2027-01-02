@@ -36,7 +36,7 @@ PageBase {
         // caelestia4: while a preset's end-4 bar is up, almost nothing on this page shows on screen (common/PresetBarNote).
         // Tray pinning is the exception: TrayService feeds the end-4 bar's tray too
         PresetBarNote {
-            subtext: Tr.tr("The preset sets that bar. Most settings here are for the Caelestia bar and apply again when it comes back. Tray pinning also applies to the end-4 bar. To change bars, pick another preset in Wallpaper & style.")
+            subtext: Tr.tr("The preset sets that bar. Most settings here are for the standard bar and apply again when it comes back. Tray pinning also applies to the preset's bar. For the standard bar, turn “Use its layout too” off in Wallpaper & style.")
         }
 
         SectionHeader {

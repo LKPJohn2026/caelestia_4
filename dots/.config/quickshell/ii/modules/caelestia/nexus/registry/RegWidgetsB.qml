@@ -238,16 +238,16 @@ QtObject {
                 route: "appearance/desktop/widget.userCard",
                 section: Tr.mark("Profile"),
                 title: Tr.mark("Name"),
-                desc: Tr.mark("Shown on the card and a preset's end-4 bar. Empty: your user name"),
-                keywords: [Tr.mark("name"), Tr.mark("display"), Tr.mark("user"), Tr.mark("profile"), Tr.mark("bar"), Tr.mark("end-4")],
+                desc: Tr.mark("Shown on the card and a preset's bar. Empty: your user name"),
+                keywords: [Tr.mark("name"), Tr.mark("display"), Tr.mark("user"), Tr.mark("profile"), Tr.mark("bar"), Tr.mark("end-4"), Tr.mark("preset")],
                 type: "string"
             },
             "e4:profile.avatarPicture": {
                 route: "appearance/desktop/widget.userCard",
                 section: Tr.mark("Profile"),
                 title: Tr.mark("Picture"),
-                desc: Tr.mark("Shown on the card and a preset's end-4 bar. Empty: ~/.face, the picture other apps use too"),
-                keywords: [Tr.mark("avatar"), Tr.mark("picture"), Tr.mark("photo"), Tr.mark("face"), Tr.mark("profile"), Tr.mark("bar"), Tr.mark("end-4")],
+                desc: Tr.mark("Shown on the card and a preset's bar. Empty: ~/.face, the picture other apps use too"),
+                keywords: [Tr.mark("avatar"), Tr.mark("picture"), Tr.mark("photo"), Tr.mark("face"), Tr.mark("profile"), Tr.mark("bar"), Tr.mark("end-4"), Tr.mark("preset")],
                 type: "path",
                 pathMode: "file",
                 filters: root.pictureFilters,
@@ -289,13 +289,13 @@ QtObject {
                 route: "appearance/desktop/widget.visualizer",
                 section: Tr.mark("General"),
                 title: Tr.mark("Style"),
-                desc: Tr.mark("Caelestia's bars or one of end-4's"),
+                desc: Tr.mark("How the visualiser looks"),
                 keywords: [Tr.mark("visualiser"), Tr.mark("visualizer"), Tr.mark("audio"), Tr.mark("music"), Tr.mark("bars"), Tr.mark("cava"), Tr.mark("spectrum")],
                 type: "enum",
                 options: [
                     {
                         value: "caelestia",
-                        label: "Caelestia"
+                        label: Tr.mark("Classic")
                     },
                     {
                         value: "bars",
@@ -322,7 +322,7 @@ QtObject {
             "e4:background.widgets.visualizer.enable": {
                 route: "appearance/desktop/widget.visualizer",
                 title: Tr.mark("Show on the desktop"),
-                desc: Tr.mark("end-4's visualiser. Turning it on turns Caelestia's off"),
+                desc: Tr.mark("The styles other than Classic. Turning it on turns the classic visualiser off"),
                 keywords: [Tr.mark("visualiser"), Tr.mark("visualizer"), Tr.mark("audio"), Tr.mark("music"), Tr.mark("widget"), Tr.mark("desktop")],
                 type: "bool",
                 shownBy: "x:desktop.visualiser.show"
@@ -427,7 +427,7 @@ QtObject {
             },
             "c:background.visualiser.autoHide": {
                 route: "appearance/desktop/widget.visualizer",
-                section: Tr.mark("Caelestia's visualiser"),
+                section: Tr.mark("Classic visualiser"),
                 title: Tr.mark("Only on empty desktops"),
                 desc: Tr.mark("Hidden while tiled windows cover the workspace"),
                 keywords: [Tr.mark("visualiser"), Tr.mark("visualizer"), Tr.mark("hide"), Tr.mark("windows"), Tr.mark("empty")],
@@ -435,7 +435,7 @@ QtObject {
             },
             "c:background.visualiser.blur": {
                 route: "appearance/desktop/widget.visualizer",
-                section: Tr.mark("Caelestia's visualiser"),
+                section: Tr.mark("Classic visualiser"),
                 title: Tr.mark("Blur behind the bars"),
                 desc: Tr.mark("Costs GPU on every frame while music plays"),
                 keywords: [Tr.mark("visualiser"), Tr.mark("visualizer"), Tr.mark("blur"), Tr.mark("glass")],
@@ -470,7 +470,7 @@ QtObject {
             "e4:background.widgets.weather.enable": {
                 route: "appearance/desktop/widget.weather",
                 title: Tr.mark("Show on the desktop"),
-                desc: Tr.mark("end-4's weather card, separate from the clock"),
+                desc: Tr.mark("A weather card, separate from the clock"),
                 keywords: [Tr.mark("weather"), Tr.mark("forecast"), Tr.mark("temperature"), Tr.mark("widget"), Tr.mark("desktop")],
                 type: "bool"
             },

@@ -1,4 +1,4 @@
-// Ported from pctrade/end4-pC fdbcc08 (GPL-3.0-or-later as upstream), modules/ii/bar/UtilButton.qml; caelestia4 changes: its own vertical property (the fork read an unbound name), this shell's animation curve
+// Ported from pctrade/end4-pC fdbcc08 (GPL-3.0), modules/ii/bar/UtilButton.qml; caelestia4 changes: its own vertical property (the fork read an unbound name), this shell's animation curve
 import QtQuick
 import QtQuick.Layouts
 import qs.modules.common

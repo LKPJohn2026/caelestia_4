@@ -1,4 +1,4 @@
-// Ported from pctrade/end4-pC fdbcc08 (GPL-3.0-or-later as upstream), modules/ii/bar/Resource.qml; caelestia4 changes: reads end4pc.bar and End4PcAppearance, the port's clipped progress widgets
+// Ported from pctrade/end4-pC fdbcc08 (GPL-3.0), modules/ii/bar/Resource.qml; caelestia4 changes: reads end4pc.bar and End4PcAppearance, the port's clipped progress widgets
 import qs.modules.common
 import qs.modules.common.functions
 import qs.modules.common.widgets

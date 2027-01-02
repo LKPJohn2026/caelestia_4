@@ -207,7 +207,7 @@ PageBase {
 
         SectionHeader {
             visible: root.shader || root.caelestiaVis
-            text: root.caelestiaVis ? Tr.tr("Caelestia's visualiser") : Tr.tr("Look")
+            text: root.caelestiaVis ? Tr.tr("Classic visualiser") : Tr.tr("Look")
         }
 
         SelectRow {

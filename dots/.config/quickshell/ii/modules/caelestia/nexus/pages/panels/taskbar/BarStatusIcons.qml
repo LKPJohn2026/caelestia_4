@@ -31,7 +31,7 @@ PageBase {
         PresetBarNote {
             first: true
             last: true
-            subtext: Tr.tr("These settings are for the Caelestia bar and apply again when it comes back.")
+            subtext: Tr.tr("These settings are for the standard bar and apply again when it comes back.")
         }
 
         // Visible icons

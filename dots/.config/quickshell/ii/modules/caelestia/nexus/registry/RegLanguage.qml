@@ -234,7 +234,7 @@ QtObject {
                 route: "language",
                 section: Tr.mark("Weather"),
                 title: Tr.mark("Find weather location by GPS"),
-                desc: Tr.mark("The desktop widgets, the lock screen and a preset's end-4 bar find the place by GPS (GeoClue) instead of the weather location. Off: they use the weather location"),
+                desc: Tr.mark("The desktop widgets, the lock screen and a preset's bar find the place by GPS (GeoClue) instead of the weather location. Off: they use the weather location"),
                 keywords: [Tr.mark("weather"), Tr.mark("gps"), Tr.mark("location"), Tr.mark("geoclue"), Tr.mark("position"), Tr.mark("automatic")],
                 type: "bool"
             },
@@ -242,8 +242,8 @@ QtObject {
                 route: "language",
                 section: Tr.mark("Time & date"),
                 title: Tr.mark("Long date format"),
-                desc: Tr.mark("How the date reads on the desktop's digital clock and a preset's end-4 bar clock"),
-                keywords: [Tr.mark("date"), Tr.mark("format"), Tr.mark("day"), Tr.mark("month"), Tr.mark("year"), Tr.mark("clock"), Tr.mark("desktop"), Tr.mark("widget"), Tr.mark("bar"), Tr.mark("end-4")],
+                desc: Tr.mark("How the date reads on the desktop's digital clock and a preset's bar clock"),
+                keywords: [Tr.mark("date"), Tr.mark("format"), Tr.mark("day"), Tr.mark("month"), Tr.mark("year"), Tr.mark("clock"), Tr.mark("desktop"), Tr.mark("widget"), Tr.mark("bar"), Tr.mark("end-4"), Tr.mark("preset")],
                 type: "string",
                 // caelestia4: Qt date formats (QLocale::toString), written by services/Translation.qml's formatPattern: the
                 // first one, the default, takes the order of the language. The page (LanguageAndRegion.qml) shows each
@@ -293,8 +293,8 @@ QtObject {
                 route: "language",
                 section: Tr.mark("Time & date"),
                 title: Tr.mark("Short date format"),
-                desc: Tr.mark("How the date reads under the clock on a preset's vertical end-4 bar"),
-                keywords: [Tr.mark("date"), Tr.mark("format"), Tr.mark("short"), Tr.mark("day"), Tr.mark("month"), Tr.mark("clock"), Tr.mark("bar"), Tr.mark("end-4"), Tr.mark("vertical")],
+                desc: Tr.mark("How the date reads under the clock on a preset's vertical bar"),
+                keywords: [Tr.mark("date"), Tr.mark("format"), Tr.mark("short"), Tr.mark("day"), Tr.mark("month"), Tr.mark("clock"), Tr.mark("bar"), Tr.mark("end-4"), Tr.mark("preset"), Tr.mark("vertical")],
                 type: "string",
                 options: [
                     {

@@ -1,4 +1,4 @@
-// Ported from pctrade/end4-pC fdbcc08 (GPL-3.0-or-later as upstream), modules/ii/bar/Bar.qml (the place of its items' hover popups); caelestia4 changes: new helper: hovering a bar button opens Caelestia's bar popout for it, in Caelestia's drawers window
+// Ported from pctrade/end4-pC fdbcc08 (GPL-3.0), modules/ii/bar/Bar.qml (the place of its items' hover popups); caelestia4 changes: new helper: hovering a bar button opens Caelestia's bar popout for it, in Caelestia's drawers window
 pragma Singleton
 pragma ComponentBehavior: Bound
 

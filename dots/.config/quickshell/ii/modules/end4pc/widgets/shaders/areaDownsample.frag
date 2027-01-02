@@ -1,4 +1,4 @@
-// Ported from pctrade/end4-pC fdbcc08 (GPL-3.0-or-later as upstream), modules/common/widgets/shaders/areaDownsample.frag; caelestia4 changes: none (compiled to areaDownsample.frag.qsb next to it with Qt's qsb, see SmoothScreencopyView.qml)
+// Ported from pctrade/end4-pC fdbcc08 (GPL-3.0), modules/common/widgets/shaders/areaDownsample.frag; caelestia4 changes: none (compiled to areaDownsample.frag.qsb next to it with Qt's qsb, see SmoothScreencopyView.qml)
 #version 440
 // Downscale with a Catmull-Rom cubic kernel stretched over each output pixel's
 // footprint in the source texture. Plain bilinear skips texels when shrinking a

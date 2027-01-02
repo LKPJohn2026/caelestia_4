@@ -131,8 +131,8 @@ PageBase {
 
         InfoRow {
             icon: "toolbar"
-            label: root.endFour ? (root.presetTitle ? Tr.tr("end-4 (from preset %1)").arg(root.presetTitle) : Tr.tr("end-4")) : Tr.tr("Caelestia")
-            subtext: root.endFour ? Tr.tr("Set by the preset. Applying another preset replaces it.") : Tr.tr("The Caelestia bar is in use. A preset's own bar and dock show here once “Use its layout too” is on.")
+            label: root.endFour ? (root.presetTitle ? Tr.tr("Bar of the preset %1").arg(root.presetTitle) : Tr.tr("Preset's bar")) : Tr.tr("Standard bar")
+            subtext: root.endFour ? Tr.tr("Set by the preset. Applying another preset replaces it.") : Tr.tr("The standard bar is in use. A preset's own bar and dock show here once “Use its layout too” is on.")
         }
 
         // how to get a preset's bar: the setting is on the Presets page, next to the preset picker

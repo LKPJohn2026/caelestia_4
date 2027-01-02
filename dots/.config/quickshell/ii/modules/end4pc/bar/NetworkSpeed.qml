@@ -1,4 +1,4 @@
-// Ported from pctrade/end4-pC fdbcc08 (GPL-3.0-or-later as upstream), modules/ii/bar/NetworkSpeed.qml; caelestia4 changes: reads end4pc.bar, samples only while its bar window is shown and the screen is unlocked, its popup held back while Caelestia's network popout is up
+// Ported from pctrade/end4-pC fdbcc08 (GPL-3.0), modules/ii/bar/NetworkSpeed.qml; caelestia4 changes: reads end4pc.bar, samples only while its bar window is shown and the screen is unlocked, its popup held back while Caelestia's network popout is up
 import QtQuick
 import QtQuick.Layouts
 import Quickshell

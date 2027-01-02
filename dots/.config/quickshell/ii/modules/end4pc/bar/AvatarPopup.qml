@@ -1,4 +1,4 @@
-// Ported from pctrade/end4-pC fdbcc08 (GPL-3.0-or-later as upstream), modules/ii/bar/AvatarPopup.qml; caelestia4 changes: reads end4pc.bar and End4PcAppearance, no glass, the avatar folder opens through AppLauncher (xdg-open, argv), constant profile description
+// Ported from pctrade/end4-pC fdbcc08 (GPL-3.0), modules/ii/bar/AvatarPopup.qml; caelestia4 changes: reads end4pc.bar and End4PcAppearance, no glass, the avatar folder opens through AppLauncher (xdg-open, argv), constant profile description
 pragma ComponentBehavior: Bound
 
 import qs

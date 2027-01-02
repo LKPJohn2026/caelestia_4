@@ -1,4 +1,4 @@
-// Ported from pctrade/end4-pC fdbcc08 (GPL-3.0-or-later as upstream), services/TaskbarApps.qml; caelestia4 changes: pins from end4pc.dock.pinnedApps, a pin with no desktop entry hidden, entries found by id or StartupWMClass only, launches only through AppLauncher, no ignored-app regexes, one icon for a pin and a window that name the same installed app differently
+// Ported from pctrade/end4-pC fdbcc08 (GPL-3.0), services/TaskbarApps.qml; caelestia4 changes: pins from end4pc.dock.pinnedApps, a pin with no desktop entry hidden, entries found by id or StartupWMClass only, launches only through AppLauncher, no ignored-app regexes, one icon for a pin and a window that name the same installed app differently
 pragma Singleton
 pragma ComponentBehavior: Bound
 

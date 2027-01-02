@@ -1,4 +1,4 @@
-// Ported from pctrade/end4-pC fdbcc08 (GPL-3.0-or-later as upstream), modules/ii/bar/ClockWidgetPopup.qml; caelestia4 changes: the fork's bar popup (end4pc widgets), the date from the shell's clock, open to-dos counted once, the calendar's events and holidays (CalendarEvents)
+// Ported from pctrade/end4-pC fdbcc08 (GPL-3.0), modules/ii/bar/ClockWidgetPopup.qml; caelestia4 changes: the fork's bar popup (end4pc widgets), the date from the shell's clock, open to-dos counted once, the calendar's events and holidays (CalendarEvents)
 import qs.modules.common
 import qs.modules.common.widgets
 import qs.modules.end4pc.widgets

@@ -1,4 +1,4 @@
-// Ported from pctrade/end4-pC fdbcc08 (GPL-3.0-or-later as upstream), modules/ii/bar/DiTimers.qml; caelestia4 changes: the island is reached through `di`, the value shown as plain text, colours from the host's contentColor, pause and stop take the full height (DiButton)
+// Ported from pctrade/end4-pC fdbcc08 (GPL-3.0), modules/ii/bar/DiTimers.qml; caelestia4 changes: the island is reached through `di`, the value shown as plain text, colours from the host's contentColor, pause and stop take the full height (DiButton)
 import QtQuick
 import QtQuick.Layouts
 import Caelestia.I18n

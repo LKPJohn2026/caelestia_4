@@ -1,15 +1,14 @@
 #!/usr/bin/env bash
-# caelestia4: Nexus > About > Copy diagnostics. Writes a text for a bug report: versions (caelestia4's git describe,
-# Quickshell, Hyprland from `hyprctl version -j`, the Caelestia plugin build, Qt, the system), the changed settings
-# (nexus-export.sh, secrets removed), what the system check finds (system-check.py --text) and the last 100 lines of the
-# shell's log (qs log, else the journal of caelestia4-shell.service). Everything is read-only; secret-looking text in the
-# log is replaced and $HOME reads "~".
+# caelestia4: Nexus > About > Save diagnostics. Writes a text for a bug report: versions (the commit the installer noted,
+# what it is based on, Quickshell, Hyprland from `hyprctl version -j`, the Caelestia plugin build, Qt, the system), the
+# changed settings (nexus-export.sh, secrets removed), what the system check finds (system-check.py --text) and the last
+# 100 lines of the shell's log (qs log, else the journal of caelestia4-shell.service). Everything is read-only;
+# secret-looking text in the log is replaced and $HOME reads "~".
 # Usage: nexus-diagnostics.sh [FILE]   default: /tmp/caelestia4-diagnostics-<date-time>.txt. Prints the path written.
 set -uo pipefail
 umask 077
 self=$(readlink -f "${BASH_SOURCE[0]}")
 here=$(dirname "$self")
-cfg=${XDG_CONFIG_HOME:-$HOME/.config}
 out=${1:-/tmp/caelestia4-diagnostics-$(date +%Y%m%d-%H%M%S).txt}
 # The shell that started this (Quickshell's Process runs the script directly)
 shell_pid=${NEXUS_SHELL_PID:-$PPID}
@@ -17,12 +16,20 @@ shell_pid=${NEXUS_SHELL_PID:-$PPID}
 have() { command -v "$1" > /dev/null; }
 line() { printf '%-14s %s\n' "$1:" "${2:-unknown}"; }
 
-caelestia4_version() {
-    local repo
-    repo=$(cat "$cfg/caelestia4/repo" 2> /dev/null) || return
-    [[ -d $repo/.git ]] || return
-    # describe only reads; no --dirty, which may refresh the index
-    GIT_OPTIONAL_LOCKS=0 git -C "$repo" describe --tags --always 2> /dev/null
+# The commit that runs, from the file tools/install-main.sh writes into the shell's own folder (Nexus > About reads the
+# same one). Not the clone's: that can be ahead (pulled, not installed) or behind (after a return to the last good
+# version). Only what the installer writes counts; anything else is no version
+installed_version() {
+    jq -r 'select(type == "object")
+        | select((.commit | type == "string" and test("^[0-9a-f]{40}$")) and (.date | type == "string" and test("^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9:+Z-]+$")))
+        | "\(.commit[0:12]), \(.date[0:10])\(if .changed == true then ", with local changes" else "" end)"' \
+        "$here/../../caelestia4-install.json" 2> /dev/null
+}
+
+based_on() {
+    local version
+    version=$(plugin_field .version)
+    printf 'Caelestia %s, end-4 and end4-pC' "${version:-(version unknown)}"
 }
 
 quickshell_version() { have qs && qs --version 2> /dev/null | head -1; }
@@ -32,15 +39,20 @@ hyprland_version() {
     hyprctl version -j 2> /dev/null | jq -r '"\(.tag // .version // "?") (\((.commit // "")[0:9]), \(.branch // "?"))"' 2> /dev/null
 }
 
-plugin_build() {
+# plugin_field FILTER: of the file the plugin's build leaves beside it
+plugin_field() {
     local dir stamp
     for dir in ${QML_IMPORT_PATH:+${QML_IMPORT_PATH//:/ }} "$HOME/.local/lib/qt6/qml"; do
         stamp="$dir/Caelestia/caelestia4-build.json"
         if [[ -r $stamp ]]; then
-            jq -r '"\(.version // "?") (\(.revision // "?")), built \(.built // "?") with Qt \(.qt // "?")"' "$stamp" 2> /dev/null
+            jq -r "$1 // empty" "$stamp" 2> /dev/null
             return
         fi
     done
+}
+
+plugin_build() {
+    plugin_field '"\(.version // "?") (\(.revision // "?")), built \(.built // "?") with Qt \(.qt // "?")"'
 }
 
 qt_version() { /usr/lib/qt6/bin/qtpaths6 --qt-version 2> /dev/null || { have qtpaths6 && qtpaths6 --qt-version 2> /dev/null; }; }
@@ -78,10 +90,13 @@ redact() {
 }
 
 {
-    echo "caelestia4 diagnostics, $(date -Iseconds)"
+    echo "caelestia_4 diagnostics, $(date -Iseconds)"
+    echo "Report a problem: https://github.com/LKPJohn2026/caelestia_4/issues (read this file before you post it)"
     echo
     echo "== Versions"
-    line caelestia4 "$(caelestia4_version)"
+    installed=$(installed_version)
+    line caelestia_4 "${installed:-not recorded (installed before the installer noted it, or not by the installer)}"
+    line "Based on" "$(based_on)"
     line Quickshell "$(quickshell_version)"
     line Hyprland "$(hyprland_version)"
     line Plugin "$(plugin_build)"
